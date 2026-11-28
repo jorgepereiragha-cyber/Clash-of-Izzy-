@@ -2,7 +2,8 @@
 // Deploy separado do Worker principal que atende o aplicativo Android.
 const PUBLIC_FILES = new Set([
   "/portal", "/portal.html", "/apoie", "/apoie.html", "/favicon.svg",
-  "/styles/coi-theme.css", "/assets/brand/hero-emblem.svg", "/assets/brand/royal-king.webp"
+  "/styles/coi-theme.css", "/assets/brand/hero-emblem.svg", "/assets/brand/royal-king.webp",
+  "/assets/brand/eldoria-keep.webp"
 ]);
 const publicHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 export default {

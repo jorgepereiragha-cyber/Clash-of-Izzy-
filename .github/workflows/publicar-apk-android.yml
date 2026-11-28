@@ -176,12 +176,20 @@ jobs:
         run: |
           set -euo pipefail
           tag="v$ANDROID_VERSION_NAME"
+          # Only expose the release after checking the bytes served by GitHub.
           gh release create "$tag" \
             "$RUNNER_TEMP/clash-of-izzy-android.apk" \
             "$RUNNER_TEMP/clash-of-izzy-android.apk.sha256" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
             --title "Clash of Izzy Android $tag" \
             --notes "APK Android assinado, instalado fora da Play Store. Confira a integridade pelo SHA-256. Requer internet e backend do jogo."
+          verified="$(mktemp -d "$RUNNER_TEMP/izzy-verified.XXXXXX")"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$verified" \
+            --pattern 'clash-of-izzy-android.apk' --pattern 'clash-of-izzy-android.apk.sha256'
+          cmp "$RUNNER_TEMP/clash-of-izzy-android.apk" "$verified/clash-of-izzy-android.apk"
+          cmp "$RUNNER_TEMP/clash-of-izzy-android.apk.sha256" "$verified/clash-of-izzy-android.apk.sha256"
+          (cd "$verified" && sha256sum -c clash-of-izzy-android.apk.sha256)
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
       - name: Remover chave privada do runner
         if: always()
         run: rm -f "$RUNNER_TEMP/clash-izzy-release.jks"

@@ -43,6 +43,7 @@ jobs:
               "styles/coi-theme.css",
               "assets/brand/hero-emblem.svg",
               "assets/brand/royal-king.webp",
+              "assets/brand/eldoria-keep.webp",
           }
           public = Path("public-portal")
           found = {p.relative_to(public).as_posix() for p in public.rglob("*") if p.is_file()}

@@ -5,6 +5,7 @@ import { join } from "node:path";
 const releases = "https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases/latest";
 const prefix = "https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases/download/v1.2.3/";
 const apk = "clash-of-izzy-android.apk";
+const digest = "sha256:" + "a".repeat(64);
 test.beforeEach(async ({page})=>{
   await page.route("https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases?per_page=100",route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:"[]"}));
 });
@@ -14,7 +15,7 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   await page.goto("/");
   await expect(page).toHaveURL(/\/portal(?:\.html)?$/);
   await expect(page.locator("h1")).toContainText("CLASH OF IZZY");
-  await expect(page.locator(".tagline")).toHaveText("Construa. Lute. Reine.");
+  await expect(page.locator(".tagline")).toHaveText("Estratégia medieval para Android.");
   for(const id of ["download-apk","download-invite"]) {
     const button = page.locator("#" + id);
     await expect(button).toHaveAttribute("aria-disabled", "true");
@@ -32,8 +33,8 @@ test("Android: only signed release names on official GitHub download host are of
     body: JSON.stringify({
       draft: false, prerelease: false, tag_name: "v1.2.3",
       assets: [
-        { name: apk, state: "uploaded", size: 4000000, browser_download_url: prefix + apk },
-        { name: apk + ".sha256", state: "uploaded", size: 96, browser_download_url: prefix + apk + ".sha256" }
+        { name: apk, state: "uploaded", size: 4000000, digest, browser_download_url: prefix + apk },
+        { name: apk + ".sha256", state: "uploaded", size: 96, digest, browser_download_url: prefix + apk + ".sha256" }
       ]
     })
   }));
@@ -52,8 +53,8 @@ test("Android: reject download redirection to another domain even if release met
     body: JSON.stringify({
       draft: false, prerelease: false, tag_name: "v1.2.3",
       assets: [
-        { name: apk, state: "uploaded", size: 4000000, browser_download_url: "https://evil.example/app.apk" },
-        { name: apk + ".sha256", state: "uploaded", size: 96, browser_download_url: prefix + apk + ".sha256" }
+        { name: apk, state: "uploaded", size: 4000000, digest, browser_download_url: "https://evil.example/app.apk" },
+        { name: apk + ".sha256", state: "uploaded", size: 96, digest, browser_download_url: prefix + apk + ".sha256" }
       ]
     })
   }));
@@ -65,8 +66,8 @@ test("Android: reject download redirection to another domain even if release met
 
 test("Android: reject incorrect asset paths and duplicated release assets", async ({page})=>{
   let assets = [
-    {name:apk,state:"uploaded",size:4000000,browser_download_url:prefix+apk+"/extra"},
-    {name:apk+".sha256",state:"uploaded",size:96,browser_download_url:prefix+apk+".sha256"}
+    {name:apk,state:"uploaded",size:4000000,digest,browser_download_url:prefix+apk+"/extra"},
+    {name:apk+".sha256",state:"uploaded",size:96,digest,browser_download_url:prefix+apk+".sha256"}
   ];
   await page.route(releases,route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify({draft:false,prerelease:false,tag_name:"v1.2.3",assets})}));
   await page.goto("/portal.html");
@@ -91,6 +92,7 @@ test("Android: compact responsive hero and accessible secondary details",async({
     await expect(page.locator("#download-apk")).toBeInViewport({ratio:0.9});
     await expect(page.locator("h1")).toBeInViewport({ratio:0.9});
     await expect.poll(()=>page.locator(".crest").evaluate(img=>img.complete && img.naturalWidth>0)).toBe(true);
+    await expect.poll(()=>page.locator(".eldoria-cover").evaluate(img=>img.complete && img.naturalWidth===1440)).toBe(true);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:join(evidenceDir,`portal-${width}x${height}-downloads-indisponiveis.png`),animations:"disabled"});
     await page.locator("summary").focus();

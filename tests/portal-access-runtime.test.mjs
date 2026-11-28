@@ -44,7 +44,7 @@ test("portal fails closed on missing, ambiguous or untrusted files",async()=>{
 const commercialName="clash-of-izzy-android.apk";
 function commercialRelease(){
  const tag="v1.2.3";
- return {draft:false,prerelease:false,tag_name:tag,assets:[commercialName,commercialName+".sha256"].map(name=>({name,state:"uploaded",size:100,browser_download_url:root+tag+"/"+name}))};
+ return {draft:false,prerelease:false,tag_name:tag,assets:[commercialName,commercialName+".sha256"].map(name=>({name,state:"uploaded",size:100,digest:"sha256:"+"a".repeat(64),browser_download_url:root+tag+"/"+name}))};
 }
 test("portal runtime: official APK and checksum must be an exact unique pair",async()=>{
  const valid=commercialRelease();
@@ -61,6 +61,7 @@ test("portal runtime: commercial download fails closed on invalid release metada
   x=>{x.draft=true},x=>{x.prerelease=true},x=>{delete x.draft},x=>{x.assets.pop()},
   x=>{x.assets.push({...x.assets[0]})},x=>{x.assets[0].size=0},x=>{x.assets[0].size=1.5},
   x=>{x.assets[0].state="new"},x=>{x.assets[0].browser_download_url+="?redirect=1"},
+  x=>{delete x.assets[0].digest},x=>{x.assets[1].digest="sha256:missing"},x=>{x.tag_name=["v1.2.3"]},
   x=>{x.assets[0].browser_download_url+="/extra"},x=>{x.assets[0].browser_download_url=x.assets[0].browser_download_url.replace("github.com","evil.example")},
   x=>{x.assets[1].browser_download_url=x.assets[1].browser_download_url.replace("v1.2.3","v9.9.9")}
  ]){const x=commercialRelease();change(x);cases.push(x)}
