@@ -145,3 +145,42 @@ export function createAdaptivePixelScaleController({
     }
   });
 }
+
+
+// Session diagnostics: bounded, non-overlapping windows of >=10 seconds of
+// continuous visible animation. No frame is synthesized for static scenes.
+// Partial windows are discarded on suspension; completed worst/max persist.
+export function createFrameSessionSampler() {
+  const windowMs = 10000, limit = 4096;
+  let samples = [], elapsed = 0, overflow = false;
+  let windows = 0, invalidWindows = 0, frames = 0, totalMs = 0, maxMs = 0, worstP95Ms = null;
+  const round = n => Number(n.toFixed(2));
+  function breakWindow() { samples = []; elapsed = 0; overflow = false; }
+  return Object.freeze({
+    record(intervalMs) {
+      if (!Number.isFinite(intervalMs) || intervalMs <= 0) return;
+      frames++; totalMs += intervalMs; maxMs = Math.max(maxMs, intervalMs);
+      elapsed += intervalMs;
+      if (samples.length < limit) samples.push(intervalMs);
+      else overflow = true;
+      if (elapsed >= windowMs) {
+        if (overflow) invalidWindows++;
+        else {
+          samples.sort((a,b) => a-b);
+          const p95 = samples[Math.ceil(samples.length * 0.95) - 1];
+          worstP95Ms = Math.max(worstP95Ms ?? 0, p95);
+          windows++;
+        }
+        breakWindow();
+      }
+    },
+    breakWindow,
+    snapshot() {
+      return { windowMs, completedWindows: windows, invalidWindows,
+        frames, activeDurationMs: round(totalMs),
+        averageFps: totalMs ? round(frames * 1000 / totalMs) : null,
+        maxFrameMs: frames ? round(maxMs) : null,
+        worstWindowP95Ms: worstP95Ms === null ? null : round(worstP95Ms) };
+    }
+  });
+}
