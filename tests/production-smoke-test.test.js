@@ -43,7 +43,7 @@ function successfulFetch() {
       200,
       "text/html; charset=utf-8"
     );
-    if (path === "/index.html") return makeResponse(
+    if (path === "/index.html" || path === "/") return makeResponse(
       '<!doctype html><html lang="pt-BR"><head><title>Clash of Izzy</title></head><body><main><h1>CLASH OF IZZY</h1><p>Construa seu reino, fortaleça seu exército e dispute territórios.</p><form id="beta-signup-form"><label>Receber convite beta</label><input name="consent" type="checkbox"><button>Participar</button></form></main></body></html>',
       200,
       "text/html; charset=utf-8"
@@ -146,6 +146,41 @@ test("production smoke fails closed when D1 schema or session is not ready", asy
     runProductionSmokeTests({ baseUrl: "https://clash-of-izzy.example.workers.dev", fetchImpl }),
     /API de saúde respondeu HTTP 503/
   );
+});
+
+test("production smoke accepts the canonical HTML redirects observed on Workers Static Assets", async () => {
+  const { fetchImpl: serve } = successfulFetch();
+  const pages = new Set(["/account", "/kingdom", "/world", "/events", "/alliance", "/equipment-ui", "/admin", "/arena"]);
+  const fetchImpl = async (url, options) => {
+    assert.equal(options.redirect, "manual");
+    if (url.pathname === "/index.html") return Response.redirect(new URL("/", url), 307);
+    if (url.pathname.endsWith(".html")) return Response.redirect(new URL(url.pathname.slice(0, -5), url), 307);
+    if (pages.has(url.pathname)) return serve(new URL(url.pathname + ".html", url));
+    return serve(url);
+  };
+  const result = await runProductionSmokeTests({ baseUrl: "https://clash-of-izzy.example.workers.dev", fetchImpl });
+  assert.equal(result.checks.staticPages, 9);
+  assert.equal(result.checks.worldMap3D, true);
+});
+
+test("production smoke rejects API, cross-origin, unrelated and repeated redirects", async () => {
+  const baseUrl = "https://clash-of-izzy.example.workers.dev";
+  const { fetchImpl: serve } = successfulFetch();
+  for (const [source, destination, expected] of [
+    ["/api/account/status", "/account", /\/api\/account\/status: redirecionamento inesperado/],
+    ["/account.html", "https://elsewhere.example/account", /\/account\.html: redirecionamento inesperado/],
+    ["/account.html", "/portal", /\/account\.html: redirecionamento inesperado/],
+    ["/account.html", "/account", /\/account: redirecionamento adicional inesperado/],
+  ]) {
+    const fetchImpl = async url => {
+      assert.equal(url.origin, baseUrl);
+      if (url.pathname === source || (destination === "/account" && url.pathname === "/account")) {
+        return Response.redirect(new URL(destination, url), 307);
+      }
+      return serve(url);
+    };
+    await assert.rejects(runProductionSmokeTests({ baseUrl, fetchImpl }), expected);
+  }
 });
 
 test("production smoke fails if the admin health endpoint is publicly exposed", async () => {
