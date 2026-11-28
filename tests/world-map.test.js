@@ -83,7 +83,7 @@ test("world map exposes pan and zoom controls without enabling PvP", () => {
     'id="mapContent"', 'class="map-controls"', 'Arraste para explorar',
   ]) assert.ok(html.includes(marker), "missing map navigation marker: " + marker);
   for (const marker of [
-    'import { clampMapViewport, mapViewportTransform, nextMapZoom }',
+    'import { clampMapViewport, mapViewportTransform, nextMapZoom,',
     'setPointerCapture(event.pointerId)', 'pointermove', 'pointerup',
     'addEventListener("wheel"', 'changeMapZoom(0.25)', 'resetMapViewport()',
   ]) assert.ok(script.includes(marker), "missing map navigation behavior: " + marker);

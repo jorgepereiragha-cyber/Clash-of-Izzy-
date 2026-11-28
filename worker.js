@@ -1,5 +1,6 @@
 import {huntProgressView} from "./monster-hunt-state.js";
 import {worldMonsterPreview, worldMonstersEnabled} from "./world-monsters.js";
+import {parseWorldSector, readWorldSector} from "./world-map-sector.js";
 import {dispatchMonsterHunt, monsterHuntSettlement} from "./monster-hunt-marches.js";
 import {HUNT_UNIT_DAMAGE} from "./monster-hunt-policy.js";
 import { guardTerritoryAttackSettlement } from "./territory-attack-settlement.js";
@@ -3008,6 +3009,15 @@ export default {
         if(limited)return limited;
         const preview=await worldMonsterPreview(env,playerId);
         return preview?json(preview):json({error:"Reino não encontrado."},404);
+      }
+      if(url.pathname==="/api/game/world-sector"&&request.method==="GET"&&env.ENVIRONMENT==="beta"){
+        const sector=parseWorldSector(url.searchParams);
+        if(!sector)return json({error:"Informe coordenadas inteiras de Eldoria."},400);
+        const limited=await rateLimitDecision(env,"world-sector-read-player",playerId,30,60);
+        if(limited)return limited;
+        const kingdom=await env.DB.prepare("SELECT k.id,k.map_region FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
+        if(!kingdom)return json({error:"Reino não encontrado."},404);
+        return json(await readWorldSector(env.DB,kingdom,sector));
       }
       if(url.pathname.startsWith("/api/game/rally/")){
         const rallyPath=url.pathname.slice("/api/game/rally/".length);

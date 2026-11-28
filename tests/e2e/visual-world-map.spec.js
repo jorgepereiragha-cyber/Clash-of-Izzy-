@@ -87,3 +87,48 @@ test("mobile world labels keep full target names available without covering adja
   await expect(castle.locator("small")).toBeVisible();
   await expect(forest.locator("small")).toBeHidden();
 });
+
+test("mobile map frames remote coordinates and returns to the player's castle", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("coi_graphics_preference", "2d");
+    localStorage.setItem("coi_game_token", "sector-navigation-fixture");
+  });
+  await page.route("**/api/game/state", route => route.fulfill({ json: { state: {
+    worldCoordinateSpace: "absolute-v1",
+    kingdom: { id: 1, kingdom_name: "Eldoria", map_region: 1, map_x: -50, map_z: -45 },
+    player: { name: "QA" },
+    troops: [], marches: [], queues: [],
+    territories: [{ id: 5, name: "Bosque Local", x: 3, z: 5, terrain: "forest", resource_type: "wood" }],
+  } } }));
+  await page.route("**/api/game/world-sector?*", route => {
+    const query = new URL(route.request().url()).searchParams;
+    const first = query.get("after") === "0";
+    expect([query.get("x"), query.get("z")]).toEqual(["10", "2300"]);
+    return route.fulfill({ json: {
+      region: 1, x: 10, z: 2300,
+      bounds: { minX: -14, maxX: 34, minZ: 2280, maxZ: 2320 },
+      territories: [{
+        id: first ? 34 : 35, name: first ? "Cidadela Distante" : "Fortaleza do Norte",
+        x: 10, z: 2300, territory_kind: "castle", terrain: "plains", castle_level: 15
+      }],
+      nextCursor: first ? 34 : null,
+    } });
+  });
+  await page.goto("/world.html");
+  await page.getByText("Coordenadas do mapa", { exact: true }).click();
+  await page.getByLabel("X", { exact: true }).fill("10");
+  await page.getByLabel("Z", { exact: true }).fill("2300");
+  await page.getByRole("button", { name: "Ir para o setor" }).click();
+  const castle = page.getByRole("button", { name: /Cidadela Distante/ });
+  await expect(castle).toBeVisible();
+  expect(await castle.evaluate(pin => [pin.style.left,pin.style.top])).toEqual(["50%","50%"]);
+  await expect(page.locator(".map-center")).toHaveCount(0);
+  await castle.click();
+  await expect(page.locator("#territoryDetails")).toContainText("Cidadela Distante");
+  await page.getByRole("button", { name: "Próximos castelos" }).click();
+  await expect(page.getByRole("button", { name: /Fortaleza do Norte/ })).toBeVisible();
+  await expect(castle).toHaveCount(0);
+  await page.getByRole("button", { name: "Voltar ao castelo" }).click();
+  await expect(page.locator(".map-center")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Bosque Local/ })).toBeVisible();
+});

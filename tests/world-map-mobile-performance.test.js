@@ -191,13 +191,15 @@ test("resource filters preserve distinct collection states and use shared isomet
  assert.match(html,/value="ready">Prontos para coleta/);
  assert.match(ui,/if\(selectedNodeId&&!filteredNodes\(\)\.some\(node=>node\.id===selectedNodeId\)\)selectNode\(null\)/);
  const a=ui.indexOf("function projectResourceNodes()"),b=ui.indexOf("function nodeMatchesMapFilter(",a);
- const button={dataset:{mapX:"10",mapZ:"-20"},style:{}};
+ const button={dataset:{mapX:"10",mapZ:"-20"},style:{},toggleAttribute(name,value){this[name]=value;}};
  let fallback=false;
  const map={querySelectorAll:()=>[button]},host={classList:{contains:()=>fallback}};
  const window={__coiWorldMap3D:{projectPoint:(x,z)=>({left:x*2,top:z+100})}};
- const project=runInNewContext(ui.slice(a,b)+"\nprojectResourceNodes",{$:id=>id==="mapContent"?map:host,window,projectTacticalPoint:(x,z)=>({left:50+x*.9,top:50-z*.9})});
+ let inSector=true;
+ const project=runInNewContext(ui.slice(a,b)+"\nprojectResourceNodes",{$:id=>id==="mapContent"?map:host,window,pointInMapSector:()=>inSector,projectTacticalPoint:(x,z)=>({left:50+x*.9,top:50-z*.9})});
  project();assert.equal(button.style.left,"20px");assert.equal(button.style.top,"80px");
  fallback=true;project();assert.equal(button.style.left,"59%");assert.equal(button.style.top,"68%");
+ inSector=false;project();assert.equal(button["data-outside-sector"],true);
  assert.match(ui,/coi:world-map-projection-changed/);
  assert.match(html,/id="resourceMapFilter"/);
  assert.match(css,/\.resource-node-pin\.foreign/);
@@ -308,15 +310,15 @@ test("world map resets all authenticated panels when the stored session changes"
  const gate={invalidate(){invalidations++;}};
  runInNewContext(ui.slice(start,end),{
   token:"session-a",readWorldSession:()=>({token:current}),
-  worldRefreshGate:gate,realmRefreshGate:gate,
+  worldRefreshGate:gate,realmRefreshGate:gate,sectorRefreshGate:gate,
   window:{addEventListener(name,callback){assert.equal(name,"storage");listener=callback;},location:{reload(){reloads++;}}}
  });
  listener({key:"theme"});listener({key:"coi_game_token"});
  assert.equal(reloads,0);
  current="session-b";listener({key:"coi_game_token"});
- assert.equal(reloads,1);assert.equal(invalidations,2);
+ assert.equal(reloads,1);assert.equal(invalidations,3);
  current="";listener({key:null});
- assert.equal(reloads,2);assert.equal(invalidations,4);
+ assert.equal(reloads,2);assert.equal(invalidations,6);
 });
 test("expedition preview shows authoritative resource yield before occupation",async()=>{
  const [ui,map]=await Promise.all([read("rally-ui.js"),read("world-map.js")]);
