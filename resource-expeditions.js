@@ -59,3 +59,21 @@ export async function dispatchResourceExpedition(db,{kingdomId,nodeId,requestId,
  if(Number(results[2]?.meta?.changes)===1)return {ok:true,id,phase:"outbound",replayed:false};
  return await replay()||{ok:false,code:"DISPATCH_BLOCKED"};
 }
+
+// Advance only due departures with an intact reservation. The node remains
+// reserved until the future collection/return transaction. Missing reservations
+// are left for reconciliation, never credited or refunded speculatively.
+// Draft only: not wired into a scheduler or public endpoint.
+export async function advanceResourceExpeditionArrivals(db,{now=Math.floor(Date.now()/1000),limit=10}={}){
+ if(!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(limit)||limit<1||limit>50)throw new RangeError("Invalid arrival batch");
+ const result=await db.prepare(`UPDATE resource_expeditions
+ SET phase='gathering',phase_started_at=phase_due_at,phase_due_at=NULL,revision=revision+1
+ WHERE phase='outbound' AND id IN (
+  SELECT e.id FROM resource_expeditions e JOIN resource_nodes n ON n.id=e.node_id
+  WHERE e.phase='outbound' AND e.phase_due_at<=?
+    AND n.reserved_by_rally='expedition:'||e.id AND n.occupied_by IS NULL
+    AND n.map_x=e.target_x AND n.map_y=e.target_z
+  ORDER BY e.phase_due_at,e.id LIMIT ?
+ )`).bind(now,limit).run();
+ return Number(result?.meta?.changes||0);
+}
