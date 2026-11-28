@@ -11,6 +11,7 @@ export const TARGETS = Object.freeze({
       ["public-portal/portal.html", "/portal.html"],
       ["public-portal/styles/coi-theme.css", "/styles/coi-theme.css"],
       ["public-portal/assets/brand/royal-king.webp", "/assets/brand/royal-king.webp"],
+      ["public-portal/assets/brand/eldoria-keep.webp", "/assets/brand/eldoria-keep.webp"],
     ],
   },
   worker: {
