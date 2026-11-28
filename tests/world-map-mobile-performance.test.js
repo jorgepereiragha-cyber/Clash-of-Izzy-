@@ -272,7 +272,9 @@ test("monster search favors living unlocked targets with sufficient hunt energy"
  const start=ui.indexOf("function monsterSearchRank(");
  const end=ui.indexOf('locate.addEventListener("click"',start);
  assert.ok(start>=0&&end>start);
- const rank=runInNewContext(ui.slice(start,end)+"\nmonsterSearchRank");
+ const readinessStart=ui.indexOf("function monsterReadiness("),readinessEnd=ui.indexOf("const READINESS_LABEL",readinessStart);
+ assert.ok(readinessStart>=0&&readinessEnd>readinessStart);
+ const rank=runInNewContext(ui.slice(readinessStart,readinessEnd)+"\n"+ui.slice(start,end)+"\nmonsterSearchRank");
  const progress={unlockedLevel:3,energy:5,energyCosts:{1:3,2:5,3:8,4:10}};
  assert.equal(rank({hp:100,level:1},progress,true),0);
  assert.equal(rank({hp:100,level:2},progress,true),0);
