@@ -189,3 +189,25 @@ test("expanded 3D footprint fits distant castles with a fixed geometry budget",a
  assert.match(scene,/waterMesh\.geometry\.dispose\(\)/);
  assert.match(scene,/if\(footprintChanged\)\{loadedBounds=nextBounds;updateGround/);
 });
+
+test("mobile map zoom preserves the touched location and follows the pinch midpoint", async () => {
+  const { anchoredMapZoom } = await import("../world-map-viewport.js");
+  const width = 400, height = 300;
+  const viewport = { zoom: 2, panX: 20, panY: -10 };
+  const from = { x: 80, y: 30 }, to = { x: 90, y: 10 };
+  const next = anchoredMapZoom({ viewport, zoom: 2.5, from, to, width, height });
+  assert.deepEqual(next, { zoom: 2.5, panX: 15, panY: -40 });
+  assert.equal((from.x - viewport.panX) / viewport.zoom, (to.x - next.panX) / next.zoom);
+  assert.equal((from.y - viewport.panY) / viewport.zoom, (to.y - next.panY) / next.zoom);
+  const translated = anchoredMapZoom({ viewport, zoom: 2, from, to, width, height });
+  assert.deepEqual(translated, { zoom: 2, panX: 30, panY: -30 });
+  assert.deepEqual(anchoredMapZoom({ viewport, zoom: 0, from, to, width, height }), { zoom: 1, panX: 0, panY: 0 });
+  assert.deepEqual(anchoredMapZoom({ viewport, zoom: 99, from: { x: 0, y: 0 }, width, height }),
+    { zoom: 3, panX: 30, panY: -15 });
+  const invalid = anchoredMapZoom({ viewport, zoom: NaN, from: { x: NaN, y: Infinity }, width, height });
+  assert.ok(Object.values(invalid).every(Number.isFinite));
+  assert.match(script, /applyAnchoredMapZoom\(mapPinchStart\.viewport/);
+  assert.match(script, /mapGestureAnchor\(event\.clientX, event\.clientY\)/);
+  assert.match(script, /activeMapPointers\.size >= 2/);
+  assert.match(script, /\.territory-pin,\.resource-node-pin,\.world-monster-pin/);
+});
