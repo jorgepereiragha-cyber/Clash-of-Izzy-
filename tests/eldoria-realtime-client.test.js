@@ -200,3 +200,29 @@ test("reconnect delay uses bounded exponential equal jitter", () => {
   }
   assert.equal(realtimeRetryDelay(NaN,()=>NaN),750);
 });
+
+
+test("socket error closes the faulty connection and ignores late errors from old sessions",async()=>{
+ const client=mockPresenceEnvironment(async()=>validTicketResponse());
+ try{
+  await flushMicrotasks();
+  const first=client.sockets[0];
+  assert.ok(first);
+  first.listeners.get("error")();
+  assert.equal(first.closed,true);
+  assert.match(client.status.textContent,/tentando reconectar/);
+  client.documentRef.hidden=true;
+  client.documentRef.emit("visibilitychange");
+  client.documentRef.hidden=false;
+  client.documentRef.emit("visibilitychange");
+  await flushMicrotasks();
+  assert.equal(client.sockets.length,2);
+  const second=client.sockets[1];
+  second.listeners.get("open")();
+  const status=client.status.textContent;
+  first.listeners.get("error")();
+  first.listeners.get("close")();
+  assert.equal(client.status.textContent,status);
+  assert.equal(second.closed,false);
+ }finally{client.stop();}
+});
