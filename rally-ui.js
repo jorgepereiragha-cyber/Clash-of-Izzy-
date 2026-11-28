@@ -236,17 +236,21 @@ function nodeMatchesMapFilter(node,filter){
  if(filter==="free")return !node.occupied_by&&!node.reserved_by_rally;
  if(filter==="ready")return (node.is_mine===true||(!node.occupied_by&&!node.reserved_by_rally))&&collectableNodeAmount(node)>0;
  if(filter==="mine-owned")return node.is_mine===true;
+ if(filter==="foreign")return !node.is_mine&&Boolean(node.occupied_by);
+ if(filter==="reserved")return Boolean(node.reserved_by_rally);
+ if(filter==="regenerating")return !node.occupied_by&&!node.reserved_by_rally&&collectableNodeAmount(node)<1;
  if(filter==="all"||!filter)return true;
  return node.node_type===filter;
 }
 for(const event of ["coi:world-map-3d-ready","coi:world-map-projection-changed","coi:world-map-2d-fallback"])window.addEventListener(event,projectResourceNodes);
 const resourceFilter=$("resourceMapFilter");
+const resourceTypeFilter=$("resourceMapType");
 if(resourceFilter){
  const target=new URLSearchParams(window.location.search).get("coleta");
  if(Object.hasOwn(NODE_TYPES,target))resourceFilter.value=target;
 }
 function filteredNodes(){
- return nodes.filter(node=>nodeMatchesMapFilter(node,resourceFilter?.value));
+ return nodes.filter(node=>nodeMatchesMapFilter(node,resourceFilter?.value)&&nodeMatchesMapFilter(node,resourceTypeFilter?.value));
 }
 function locateNode(node){
  selectNode(node);
@@ -254,10 +258,12 @@ function locateNode(node){
   .find(marker=>marker.dataset.nodeId===String(node.id));
  focusMapMarker(pin);
 }
-resourceFilter?.addEventListener("change",()=>{
+function applyResourceFilters(){
  if(!filteredNodes().some(node=>node.id===selectedNodeId))selectNode(null);
  renderMapNodes();renderNodeList();
-});
+}
+resourceFilter?.addEventListener("change",applyResourceFilters);
+resourceTypeFilter?.addEventListener("change",applyResourceFilters);
 function rankResourceNode(node){
  if(!node.is_mine&&(node.occupied_by||node.reserved_by_rally))return 2;
  return collectableNodeAmount(node)>0?0:1;
@@ -292,6 +298,10 @@ function renderMapNodes(){
   button.append(nodeResourceArt(node));
   button.append(make("small","resource-node-level",String(node.level)));
   if(node.reserved_by_rally&&!node.occupied_by)button.style.borderStyle="dashed";
+  const condition=node.is_mine?"own":node.occupied_by?"foreign":node.reserved_by_rally?"reserved":collectableNodeAmount(node)>0?"ready":"regenerating";
+  button.dataset.condition=condition;
+  const mark=make("span","resource-node-condition",({own:"✓",foreign:"×",reserved:"!",ready:"+",regenerating:"…"})[condition]);
+  mark.setAttribute("aria-hidden","true");button.append(mark);
   button.title=node.id+" · "+nodeLabel(node)+" · "+nodeAvailability(node)+(collectableNodeAmount(node)<1?" · Aguardando regeneração":"");
   button.setAttribute("aria-label",button.title);
   button.setAttribute("aria-pressed",String(node.id===selectedNodeId));
