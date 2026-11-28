@@ -50,6 +50,20 @@ function makeKingdomState() {
     troops: [{ unit_type: "militia", tier: 1, quantity: 15 }],
     armyCount: 15,
     troopCapacity: 1000,
+    // Match the authoritative Worker training catalog; absence must fail closed.
+    trainingOptions: {
+      militia: {building:"barracks",cost:{food:12,wood:2,iron:0}},
+      swordsman: {building:"barracks",cost:{food:22,wood:4,iron:3}},
+      spearman: {building:"barracks",cost:{food:18,wood:5,iron:2}},
+      archer: {building:"archery_range",cost:{food:20,wood:7,iron:1}},
+      crossbowman: {building:"archery_range",cost:{food:28,wood:9,iron:5}},
+      cavalry: {building:"stable",cost:{food:35,wood:8,iron:8}},
+      knight: {building:"stable",cost:{food:50,wood:10,iron:15}},
+      mage: {building:"academy",cost:{food:42,wood:18,iron:10}},
+      catapult: {building:"siege_workshop",cost:{food:70,wood:45,iron:20}},
+      ram: {building:"siege_workshop",cost:{food:60,wood:55,iron:18}},
+      trebuchet: {building:"siege_workshop",cost:{food:90,wood:75,iron:30}},
+    },
     research: [],
     marches: [],
     territories: [],
@@ -217,7 +231,9 @@ test.describe("Mobile kingdom rendering", () => {
   });
 
   test("upgrade and training controls submit the expected game actions", async ({ page }) => {
-    const { actions } = await installApiFixtures(page);
+    const { actions } = await installApiFixtures(page, {
+      buildings: [...makeKingdomState().buildings, {building_type:"archery_range",level:1}],
+    });
     await page.goto("/kingdom.html");
     await expect(page.locator("#game")).toBeVisible();
 
@@ -236,6 +252,31 @@ test.describe("Mobile kingdom rendering", () => {
 
   });
 
+
+  test("training refuses absent facilities and unaffordable quantities", async ({ page }) => {
+    const { actions } = await installApiFixtures(page);
+    await page.goto("/kingdom.html");
+    await expect(page.locator("#trainButton")).toBeEnabled();
+    await page.locator("#unitType").selectOption("archer");
+    await expect(page.locator("#trainingQuote")).toContainText("Edifício necessário");
+    await expect(page.locator("#trainButton")).toBeDisabled();
+    expect(actions).toHaveLength(0);
+    await page.locator("#unitType").selectOption("militia");
+    await page.locator("#unitQuantity").fill("101");
+    await expect(page.locator("#trainButton")).toBeDisabled();
+    expect(actions).toHaveLength(0);
+  });
+
+  test("training blocks missing catalog and insufficient resources", async ({ page }) => {
+    const state=makeKingdomState();
+    await installApiFixtures(page,{kingdom:{...state.kingdom,food:0},trainingOptions:{militia:state.trainingOptions.militia}});
+    await page.goto("/kingdom.html");
+    await expect(page.locator("#trainingQuote")).toContainText("Recursos insuficientes");
+    await expect(page.locator("#trainButton")).toBeDisabled();
+    await page.locator("#unitType").selectOption("archer");
+    await expect(page.locator("#trainingQuote")).toContainText("Tropa indisponível");
+    await expect(page.locator("#trainButton")).toBeDisabled();
+  });
 
   test("selecting a city building shows details without submitting an upgrade", async ({ page }) => {
     const { actions } = await installApiFixtures(page);
