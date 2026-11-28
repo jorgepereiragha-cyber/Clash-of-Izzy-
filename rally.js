@@ -1,7 +1,7 @@
 import {notifyWorldChanged} from "./scripts/eldoria-world-notify.js";
 import { getPetBonuses } from "./pets.js";
 import {marchCapacityForKingdom,countTroops} from "./march-capacity.js";
-import {expeditionTroopSuffix} from "./resource-expedition-accounting.js";
+import {expeditionTroopSuffix,expeditionAccountingEnabled,expeditionDispatchEnabled} from "./resource-expedition-accounting.js";
 
 const UNIT_POWER=Object.freeze({
  militia:2,swordsman:5,spearman:4,archer:5,cavalry:9,knight:14,
@@ -347,14 +347,17 @@ export async function handleRally(request,env,publicPlayerId,path,body={}){
    // Beta has no cron. Settle a bounded batch before exposing nodes and rallies together.
    if(env.ENVIRONMENT==="beta"&&await processDueRallies(env,5))await notifyWorldChanged(env);
    const [nodes,rallies]=await Promise.all([loadNodes(env,kingdomId),listRallies(env,kingdomId)]);
-   return reply({nodes,...rallies,collect_return_enabled:betaFiveMillion(env)});
+   return reply({nodes,...rallies,collect_return_enabled:betaFiveMillion(env),individual_expeditions:expeditionAccountingEnabled(env),expedition_dispatch_enabled:expeditionDispatchEnabled(env)});
   }
   if(request.method==="GET"&&path==="nodes")return reply({nodes:await loadNodes(env,kingdomId)});
   if(request.method==="GET"&&path==="active")return reply(await listRallies(env,kingdomId));
   if(request.method!=="POST")return reply({error:"Método não permitido."},405);
   if(path==="create")return await createRally(env,kingdomId,body);
   if(path==="join")return await joinRally(env,kingdomId,body);
-  if(path==="occupy")return await occupyNode(env,kingdomId,body);
+  if(path==="occupy"){
+   if(expeditionAccountingEnabled(env))return reply({error:"Use a marcha individual para novas ocupações."},409);
+   return await occupyNode(env,kingdomId,body);
+  }
   if(path==="collect")return await collectResources(env,kingdomId,body);
   if(path==="collect-return")return await collectResources(env,kingdomId,body,true);
   if(path==="recall")return await recallNode(env,kingdomId,body);
