@@ -25,8 +25,9 @@ function fixture() {
  CREATE TABLE research(kingdom_id INTEGER,research_key TEXT,level INTEGER);
  `);
  let fail=false;
- const DB={
-  prepare(query){return {bind(...args){return {
+ function statement(query,args=[]){
+  return {
+   bind(...params){return statement(query,params)},
    async first(){return sql.prepare(query).get(...args)||null},
    async all(){return {results:sql.prepare(query).all(...args)}},
    async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}}},
@@ -35,7 +36,10 @@ function fixture() {
     if(query.startsWith("SELECT "))return {results:sql.prepare(query).all(...args)};
     return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}}
    }
-  }}}},
+  };
+ }
+ const DB={
+  prepare:statement,
   async batch(statements){sql.exec("BEGIN");try{const results=statements.map(s=>s.execute());sql.exec("COMMIT");return results}catch(e){sql.exec("ROLLBACK");throw e}}
  };
  return {sql,env:{DB},fail:()=>{fail=true},recover:()=>{fail=false}};

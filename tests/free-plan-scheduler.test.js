@@ -11,8 +11,8 @@ test("the free-plan scheduler processes bounded batches instead of unbounded bac
 
   assert.ok(worker.includes("ORDER BY completes_at,id LIMIT 3"));
   assert.ok(worker.includes("async function processMarches(env,kingdomId,batchSize=50)"));
-  assert.ok(worker.includes("ORDER BY kingdom_id LIMIT 1"));
-  assert.ok(worker.includes("await processMarches(env,row.kingdom_id,2)"));
+  assert.ok(worker.includes("return resolveDueMarchKingdoms({"));
+  assert.ok(worker.includes("resolveKingdom:(kingdomId,limit)=>processMarches(env,kingdomId,limit)"));
   assert.ok(worker.includes("ORDER BY ends_at LIMIT 1"));
   assert.ok(worker.includes("ROW_NUMBER() OVER (ORDER BY ep.score DESC,ep.damage DESC,ep.last_attack_at ASC,ep.kingdom_id ASC) AS final_rank"));
   assert.ok(worker.includes("ORDER BY ranked.final_rank LIMIT 10"));
