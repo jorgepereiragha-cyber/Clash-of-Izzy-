@@ -389,3 +389,24 @@ test("simultaneous harvest retries report committed cargo without a second credi
   assert.equal((await harvestResourceExpedition(env,{...args,kingdomId:2})).code,"NOT_FOUND");
  }finally{sql.close();}
 });
+
+
+test("simultaneous recalls and late retries preserve exactly one empty return",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const first=await dispatch(db);assert.equal(first.ok,true);
+  const args={kingdomId:1,id:first.id,now:130};
+  const results=await Promise.all([recallEmptyResourceExpedition(db,args),recallEmptyResourceExpedition(db,args)]);
+  assert.ok(results.every(r=>r.ok&&r.phase==="returning"));
+  assert.equal(results.filter(r=>r.replayed===false).length,1);
+  assert.equal(results.filter(r=>r.replayed===true).length,1);
+  assert.equal(sql.prepare("SELECT reserved_by_rally FROM resource_nodes WHERE id='node_001'").get().reserved_by_rally,null);
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,5);
+  assert.equal((await settleEmptyResourceExpedition(db,{...args,now:230})).ok,true);
+  assert.deepEqual(await recallEmptyResourceExpedition(db,{...args,now:231}),{ok:true,replayed:true,phase:"completed"});
+  assert.equal((await settleEmptyResourceExpedition(db,{...args,now:231})).replayed,true);
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,10);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM resource_ledger").get().n,0);
+  assert.equal((await recallEmptyResourceExpedition(db,{...args,kingdomId:2})).code,"NOT_FOUND");
+ }finally{sql.close();}
+});
