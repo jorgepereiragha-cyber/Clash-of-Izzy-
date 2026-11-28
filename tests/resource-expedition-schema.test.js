@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {readFile} from "node:fs/promises";
+const migration=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
+function fixture(){
+ const db=new DatabaseSync(":memory:");
+ db.exec("PRAGMA foreign_keys=ON; CREATE TABLE kingdoms(id INTEGER PRIMARY KEY); CREATE TABLE resource_nodes(id TEXT PRIMARY KEY); INSERT INTO kingdoms VALUES(1),(2); INSERT INTO resource_nodes VALUES('node_001'),('node_002');");
+ db.exec(migration);
+ return db;
+}
+function add(db,id,kingdom,node,request){
+ return db.prepare("INSERT INTO resource_expeditions(id,kingdom_id,node_id,request_id,units_json,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at) VALUES(?,?,?,?,?,0,0,10,10,'outbound',100,160)").run(id,kingdom,node,request,'{"militia":5}');
+}
+test("individual expeditions reserve a node exclusively and replay keys are unique per kingdom",()=>{
+ const db=fixture();
+ try{
+  add(db,"a",1,"node_001","req");
+  assert.throws(()=>add(db,"b",2,"node_001","other"),/UNIQUE/);
+  assert.throws(()=>add(db,"c",1,"node_002","req"),/UNIQUE/);
+  add(db,"d",2,"node_002","req");
+  db.exec("UPDATE resource_expeditions SET phase='returning',phase_started_at=160,phase_due_at=220 WHERE id='a'");
+  add(db,"e",2,"node_001","third");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_expeditions").get().n,3);
+ }finally{db.close()}
+});
+test("expedition schema rejects inconsistent time, cargo and missing foreign keys",()=>{
+ const db=fixture();
+ try{
+  add(db,"a",1,"node_001","req");
+  assert.throws(()=>db.exec("UPDATE resource_expeditions SET phase_due_at=99 WHERE id='a'"),/CHECK/);
+  assert.throws(()=>db.exec("UPDATE resource_expeditions SET cargo_resource='wood',cargo_amount=5000000 WHERE id='a'"),/CHECK/);
+  assert.throws(()=>db.exec("UPDATE resource_expeditions SET phase='gathering' WHERE id='a'"),/CHECK/);
+  assert.throws(()=>add(db,"b",99,"node_002","other"),/FOREIGN KEY/);
+  db.exec("UPDATE resource_expeditions SET phase='gathering',phase_started_at=160,phase_due_at=NULL WHERE id='a'");
+  db.exec("UPDATE resource_expeditions SET phase='returning',phase_started_at=180,phase_due_at=240,cargo_resource='wood',cargo_amount=5000000 WHERE id='a'");
+  db.exec("UPDATE resource_expeditions SET phase='completed',phase_started_at=240,phase_due_at=NULL WHERE id='a'");
+  assert.equal(db.prepare("SELECT cargo_amount FROM resource_expeditions WHERE id='a'").get().cargo_amount,5000000);
+ }finally{db.close()}
+});
