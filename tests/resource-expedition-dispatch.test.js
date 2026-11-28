@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
-import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals,recallEmptyResourceExpedition,settleEmptyResourceExpedition,settleLoadedResourceExpedition} from "../resource-expeditions.js";
+import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals,recallEmptyResourceExpedition,settleEmptyResourceExpedition,settleLoadedResourceExpedition,harvestResourceExpedition} from "../resource-expeditions.js";
 const schema=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
 const req="00000000-0000-4000-8000-000000000001";
 const req2="00000000-0000-4000-8000-000000000002";
@@ -22,6 +22,11 @@ function fixture(){
  ALTER TABLE kingdoms ADD COLUMN iron INTEGER NOT NULL DEFAULT 0;
  ALTER TABLE kingdoms ADD COLUMN updated_at TEXT;
  CREATE TABLE resource_ledger(kingdom_id INTEGER,resource TEXT,amount INTEGER,reason TEXT);`);
+ sql.exec(`ALTER TABLE resource_nodes ADD COLUMN node_type TEXT NOT NULL DEFAULT 'forest';
+ ALTER TABLE resource_nodes ADD COLUMN current_resources INTEGER NOT NULL DEFAULT 80;
+ ALTER TABLE resource_nodes ADD COLUMN max_resources INTEGER NOT NULL DEFAULT 100;
+ ALTER TABLE resource_nodes ADD COLUMN regen_rate INTEGER NOT NULL DEFAULT 0;
+ ALTER TABLE resource_nodes ADD COLUMN last_regen INTEGER NOT NULL DEFAULT 100;`);
  sql.exec(schema);
  const db={
   prepare(query){
@@ -164,5 +169,42 @@ test("loaded return rolls back phase, balance and army if ledger write fails",as
   assert.equal(sql.prepare("SELECT phase FROM resource_expeditions").get().phase,"returning");
   assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,0);
   assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,5);
+ }finally{sql.close();}
+});
+
+test("harvest requires arrival and beta flag, consumes node once and credits only at home",async()=>{
+ const {sql,db}=fixture();
+ const env={DB:db,ENVIRONMENT:"beta",BETA_GATHERING_5M_ENABLED:"true"};
+ try{
+  const first=await dispatch(db);assert.equal(first.ok,true);
+  const args={kingdomId:1,id:first.id,now:200};
+  assert.equal((await harvestResourceExpedition({...env,ENVIRONMENT:"production"},args)).code,"DISABLED");
+  assert.equal((await harvestResourceExpedition(env,args)).code,"HARVEST_BLOCKED");
+  assert.equal(await advanceResourceExpeditionArrivals(db,{now:200}),1);
+  assert.equal((await harvestResourceExpedition(env,{...args,kingdomId:2})).code,"NOT_FOUND");
+  sql.exec("UPDATE resource_nodes SET current_resources=79 WHERE id='node_001'");
+  assert.equal((await harvestResourceExpedition(env,args)).code,"NOT_READY");
+  sql.exec("UPDATE resource_nodes SET current_resources=80 WHERE id='node_001'");
+  const result=await harvestResourceExpedition(env,args);assert.equal(result.ok,true);assert.equal(result.amount,5000000);
+  assert.equal((await harvestResourceExpedition(env,args)).replayed,true);
+  assert.equal(sql.prepare("SELECT current_resources FROM resource_nodes WHERE id='node_001'").get().current_resources,0);
+  assert.equal(sql.prepare("SELECT reserved_by_rally FROM resource_nodes WHERE id='node_001'").get().reserved_by_rally,null);
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,0);
+  assert.equal((await settleLoadedResourceExpedition(db,{kingdomId:1,id:first.id,now:299})).code,"RETURN_BLOCKED");
+  assert.equal((await settleLoadedResourceExpedition(db,{kingdomId:1,id:first.id,now:300})).ok,true);
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,5000000);
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,10);
+ }finally{sql.close();}
+});
+test("harvest rollback preserves gathering and stock if node update fails",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const first=await dispatch(db);assert.equal(first.ok,true);
+  assert.equal(await advanceResourceExpeditionArrivals(db,{now:200}),1);
+  sql.exec("CREATE TRIGGER fail_harvest BEFORE UPDATE ON resource_nodes BEGIN SELECT RAISE(ABORT,'harvest failure'); END;");
+  await assert.rejects(harvestResourceExpedition({DB:db,ENVIRONMENT:"beta",BETA_GATHERING_5M_ENABLED:"true"},{kingdomId:1,id:first.id,now:200}),/harvest failure/);
+  assert.equal(sql.prepare("SELECT phase FROM resource_expeditions").get().phase,"gathering");
+  assert.equal(sql.prepare("SELECT current_resources FROM resource_nodes WHERE id='node_001'").get().current_resources,80);
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,0);
  }finally{sql.close();}
 });
