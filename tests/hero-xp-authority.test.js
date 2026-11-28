@@ -12,19 +12,21 @@ function fixture(){
  INSERT INTO heroes VALUES(1,'kael_sunwarden','Legacy name',3,140,'rare'),(1,'legacy','Legacy',7,30,'epic'),(2,'kael_sunwarden','Other kingdom',9,250,'rare');
  INSERT INTO hero_inventory VALUES(1,'kael_sunwarden','blue',4,10);
  `);
+ const calls=[];
  const env={DB:{
   prepare(query){return {bind(...args){return {execute(){return sql.prepare(query).run(...args)}}}}},
-  async batch(statements){sql.exec("BEGIN");try{const results=statements.map(s=>s.execute());sql.exec("COMMIT");return results}catch(e){sql.exec("ROLLBACK");throw e}}
+  async batch(statements){calls.push(statements.length);sql.exec("BEGIN");try{const results=statements.map(s=>s.execute());sql.exec("COMMIT");return results}catch(e){sql.exec("ROLLBACK");throw e}}
  }};
- return {sql,env};
+ return {sql,env,calls};
 }
 test("level-up XP remainder is authoritative, never restored from old equipment binding",async()=>{
- const {sql,env}=fixture();
+ const {sql,env,calls}=fixture();
  try{
   await syncHeroSystems(env,1);
   const before=sql.prepare("SELECT total_changes() AS n").get().n;
   await syncHeroSystems(env,1);
   assert.equal(sql.prepare("SELECT total_changes() AS n").get().n,before);
+  assert.deepEqual(calls,[2,2],"each sync uses one atomic two-statement batch");
   const inventory=sql.prepare("SELECT level,experience FROM hero_inventory WHERE kingdom_id=1 AND hero_key='kael_sunwarden'").get();
   const mirror=sql.prepare("SELECT level,experience,hero_name FROM heroes WHERE kingdom_id=1 AND hero_key='kael_sunwarden'").get();
   assert.deepEqual([inventory.level,inventory.experience],[4,10]);
