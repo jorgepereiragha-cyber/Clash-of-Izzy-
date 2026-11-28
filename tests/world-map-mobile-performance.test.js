@@ -678,3 +678,20 @@ test("castle stone and roof detail is deterministic, bounded and shared across s
  assert.match(source,/for\(const map of architectureTextures\)map\.dispose\(\)/);
  assert.match(source,/releaseGroundDetail\(\);\s*releaseArchitectureDetail\(\)/);
 });
+
+
+test("automatic world resolution adapts during visible marches without moving map anchors",async()=>{
+ const scene=await read("world-map-3d.js");
+ const {createAdaptivePixelScaleController}=await import("../scripts/kingdom-quality.js");
+ const controller=createAdaptivePixelScaleController();
+ for(let i=0;i<90;i++)controller.observe(35);
+ assert.equal(controller.scale,.9);
+ controller.reset();assert.equal(controller.scale,.9);
+ for(let i=0;i<270;i++)controller.observe(16);
+ assert.equal(controller.scale,.95);
+ const res=scene.slice(scene.indexOf("function applyWorldResolution()"),scene.indexOf("function dispose()"));
+ assert.match(res,/preference === "auto" && quality !== "low" && !qualityDowngraded/);
+ assert.match(res,/renderer\.setPixelRatio\(Math\.min\(window\.devicePixelRatio \|\| 1, profileRatioCap, pixelBudgetRatio\) \* scale\)/);
+ assert.doesNotMatch(res,/projectTerritories|camera\.|coi:world-map-projection-changed/);
+ assert.match(scene,/adaptivePixelScale\.observe\(delta\)/);
+});

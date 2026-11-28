@@ -5,6 +5,7 @@ import {worldTerrainHeight,worldTerrainBlend,worldRiverDistance,worldRiverRibbon
 import * as THREE from "three";
 import { readGraphicsChoice } from "./scripts/kingdom-visual-preferences.js";
 import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
+import { createAdaptivePixelScaleController } from "./scripts/kingdom-quality.js";
 import { marchTimestamp, marchVisualProgress, marchVisualPoint, planMarchFormation, planMarchRepresentatives } from "./scripts/march-visual-path.js";
 import {worldSceneBounds,worldSceneFrame,clipWorldRoute,worldPointVisible} from "./world-map-viewport.js";
 import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
@@ -63,6 +64,8 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   let lastFpsCheck = 0;
   let fpsSamples = [];
   let qualityDowngraded = false;
+  // Same hysteresis as city; never raise resolution above the hardware budget.
+  const adaptivePixelScale = createAdaptivePixelScaleController();
   let valhallaModeActive = window.__COI_VALHALLA_ACTIVE === true;
   let valhallaAuroraLight = null;
   let worldHemisphereLight = null;
@@ -742,6 +745,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     lastFrameTime = 0;
     lastFpsCheck = 0;
     fpsSamples = [];
+    adaptivePixelScale.reset();
   }
 
   function checkAndDowngradeQuality(timestamp) {
@@ -787,6 +791,9 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
         if (delta >= 8 && delta <= 1000) {
           fpsSamples.push(1000 / delta);
           if (fpsSamples.length > 60) fpsSamples.shift();
+        }
+        if (preference === "auto" && quality !== "low" && !qualityDowngraded && adaptivePixelScale.observe(delta)) {
+          applyWorldResolution();
         }
       }
       lastFrameTime = timestamp;
@@ -850,13 +857,20 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     camera.top = viewHeight / 2;
     camera.bottom = -viewHeight / 2;
     camera.updateProjectionMatrix();
+    applyWorldResolution();
+    draw();
+    window.dispatchEvent(new CustomEvent("coi:world-map-projection-changed"));
+  }
+
+  function applyWorldResolution() {
+    if (disposed || contextLost || !renderer || !host.clientWidth || !host.clientHeight) return;
+    const width = host.clientWidth, height = host.clientHeight;
     const maxPixelCount = quality === "high" ? 3200000 : quality === "balanced" ? 1800000 : 1000000;
     const pixelBudgetRatio = Math.sqrt(maxPixelCount / (width * height));
     const profileRatioCap = quality === "high" ? 1.5 : quality === "balanced" ? 1.15 : 1;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profileRatioCap, pixelBudgetRatio));
+    const scale = preference === "auto" && quality !== "low" && !qualityDowngraded ? adaptivePixelScale.scale : 1;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profileRatioCap, pixelBudgetRatio) * scale);
     renderer.setSize(width, height, false);
-    draw();
-    window.dispatchEvent(new CustomEvent("coi:world-map-projection-changed"));
   }
 
   function dispose() {
