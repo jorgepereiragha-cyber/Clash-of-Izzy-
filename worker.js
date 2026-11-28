@@ -382,7 +382,7 @@ const WORLD_RESOURCE_SITES=[
   ["grey_rock","Rochedo Cinzento","mountain",-32,-14,"stone"],
   ["iron_vein","Veio de Ferro","mountain",34,-25,"iron"],
   ["old_mine","Mina Abandonada","mountain",-35,28,"iron"]
- ];
+];
 export async function ensureKingdom(env,playerId){
   // The entire foundation is one transaction. A random guard identifies
   // only the kingdom inserted by this invocation, never a legacy kingdom.
@@ -407,9 +407,19 @@ export async function ensureKingdom(env,playerId){
       "AND NOT EXISTS(SELECT 1 FROM world_territories t WHERE t.map_region=1 AND t.x>pos.x-5 AND t.x<pos.x+5 AND t.z>pos.z-5 AND t.z<pos.z+5) "+
       "AND NOT EXISTS(SELECT 1 FROM resource_nodes n WHERE n.map_x>pos.x-5 AND n.map_x<pos.x+5 AND n.map_y>pos.z-5 AND n.map_y<pos.z+5) "+
       "AND NOT EXISTS(SELECT 1 FROM world_monsters m WHERE m.map_region=1 AND m.x>pos.x-5 AND m.x<pos.x+5 AND m.z>pos.z-5 AND m.z<pos.z+5) "+
-      "AND NOT EXISTS(SELECT 1 FROM reserved p WHERE ABS(p.x-pos.x)<p.clearance AND ABS(p.z-pos.z)<p.clearance) ORDER BY pos.slot LIMIT 1) "+
+      "AND NOT EXISTS(SELECT 1 FROM reserved p WHERE ABS(p.x-pos.x)<p.clearance AND ABS(p.z-pos.z)<p.clearance) ORDER BY pos.slot LIMIT 1), "+
+      // If the window is full, start the next row beyond every reserved footprint.
+      // Otherwise each retry would scan the same blocked slots.
+      "frontier(row_number) AS (SELECT CAST(MAX("+
+      "COALESCE((SELECT MAX(map_z) FROM kingdoms WHERE map_region=1),0)+8,"+
+      "COALESCE((SELECT MAX(z) FROM world_territories WHERE map_region=1),0)+5,"+
+      "COALESCE((SELECT MAX(map_y) FROM resource_nodes),0)+5,"+
+      "COALESCE((SELECT MAX(z) FROM world_monsters WHERE map_region=1),0)+5,"+
+      "(SELECT MAX(z+clearance) FROM reserved),"+
+      "(SELECT MAX(z) FROM positions))/5 AS INTEGER)+11 WHERE NOT EXISTS(SELECT 1 FROM next_slot)), "+
+      "chosen AS (SELECT slot,x,z FROM next_slot UNION ALL SELECT row_number*20,-50,(row_number-10)*5 FROM frontier) "+
       "INSERT INTO kingdoms(player_id,kingdom_name,food,wood,stone,iron,gold,last_production_at,map_region,map_slot,map_x,map_z) "+
-      "SELECT p.id,?,?,?,?,?,?,?,1,slot,x,z FROM next_slot CROSS JOIN players p WHERE p.player_id=? AND NOT EXISTS(SELECT 1 FROM kingdoms WHERE player_id=p.id)"
+      "SELECT p.id,?,?,?,?,?,?,?,1,slot,x,z FROM chosen CROSS JOIN players p WHERE p.player_id=? AND NOT EXISTS(SELECT 1 FROM kingdoms WHERE player_id=p.id)"
       :
       "WITH destination AS (SELECT MAX(COALESCE((SELECT MAX(realm_id) FROM realm_openings),1),"+
       "CASE WHEN (SELECT COUNT(*) FROM kingdoms)>=1000 THEN 3 WHEN (SELECT COUNT(*) FROM kingdoms)>=700 THEN 2 ELSE 1 END) AS realm_id), "+
@@ -596,7 +606,6 @@ async function applyProduction(env,kingdomId){
   await env.DB.batch(writes);
 }
 async function seedWorld(env,region=1){
-
  await env.DB.batch(WORLD_RESOURCE_SITES.map(n=>env.DB.prepare("INSERT OR IGNORE INTO world_territories(territory_key,name,terrain,x,z,resource_type,resource_rate,map_region) VALUES(?,?,?,?,?,?,?,?)").bind(n[0]+(region===1?"":"_realm_"+region),...n.slice(1),90,region)));
 }
 async function processMarches(env,kingdomId,batchSize=50){
@@ -1756,6 +1765,10 @@ async function gameAction(env,playerId,body){
     ]);
     if(result.some(row=>row?.meta?.changes!==1))return json({error:"Feridos, hospital ou recursos alterados. Sincronize o reino."},409);
   }else if(type==="train"){
+    // Beta rejects malformed orders rather than silently training a different unit or quantity.
+    if(env.ENVIRONMENT==="beta"&&(typeof body.unit!=="string"||!Object.hasOwn(UNITS,body.unit)||
+      !Number.isSafeInteger(body.quantity)||body.quantity<1||body.quantity>100))
+      return json({error:"Informe uma tropa válida e uma quantidade inteira de 1 a 100."},400);
     const unit=String(body.unit||"militia"),quantity=Math.max(1,Math.min(100,Math.floor(Number(body.quantity)||10)));
     const spec=Object.hasOwn(UNITS,unit)?UNITS[unit]:null;if(!spec)return json({error:"Tipo de tropa inválido."},400);
     const requiredBuilding=TRAINING_FACILITIES[unit];

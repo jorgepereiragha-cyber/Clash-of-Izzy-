@@ -3,13 +3,14 @@ import { readFile } from "node:fs/promises";
 
 const src = (await readFile(new URL("../rally-ui.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
 
-function runRallySession(storages) {
+function runRallySession(storages, waitForResponse = () => {}) {
   const status={ textContent:"",classList:{toggle() {}} };
   const captured=[],listeners={};
   const document={hidden:false,getElementById:id=>id==="rally-status"?status:null,addEventListener(){}};
   const window={...storages,setInterval() {},addEventListener(name,callback){listeners[name]=callback;}};
   const fetch=async(path,options)=>{
     captured.push({path,authorization:options.headers.Authorization});
+    await waitForResponse();
     return {ok:true,async json(){return {nodes:[],rallies:[],in_alliance:false}}};
   };
   vm.runInNewContext(src,{window,document,fetch,console}, {filename:"rally-ui.js"});
@@ -41,12 +42,19 @@ test("rally shows actionable storage error without sending unauthorized requests
   assert.match(client.status.textContent,/bloqueou o armazenamento/);
 });
 
-test("rally refreshes nodes on realtime invalidation without duplicate concurrent requests",async()=>{
- const client=runRallySession({localStorage:{getItem(){return "valid-token"}}});
- for(let i=0;i<12;i++)await Promise.resolve();
+test("rally coalesces realtime invalidations into one follow-up after the active read",async()=>{
+ const responses=[];
+ const client=runRallySession({localStorage:{getItem(){return "valid-token"}}},
+  ()=>new Promise(resolve=>responses.push(resolve)));
+ const invalidate=client.listeners["coi:refresh-resource-nodes"];
  assert.equal(client.captured.length,1);
- client.listeners["coi:refresh-resource-nodes"]();
- client.listeners["coi:refresh-resource-nodes"]();
- for(let i=0;i<12;i++)await Promise.resolve();
+ invalidate();
+ invalidate();
+ assert.equal(client.captured.length,1);
+ responses.shift()();
+ await new Promise(setImmediate);
+ assert.equal(client.captured.length,2);
+ responses.shift()();
+ await new Promise(setImmediate);
  assert.equal(client.captured.length,2);
 });

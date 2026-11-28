@@ -250,6 +250,13 @@ function renderMap() {
       }, document);
       portrait.classList.add("territory-castle-art");
       button.append(portrait);
+      const level = Number(territory.castle_level ?? territory.level);
+      if (Number.isSafeInteger(level) && level > 0) {
+        const levelBadge = make("span", "territory-castle-level", fmt(level));
+        levelBadge.setAttribute("aria-hidden", "true");
+        button.setAttribute("aria-label", button.getAttribute("aria-label") + ", nível " + fmt(level));
+        button.append(levelBadge);
+      }
     } else {
       button.append((!isThrone&&worldResourceArt(territory.resource_type,document))||make("span", "", resource.icon));
     }

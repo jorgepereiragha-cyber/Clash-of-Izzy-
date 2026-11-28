@@ -68,7 +68,8 @@ test("servidor cria um reino no mundo mais recente em INSERT único e nunca cruz
   assert.match(worker,/INSERT OR IGNORE INTO realm_openings\(realm_id\) SELECT 2/);
   assert.match(worker,/INSERT OR IGNORE INTO realm_openings\(realm_id\) SELECT 3/);
   assert.match(worker,/WHERE wt\.map_region=\?/);
-  assert.match(worker,/AND map_region=\?"\)\.bind\(targetId,Number\(k\.map_region\)\|\|1\)/);
+  assert.match(worker,/const region=Number\(k\.map_region\)\|\|1;/);
+  assert.match(worker,/AND map_region=\?"\)\.bind\(targetId,region\)/);
   assert.match(worker,/AND map_region=\?"\)\.bind\(territoryId,Number\(k\.map_region\)\|\|1\)/);
   assert.match(worker,/seedWorld\(env,Number\(kingdom\.map_region\)\|\|1\)/);
   assert.match(worker,/\/api\/realms\/status/);

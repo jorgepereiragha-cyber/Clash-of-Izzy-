@@ -27,8 +27,9 @@ function fixture() {
  CREATE TABLE world_monsters(map_region INTEGER,x INTEGER,z INTEGER);
  `);
  let fail=false;
- const DB={
-  prepare(query){return {bind(...args){return {
+ function statement(query,args=[]){
+  return {
+   bind(...params){return statement(query,params)},
    async first(){return sql.prepare(query).get(...args)||null},
    async all(){return {results:sql.prepare(query).all(...args)}},
    async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}}},
@@ -37,7 +38,10 @@ function fixture() {
     if(query.startsWith("SELECT "))return {results:sql.prepare(query).all(...args)};
     return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}}
    }
-  }}}},
+  };
+ }
+ const DB={
+  prepare:statement,
   async batch(statements){sql.exec("BEGIN");try{const results=statements.map(s=>s.execute());sql.exec("COMMIT");return results}catch(e){sql.exec("ROLLBACK");throw e}}
  };
  return {sql,env:{DB},fail:()=>{fail=true},recover:()=>{fail=false}};
@@ -119,5 +123,21 @@ test("beta placement skips the imperial throne and its immediate surroundings",a
   assert.ok(p.map_slot>=212);
   assert.ok(Math.abs(p.map_x)>=10||Math.abs(p.map_z)>=10);
   assert.deepEqual([sql.prepare("SELECT map_x FROM kingdoms WHERE id=?").get(legacy).map_x,sql.prepare("SELECT map_z FROM kingdoms WHERE id=?").get(legacy).map_z],[-5,0]);
+ }finally{sql.close()}
+});
+
+test("beta opens a clear row when every candidate slot is occupied",async()=>{
+ const {sql,env}=fixture();
+ try{
+  env.ENVIRONMENT="beta";
+  sql.exec(`
+   WITH RECURSIVE slots(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM slots WHERE n<127)
+   INSERT INTO resource_nodes(map_x,map_y) SELECT ((n%20)-10)*5,(n/20-10)*5 FROM slots;
+   INSERT INTO world_monsters VALUES(1,-50,40),(2,-50,45);
+  `);
+  const ids=await Promise.all([ensureKingdom(env,"overflow_a"),ensureKingdom(env,"overflow_b")]);
+  const positions=ids.map(id=>sql.prepare("SELECT map_region,map_slot,map_x,map_z FROM kingdoms WHERE id=?").get(id));
+  assert.deepEqual(positions.map(({map_region,map_slot,map_x,map_z})=>[map_region,map_slot,map_x,map_z]),[[1,400,-50,50],[1,402,-40,50]]);
+  assert.equal(await ensureKingdom(env,"overflow_a"),ids[0]);
  }finally{sql.close()}
 });
