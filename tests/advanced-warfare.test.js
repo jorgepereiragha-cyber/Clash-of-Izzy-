@@ -34,3 +34,19 @@ test("world map oferece painel e ativos PWA do sistema de guerra", async () => {
  assert.ok(worker.includes("processDueRallies"));
  assert.ok(sw.includes("/rally-ui.js"));
 });
+
+test("rally travel uses the actual castle location and preserves the minimum duration",async()=>{
+ const {rallyTravelSeconds}=await import("../rally.js");
+ const node={x:0,z:0};
+ assert.equal(rallyTravelSeconds({x:0,z:0},node),60);
+ assert.equal(rallyTravelSeconds({x:0,z:2500},node),250);
+ assert.equal(rallyTravelSeconds({x:1500,z:2000},node,25),200);
+ assert.equal(rallyTravelSeconds({x:0,z:-2500},node),250);
+ assert.equal(rallyTravelSeconds({x:0,z:2500},node,-100),250);
+ assert.equal(rallyTravelSeconds({x:0,z:2500},node,NaN),250);
+ assert.equal(rallyTravelSeconds({x:null,z:0},node),null);
+ assert.equal(rallyTravelSeconds({x:0,z:0},{x:Infinity,z:0}),null);
+ const source=await read("rally.js");
+ assert.match(source,/if\(env\.ENVIRONMENT==="beta"\)\{\s*const home=await env\.DB\.prepare\("SELECT map_x,map_z FROM kingdoms WHERE id=\?"\)/);
+ assert.match(source,/rallyTravelSeconds\(origin,\{x:node\.map_x,z:node\.map_y\},petBonuses\.marchSpeedPercent\)/);
+});
