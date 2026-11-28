@@ -25,3 +25,7 @@ export function withExpeditionSlotGuard(sql,env,kingdomColumn){
  if(sql.split(predicate).length!==2)throw new Error("Missing or ambiguous legacy march slot guard");
  return sql.replace(predicate,"("+predicate.slice(0,-2)+expeditionSlotSuffix(env,kingdomColumn)+")<?");
 }
+
+export function expeditionDispatchEnabled(env){
+ return expeditionAccountingEnabled(env)&&env.GAME_4X_SYSTEMS_ENABLED==="true"&&env.BETA_GATHERING_5M_ENABLED==="true"&&env.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true";
+}
