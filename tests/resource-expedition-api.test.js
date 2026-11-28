@@ -41,3 +41,17 @@ test("worker route shares existing authenticated military quotas and checks migr
  for(const flag of ["BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED"])assert.equal(JSON.parse(config).vars[flag],"false");
  for(const file of ["resource-expeditions.js","resource-expedition-accounting.js","resource-expedition-api.js"])assert.ok(ignore.split(/\r?\n/).includes(file));
 });
+
+
+test("game state and scheduled recovery share the disabled accounting guard",async()=>{
+ const worker=await readFile(new URL("../worker.js",import.meta.url),"utf8");
+ const state=worker.slice(worker.indexOf("async function gameState(env,playerId)"),worker.indexOf("async function gameAction(env,playerId,body)"));
+ assert.ok(state.includes("if(expeditionAccountingEnabled(env)){"));
+ assert.ok(state.includes("reconcileKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id,limit:5})"));
+ assert.ok(state.includes("expeditionAccountingEnabled(env)?await listKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id}):[]"));
+ const scheduled=worker.slice(worker.indexOf("async scheduled(controller,env)"),worker.indexOf("async fetch(request,env)"));
+ assert.ok(scheduled.includes("if(expeditionAccountingEnabled(env)){"));
+ assert.ok(scheduled.includes("await reconcileDueResourceExpeditions(env.DB)"));
+ const config=JSON.parse(await readFile(new URL("../wrangler.beta.jsonc",import.meta.url),"utf8"));
+ assert.equal(config.triggers,undefined);
+});
