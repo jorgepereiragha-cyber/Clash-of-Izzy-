@@ -129,7 +129,7 @@ export function focusMarchFormation(){
 }
 export function focusMapMarker(marker) {
   if (!marker) return;
-  if (marker.hasAttribute("data-outside-sector")) returnToCastleMap();
+  if (marker.hasAttribute("data-outside-sector")) returnToCastleMap({ preserveTarget: true });
   const map = $("worldMap");
   const { clientWidth:width, clientHeight:height } = map;
   const zoom = Math.max(mapViewport.zoom, 1.75);
@@ -686,9 +686,17 @@ function renderSectorControls() {
   $("mapSectorFirst").hidden=!mapSector?.after;
   $("mapSectorNext").hidden=mapSector?.nextCursor==null;
 }
-function returnToCastleMap() {
+function returnToCastleMap({ preserveTarget = false } = {}) {
   sectorRefreshGate.invalidate();
   mapSector=null;
+  if(!preserveTarget){
+    selectedTerritoryId=null;
+    selectedHunt=null;
+    selectedResourceNode=null;
+    window.dispatchEvent(new Event("coi:territory-selected"));
+  }
+  $("mapSectorX").value=String(Math.round(state.kingdom.map_x));
+  $("mapSectorZ").value=String(Math.round(state.kingdom.map_z));
   $("mapSectorStatus").textContent="";
   renderSectorControls();
   resetMapViewport();
@@ -726,7 +734,7 @@ $("mapSectorForm").addEventListener("submit",event=>{
   event.preventDefault();
   void visitSector($("mapSectorX").value,$("mapSectorZ").value);
 });
-$("mapSectorHome").addEventListener("click",returnToCastleMap);
+$("mapSectorHome").addEventListener("click",()=>returnToCastleMap());
 $("mapSectorFirst").addEventListener("click",()=>{if(mapSector)void visitSector(mapSector.x,mapSector.z);});
 $("mapSectorNext").addEventListener("click",()=>{
   if(mapSector?.nextCursor!=null)void visitSector(mapSector.x,mapSector.z,mapSector.nextCursor);
