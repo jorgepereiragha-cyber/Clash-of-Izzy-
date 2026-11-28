@@ -100,7 +100,9 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
   assert.doesNotMatch(publicHtml,/id="play-browser"|kingdom\.html/);
   assert.match(publicHtml,/id="download-invite" aria-disabled="true"/);
   assert.doesNotMatch(publicHtml,/shot-placeholder|feature-card|gallery-grid/);
-  assert.match(publicHtml,/<details class="details">/);
+  assert.doesNotMatch(publicHtml,/<details|share-row|id="share-portal"|href="\/apoie\.html"/);
+  assert.ok(publicHtml.indexOf("<h1>") < publicHtml.indexOf('class="crest"'));
+  assert.match(publicHtml,/Construa seu reino\. Reúna seus heróis\. Conquiste Eldoria\./);
   assert.match(publicHtml,/id="checksum-link" hidden/);
   assert.match(publicHtml,/function validAsset\(asset, expectedName\)/);
   assert.doesNotMatch(publicHtml,/href="\/(?:kingdom|world|arena)\.html"/);
