@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
 import {marchSlots} from "../march-slots.js";
+import {withExpeditionSlotGuard} from "../resource-expedition-accounting.js";
 const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 
 test("até cinco filas de marcha evoluem pelo castelo e tecnologia, sem cobrança",()=>{
@@ -56,8 +57,10 @@ test("map offers four editable quick formations and disables occupied queues",as
 test("atomic dispatch refuses stale ownership, realm, throne, castle and gather resource without troop debit",async()=>{
  const worker=await read("worker.js");
  const action=worker.slice(worker.indexOf('}else if(type==="march"){'),worker.indexOf('}else if(type==="battle"){'));
- const debit=action.match(/const debit=env\.DB\.prepare\("([^"\n]+)"\)/)?.[1];
+ const debit=action.match(/const marchDebitSql="([^"\n]+)";/)?.[1];
+ assert.ok(action.includes('env.DB.prepare(withExpeditionSlotGuard(marchDebitSql,env,"army_units.kingdom_id"))'));
  assert.ok(debit,"extract exact worker troop debit SQL");
+ assert.equal(withExpeditionSlotGuard(debit,{},"army_units.kingdom_id"),debit);
  const db=new DatabaseSync(":memory:");
  try{
   db.exec("CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,map_region INTEGER); CREATE TABLE world_territories(id INTEGER PRIMARY KEY,map_region INTEGER,territory_kind TEXT,territory_key TEXT,owner_kingdom_id INTEGER,resource_type TEXT); CREATE TABLE army_units(kingdom_id INTEGER,tier INTEGER,unit_type TEXT,quantity INTEGER); CREATE TABLE marches(kingdom_id INTEGER,status TEXT); INSERT INTO kingdoms VALUES(1,1); INSERT INTO army_units VALUES(1,1,'militia',100),(1,1,'archer',100); INSERT INTO world_territories VALUES(10,1,'resource','forest_10',NULL,'wood');");
@@ -91,5 +94,12 @@ test("atomic dispatch refuses stale ownership, realm, throne, castle and gather 
    const after=db.prepare("SELECT quantity FROM army_units ORDER BY unit_type").all().map(r=>r.quantity);
    assert.deepEqual(after,allowed?[80,90]:before,kind+" "+mutation);
   }
+  reset();
+  db.exec("CREATE TABLE resource_expeditions(kingdom_id INTEGER,phase TEXT); INSERT INTO resource_expeditions VALUES(1,'outbound')");
+  const enabled={ENVIRONMENT:"beta",BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true"};
+  const guarded=withExpeditionSlotGuard(debit,enabled,"army_units.kingdom_id");
+  assert.equal(Number(db.prepare(guarded).run(units,1,units,units,1,2,1,1,1,10,"gather","gather","gather").changes),0);
+  db.exec("UPDATE resource_expeditions SET phase='completed'");
+  assert.equal(Number(db.prepare(guarded).run(units,1,units,units,1,2,1,1,1,10,"gather","gather","gather").changes),2);
  }finally{db.close()}
 });
