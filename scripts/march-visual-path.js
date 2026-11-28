@@ -43,3 +43,25 @@ export function planMarchRepresentatives(value,budget){
  }
  return result;
 }
+
+/** Presentation only: a deadline never settles an expedition on the client. */
+export function marchCountdown(march, now = Date.now()){
+ if(march?.status !== "marching" || !Number.isFinite(now))return null;
+ const start=marchTimestamp(march.started_at),end=marchTimestamp(march.arrives_at);
+ if(!Number.isFinite(end))return null;
+ const seconds=Math.max(0,Math.ceil((end-now)/1000));
+ const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds/60)%60;
+ const label=[hours,minutes,seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
+ return {seconds,label,progress:Number.isFinite(start)&&end>start?marchVisualProgress(now,start,end):null};
+}
+export function prioritizeMarches(marches){
+ if(!Array.isArray(marches))return [];
+ const active=m=>m?.status==="marching"||m?.status==="returning";
+ const eta=m=>{const n=marchTimestamp(m?.arrives_at);return Number.isFinite(n)?n:Infinity;};
+ return marches.filter(Boolean).slice().sort((a,b)=>{
+  if(active(a)!==active(b))return active(a)?-1:1;
+  if(!active(a))return 0;
+  const x=eta(a),y=eta(b);
+  return x===y?0:x<y?-1:1;
+ });
+}
