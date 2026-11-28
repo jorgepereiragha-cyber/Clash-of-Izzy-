@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 
 const manifest = JSON.parse(await readFile(new URL("../assets/3d/manifest.json", import.meta.url), "utf8"));
 const toUrl = path => new URL("../" + path.replace(/^\/+/, ""), import.meta.url);
@@ -133,4 +133,31 @@ test("siege workshop uses distinct local CC0 art without external dependencies",
     primitive.attributes.COLOR_0 === undefined)));
   assert.ok([...(g.images || []), ...(g.buffers || [])].every(x => x.uri === undefined));
   assert.equal(Object.values(manifest.files).filter(x => x.sha256 === provenance.sha256).length, 1);
+});
+
+test("GLB bundle budget includes disabled and unregistered files cannot bypass it", async () => {
+  const root = new URL("../assets/3d/", import.meta.url);
+  const entries = [...manifest.models, ...manifest.props, ...manifest.units];
+  const registered = new Set(entries.map(asset => asset.src));
+  assert.equal(registered.size, entries.length, "duplicate model path");
+  const provenance = Object.keys(manifest.files).filter(src => /\.glb$/i.test(src));
+  assert.deepEqual(provenance.sort(), [...registered].sort());
+  const actual = [];
+  async function walk(directory, prefix) {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const src = prefix + entry.name;
+      assert.ok(!entry.isSymbolicLink(), "unexpected asset symlink: " + src);
+      if (entry.isDirectory()) await walk(new URL(encodeURIComponent(entry.name) + "/", directory), src + "/");
+      else if (/\.glb$/i.test(entry.name)) actual.push(src);
+    }
+  }
+  await walk(root, "/assets/3d/");
+  assert.deepEqual(actual.sort(), [...registered].sort(), "all shipped GLBs must be registered");
+  let bytes = 0;
+  for (const src of actual) {
+    const data = await readFile(toUrl(src));
+    assert.equal(data.length, manifest.files[src].bytes, src + " provenance bytes");
+    bytes += data.length;
+  }
+  assert.ok(bytes < 4_600_000, "all shipped GLBs must stay below 4.6 MB");
 });
