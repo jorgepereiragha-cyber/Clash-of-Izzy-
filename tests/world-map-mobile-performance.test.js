@@ -195,6 +195,15 @@ test("resource filters preserve distinct collection states and use shared isomet
  assert.equal(filter({collection_amount:0,reserved_by_rally:"r"},"regenerating"),false);
  assert.equal(filter({collection_amount:5000000},"regenerating"),false);
  assert.match(html,/id="resourceMapType"/);
+ assert.match(html,/id="resourceMapLevel"/);
+ const levelMatch=runInNewContext(ui.slice(start,end)+"\nnodeMatchesLevel");
+ assert.equal(levelMatch({level:3},"3"),true);
+ assert.equal(levelMatch({level:3},"2"),false);
+ assert.equal(levelMatch({level:3},"all"),true);
+ assert.equal(levelMatch({level:3},"3.5"),false);
+ assert.equal(levelMatch({level:3},"invalid"),false);
+ assert.match(ui,/resourceTypeFilter\.value=target/);
+ assert.match(ui,/nodeMatchesLevel\(node,resourceLevelFilter\?\.value\)/);
  assert.match(ui,/nodeMatchesMapFilter\(node,resourceFilter\?\.value\)&&nodeMatchesMapFilter\(node,resourceTypeFilter\?\.value\)/);
  assert.match(html,/value="ready">Prontos para coleta/);
  assert.match(ui,/if\(selectedNodeId&&!filteredNodes\(\)\.some\(node=>node\.id===selectedNodeId\)\)selectNode\(null\)/);
