@@ -162,3 +162,28 @@ test("dragon and troop portraits share a complete atlas without duplicate symbol
    assert.ok(group.every(m=>m[2].includes("<path")),"missing portrait geometry");
  }
 });
+
+
+test("art bootstrap recovers after temporary manifest failure without request storms",async()=>{
+ const {createArtManifestRecovery}=await import("../scripts/kingdom-entity-art-boot.js");
+ let time=1000,calls=0,installed=0;
+ const recover=createArtManifestRecovery(async()=>{
+  calls++;
+  if(calls===1)throw Error("offline");
+  return manifest;
+ },value=>{assert.equal(value,manifest);installed++;},{now:()=>time});
+ const first=recover();
+ assert.equal(first,recover());
+ assert.equal(await first,false);
+ assert.equal(await recover(),false);
+ time+=4999;
+ assert.equal(await recover(),false);
+ assert.equal(calls,1);
+ time++;
+ const second=recover();
+ assert.equal(second,recover());
+ assert.equal(await second,true);
+ assert.equal(await recover(),true);
+ assert.equal(calls,2);
+ assert.equal(installed,1);
+});
