@@ -22,3 +22,14 @@ Reutilizar o controlador de escala adaptativa do reino no mapa mundial durante m
 - https://fire-emblem-heroes.com/en/system/
 - https://unity.com/blog/games/optimize-your-mobile-game-performance-expert-tips-on-graphics-and-assets
 - https://developer.samsung.com/galaxy-gamedev/resources/articles/asset.html
+
+
+## Referências adicionais verificadas
+- Infinite Borders (NetEase, China): rotas estratégicas de aliança e marcações privadas, terreno que condiciona passagem e abastecimento. https://www.infinitebordersgame.com/news/update/20240830/39304_1178009.html ; https://www.infinitebordersgame.com/news/notice/20260106/39306_1280386.html
+- Romance of the Three Kingdoms XIV (Japão): linhas de abastecimento, fronteiras e consumo dependente da rota. https://www.koeitecmoamerica.com/manual/rtk14/en/5100.html
+- Android: estabilidade de frames e controle térmico. https://developer.android.com/games/optimize/power ; https://developer.android.com/games/optimize/adpf
+
+## Sequência de aplicação em Eldoria
+1. Mapa: testar legibilidade de rotas de marcha e fronteiras com 10+ destacamentos; proposta futura de marcações privadas de aliança, autorizadas no servidor. Não introduzir bloqueio de rota nem custo de abastecimento sem simulação e migração compatível.
+2. Operação: medir intervalos de frames e consumo térmico por 20 minutos em dois aparelhos físicos. A resolução adaptativa só altera o framebuffer; não confundir esse controle WebGL com integração nativa de ADPF/Swappy.
+3. Ativação: primeiro validar SHA combinado, D1 isolado com migrations, operações concorrentes e retorno; depois preview remoto, APK e aprovação de produção. Não habilitar expedições novas sem confirmar migração 0051, reconciliar estado e testar desligamento seguro. Manter pagamentos separados.
