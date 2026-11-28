@@ -1,4 +1,4 @@
-import { worldRenderMarches } from "./scripts/resource-expedition-visuals.js";
+import { worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import {createWorldMonsterLayer} from "./scripts/world-monster-models.js";
 import { castleSkinPalettes } from "./scripts/castle-skin-visuals.js";
 import {worldTerrainHeight,worldTerrainBlend,worldRiverDistance,worldRiverRibbon,worldGroundUV,createWorldGroundDetail,createWorldArchitectureDetail} from "./scripts/world-map-terrain.js";
@@ -644,14 +644,23 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   function createMarchFormation(march) {
     const group = new THREE.Group();
     const formation = planMarchFormation(march.march_type, quality);
-    const material = formation.color === "red" ? shared.redTroop :
-      formation.color === "green" ? shared.forest : formation.color === "gold" ? shared.neutral : shared.blueTroop;
+    const cue=expeditionVisualCue(march);
+    const tint=cue?.tint||formation.color;
+    const material = tint === "red" ? shared.redTroop :
+      tint === "green" ? shared.forest : tint === "gold" ? shared.neutral : shared.blueTroop;
     const representatives=planMarchRepresentatives(march.units_json,formation.positions.length);
     const positions=representatives.length?formation.positions.slice(0,representatives.length):formation.positions;
     const soldiers=positions.map(([x,z],index)=>createSoldier(group,material,x,z,index,representatives[index]||"spearman"));
     const flagPole = box(group, .07, 1.45, .07, shared.gold, 0, 1.25, -.72);
     flagPole.castShadow = false;
     box(group, .67, .35, .06, material, .3, 1.73, -.72);
+    if(cue?.loaded){
+      // A small cargo chest behind the banner, within the existing march mesh budget.
+      const chest=box(group,.48,.36,.38,shared.wood,0,.23,-1.08);
+      chest.castShadow=false;
+      const clasp=box(group,.09,.16,.025,shared.gold,0,.25,-1.275);
+      clasp.castShadow=false;
+    }
     group.scale.setScalar(.9);
     armyRoot.add(group);
     return {
