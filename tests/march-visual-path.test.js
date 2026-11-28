@@ -79,3 +79,12 @@ test("countdown reflects the server deadline but cannot declare a completed marc
  assert.match(ui,/Aguardando confirmação do servidor/);
  assert.match(ui,/if\(!document\.hidden\)\{tacticalMarches\(\);updateMarchCountdowns\(\);\}/);
 });
+
+
+test("march and castle queue clocks use UTC across supported server timestamp formats",()=>{
+ const instant=Date.parse("2026-11-28T20:00:00.125Z");
+ for(const timestamp of ["2026-11-28 20:00:00.125","2026-11-28T20:00:00.125","2026-11-28T20:00:00.125Z","2026-11-28T17:00:00.125-03:00"]){
+  assert.equal(marchTimestamp(timestamp),instant);
+ }
+ for(const timestamp of [null,123,"","tomorrow","2026-11-28","11/28/2026"])assert.ok(Number.isNaN(marchTimestamp(timestamp)));
+});

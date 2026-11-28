@@ -643,3 +643,38 @@ test("resource snapshot failure disables mutations while preserving map inspecti
  assert.match(ui,/busy\|\|!rallySnapshotFresh\|\|amount<1/);
  assert.match(ui,/addAction\(actions,"Ver no mapa",\(\)=>locateNode\(node\)\)/);
 });
+
+
+test("world terrain uses one bounded periodic detail texture anchored to absolute coordinates",async()=>{
+ const {worldGroundUV,createWorldGroundDetail}=await import("../scripts/world-map-terrain.js");
+ const a=createWorldGroundDetail(),b=createWorldGroundDetail();
+ assert.equal(a.size,128);assert.equal(a.data.length,128*128*4);assert.deepEqual(a,b);
+ const values=new Set();for(let i=0;i<a.data.length;i+=4){assert.equal(a.data[i+3],255);assert.equal(a.data[i],a.data[i+1]);assert.equal(a.data[i],a.data[i+2]);assert.ok(a.data[i]>=170);values.add(a.data[i]);}
+ assert.ok(values.size>30);
+ assert.deepEqual(worldGroundUV(16,-8),[2,1]);assert.deepEqual(worldGroundUV(-8,16),[-1,-2]);
+ const source=await read("world-map-3d.js");
+ assert.match(source,/quality==="low"\|\|shared\.terrainGround\.map/);
+ assert.match(source,/uvs\.push\(\.\.\.worldGroundUV\(x,z\)\)/);
+ assert.match(source,/texture\.generateMipmaps=true/);
+ assert.match(source,/renderer\.shadowMap\.enabled = false;\s*releaseGroundDetail\(\)/);
+ assert.match(source,/releaseGroundDetail\(\);\s*Object\.values\(shared\)/);
+});
+
+
+test("castle stone and roof detail is deterministic, bounded and shared across skins",async()=>{
+ const {createWorldArchitectureDetail}=await import("../scripts/world-map-terrain.js");
+ const stone=createWorldArchitectureDetail("stone"),roof=createWorldArchitectureDetail("roof");
+ for(const [kind,detail] of [["stone",stone],["roof",roof]]){
+  assert.equal(detail.size,128);assert.equal(detail.data.length,65536);
+  assert.deepEqual(detail,createWorldArchitectureDetail(kind));
+  assert.ok(detail.data[0]<detail.data[(2*128+2)*4]);
+  for(let i=0;i<detail.data.length;i+=4){assert.equal(detail.data[i+3],255);assert.equal(detail.data[i],detail.data[i+1]);assert.equal(detail.data[i],detail.data[i+2]);}
+ }
+ assert.notDeepEqual(stone.data,roof.data);
+ assert.throws(()=>createWorldArchitectureDetail("invalid"),TypeError);
+ const source=await read("world-map-3d.js");
+ assert.match(source,/quality==="low"\|\|architectureTextures\.size/);
+ assert.match(source,/themes\.flatMap\(t=>\[t\.wall,t\.wallLight\]\)/);
+ assert.match(source,/for\(const map of architectureTextures\)map\.dispose\(\)/);
+ assert.match(source,/releaseGroundDetail\(\);\s*releaseArchitectureDetail\(\)/);
+});

@@ -1,8 +1,10 @@
 // Original presentation-only interpolation. Does not alter authoritative arrival or combat.
 export function marchTimestamp(value){
  if(typeof value!=="string")return NaN;
- const utc=/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)?value.replace(" ","T")+"Z":value;
- return Date.parse(utc);
+ // Interpret D1 UTC timestamps consistently, including fractional seconds.
+ const input=value.trim().replace(" ","T");
+ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/i.test(input))return NaN;
+ return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(input)?input:input+"Z");
 }
 export function marchVisualProgress(now,start,end){
  if(![now,start,end].every(Number.isFinite)||end<=start)return 0;

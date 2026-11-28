@@ -33,3 +33,40 @@ export function worldRiverRibbon({segments=96,halfWidth=.75,offset=-.05}={}){
  }
  return {positions,indices};
 }
+
+// Small periodic neutral detail map; biome vertex colors remain authoritative.
+// Stable world-space UVs prevent texture movement when scrolling between sectors.
+export function worldGroundUV(x,z){return [x/8,-z/8];}
+export function createWorldGroundDetail(){
+ const size=128,data=new Uint8Array(size*size*4),tau=Math.PI*2;
+ const wrap=n=>((n%size)+size)%size;
+ const hash=(x,y)=>{let n=Math.imul(wrap(x)+1,374761393)^Math.imul(wrap(y)+1,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;};
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const u=x/size*tau,v=y/size*tau;
+  const patches=Math.sin(3*u+2*v)*Math.cos(4*v-u);
+  const blades=Math.sin(19*u+11*v)*Math.cos(13*v-7*u);
+  const grain=(hash(x,y)+hash(x-1,y)+hash(x,y-1))/3-.5;
+  const shade=Math.max(170,Math.min(255,Math.round(228+15*patches+8*blades+35*grain)));
+  const i=(y*size+x)*4;data[i]=data[i+1]=data[i+2]=shade;data[i+3]=255;
+ }
+ return {size,data};
+}
+
+// Neutral masonry and roof tiles retain the selected castle skin's tint.
+// Two shared 64 KiB maps, independent of castle count or sector changes.
+export function createWorldArchitectureDetail(kind){
+ if(kind!=="stone"&&kind!=="roof")throw new TypeError("Unknown architecture surface");
+ const size=128,data=new Uint8Array(size*size*4);
+ const w=kind==="stone"?32:16,h=kind==="stone"?16:16;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const row=Math.floor(y/h),shift=(row%2)*w/2;
+  const xx=(x+shift)%size,col=Math.floor(xx/w),u=xx%w,v=y%h;
+  const seam=u===0||v===0,edge=u===1||v===1;
+  const grain=((Math.imul(x+1,31)^Math.imul(y+1,73))&15)-7;
+  const variation=((Math.imul(row+1,19)^Math.imul(col+1,43))&15)-7;
+  const base=kind==="roof"?235:239;
+  const shade=Math.max(150,Math.min(255,Math.round(base+grain+variation-(seam?55:edge?18:0)+(v===h-1?7:0))));
+  const i=(y*size+x)*4;data[i]=data[i+1]=data[i+2]=shade;data[i+3]=255;
+ }
+ return {size,data};
+}
