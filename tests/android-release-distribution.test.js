@@ -49,7 +49,7 @@ test('published APK URL contract matches portal and includes SHA-256 asset', () 
   assert.match(gradle, /versionName androidVersionName/);
 });
 
-test('release falha cedo sem secrets comerciais e mantém link oficial acessível', () => {
+test('release falha cedo sem secrets comerciais e mantém download protegido', () => {
   const workflow = read('.github/workflows/publicar-apk-android.yml');
   const portal = read('portal.html');
   const isolated = read('public-portal/portal.html');
@@ -59,6 +59,7 @@ test('release falha cedo sem secrets comerciais e mantém link oficial acessíve
   assert.match(workflow, /Configure a variavel ANDROID_RELEASE_CERT_SHA256/);
   assert.match(workflow, /Assinatura comercial pendente/);
   assert.equal(portal, isolated, 'portal principal e isolado devem continuar idênticos');
-  assert.match(portal, /id="official-release-page" href="https:\/\/github\.com\/jorgepereiragha-cyber\/Clash-of-Izzy-\/releases"/);
+  assert.doesNotMatch(portal, /id="official-release-page"/);
+  assert.match(portal, /releases\/latest/);
   assert.match(portal, /id="download-apk" aria-disabled="true"/);
 });
