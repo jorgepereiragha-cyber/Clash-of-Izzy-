@@ -1,4 +1,4 @@
-import { expeditionVisualRows, worldRenderMarches } from "./scripts/resource-expedition-visuals.js";
+import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
 import { throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
@@ -310,8 +310,10 @@ function renderMap() {
     const target=march.expeditionTarget||(march.march_type==="hunt"?{x:march.monster_x,z:march.monster_z}:
       visualState.territories.find(row=>Number(row.id)===Number(march.target_territory_id)));
     if(!target||target.x==null||target.z==null)continue;
-    const marker=make("span","tactical-march",march.march_type==="gather"?"◆":"⚑");
+    const cue=expeditionVisualCue(march);
+    const marker=make("span","tactical-march",cue?.glyph||(march.march_type==="gather"?"◆":"⚑"));
     marker.dataset.type=march.march_type;
+    if(cue){marker.dataset.phase=cue.phase;marker.dataset.loaded=String(cue.loaded);}
     marker.dataset.x=target.x;marker.dataset.z=target.z;
     if(march.expeditionOrigin){marker.dataset.originX=march.expeditionOrigin.x;marker.dataset.originZ=march.expeditionOrigin.z;}
     marker.dataset.start=marchTimestamp(march.started_at);marker.dataset.end=marchTimestamp(march.arrives_at);
