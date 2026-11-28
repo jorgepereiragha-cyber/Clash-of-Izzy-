@@ -2,7 +2,7 @@ import {huntProgressView} from "./monster-hunt-state.js";
 import {worldMonsterPreview, worldMonstersEnabled} from "./world-monsters.js";
 import {parseWorldSector, readWorldSector} from "./world-map-sector.js";
 import {dispatchMonsterHunt, monsterHuntSettlement} from "./monster-hunt-marches.js";
-import {HUNT_UNIT_DAMAGE} from "./monster-hunt-policy.js";
+import {calculateHuntDamage} from "./monster-hunt-policy.js";
 import { guardTerritoryAttackSettlement } from "./territory-attack-settlement.js";
 export { EldoriaRoom } from "./eldoria-room.js";
 import { notifyWorldChanged, notifyCommittedRallyMutation } from "./scripts/eldoria-world-notify.js";
@@ -1902,7 +1902,7 @@ async function gameAction(env,playerId,body){
     const unitsJson=JSON.stringify(hunting?Object.fromEntries(unitTypes.sort().map(type=>[type,selected[type]])):selected);
     const baseSeconds=marchType==="scout"?15:marchType==="attack"?120:60;
     await ensureEquipmentTables(env,k.id);
-    const activeHero=await env.DB.prepare("SELECT h.id FROM heroes h JOIN hero_inventory hi ON hi.kingdom_id=h.kingdom_id AND hi.hero_key=h.hero_key WHERE h.kingdom_id=? ORDER BY hi.level DESC,hi.stars DESC,hi.hero_key,h.id LIMIT 1").bind(k.id).first();
+    const activeHero=await env.DB.prepare("SELECT h.id,hi.hero_key,hi.level,hi.rarity,hi.stars FROM heroes h JOIN hero_inventory hi ON hi.kingdom_id=h.kingdom_id AND hi.hero_key=h.hero_key WHERE h.kingdom_id=? ORDER BY hi.level DESC,hi.stars DESC,hi.hero_key,h.id LIMIT 1").bind(k.id).first();
     const [equippedRows,gearResearchRows]=await Promise.all([
       activeHero?env.DB.prepare("SELECT ke.item_key,ke.level,ke.is_locked,ke.enhancement FROM kingdom_equipment ke JOIN hero_equipment he ON he.item_key=ke.item_key WHERE ke.kingdom_id=? AND he.hero_id=?").bind(k.id,activeHero.id).all():Promise.resolve({results:[]}),
       env.DB.prepare("SELECT research_key,level FROM research WHERE kingdom_id=? AND research_key IN ('gear_forging','gear_ward','gear_vitality','gear_logistics')").bind(k.id).all()
@@ -1914,8 +1914,9 @@ async function gameAction(env,playerId,body){
     const seconds=calculateMarchDuration(baseSeconds,marchBonus);
     const started=Date.now(),arrival=new Date(started+seconds*1000).toISOString();
     if(hunting){
-      // Monster damage derives from the existing unit strengths; the client sends only composition.
-      const damage=Object.entries(selected).reduce((sum,[unit,count])=>sum+HUNT_UNIT_DAMAGE[unit]*count,0);
+      // Snapshot server-owned combat bonuses at dispatch; later upgrades cannot alter this march.
+      const dragon=await env.DB.prepare("SELECT dragon_key,level,bond FROM dragons WHERE kingdom_id=?").bind(k.id).first();
+      const damage=calculateHuntDamage(selected,getHeroCombatBonuses(activeHero||{}),getDragonCombatBonuses(dragon||{}));
       const hunt=await dispatchMonsterHunt(env,{kingdomId:k.id,region,playerId:p.id,monsterId:targetId,generation:body.generation,
         requestId:body.requestId,unitsJson,unitCount:unitTypes.length,maxSlots:slots.max,damage,startedAt:new Date(started).toISOString(),arrivesAt:arrival});
       if(!hunt.ok)return json({error:hunt.error},hunt.status);
