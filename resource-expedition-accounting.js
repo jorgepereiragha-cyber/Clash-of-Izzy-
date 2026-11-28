@@ -17,3 +17,11 @@ export function expeditionTroopSuffix(env,kingdomColumn){
  if(!expeditionAccountingEnabled(env))return "";
  return "+(SELECT COALESCE(SUM(CAST(j.value AS INTEGER)),0) FROM resource_expeditions e,json_each(e.units_json) j WHERE e.kingdom_id="+column(kingdomColumn)+" AND e.phase IN "+ACTIVE+")";
 }
+
+// Preserve the legacy debit SQL unless accounting is enabled.
+export function withExpeditionSlotGuard(sql,env,kingdomColumn){
+ if(!expeditionAccountingEnabled(env))return sql;
+ const predicate="(SELECT COUNT(*) FROM marches WHERE kingdom_id=? AND status='marching')<?";
+ if(sql.split(predicate).length!==2)throw new Error("Missing or ambiguous legacy march slot guard");
+ return sql.replace(predicate,"("+predicate.slice(0,-2)+expeditionSlotSuffix(env,kingdomColumn)+")<?");
+}
