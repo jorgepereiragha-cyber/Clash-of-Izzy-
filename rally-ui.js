@@ -242,15 +242,32 @@ function nodeMatchesMapFilter(node,filter){
  if(filter==="all"||!filter)return true;
  return node.node_type===filter;
 }
+function nodeMatchesLevel(node,level){
+ if(!level||level==="all")return true;
+ const requested=Number(level);
+ return Number.isSafeInteger(requested)&&requested>0&&Number(node.level)===requested;
+}
 for(const event of ["coi:world-map-3d-ready","coi:world-map-projection-changed","coi:world-map-2d-fallback"])window.addEventListener(event,projectResourceNodes);
 const resourceFilter=$("resourceMapFilter");
 const resourceTypeFilter=$("resourceMapType");
-if(resourceFilter){
+const resourceLevelFilter=$("resourceMapLevel");
+if(resourceTypeFilter){
  const target=new URLSearchParams(window.location.search).get("coleta");
- if(Object.hasOwn(NODE_TYPES,target))resourceFilter.value=target;
+ if(Object.hasOwn(NODE_TYPES,target))resourceTypeFilter.value=target;
+}
+function updateResourceLevels(){
+ if(!resourceLevelFilter)return;
+ const levels=[...new Set(nodes.map(node=>Number(node.level)).filter(level=>Number.isSafeInteger(level)&&level>0))].sort((a,b)=>a-b);
+ const signature=levels.join(",");
+ if(resourceLevelFilter.dataset.levels===signature)return;
+ const previous=resourceLevelFilter.value;
+ const option=(value,label)=>{const el=make("option","",label);el.value=value;return el;};
+ resourceLevelFilter.replaceChildren(option("all","Todos os níveis"),...levels.map(level=>option(String(level),"Nível "+level)));
+ resourceLevelFilter.value=levels.includes(Number(previous))?previous:"all";
+ resourceLevelFilter.dataset.levels=signature;
 }
 function filteredNodes(){
- return nodes.filter(node=>nodeMatchesMapFilter(node,resourceFilter?.value)&&nodeMatchesMapFilter(node,resourceTypeFilter?.value));
+ return nodes.filter(node=>nodeMatchesMapFilter(node,resourceFilter?.value)&&nodeMatchesMapFilter(node,resourceTypeFilter?.value)&&nodeMatchesLevel(node,resourceLevelFilter?.value));
 }
 function locateNode(node){
  selectNode(node);
@@ -264,6 +281,7 @@ function applyResourceFilters(){
 }
 resourceFilter?.addEventListener("change",applyResourceFilters);
 resourceTypeFilter?.addEventListener("change",applyResourceFilters);
+resourceLevelFilter?.addEventListener("change",applyResourceFilters);
 function rankResourceNode(node){
  if(!node.is_mine&&(node.occupied_by||node.reserved_by_rally))return 2;
  return collectableNodeAmount(node)>0?0:1;
@@ -339,6 +357,7 @@ async function loadRallyState(successMessage){
   const data=await api("world");
   if(readRallySession().token!==token)return;
   nodes=Array.isArray(data.nodes)?data.nodes:[];
+  updateResourceLevels();
   rallies=Array.isArray(data.rallies)?data.rallies:[];
   inAlliance=data.in_alliance===true;
   collectReturnEnabled=data.collect_return_enabled===true;
@@ -351,6 +370,7 @@ async function loadRallyState(successMessage){
   if(readRallySession().token!==token)return;
   if(error.status===401||error.status===403){
    nodes=[];rallies=[];inAlliance=false;collectReturnEnabled=false;
+   updateResourceLevels();
    if(selectedNodeId)selectNode(null);
    renderMapNodes();renderNodeList();renderRallies();
   }
