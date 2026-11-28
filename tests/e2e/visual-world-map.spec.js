@@ -62,3 +62,28 @@ test("world map obeys local 2D graphics choice and keeps tactical pins on Androi
   await mkdir("test-results/visual-preview", {recursive:true});
   await page.locator("#worldMap").screenshot({path:"test-results/visual-preview/mapa-360px-2d.png"});
 });
+
+test("mobile world labels keep full target names available without covering adjacent markers", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    localStorage.setItem("coi_graphics_preference", "2d");
+    localStorage.setItem("coi_game_token", "map-labels-fixture");
+  });
+  await page.route("**/api/game/state", route => route.fulfill({ json: { state: {
+    kingdom: { id: 77, kingdom_name: "Eldoria" }, player: { name: "QA" },
+    troops: [], marches: [], queues: [],
+    territories: [
+      { id: 1, name: "Bosque do Norte", x: -18, z: 24, terrain: "forest", resource_type: "wood" },
+      { id: 2, name: "Cidadela do Lago", x: 19, z: 12, terrain: "plains", territory_kind: "castle", castle_level: 20 },
+    ],
+  } } }));
+  await page.goto("/world.html");
+  const castle = page.getByRole("button", { name: /Cidadela do Lago.*nível 20/ });
+  const forest = page.getByRole("button", { name: /Bosque do Norte/ });
+  await expect(castle.locator("small")).toBeHidden();
+  await expect(castle.locator(".territory-castle-art")).toBeVisible();
+  await castle.click();
+  await expect(castle).toHaveAttribute("aria-pressed", "true");
+  await expect(castle.locator("small")).toBeVisible();
+  await expect(forest.locator("small")).toBeHidden();
+});
