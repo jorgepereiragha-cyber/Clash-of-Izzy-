@@ -184,8 +184,11 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
     <label for="resourceMapFilter">Coleta</label>
     <select id="resourceMapFilter" aria-label="Filtrar nós de coleta no mapa">
       <option value="all">Todos</option><option value="free">Livres</option><option value="ready">Prontos para coleta</option>
-      <option value="mine-owned">Minhas ocupações</option><option value="farm">Comida</option>
+      <option value="mine-owned">Minhas ocupações</option><option value="foreign">Ocupados por outros</option><option value="reserved">Reservados para rally</option><option value="regenerating">Em regeneração</option><option value="farm">Comida</option>
       <option value="forest">Madeira</option><option value="quarry">Pedra</option><option value="mine">Ferro</option>
+    </select>
+    <select id="resourceMapType" aria-label="Tipo de recurso para coleta">
+      <option value="all">Todos os recursos</option><option value="farm">Comida</option><option value="forest">Madeira</option><option value="quarry">Pedra</option><option value="mine">Ferro</option>
     </select>
     <button id="resourceMapLocate" class="secondary" type="button" disabled>Localizar nó</button>
     <output id="resourceMapCount" aria-live="polite"></output>
