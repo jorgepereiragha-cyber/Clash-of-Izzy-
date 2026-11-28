@@ -43,7 +43,9 @@ test("world map supports one-finger pan, two-finger pinch, and safe pointer rele
   const world = await readFile(new URL("../world-map.js", import.meta.url), "utf8");
   assert.match(world, /const activeMapPointers = new Map\(\)/);
   assert.match(world, /mapPinchStart = \{/);
-  assert.match(world, /mapPinchStart\.zoom \* \(distance \/ mapPinchStart\.distance\)/);
+  assert.match(world, /mapPinchStart\.viewport\.zoom \* \(distance \/ mapPinchStart\.distance\)/);
+  assert.match(world, /applyAnchoredMapZoom\(mapPinchStart\.viewport,/);
+  assert.match(world, /mapPinchStart\.anchor, anchor\)/);
   assert.match(world, /setPointerCapture\(event\.pointerId\)/);
   assert.match(world, /releasePointerCapture\(pointerId\)/);
   assert.match(world, /coi:app-resume/);
