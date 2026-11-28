@@ -1,5 +1,5 @@
 import {createEntityArtElement} from "./kingdom-2d-art-atlas.js";
-import {focusMapMarker,tacticalHome,projectTacticalPoint} from "../world-map.js";
+import {focusMapMarker,tacticalHome,projectTacticalPoint,pointInMapSector} from "../world-map.js";
 // A seleção do bestiário usa o mesmo painel de formação das demais marchas.
 const root=document.getElementById("worldMonsterPreview");
 const list=document.getElementById("worldMonsterList");
@@ -41,6 +41,7 @@ function applyLevelFilter(){
 function projectPins(){
  for(const {button,monster} of pins.values()){
   const x=Number(monster.x),z=Number(monster.z);
+  button.toggleAttribute("data-outside-sector",!pointInMapSector(x,z));
   const point=!mapHost?.classList.contains("map-3d-fallback")?window.__coiWorldMap3D?.projectPoint?.(x,z):null;
   const tactical=point?null:projectTacticalPoint(x,z);
   if(point||tactical){button.style.left=point?point.left+"px":tactical.left+"%";button.style.top=point?point.top+"px":tactical.top+"%";}

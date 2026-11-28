@@ -1,5 +1,5 @@
 import {worldResourceArt} from "./scripts/kingdom-2d-art-atlas.js";
-import {clearMarchFormation, focusMapMarker, focusMarchFormation, getMarchFormation, setResourceExpedition, tacticalHome, projectTacticalPoint} from "./world-map.js";
+import {clearMarchFormation, focusMapMarker, focusMarchFormation, getMarchFormation, setResourceExpedition, tacticalHome, projectTacticalPoint, pointInMapSector} from "./world-map.js";
 const $=id=>document.getElementById(id);
 function readRallySession() {
  let readable=false;
@@ -226,6 +226,7 @@ function projectResourceNodes(){
  if(!map)return;
  for(const button of map.querySelectorAll(".resource-node-pin")){
   const x=Number(button.dataset.mapX),z=Number(button.dataset.mapZ);
+  button.toggleAttribute("data-outside-sector",!pointInMapSector(x,z));
   const point=!host?.classList.contains("map-3d-fallback")?window.__coiWorldMap3D?.projectPoint?.(x,z):null;
   const tactical=point?null:projectTacticalPoint(x,z);
   if(point||tactical){button.style.left=point?point.left+"px":tactical.left+"%";button.style.top=point?point.top+"px":tactical.top+"%";}

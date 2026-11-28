@@ -746,7 +746,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     const keys = worldVisualKeys(nextState);
     const previous = visualKeys;
     worldState = nextState;
-    const nextBounds=nextState.worldCoordinateSpace==="absolute-v1"?worldSceneBounds(worldHomePosition(nextState),nextState.territories):null;
+    const nextBounds=nextState.worldCoordinateSpace==="absolute-v1"?worldSceneBounds(worldHomePosition(nextState),nextState.territories,nextState.sectorBounds):null;
     const footprintChanged=JSON.stringify(nextBounds)!==JSON.stringify(loadedBounds);
     if(footprintChanged){loadedBounds=nextBounds;updateGround(loadedBounds?worldSceneFrame(loadedBounds):null);}
     territoryLookup = new Map(nextState.territories.map(item=>[Number(item.id),item]));
@@ -773,7 +773,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     const height = host.clientHeight;
     const aspect = width / height;
     // The diagonal of the playable area must fit even on portrait screens.
-    const frame=loadedBounds?worldSceneFrame(loadedBounds,aspect):null;
+    const frame=loadedBounds?worldSceneFrame(loadedBounds,aspect,Boolean(worldState?.sectorBounds)):null;
     const viewWidth=frame?.viewWidth??Math.max(140,94*aspect);
     const viewHeight=viewWidth/aspect;
     const centerX=frame?.x??0,centerZ=frame?.z??0,scale=frame?.distanceScale??1;

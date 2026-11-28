@@ -35,7 +35,8 @@ export function mapViewportTransform({ zoom = 1, panX = 0, panY = 0 } = {}) {
 }
 
 /** A single tactical coordinate space for all loaded landmarks; no edge clamping. */
-export function tacticalWorldBounds(home,territories=[]){
+export function tacticalWorldBounds(home,territories=[],sector){
+ if(sector)return {minX:sector.minX-8,maxX:sector.maxX+8,minZ:sector.minZ-8,maxZ:sector.maxZ+8};
  const bounds={minX:-56,maxX:56,minZ:-56,maxZ:56};
  for(const p of [home,...(Array.isArray(territories)?territories:[])]){
   if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;
@@ -52,16 +53,16 @@ export function tacticalWorldPoint(x,z,bounds){
 }
 
 /** Quantized loaded-map footprint: avoids recreating ground for tiny changes. */
-export function worldSceneBounds(home,territories){
- const b=tacticalWorldBounds(home,territories);
+export function worldSceneBounds(home,territories,sector){
+ const b=tacticalWorldBounds(home,territories,sector);
  return {minX:Math.floor(b.minX/16)*16,maxX:Math.ceil(b.maxX/16)*16,
   minZ:Math.floor(b.minZ/16)*16,maxZ:Math.ceil(b.maxZ/16)*16};
 }
-export function worldSceneFrame(bounds,aspect=1){
+export function worldSceneFrame(bounds,aspect=1,sector=false){
  const a=Number.isFinite(aspect)&&aspect>0?aspect:1;
  const width=bounds.maxX-bounds.minX,depth=bounds.maxZ-bounds.minZ;
  const diagonal=Math.hypot(width,depth);
- const viewWidth=Math.max(140,diagonal*1.10,94*a,diagonal*.9*a);
+ const viewWidth=Math.max(sector?66:140,diagonal*1.10,sector?0:94*a,diagonal*.9*a);
  const distanceScale=Math.max(1,diagonal/140);
  return {x:(bounds.minX+bounds.maxX)/2,z:(bounds.minZ+bounds.maxZ)/2,
   width,depth,viewWidth,viewHeight:viewWidth/a,distanceScale,

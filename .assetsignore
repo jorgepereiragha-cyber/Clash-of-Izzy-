@@ -136,6 +136,7 @@ equipment-enhancement.js
 
 # Server-only monster preview policy.
 world-monsters.js
+world-map-sector.js
 
 # Server-only hunt progression policy.
 monster-hunt-policy.js

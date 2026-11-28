@@ -1,8 +1,7 @@
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
 import { throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
-import { clampMapViewport, mapViewportTransform, nextMapZoom } from "./world-map-viewport.js";
-import { tacticalWorldBounds,tacticalWorldPoint } from "./world-map-viewport.js";
+import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint } from "./world-map-viewport.js";
 import { marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
@@ -31,6 +30,7 @@ window.addEventListener("storage",event=>{
   if(worldSessionChanged(event)){
     worldRefreshGate.invalidate();
     realmRefreshGate.invalidate();
+    sectorRefreshGate.invalidate();
     window.location.reload();
   }
 });
@@ -61,6 +61,8 @@ let selectedUnits = {};
 let busy = false;
 const worldRefreshGate=createWorldRefreshGate();
 const realmRefreshGate=createWorldRefreshGate();
+const sectorRefreshGate=createWorldRefreshGate();
+let mapSector=null;
 let mapViewport = { zoom: 1, panX: 0, panY: 0 };
 let tacticalBounds=tacticalWorldBounds(null);
 const activeMapPointers = new Map();
@@ -109,7 +111,10 @@ function territoryOwner(territory) {
     : "Outro reino";
 }
 function getSelectedTerritory() {
-  return (state?.territories || []).find(item => Number(item.id) === Number(selectedTerritoryId)) || null;
+  return mapTerritories().find(item => Number(item.id) === Number(selectedTerritoryId)) || null;
+}
+function mapTerritories() {
+  return mapSector?.territories || state?.territories || [];
 }
 export function getMarchFormation(){
   return Object.fromEntries(Object.entries(selectedUnits).filter(([,quantity])=>quantity>0));
@@ -124,6 +129,7 @@ export function focusMarchFormation(){
 }
 export function focusMapMarker(marker) {
   if (!marker) return;
+  if (marker.hasAttribute("data-outside-sector")) returnToCastleMap();
   const map = $("worldMap");
   const { clientWidth:width, clientHeight:height } = map;
   const zoom = Math.max(mapViewport.zoom, 1.75);
@@ -183,6 +189,10 @@ export function projectTacticalPoint(x,z){
   if(state?.worldCoordinateSpace!=="absolute-v1")return {left:Math.max(9,Math.min(91,50+x*.9)),top:Math.max(10,Math.min(90,50-z*.9))};
   return tacticalWorldPoint(x,z,tacticalBounds);
 }
+export function pointInMapSector(x,z) {
+  const bounds=mapSector?.bounds;
+  return !bounds||(x>=bounds.minX&&x<=bounds.maxX&&z>=bounds.minZ&&z<=bounds.maxZ);
+}
 function tacticalMarches(now=Date.now()) {
   if (!$('worldMap').classList.contains('map-3d-fallback')) return;
   const home=tacticalHome();
@@ -190,16 +200,18 @@ function tacticalMarches(now=Date.now()) {
     const { x, z, start, end } = marker.dataset;
     const point=marchVisualPoint(home,{x:Number(x),z:Number(z)},marchVisualProgress(now,Number(start),Number(end)));
     const projected=projectTacticalPoint(point.x,point.z);
+    marker.toggleAttribute("data-outside-sector",!pointInMapSector(point.x,point.z));
     if(projected){marker.style.left=projected.left+'%';marker.style.top=projected.top+'%';}
   }
 }
 function renderMap() {
-  tacticalBounds=tacticalWorldBounds(tacticalHome(),state.territories);
+  tacticalBounds=tacticalWorldBounds(tacticalHome(),mapTerritories(),mapSector?.bounds);
   const root = $("mapContent");
   const focusedTerritory = document.activeElement?.dataset.territoryId;
   root.querySelectorAll(".territory-pin,.tactical-march,.map-center").forEach(pin => pin.remove());
   const visualState = {
-    territories: state.territories || [],
+    territories: mapTerritories(),
+    sectorBounds:mapSector?.bounds,
     marches: state.marches || [],
     kingdomId: state.kingdom?.id || 0,
     worldCoordinateSpace:state.worldCoordinateSpace,
@@ -218,8 +230,8 @@ function renderMap() {
   home.style.top=projectedHome.top+"%";
   const homeArt=createEntityArtElement({kind:"symbol",src:"/assets/art/buildings/icons.svg#"+castleCityArtId(visualState.castleSkinId),viewBox:"0 0 100 90"},document);
   home.append(homeArt,make("small","",state.kingdom.kingdom_name||"Seu castelo"));
-  root.append(home);
-  for (const territory of state.territories || []) {
+  if(pointInMapSector(homeLocation.x,homeLocation.z))root.append(home);
+  for (const territory of visualState.territories) {
     const isCastle = territory.territory_kind === "castle";
     const isThrone = territory.territory_kind === "throne";
     const resource = isThrone?{icon:"👑",label:"Trono Imperial"}:
@@ -627,8 +639,66 @@ function render() {
   renderDetails();
   renderMarches();
 }
+function renderSectorControls() {
+  const enabled=state.worldCoordinateSpace==="absolute-v1";
+  $("mapSector").hidden=!enabled;
+  if(!enabled)return;
+  $("realmNotice").textContent="Novos castelos entram no mundo principal de Eldoria.";
+  if(!$("mapSectorX").value)$("mapSectorX").value=Math.round(state.kingdom.map_x);
+  if(!$("mapSectorZ").value)$("mapSectorZ").value=Math.round(state.kingdom.map_z);
+  $("mapSectorHome").hidden=!mapSector;
+  $("mapSectorFirst").hidden=!mapSector?.after;
+  $("mapSectorNext").hidden=mapSector?.nextCursor==null;
+}
+function returnToCastleMap() {
+  sectorRefreshGate.invalidate();
+  mapSector=null;
+  $("mapSectorStatus").textContent="";
+  renderSectorControls();
+  resetMapViewport();
+  renderMap();
+  renderDetails();
+}
+async function visitSector(x,z,after=0,{background=false}={}) {
+  if(state?.worldCoordinateSpace!=="absolute-v1")return;
+  const status=$("mapSectorStatus");
+  if(!background)status.textContent="Carregando setor…";
+  try{
+    const query=new URLSearchParams({x,z,after});
+    await sectorRefreshGate.run(()=>request("/game/world-sector?"+query),sector=>{
+      if(sector.region!==state.kingdom.map_region)return;
+      mapSector={...sector,after};
+      if(!background){
+        selectedTerritoryId=null;
+        selectedHunt=null;
+        selectedResourceNode=null;
+        window.dispatchEvent(new Event("coi:territory-selected"));
+        resetMapViewport();
+      }
+      const castles=sector.territories.filter(row=>row.territory_kind==="castle").length;
+      status.textContent="X "+fmt(sector.x)+" · Z "+fmt(sector.z)+" · "+
+        (castles===1?"1 castelo":fmt(castles)+" castelos")+(sector.nextCursor!=null?" nesta página":"");
+      renderSectorControls();
+      renderMap();
+      renderDetails();
+    },{background});
+  }catch(error){
+    if(!background)status.textContent=error.message;
+  }
+}
+$("mapSectorForm").addEventListener("submit",event=>{
+  event.preventDefault();
+  void visitSector($("mapSectorX").value,$("mapSectorZ").value);
+});
+$("mapSectorHome").addEventListener("click",returnToCastleMap);
+$("mapSectorFirst").addEventListener("click",()=>{if(mapSector)void visitSector(mapSector.x,mapSector.z);});
+$("mapSectorNext").addEventListener("click",()=>{
+  if(mapSector?.nextCursor!=null)void visitSector(mapSector.x,mapSector.z,mapSector.nextCursor);
+});
 async function refreshState({background=false}={}) {
-  return worldRefreshGate.run(()=>request("/game/state"),applyWorldState,{background});
+  const applied=await worldRefreshGate.run(()=>request("/game/state"),applyWorldState,{background});
+  if(applied&&mapSector)void visitSector(mapSector.x,mapSector.z,mapSector.after,{background:true});
+  return applied;
 }
 function applyWorldState(response){
   const nextState=response.state || response;
@@ -636,7 +706,11 @@ function applyWorldState(response){
   const oldThrone=state?.throne||null;
   const previousRealm=Number(state?.kingdom?.map_region||1);
   state = nextState;
-  if(previousRealm!==Number(state.kingdom.map_region||1))realmRefreshGate.invalidate();
+  if(previousRealm!==Number(state.kingdom.map_region||1)){
+    realmRefreshGate.invalidate();
+    sectorRefreshGate.invalidate();
+    mapSector=null;
+  }
   if(oldThrone&&Number(oldThrone.realmId)===Number(state?.kingdom?.map_region||1))
     state.throne=oldThrone;
   if (!requestedTerritoryApplied && requestedTerritorySearch) {
@@ -648,7 +722,8 @@ function applyWorldState(response){
     if (match) selectedTerritoryId = match.id;
     requestedTerritoryApplied = true;
   }
-  if (!selectedHunt&&!selectedResourceNode&&!getSelectedTerritory()&&state.territories?.length) selectedTerritoryId = state.territories[0].id;
+  if (!mapSector&&!selectedHunt&&!selectedResourceNode&&!getSelectedTerritory()&&state.territories?.length) selectedTerritoryId = state.territories[0].id;
+  renderSectorControls();
   render();
 }
 async function sendThroneAssault(){
@@ -715,6 +790,7 @@ async function sendMarch(marchType) {
     });
     selectedUnits = {};
     applyWorldState(result);
+    if(mapSector)void visitSector(mapSector.x,mapSector.z,mapSector.after,{background:true});
     if(hunting){pendingHunt=null;window.dispatchEvent(new Event("coi:refresh-monsters"));}
     $("marchNotice").textContent = hunting?"Expedição de caça enviada.":result.message || "Marcha registrada pelo servidor.";
     setStatus("● Reino sincronizado");

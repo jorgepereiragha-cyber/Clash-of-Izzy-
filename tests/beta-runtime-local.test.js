@@ -439,6 +439,15 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     }
     const publicSites=view=>view.territories.filter(t=>t.territory_kind!=="castle").map(t=>[t.id,t.x,t.z,t.world_region]);
     assert.deepEqual(publicSites(firstView),publicSites(secondView));
+    const sectorUrl="/api/game/world-sector?x="+secondView.kingdom.map_x+"&z="+secondView.kingdom.map_z;
+    assert.equal((await http(base,sectorUrl,{cookie})).status,401);
+    const sector=await http(base,sectorUrl,{cookie,bearer:start.data.token});
+    assert.equal(sector.status,200);
+    assert.equal(sector.data.region,firstView.kingdom.map_region);
+    const sectorCastle=sector.data.territories.find(t=>t.kingdom_id===secondView.kingdom.id);
+    assert.deepEqual([sectorCastle?.x,sectorCastle?.z],[secondView.kingdom.map_x,secondView.kingdom.map_z]);
+    assert.ok(!sector.data.territories.some(t=>t.kingdom_id===firstView.kingdom.id));
+    assert.equal((await http(base,sectorUrl+"&x=5",{cookie,bearer:start.data.token})).status,400);
 
     const candidates = [{name:"Beta Test Guild A",tag:"BTA"},{name:"Beta Test Guild B",tag:"BTB"}];
     const creations = await Promise.all(candidates.map(candidate =>
