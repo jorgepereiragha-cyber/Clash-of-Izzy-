@@ -913,7 +913,7 @@ async function gameState(env,playerId){
   await processMarches(env,kingdom.id);
   if(expeditionAccountingEnabled(env)){
     const progress=await reconcileKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id,limit:5});
-    if(progress.arrivals||progress.completed)await notifyWorldChanged(env);
+    if(progress.arrivals||progress.completed||progress.recovered)await notifyWorldChanged(env);
   }
   await processDueKingdomQueues(env,kingdom.id);
   await recalculateKingdomStats(env,kingdom.id);
@@ -2286,7 +2286,7 @@ export default {
   if(expeditionAccountingEnabled(env)){
     try{
       const progress=await reconcileDueResourceExpeditions(env.DB);
-      if(progress.arrivals||progress.completed)await notifyWorldChanged(env);
+      if(progress.arrivals||progress.completed||progress.recovered)await notifyWorldChanged(env);
       if(progress.errors||progress.deferred)console.warn("scheduled_expedition_deferred",progress.errors,progress.deferred);
     }catch(error){console.error("scheduled_expedition_resolution_failed",String(error?.message||error));}
   }

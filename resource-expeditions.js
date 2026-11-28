@@ -187,14 +187,33 @@ export async function harvestResourceExpedition(env,{kingdomId,id,now=Math.floor
  return Number(result[1]?.meta?.changes)===1?{ok:true,replayed:false,resource,amount}:{ok:false,code:"HARVEST_BLOCKED"};
 }
 
-// Bounded, realm-scoped reconciliation for a future authenticated state read.
+// Recover orphaned outbound/gathering expeditions without collecting resources.
+ // CAS the expedition and release only its own reservation in one D1 batch.
+async function recoverOrphanedResourceExpedition(db,row,now){
+ const seconds=rallyTravelSeconds({x:row.target_x,z:row.target_z},{x:row.origin_x,z:row.origin_z});
+ if(!Number.isSafeInteger(seconds)||seconds<1||!Number.isSafeInteger(now+seconds))return false;
+ const result=await db.batch([
+  db.prepare(`UPDATE resource_expeditions SET phase='returning',phase_started_at=?,phase_due_at=?,revision=revision+1
+   WHERE id=? AND kingdom_id=? AND phase=? AND revision=? AND cargo_amount=0
+   AND phase_started_at<=? AND (phase='gathering' OR phase_due_at<=?)
+   AND NOT EXISTS(SELECT 1 FROM resource_nodes n WHERE n.id=resource_expeditions.node_id
+    AND n.reserved_by_rally='expedition:'||resource_expeditions.id AND n.occupied_by IS NULL
+    AND n.map_x=resource_expeditions.target_x AND n.map_y=resource_expeditions.target_z)`)
+   .bind(now,now+seconds,row.id,row.kingdom_id,row.phase,row.revision,now,now),
+  db.prepare("UPDATE resource_nodes SET reserved_by_rally=NULL WHERE id=? AND reserved_by_rally=? AND changes()=1")
+   .bind(row.node_id,"expedition:"+row.id)
+ ]);
+ return Number(result[0]?.meta?.changes)===1;
+}
+
+// Bounded, realm-scoped reconciliation for an authenticated state read.
 // Not called by any route or cron until the shared capacity and feature gates
 // are integrated. A failed settlement leaves the original phase intact.
 export async function reconcileKingdomResourceExpeditions(db,{kingdomId,now=Math.floor(Date.now()/1000),limit=5}={}){
  if(!Number.isSafeInteger(kingdomId)||kingdomId<1||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(limit)||limit<1||limit>10)throw new RangeError("Invalid expedition reconciliation batch");
  const arrivals=await advanceResourceExpeditionArrivals(db,{kingdomId,now,limit});
  const remaining=limit-arrivals;
- const summary={arrivals,completed:0,deferred:0,errors:0};
+ const summary={arrivals,completed:0,recovered:0,deferred:0,errors:0};
  if(remaining<=0)return summary;
  const due=await db.prepare("SELECT id,cargo_amount FROM resource_expeditions WHERE kingdom_id=? AND phase='returning' AND phase_due_at<=? ORDER BY phase_due_at,id LIMIT ?").bind(kingdomId,now,remaining).all();
  for(const row of due.results||[]){
@@ -204,6 +223,18 @@ export async function reconcileKingdomResourceExpeditions(db,{kingdomId,now=Math
    if(result.ok){if(!result.replayed)summary.completed++;}
    else summary.deferred++;
   }catch{summary.errors++;}
+ }
+ const orphanBudget=remaining-(due.results||[]).length;
+ if(orphanBudget>0){
+  const orphans=await db.prepare(`SELECT e.* FROM resource_expeditions e WHERE e.kingdom_id=? AND e.cargo_amount=0
+   AND e.phase_started_at<=? AND (e.phase='gathering' OR (e.phase='outbound' AND e.phase_due_at<=?))
+   AND NOT EXISTS(SELECT 1 FROM resource_nodes n WHERE n.id=e.node_id AND n.reserved_by_rally='expedition:'||e.id
+    AND n.occupied_by IS NULL AND n.map_x=e.target_x AND n.map_y=e.target_z)
+   ORDER BY COALESCE(e.phase_due_at,e.phase_started_at),e.id LIMIT ?`).bind(kingdomId,now,now,orphanBudget).all();
+  for(const row of orphans.results||[]){
+   try{if(await recoverOrphanedResourceExpedition(db,row,now))summary.recovered++;else summary.deferred++;}
+   catch{summary.errors++;}
+  }
  }
  return summary;
 }
@@ -229,14 +260,14 @@ export async function listKingdomResourceExpeditions(db,{kingdomId,limit=10}={})
 // A failed kingdom cannot abort reconciliation of the remaining selected kingdoms.
 export async function reconcileDueResourceExpeditions(db,{now=Math.floor(Date.now()/1000),kingdomLimit=2,perKingdom=3}={}){
  if(!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(kingdomLimit)||kingdomLimit<1||kingdomLimit>5||!Number.isSafeInteger(perKingdom)||perKingdom<1||perKingdom>5)throw new RangeError("Invalid scheduled expedition batch");
- const due=await db.prepare(`SELECT e.kingdom_id,MIN(e.phase_due_at) AS due_at FROM resource_expeditions e
- WHERE e.phase IN ('outbound','returning') AND e.phase_due_at<=?
- AND (e.phase='returning' OR EXISTS(SELECT 1 FROM resource_nodes n WHERE n.id=e.node_id AND n.reserved_by_rally='expedition:'||e.id AND n.occupied_by IS NULL AND n.map_x=e.target_x AND n.map_y=e.target_z))
- GROUP BY e.kingdom_id ORDER BY due_at,e.kingdom_id LIMIT ?`).bind(now,kingdomLimit).all();
- const total={kingdoms:0,arrivals:0,completed:0,deferred:0,errors:0};
+ const due=await db.prepare(`SELECT e.kingdom_id,MIN(COALESCE(e.phase_due_at,e.phase_started_at)) AS due_at FROM resource_expeditions e
+ WHERE (e.phase IN ('outbound','returning') AND e.phase_due_at<=?)
+ OR (e.phase='gathering' AND e.phase_started_at<=? AND NOT EXISTS(SELECT 1 FROM resource_nodes n WHERE n.id=e.node_id AND n.reserved_by_rally='expedition:'||e.id AND n.occupied_by IS NULL AND n.map_x=e.target_x AND n.map_y=e.target_z))
+ GROUP BY e.kingdom_id ORDER BY due_at,e.kingdom_id LIMIT ?`).bind(now,now,kingdomLimit).all();
+ const total={kingdoms:0,arrivals:0,completed:0,recovered:0,deferred:0,errors:0};
  for(const row of due.results||[]){
   total.kingdoms++;
-  try{const result=await reconcileKingdomResourceExpeditions(db,{kingdomId:row.kingdom_id,now,limit:perKingdom});for(const key of ["arrivals","completed","deferred","errors"])total[key]+=result[key];}
+  try{const result=await reconcileKingdomResourceExpeditions(db,{kingdomId:row.kingdom_id,now,limit:perKingdom});for(const key of ["arrivals","completed","recovered","deferred","errors"])total[key]+=result[key];}
   catch{total.errors++;}
  }
  return total;

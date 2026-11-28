@@ -21,7 +21,7 @@ export async function handleResourceExpedition(request,env,publicPlayerId,path,b
  if(!Number.isSafeInteger(kingdomId)||kingdomId<1)return reply({error:"Reino não encontrado."},404);
  const now=Math.floor(Date.now()/1000);
  const reconciliation=await reconcileKingdomResourceExpeditions(env.DB,{kingdomId,now,limit:5});
- if(reconciliation.arrivals||reconciliation.completed)await notifyWorldChanged(env);
+ if(reconciliation.arrivals||reconciliation.completed||reconciliation.recovered)await notifyWorldChanged(env);
  if(path==="list")return reply({expeditions:await listKingdomResourceExpeditions(env.DB,{kingdomId}),dispatchEnabled:expeditionDispatchEnabled(env),serverTime:now});
  if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Solicitação inválida."},400);
  let result;

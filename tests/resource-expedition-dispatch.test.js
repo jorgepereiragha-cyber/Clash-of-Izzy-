@@ -217,7 +217,7 @@ test("realm reconciliation is bounded, advances only that realm and settles once
  try{
   const a=await dispatch(db);assert.equal(a.ok,true);
   const b=await dispatch(db,{kingdomId:2,nodeId:"node_002",requestId:req2});assert.equal(b.ok,true);
-  assert.deepEqual(await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:200,limit:1}),{arrivals:1,completed:0,deferred:0,errors:0});
+  assert.deepEqual(await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:200,limit:1}),{arrivals:1,completed:0,recovered:0,deferred:0,errors:0});
   assert.equal(sql.prepare("SELECT phase FROM resource_expeditions WHERE kingdom_id=2").get().phase,"outbound");
   assert.equal((await recallEmptyResourceExpedition(db,{kingdomId:1,id:a.id,now:200})).ok,true);
   assert.equal((await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:299})).completed,0);
@@ -317,7 +317,7 @@ test("scheduled recovery is bounded across kingdoms and does not double credit r
   const a=await dispatch(db);assert.equal(a.ok,true);
   const b=await dispatch(db,{kingdomId:2,nodeId:"node_002",requestId:req2});assert.equal(b.ok,true);
   const first=await reconcileDueResourceExpeditions(db,{now:200,kingdomLimit:1,perKingdom:1});
-  assert.deepEqual(first,{kingdoms:1,arrivals:1,completed:0,deferred:0,errors:0});
+  assert.deepEqual(first,{kingdoms:1,arrivals:1,completed:0,recovered:0,deferred:0,errors:0});
   assert.equal(sql.prepare("SELECT phase FROM resource_expeditions WHERE kingdom_id=2").get().phase,"gathering");
   const next=await reconcileDueResourceExpeditions(db,{now:200});assert.equal(next.arrivals,1);
   assert.equal((await recallEmptyResourceExpedition(db,{kingdomId:1,id:a.id,now:200})).ok,true);
@@ -329,5 +329,42 @@ test("scheduled recovery is bounded across kingdoms and does not double credit r
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM resource_ledger").get().n,1);
   assert.deepEqual(sql.prepare("SELECT kingdom_id,SUM(quantity) AS n FROM army_units GROUP BY kingdom_id ORDER BY kingdom_id").all().map(r=>r.n),[20,10]);
   await assert.rejects(reconcileDueResourceExpeditions(db,{now:300,kingdomLimit:6}),/Invalid scheduled/);
+ }finally{sql.close();}
+});
+
+test("orphan recovery returns detached troops once, without stealing another reservation or crediting cargo",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const a=await dispatch(db);assert.equal(a.ok,true);
+  sql.exec("UPDATE resource_nodes SET reserved_by_rally='foreign-rally' WHERE id='node_001'");
+  assert.equal((await reconcileDueResourceExpeditions(db,{now:199})).recovered,0);
+  assert.equal((await reconcileDueResourceExpeditions(db,{now:200})).recovered,1);
+  assert.equal((await reconcileDueResourceExpeditions(db,{now:201})).recovered,0);
+  assert.equal(sql.prepare("SELECT phase FROM resource_expeditions").get().phase,"returning");
+  assert.equal(sql.prepare("SELECT reserved_by_rally FROM resource_nodes WHERE id='node_001'").get().reserved_by_rally,"foreign-rally");
+  assert.equal((await reconcileDueResourceExpeditions(db,{now:299})).completed,0);
+  assert.equal((await reconcileDueResourceExpeditions(db,{now:300})).completed,1);
+  assert.equal((await reconcileDueResourceExpeditions(db,{now:301})).completed,0);
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,10);
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,0);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM resource_ledger").get().n,0);
+ }finally{sql.close();}
+});
+test("orphaned gathering clears only its own invalid lock; recovery rolls back on lock update failure",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const a=await dispatch(db);assert.equal(a.ok,true);
+  await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:200});
+  assert.equal((await reconcileDueResourceExpeditions(db,{now:201})).recovered,0);
+  sql.exec("UPDATE resource_nodes SET map_x=1 WHERE id='node_001'; CREATE TRIGGER fail_unlock BEFORE UPDATE ON resource_nodes BEGIN SELECT RAISE(ABORT,'unlock failure'); END;");
+  assert.equal((await reconcileDueResourceExpeditions(db,{now:202})).errors,1);
+  assert.equal(sql.prepare("SELECT phase FROM resource_expeditions").get().phase,"gathering");
+  assert.equal(sql.prepare("SELECT reserved_by_rally FROM resource_nodes WHERE id='node_001'").get().reserved_by_rally,"expedition:"+a.id);
+  sql.exec("DROP TRIGGER fail_unlock");
+  assert.equal((await reconcileDueResourceExpeditions(db,{now:203})).recovered,1);
+  assert.equal(sql.prepare("SELECT reserved_by_rally FROM resource_nodes WHERE id='node_001'").get().reserved_by_rally,null);
+  assert.equal((await reconcileDueResourceExpeditions(db,{now:303})).completed,1);
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,10);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM resource_ledger").get().n,0);
  }finally{sql.close();}
 });
