@@ -829,7 +829,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(wound.status,200,JSON.stringify(wound.data).slice(0,300));
     const woundMarch=wound.data.state.marches.find(m=>m.march_type==="hunt"&&m.status==="marching");
     assert.deepEqual([(await completeHunt(woundMarch.id)).hunt_outcome,(await readHunt()).monsters[0].hp],
-      ["wounded",wolf.hp-huntBefore.progress.unitDamage.militia*3]);
+      ["wounded",wolf.hp-Math.floor(huntBefore.progress.unitDamage.militia*3*(1+huntBefore.progress.attackBonusPercent/100))]);
 
     await localSql("UPDATE world_monsters SET hp=6 WHERE id="+wolf.id);
     const order=huntOrder(wolf);
