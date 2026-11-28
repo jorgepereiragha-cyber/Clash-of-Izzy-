@@ -77,3 +77,49 @@ export async function advanceResourceExpeditionArrivals(db,{now=Math.floor(Date.
  )`).bind(now,limit).run();
  return Number(result?.meta?.changes||0);
 }
+
+// Recall before collection. The return duration is computed on the server
+// from the persisted route (conservative full route for a mid-march recall).
+// No resources are granted and the army stays detached until return settlement.
+export async function recallEmptyResourceExpedition(db,{kingdomId,id,now=Math.floor(Date.now()/1000),marchSpeedPercent=0}={}){
+ if(!Number.isSafeInteger(kingdomId)||kingdomId<1||typeof id!=="string"||!Number.isSafeInteger(now)||now<0)return {ok:false,code:"INVALID_RECALL"};
+ const row=await db.prepare("SELECT * FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
+ if(!row)return {ok:false,code:"NOT_FOUND"};
+ if(row.phase==="returning"&&row.cargo_amount===0)return {ok:true,replayed:true,phase:"returning"};
+ if(!["outbound","gathering"].includes(row.phase)||row.cargo_amount!==0||now<row.phase_started_at)return {ok:false,code:"RECALL_BLOCKED"};
+ const seconds=rallyTravelSeconds({x:row.target_x,z:row.target_z},{x:row.origin_x,z:row.origin_z},marchSpeedPercent);
+ if(!Number.isSafeInteger(seconds)||seconds<1||!Number.isSafeInteger(now+seconds))return {ok:false,code:"INVALID_TRAVEL"};
+ const reservation="expedition:"+id;
+ const result=await db.batch([
+  db.prepare(`UPDATE resource_expeditions SET phase='returning',phase_started_at=?,phase_due_at=?,revision=revision+1
+   WHERE id=? AND kingdom_id=? AND phase=? AND revision=? AND cargo_amount=0
+   AND EXISTS(SELECT 1 FROM resource_nodes WHERE id=? AND occupied_by IS NULL AND reserved_by_rally=?)`)
+   .bind(now,now+seconds,id,kingdomId,row.phase,row.revision,row.node_id,reservation),
+  db.prepare("UPDATE resource_nodes SET reserved_by_rally=NULL WHERE id=? AND reserved_by_rally=? AND occupied_by IS NULL AND changes()=1").bind(row.node_id,reservation)
+ ]);
+ if(Number(result[1]?.meta?.changes)===1)return {ok:true,replayed:false,phase:"returning"};
+ return {ok:false,code:"RECALL_BLOCKED"};
+}
+
+// Settle only empty returns. Cargo-bearing expeditions require a separate
+// transactional resource ledger path. The phase CAS prevents duplicate credits.
+export async function settleEmptyResourceExpedition(db,{kingdomId,id,now=Math.floor(Date.now()/1000)}={}){
+ if(!Number.isSafeInteger(kingdomId)||kingdomId<1||typeof id!=="string"||!Number.isSafeInteger(now)||now<0)return {ok:false,code:"INVALID_RETURN"};
+ const row=await db.prepare("SELECT * FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
+ if(!row)return {ok:false,code:"NOT_FOUND"};
+ if(row.phase==="completed"&&row.cargo_amount===0)return {ok:true,replayed:true};
+ if(row.phase!=="returning"||row.cargo_amount!==0||!Number.isSafeInteger(row.phase_due_at)||row.phase_due_at>now)return {ok:false,code:"RETURN_BLOCKED"};
+ let formation;try{formation=canonicalExpeditionUnits(JSON.parse(row.units_json),MAX_MARCH_CAPACITY)}catch{}
+ if(!formation)return {ok:false,code:"INVALID_FORMATION"};
+ const result=await db.batch([
+  db.prepare(`UPDATE resource_expeditions SET phase='completed',phase_started_at=phase_due_at,phase_due_at=NULL,revision=revision+1
+   WHERE id=? AND kingdom_id=? AND phase='returning' AND revision=? AND phase_due_at<=? AND cargo_amount=0 AND units_json=?
+   AND NOT EXISTS(SELECT 1 FROM resource_nodes WHERE id=? AND reserved_by_rally=?)`)
+   .bind(id,kingdomId,row.revision,now,row.units_json,row.node_id,"expedition:"+id),
+  db.prepare(`INSERT INTO army_units(kingdom_id,unit_type,tier,quantity)
+   SELECT ?,key,1,CAST(value AS INTEGER) FROM json_each(?) WHERE changes()=1
+   ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity`).bind(kingdomId,formation.json)
+ ]);
+ if(Number(result[0]?.meta?.changes)===1)return {ok:true,replayed:false};
+ return {ok:false,code:"RETURN_BLOCKED"};
+}
