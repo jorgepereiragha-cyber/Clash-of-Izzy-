@@ -10,6 +10,7 @@ const SHELL_CACHE = serviceWorkerSource.match(/const CACHE_NAME="(clash-of-izzy-
 if (!SHELL_CACHE) throw new Error("Não foi possível identificar o cache ativo do Service Worker.");
 const RUNTIME_CACHE = "clash-of-izzy-runtime-v1";
 const CACHED_MODEL = "/assets/3d/kenney/castle-kit/Models/GLB%20format/tower-square.glb";
+const PORTAL_COVER = "/assets/brand/eldoria-keep.webp";
 
 test("PWA activates its Service Worker and serves previously cached shell and GLB offline", async ({ page, context }) => {
   // Start on the canonical portal route, not / (instant meta refresh),
@@ -46,7 +47,7 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
   const controlledScript = await page.evaluate(() => navigator.serviceWorker.controller.scriptURL);
   expect(new URL(controlledScript).pathname).toBe("/sw.js");
 
-  const shellState = await page.evaluate(async cacheName => {
+  const shellState = await page.evaluate(async ({ cacheName, portalCover }) => {
     const names = await caches.keys();
     const cache = await caches.open(cacheName);
     return {
@@ -63,8 +64,9 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
       khaliArtwork: Boolean(await cache.match("/assets/art/events/khali.svg")),
       marketShell: Boolean(await cache.match("/market.html")),
       marketRuntime: Boolean(await cache.match("/market.js")),
+      portalCover: Boolean(await cache.match(portalCover)),
     };
-  }, SHELL_CACHE);
+  }, { cacheName: SHELL_CACHE, portalCover: PORTAL_COVER });
 
   expect(shellState.present).toBe(true);
   expect(shellState.offlinePage).toBe(true);
@@ -79,8 +81,9 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
   expect(shellState.khaliArtwork).toBe(true);
   expect(shellState.marketShell).toBe(true);
   expect(shellState.marketRuntime).toBe(true);
+  expect(shellState.portalCover).toBe(true);
 
-  const portalEmblem = await page.locator(".royal-art img.crest").evaluate(image => ({ complete: image.complete, naturalWidth: image.naturalWidth }));
+  const portalEmblem = await page.locator(".royal-hero img.crest").evaluate(image => ({ complete: image.complete, naturalWidth: image.naturalWidth }));
   expect(portalEmblem.complete).toBe(true);
   expect(portalEmblem.naturalWidth).toBeGreaterThan(100);
 
@@ -111,6 +114,11 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
 
   expect(offlineModel.ok).toBe(true);
   expect(offlineModel.size).toBe(onlineModel.size);
+  const offlineCover = await page.evaluate(async url => {
+    const response = await fetch(url);
+    return { ok: response.ok, type: response.headers.get("content-type") };
+  }, PORTAL_COVER);
+  expect(offlineCover).toEqual({ ok: true, type: "image/webp" });
 
   // Fetch the pre-cached offline document through the controlled page. This
   // exercises the Service Worker's Cache-First branch without asking Playwright
