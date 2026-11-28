@@ -63,3 +63,24 @@ test("simulated desktop loads 3D just once through the existing lazy boot", asyn
   await expect(page.locator("#world3d")).toHaveAttribute("data-loaded", "true");
   expect(worldModuleRequests).toBe(1);
 });
+
+
+test("mobile expedition actions retain comfortable touch targets without horizontal overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "deviceMemory", { configurable: true, value: 2 });
+    localStorage.setItem("coi_game_token", "world-performance-fixture");
+  });
+  await fixtureWorldState(page);
+  await page.goto("/world.html");
+  const actions = page.locator(".actions");
+  await expect(actions).toBeVisible();
+  for (const id of ["gather", "scout", "attack"]) {
+    const button = actions.locator("#" + id);
+    await expect(button).toBeVisible();
+    const rect = await button.boundingBox();
+    expect(rect.height).toBeGreaterThanOrEqual(48);
+    expect(rect.x).toBeGreaterThanOrEqual(0);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(361);
+  }
+});
