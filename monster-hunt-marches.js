@@ -1,5 +1,6 @@
 import { evaluateMonsterHunt, HUNT_ENERGY_MAX, HUNT_RULES } from "./monster-hunt-policy.js";
 import { respawnDueMonsters } from "./world-monsters.js";
+import {expeditionSlotSuffix} from "./resource-expedition-accounting.js";
 
 const eligibilityErrors = {
   HUNT_LEVEL_LOCKED: "Derrote uma criatura do nível anterior para liberar este alvo.",
@@ -39,7 +40,7 @@ export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, mo
       AND (SELECT COUNT(*) FROM json_each(?) requested JOIN army_units available
         ON available.kingdom_id=? AND available.tier=1 AND available.unit_type=requested.key
         WHERE available.quantity>=CAST(requested.value AS INTEGER))=?
-      AND (SELECT COUNT(*) FROM marches WHERE kingdom_id=? AND status='marching')<?
+      AND ((SELECT COUNT(*) FROM marches WHERE kingdom_id=? AND status='marching')${expeditionSlotSuffix(env,"army_units.kingdom_id")})<?
       AND COALESCE((SELECT revision FROM monster_hunt_progress WHERE kingdom_id=?),-1)=?
       AND EXISTS(SELECT 1 FROM world_monsters w JOIN kingdoms k ON k.id=?
         WHERE w.id=? AND w.map_region=k.map_region AND w.generation=? AND w.hp>0 AND w.respawn_at=0)
