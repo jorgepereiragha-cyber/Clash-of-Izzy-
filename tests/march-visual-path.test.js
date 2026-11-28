@@ -57,3 +57,25 @@ test("march state invalidates only when canonical composition changes",async()=>
  assert.equal(worldVisualKeys(a).marches,change('{"mage":1,"archer":2}').marches);
  assert.notEqual(worldVisualKeys(a).marches,change('{"mage":1,"archer":3}').marches);
 });
+
+test("active expeditions appear before history without mutating the server snapshot",async()=>{
+ const {prioritizeMarches}=await import("../scripts/march-visual-path.js");
+ const input=[{id:1,status:"completed"},{id:2,status:"marching",arrives_at:"2026-11-28T18:20:00Z"},{id:3,status:"cancelled"},{id:4,status:"marching",arrives_at:"2026-11-28T18:10:00Z"},{id:5,status:"returning"}];
+ assert.deepEqual(prioritizeMarches(input).map(x=>x.id),[4,2,5,1,3]);
+ assert.deepEqual(input.map(x=>x.id),[1,2,3,4,5]);
+ assert.deepEqual(prioritizeMarches(null),[]);
+});
+test("countdown reflects the server deadline but cannot declare a completed march",async()=>{
+ const {marchCountdown}=await import("../scripts/march-visual-path.js");
+ const m={status:"marching",started_at:"2026-11-28 18:00:00",arrives_at:"2026-11-28 18:10:00"};
+ assert.deepEqual(marchCountdown(m,Date.parse("2026-11-28T18:05:00Z")),{seconds:300,label:"00:05:00",progress:.5});
+ assert.deepEqual(marchCountdown(m,Date.parse("2026-11-28T18:15:00Z")),{seconds:0,label:"00:00:00",progress:1});
+ assert.equal(m.status,"marching");
+ assert.equal(marchCountdown({...m,status:"completed"}),null);
+ assert.equal(marchCountdown({...m,arrives_at:"invalid"}),null);
+ assert.equal(marchCountdown({...m,started_at:null},Date.parse("2026-11-28T18:05:00Z")).progress,null);
+ const ui=await readFile(new URL("../world-map.js",import.meta.url),"utf8");
+ assert.match(ui,/prioritizeMarches\(state\.marches\)/);
+ assert.match(ui,/Aguardando confirmação do servidor/);
+ assert.match(ui,/if\(!document\.hidden\)\{tacticalMarches\(\);updateMarchCountdowns\(\);\}/);
+});
