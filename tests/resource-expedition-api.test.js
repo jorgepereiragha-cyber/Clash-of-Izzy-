@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {handleResourceExpedition,expeditionDispatchEnabled} from "../resource-expedition-api.js";
+const flags={ENVIRONMENT:"beta",GAME_4X_SYSTEMS_ENABLED:"true",BETA_GATHERING_5M_ENABLED:"true",BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true",BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"true"};
+const request=(method="GET")=>new Request("https://example.invalid/api/game/resource-expeditions/list",{method});
+test("expedition routes fail closed before database access without all required flags",async()=>{
+ const DB={prepare(){throw Error("unexpected database access")}};
+ for(const env of [{},{ENVIRONMENT:"production",...{BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true"}},{ENVIRONMENT:"beta",BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"false"}]){
+  assert.equal((await handleResourceExpedition(request(),{...env,DB},"player","list")).status,404);
+ }
+ for(const key of ["GAME_4X_SYSTEMS_ENABLED","BETA_GATHERING_5M_ENABLED","BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED"]){
+  assert.equal(expeditionDispatchEnabled({...flags,[key]:"false"}),false);
+ }
+ assert.equal(expeditionDispatchEnabled(flags),true);
+ assert.equal((await handleResourceExpedition(request("POST"),{...flags,DB,BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"false"},"player","dispatch")).status,409);
+ assert.equal((await handleResourceExpedition(request(),{...flags,DB},"player","dispatch")).status,405);
+ assert.equal((await handleResourceExpedition(request(),{...flags,DB},"","list")).status,401);
+});
+test("list uses authenticated player ownership and permits recovery with dispatch disabled",async()=>{
+ const calls=[];
+ const DB={prepare(sql){return {bind(...args){calls.push({sql,args});return {
+  first:async()=>({id:7,castle_level:1}),run:async()=>({meta:{changes:0}}),all:async()=>({results:[]})
+ }}}}};
+ const response=await handleResourceExpedition(request(),{...flags,DB,BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"false"},"player-7","list");
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get("cache-control"),"no-store");
+ const body=await response.json();assert.equal(body.dispatchEnabled,false);assert.deepEqual(body.expeditions,[]);
+ assert.deepEqual(calls[0].args,["player-7"]);
+ assert.ok(calls.slice(1).every(x=>x.args.includes(7)));
+ const missing={prepare(){return {bind(){return {first:async()=>null}}}}};
+ assert.equal((await handleResourceExpedition(request(),{...flags,DB:missing},"other","list")).status,404);
+});
+test("worker route shares existing authenticated military quotas and checks migration readiness",async()=>{
+ const [worker,config,ignore]=await Promise.all(["worker.js","wrangler.beta.jsonc",".assetsignore"].map(p=>readFile(new URL("../"+p,import.meta.url),"utf8")));
+ const route=worker.slice(worker.indexOf('if(url.pathname.startsWith("/api/game/resource-expeditions/"))'),worker.indexOf('if(url.pathname.startsWith("/api/game/rally/"))'));
+ assert.ok(route.includes("rateLimitDecision(env,isWrite?"));
+ assert.ok(route.includes('rally-write-network'));
+ assert.ok(route.includes('handleResourceExpedition(request,env,playerId,path,body)'));
+ assert.ok(worker.includes('if(expeditionAccountingEnabled(env))requiredTables.push("resource_expeditions")'));
+ for(const flag of ["BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED"])assert.equal(JSON.parse(config).vars[flag],"false");
+ for(const file of ["resource-expeditions.js","resource-expedition-accounting.js","resource-expedition-api.js"])assert.ok(ignore.split(/\r?\n/).includes(file));
+});
