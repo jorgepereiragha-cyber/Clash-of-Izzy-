@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {readFile} from "node:fs/promises";
+import {dispatchResourceExpedition,canonicalExpeditionUnits} from "../resource-expeditions.js";
+const schema=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
+const req="00000000-0000-4000-8000-000000000001";
+const req2="00000000-0000-4000-8000-000000000002";
+function fixture(){
+ const sql=new DatabaseSync(":memory:");
+ sql.exec(`PRAGMA foreign_keys=ON;
+ CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,map_x INTEGER,map_z INTEGER);
+ CREATE TABLE resource_nodes(id TEXT PRIMARY KEY,map_x INTEGER,map_y INTEGER,occupied_by INTEGER,reserved_by_rally TEXT);
+ CREATE TABLE army_units(kingdom_id INTEGER,unit_type TEXT,tier INTEGER,quantity INTEGER,PRIMARY KEY(kingdom_id,unit_type,tier));
+ CREATE TABLE marches(kingdom_id INTEGER,status TEXT);
+ INSERT INTO kingdoms VALUES(1,1000,0),(2,0,0);
+ INSERT INTO resource_nodes VALUES('node_001',0,0,NULL,NULL),('node_002',50,50,NULL,NULL);
+ INSERT INTO army_units VALUES(1,'militia',1,10),(1,'archer',1,10),(2,'militia',1,10);`);
+ sql.exec(schema);
+ const db={prepare(query){return {bind(...args){return {first:async()=>sql.prepare(query).get(...args),execute:()=>({meta:{changes:Number(sql.prepare(query).run(...args).changes)}})}}},
+ async batch(statements){sql.exec("BEGIN");try{const result=statements.map(s=>s.execute());sql.exec("COMMIT");return result}catch(e){sql.exec("ROLLBACK");throw e;}}};
+ return {sql,db};
+}
+const dispatch=(db,overrides={})=>dispatchResourceExpedition(db,{kingdomId:1,nodeId:"node_001",requestId:req,units:{militia:5},capacity:10,maxSlots:1,now:100,...overrides});
+test("expedition dispatch debits once, reserves the same node as rallies and uses real castle coordinates",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const first=await dispatch(db);assert.equal(first.ok,true);
+  assert.equal(sql.prepare("SELECT phase_due_at FROM resource_expeditions").get().phase_due_at,200);
+  assert.equal(sql.prepare("SELECT reserved_by_rally FROM resource_nodes WHERE id='node_001'").get().reserved_by_rally,"expedition:"+first.id);
+  assert.equal((await dispatch(db)).replayed,true);
+  assert.equal((await dispatch(db,{units:{militia:4}})).code,"REQUEST_CONFLICT");
+  assert.equal((await dispatch(db,{kingdomId:2})).ok,false);
+  assert.equal((await dispatch(db,{nodeId:"node_002",requestId:req2})).ok,false);
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,5);
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=2").get().quantity,10);
+ }finally{sql.close();}
+});
+test("insufficient troops and existing legacy reservations block dispatch without partial debit",async()=>{
+ const {sql,db}=fixture();
+ try{
+  assert.equal((await dispatch(db,{units:{archer:1,militia:11},capacity:20})).ok,false);
+  sql.exec("UPDATE resource_nodes SET reserved_by_rally='legacy-rally' WHERE id='node_001'");
+  assert.equal((await dispatch(db)).ok,false);
+  assert.equal(sql.prepare("SELECT SUM(quantity) AS n FROM army_units WHERE kingdom_id=1").get().n,20);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM resource_expeditions").get().n,0);
+ }finally{sql.close();}
+});
+test("canonical expedition formations reject invalid keys, amounts and capacity",()=>{
+ assert.equal(canonicalExpeditionUnits({archer:2,militia:1},3).json,'{"militia":1,"archer":2}');
+ for(const value of [{unknown:1},{militia:0},{militia:1.5},{militia:4},JSON.parse('{"__proto__":1}')])assert.equal(canonicalExpeditionUnits(value,3),null);
+});
