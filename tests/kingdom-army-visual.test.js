@@ -43,7 +43,25 @@ test("troop animation phases are stable, distinct and disabled for reduced motio
 
 
 test("procedural silhouettes distinguish paired troop roles within the existing figure budget",async()=>{
- const THREE=await import("three");
+ // This offline workflow deliberately has no node_modules. Record the renderer's
+ // geometry/material constructor arguments without pretending to render WebGL.
+ class Group {
+  constructor(){this.children=[];this.userData={};}
+  add(mesh){this.children.push(mesh);}
+  traverse(fn){fn(this);for(const m of this.children)fn(m);}
+ }
+ class Material {
+  constructor(options){this.color={getHex:()=>options.color};}
+  dispose(){}
+ }
+ class Mesh {
+  constructor(geometry,material){
+   this.isMesh=true;this.geometry=geometry;this.material=material;this.rotation={z:0};
+   let position=[];this.position={set:(...v)=>{position=v;},toArray:()=>position};
+  }
+ }
+ const geometry=type=>class {constructor(...parameters){this.type=type;this.parameters=parameters;}dispose(){}};
+ const THREE={Group,Mesh,MeshStandardMaterial:Material,BoxGeometry:geometry("box"),CylinderGeometry:geometry("cylinder"),ConeGeometry:geometry("cone")};
  const {createProceduralUnit}=await import("../scripts/kingdom-army-visual.js");
  const signature=type=>{
   const root=createProceduralUnit(THREE,type,"balanced");
