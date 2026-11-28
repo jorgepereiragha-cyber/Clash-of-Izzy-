@@ -86,7 +86,7 @@ export async function recallEmptyResourceExpedition(db,{kingdomId,id,now=Math.fl
  if(!Number.isSafeInteger(kingdomId)||kingdomId<1||typeof id!=="string"||!Number.isSafeInteger(now)||now<0)return {ok:false,code:"INVALID_RECALL"};
  const row=await db.prepare("SELECT * FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
  if(!row)return {ok:false,code:"NOT_FOUND"};
- if(row.phase==="returning"&&row.cargo_amount===0)return {ok:true,replayed:true,phase:"returning"};
+ if(["returning","completed"].includes(row.phase)&&row.cargo_amount===0)return {ok:true,replayed:true,phase:row.phase};
  if(!["outbound","gathering"].includes(row.phase)||row.cargo_amount!==0||now<row.phase_started_at)return {ok:false,code:"RECALL_BLOCKED"};
  const seconds=rallyTravelSeconds({x:row.target_x,z:row.target_z},{x:row.origin_x,z:row.origin_z},marchSpeedPercent);
  if(!Number.isSafeInteger(seconds)||seconds<1||!Number.isSafeInteger(now+seconds))return {ok:false,code:"INVALID_TRAVEL"};
@@ -99,6 +99,11 @@ export async function recallEmptyResourceExpedition(db,{kingdomId,id,now=Math.fl
   db.prepare("UPDATE resource_nodes SET reserved_by_rally=NULL WHERE id=? AND reserved_by_rally=? AND occupied_by IS NULL AND changes()=1").bind(row.node_id,reservation)
  ]);
  if(Number(result[1]?.meta?.changes)===1)return {ok:true,replayed:false,phase:"returning"};
+ // A competing recall may already have released the reservation and committed.
+ // Read only this authenticated kingdom's persisted state; never refund twice.
+ const current=await db.prepare("SELECT phase,cargo_amount FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
+ if(current&&["returning","completed"].includes(current.phase)&&current.cargo_amount===0)
+  return {ok:true,replayed:true,phase:current.phase};
  return {ok:false,code:"RECALL_BLOCKED"};
 }
 
