@@ -788,6 +788,18 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     else stopMarchAnimation();
   }
 
+  // Repaint the last authoritative route once on visibility recovery, even
+  // when every march reached its deadline while the WebView was suspended.
+  // This is presentation only: arrival and rewards still require server state.
+  function resumeVisibleMarches() {
+    if (disposed || contextLost) return;
+    if (!document.hidden && sceneInViewport) {
+      updateMarchPositions(Date.now());
+      draw();
+    }
+    syncMarchAnimation();
+  }
+
   function animateMarches() {
     if (frame || !canAnimateMarches() || !activeMarches.length) return;
     lastFrameTime = 0;
@@ -963,13 +975,14 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       resizeObserver?.observe(host);
       resizeHandler = resize;
       window.addEventListener("resize", resizeHandler, { passive: true });
-      visibilityChangeHandler = syncMarchAnimation;
+      visibilityChangeHandler = resumeVisibleMarches;
       document.addEventListener("visibilitychange", visibilityChangeHandler);
       if ("IntersectionObserver" in window) {
         sceneVisibilityObserver = new IntersectionObserver(entries => {
           const entry = entries[entries.length - 1];
+          const wasVisible = sceneInViewport;
           sceneInViewport = entry?.isIntersecting === true;
-          syncMarchAnimation();
+          if (sceneInViewport !== wasVisible) resumeVisibleMarches();
         }, { threshold: 0.01 });
         sceneVisibilityObserver.observe(host);
       }
@@ -998,12 +1011,12 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       projectTerritories();
       window.addEventListener("pagehide", event => {
         if (!event.persisted) dispose();
+        else stopMarchAnimation();
       });
       window.addEventListener("pageshow", event => {
         if (event.persisted && !disposed) {
           resize();
-          draw();
-          syncMarchAnimation();
+          resumeVisibleMarches();
         }
       });
     } catch (error) {
