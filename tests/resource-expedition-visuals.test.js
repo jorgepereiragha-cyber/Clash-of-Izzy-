@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {expeditionVisualRows,worldRenderMarches} from "../scripts/resource-expedition-visuals.js";
+import {expeditionVisualRows,worldRenderMarches,expeditionVisualCue} from "../scripts/resource-expedition-visuals.js";
 import {worldVisualKeys} from "../scripts/world-map-visual-state.js";
 import {marchVisualPoint,marchVisualProgress,marchTimestamp} from "../scripts/march-visual-path.js";
 const home={x:1000,z:20},node={x:0,z:0};
@@ -32,4 +32,22 @@ test("both renderers use the same expedition projection and actual route origin"
  const [map,gl]=await Promise.all(["world-map.js","world-map-3d.js"].map(p=>readFile(new URL("../"+p,import.meta.url),"utf8")));
  assert.ok(map.includes("worldRenderMarches(visualState)"));assert.ok(map.includes("marker.dataset.originX=march.expeditionOrigin.x"));
  assert.ok(gl.includes("worldRenderMarches(worldState)"));assert.ok(gl.includes("march.expeditionOrigin||visualHome()"));assert.ok(gl.includes("march.expeditionTarget || march.monsterTarget"));
+});
+
+test("expedition map cues distinguish departure, gathering, empty and loaded return",()=>{
+ assert.deepEqual(expeditionVisualCue({expeditionPhase:"outbound"}),{phase:"outbound",glyph:"◇",tint:"green",loaded:false});
+ assert.equal(expeditionVisualCue({expeditionPhase:"gathering"}).tint,"gold");
+ assert.equal(expeditionVisualCue({expeditionPhase:"returning",cargoAmount:0}).glyph,"↩");
+ assert.equal(expeditionVisualCue({expeditionPhase:"returning",cargoAmount:5000000,cargoResource:"wood"}).glyph,"▣");
+ assert.equal(expeditionVisualCue({expeditionPhase:"returning",cargoAmount:5000000,cargoResource:"unknown"}).loaded,false);
+ assert.equal(expeditionVisualCue({march_type:"attack"}),null);
+ const back={...row,phase:"returning",origin:node,destination:home,startedAt:200,dueAt:300};
+ assert.notEqual(worldVisualKeys(state(back)).marches,worldVisualKeys(state({...back,cargoAmount:5000000,cargoResource:"wood"})).marches);
+});
+test("both map renderers use shared phase cues without changing authoritative state",async()=>{
+ const [map,gl,html]=await Promise.all(["world-map.js","world-map-3d.js","world.html"].map(p=>readFile(new URL("../"+p,import.meta.url),"utf8")));
+ assert.ok(map.includes("const cue=expeditionVisualCue(march)"));
+ assert.ok(gl.includes("const cue=expeditionVisualCue(march)"));
+ assert.ok(gl.includes("if(cue?.loaded)"));
+ assert.ok(html.includes('data-phase="returning"'));
 });
