@@ -223,3 +223,21 @@ export async function listKingdomResourceExpeditions(db,{kingdomId,limit=10}={})
    startedAt:r.phase_started_at,dueAt:r.phase_due_at,cargoResource:r.cargo_resource,cargoAmount:r.cargo_amount,revision:r.revision};
  });
 }
+
+// Bounded recovery for scheduled invocations. Closed beta does not configure cron;
+// the authenticated state/list requests are the primary progress mechanism there.
+// A failed kingdom cannot abort reconciliation of the remaining selected kingdoms.
+export async function reconcileDueResourceExpeditions(db,{now=Math.floor(Date.now()/1000),kingdomLimit=2,perKingdom=3}={}){
+ if(!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(kingdomLimit)||kingdomLimit<1||kingdomLimit>5||!Number.isSafeInteger(perKingdom)||perKingdom<1||perKingdom>5)throw new RangeError("Invalid scheduled expedition batch");
+ const due=await db.prepare(`SELECT e.kingdom_id,MIN(e.phase_due_at) AS due_at FROM resource_expeditions e
+ WHERE e.phase IN ('outbound','returning') AND e.phase_due_at<=?
+ AND (e.phase='returning' OR EXISTS(SELECT 1 FROM resource_nodes n WHERE n.id=e.node_id AND n.reserved_by_rally='expedition:'||e.id AND n.occupied_by IS NULL AND n.map_x=e.target_x AND n.map_y=e.target_z))
+ GROUP BY e.kingdom_id ORDER BY due_at,e.kingdom_id LIMIT ?`).bind(now,kingdomLimit).all();
+ const total={kingdoms:0,arrivals:0,completed:0,deferred:0,errors:0};
+ for(const row of due.results||[]){
+  total.kingdoms++;
+  try{const result=await reconcileKingdomResourceExpeditions(db,{kingdomId:row.kingdom_id,now,limit:perKingdom});for(const key of ["arrivals","completed","deferred","errors"])total[key]+=result[key];}
+  catch{total.errors++;}
+ }
+ return total;
+}
