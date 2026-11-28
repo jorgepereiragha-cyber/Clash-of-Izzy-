@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
-import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals} from "../resource-expeditions.js";
+import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals,recallEmptyResourceExpedition,settleEmptyResourceExpedition} from "../resource-expeditions.js";
 const schema=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
 const req="00000000-0000-4000-8000-000000000001";
 const req2="00000000-0000-4000-8000-000000000002";
@@ -98,5 +98,36 @@ test("due arrival does not advance or refund when reservation or coordinates cha
   assert.equal(sql.prepare("SELECT phase FROM resource_expeditions").get().phase,"outbound");
   assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,5);
   await assert.rejects(advanceResourceExpeditionArrivals(db,{now:250,limit:51}),RangeError);
+ }finally{sql.close();}
+});
+
+test("empty recall releases only its own node and returns troops once after the deadline",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const first=await dispatch(db,{units:{militia:5,archer:2}});assert.equal(first.ok,true);
+  assert.equal((await recallEmptyResourceExpedition(db,{kingdomId:2,id:first.id,now:130})).code,"NOT_FOUND");
+  const recalled=await recallEmptyResourceExpedition(db,{kingdomId:1,id:first.id,now:130});
+  assert.equal(recalled.ok,true);
+  assert.equal((await recallEmptyResourceExpedition(db,{kingdomId:1,id:first.id,now:131})).replayed,true);
+  assert.equal(sql.prepare("SELECT reserved_by_rally FROM resource_nodes WHERE id='node_001'").get().reserved_by_rally,null);
+  const row=sql.prepare("SELECT phase,phase_due_at FROM resource_expeditions").get();
+  assert.equal(row.phase,"returning");assert.equal(row.phase_due_at,230);
+  assert.equal((await settleEmptyResourceExpedition(db,{kingdomId:1,id:first.id,now:229})).code,"RETURN_BLOCKED");
+  assert.equal(sql.prepare("SELECT SUM(quantity) AS n FROM army_units WHERE kingdom_id=1").get().n,13);
+  assert.equal((await settleEmptyResourceExpedition(db,{kingdomId:1,id:first.id,now:230})).ok,true);
+  assert.equal((await settleEmptyResourceExpedition(db,{kingdomId:1,id:first.id,now:231})).replayed,true);
+  assert.equal(sql.prepare("SELECT SUM(quantity) AS n FROM army_units WHERE kingdom_id=1").get().n,20);
+  assert.equal(sql.prepare("SELECT phase FROM resource_expeditions").get().phase,"completed");
+ }finally{sql.close();}
+});
+test("empty recall refuses a lost reservation and empty settlement never consumes cargo",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const first=await dispatch(db);assert.equal(first.ok,true);
+  sql.exec("UPDATE resource_nodes SET reserved_by_rally='other' WHERE id='node_001'");
+  assert.equal((await recallEmptyResourceExpedition(db,{kingdomId:1,id:first.id,now:130})).code,"RECALL_BLOCKED");
+  sql.exec("UPDATE resource_expeditions SET phase='returning',phase_started_at=130,phase_due_at=230,cargo_resource='wood',cargo_amount=5000000");
+  assert.equal((await settleEmptyResourceExpedition(db,{kingdomId:1,id:first.id,now:230})).code,"RETURN_BLOCKED");
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,5);
  }finally{sql.close();}
 });
