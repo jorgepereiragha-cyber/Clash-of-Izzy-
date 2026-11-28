@@ -50,3 +50,20 @@ test("rally travel uses the actual castle location and preserves the minimum dur
  assert.match(source,/if\(env\.ENVIRONMENT==="beta"\)\{\s*const home=await env\.DB\.prepare\("SELECT map_x,map_z FROM kingdoms WHERE id=\?"\)/);
  assert.match(source,/rallyTravelSeconds\(origin,\{x:node\.map_x,z:node\.map_y\},petBonuses\.marchSpeedPercent\)/);
 });
+
+test("rally countdown presents server deadlines without settling the rally",async()=>{
+ const {runInNewContext}=await import("node:vm");
+ const ui=await read("rally-ui.js");
+ const start=ui.indexOf("function rallyTimingLabel("),end=ui.indexOf("const rallyTimerRows",start);
+ assert.ok(start>=0&&end>start);
+ const label=runInNewContext(ui.slice(start,end)+"\nrallyTimingLabel");
+ const rally={status:"gathering",departure_time:1300,arrival_time:1600};
+ assert.equal(label(rally,1000000),"Partida prevista em 00:05:00");
+ assert.equal(label(rally,1300000),"Aguardando confirmação do servidor");
+ assert.equal(rally.status,"gathering");
+ assert.equal(label({...rally,status:"marching"},1300000),"Chegada prevista em 00:05:00");
+ assert.equal(label({...rally,departure_time:null},1000000),"Horário indisponível");
+ assert.match(ui,/rallyTimerRows\.length=0/);
+ assert.match(ui,/Capacidade de tropas do rally/);
+ assert.match(ui,/if\(!document\.hidden\)updateRallyTimers\(\)/);
+});
