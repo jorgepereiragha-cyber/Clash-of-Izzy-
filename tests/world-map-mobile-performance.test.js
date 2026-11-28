@@ -107,7 +107,8 @@ test("renderer skips unchanged mesh layers and reuses territory lookup during fr
  const scene=await read("world-map-3d.js");
  for(const [key,fn] of [["features","rebuildTerritories"],["routes","rebuildRoads"],["marches","rebuildMarches"]])assert.ok(scene.includes("if(keys."+key+"!==previous?."+key+"){"+fn+"();"));
  assert.ok(scene.includes("territoryLookup.get(march.targetId)"));
- assert.ok(scene.includes("diagnostics: () => ({ rebuilds: {...visualRebuilds} })"));
+ assert.ok(scene.includes("diagnostics: () => ({ rebuilds: {...visualRebuilds}, tier: quality,"));
+ assert.ok(scene.includes("session: marchSessionTiming.snapshot()"));
 });
 
 test("world castle silhouettes follow the same 1/10/20/30 tier thresholds as city",async()=>{
