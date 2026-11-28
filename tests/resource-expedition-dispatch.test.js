@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {expeditionAccountingEnabled,expeditionSlotSuffix,expeditionTroopSuffix} from "../resource-expedition-accounting.js";
 import {readFile} from "node:fs/promises";
-import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals,recallEmptyResourceExpedition,settleEmptyResourceExpedition,settleLoadedResourceExpedition,harvestResourceExpedition,reconcileKingdomResourceExpeditions,listKingdomResourceExpeditions} from "../resource-expeditions.js";
+import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals,recallEmptyResourceExpedition,settleEmptyResourceExpedition,settleLoadedResourceExpedition,harvestResourceExpedition,reconcileKingdomResourceExpeditions,listKingdomResourceExpeditions,reconcileDueResourceExpeditions} from "../resource-expeditions.js";
 const schema=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
 const req="00000000-0000-4000-8000-000000000001";
 const req2="00000000-0000-4000-8000-000000000002";
@@ -308,4 +308,26 @@ test("accounting is fail-closed in production and legacy schemas",()=>{
   }
   assert.throws(()=>expeditionSlotSuffix({ENVIRONMENT:"beta",BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true"},"untrusted"),/Invalid expedition/);
  }finally{db.close();}
+});
+
+
+test("scheduled recovery is bounded across kingdoms and does not double credit returns",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const a=await dispatch(db);assert.equal(a.ok,true);
+  const b=await dispatch(db,{kingdomId:2,nodeId:"node_002",requestId:req2});assert.equal(b.ok,true);
+  const first=await reconcileDueResourceExpeditions(db,{now:200,kingdomLimit:1,perKingdom:1});
+  assert.deepEqual(first,{kingdoms:1,arrivals:1,completed:0,deferred:0,errors:0});
+  assert.equal(sql.prepare("SELECT phase FROM resource_expeditions WHERE kingdom_id=2").get().phase,"gathering");
+  const next=await reconcileDueResourceExpeditions(db,{now:200});assert.equal(next.arrivals,1);
+  assert.equal((await recallEmptyResourceExpedition(db,{kingdomId:1,id:a.id,now:200})).ok,true);
+  const env={DB:db,ENVIRONMENT:"beta",BETA_GATHERING_5M_ENABLED:"true"};
+  assert.equal((await harvestResourceExpedition(env,{kingdomId:2,id:b.id,now:200})).ok,true);
+  assert.equal((await reconcileDueResourceExpeditions(db,{now:300})).completed,2);
+  assert.equal((await reconcileDueResourceExpeditions(db,{now:301})).completed,0);
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=2").get().wood,5000000);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM resource_ledger").get().n,1);
+  assert.deepEqual(sql.prepare("SELECT kingdom_id,SUM(quantity) AS n FROM army_units GROUP BY kingdom_id ORDER BY kingdom_id").all().map(r=>r.n),[20,10]);
+  await assert.rejects(reconcileDueResourceExpeditions(db,{now:300,kingdomLimit:6}),/Invalid scheduled/);
+ }finally{sql.close();}
 });
