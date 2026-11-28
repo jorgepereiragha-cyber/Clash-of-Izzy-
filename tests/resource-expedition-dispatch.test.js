@@ -17,7 +17,15 @@ function fixture(){
  INSERT INTO resource_nodes VALUES('node_001',0,0,NULL,NULL),('node_002',50,50,NULL,NULL);
  INSERT INTO army_units VALUES(1,'militia',1,10),(1,'archer',1,10),(2,'militia',1,10);`);
  sql.exec(schema);
- const db={prepare(query){return {bind(...args){return {first:async()=>sql.prepare(query).get(...args),execute:()=>({meta:{changes:Number(sql.prepare(query).run(...args).changes)}})}}},
+ const db={
+  prepare(query){
+   return {bind(...args){
+    return {
+     first:async()=>sql.prepare(query).get(...args),
+     execute:()=>({meta:{changes:Number(sql.prepare(query).run(...args).changes)}})
+    };
+   }};
+  },
  async batch(statements){sql.exec("BEGIN");try{const result=statements.map(s=>s.execute());sql.exec("COMMIT");return result}catch(e){sql.exec("ROLLBACK");throw e;}}};
  return {sql,db};
 }
