@@ -626,6 +626,14 @@ function renderMarches() {
       card.append(make("div","muted",outcomes[march.hunt_outcome]));
       if(march.hunt_damage>0)card.append(make("div","muted",fmt(march.hunt_damage)+" PV de dano"));
     }
+    if(march.expeditionId&&["outbound","gathering"].includes(march.expeditionPhase)){
+      if(march.expeditionPhase==="gathering"){
+        const collect=make("button","secondary","Coletar e iniciar retorno");collect.type="button";collect.disabled=busy;
+        collect.addEventListener("click",()=>void sendExpeditionAction("harvest",march.expeditionId));card.append(collect);
+      }
+      const recall=make("button","secondary","Recolher tropas");recall.type="button";recall.disabled=busy;
+      recall.addEventListener("click",()=>void sendExpeditionAction("recall",march.expeditionId));card.append(recall);
+    }
     root.append(card);
   }
   updateMarchCountdowns();
@@ -774,6 +782,21 @@ function applyWorldState(response){
   if (!mapSector&&!selectedHunt&&!selectedResourceNode&&!getSelectedTerritory()&&state.territories?.length) selectedTerritoryId = state.territories[0].id;
   renderSectorControls();
   render();
+}
+async function sendExpeditionAction(action,id){
+ if(busy||!token||readWorldSession().token!==token||!["harvest","recall"].includes(action))return;
+ const row=expeditionVisualRows(state).find(item=>item.expeditionId===id);
+ if(!row||!["outbound","gathering"].includes(row.expeditionPhase)||(action==="harvest"&&row.expeditionPhase!=="gathering"))return;
+ busy=true;worldRefreshGate.invalidate();updateActionButtons();renderMarches();
+ try{
+  const data=await request("/game/resource-expeditions/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  if(data.ok!==true)throw Error("Operação não confirmada pelo servidor.");
+  if(readWorldSession().token!==token)return;
+  await refreshState();
+  window.dispatchEvent(new Event("coi:refresh-resource-nodes"));
+  $("marchNotice").textContent=action==="harvest"?"Carga recolhida. Recursos serão entregues na chegada ao castelo.":"Retorno das tropas iniciado.";
+ }catch(error){if(readWorldSession().token===token){$("marchNotice").textContent=error.message;setStatus(error.message,true);try{await refreshState();}catch{}}}
+ finally{busy=false;if(readWorldSession().token===token){updateActionButtons();renderMarches();}}
 }
 async function sendThroneAssault(){
   if(busy||getSelectedTerritory()?.territory_kind!=="throne"||state?.throne?.phase!=="contest")return;
