@@ -368,3 +368,24 @@ test("orphaned gathering clears only its own invalid lock; recovery rolls back o
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM resource_ledger").get().n,0);
  }finally{sql.close();}
 });
+
+
+test("simultaneous harvest retries report committed cargo without a second credit",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const first=await dispatch(db);assert.equal(first.ok,true);
+  assert.equal(await advanceResourceExpeditionArrivals(db,{now:200}),1);
+  const env={DB:db,ENVIRONMENT:"beta",BETA_GATHERING_5M_ENABLED:"true"};
+  const args={kingdomId:1,id:first.id,now:200};
+  const results=await Promise.all([harvestResourceExpedition(env,args),harvestResourceExpedition(env,args)]);
+  assert.ok(results.every(r=>r.ok&&r.amount===5000000&&r.resource==="wood"));
+  assert.equal(results.filter(r=>r.replayed===false).length,1);
+  assert.equal(results.filter(r=>r.replayed===true).length,1);
+  assert.equal(sql.prepare("SELECT current_resources FROM resource_nodes WHERE id='node_001'").get().current_resources,0);
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,0);
+  assert.equal((await settleLoadedResourceExpedition(db,{kingdomId:1,id:first.id,now:300})).ok,true);
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,5000000);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM resource_ledger").get().n,1);
+  assert.equal((await harvestResourceExpedition(env,{...args,kingdomId:2})).code,"NOT_FOUND");
+ }finally{sql.close();}
+});
