@@ -211,3 +211,21 @@ test("mobile map zoom preserves the touched location and follows the pinch midpo
   assert.match(script, /activeMapPointers\.size >= 2/);
   assert.match(script, /\.territory-pin,\.resource-node-pin,\.world-monster-pin/);
 });
+
+test("manual sector return clears remote target and restores home coordinates, but locating a target preserves it",async()=>{
+ const {runInNewContext}=await import("node:vm");
+ const start=script.indexOf("function returnToCastleMap("),end=script.indexOf("async function visitSector(",start);
+ const fields={mapSectorX:{value:"10"},mapSectorZ:{value:"2300"},mapSectorStatus:{textContent:"setor"}};
+ let invalidations=0,events=0;
+ const ctx={mapSector:{bounds:{}},selectedTerritoryId:34,selectedHunt:{monster:{}},selectedResourceNode:{label:"node"},state:{kingdom:{map_x:-50,map_z:-45}},
+ sectorRefreshGate:{invalidate(){invalidations++;}},$:id=>fields[id],window:{dispatchEvent(){events++;}},Event:class{},
+ renderSectorControls(){},resetMapViewport(){},renderMap(){},renderDetails(){}};
+ const back=runInNewContext(script.slice(start,end)+"\nreturnToCastleMap",ctx);
+ back({preserveTarget:true});
+ assert.equal(ctx.selectedTerritoryId,34);assert.equal(events,0);
+ back();
+ assert.equal(ctx.selectedTerritoryId,null);assert.equal(ctx.selectedHunt,null);assert.equal(ctx.selectedResourceNode,null);
+ assert.equal(ctx.mapSector,null);assert.equal(fields.mapSectorX.value,"-50");assert.equal(fields.mapSectorZ.value,"-45");
+ assert.equal(invalidations,2);assert.equal(events,1);
+ assert.match(script,/returnToCastleMap\(\{ preserveTarget: true \}\)/);
+});
