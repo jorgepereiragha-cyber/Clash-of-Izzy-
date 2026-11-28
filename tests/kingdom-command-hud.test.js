@@ -59,3 +59,28 @@ test("CSS keeps the existing Three.js and 2D fallback interactive", () => {
   assert.match(html, /request\("\/game\/state"\)/);
   assert.doesNotMatch(css, /#city\s*\{[^}]*pointer-events:\s*none/);
 });
+
+
+test("HUD uses UTC D1 deadlines and finds the next order beyond the first forty", () => {
+  const later = Array.from({length: 40}, () => ({
+    queue_type:"training",target_key:"archer",status:"running",completes_at:"2027-01-02T10:00:00Z"
+  }));
+  const queues = [...later,
+    {queue_type:"training",target_key:"ram",status:"running",completes_at:"2027-01-02 09:30:00"},
+    {queue_type:"training",target_key:"trebuchet",status:"running",completes_at:"2027-01-02T09:45:00Z"}
+  ];
+  const snapshot = JSON.stringify(queues);
+  const view = summarizeKingdomCommand({queues});
+  assert.equal(view.activeOrderCount,42);
+  assert.equal(view.nextOrderLabel,"Treinamento · Aríete");
+  assert.equal(JSON.stringify(queues),snapshot);
+  assert.equal(summarizeKingdomCommand({queues:[queues.at(-1)]}).nextOrderLabel,"Treinamento · Trabuquete");
+});
+test("HUD ignores inherited target labels and prefers valid deadlines", () => {
+  const queues = [
+    {queue_type:"training",target_key:"archer",status:"running",completes_at:"invalid"},
+    {queue_type:"construction",target_key:"constructor",status:"running",completes_at:"2027-01-02T09:00:00Z"}
+  ];
+  assert.equal(summarizeKingdomCommand({queues}).nextOrderLabel,"Construção · Ordem em andamento");
+  assert.equal(summarizeKingdomCommand({queues:[queues[0]]}).nextOrderLabel,"Treinamento · Arqueiro");
+});
