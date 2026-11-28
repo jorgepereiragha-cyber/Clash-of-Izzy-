@@ -16,6 +16,8 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
+
 // Static HTML gate: Pix may appear in the selector but must start disabled.
 // Old /<option\\\\b/ pattern matched a literal backslash, not a word boundary.
 export function assertArenaPaymentOptionsSafe(html) {
@@ -61,13 +63,34 @@ export async function runProductionSmokeTests({
   base.hash = "";
 
   const get = async path => {
-    const response = await fetchImpl(new URL(path.replace(/^\//, ""), base), {
+    const url = new URL(path.replace(/^\//, ""), base);
+    const options = {
       method: "GET",
-      redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
+      redirect: "manual",
       headers: { "User-Agent": "Clash-of-Izzy-production-smoke/1.0" },
-    });
-    return response;
+    };
+    const request = async target => {
+      try {
+        return await fetchImpl(target, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+      } catch (error) {
+        const code = error?.cause?.code;
+        const detail = typeof code === "string" && /^[A-Z0-9_]+$/.test(code) ? " (" + code + ")" : "";
+        throw new Error(target.pathname + ": falha na requisição HTTP" + detail + ".", { cause: error });
+      }
+    };
+    const response = await request(url);
+    if (!REDIRECT_STATUSES.includes(response.status)) return response;
+
+    // Workers Static Assets can redirect root-level HTML pages to their canonical paths.
+    const canonical = new URL(path === "/index.html" ? "/" : path.slice(0, -5), base);
+    const location = response.headers.get("location");
+    assert([307, 308].includes(response.status) && /^\/[a-z-]+\.html$/.test(path) && location &&
+      new URL(location, url).href === canonical.href,
+      path + ": redirecionamento inesperado (HTTP " + response.status + ").");
+    const canonicalResponse = await request(canonical);
+    assert(!REDIRECT_STATUSES.includes(canonicalResponse.status),
+      canonical.pathname + ": redirecionamento adicional inesperado (HTTP " + canonicalResponse.status + ").");
+    return canonicalResponse;
   };
 
   const healthResponse = await get("/api/health");
