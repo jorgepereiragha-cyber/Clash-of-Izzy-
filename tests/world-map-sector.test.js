@@ -58,3 +58,21 @@ test("camera and tactical projection frame a remote sector independently of home
   const frame=worldSceneFrame(worldSceneBounds(home,[],sector),0.8,true);
   assert.ok(Math.abs(frame.z-1150)<8&&frame.viewWidth<120);
 });
+
+test("3D sector clipping limits long routes to the visible region without inventing destinations",async()=>{
+ const {clipWorldRoute,worldPointVisible}=await import("../world-map-viewport.js");
+ const sector={minX:-24,maxX:24,minZ:2280,maxZ:2320};
+ const origin={x:0,z:0},target={x:0,z:2300};
+ assert.deepEqual(clipWorldRoute(origin,target,sector),{start:{x:0,z:2280},end:target});
+ assert.deepEqual(clipWorldRoute(target,origin,sector),{start:target,end:{x:0,z:2280}});
+ assert.equal(clipWorldRoute(origin,{x:0,z:100},sector),null);
+ assert.equal(clipWorldRoute({x:80,z:2300},{x:90,z:2300},sector),null);
+ assert.equal(clipWorldRoute({x:NaN,z:0},target,sector),null);
+ assert.deepEqual(clipWorldRoute(origin,target,null),{start:origin,end:target});
+ assert.equal(worldPointVisible(target,sector),true);
+ assert.equal(worldPointVisible(origin,sector),false);
+ assert.equal(worldPointVisible({x:NaN,z:0},null),false);
+ const {worldVisualKeys}=await import("../scripts/world-map-visual-state.js");
+ const snapshot={territories:[],marches:[],sectorBounds:sector};
+ assert.notEqual(worldVisualKeys(snapshot).routes,worldVisualKeys({...snapshot,sectorBounds:null}).routes);
+});
