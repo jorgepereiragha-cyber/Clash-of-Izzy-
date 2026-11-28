@@ -17,6 +17,7 @@ const NODE_TYPES={
  quarry:{icon:"🪨",name:"Pedreira",resource:"Pedra"}
 };
 let nodes=[],rallies=[],inAlliance=false,collectReturnEnabled=false,selectedNodeId=null,busy=false,refreshing=null,lastMapNodes="";
+let rallySnapshotFresh=false;
 function make(tag,className,text){
  const el=document.createElement(tag);
  if(className)el.className=className;
@@ -132,18 +133,20 @@ async function runNodeAction(action,node){
 }
 async function sendRallyAction(action,body,message){
  if(busy||readRallySession().token!==token)return;
+ if(!rallySnapshotFresh){notify("Mapa desatualizado. Sincronize antes de enviar tropas ou coletar.",true);void refresh();return;}
  busy=true;
  renderNodeList();renderRallies();
  try{
   const data=await api(action,{method:"POST",body:JSON.stringify(body)});
   if(readRallySession().token!==token)return;
+  rallySnapshotFresh=false;
   const receipt=message(data);
   if(body.troops)clearMarchFormation();
   window.dispatchEvent(new Event("coi:refresh-world"));
   if(refreshing)await refreshing;
   if(readRallySession().token!==token)return;
   await refresh(receipt);
- }catch(error){if(readRallySession().token===token)notify(error.message,true);}
+ }catch(error){if(readRallySession().token===token){rallySnapshotFresh=false;notify(error.message+" Sincronize antes de repetir a operação.",true);void refresh();}}
  finally{
   busy=false;
   if(readRallySession().token===token){renderNodeList();renderRallies();}
@@ -173,21 +176,21 @@ function renderNodeList(){
   if(node.is_mine){
    const amount=collectableNodeAmount(node);
    card.append(make("p","resource-node-yield",amount>0?"Coleta estimada: "+fmt(amount)+" "+type.resource.toLowerCase():nodeReadyLabel(node)));
-   addAction(actions,"Coletar",()=>runNodeAction("collect",node),busy||amount<1);
-   if(collectReturnEnabled)addAction(actions,"Coletar e retornar",()=>runNodeAction("collect-return",node),busy||amount<1||Boolean(node.reserved_by_rally));
-   addAction(actions,"Recolher tropas",()=>runNodeAction("recall",node),busy||Boolean(node.reserved_by_rally));
+   addAction(actions,"Coletar",()=>runNodeAction("collect",node),busy||!rallySnapshotFresh||amount<1);
+   if(collectReturnEnabled)addAction(actions,"Coletar e retornar",()=>runNodeAction("collect-return",node),busy||!rallySnapshotFresh||amount<1||Boolean(node.reserved_by_rally));
+   addAction(actions,"Recolher tropas",()=>runNodeAction("recall",node),busy||!rallySnapshotFresh||Boolean(node.reserved_by_rally));
   }else if(node.occupied_by){
    addAction(actions,"Ocupado",()=>selectNode(node),true);
   }else{
    const locked=Boolean(node.reserved_by_rally);
    if(!locked)card.append(make("p","resource-node-yield",collectableNodeAmount(node)>0?"Coleta estimada: "+fmt(collectableNodeAmount(node))+" "+type.resource.toLowerCase():nodeReadyLabel(node)));
-   addAction(actions,"Ocupar nó",()=>runNodeAction("occupy",node),locked||busy);
+   addAction(actions,"Ocupar nó",()=>runNodeAction("occupy",node),locked||busy||!rallySnapshotFresh);
    if(inAlliance){
     addAction(actions,"Criar rally",()=>{
      const troops=expeditionTroops();if(!troops)return;
      sendRallyAction("create",{target_type:"resource_node",target_id:node.id,troops},data=>
       "Rally criado. Reunião por 5 minutos. Poder: "+fmt(data.power)+".");
-    },locked||busy);
+    },locked||busy||!rallySnapshotFresh);
    }
   }
   addAction(actions,"Ver no mapa",()=>locateNode(node));
@@ -200,8 +203,29 @@ function renderNodeList(){
   Array.from(card?.querySelectorAll("button")||[]).find(button=>button.textContent===focusedAction)?.focus({preventScroll:true});
  }
 }
+function rallyTimingLabel(rally,now=Date.now()){
+ const deadline=rally.status==="gathering"?rally.departure_time:rally.status==="marching"?rally.arrival_time:null;
+ if(!Number.isFinite(deadline)||deadline<=0||!Number.isFinite(now))return "Horário indisponível";
+ const seconds=Math.max(0,Math.ceil(deadline-now/1000));
+ if(seconds===0)return "Aguardando confirmação do servidor";
+ const label=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
+ return (rally.status==="gathering"?"Partida prevista em ":"Chegada prevista em ")+label;
+}
+function rallyCanJoin(rally,now=Date.now()){
+ const capacity=rally.troop_capacity,total=rally.total_troops;
+ return rally.status==="gathering"&&!rally.joined&&Number.isFinite(now)&&Number.isFinite(rally.departure_time)&&rally.departure_time>now/1000&&Number.isSafeInteger(capacity)&&capacity>0&&Number.isSafeInteger(total)&&total>=0&&total<capacity;
+}
+const rallyTimerRows=[];
+function updateRallyTimers(now=Date.now()){
+ for(const {rally,label,joinButton} of rallyTimerRows){
+  const message=rallyTimingLabel(rally,now);
+  if(label.textContent!==message)label.textContent=message;
+  if(joinButton)joinButton.disabled=busy||!rallySnapshotFresh||!rallyCanJoin(rally,now);
+ }
+}
 function renderRallies(){
  const root=$("rally-active-list");if(!root)return;
+ rallyTimerRows.length=0;
  root.replaceChildren();
  if(!rallies.length){root.append(make("p","rally-empty","Nenhum rally ativo na sua aliança."));return;}
  for(const rally of rallies){
@@ -210,12 +234,23 @@ function renderRallies(){
   heading.append(make("strong","",rally.leader_name||"Líder do rally"),make("span","rally-state",rally.status==="gathering"?"Reunindo":"Marchando"));
   const meta=make("p","",nodeLabel({node_type:rally.node_type,level:rally.node_level})+" · "+fmt(rally.total_power)+" poder");
   const members=make("p","",fmt(rally.member_count)+" participantes");
-  card.append(heading,meta,members);
+  const timer=make("p","resource-node-yield",rallyTimingLabel(rally));
+  const timerRow={rally,label:timer,joinButton:null};
+  rallyTimerRows.push(timerRow);
+  card.append(heading,meta,members,timer);
+  const capacity=Number(rally.troop_capacity),total=Number(rally.total_troops);
+  if(Number.isSafeInteger(capacity)&&capacity>0&&Number.isSafeInteger(total)&&total>=0){
+   const meter=make("progress","resource-node-stock");
+   meter.max=capacity;meter.value=Math.min(total,capacity);
+   meter.setAttribute("aria-label","Capacidade de tropas do rally");
+   card.append(make("p","",fmt(total)+" / "+fmt(capacity)+" tropas"),meter);
+  }
   if(inAlliance&&rally.status==="gathering"&&!rally.joined){
-   addAction(card,"Enviar reforços",()=>{
+   timerRow.joinButton=addAction(card,"Enviar reforços",()=>{
+    if(busy||!rallySnapshotFresh||!rallyCanJoin(rally)){notify("O período de reunião terminou ou a capacidade foi preenchida. Aguarde a atualização.",true);return;}
     const troops=expeditionTroops();if(!troops)return;
     sendRallyAction("join",{rally_id:rally.id,troops},data=>"Reforços enviados. Poder adicionado: "+fmt(data.power_added)+".");
-   },busy);
+   },busy||!rallySnapshotFresh||!rallyCanJoin(rally));
   }
   root.append(card);
  }
@@ -361,6 +396,7 @@ async function loadRallyState(successMessage){
   rallies=Array.isArray(data.rallies)?data.rallies:[];
   inAlliance=data.in_alliance===true;
   collectReturnEnabled=data.collect_return_enabled===true;
+  rallySnapshotFresh=true;
   if(selectedNodeId&&!filteredNodes().some(node=>node.id===selectedNodeId))selectNode(null);
   renderMapNodes();renderNodeList();renderRallies();
   const selected=nodes.find(node=>node.id===selectedNodeId);
@@ -368,12 +404,14 @@ async function loadRallyState(successMessage){
   notify(successMessage||nodes.length+" nós de recursos sincronizados.");
  }catch(error){
   if(readRallySession().token!==token)return;
+  rallySnapshotFresh=false;
   if(error.status===401||error.status===403){
    nodes=[];rallies=[];inAlliance=false;collectReturnEnabled=false;
    updateResourceLevels();
    if(selectedNodeId)selectNode(null);
-   renderMapNodes();renderNodeList();renderRallies();
+   renderMapNodes();
   }
+  renderNodeList();renderRallies();
   notify(successMessage?successMessage+" Não foi possível atualizar o mapa; aguarde a próxima sincronização.":error.message,true);
  }
 }
@@ -384,6 +422,7 @@ function init(){
  $("rallyFormation")?.addEventListener("click",focusMarchFormation);
  refresh();
  window.setInterval(()=>{if(!document.hidden&&!busy)refresh();},12000);
+ window.setInterval(()=>{if(!document.hidden)updateRallyTimers();},1000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!busy)refresh();});
  window.addEventListener("coi:refresh-resource-nodes",()=>{if(!document.hidden&&!busy)refresh();});
 }
