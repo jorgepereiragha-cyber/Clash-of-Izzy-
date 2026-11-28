@@ -27,7 +27,7 @@ test("marketing portals stay identical and never expose invented counters or fin
   ]);
   assert.equal(a, b);
   assert.match(a, /Baixar APK Android/);
-  assert.match(a, /href="\/apoie\.html"/);
+  assert.doesNotMatch(a,/href="\/apoie\.html"/);
   assert.doesNotMatch(a, /data\.supportVerified|supportTotalCents|support-goal|players-count|battles-count|alliances-count|loadPublicStats/);
   assert.doesNotMatch(a, /api\/public\/stats/);
 });
