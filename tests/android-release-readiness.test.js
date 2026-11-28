@@ -10,7 +10,7 @@ import {
 const ready = () => ({
   ok: true, status: "ready", androidApiContract: REQUIRED_ANDROID_CONTRACT,
   checks: { database: true, session: true, schema: true },
-  missingTables: []
+  missingTables: [], gameplay4xEnabled: true
 });
 
 test("release só aprova servidor Android com contrato atual e esquema D1 completo",()=>{
@@ -45,6 +45,7 @@ test("verificador lê exclusivamente health HTTPS do Worker real e rejeita JSON 
   assert.equal(captured.url,LIVE_API_URL);
   assert.equal(captured.options.method,"GET");
   assert.equal(captured.options.redirect,"error");
+  assert.equal(captured.options.cache,"no-store");
   assert.equal(captured.options.headers.Accept,"application/json");
   await assert.rejects(checkAndroidReleaseServer(async()=>new Response("<html>fail</html>",{
     status:200, headers:{"Content-Type":"text/html"}
@@ -61,4 +62,10 @@ test("Worker anuncia o contrato e APK oficial exige o health antes e depois do b
   assert.ok(ignore.split(/\r?\n/).includes("scripts/check-android-release-server.mjs"));
   assert.ok(workflow.includes("Validar assinatura privada de release"));
   assert.ok(workflow.includes("ANDROID_RELEASE_CERT_SHA256"));
+});
+
+test("APK oficial exige modo 4X realmente ativo, não somente health genérico",()=>{
+  for(const gameplay4xEnabled of [false,undefined,null,"true",1]){
+    assert.throws(()=>assertAndroidReleaseServer({...ready(),gameplay4xEnabled},200),/Modo 4X/);
+  }
 });
