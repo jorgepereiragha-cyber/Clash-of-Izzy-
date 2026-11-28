@@ -68,3 +68,19 @@ export function worldSceneFrame(bounds,aspect=1,sector=false){
   width,depth,viewWidth,viewHeight:viewWidth/a,distanceScale,
   segmentsX:Math.max(1,Math.min(96,Math.ceil(width/2))),segmentsZ:Math.max(1,Math.min(96,Math.ceil(depth/2)))};
 }
+
+/** Keep the world point below the previous gesture anchor below the new anchor.
+ * Anchors are CSS pixels relative to the viewport center (transform-origin 50%).
+ * Clamp after applying the zoom ratio so no empty map edge is exposed.
+ */
+export function anchoredMapZoom({ viewport = {}, zoom = 1, from = {}, to = from, width = 0, height = 0 } = {}) {
+  const current = clampMapViewport({ ...viewport, width, height });
+  const target = clampMapViewport({ zoom, width, height }).zoom;
+  const finite = value => Number.isFinite(value) ? value : 0;
+  const ratio = target / current.zoom;
+  return clampMapViewport({
+    zoom: target, width, height,
+    panX: finite(to.x) - (finite(from.x) - current.panX) * ratio,
+    panY: finite(to.y) - (finite(from.y) - current.panY) * ratio,
+  });
+}
