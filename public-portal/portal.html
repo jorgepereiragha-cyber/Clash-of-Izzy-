@@ -271,21 +271,32 @@ h1 small{display:block;color:#eee1c8;font:700 clamp(18px,2.5vw,29px)/1.3 system-
         url.pathname.startsWith(prefix) && url.search === "" && url.hash === "";
     } catch { return false; }
   }
+  function uniqueReleaseAsset(release, expected) {
+    const matches = release.assets.filter(asset => asset && asset.name === expected);
+    if (!(matches.length === 1)) return null;
+    const asset = matches[0];
+    return validAsset(asset, expected) &&
+      Number.isSafeInteger(asset.size) && asset.size > 0 &&
+      new URL(asset.browser_download_url).pathname === prefix + encodeURIComponent(release.tag_name) + "/" + expected
+      ? asset : null;
+  }
   async function findOfficialApk() {
     try {
       const release = await fetchReleaseJson("/releases/latest");
-      if (release.draft || release.prerelease || !Array.isArray(release.assets)) throw new Error("release não oficial");
-      const apk = release.assets.find(asset => validAsset(asset, filename) && asset.size > 0);
-      const hash = release.assets.find(asset => validAsset(asset, filename + ".sha256"));
-      if (!apk || !hash || hash.size <= 0) throw new Error("APK e SHA-256 não publicados");
-      if (!release.tag_name || ![apk,hash].every(asset => new URL(asset.browser_download_url).pathname.startsWith(prefix + encodeURIComponent(release.tag_name) + "/"))) throw new Error("tag da release incompatível");
+      if (!release || release.draft !== false || release.prerelease !== false || !Array.isArray(release.assets) || typeof release.tag_name !== "string" || !/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(release.tag_name)) throw new Error("release não oficial");
+      const exactAsset = expected => uniqueReleaseAsset(release, expected);
+      const apk = exactAsset(filename), hash = exactAsset(filename + ".sha256");
+      if (!apk || !hash || ![apk, hash].every(asset => typeof asset.digest === "string" && /^sha256:[a-f0-9]{64}$/.test(asset.digest))) {
+        throw new Error("APK e checksum pendentes de validação");
+      }
       for (const button of buttons) {
         button.href = apk.browser_download_url;
         button.setAttribute("download", filename);
         button.removeAttribute("aria-disabled");
         button.removeAttribute("tabindex");
       }
-      status.textContent = "Versão " + String(release.tag_name) + " disponível no GitHub. Confira o SHA-256 e a assinatura antes de instalar.";
+      const megabytes = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(apk.size / 1_000_000);
+      status.textContent = "Versão " + release.tag_name + " disponível · " + megabytes + " MB";
       checksum.href = hash.browser_download_url;
       checksum.rel = "noopener noreferrer";
       checksum.hidden = false;
@@ -297,7 +308,7 @@ h1 small{display:block;color:#eee1c8;font:700 clamp(18px,2.5vw,29px)/1.3 system-
       }
       checksum.removeAttribute("href");
       checksum.hidden = true;
-      status.textContent = "O APK comercial ainda não está disponível ou não foi possível verificar a publicação oficial. Use somente um instalador autorizado nesta página.";
+      status.textContent = "O APK comercial ainda não está disponível.";
     }
   }
 
@@ -310,15 +321,10 @@ h1 small{display:block;color:#eee1c8;font:700 clamp(18px,2.5vw,29px)/1.3 system-
       const releases = await fetchReleaseJson("/releases?per_page=100");
       if (!Array.isArray(releases)) throw new Error("resposta inválida");
       const release = releases.filter(r => r && r.draft === false && r.prerelease === true &&
-        /^android-access-v[1-9][0-9]{0,8}$/.test(r.tag_name))
+        typeof r.tag_name === "string" && /^android-access-v[1-9][0-9]{0,8}$/.test(r.tag_name))
         .sort((a,b) => Number(b.tag_name.slice(16)) - Number(a.tag_name.slice(16)))[0];
       if (!release || !Array.isArray(release.assets)) throw new Error("sem instalador");
-      const asset = expected => {
-        const matches = release.assets.filter(a => validAsset(a, expected) &&
-          Number.isSafeInteger(a.size) && a.size > 0 &&
-          new URL(a.browser_download_url).pathname === prefix + release.tag_name + "/" + expected);
-        return matches.length === 1 ? matches[0] : null;
-      };
+      const asset = expected => uniqueReleaseAsset(release, expected);
       const apk = asset(name), hash = asset(name + ".sha256");
       if (!apk || !hash) throw new Error("arquivos ausentes");
       button.href = apk.browser_download_url;
@@ -328,7 +334,7 @@ h1 small{display:block;color:#eee1c8;font:700 clamp(18px,2.5vw,29px)/1.3 system-
       checksum.href = hash.browser_download_url;
       checksum.rel = "noopener noreferrer";
       checksum.hidden = false;
-      status.textContent = "Instalador Android por convite disponível. Confira a assinatura e o SHA-256 antes de instalar. O código de convite continua obrigatório.";
+      status.textContent = "Instalador por convite disponível. Código obrigatório.";
     } catch {
       button.removeAttribute("href");
       button.setAttribute("aria-disabled", "true");
