@@ -1,3 +1,4 @@
+import { worldRenderMarches } from "./scripts/resource-expedition-visuals.js";
 import {createWorldMonsterLayer} from "./scripts/world-monster-models.js";
 import { castleSkinPalettes } from "./scripts/castle-skin-visuals.js";
 import {worldTerrainHeight,worldTerrainBlend,worldRiverDistance,worldRiverRibbon} from "./scripts/world-map-terrain.js";
@@ -606,15 +607,16 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       startAt: marchTimestamp(march.started_at),
       endAt: marchTimestamp(march.arrives_at),
       targetId: Number(march.target_territory_id),
-      monsterTarget: march.march_type==="hunt"?{x:march.monster_x,z:march.monster_z}:null
+      monsterTarget: march.march_type==="hunt"?{x:march.monster_x,z:march.monster_z}:null,
+      expeditionOrigin:march.expeditionOrigin||null,expeditionTarget:march.expeditionTarget||null
     };
   }
 
   function rebuildMarches() {
     clearGroup(armyRoot);
     activeMarches = [];
-    const rows = (Array.isArray(worldState?.marches) ? worldState.marches : [])
-      .filter(march => march.status === "marching" && Number.isFinite(marchTimestamp(march.arrives_at)));
+    const rows = worldRenderMarches(worldState)
+      .filter(march => (march.status === "marching"||march.expeditionPhase==="gathering") && Number.isFinite(marchTimestamp(march.arrives_at)));
     for (const march of rows.slice(0, 8)) activeMarches.push(createMarchFormation(march));
     updateMarchPositions(Date.now());
     animateMarches();
@@ -622,13 +624,13 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
 
   function updateMarchPositions(now) {
     for (const march of activeMarches) {
-      const target = march.monsterTarget || territoryLookup.get(march.targetId);
+      const target = march.expeditionTarget || march.monsterTarget || territoryLookup.get(march.targetId);
       if (!target || target.x==null || target.z==null || !Number.isFinite(Number(target.x)) || !Number.isFinite(Number(target.z))) {
         march.group.visible=false;
         continue;
       }
       const progress=marchVisualProgress(now,march.startAt,march.endAt);
-      const origin=visualHome();
+      const origin=march.expeditionOrigin||visualHome();
       const point=marchVisualPoint(origin,{x:Number(target.x),z:Number(target.z)},progress);
       march.group.visible=worldPointVisible(point,worldState?.sectorBounds);
       if(!march.group.visible)continue;
