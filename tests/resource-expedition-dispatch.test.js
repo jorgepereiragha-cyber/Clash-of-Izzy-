@@ -58,3 +58,16 @@ test("canonical expedition formations reject invalid keys, amounts and capacity"
  assert.equal(canonicalExpeditionUnits({archer:2,militia:1},3).json,'{"militia":1,"archer":2}');
  for(const value of [{unknown:1},{militia:0},{militia:1.5},{militia:4},JSON.parse('{"__proto__":1}')])assert.equal(canonicalExpeditionUnits(value,3),null);
 });
+
+test("accepted expeditions replay after a capacity reduction without another debit",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const first=await dispatch(db);assert.equal(first.ok,true);
+  const retry=await dispatch(db,{capacity:3});
+  assert.equal(retry.replayed,true);assert.equal(retry.id,first.id);
+  assert.equal((await dispatch(db,{capacity:3,units:{militia:4}})).code,"REQUEST_CONFLICT");
+  assert.equal((await dispatch(db,{capacity:3,nodeId:"node_002",requestId:req2,maxSlots:2})).code,"INVALID_FORMATION");
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,5);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM resource_expeditions").get().n,1);
+ }finally{sql.close();}
+});
