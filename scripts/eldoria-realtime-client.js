@@ -163,7 +163,13 @@ export function startRealtimePresence({
         update("Tempo real desconectado.");
         retry();
       });
-      client.addEventListener("error", () => { update("Falha na conexão em tempo real."); });
+      client.addEventListener("error", () => {
+        // A delayed error from a replaced socket must not change the new session.
+        if (!active || socket !== client) return;
+        disconnect();
+        update("Falha na conexão em tempo real; tentando reconectar.");
+        retry();
+      });
     } catch {
       if (pendingTicketController === controller && active && !controller.signal.aborted) {
         update("Tempo real temporariamente indisponível.");
