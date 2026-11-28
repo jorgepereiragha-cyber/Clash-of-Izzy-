@@ -1,8 +1,8 @@
-import {huntProgressView} from "./monster-hunt-state.js";
+import {huntProgressView,huntCombatForKingdom} from "./monster-hunt-state.js";
 import {worldMonsterPreview, worldMonstersEnabled} from "./world-monsters.js";
 import {parseWorldSector, readWorldSector} from "./world-map-sector.js";
 import {dispatchMonsterHunt, monsterHuntSettlement} from "./monster-hunt-marches.js";
-import {HUNT_UNIT_DAMAGE} from "./monster-hunt-policy.js";
+import {calculateHuntDamage} from "./monster-hunt-policy.js";
 import { guardTerritoryAttackSettlement } from "./territory-attack-settlement.js";
 export { EldoriaRoom } from "./eldoria-room.js";
 import { notifyWorldChanged, notifyCommittedRallyMutation } from "./scripts/eldoria-world-notify.js";
@@ -1922,8 +1922,9 @@ async function gameAction(env,playerId,body){
     const seconds=calculateMarchDuration(baseSeconds,marchBonus);
     const started=Date.now(),arrival=new Date(started+seconds*1000).toISOString();
     if(hunting){
-      // Monster damage derives from the existing unit strengths; the client sends only composition.
-      const damage=Object.entries(selected).reduce((sum,[unit,count])=>sum+HUNT_UNIT_DAMAGE[unit]*count,0);
+      // Snapshot server-owned combat bonuses at dispatch; later upgrades cannot alter this march.
+      const combat=await huntCombatForKingdom(env.DB,k.id);
+      const damage=calculateHuntDamage(selected,combat.hero,combat.dragon);
       const hunt=await dispatchMonsterHunt(env,{kingdomId:k.id,region,playerId:p.id,monsterId:targetId,generation:body.generation,
         requestId:body.requestId,unitsJson,unitCount:unitTypes.length,maxSlots:slots.max,damage,startedAt:new Date(started).toISOString(),arrivesAt:arrival});
       if(!hunt.ok)return json({error:hunt.error},hunt.status);

@@ -454,7 +454,9 @@ function updateActionButtons() {
   $("hunt").hidden=!hunting;
   $("hunt").disabled=busy||!hasTroops||!marchAvailable||!hunting||Boolean(huntRestriction());
   if(hunting){
-    const damage=Object.entries(selectedUnits).reduce((sum,[type,count])=>sum+(selectedHunt.progress?.unitDamage?.[type]||0)*count,0);
+    const baseDamage=Object.entries(selectedUnits).reduce((sum,[type,count])=>sum+(selectedHunt.progress?.unitDamage?.[type]||0)*count,0);
+    const attackBonus=Number(selectedHunt.progress?.attackBonusPercent)||0;
+    const damage=Math.floor(baseDamage*(1+attackBonus/100));
     $("marchHint").textContent=huntRestriction()||
       (damage?"Dano previsto: "+fmt(Math.min(damage,selectedHunt.monster.hp))+" PV. ":"Escolha a formação. ")+"As tropas retornam após a expedição.";
   }

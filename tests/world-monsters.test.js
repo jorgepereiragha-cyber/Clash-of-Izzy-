@@ -9,6 +9,7 @@ test("monster preview is persisted, isolated by region and idempotent",async()=>
  const sql=new DatabaseSync(":memory:");
  try{
   sql.exec("CREATE TABLE players(id INTEGER PRIMARY KEY,player_id TEXT); CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,player_id INTEGER,map_region INTEGER); INSERT INTO players VALUES(1,'a'),(2,'b'),(3,'c'); INSERT INTO kingdoms VALUES(1,1,1),(2,2,2),(3,3,3)");
+  sql.exec("CREATE TABLE heroes(id INTEGER PRIMARY KEY,kingdom_id INTEGER,hero_key TEXT); CREATE TABLE hero_inventory(kingdom_id INTEGER,hero_key TEXT,level INTEGER,rarity TEXT,stars INTEGER); CREATE TABLE dragons(kingdom_id INTEGER,dragon_key TEXT,level INTEGER,bond INTEGER); ");
   sql.exec(migration);sql.exec(migration);sql.exec(progressMigration);
   assert.equal(sql.prepare("SELECT count(*) AS n FROM world_monsters").get().n,18);
   const env={ENVIRONMENT:"beta",GAME_4X_SYSTEMS_ENABLED:"true",DB:{prepare(q){return{bind(...args){return{first:async()=>sql.prepare(q).get(...args),all:async()=>({results:sql.prepare(q).all(...args)}),run:async()=>({meta:{changes:Number(sql.prepare(q).run(...args).changes)}})}}}}}};
