@@ -188,6 +188,14 @@ test("resource filters preserve distinct collection states and use shared isomet
  assert.equal(filter({occupied_by:2,collection_amount:5000000},"ready"),false);
  assert.equal(filter({reserved_by_rally:"r",collection_amount:5000000},"ready"),false);
  assert.equal(filter({collection_amount:0},"ready"),false);
+ assert.equal(filter({occupied_by:2},"foreign"),true);
+ assert.equal(filter({occupied_by:2,is_mine:true},"foreign"),false);
+ assert.equal(filter({reserved_by_rally:"r"},"reserved"),true);
+ assert.equal(filter({collection_amount:0},"regenerating"),true);
+ assert.equal(filter({collection_amount:0,reserved_by_rally:"r"},"regenerating"),false);
+ assert.equal(filter({collection_amount:5000000},"regenerating"),false);
+ assert.match(html,/id="resourceMapType"/);
+ assert.match(ui,/nodeMatchesMapFilter\(node,resourceFilter\?\.value\)&&nodeMatchesMapFilter\(node,resourceTypeFilter\?\.value\)/);
  assert.match(html,/value="ready">Prontos para coleta/);
  assert.match(ui,/if\(selectedNodeId&&!filteredNodes\(\)\.some\(node=>node\.id===selectedNodeId\)\)selectNode\(null\)/);
  const a=ui.indexOf("function projectResourceNodes()"),b=ui.indexOf("function nodeMatchesMapFilter(",a);
