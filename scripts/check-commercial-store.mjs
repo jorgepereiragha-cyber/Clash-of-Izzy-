@@ -14,9 +14,15 @@ export const REQUIRED_OFFERS=Object.freeze([
   Object.freeze({name:"Pacote Master de Eldoria",priceCents:39900,gems:10000,master:true})
 ]);
 
-function cents(value){
-  const number=Number(value);
-  return Number.isFinite(number)&&number>0?Math.round(number*100):0;
+// Both catalog diagnostics and the official release gate use the same strict contract.
+// Accept canonical decimal strings from the API, never coercible arrays, exponent strings,
+// or prices with fractional cents that would silently round to an approved price.
+export function matchesApprovedAmounts(item,expected){
+  const price=typeof item?.price_brl==="number"||typeof item?.price_brl==="string"?String(item.price_brl):"";
+  const gems=typeof item?.gems==="number"||typeof item?.gems==="string"?String(item.gems):"";
+  if(!/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(price)||!/^(?:0|[1-9]\d*)$/.test(gems))return false;
+  const cents=Math.round(Number(price)*100), count=Number(gems);
+  return Number.isSafeInteger(cents)&&Number.isSafeInteger(count)&&cents===expected.priceCents&&count===expected.gems;
 }
 
 export function assertCommercialStore(catalog,methods){
@@ -35,7 +41,7 @@ export function assertCommercialStore(catalog,methods){
       continue;
     }
     const item=matches[0];
-    if(cents(item.price_brl)!==expected.priceCents || Number(item.gems)!==expected.gems){
+    if(!matchesApprovedAmounts(item,expected)){
       errors.push(expected.name+": preço ou gemas não correspondem ao catálogo aprovado");
       continue;
     }
