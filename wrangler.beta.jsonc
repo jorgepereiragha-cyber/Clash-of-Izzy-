@@ -33,6 +33,7 @@
   "vars": {
     "ENVIRONMENT": "beta",
     "BETA_GATHERING_5M_ENABLED": "true",
+    "BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED": "false",
     "INVITE_ONLY": "true",
     "BETA_LIVE_PAYMENTS_APPROVED": "false",
     "BETA_EMAIL_DELIVERY_APPROVED": "false",
