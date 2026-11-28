@@ -40,3 +40,18 @@ test("troop animation phases are stable, distinct and disabled for reduced motio
   assert.equal(troopAnimationPhase(4,0),0);
   assert.equal(troopAnimationPhase(-1,2),0);
 });
+
+
+test("procedural silhouettes distinguish paired troop roles within the existing figure budget",async()=>{
+ const THREE=await import("three");
+ const {createProceduralUnit}=await import("../scripts/kingdom-army-visual.js");
+ const signature=type=>{
+  const root=createProceduralUnit(THREE,type,"balanced");
+  const result=JSON.stringify(root.children.map(m=>[m.geometry.type,m.geometry.parameters,m.position.toArray(),m.rotation.z,m.material.color.getHex()]));
+  const materials=new Set();
+  root.traverse(m=>{if(m.isMesh){m.geometry.dispose();materials.add(m.material);}});
+  for(const material of materials)material.dispose();
+  return result;
+ };
+ for(const [a,b] of [["militia","swordsman"],["archer","crossbowman"],["cavalry","knight"],["catapult","trebuchet"]])assert.notEqual(signature(a),signature(b));
+});
