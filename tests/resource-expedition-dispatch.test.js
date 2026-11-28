@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
-import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals,recallEmptyResourceExpedition,settleEmptyResourceExpedition,settleLoadedResourceExpedition,harvestResourceExpedition,reconcileKingdomResourceExpeditions} from "../resource-expeditions.js";
+import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals,recallEmptyResourceExpedition,settleEmptyResourceExpedition,settleLoadedResourceExpedition,harvestResourceExpedition,reconcileKingdomResourceExpeditions,listKingdomResourceExpeditions} from "../resource-expeditions.js";
 const schema=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
 const req="00000000-0000-4000-8000-000000000001";
 const req2="00000000-0000-4000-8000-000000000002";
@@ -242,5 +242,30 @@ test("reconciliation reports failed settlement without losing cargo or troops",a
   sql.exec("DROP TRIGGER fail_ledger");
   assert.equal((await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:301})).completed,1);
   assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,5000000);
+ }finally{sql.close();}
+});
+
+
+test("private expedition projection reverses return routes and excludes other realms and finished journeys",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const a=await dispatch(db);assert.equal(a.ok,true);
+  assert.equal((await dispatch(db,{kingdomId:2,nodeId:"node_002",requestId:req2})).ok,true);
+  const outgoing=await listKingdomResourceExpeditions(db,{kingdomId:1});
+  assert.equal(outgoing.length,1);assert.equal(outgoing[0].id,a.id);
+  assert.deepEqual(outgoing[0].origin,{x:1000,z:0});assert.deepEqual(outgoing[0].destination,{x:0,z:0});
+  for(const key of ["request_id","units_json","kingdom_id","reserved_by_rally"])assert.equal(Object.hasOwn(outgoing[0],key),false);
+  await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:200});
+  const [gathering]=await listKingdomResourceExpeditions(db,{kingdomId:1});
+  assert.equal(gathering.phase,"gathering");assert.equal(gathering.dueAt,null);assert.deepEqual(gathering.origin,gathering.destination);
+  assert.equal((await harvestResourceExpedition({DB:db,ENVIRONMENT:"beta",BETA_GATHERING_5M_ENABLED:"true"},{kingdomId:1,id:a.id,now:200})).ok,true);
+  const [returning]=await listKingdomResourceExpeditions(db,{kingdomId:1});
+  assert.deepEqual(returning.origin,{x:0,z:0});assert.deepEqual(returning.destination,{x:1000,z:0});assert.equal(returning.cargoAmount,5000000);
+  assert.equal(returning.dueAt,300);
+  await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:300});
+  assert.deepEqual(await listKingdomResourceExpeditions(db,{kingdomId:1}),[]);
+  assert.equal((await listKingdomResourceExpeditions(db,{kingdomId:2})).length,1);
+  await assert.rejects(listKingdomResourceExpeditions(db,{kingdomId:0}),/Invalid expedition/);
+  await assert.rejects(listKingdomResourceExpeditions(db,{kingdomId:1,limit:21}),/Invalid expedition/);
  }finally{sql.close();}
 });
