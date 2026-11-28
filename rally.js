@@ -1,6 +1,7 @@
 import {notifyWorldChanged} from "./scripts/eldoria-world-notify.js";
 import { getPetBonuses } from "./pets.js";
 import {marchCapacityForKingdom,countTroops} from "./march-capacity.js";
+import {expeditionTroopSuffix} from "./resource-expedition-accounting.js";
 
 const UNIT_POWER=Object.freeze({
  militia:2,swordsman:5,spearman:4,archer:5,cavalry:9,knight:14,
@@ -276,7 +277,9 @@ export const DETACHED_TROOPS_SQL =
  "+(SELECT COALESCE(SUM(CAST(j.value AS INTEGER)),0) FROM resource_nodes n,json_each(n.garrison_json,'$.owners') o,json_each(o.value) j WHERE n.occupied_by IS NOT NULL AND o.key=CAST(CAST(? AS INTEGER) AS TEXT))"+
  "+(SELECT COALESCE(SUM(CAST(j.value AS INTEGER)),0) FROM resource_nodes n,json_each(n.garrison_json) j WHERE n.occupied_by=? AND json_type(n.garrison_json,'$.owners') IS NULL AND j.type='integer')";
 export async function detachedTroops(env,kingdomId){
- const row=await env.DB.prepare("SELECT "+DETACHED_TROOPS_SQL+" AS total").bind(kingdomId,kingdomId,kingdomId).first();
+ const suffix=expeditionTroopSuffix(env,"?");
+ const ids=suffix?[kingdomId,kingdomId,kingdomId,kingdomId]:[kingdomId,kingdomId,kingdomId];
+ const row=await env.DB.prepare("SELECT "+DETACHED_TROOPS_SQL+suffix+" AS total").bind(...ids).first();
  return Number(row?.total||0);
 }
 async function recallNode(env,kingdomId,body){
