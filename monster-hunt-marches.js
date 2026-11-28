@@ -1,6 +1,6 @@
 import { evaluateMonsterHunt, HUNT_ENERGY_MAX, HUNT_RULES } from "./monster-hunt-policy.js";
 import { respawnDueMonsters } from "./world-monsters.js";
-import {expeditionSlotSuffix} from "./resource-expedition-accounting.js";
+import {withExpeditionSlotGuard} from "./resource-expedition-accounting.js";
 
 const eligibilityErrors = {
   HUNT_LEVEL_LOCKED: "Derrote uma criatura do nível anterior para liberar este alvo.",
@@ -35,18 +35,18 @@ export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, mo
 
   // A precondição de versão vincula o gasto de energia ao mesmo lote do destacamento.
   const result = await db.batch([
-    db.prepare(`UPDATE army_units SET quantity=quantity-CAST((SELECT value FROM json_each(?) WHERE key=unit_type) AS INTEGER)
+    db.prepare(withExpeditionSlotGuard(`UPDATE army_units SET quantity=quantity-CAST((SELECT value FROM json_each(?) WHERE key=unit_type) AS INTEGER)
       WHERE kingdom_id=? AND tier=1 AND unit_type IN (SELECT key FROM json_each(?))
       AND (SELECT COUNT(*) FROM json_each(?) requested JOIN army_units available
         ON available.kingdom_id=? AND available.tier=1 AND available.unit_type=requested.key
         WHERE available.quantity>=CAST(requested.value AS INTEGER))=?
-      AND ((SELECT COUNT(*) FROM marches WHERE kingdom_id=? AND status='marching')${expeditionSlotSuffix(env,"army_units.kingdom_id")})<?
+      AND (SELECT COUNT(*) FROM marches WHERE kingdom_id=? AND status='marching')<?
       AND COALESCE((SELECT revision FROM monster_hunt_progress WHERE kingdom_id=?),-1)=?
       AND EXISTS(SELECT 1 FROM world_monsters w JOIN kingdoms k ON k.id=?
         WHERE w.id=? AND w.map_region=k.map_region AND w.generation=? AND w.hp>0 AND w.respawn_at=0)
       AND NOT EXISTS(SELECT 1 FROM monster_hunt_marches WHERE dispatch_key=?)
       AND NOT EXISTS(SELECT 1 FROM monster_hunt_marches h JOIN marches m ON m.id=h.march_id
-        WHERE m.kingdom_id=? AND m.status='marching' AND h.monster_id=? AND h.generation=?)`)
+        WHERE m.kingdom_id=? AND m.status='marching' AND h.monster_id=? AND h.generation=?)`,env,"army_units.kingdom_id"))
       .bind(unitsJson, kingdomId, unitsJson, unitsJson, kingdomId, unitCount, kingdomId, maxSlots,
         kingdomId, prior?.revision ?? -1, kingdomId, monsterId, generation, key, kingdomId, monsterId, generation),
     db.prepare(`INSERT INTO marches(kingdom_id,march_type,units_json,status,started_at,arrives_at)
