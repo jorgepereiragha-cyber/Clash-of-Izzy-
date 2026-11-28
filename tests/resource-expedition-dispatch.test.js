@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
-import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals,recallEmptyResourceExpedition,settleEmptyResourceExpedition} from "../resource-expeditions.js";
+import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals,recallEmptyResourceExpedition,settleEmptyResourceExpedition,settleLoadedResourceExpedition} from "../resource-expeditions.js";
 const schema=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
 const req="00000000-0000-4000-8000-000000000001";
 const req2="00000000-0000-4000-8000-000000000002";
@@ -16,6 +16,12 @@ function fixture(){
  INSERT INTO kingdoms VALUES(1,1000,0),(2,0,0);
  INSERT INTO resource_nodes VALUES('node_001',0,0,NULL,NULL),('node_002',50,50,NULL,NULL);
  INSERT INTO army_units VALUES(1,'militia',1,10),(1,'archer',1,10),(2,'militia',1,10);`);
+ sql.exec(`ALTER TABLE kingdoms ADD COLUMN food INTEGER NOT NULL DEFAULT 0;
+ ALTER TABLE kingdoms ADD COLUMN wood INTEGER NOT NULL DEFAULT 0;
+ ALTER TABLE kingdoms ADD COLUMN stone INTEGER NOT NULL DEFAULT 0;
+ ALTER TABLE kingdoms ADD COLUMN iron INTEGER NOT NULL DEFAULT 0;
+ ALTER TABLE kingdoms ADD COLUMN updated_at TEXT;
+ CREATE TABLE resource_ledger(kingdom_id INTEGER,resource TEXT,amount INTEGER,reason TEXT);`);
  sql.exec(schema);
  const db={
   prepare(query){
@@ -128,6 +134,35 @@ test("empty recall refuses a lost reservation and empty settlement never consume
   assert.equal((await recallEmptyResourceExpedition(db,{kingdomId:1,id:first.id,now:130})).code,"RECALL_BLOCKED");
   sql.exec("UPDATE resource_expeditions SET phase='returning',phase_started_at=130,phase_due_at=230,cargo_resource='wood',cargo_amount=5000000");
   assert.equal((await settleEmptyResourceExpedition(db,{kingdomId:1,id:first.id,now:230})).code,"RETURN_BLOCKED");
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,5);
+ }finally{sql.close();}
+});
+
+test("loaded return credits persisted cargo and restores troops exactly once after arrival",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const first=await dispatch(db);assert.equal(first.ok,true);
+  sql.exec("UPDATE resource_nodes SET reserved_by_rally=NULL WHERE id='node_001'; UPDATE resource_expeditions SET phase='returning',phase_started_at=130,phase_due_at=230,cargo_resource='wood',cargo_amount=5000000");
+  assert.equal((await settleLoadedResourceExpedition(db,{kingdomId:2,id:first.id,now:230})).code,"NOT_FOUND");
+  assert.equal((await settleLoadedResourceExpedition(db,{kingdomId:1,id:first.id,now:229})).code,"RETURN_BLOCKED");
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,0);
+  const result=await settleLoadedResourceExpedition(db,{kingdomId:1,id:first.id,now:230});
+  assert.equal(result.ok,true);assert.equal(result.amount,5000000);
+  assert.equal((await settleLoadedResourceExpedition(db,{kingdomId:1,id:first.id,now:231})).replayed,true);
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,5000000);
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=2").get().wood,0);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM resource_ledger").get().n,1);
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,10);
+ }finally{sql.close();}
+});
+test("loaded return rolls back phase, balance and army if ledger write fails",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const first=await dispatch(db);assert.equal(first.ok,true);
+  sql.exec("UPDATE resource_nodes SET reserved_by_rally=NULL WHERE id='node_001'; UPDATE resource_expeditions SET phase='returning',phase_started_at=130,phase_due_at=230,cargo_resource='wood',cargo_amount=5000000; CREATE TRIGGER fail_ledger BEFORE INSERT ON resource_ledger BEGIN SELECT RAISE(ABORT,'ledger failure'); END;");
+  await assert.rejects(settleLoadedResourceExpedition(db,{kingdomId:1,id:first.id,now:230}),/ledger failure/);
+  assert.equal(sql.prepare("SELECT phase FROM resource_expeditions").get().phase,"returning");
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,0);
   assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,5);
  }finally{sql.close();}
 });
