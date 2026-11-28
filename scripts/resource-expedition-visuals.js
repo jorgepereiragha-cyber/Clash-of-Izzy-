@@ -20,3 +20,16 @@ export function worldRenderMarches(state){
  const legacy=Array.isArray(state?.marches)?state.marches:[];
  return [...expeditionVisualRows(state),...legacy];
 }
+
+// One visual vocabulary for tactical and WebGL maps. Presentation only;
+// cargo and phase always come from the authenticated server snapshot.
+export function expeditionVisualCue(march){
+ const phase=march?.expeditionPhase;
+ if(phase==="outbound")return {phase,glyph:"◇",tint:"green",loaded:false};
+ if(phase==="gathering")return {phase,glyph:"◆",tint:"gold",loaded:false};
+ if(phase==="returning"){
+  const loaded=Number.isSafeInteger(march.cargoAmount)&&march.cargoAmount>0&&["food","wood","stone","iron"].includes(march.cargoResource);
+  return {phase,glyph:loaded?"▣":"↩",tint:loaded?"gold":"blue",loaded};
+ }
+ return null;
+}
