@@ -20,6 +20,8 @@ test('release requires verified signed release APK and SHA-256 before publishing
   assert.match(verify.body, /actual_cert.*normalized_cert/);
   assert.match(verify.body, /sha256sum -c/);
   assert.match(publish.body, /clash-of-izzy-android\.apk\.sha256/);
+  assert.match(publish.body, /--target "\$GITHUB_SHA" --draft\s/);
+  assert.match(publish.body, /gh release download[\s\S]+cmp "\$RUNNER_TEMP\/clash-of-izzy-android\.apk"[\s\S]+sha256sum -c[\s\S]+gh release edit[^\n]+--draft=false/);
   assert.doesNotMatch(publish.body, /debug\.apk|assembleDebug/);
 });
 test('release remains manual, main-only, and refuses to overwrite existing tag', () => {

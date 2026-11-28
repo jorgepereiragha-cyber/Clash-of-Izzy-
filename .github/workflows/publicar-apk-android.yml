@@ -169,13 +169,14 @@ jobs:
         run: node scripts/check-android-release-server.mjs
       - name: Revalidar catalogo e pagamentos imediatamente antes de liberar APK
         run: node scripts/check-commercial-store.mjs
-      - name: Enviar release em rascunho e verificar os arquivos hospedados antes da publicação
+      - name: Publicar release oficial com APK e checksum
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="v$ANDROID_VERSION_NAME"
+          # Only expose the release after checking the bytes served by GitHub.
           gh release create "$tag" \
             "$RUNNER_TEMP/clash-of-izzy-android.apk" \
             "$RUNNER_TEMP/clash-of-izzy-android.apk.sha256" \
