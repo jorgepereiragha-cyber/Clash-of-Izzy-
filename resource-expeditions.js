@@ -64,17 +64,18 @@ export async function dispatchResourceExpedition(db,{kingdomId,nodeId,requestId,
 // reserved until the future collection/return transaction. Missing reservations
 // are left for reconciliation, never credited or refunded speculatively.
 // Draft only: not wired into a scheduler or public endpoint.
-export async function advanceResourceExpeditionArrivals(db,{now=Math.floor(Date.now()/1000),limit=10}={}){
- if(!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(limit)||limit<1||limit>50)throw new RangeError("Invalid arrival batch");
+export async function advanceResourceExpeditionArrivals(db,{now=Math.floor(Date.now()/1000),limit=10,kingdomId=null}={}){
+ if(!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(limit)||limit<1||limit>50||(kingdomId!==null&&(!Number.isSafeInteger(kingdomId)||kingdomId<1)))throw new RangeError("Invalid arrival batch");
  const result=await db.prepare(`UPDATE resource_expeditions
  SET phase='gathering',phase_started_at=phase_due_at,phase_due_at=NULL,revision=revision+1
  WHERE phase='outbound' AND id IN (
   SELECT e.id FROM resource_expeditions e JOIN resource_nodes n ON n.id=e.node_id
   WHERE e.phase='outbound' AND e.phase_due_at<=?
+    AND (? IS NULL OR e.kingdom_id=?)
     AND n.reserved_by_rally='expedition:'||e.id AND n.occupied_by IS NULL
     AND n.map_x=e.target_x AND n.map_y=e.target_z
   ORDER BY e.phase_due_at,e.id LIMIT ?
- )`).bind(now,limit).run();
+ )`).bind(now,kingdomId,kingdomId,limit).run();
  return Number(result?.meta?.changes||0);
 }
 
@@ -184,4 +185,25 @@ export async function harvestResourceExpedition(env,{kingdomId,id,now=Math.floor
   db.prepare("UPDATE resource_nodes SET reserved_by_rally=NULL,current_resources=0,last_regen=? WHERE id=? AND reserved_by_rally=? AND changes()=1").bind(now,row.node_id,reservation)
  ]);
  return Number(result[1]?.meta?.changes)===1?{ok:true,replayed:false,resource,amount}:{ok:false,code:"HARVEST_BLOCKED"};
+}
+
+// Bounded, realm-scoped reconciliation for a future authenticated state read.
+// Not called by any route or cron until the shared capacity and feature gates
+// are integrated. A failed settlement leaves the original phase intact.
+export async function reconcileKingdomResourceExpeditions(db,{kingdomId,now=Math.floor(Date.now()/1000),limit=5}={}){
+ if(!Number.isSafeInteger(kingdomId)||kingdomId<1||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(limit)||limit<1||limit>10)throw new RangeError("Invalid expedition reconciliation batch");
+ const arrivals=await advanceResourceExpeditionArrivals(db,{kingdomId,now,limit});
+ const remaining=limit-arrivals;
+ const summary={arrivals,completed:0,deferred:0,errors:0};
+ if(remaining<=0)return summary;
+ const due=await db.prepare("SELECT id,cargo_amount FROM resource_expeditions WHERE kingdom_id=? AND phase='returning' AND phase_due_at<=? ORDER BY phase_due_at,id LIMIT ?").bind(kingdomId,now,remaining).all();
+ for(const row of due.results||[]){
+  try{
+   const settle=row.cargo_amount===0?settleEmptyResourceExpedition:settleLoadedResourceExpedition;
+   const result=await settle(db,{kingdomId,id:row.id,now});
+   if(result.ok){if(!result.replayed)summary.completed++;}
+   else summary.deferred++;
+  }catch{summary.errors++;}
+ }
+ return summary;
 }
