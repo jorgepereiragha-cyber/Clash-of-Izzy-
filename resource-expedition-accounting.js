@@ -1,0 +1,19 @@
+// The draft accounting switch is independent of new dispatch permission.
+// Once real expeditions exist, accounting must remain enabled until they settle.
+// Disabled environments never reference migration 0051, preserving legacy schemas.
+export function expeditionAccountingEnabled(env){
+ return env?.ENVIRONMENT==="beta"&&env.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED==="true";
+}
+const ACTIVE="('outbound','gathering','returning')";
+function column(name){
+ if(!["kingdoms.id","army_units.kingdom_id","?"].includes(name))throw new RangeError("Invalid expedition accounting correlation");
+ return name;
+}
+export function expeditionSlotSuffix(env,kingdomColumn){
+ if(!expeditionAccountingEnabled(env))return "";
+ return "+(SELECT COUNT(*) FROM resource_expeditions e WHERE e.kingdom_id="+column(kingdomColumn)+" AND e.phase IN "+ACTIVE+")";
+}
+export function expeditionTroopSuffix(env,kingdomColumn){
+ if(!expeditionAccountingEnabled(env))return "";
+ return "+(SELECT COALESCE(SUM(CAST(j.value AS INTEGER)),0) FROM resource_expeditions e,json_each(e.units_json) j WHERE e.kingdom_id="+column(kingdomColumn)+" AND e.phase IN "+ACTIVE+")";
+}
