@@ -15,7 +15,7 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   await page.goto("/");
   await expect(page).toHaveURL(/\/portal(?:\.html)?$/);
   await expect(page.locator("h1")).toContainText("CLASH OF IZZY");
-  await expect(page.locator(".tagline")).toHaveText("Estratégia medieval para Android.");
+  await expect(page.locator(".tagline")).toHaveText("Construa seu reino. Reúna seus heróis. Conquiste Eldoria.");
   for(const id of ["download-apk","download-invite"]) {
     const button = page.locator("#" + id);
     await expect(button).toHaveAttribute("aria-disabled", "true");
@@ -23,7 +23,7 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   }
   await expect(page.locator("#play-browser,a[href*='kingdom.html']")).toHaveCount(0);
   await expect(page.locator(".feature-card,.gallery-grid,.shot-placeholder")).toHaveCount(0);
-  await expect(page.locator("details")).toHaveJSProperty("open", false);
+  await expect(page.locator("details, .share-row, a[href='/apoie.html']")).toHaveCount(0);
   await expect(page.getByText("O APK comercial ainda não está disponível")).toBeVisible();
 });
 
@@ -79,7 +79,7 @@ test("Android: reject incorrect asset paths and duplicated release assets", asyn
   await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
 });
 
-test("Android: compact responsive hero and accessible secondary details",async({page})=>{
+test("Android: compact responsive hero with title above emblem and no secondary menus",async({page})=>{
   // Real portal markup, with mocked release metadata; evidence is not a production screenshot.
   const evidenceDir = join(process.cwd(), "test-results", "visual-preview", "portal");
   await mkdir(evidenceDir, {recursive:true});
@@ -95,12 +95,11 @@ test("Android: compact responsive hero and accessible secondary details",async({
     await expect.poll(()=>page.locator(".eldoria-cover").evaluate(img=>img.complete && img.naturalWidth===1440)).toBe(true);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:join(evidenceDir,`portal-${width}x${height}-downloads-indisponiveis.png`),animations:"disabled"});
-    await page.locator("summary").focus();
-    await expect(page.locator("summary")).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#official-release-page")).toBeVisible();
-    await expect(page.locator("details")).toHaveJSProperty("open",true);
-    await page.screenshot({path:join(evidenceDir,`portal-${width}x${height}-detalhes.png`),fullPage:true,animations:"disabled"});
+    const [title,crest,cta]=await Promise.all(["h1",".crest","#download-apk"].map(selector=>page.locator(selector).boundingBox()));
+    expect(title.y+title.height).toBeLessThanOrEqual(crest.y);
+    expect(crest.y+crest.height).toBeLessThan(cta.y);
+    await expect(page.locator(".download:visible")).toHaveCount(1);
+    await expect(page.locator("details, .share-row")).toHaveCount(0);
   }
 });
 
@@ -113,6 +112,18 @@ test("Android: invite APK remains visible when commercial release is unavailable
  await expect(page.locator("#download-invite")).toBeVisible();
  await expect(page.locator("#download-invite")).toHaveAttribute("href",base+inviteName);
  await expect(page.locator("#download-apk")).not.toBeVisible();
- await page.locator("summary").click();
+ await expect(page.locator(".download:visible")).toHaveCount(1);
  await expect(page.locator("#invite-checksum")).toHaveAttribute("href",base+inviteName+".sha256");
+});
+
+
+test("official release takes precedence when both Android installers exist",async({page})=>{
+ const inviteTag="android-access-v11",invite="clash-of-izzy-access.apk";
+ await page.route("https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases?per_page=100",route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify([{draft:false,prerelease:true,tag_name:inviteTag,assets:[invite,invite+".sha256"].map(name=>({name,state:"uploaded",size:100,browser_download_url:prefix.replace("v1.2.3",inviteTag)+name}))}])}));
+ await page.route(releases,route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify({draft:false,prerelease:false,tag_name:"v1.2.3",assets:[apk,apk+".sha256"].map(name=>({name,state:"uploaded",size:100,digest,browser_download_url:prefix+name}))})}));
+ await page.goto("/portal.html");
+ await expect(page.locator("#download-apk")).toHaveAttribute("href",prefix+apk);
+ await expect(page.locator("#download-invite")).toHaveAttribute("href",/android-access-v11/);
+ await expect(page.locator("#download-invite")).toBeHidden();
+ await expect(page.locator(".download:visible")).toHaveCount(1);
 });
