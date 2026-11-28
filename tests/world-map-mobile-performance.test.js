@@ -550,6 +550,7 @@ test("committed gathering receipt survives a temporary map refresh failure",asyn
  const load=runInNewContext(ui.slice(start,end)+"\nloadRallyState",{
   token:"original",readRallySession:()=>({token:current}),
   api:async()=>{throw new Error("offline");},
+  rallySnapshotFresh:true,renderNodeList:()=>{},renderRallies:()=>{},
   notify:(message,error)=>messages.push({message,error})
  });
  await load("Coleta concluída.");
@@ -617,4 +618,28 @@ test("absolute world anchors are persistent and invalidate home, routes and marc
  const [map,scene]=await Promise.all([read("world-map.js"),read("world-map-3d.js")]);
  assert.match(map,/return worldHomePosition\(\{worldCoordinateSpace:state\?\.worldCoordinateSpace/);
  assert.match(scene,/const home=worldHomePosition\(worldState\);\s*homeCastleGroup=createCastle\(terrainRoot,home\.x,home\.z/);
+});
+
+test("resource snapshot failure disables mutations while preserving map inspection",async()=>{
+ const {runInNewContext}=await import("node:vm");
+ const ui=await read("rally-ui.js");
+ const start=ui.indexOf("async function loadRallyState("),end=ui.indexOf("function init(",start);
+ const node={id:"node_001"};
+ let renders=0,success=false;
+ const context={token:"current",readRallySession:()=>({token:"current"}),rallySnapshotFresh:true,
+  nodes:[node],rallies:[],inAlliance:true,collectReturnEnabled:true,selectedNodeId:null,
+  api:async()=>{if(!success)throw Error("offline");return {nodes:[node],rallies:[],in_alliance:true,collect_return_enabled:true};},
+  updateResourceLevels(){},renderMapNodes(){},renderNodeList(){renders++;},renderRallies(){renders++;},notify(){}};
+ const load=runInNewContext(ui.slice(start,end)+"\nloadRallyState",context);
+ await load();
+ assert.equal(context.rallySnapshotFresh,false);
+ assert.equal(context.nodes[0],node);
+ assert.equal(renders,2);
+ success=true;
+ await load();
+ assert.equal(context.rallySnapshotFresh,true);
+ assert.equal(renders,4);
+ assert.match(ui,/if\(!rallySnapshotFresh\)\{notify\(/);
+ assert.match(ui,/busy\|\|!rallySnapshotFresh\|\|amount<1/);
+ assert.match(ui,/addAction\(actions,"Ver no mapa",\(\)=>locateNode\(node\)\)/);
 });
