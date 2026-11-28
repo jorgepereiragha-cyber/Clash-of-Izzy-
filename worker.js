@@ -2371,8 +2371,8 @@ export default {
     if(specialCityEnabled(env))requiredTables.push("city_special_buildings");
     if(env.ENVIRONMENT==="beta")requiredTables.push("beta_invites","beta_access_sessions","beta_redeem_attempts","world_monsters","monster_hunt_progress","monster_hunt_marches");
     if(expeditionAccountingEnabled(env))requiredTables.push("resource_expeditions");
-    // An enabled 4X beta must fail readiness until all additive 0041 tables exist.
-    if(env.ENVIRONMENT==="beta"&&advanced4xEnabled(env))requiredTables.push("intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger");
+    // Every enabled 4X environment must fail readiness until migration 0041 exists.
+    if(advanced4xEnabled(env))requiredTables.push("intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger");
     let missingTables=[...requiredTables];
     // Invitation quotas rely on this trigger; table presence alone is not readiness.
     let missingTriggers=env.ENVIRONMENT==="beta"?["beta_claim_invite_for_session"]:[];
