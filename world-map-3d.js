@@ -1,6 +1,6 @@
 import {createWorldMonsterLayer} from "./scripts/world-monster-models.js";
 import { castleSkinPalettes } from "./scripts/castle-skin-visuals.js";
-import {worldTerrainHeight,worldTerrainBlend,worldRiverDistance,worldRiverRibbon} from "./scripts/world-map-terrain.js";
+import {worldTerrainHeight,worldTerrainBlend,worldRiverDistance,worldRiverRibbon,worldGroundUV,createWorldGroundDetail} from "./scripts/world-map-terrain.js";
 import * as THREE from "three";
 import { readGraphicsChoice } from "./scripts/kingdom-visual-preferences.js";
 import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
@@ -217,10 +217,31 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     }
   }
 
+  function installGroundDetail(){
+    if(quality==="low"||shared.terrainGround.map)return;
+    const {size,data}=createWorldGroundDetail();
+    const texture=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);
+    texture.colorSpace=THREE.NoColorSpace;
+    texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+    texture.magFilter=THREE.LinearFilter;
+    texture.minFilter=THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps=true;
+    texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    texture.needsUpdate=true;
+    shared.terrainGround.map=texture;
+    shared.terrainGround.needsUpdate=true;
+  }
+  function releaseGroundDetail(){
+    const texture=shared.terrainGround.map;
+    if(!texture)return;
+    shared.terrainGround.map=null;
+    shared.terrainGround.needsUpdate=true;
+    texture.dispose();
+  }
   function updateGround(frame=null) {
     const geometry = frame?new THREE.PlaneGeometry(frame.width,frame.depth,frame.segmentsX,frame.segmentsZ):new THREE.PlaneGeometry(112,92,56,46);
     const positions = geometry.attributes.position;
-    const colors = [];
+    const colors = [],uvs=[];
     const greenA = new THREE.Color(0x658950);
     const greenB = new THREE.Color(0x8ca75e);
     const marsh = new THREE.Color(0x526f50);
@@ -228,6 +249,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     for (let i = 0; i < positions.count; i++) {
       const x = positions.getX(i)+(frame?.x||0);
       const z = -positions.getY(i)+(frame?.z||0);
+      uvs.push(...worldGroundUV(x,z));
       const h = terrainHeight(x, z);
       positions.setZ(i, h);
       const blend=worldTerrainBlend(x,z);
@@ -236,6 +258,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       colors.push(color.r, color.g, color.b);
     }
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));
     geometry.rotateX(-Math.PI / 2);
     geometry.computeVertexNormals();
     if(groundMesh){groundMesh.geometry.dispose();groundMesh.geometry=geometry;groundMesh.position.set(frame?.x||0,-.25,frame?.z||0);}
@@ -708,6 +731,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     qualityDowngraded = true;
     window.__coiWorldGraphicsQuality = "low";
     renderer.shadowMap.enabled = false;
+    releaseGroundDetail();
     if (worldSunLight) worldSunLight.castShadow = false;
     worldRoot.traverse(object => { if ("castShadow" in object) object.castShadow = false; });
     resize(); // Reapplies the low-end pixel budget and ratio cap.
@@ -825,6 +849,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       renderer.dispose();
       renderer.domElement.remove();
     }
+    releaseGroundDetail();
     Object.values(shared).forEach(material => material.dispose());
     Object.values(castleSkinMaterials).forEach(theme => Object.values(theme).forEach(material => material.dispose()));
   }
@@ -875,6 +900,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       setValhallaMode(valhallaModeActive);
       scene.add(worldRoot);
       worldRoot.add(terrainRoot, routeRoot, territoryRoot, armyRoot);
+      installGroundDetail();
       createGround();
       homeCastleGroup=createCastle(terrainRoot,0,0,1.4,"home",Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel);
       resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
