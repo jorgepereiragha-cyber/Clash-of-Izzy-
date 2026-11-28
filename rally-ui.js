@@ -17,7 +17,8 @@ const NODE_TYPES={
  quarry:{icon:"🪨",name:"Pedreira",resource:"Pedra"}
 };
 let nodes=[],rallies=[],inAlliance=false,collectReturnEnabled=false,selectedNodeId=null,busy=false,refreshing=null,lastMapNodes="";
-let rallySnapshotFresh=false;
+let rallySnapshotFresh=false,individualExpeditions=false,expeditionDispatchEnabled=false;
+let pendingExpedition=null;
 function make(tag,className,text){
  const el=document.createElement(tag);
  if(className)el.className=className;
@@ -131,6 +132,32 @@ async function runNodeAction(action,node){
  if(action==="occupy"&&!troops)return;
  await sendRallyAction(action,{node_id:node.id,...(troops?{troops}:{})},data=>nodeActionReceipt(action,node,data));
 }
+async function runIndividualExpedition(node){
+ if(busy||!rallySnapshotFresh||!expeditionDispatchEnabled||node.occupied_by||node.reserved_by_rally||readRallySession().token!==token)return;
+ const units=expeditionTroops();if(!units)return;
+ const key=JSON.stringify([node.id,Object.entries(units).sort()]);
+ if(pendingExpedition?.key!==key){
+  if(!globalThis.crypto?.randomUUID){notify("Identificação segura indisponível no navegador.",true);return;}
+  pendingExpedition={key,id:crypto.randomUUID()};
+ }
+ busy=true;renderNodeList();renderRallies();
+ try{
+  const response=await fetch("/api/game/resource-expeditions/dispatch",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({nodeId:node.id,requestId:pendingExpedition.id,units})});
+  const data=await response.json().catch(()=>null);
+  if(!response.ok||data?.ok!==true){const error=new Error(data?.error||"Expedição não confirmada.");error.status=response.status;throw error;}
+  if(readRallySession().token!==token)return;
+  pendingExpedition=null;rallySnapshotFresh=false;clearMarchFormation();
+  window.dispatchEvent(new Event("coi:refresh-world"));
+  if(refreshing)await refreshing;
+  await refresh("Marcha de coleta enviada. Acompanhe a chegada no painel de marchas.");
+ }catch(error){
+  if(readRallySession().token===token){
+   // Retain the request ID after an ambiguous network failure to prevent a second dispatch.
+   if(error.status>=400&&error.status<500)pendingExpedition=null;
+   rallySnapshotFresh=false;notify(error.message,true);void refresh();
+  }
+ }finally{busy=false;if(readRallySession().token===token){renderNodeList();renderRallies();}}
+}
 async function sendRallyAction(action,body,message){
  if(busy||readRallySession().token!==token)return;
  if(!rallySnapshotFresh){notify("Mapa desatualizado. Sincronize antes de enviar tropas ou coletar.",true);void refresh();return;}
@@ -184,7 +211,8 @@ function renderNodeList(){
   }else{
    const locked=Boolean(node.reserved_by_rally);
    if(!locked)card.append(make("p","resource-node-yield",collectableNodeAmount(node)>0?"Coleta estimada: "+fmt(collectableNodeAmount(node))+" "+type.resource.toLowerCase():nodeReadyLabel(node)));
-   addAction(actions,"Ocupar nó",()=>runNodeAction("occupy",node),locked||busy||!rallySnapshotFresh);
+   if(individualExpeditions)addAction(actions,"Enviar coleta",()=>runIndividualExpedition(node),locked||busy||!rallySnapshotFresh||!expeditionDispatchEnabled);
+   else addAction(actions,"Ocupar nó",()=>runNodeAction("occupy",node),locked||busy||!rallySnapshotFresh);
    if(inAlliance){
     addAction(actions,"Criar rally",()=>{
      const troops=expeditionTroops();if(!troops)return;
@@ -396,6 +424,8 @@ async function loadRallyState(successMessage){
   rallies=Array.isArray(data.rallies)?data.rallies:[];
   inAlliance=data.in_alliance===true;
   collectReturnEnabled=data.collect_return_enabled===true;
+  individualExpeditions=data.individual_expeditions===true;
+  expeditionDispatchEnabled=data.expedition_dispatch_enabled===true;
   rallySnapshotFresh=true;
   if(selectedNodeId&&!filteredNodes().some(node=>node.id===selectedNodeId))selectNode(null);
   renderMapNodes();renderNodeList();renderRallies();
@@ -406,7 +436,7 @@ async function loadRallyState(successMessage){
   if(readRallySession().token!==token)return;
   rallySnapshotFresh=false;
   if(error.status===401||error.status===403){
-   nodes=[];rallies=[];inAlliance=false;collectReturnEnabled=false;
+   nodes=[];rallies=[];inAlliance=false;collectReturnEnabled=false;individualExpeditions=false;expeditionDispatchEnabled=false;pendingExpedition=null;
    updateResourceLevels();
    if(selectedNodeId)selectNode(null);
    renderMapNodes();
