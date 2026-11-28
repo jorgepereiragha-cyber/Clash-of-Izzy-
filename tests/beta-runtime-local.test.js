@@ -126,10 +126,15 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     }
 
     const port = await freePort();
+    // Keep the inspector off its shared default port during parallel local tests.
+    // Only the disposable emulator is affected; remote Worker settings are untouched.
+    let inspectorPort = await freePort();
+    while (inspectorPort === port) inspectorPort = await freePort();
     const base = "http://127.0.0.1:" + port;
     processWorker = spawn(process.execPath, [wrangler,
       "--config", config, "dev", "--local", "--test-scheduled", "--persist-to", persist,
       "--ip", "127.0.0.1", "--port", String(port),
+      "--inspector-port", String(inspectorPort),
       "--var", "SESSION_SECRET:beta-runtime-local-testing-secret-not-for-release",
       "--log-level", "error"
     ], { cwd: root, env: { ...process.env, CI: "1",
