@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
-import {dispatchResourceExpedition,canonicalExpeditionUnits} from "../resource-expeditions.js";
+import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals} from "../resource-expeditions.js";
 const schema=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
 const req="00000000-0000-4000-8000-000000000001";
 const req2="00000000-0000-4000-8000-000000000002";
@@ -22,6 +22,7 @@ function fixture(){
    return {bind(...args){
     return {
      first:async()=>sql.prepare(query).get(...args),
+     run:async()=>({meta:{changes:Number(sql.prepare(query).run(...args).changes)}}),
      execute:()=>({meta:{changes:Number(sql.prepare(query).run(...args).changes)}})
     };
    }};
@@ -69,5 +70,33 @@ test("accepted expeditions replay after a capacity reduction without another deb
   assert.equal((await dispatch(db,{capacity:3,nodeId:"node_002",requestId:req2,maxSlots:2})).code,"INVALID_FORMATION");
   assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,5);
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM resource_expeditions").get().n,1);
+ }finally{sql.close();}
+});
+
+test("due arrival retains reservation, uses authoritative arrival time and advances exactly once",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const first=await dispatch(db);assert.equal(first.ok,true);
+  assert.equal(await advanceResourceExpeditionArrivals(db,{now:199}),0);
+  assert.equal(await advanceResourceExpeditionArrivals(db,{now:250}),1);
+  assert.equal(await advanceResourceExpeditionArrivals(db,{now:250}),0);
+  const row=sql.prepare("SELECT phase,phase_started_at,phase_due_at,revision,cargo_amount FROM resource_expeditions").get();
+  assert.equal(row.phase,"gathering");assert.equal(row.phase_started_at,200);
+  assert.equal(row.phase_due_at,null);assert.equal(row.revision,1);assert.equal(row.cargo_amount,0);
+  assert.equal(sql.prepare("SELECT reserved_by_rally FROM resource_nodes WHERE id='node_001'").get().reserved_by_rally,"expedition:"+first.id);
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,5);
+ }finally{sql.close();}
+});
+test("due arrival does not advance or refund when reservation or coordinates changed",async()=>{
+ const {sql,db}=fixture();
+ try{
+  assert.equal((await dispatch(db)).ok,true);
+  sql.exec("UPDATE resource_nodes SET reserved_by_rally='another' WHERE id='node_001'");
+  assert.equal(await advanceResourceExpeditionArrivals(db,{now:250}),0);
+  sql.exec("UPDATE resource_nodes SET reserved_by_rally='expedition:'||(SELECT id FROM resource_expeditions),map_x=1 WHERE id='node_001'");
+  assert.equal(await advanceResourceExpeditionArrivals(db,{now:250}),0);
+  assert.equal(sql.prepare("SELECT phase FROM resource_expeditions").get().phase,"outbound");
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,5);
+  await assert.rejects(advanceResourceExpeditionArrivals(db,{now:250,limit:51}),RangeError);
  }finally{sql.close();}
 });
