@@ -152,3 +152,36 @@ export async function settleLoadedResourceExpedition(db,{kingdomId,id,now=Math.f
  if(Number(result[0]?.meta?.changes)===1)return {ok:true,replayed:false,resource,amount};
  return {ok:false,code:"RETURN_BLOCKED"};
 }
+
+// Draft manual harvest after arrival, preserving the existing accelerated
+// beta node economy. No balance is credited until the loaded return settles.
+export async function harvestResourceExpedition(env,{kingdomId,id,now=Math.floor(Date.now()/1000),marchSpeedPercent=0}={}){
+ if(env?.ENVIRONMENT!=="beta"||env.BETA_GATHERING_5M_ENABLED!=="true")return {ok:false,code:"DISABLED"};
+ if(!Number.isSafeInteger(kingdomId)||kingdomId<1||typeof id!=="string"||!Number.isSafeInteger(now)||now<0)return {ok:false,code:"INVALID_HARVEST"};
+ const db=env.DB;
+ const row=await db.prepare("SELECT * FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
+ if(!row)return {ok:false,code:"NOT_FOUND"};
+ if(["returning","completed"].includes(row.phase)&&row.cargo_amount>0)return {ok:true,replayed:true,resource:row.cargo_resource,amount:row.cargo_amount};
+ if(row.phase!=="gathering"||row.cargo_amount!==0||now<row.phase_started_at)return {ok:false,code:"HARVEST_BLOCKED"};
+ const node=await db.prepare("SELECT * FROM resource_nodes WHERE id=?").bind(row.node_id).first();
+ const resources={mine:"iron",forest:"wood",farm:"food",quarry:"stone"};
+ if(!node||!Object.hasOwn(resources,node.node_type)||node.reserved_by_rally!=="expedition:"+id||node.occupied_by!==null||node.map_x!==row.target_x||node.map_y!==row.target_z)return {ok:false,code:"HARVEST_BLOCKED"};
+ const stock=node.current_resources, max=node.max_resources, rate=node.regen_rate, last=node.last_regen;
+ if(![stock,max,rate,last].every(Number.isSafeInteger)||stock<0||max<1||stock>max||rate<0||last<0||last>now)return {ok:false,code:"INVALID_STOCK"};
+ const regenerated=(now-last)*rate;
+ if(!Number.isSafeInteger(regenerated)||!Number.isSafeInteger(stock+Math.floor(regenerated/3600)))return {ok:false,code:"INVALID_STOCK"};
+ const available=Math.min(max,stock+Math.floor(regenerated/3600));
+ if(available<Math.max(1,Math.floor(max*0.8)))return {ok:false,code:"NOT_READY"};
+ const seconds=rallyTravelSeconds({x:row.target_x,z:row.target_z},{x:row.origin_x,z:row.origin_z},marchSpeedPercent);
+ if(!Number.isSafeInteger(seconds)||seconds<1||!Number.isSafeInteger(now+seconds))return {ok:false,code:"INVALID_TRAVEL"};
+ const resource=resources[node.node_type], amount=5000000, reservation="expedition:"+id;
+ const result=await db.batch([
+  db.prepare(`UPDATE resource_expeditions SET phase='returning',phase_started_at=?,phase_due_at=?,cargo_resource=?,cargo_amount=?,revision=revision+1
+   WHERE id=? AND kingdom_id=? AND phase='gathering' AND revision=? AND cargo_amount=0
+   AND EXISTS(SELECT 1 FROM resource_nodes WHERE id=? AND reserved_by_rally=? AND occupied_by IS NULL AND map_x=? AND map_y=?
+    AND node_type=? AND current_resources=? AND max_resources=? AND regen_rate=? AND last_regen=?)`)
+   .bind(now,now+seconds,resource,amount,id,kingdomId,row.revision,row.node_id,reservation,row.target_x,row.target_z,node.node_type,stock,max,rate,last),
+  db.prepare("UPDATE resource_nodes SET reserved_by_rally=NULL,current_resources=0,last_regen=? WHERE id=? AND reserved_by_rally=? AND changes()=1").bind(now,row.node_id,reservation)
+ ]);
+ return Number(result[1]?.meta?.changes)===1?{ok:true,replayed:false,resource,amount}:{ok:false,code:"HARVEST_BLOCKED"};
+}
