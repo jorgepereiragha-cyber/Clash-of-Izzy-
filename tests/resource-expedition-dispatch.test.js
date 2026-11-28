@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
+import {expeditionAccountingEnabled,expeditionSlotSuffix,expeditionTroopSuffix} from "../resource-expedition-accounting.js";
 import {readFile} from "node:fs/promises";
 import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals,recallEmptyResourceExpedition,settleEmptyResourceExpedition,settleLoadedResourceExpedition,harvestResourceExpedition,reconcileKingdomResourceExpeditions,listKingdomResourceExpeditions} from "../resource-expeditions.js";
 const schema=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
@@ -268,4 +269,43 @@ test("private expedition projection reverses return routes and excludes other re
   await assert.rejects(listKingdomResourceExpeditions(db,{kingdomId:0}),/Invalid expedition/);
   await assert.rejects(listKingdomResourceExpeditions(db,{kingdomId:1,limit:21}),/Invalid expedition/);
  }finally{sql.close();}
+});
+
+
+test("legacy march slots and troop capacity include active expeditions only when accounting is enabled",async()=>{
+ const {sql,db}=fixture();
+ const enabled={ENVIRONMENT:"beta",BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true"};
+ try{
+  const a=await dispatch(db);assert.equal(a.ok,true);
+  assert.equal((await dispatch(db,{kingdomId:2,nodeId:"node_002",requestId:req2})).ok,true);
+  const slotSql="SELECT id,((SELECT COUNT(*) FROM marches WHERE kingdom_id=kingdoms.id AND status='marching')"+expeditionSlotSuffix(enabled,"kingdoms.id")+") AS active FROM kingdoms ORDER BY id";
+  const counts=()=>sql.prepare(slotSql).all().map(r=>[r.id,r.active]);
+  assert.deepEqual(counts(),[[1,1],[2,1]]);
+  const debit="UPDATE army_units SET quantity=quantity-1 WHERE kingdom_id=? AND unit_type='militia' AND ((SELECT COUNT(*) FROM marches WHERE kingdom_id=? AND status='marching')"+expeditionSlotSuffix(enabled,"army_units.kingdom_id")+")<?";
+  assert.equal(Number(sql.prepare(debit).run(1,1,1).changes),0);
+  const troopSql="SELECT id,(SELECT COALESCE(SUM(quantity),0) FROM army_units WHERE kingdom_id=kingdoms.id)"+expeditionTroopSuffix(enabled,"kingdoms.id")+" AS total FROM kingdoms ORDER BY id";
+  assert.deepEqual(sql.prepare(troopSql).all().map(r=>r.total),[20,10]);
+  assert.equal(sql.prepare("SELECT 0"+expeditionTroopSuffix(enabled,"?")+" AS detached").get(1).detached,5);
+  await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:200});
+  assert.deepEqual(counts(),[[1,1],[2,1]]);
+  assert.equal((await recallEmptyResourceExpedition(db,{kingdomId:1,id:a.id,now:200})).ok,true);
+  assert.deepEqual(counts(),[[1,1],[2,1]]);
+  await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:300});
+  assert.deepEqual(counts(),[[1,0],[2,1]]);
+  assert.equal(Number(sql.prepare(debit).run(1,1,1).changes),1);
+  sql.exec("INSERT INTO marches VALUES(1,'marching')");
+  assert.equal((await dispatch(db,{requestId:req2})).ok,false);
+ }finally{sql.close();}
+});
+
+test("accounting is fail-closed in production and legacy schemas",()=>{
+ const db=new DatabaseSync(":memory:");
+ try{
+  for(const env of [{},{ENVIRONMENT:"beta"},{ENVIRONMENT:"beta",BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"false"},{ENVIRONMENT:"production",BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true"}]){
+   assert.equal(expeditionAccountingEnabled(env),false);
+   assert.equal(db.prepare("SELECT 1"+expeditionSlotSuffix(env,"kingdoms.id")+" AS n").get().n,1);
+   assert.equal(db.prepare("SELECT 1"+expeditionTroopSuffix(env,"?")+" AS n").get().n,1);
+  }
+  assert.throws(()=>expeditionSlotSuffix({ENVIRONMENT:"beta",BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true"},"untrusted"),/Invalid expedition/);
+ }finally{db.close();}
 });
