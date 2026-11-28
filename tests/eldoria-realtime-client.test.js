@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { readGameToken, readRealtimePacket, requestRealtimeTicket, startRealtimePresence } from "../scripts/eldoria-realtime-client.js";
+import { readGameToken, readRealtimePacket, requestRealtimeTicket, startRealtimePresence, realtimeRetryDelay } from "../scripts/eldoria-realtime-client.js";
 
 test("realtime client reads only existing game session storage", () => {
   const fail = { getItem() { throw new Error("storage blocked"); } };
@@ -59,7 +59,7 @@ test("kingdom displays realtime status without exposing principal token in a URL
   assert.doesNotMatch(client, /new WebSocketImpl\([^;\n]*\+ token/);
 });
 
-function mockPresenceEnvironment(fetchImpl) {
+function mockPresenceEnvironment(fetchImpl, configureWindow = () => {}) {
   const events = (target => ({
     target,
     handlers: new Map(),
@@ -76,6 +76,7 @@ function mockPresenceEnvironment(fetchImpl) {
   windowRef.location = { protocol: "https:", host: "play.example" };
   windowRef.localStorage = { getItem: () => "valid-game-token" };
   windowRef.sessionStorage = { getItem: () => null };
+  configureWindow(windowRef);
   const sockets = [];
   class FakeWebSocket {
     static OPEN = 1;
@@ -101,6 +102,41 @@ const validTicketResponse = (ticket = "a".repeat(72)) => new Response(
 const flushMicrotasks = async () => {
   for (let n = 0; n < 8; n++) await Promise.resolve();
 };
+
+test("restricted WebView storage getters recover using the alternate session", async () => {
+  let calls = 0;
+  const env = mockPresenceEnvironment(async (_url, options) => {
+    calls++;
+    assert.equal(options.headers.Authorization, "Bearer fallback-session");
+    return validTicketResponse();
+  }, windowRef => {
+    Object.defineProperty(windowRef, "localStorage", { get() { throw new Error("SecurityError"); } });
+    windowRef.sessionStorage = { getItem: () => "fallback-session" };
+  });
+  try {
+    await flushMicrotasks();
+    assert.equal(calls, 1);
+    assert.equal(env.sockets.length, 1);
+  } finally { env.stop(); }
+});
+
+test("both blocked storage getters fail closed without requesting a ticket", async () => {
+  let calls = 0;
+  const env = mockPresenceEnvironment(async () => {
+    calls++;
+    return validTicketResponse();
+  }, windowRef => {
+    for (const key of ["localStorage", "sessionStorage"]) {
+      Object.defineProperty(windowRef, key, { get() { throw new Error("SecurityError"); } });
+    }
+  });
+  try {
+    await flushMicrotasks();
+    assert.equal(calls, 0);
+    assert.equal(env.sockets.length, 0);
+    assert.match(env.status.textContent, /Entre na conta/);
+  } finally { env.stop(); }
+});
 
 test("realtime client permits only one ticket request when multiple resume events race", async () => {
   let resolveTicket;
@@ -153,4 +189,40 @@ test("bfcache pageshow restores WebSocket presence and shutdown removes listener
     assert.equal(client.sockets.length, 2, "restored page must reconnect");
   } finally { client.stop(); }
   assert.equal(client.windowRef.handlers.has("pageshow"), false, "cleanup detaches pageshow listener");
+});
+
+
+test("reconnect delay uses bounded exponential equal jitter", () => {
+  for (const [attempt, cap] of [[1,1000],[2,2000],[3,4000],[4,8000],[5,16000],[6,30000],[99,30000]]) {
+    assert.equal(realtimeRetryDelay(attempt,()=>0),cap/2);
+    assert.equal(realtimeRetryDelay(attempt,()=>1),cap);
+    assert.ok(realtimeRetryDelay(attempt,()=>0.4)<realtimeRetryDelay(attempt,()=>0.8));
+  }
+  assert.equal(realtimeRetryDelay(NaN,()=>NaN),750);
+});
+
+
+test("socket error closes the faulty connection and ignores late errors from old sessions",async()=>{
+ const client=mockPresenceEnvironment(async()=>validTicketResponse());
+ try{
+  await flushMicrotasks();
+  const first=client.sockets[0];
+  assert.ok(first);
+  first.listeners.get("error")();
+  assert.equal(first.closed,true);
+  assert.match(client.status.textContent,/tentando reconectar/);
+  client.documentRef.hidden=true;
+  client.documentRef.emit("visibilitychange");
+  client.documentRef.hidden=false;
+  client.documentRef.emit("visibilitychange");
+  await flushMicrotasks();
+  assert.equal(client.sockets.length,2);
+  const second=client.sockets[1];
+  second.listeners.get("open")();
+  const status=client.status.textContent;
+  first.listeners.get("error")();
+  first.listeners.get("close")();
+  assert.equal(client.status.textContent,status);
+  assert.equal(second.closed,false);
+ }finally{client.stop();}
 });

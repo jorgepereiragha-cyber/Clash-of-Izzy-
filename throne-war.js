@@ -8,12 +8,19 @@ export const THRONE_CYCLE_DAYS=7;
 export const THRONE_HOLD_MINUTES=150;
 const DAY=86400000;
 const HOUR=3600000;
+// D1 timestamps without a zone are UTC. Explicit ISO offsets are preserved.
+function throneTimestamp(value){
+  if(typeof value!=="string")return NaN;
+  const input=value.trim().replace(" ","T");
+  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/i.test(input))return NaN;
+  return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(input)?input:input+"Z");
+}
 export const THRONE_UNIT_POWER=Object.freeze({
   militia:1,swordsman:3,spearman:3,archer:3,cavalry:5,
   knight:8,crossbowman:5,catapult:9,ram:8,trebuchet:12
 });
 export function throneTimeline(openedAt,at=new Date()){
-  const opened=Date.parse(String(openedAt).replace(" ","T")+(String(openedAt).includes("Z")?"":"Z"));
+  const opened=throneTimestamp(openedAt);
   const now=at instanceof Date?at.getTime():new Date(at).getTime();
   if(!Number.isFinite(opened)||!Number.isFinite(now))throw Error("Tempo do trono inválido");
   const shieldEnd=opened+THRONE_SHIELD_DAYS*DAY;
@@ -57,27 +64,28 @@ export function throneCombat(attackerPower,defenderPower){
 }
 export function mayCoronate(throne,openedAt,now=new Date()){
   const cycle=Number(throne?.occupation_cycle);
-  const since=Date.parse(String(throne?.occupied_since||""));
-  if(!Number.isSafeInteger(cycle)||cycle<0||!Number.isFinite(since)||
+  const since=throneTimestamp(throne?.occupied_since);
+  if(throne?.occupation_cycle==null||!Number.isSafeInteger(cycle)||cycle<0||!Number.isFinite(since)||
      !Number.isSafeInteger(Number(throne?.occupying_alliance_id))||
      Number(throne.occupying_alliance_id)<1) return false;
-  const opened=Date.parse(String(openedAt).replace(" ","T")+(String(openedAt).includes("Z")?"":"Z"));
-  const contestEnd=opened+THRONE_SHIELD_DAYS*DAY+cycle*THRONE_CYCLE_DAYS*DAY+THRONE_CONTEST_HOURS*HOUR;
+  const opened=throneTimestamp(openedAt);
+  const contestStart=opened+THRONE_SHIELD_DAYS*DAY+cycle*THRONE_CYCLE_DAYS*DAY;
+  const contestEnd=contestStart+THRONE_CONTEST_HOURS*HOUR;
   const finish=since+THRONE_HOLD_MINUTES*60000;
-  return Number.isFinite(opened)&&finish<=contestEnd&&
+  return Number.isFinite(opened)&&since>=contestStart&&finish<=contestEnd&&
     new Date(now).getTime()>=finish&&!(throne.crowned_cycle!=null&&Number(throne.crowned_cycle)===cycle);
 }
 export function thronePublicView(opening,throne,at=new Date()){
   const timeline=throneTimeline(opening.unlocked_at,at);
   const occupancyCycle=Number(throne?.occupation_cycle);
-  const holding=occupancyCycle===timeline.cycle&&Number(throne?.occupying_alliance_id)>0;
+  const holding=throne?.occupation_cycle!=null&&occupancyCycle===timeline.cycle&&Number(throne?.occupying_alliance_id)>0;
   const winCycle=Number(throne?.crowned_cycle);
   return {...timeline,realmId:Number(opening.realm_id),
     throneTerritoryId:Number(throne?.territory_id||0),
     occupantAllianceId:holding?Number(throne.occupying_alliance_id):null,
     occupantAllianceTag:holding?(throne.occupant_alliance_tag||""):null,
     holderSince:holding?throne.occupied_since:null,
-    kingAllianceId:winCycle===timeline.cycle?Number(throne.crowned_alliance_id)||null:null,
+    kingAllianceId:throne?.crowned_cycle!=null&&winCycle===timeline.cycle?Number(throne.crowned_alliance_id)||null:null,
     reigningAllianceTag:throne?.king_alliance_tag||null,
     reigningKingdom:throne?.kingdom_name||null,
     holdRequiredMinutes:THRONE_HOLD_MINUTES,
@@ -159,10 +167,11 @@ export async function assaultThrone(env,kingdom,body,now=new Date()){
     "AND EXISTS(SELECT 1 FROM realm_thrones t WHERE t.realm_id=? AND t.revision=? "+
       "AND (t.crowned_cycle IS NULL OR t.crowned_cycle<>?) "+
       "AND datetime('now')>=datetime(?) AND datetime('now')<datetime(?)) "+
+    "AND EXISTS(SELECT 1 FROM alliance_members WHERE kingdom_id=? AND alliance_id=?) "+
     "AND NOT EXISTS(SELECT 1 FROM throne_assaults WHERE kingdom_id=? "+
       "AND (request_id=? OR created_at>datetime('now','-5 minutes')))"
   ).bind(lossesJson,kingdomId,unitsJson,unitsJson,kingdomId,types,realmId,Number(row.revision),
-    timeline.cycle,timeline.contestStartsAt,timeline.contestEndsAt,kingdomId,requestId);
+    timeline.cycle,timeline.contestStartsAt,timeline.contestEndsAt,kingdomId,Number(membership.alliance_id),kingdomId,requestId);
   const attempt=env.DB.prepare(
     "INSERT INTO throne_assaults(realm_id,cycle,kingdom_id,alliance_id,request_id,units_json,"+
     "casualties_json,attacker_power,defender_power,won) "+
@@ -172,18 +181,20 @@ export async function assaultThrone(env,kingdom,body,now=new Date()){
   const capture=env.DB.prepare(
     "UPDATE realm_thrones SET occupying_alliance_id=?,occupying_kingdom_id=?, "+
     "occupied_since=?,occupation_cycle=?,occupying_power=?,revision=revision+1 "+
-    "WHERE realm_id=? AND revision=? AND ?=1 "+
+    "WHERE realm_id=? AND revision=? AND ?=1 AND changes()=1 "+
     "AND EXISTS(SELECT 1 FROM throne_assaults WHERE kingdom_id=? AND request_id=?)"
   ).bind(Number(membership.alliance_id),kingdomId,timestamp,timeline.cycle,
     combat.attackPower,realmId,Number(row.revision),combat.won?1:0,kingdomId,requestId);
   const record=env.DB.prepare(
     "INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) "+
-    "SELECT ?,'throne_assault',? WHERE EXISTS "+
+    "SELECT ?,'throne_assault',? WHERE changes()=1 AND EXISTS "+
     "(SELECT 1 FROM throne_assaults WHERE kingdom_id=? AND request_id=?)"
   ).bind(kingdomId,JSON.stringify({realmId,won:combat.won,cycle:timeline.cycle,
     losses,attackerPower:combat.attackPower,defenderPower:combat.defenderPower}),kingdomId,requestId);
   try{
-    const results=await env.DB.batch([debit,attempt,capture,record]);
+    // Chain the fresh INSERT through its event record into capture. A historical
+    // request_id must never authorize any new side effect on replay.
+    const results=await env.DB.batch([debit,attempt,record,capture]);
     if(Number(results[1]?.meta?.changes)!==1)
       return {ok:false,status:409,error:"Exército insuficiente, cerco repetido ou evento encerrado"};
     return {ok:true,combat:{...combat,realmId,cycle:timeline.cycle,losses,

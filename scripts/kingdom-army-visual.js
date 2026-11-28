@@ -56,6 +56,12 @@ export function createProceduralUnit(THREE, type, tier) {
     if(style==="ram"){
       box(.56,.22,.78,wood,0,.60,0);
       box(.22,.24,.85,steel,0,.39,.12);
+    }else if(type==="trebuchet"){
+      box(.12,.96,.14,wood,-.19,.72,0,-.15);
+      box(.12,.96,.14,wood,.19,.72,0,.15);
+      box(.48,.10,.13,steel,0,1.12,0);
+      box(.12,1.24,.13,wood,0,1.14,0,-.68);
+      box(.30,.28,.29,steel,-.35,.78,0);
     }else{
       box(.12,.72,.12,wood,0,.58,0,.22);
       box(.13,.80,.14,wood,0,.80,0,-.75);
@@ -74,14 +80,25 @@ export function createProceduralUnit(THREE, type, tier) {
     box(.31,.40,.20,armor,0,y+.49,0);
     cylinder(.13,.23,steel,0,y+.80,0);
     if(style==="bow"||style==="crossbow"){
-      box(.07,.43,.06,wood,.25,y+.47,0,-.24);
-      box(.30,.05,.06,wood,.25,y+.49,0);
+      if(type==="crossbowman"){
+        box(.08,.07,.43,wood,.23,y+.49,.15);
+        box(.43,.05,.07,wood,.23,y+.49,.29);
+      }else{
+        box(.07,.43,.06,wood,.25,y+.47,0,-.24);
+        box(.30,.05,.06,wood,.25,y+.49,0);
+      }
     }else if(style==="spear"||style==="mage"){
       cylinder(.035,.83,wood,.25,y+.52,0);
       add(new THREE.ConeGeometry(.075,.18,5),style==="mage"?gold:steel,.25,y+.99,0);
     }else{
       box(.07,.42,.055,steel,.25,y+.50,0,-.34);
-      box(.20,.27,.06,gold,-.23,y+.48,.10);
+      box(.20,.27,.06,type==="militia"?wood:gold,-.23,y+.48,.10);
+      if(type==="knight"){
+        box(.34,.20,.49,steel,0,.48,.19);
+        box(.11,.12,.08,gold,0,y+.94,0);
+      }else if(type==="swordsman"){
+        box(.20,.06,.20,gold,0,y+.93,0);
+      }
     }
   }
   // All materials are private to this figure. Dispose only resources not attached.
@@ -89,4 +106,10 @@ export function createProceduralUnit(THREE, type, tier) {
   for(const mat of [armor,steel,wood,gold])if(!used.has(mat))mat.dispose();
   root.userData.coIUnitType=type;
   return root;
+}
+
+// Stable phase per visible representative; no random state or gameplay timing.
+export function troopAnimationPhase(index,duration,reducedMotion=false){
+  if(reducedMotion||!Number.isSafeInteger(index)||index<0||!Number.isFinite(duration)||duration<=0)return 0;
+  return ((index*0.6180339887498949)%1)*duration;
 }

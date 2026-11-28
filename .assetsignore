@@ -122,3 +122,23 @@ scripts/*.mjs
 
 # Temporary local-only beta runtime smoke config, never a public asset.
 wrangler.beta.local-smoke.jsonc
+
+# Server-only production clock.
+production-clock.js
+
+# Server-only castle shield policy.
+castle-shield.js
+territory-attack-settlement.js
+hospital-policy.js
+castle-science.js
+city-special-buildings.js
+equipment-enhancement.js
+
+# Server-only monster preview policy.
+world-monsters.js
+world-map-sector.js
+
+# Server-only hunt progression policy.
+monster-hunt-policy.js
+monster-hunt-state.js
+monster-hunt-marches.js

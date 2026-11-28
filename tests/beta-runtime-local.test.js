@@ -2,7 +2,7 @@
 // Runs the actual Worker and beta-only D1 migrations using Wrangler's local emulator.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, writeFile, rm, mkdir } from "node:fs/promises";
 import os from "node:os";
@@ -92,6 +92,8 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     const production = JSON.parse(await readFile(path.join(root, "wrangler.jsonc"), "utf8"));
     assert.equal(original.name, "clash-of-izzy-beta");
     assert.equal(original.vars.ENVIRONMENT, "beta");
+    assert.equal(original.vars.BETA_GATHERING_5M_ENABLED,"true");
+    assert.notEqual(production.vars.BETA_GATHERING_5M_ENABLED,"true");
     assert.equal(original.vars.INVITE_ONLY, "true");
     assert.equal(original.vars.BETA_LIVE_PAYMENTS_APPROVED, "false");
     assert.equal(original.triggers, undefined);
@@ -124,10 +126,15 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     }
 
     const port = await freePort();
+    // Keep the inspector off its shared default port during parallel local tests.
+    // Only the disposable emulator is affected; remote Worker settings are untouched.
+    let inspectorPort = await freePort();
+    while (inspectorPort === port) inspectorPort = await freePort();
     const base = "http://127.0.0.1:" + port;
     processWorker = spawn(process.execPath, [wrangler,
       "--config", config, "dev", "--local", "--test-scheduled", "--persist-to", persist,
       "--ip", "127.0.0.1", "--port", String(port),
+      "--inspector-port", String(inspectorPort),
       "--var", "SESSION_SECRET:beta-runtime-local-testing-secret-not-for-release",
       "--log-level", "error"
     ], { cwd: root, env: { ...process.env, CI: "1",
@@ -240,6 +247,17 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(state.status, 200, "state responds after game start");
     assert.equal(state.data.state?.kingdom?.id, start.data.state.kingdom.id);
     assert.equal(state.data.state?.advanced4xEnabled, true);
+    const monsters = await http(base, "/api/game/world-monsters", {cookie,bearer:start.data.token});
+    assert.equal(monsters.status,200,"D1-backed monster preview responds");
+    assert.equal(monsters.data.enabled,true);
+    assert.equal(monsters.data.combatEnabled,true);
+    assert.equal(monsters.data.progress.energy,120);
+    assert.equal(monsters.data.region,Number(state.data.state.kingdom.map_region)||1);
+    assert.equal(monsters.data.monsters.length,6);
+    assert.ok(monsters.data.monsters.every(m=>m.hp===m.max_hp && m.hp>0));
+    const noSessionMonsters=await http(base,"/api/game/world-monsters",{cookie});
+    assert.equal(noSessionMonsters.status,401,"monster preview requires player session");
+
 
     const badIndustry = await http(base, "/api/game/action", {
       method:"POST", body:{type:"industry_upgrade",industry:"not-a-real-industry"},
@@ -377,6 +395,9 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(Number(hero.data.state.heroes.find(h=>h.hero_key===starterHero.hero_key).level),
       Number(starterHero.level)+1);
     const dragonAction={type:"dragon_upgrade",dragonKey:legacyBefore.dragon.dragon_key,expectedLevel:Number(legacyBefore.dragon.level)};
+    const dragonPreview=legacyBefore.dragonCollection.find(d=>d.equipped)?.nextUpgrade;
+    assert.ok(dragonPreview,"equipped dragon has server-owned upgrade preview");
+    assert.deepEqual(dragonPreview.cost,{food:250*dragonAction.expectedLevel,wood:150*dragonAction.expectedLevel,stone:100*dragonAction.expectedLevel,iron:25*dragonAction.expectedLevel});
     assert.equal((await actionFor(cookie,start.data.token,{type:"dragon_upgrade"})).status,400);
     assert.equal((await actionFor(cookie,start.data.token,{...dragonAction,dragonKey:"mist_talon"})).status,409);
     assert.equal((await actionFor(cookie,start.data.token,{type:"dragon_unlock",dragonKey:"__proto__"})).status,404);
@@ -385,6 +406,12 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.deepEqual(dragonRace.map(x=>x.status).sort((a,b)=>a-b),[200,409]);
     const dragon=dragonRace.find(x=>x.status===200);
     assert.equal(Number(dragon.data.state.dragon.level),Number(legacyBefore.dragon.level)+1);
+    const upgradedView=dragon.data.state.dragonCollection.find(d=>d.equipped);
+    assert.equal(upgradedView.level,dragonPreview.level);
+    assert.equal(upgradedView.bond,dragonPreview.bond);
+    assert.equal(upgradedView.attackPercent,dragonPreview.attackPercent);
+    assert.equal(upgradedView.defensePercent,dragonPreview.defensePercent);
+    assert.deepEqual(upgradedView.elementalSkill,dragonPreview.elementalSkill);
     assert.equal((await actionFor(cookie,start.data.token,dragonAction)).status,409,"dragon replay cannot charge again");
     assert.equal(Number((await getStateFor(cookie,start.data.token)).dragon.level),Number(legacyBefore.dragon.level)+1);
     const welcome = legacyBefore.mailbox.find(mail=>mail.reward_key==="welcome_v1"&&!mail.claimed_at);
@@ -402,6 +429,31 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(second.status,201,"independent second realm starts");
     assert.ok(second.data.token);
     assert.notEqual(second.data.state.kingdom.id,start.data.state.kingdom.id);
+    // Both sessions must agree on canonical world coordinates, including each other's castles.
+    const [firstView,secondView]=await Promise.all([getStateFor(cookie,start.data.token),getStateFor(claimedCookie,second.data.token)]);
+    assert.equal(firstView.worldCoordinateSpace,"absolute-v1");
+    assert.equal(secondView.worldCoordinateSpace,"absolute-v1");
+    assert.equal(firstView.kingdom.map_region,secondView.kingdom.map_region);
+    for(const [viewer,other] of [[firstView,secondView],[secondView,firstView]]){
+      const target=viewer.territories.find(t=>t.territory_kind==="castle"&&Number(t.owner_kingdom_id)===Number(other.kingdom.id));
+      assert.ok(target,"other player's castle must appear once at its persistent coordinates");
+      assert.equal(viewer.territories.filter(t=>t.territory_kind==="castle"&&Number(t.owner_kingdom_id)===Number(other.kingdom.id)).length,1);
+      assert.deepEqual([target.x,target.z,target.world_x,target.world_z,target.world_region],
+        [other.kingdom.map_x,other.kingdom.map_z,other.kingdom.map_x,other.kingdom.map_z,other.kingdom.map_region]);
+      assert.ok(!viewer.territories.some(t=>t.territory_kind==="castle"&&Number(t.owner_kingdom_id)===Number(viewer.kingdom.id)));
+    }
+    const publicSites=view=>view.territories.filter(t=>t.territory_kind!=="castle").map(t=>[t.id,t.x,t.z,t.world_region]);
+    assert.deepEqual(publicSites(firstView),publicSites(secondView));
+    const sectorUrl="/api/game/world-sector?x="+secondView.kingdom.map_x+"&z="+secondView.kingdom.map_z;
+    assert.equal((await http(base,sectorUrl,{cookie})).status,401);
+    const sector=await http(base,sectorUrl,{cookie,bearer:start.data.token});
+    assert.equal(sector.status,200);
+    assert.equal(sector.data.region,firstView.kingdom.map_region);
+    const sectorCastle=sector.data.territories.find(t=>t.kingdom_id===secondView.kingdom.id);
+    assert.deepEqual([sectorCastle?.x,sectorCastle?.z],[secondView.kingdom.map_x,secondView.kingdom.map_z]);
+    assert.ok(!sector.data.territories.some(t=>t.kingdom_id===firstView.kingdom.id));
+    assert.equal((await http(base,sectorUrl+"&x=5",{cookie,bearer:start.data.token})).status,400);
+
     const candidates = [{name:"Beta Test Guild A",tag:"BTA"},{name:"Beta Test Guild B",tag:"BTB"}];
     const creations = await Promise.all(candidates.map(candidate =>
       actionFor(cookie,start.data.token,{type:"alliance_create",...candidate})));
@@ -429,6 +481,119 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(guild.members.length,2);
     assert.ok(guild.chat.some(row=>row.message===message),"leader receives member chat");
     console.log("Beta legacy alliance passed: two independent kingdoms, membership gate and shared chat.");
+
+    const rallyCall=(path,body)=>http(base,"/api/game/rally/"+path,{
+      cookie,bearer:start.data.token,method:body?"POST":"GET",body
+    });
+    const rallyWorld=await rallyCall("world");
+    assert.equal(rallyWorld.status,200);
+    const rallyNode=rallyWorld.data.nodes.find(node=>!node.occupied_by&&!node.reserved_by_rally);
+    const rallyArmyBefore=(await getStateFor(cookie,start.data.token)).troops.find(unit=>unit.unit_type==="militia"&&unit.tier===1).quantity;
+    const createdRally=await rallyCall("create",{target_type:"resource_node",target_id:rallyNode.id,troops:{militia:1}});
+    assert.equal(createdRally.status,201);
+    const rallyId=createdRally.data.rally_id;
+    assert.match(rallyId,/^[0-9a-f-]{36}$/i);
+    const gatheringRally=await rallyCall("world");
+    assert.ok(gatheringRally.data.rallies.some(rally=>rally.id===rallyId&&rally.status==="gathering"));
+    assert.equal(gatheringRally.data.nodes.find(node=>node.id===rallyNode.id).reserved_by_rally,rallyId);
+    await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--command",
+      "UPDATE rallies SET departure_time=unixepoch()-60,arrival_time=unixepoch()-1 WHERE id='"+rallyId+"'"]);
+    const occupiedRally=await rallyCall("world");
+    assert.ok(occupiedRally.data.nodes.find(node=>node.id===rallyNode.id).is_mine,"beta map resolves the rally without cron");
+    assert.ok(!occupiedRally.data.rallies.some(rally=>rally.id===rallyId));
+    const readyNode=occupiedRally.data.nodes.find(node=>node.id===rallyNode.id);
+    assert.equal(readyNode.collection_amount,5000000);
+    assert.equal(readyNode.max_resources,5000000);
+    assert.equal(readyNode.collection_ready_at,readyNode.server_time);
+    const competingCollections=await Promise.all([rallyCall("collect",{node_id:rallyNode.id}),rallyCall("collect",{node_id:rallyNode.id})]);
+    assert.deepEqual(competingCollections.map(response=>response.status).sort(),[200,409]);
+    assert.equal(competingCollections.find(response=>response.status===200).data.collected,5000000);
+    const exhausted=(await rallyCall("world")).data.nodes.find(node=>node.id===rallyNode.id);
+    assert.equal(exhausted.collection_amount,0);
+    assert.ok(exhausted.collection_ready_at>exhausted.server_time);
+    assert.equal((await rallyCall("recall",{node_id:rallyNode.id})).data.returned,1);
+    const rallyArmyAfter=(await getStateFor(cookie,start.data.token)).troops.find(unit=>unit.unit_type==="militia"&&unit.tier===1).quantity;
+    assert.equal(rallyArmyAfter,rallyArmyBefore);
+    // An occupied, ready node may be harvested and released in one transaction.
+    const nextNode=(await rallyCall("world")).data.nodes.find(node=>!node.occupied_by&&!node.reserved_by_rally&&node.collection_amount===5000000&&node.id!==rallyNode.id);
+    assert.ok(nextNode);
+    assert.equal((await rallyCall("occupy",{node_id:nextNode.id,troops:{militia:1}})).status,200);
+    const combined=await Promise.all([rallyCall("collect-return",{node_id:nextNode.id}),rallyCall("collect-return",{node_id:nextNode.id})]);
+    assert.equal(combined.filter(result=>result.status===200).length,1);
+    assert.ok(combined.some(result=>[403,409].includes(result.status)));
+    const receipt=combined.find(result=>result.status===200).data;
+    assert.equal(receipt.collected,5000000);
+    assert.equal(receipt.returned,1);
+    const released=(await rallyCall("world")).data.nodes.find(node=>node.id===nextNode.id);
+    assert.equal(released.collection_amount,0);
+    assert.ok(!released.occupied_by&&!released.reserved_by_rally);
+    assert.equal((await getStateFor(cookie,start.data.token)).troops.find(unit=>unit.unit_type==="militia"&&unit.tier===1).quantity,rallyArmyBefore);
+
+    // Two authenticated Chromium WebSockets, one legacy and one sharded, must
+    // receive a data-free invalidation from a real committed alliance action.
+    const firstRealm=await getStateFor(cookie,start.data.token);
+    const claimTarget=firstRealm.territories.find(t=>t.territory_kind!=="castle"&&t.territory_kind!=="throne"&&!String(t.territory_key).startsWith("royal_throne_")&&t.owner_kingdom_id==null&&t.alliance_id==null);
+    const castleTarget=firstRealm.territories.find(t=>t.territory_kind==="castle");
+    assert.ok(claimTarget&&castleTarget,"valid resource and prohibited castle targets exist");
+    const leaderId=Number(start.data.state.kingdom.id);
+    assert.ok(Number.isSafeInteger(leaderId)&&leaderId>0);
+    await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--command",
+      "UPDATE alliances SET shared_food=shared_food+2000,shared_wood=shared_wood+2000 WHERE id=(SELECT alliance_id FROM alliance_members WHERE kingdom_id="+leaderId+")"]);
+    assert.equal((await actionFor(cookie,start.data.token,{type:"alliance_claim_territory",territoryId:castleTarget.id})).status,409);
+    const {chromium:realtimeChromium}=await import("@playwright/test");
+    const realtimeBrowser=await realtimeChromium.launch({headless:true});
+    try{
+      async function attach(sessionCookie,gameToken,sharded){
+        const ctx=await realtimeBrowser.newContext();
+        const [name,value]=sessionCookie.split("=");
+        // Playwright derives Secure from the cookie URL, even with secure:true.
+        // Register the host-only Secure cookie using an HTTPS URL; Chromium
+        // treats HTTP loopback as trustworthy. The real WS still uses the beta gate.
+        await ctx.addCookies([{name,value,url:base.replace(/^http:/,"https:")+"/",secure:true,httpOnly:true,sameSite:"Lax"}]);
+        assert.ok((await ctx.cookies()).some(c=>c.name===name&&c.value===value&&c.secure&&c.httpOnly&&c.path==="/"),"browser retains the secure beta session");
+        const page=await ctx.newPage();
+        await page.goto(base+"/api/health");
+        const headers={Cookie:sessionCookie,Authorization:"Bearer "+gameToken};
+        if(sharded)headers["X-COI-Shard-Support"]="1";
+        const ticketResponse=await fetch(base+"/api/realtime/eldoria/ticket",{method:"POST",headers,signal:AbortSignal.timeout(10000)});
+        assert.equal(ticketResponse.status,201);
+        const ticket=await ticketResponse.json();
+        if(sharded)assert.ok(Number.isSafeInteger(ticket.room));
+        const wsUrl=base.replace(/^http/,"ws")+"/api/realtime/eldoria"+(sharded?"?room="+ticket.room:"");
+        await page.evaluate(({wsUrl,ticket})=>new Promise((resolve,reject)=>{
+          const ws=new WebSocket(wsUrl,["coi-eldoria","coi-ticket."+ticket]);
+          window.__coiTestSocket=ws;
+          window.__coiTestPackets=[];
+          const timer=setTimeout(()=>reject(new Error("WebSocket connect timeout")),10000);
+          ws.addEventListener("message",event=>{
+            const packet=JSON.parse(event.data);
+            window.__coiTestPackets.push(packet);
+            if(packet.type==="connected"){clearTimeout(timer);resolve();}
+          });
+          ws.addEventListener("error",()=>{clearTimeout(timer);reject(new Error("WebSocket handshake failed"));});
+          ws.addEventListener("close",()=>{clearTimeout(timer);reject(new Error("WebSocket closed"));});
+        }),{wsUrl,ticket:ticket.ticket});
+        return page;
+      }
+      const [legacySocket,shardedSocket]=await Promise.all([attach(cookie,start.data.token,false),attach(claimedCookie,second.data.token,true)]);
+      const claim=await actionFor(cookie,start.data.token,{type:"alliance_claim_territory",territoryId:claimTarget.id});
+      assert.equal(claim.status,200,"valid alliance claim commits");
+      for(const page of [legacySocket,shardedSocket]){
+        await page.waitForFunction(()=>window.__coiTestPackets.some(p=>p.type==="world_changed"),null,{timeout:15000});
+        const invalidation=await page.evaluate(()=>window.__coiTestPackets.find(p=>p.type==="world_changed"));
+        assert.deepEqual(invalidation,{type:"world_changed"},"invalidation contains no private state");
+      }
+      const refreshed=await getStateFor(cookie,start.data.token);
+      const refreshedMember=await getStateFor(claimedCookie,second.data.token);
+      assert.ok(refreshed.alliance?.id,"claiming alliance exists");
+      for(const snapshot of [refreshed,refreshedMember]){
+        const territory=snapshot.territories.find(t=>t.id===claimTarget.id);
+        assert.equal(territory?.alliance_id,refreshed.alliance.id,"both authenticated clients see the persisted controlling alliance");
+        assert.equal(territory?.controlling_alliance_tag,refreshed.alliance.tag,"public tag matches controlling alliance");
+      }
+      console.log("Beta realtime passed: real legacy and sharded sockets received committed alliance change.");
+    }finally{await realtimeBrowser.close();}
+
 
     // Exercise the previously untested attack branch with the second realm.
     const attackerBefore = await getStateFor(claimedCookie,second.data.token);
@@ -559,7 +724,10 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.ok(gatherTarget,"neutral gathering node exists");
     const gatherKingdom = Number(gatherBefore.kingdom.id);
     assert.ok(Number.isSafeInteger(gatherKingdom)&&gatherKingdom>0);
-    const gatherRate = Math.max(1,Number(gatherTarget.resource_rate)||90);
+    const gatherRate = 5000000;
+    assert.equal(gatherBefore.worldGatherFixedAmount,gatherRate);
+    assert.equal(gatherBefore.buildingUpgradeOptions.castle.nextLevel,Number(gatherBefore.kingdom.castle_level)+1);
+    assert.ok(gatherBefore.buildingUpgradeOptions.castle.cost.wood>0);
     const readGatherLedger = async () => {
       const raw = await command([...common,"execute","clash-of-izzy-beta-db","--local",
         "--persist-to",persist,"--json","--command",
@@ -592,6 +760,9 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     const ledgerAfter=await readGatherLedger();
     assert.equal(Number(ledgerAfter.entries),Number(ledgerBefore.entries)+1);
     assert.equal(Number(ledgerAfter.total),Number(ledgerBefore.total)+gatherRate);
+    const gatherReceipt=(latest,id)=>latest.recentEvents.filter(e=>e.event_type==="territory_gathered")
+      .map(e=>JSON.parse(e.payload_json)).find(e=>e.marchId===id);
+    assert.deepEqual(gatherReceipt(gathered,gatherId),{marchId:gatherId,resource:gatherTarget.resource_type,amount:gatherRate});
     const gatheredAgain=await getStateFor(cookie,start.data.token);
     assert.equal(powerCrystalCount(gatheredAgain),powerCrystalCount(gathered));
     assert.equal(militiaCount(gatheredAgain),militiaCount(gathered));
@@ -619,6 +790,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(militiaCount(occupiedAfter),militiaCount(occupiedBefore),"troops return from occupied gathering node");
     assert.equal(powerCrystalCount(occupiedAfter),powerCrystalCount(occupiedBefore),"occupied node grants no crystal");
     assert.deepEqual(await readGatherLedger(),ledgerAfter,"occupied node grants no resource credit");
+    assert.equal(gatherReceipt(occupiedAfter,occupiedMarchId)?.amount,0);
     assert.ok(!occupiedAfter.marches.some(m=>Number(m.id)===occupiedMarchId&&m.status==="marching"));
     console.log("Beta occupied gathering regression passed: no foreign territory credit, troops returned.");
 
@@ -632,6 +804,84 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.ok(Number.isSafeInteger(queueRealm) && queueRealm > 0);
     const localSql = async sql => command([...common,"execute","clash-of-izzy-beta-db","--local",
       "--persist-to",persist,"--command",sql]);
+    {
+    const readHunt = async()=>{
+      const result=await http(base,"/api/game/world-monsters",{cookie,bearer:start.data.token});
+      assert.equal(result.status,200);
+      return result.data;
+    };
+    const huntBefore=await readHunt();
+    const [wolf,boar]=huntBefore.monsters;
+    const huntOrder=(monster)=>({type:"march",marchType:"hunt",targetId:monster.id,generation:monster.generation,requestId:randomUUID(),units:{militia:3}});
+    const sendHunt=body=>actionFor(cookie,start.data.token,body);
+    assert.equal((await sendHunt(huntOrder(boar))).status,409,"higher levels require a previous victory");
+    assert.equal((await sendHunt(huntOrder({...wolf,id:wolf.id+6}))).status,404,"creatures in other worlds cannot be targeted");
+    const huntArmy=militiaCount(await getStateFor(cookie,start.data.token));
+    const completeHunt=async id=>{
+      assert.ok(Number.isSafeInteger(id)&&id>0);
+      await localSql("UPDATE marches SET arrives_at=datetime('now','-1 minute') WHERE id="+id+" AND kingdom_id="+queueRealm);
+      await Promise.all([getStateFor(cookie,start.data.token),getStateFor(cookie,start.data.token)]);
+      const after=await getStateFor(cookie,start.data.token);
+      assert.equal(militiaCount(after),huntArmy);
+      return after.marches.find(m=>m.id===id);
+    };
+    const wound=await sendHunt(huntOrder(wolf));
+    assert.equal(wound.status,200,JSON.stringify(wound.data).slice(0,300));
+    const woundMarch=wound.data.state.marches.find(m=>m.march_type==="hunt"&&m.status==="marching");
+    assert.deepEqual([(await completeHunt(woundMarch.id)).hunt_outcome,(await readHunt()).monsters[0].hp],
+      ["wounded",wolf.hp-huntBefore.progress.unitDamage.militia*3]);
+
+    await localSql("UPDATE world_monsters SET hp=6 WHERE id="+wolf.id);
+    const order=huntOrder(wolf);
+    const sent=await Promise.all([sendHunt(order),sendHunt(order)]);
+    for (const result of sent) assert.equal(result.status,200,JSON.stringify(result.data).slice(0,300));
+    const huntMarch=sent[0].data.state.marches.find(m=>m.march_type==="hunt"&&m.status==="marching");
+    assert.equal(sent[1].data.state.marches.find(m=>m.march_type==="hunt"&&m.status==="marching").id,huntMarch.id);
+    assert.equal((await sendHunt({...order,units:{militia:4}})).status,409);
+    assert.equal(militiaCount(sent[1].data.state),huntArmy-3);
+    assert.equal((await readHunt()).progress.energy,100,"two hunts spend energy once each despite duplicate dispatch");
+    const victory=await completeHunt(huntMarch.id);
+    assert.deepEqual([victory.hunt_outcome,victory.hunt_damage],["victory",6]);
+    const afterHunt=await readHunt();
+    assert.equal(afterHunt.progress.unlockedLevel,boar.level);
+    assert.equal(afterHunt.monsters[0].hp,0);
+    const huntRewards=await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--json","--command",
+      "SELECT resource,amount FROM resource_ledger WHERE kingdom_id="+queueRealm+" AND reason='caça de Eldoria' ORDER BY resource"]);
+    assert.deepEqual(JSON.parse(huntRewards)[0].results,[{resource:"food",amount:180},{resource:"wood",amount:120}]);
+
+    const raced=await sendHunt(huntOrder(boar));
+    assert.equal(raced.status,200,JSON.stringify(raced.data).slice(0,300));
+    const racedMarch=raced.data.state.marches.find(m=>m.march_type==="hunt"&&m.status==="marching");
+    await localSql("UPDATE world_monsters SET generation=generation+1 WHERE id="+boar.id);
+    assert.equal((await completeHunt(racedMarch.id)).hunt_outcome,"unavailable");
+    assert.equal((await readHunt()).progress.energy,100,"an obsolete target refunds the reserved energy");
+    await localSql("UPDATE world_monsters SET respawn_at=unixepoch()-1 WHERE id="+wolf.id);
+    const restored=(await readHunt()).monsters[0];
+    assert.deepEqual([restored.generation,restored.hp],[wolf.generation+1,wolf.max_hp]);
+    assert.equal((await sendHunt(huntOrder(wolf))).status,409,"an obsolete target cannot launch a new march");
+    console.log("Beta monster hunt passed: realm isolation, wounds, idempotent dispatch, reward, progression, respawn and refund.");
+    }
+
+    // Real D1/API skin ownership, replay and concurrent selection. No purchase.
+    await localSql("INSERT OR IGNORE INTO player_skins(player_id,skin_id) SELECT k.player_id,s.id FROM kingdoms k CROSS JOIN skins s WHERE k.id="+queueRealm+" ORDER BY s.id LIMIT 1");
+    const skinBefore=await getStateFor(cookie,start.data.token);
+    const ownedSkin=Number(skinBefore.castleSkins[0]?.id);
+    assert.ok(Number.isSafeInteger(ownedSkin)&&ownedSkin>0);
+    const chooseSkin=skinId=>actionFor(cookie,start.data.token,{type:"castle_skin_equip",skinId});
+    const badSkin=await chooseSkin(9007199254740991);
+    assert.equal(badSkin.status,404);
+    const equippedRace=await Promise.all([chooseSkin(ownedSkin),chooseSkin(ownedSkin)]);
+    assert.ok(equippedRace.every(r=>r.status===200),"duplicate equip is idempotent");
+    const skinEquipped=await getStateFor(cookie,start.data.token);
+    assert.equal(Number(skinEquipped.kingdom.equipped_skin_id),ownedSkin);
+    const eventCount=(snapshot,type)=>snapshot.recentEvents.filter(e=>e.event_type===type).length;
+    assert.equal(eventCount(skinEquipped,"castle_skin_equipped"),eventCount(skinBefore,"castle_skin_equipped")+1);
+    const removeRace=await Promise.all([chooseSkin(null),chooseSkin(null)]);
+    assert.ok(removeRace.every(r=>r.status===200));
+    const skinRemoved=await getStateFor(cookie,start.data.token);
+    assert.equal(skinRemoved.kingdom.equipped_skin_id,null);
+    assert.equal(eventCount(skinRemoved,"castle_skin_unequipped"),eventCount(skinEquipped,"castle_skin_unequipped")+1);
+    assert.ok(skinRemoved.castleSkins.some(s=>Number(s.id)===ownedSkin),"unequip preserves ownership");
     // Synthetic ownership only in the disposable D1: verify progress follows the individual dragon.
     const dragonBeforeSwitch=await getStateFor(cookie,start.data.token);
     const originalDragon=dragonBeforeSwitch.dragon;
@@ -703,6 +953,9 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     const scienceBefore=await getStateFor(cookie,start.data.token);
     const scholarship=scienceBefore.academyScience.find(x=>x.key==="scholarship");
     assert.equal(scholarship.available,true);assert.equal(scholarship.level,0);
+    assert.equal(scholarship.resourcesReady,true);
+    assert.deepEqual(scholarship.nextCost,{wood:320,stone:220,iron:15});
+    assert.deepEqual(scholarship.resourceShortfall,{wood:0,stone:0,iron:0});
     assert.equal((await actionFor(cookie,start.data.token,{type:"research",research:"field_logistics",expectedLevel:0})).status,409);
     const study={type:"research",research:"scholarship",expectedLevel:0};
     const scienceRace=await Promise.all([actionFor(cookie,start.data.token,study),actionFor(cookie,start.data.token,study)]);
@@ -710,6 +963,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     await localSql("UPDATE kingdom_queues SET started_at='2000-01-01T00:00:00.000Z',completes_at='2000-01-01T00:01:00.000Z' WHERE kingdom_id="+queueRealm+" AND queue_type='research' AND status='running'");
     const scienceDone=await getStateFor(cookie,start.data.token);
     assert.equal(scienceDone.academyScience.find(x=>x.key==="scholarship").bonusPercent,1.5);
+    assert.deepEqual(scienceDone.academyScience.find(x=>x.key==="scholarship").nextCost,{wood:640,stone:440,iron:30});
     assert.equal((await actionFor(cookie,start.data.token,study)).status,409);
     const lockedImperial=scienceDone.academyScience.find(x=>x.key==="imperial_attack");
     assert.equal(lockedImperial.unlockedMax,0);
@@ -720,6 +974,16 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
       "synthetic kingdom has room for two small training batches");
     const trainingStarts = await countEvents("troop_training_started");
     const trainingFinishes = await countEvents("troops_trained");
+    // Invalid client orders must not enqueue a default unit, clamp quantity, or debit resources.
+    for(const order of [{unit:"militia"},{unit:"militia",quantity:0},{unit:"militia",quantity:-1},
+      {unit:"militia",quantity:1.5},{unit:"militia",quantity:101},{unit:"militia",quantity:"3"},
+      {quantity:3},{unit:"unknown",quantity:3}]){
+      const rejected=await actionFor(cookie,start.data.token,{type:"train",...order});
+      assert.equal(rejected.status,400,JSON.stringify(order));
+    }
+    assert.equal(await countEvents("troop_training_started"),trainingStarts);
+    const afterInvalid=await getStateFor(cookie,start.data.token);
+    assert.equal(afterInvalid.queues.filter(q=>q.queue_type==="training"&&q.status==="running").length,0);
     const trainingRace = await Promise.all(Array.from({length:3},()=>actionFor(cookie,start.data.token,
       {type:"train",unit:"militia",quantity:3})));
     const accepted = trainingRace.filter(x=>x.status===200).length;
@@ -814,6 +1078,38 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal((await actionFor(cookie,start.data.token,{type:"hero_evolve",hero:"kael_sunwarden",expectedStars:maxStars})).status,409);
     assert.equal(heroStars(await getStateFor(cookie,start.data.token)).fragments,1000);
     console.log("Beta hero stars passed: exact cost, concurrent CAS, replay, stat increase and rarity cap.");
+    await localSql("UPDATE kingdoms SET food=100000,wood=100000,stone=100000,iron=100000,gold=100000 WHERE id="+queueRealm);
+    await localSql("UPDATE players SET gems=300 WHERE id=(SELECT player_id FROM kingdoms WHERE id="+queueRealm+")");
+    const beforeMerchant=await getStateFor(cookie,start.data.token);
+    const merchantAction=body=>actionFor(cookie,start.data.token,body);
+    const {cycle,serverTime,refreshAt,exchangeOffers}=beforeMerchant.shop;
+    assert.ok(serverTime<refreshAt);
+    const exchange=exchangeOffers[0],rotating={type:"merchant_exchange",offerId:exchange.id};
+    for(const order of [rotating,{type:"shop_buy",source:"merchant",item:beforeMerchant.shop.offers[0].id},{type:"hero_shop_buy",heroKey:"kael_sunwarden"}]){
+      const expired=await merchantAction({...order,cycle:cycle-1});
+      assert.equal(expired.status,409);
+      assert.equal(expired.data.code,"MERCHANT_ROTATION_CHANGED");
+    }
+    const refreshed=await getStateFor(cookie,start.data.token);
+    assert.equal(refreshed.shop.exchangeOffers.find(offer=>offer.id===exchange.id).stock,exchange.stock);
+    assert.equal(refreshed.player.gems,beforeMerchant.player.gems);
+    const traded=await merchantAction({...rotating,cycle});
+    assert.equal(traded.status,200);
+    assert.equal(traded.data.state.shop.exchangeOffers.find(offer=>offer.id===exchange.id).stock,exchange.stock-1);
+    const protectedCastle=await merchantAction({type:"shop_buy",item:"shield_8h"});
+    assert.equal(protectedCastle.status,409);
+    const book=await merchantAction({type:"shop_buy",item:"hero_exp"});
+    assert.equal(book.status,200);
+    assert.equal(book.data.state.player.gems,100);
+    const useBook=()=>merchantAction({type:"hero_use_exp_book",heroKey:"kael_sunwarden"});
+    const bookRace=await Promise.all([useBook(),useBook()]);
+    assert.deepEqual(bookRace.map(result=>result.status).sort((a,b)=>a-b),[200,409]);
+    const afterBook=await getStateFor(cookie,start.data.token);
+    assert.equal(afterBook.shop.inventory.find(item=>item.item_id==="hero_exp"),undefined);
+    assert.ok(heroStars(afterBook).level>heroStars(beforeMerchant).level);
+    assert.equal(afterBook.heroes.find(hero=>hero.hero_key==="kael_sunwarden").experience,heroStars(afterBook).experience);
+    assert.equal((await useBook()).status,409);
+    console.log("Beta merchant passed: stale rotations, persisted stock, unavailable shield and single-use experience book.");
     // Disposable D1 fixture: move five active militia to wounded, not new troops.
     await localSql("UPDATE kingdoms SET food=10000 WHERE id="+queueRealm);
     await localSql("UPDATE army_units SET quantity=quantity-5,wounded=wounded+5 WHERE kingdom_id="+queueRealm+" AND unit_type='militia' AND tier=1 AND quantity>=5");
@@ -889,6 +1185,24 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
         const firstToken = await page.evaluate(() => localStorage.getItem("coi_game_token"));
         assert.ok(firstToken, "browser persists the realm session");
         assert.ok(await page.locator("#city .building").count() > 0, "city controls render in lightweight mode");
+        // Every real building resolves its contextual information even if the
+        // low-end scene only displays the first nine touch targets.
+        const roles=await page.evaluate(()=>{
+          const result=[];
+          for(const button of document.querySelectorAll("#city [data-building]")){
+            button.click();
+            result.push({type:button.dataset.building,role:document.getElementById("coiCitySelectionRole").textContent});
+          }
+          document.querySelector('#city [data-building="barracks"]').click();
+          return result;
+        });
+        assert.equal(roles.length,16);
+        assert.ok(roles.every(x=>x.role.length>5));
+        await page.locator("#coiCitySelectionAction").click();
+        assert.equal(await page.locator("#unitType").inputValue(),"militia");
+        assert.equal(await page.locator("#coiCitySelection").isVisible(),false);
+        assert.equal(await page.evaluate(()=>document.activeElement.id),"unitType");
+
         await page.waitForFunction(() => ["castle", "castle-running", "army", "army-running", "world", "alliance"].includes(document.querySelector("#coiJourneyAction")?.dataset.phase));
         assert.ok(await page.locator("#coiRoyalJourney").isVisible(), "server-backed journey is visible in the beta");
         await page.reload();
@@ -897,7 +1211,23 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
         const sameToken = await page.evaluate(() => localStorage.getItem("coi_game_token"));
         assert.ok(sameToken === firstToken, "reloading must resume the same realm without creating a new one");
 
-        // Authenticate with the actual browser session, then exercise the real training API.
+        await page.evaluate(()=>document.querySelector('#city [data-building="market"]').click());
+        await page.locator("#coiCitySelectionAction").click();
+        await page.waitForURL(base+"/market.html#merchant");
+        await page.waitForFunction(()=>document.querySelector("#market-status")?.textContent.includes("Mercado sincronizado"));
+        await page.waitForFunction(()=>document.querySelector("#merchant-refresh")?.textContent.includes("Renova em"));
+        await page.goto(base+"/world.html?coleta=forest#resource-nodes");
+        await page.locator("#resource-node-list .resource-node-card").first().waitFor();
+        assert.equal(await page.locator("#resourceMapType").inputValue(),"forest");
+        assert.equal(await page.locator("#resourceMapFilter").inputValue(),"all");
+        const nodeNames=await page.locator("#resource-node-list .resource-node-name").allTextContents();
+        assert.ok(nodeNames.length>0&&nodeNames.every(name=>name.startsWith("Floresta")));
+        await page.getByRole("link",{name:"Trocar recursos no mercador"}).click();
+        await page.waitForURL(base+"/market.html#merchant");
+        await page.goto(base+"/kingdom.html");
+        await page.locator("#game").waitFor({state:"visible",timeout:45_000});
+
+        // Use the browser session to verify the city training action against real D1.
         const auth = {Authorization:"Bearer " + firstToken, Origin:base};
         const readBrowserState = async () => {
           const response = await context.request.get(base + "/api/game/state", {headers:auth});
@@ -915,9 +1245,16 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
           unit => unit.unit_type === "archer" && Number(unit.tier) === 1
         )?.quantity || 0);
         const beforeArchers = archerCount(beforeTraining);
-        const training = await context.request.post(base + "/api/game/action", {
-          headers:auth, data:{type:"train",unit:"archer",quantity:3}
-        });
+        await page.locator('[data-training-site="archery_range"]').click();
+        assert.equal(await page.locator("#trainingSite").inputValue(),"archery_range");
+        assert.equal(await page.locator("#unitType").inputValue(),"archer");
+        assert.deepEqual(await page.locator("#unitType option:not([disabled])").evaluateAll(options=>options.map(option=>option.value)),["archer","crossbowman"]);
+        await page.waitForFunction(()=>document.querySelector("#coiTroopArtPreview use")?.getAttribute("href")?.endsWith("#troop-archer"));
+        await page.locator("#unitQuantity").fill("3");
+        assert.match(await page.locator("#trainingQuote").innerText(),/Campo de arqueiros.*Comida 60 · Madeira 21 · Ferro 3/);
+        const pendingTraining=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/game/action"&&response.request().postDataJSON().type==="train");
+        await page.locator("#trainButton").click();
+        const training=await pendingTraining;
         assert.equal(training.status(), 200, "archer training succeeds in a new kingdom");
         const queued = (await training.json()).state;
         assert.ok(queued.queues.some(row => row.queue_type === "training" &&
@@ -958,7 +1295,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
           return info?.available && info.loadedGlbTemplates?.buildings >= 2 &&
             info.loadedGlbTemplates?.props >= 2 && info.loadedGlbTemplates?.units >= 1 &&
             info.pendingGlbLoads === 0 &&
-            info.drawCalls > 0 && info.triangles > 0;
+            info.drawCalls > 0 && info.triangles > 0 && !info.scannedMaterialsPending && info.scannedMaterials?.length===2;
         }, null, {timeout:45_000});
         const refreshCounts = await page.evaluate(async () => {
           const before = window.__coiKingdomDiagnostics().optionalSceneRefreshes;
@@ -981,26 +1318,105 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
         assert.equal(refreshCounts.after,refreshCounts.before,
           "unchanged kingdom state must not trigger an extra optional model rebuild");
         const diagnostics = await page.evaluate(() => window.__coiKingdomDiagnostics());
+        assert.ok(diagnostics.architecture.some(x=>x.type==="castle"&&x.design==="eldoria-imperial-v1"&&x.tier===1),"new realm uses original tier-one keep");
+        assert.ok(diagnostics.cityArtLayout.some(x=>x.type==="castle"&&x.scale>1),"main castle occupies its reserved plot");
+        assert.ok(diagnostics.cityArtLayout.every(x=>Number.isFinite(x.x)&&Number.isFinite(x.z)&&x.scale>0&&x.scale<=1.4),"finite model positions and bounded scale");
+        assert.equal(diagnostics.castleGateAsset,"quaternius-castle-gate","original castle uses decoded modular fortification");
+        for(const type of ["quarry","iron_mine"]){
+          assert.ok(diagnostics.architecture.some(x=>x.type===type&&x.design==="eldoria-rural-v1"),type+" uses its own rural architecture");
+        }
+        for(const [type,assetId] of [["farm","quaternius-farm"],["lumber_mill","quaternius-lumber-mill"],["stable","quaternius-stable"]]){
+          assert.ok(diagnostics.importedBuildings.some(x=>x.type===type&&x.assetId===assetId),type+" uses its verified decoded GLB");
+        }
+        for(const type of ["wall","watchtower"])assert.ok(diagnostics.architecture.some(x=>x.type===type&&x.design==="eldoria-defenses-v1"),type+" has original stone defense silhouette");
         assert.ok(diagnostics.troopFigures.some(x=>x.type==="archer"&&!x.procedural),"trained archers use the decoded GLB");
         assert.ok(diagnostics.troopFigures.length<=8,"balanced figure budget");
         const equippedDragon=await page.evaluate(()=>window.__coiKingdomDragon);
         assert.ok(equippedDragon?.dragon_key,"server-backed equipped dragon");
         assert.equal(diagnostics.dragonVisual?.key,equippedDragon.dragon_key,"only equipped dragon is represented");
-        assert.equal(diagnostics.dragonVisual.animated,false,"balanced profile keeps dragon static");
+        assert.equal(diagnostics.dragonVisual.animated,true,"balanced profile enables the imported flight clip");
+        assert.equal(diagnostics.dragonVisual.imported,true,"equipped dragon must decode rigged GLB");
         assert.deepEqual(diagnostics.specialLandmarks.map(x=>x.type).sort(),["dragon_nest","summon_altar"]);
         for(const model of diagnostics.specialLandmarks)assert.ok(Number.isFinite(model.x)&&Number.isFinite(model.z));
+        assert.ok(diagnostics.cityStructureFrameExtent > 0 && diagnostics.cityStructureFrameExtent <= .940001, "overview fits actual city structures including both special landmarks");
+        assert.ok(diagnostics.cityPavedPlots>=1&&diagnostics.cityPavedPlots<=diagnostics.cityArtLayout.length,"civic plaza paving shares the actual plot layout");
         const evidence = path.join(root, "test-results", "beta-visual");
         await mkdir(evidence, {recursive:true});
         await page.locator("#city").screenshot({path:path.join(evidence,"kingdom-3d.png")});
         await writeFile(path.join(evidence,"renderer.json"), JSON.stringify(diagnostics,null,2));
+        const dragonVariants = await page.evaluate(async () => {
+          const { DRAGON_PALETTES } = await import("/scripts/kingdom-dragon-visual.js");
+          const original = window.__coiKingdomDragon;
+          const detail = {
+            buildings: window.__coiKingdomBuildings,
+            troops: window.__coiKingdomTroops,
+            defenses: window.__coiKingdomDefenses,
+            heroes: window.__coiKingdomHeroAssignments,
+            castleSkinId: window.__coiKingdomCastleSkin,
+            castleVipLevel: window.__coiKingdomCastleVipLevel
+          };
+          const render = () => window.dispatchEvent(new CustomEvent("coi:kingdom-render", {detail}));
+          try {
+            return Object.keys(DRAGON_PALETTES).map(key => {
+              window.__coiKingdomDragon = {...original, dragon_key:key, level:1};
+              render();
+              return window.__coiKingdomDiagnostics().dragonVisual;
+            });
+          } finally {
+            window.__coiKingdomDragon = original;
+            render();
+          }
+        });
+        assert.equal(dragonVariants.length, 9);
+        assert.equal(new Set(dragonVariants.map(variant => variant.key)).size, 9);
+        assert.equal(new Set(dragonVariants.map(variant => variant.scale.join(","))).size, 9);
+        for (const variant of dragonVariants) {
+          assert.equal(variant.imported, true);
+          assert.equal(variant.animated, true);
+          assert.ok(variant.scale.every(axis => Number.isFinite(axis) && axis > 0));
+        }
+        await writeFile(path.join(evidence,"dragon-variants.json"), JSON.stringify(dragonVariants,null,2));
+        const originalCastle = await page.evaluate(() => ({
+          buildingLevel: state.buildings.find(building => building.building_type === "castle").level,
+          kingdomLevel: state.kingdom.castle_level
+        }));
+        const renderCastlePreview = levels => page.evaluate(({buildingLevel, kingdomLevel}) => {
+          state.buildings.find(building => building.building_type === "castle").level = buildingLevel;
+          state.kingdom.castle_level = kingdomLevel;
+          render();
+          return window.__coiKingdomDiagnostics().architecture.find(entry => entry.type === "castle");
+        }, levels);
+        try {
+          for (const [level, tier] of [[1,1], [9,1], [10,2], [19,2], [20,3], [25,3], [29,3], [30,4]]) {
+            const castle = await renderCastlePreview({buildingLevel:level, kingdomLevel:level});
+            assert.equal(castle.tier, tier, "city renders the correct castle tier at level " + level);
+            const extent = await page.evaluate(() => window.__coiKingdomDiagnostics().cityStructureFrameExtent);
+            assert.ok(extent > 0 && extent <= .940001, "castle tier " + tier + " and other structures fit the reset overview");
+            const levelLabel = page.locator('#city [data-building="castle"] small');
+            assert.equal(await levelLabel.textContent(), "Nível " + level);
+            await page.locator("#city").screenshot({path:path.join(evidence,"castle-level-"+level+".png")});
+          }
+        } finally {
+          await renderCastlePreview(originalCastle);
+        }
         console.log("Decoded beta GLB templates: " + JSON.stringify(diagnostics.loadedGlbTemplates));
         assert.deepEqual(localAssetErrors, [], "browser must not encounter missing graphics/script/style assets");
+        await page.waitForFunction(() => typeof window.__coiDrawCityEntityArt === "function");
         // Trigger a real GPU context loss (not a synthetic DOM event).
         const simulatedLoss = await page.evaluate(() => {
           const canvas = document.querySelector("#kingdom3d");
           const gl = canvas?.getContext("webgl2");
           const extension = gl?.getExtension("WEBGL_lose_context");
           if (!extension) return false;
+          const draw = window.__coiDrawCityEntityArt;
+          window.__coiTestBuildingPaints = new Map();
+          window.__coiDrawCityEntityArt = (context, art) => {
+            const painted = draw(context, art);
+            if (painted && art.category === "buildings") {
+              window.__coiTestBuildingPaints.set(art.id.startsWith("castle")?"castle":art.id, art);
+            }
+            return painted;
+          };
           extension.loseContext();
           return true;
         });
@@ -1011,6 +1427,16 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
         assert.ok(await page.locator("#city .building").first().isVisible(),"2D building controls remain usable");
         assert.equal(await page.locator("#coiCityCameraControls").isVisible(),false,"camera controls hidden after GPU loss");
         assert.ok(await page.locator("#city .building:not([hidden])").count() <= 9,"2D fallback retains at most nine controls");
+        await page.waitForFunction(()=>window.__coiTestBuildingPaints?.size===9);
+        assert.ok(await page.evaluate(()=>{
+          const canvas=document.querySelector("#kingdomScene").getBoundingClientRect();
+          return Array.from(document.querySelectorAll("#city .building:not([hidden])")).every(button=>{
+            const art=window.__coiTestBuildingPaints.get(button.dataset.building);
+            const plot=button.getBoundingClientRect();
+            return art&&art.x>=plot.left-canvas.left-1&&art.y>=plot.top-canvas.top-1&&
+              art.x+art.w<=plot.right-canvas.left+1&&art.y+art.h<=plot.bottom-canvas.top+1;
+          });
+        }),"2D building art stays inside each plot when switching renderers");
         assert.ok(await page.locator("#coiRoyalJourney").isVisible(),"journey remains available in fallback");
         assert.equal(await page.locator("#coiGraphicsPreset").inputValue(),"balanced");
         assert.equal(await page.locator("#coiGraphicsApply").isEnabled(),true,"same graphics profile can be retried");
@@ -1081,9 +1507,78 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
           await guestContext.close();
         }
         console.log("Beta connection recovery passed: preserved realm, successful resync, no duplicate anonymous creation.");
-        await page.goto(base + "/world.html");
+        await page.evaluate(()=>localStorage.setItem("coi_graphics_preference","2d"));
+        await page.goto(base + "/world.html?coleta=farm#resource-nodes");
         assert.equal(new URL(page.url()).pathname, "/world.html");
         await page.waitForLoadState("load");
+        await page.waitForFunction(()=>document.querySelectorAll(".world-monster-pin").length===6);
+        await page.locator(".map-center svg").waitFor({state:"visible"});
+        await page.locator("#resources .world-resource-art").first().waitFor({state:"visible"});
+        await page.locator(".resource-node-pin .world-resource-art").first().waitFor({state:"visible"});
+        assert.equal(await page.locator("#resourceMapType").inputValue(),"farm","merchant link applies its resource type");
+        assert.equal(await page.locator("#resourceMapFilter").inputValue(),"all","merchant link does not constrain occupation");
+        assert.equal(await page.locator("#resource-nodes a").getAttribute("href"),"/market.html#merchant");
+        const farmPins=page.locator(".resource-node-pin");
+        assert.equal(await farmPins.count(),await page.locator(".resource-node-card").count());
+        assert.ok(await farmPins.count()>0);
+        await page.locator("#resourceMapLocate").click();
+        const selectedFarm=page.locator('.resource-node-pin[aria-pressed="true"]');
+        assert.equal(await selectedFarm.count(),1);
+        assert.match(await page.locator("#territoryDetails").innerText(),/Fazenda/);
+        const farmId=await selectedFarm.getAttribute("data-node-id");
+        const militia=page.getByRole("spinbutton",{name:"Quantidade de Milícia"});
+        await militia.fill("3");
+        const worldRefreshed=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/game/state");
+        await page.evaluate(()=>window.dispatchEvent(new Event("coi:refresh-world")));
+        await worldRefreshed;
+        assert.equal(await militia.inputValue(),"3");
+        assert.ok(await militia.evaluate(input=>input===document.activeElement),"world refresh preserves formation editor focus");
+        const farmCard=page.locator('.resource-node-card[data-node-id="'+farmId+'"]');
+        await farmCard.getByRole("button",{name:"Ocupar nó"}).click();
+        await farmCard.getByRole("button",{name:"Recolher tropas"}).waitFor();
+        assert.equal(await militia.inputValue(),"0","confirmed deployment clears the shared formation");
+        await page.locator("#resourceMapFilter").selectOption("mine-owned");
+        assert.equal(await page.locator("#resourceMapType").inputValue(),"farm","type survives status changes");
+        assert.equal(await selectedFarm.getAttribute("data-node-id"),farmId);
+        await farmCard.getByRole("button",{name:"Coletar",exact:true}).click();
+        await page.waitForFunction(()=>document.querySelector("#rally-status").textContent.includes("Coleta concluída: 5.000.000"));
+        await farmCard.getByRole("button",{name:"Recolher tropas"}).click();
+        await page.waitForFunction(()=>document.querySelector("#resourceMapCount").textContent==="0 nós");
+        await page.locator("#resourceMapFilter").selectOption("all");
+        await page.locator("#resourceMapType").selectOption("all");
+
+        await page.locator("#worldMonsterLevel").selectOption("3");
+        assert.equal(await page.locator(".world-monster-pin:visible").count(),1);
+        await page.locator("#worldMonsterLocate").click();
+        assert.match(await page.locator("#territoryDetails").innerText(),/Javali de Ferro/);
+        assert.ok(await page.locator("#hunt").isDisabled(),"locked creature stays available for inspection");
+        await page.locator("#worldMonsterLevel").selectOption("all");
+        await page.locator("#worldMap .territory-pin").first().evaluate(button=>button.click());
+        assert.equal(await page.locator("#worldMonsterList article").count(),6);
+        assert.equal(await page.locator(".world-monster-pin svg use").count(),6);
+        assert.equal(await page.locator("#worldMonsterList progress").count(),6);
+        assert.equal(await page.locator(".world-monster-pin").first().getAttribute("aria-pressed"),"false");
+        await page.locator("#worldMonsterList button").first().click();
+        assert.equal(await page.locator(".world-monster-pin").first().getAttribute("aria-pressed"),"true");
+        assert.ok(await page.locator("#hunt").isVisible());
+        assert.ok(await page.locator("#hunt").isDisabled());
+        await page.locator("#presetBalanced").click();
+        await page.locator("#hunt").click();
+        await page.waitForFunction(()=>document.querySelector("#marchNotice").textContent.includes("Expedição de caça enviada"));
+        assert.match(await page.locator("#marches .march").first().innerText(),/Caça · Lobo das Cinzas/);
+        await page.locator('.tactical-march[data-type="hunt"]').waitFor({state:"visible"});
+        await page.evaluate(()=>localStorage.setItem("coi_graphics_preference","balanced"));
+        await page.reload();
+        await page.locator("#resourceMapFilter").selectOption("all");
+        await page.locator("#resourceMapType").selectOption("all");
+        await page.locator("#worldMap").scrollIntoViewIfNeeded();
+        await page.waitForFunction(()=>window.__coiWorldMap3D?.diagnostics().rebuilds.marches>0);
+        await page.waitForFunction(()=>document.querySelector(".world-monster-pin")?.style.left.endsWith("px"));
+        assert.ok(await page.locator('.tactical-march[data-type="hunt"]').isHidden());
+        assert.ok(await page.locator(".resource-node-pin").evaluateAll(pins=>{
+          const width=document.querySelector("#worldMap").clientWidth;
+          return pins.length>0&&pins.every(pin=>pin.offsetLeft>0&&pin.offsetLeft<width);
+        }),"portrait 3D map keeps resource markers inside the horizontal play area");
         assert.deepEqual(pwaRegistrationAttempts, [], "closed beta must not attempt official service worker registration");
         assert.equal(await page.evaluate(async () =>
           (await navigator.serviceWorker.getRegistrations()).length), 0,
@@ -1116,4 +1611,17 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     await rm(cfgFile, { force:true });
     await rm(persist, { recursive:true, force:true });
   }
+});
+
+test("construction preview reports only missing resources and special materials",async()=>{
+ const {runInNewContext}=await import("node:vm");
+ const source=await readFile(new URL("../kingdom.html",import.meta.url),"utf8");
+ const start=source.indexOf("function constructionShortages("),end=source.indexOf("let selectedCityBuildingType",start);
+ assert.ok(start>=0&&end>start);
+ const shortages=runInNewContext(source.slice(start,end)+"\nconstructionShortages");
+ const option={cost:{wood:300,stone:200,food:0},materials:{royal_blueprint:2}};
+ const report=shortages(option,{wood:250,stone:200},[{item_key:"royal_blueprint",quantity:1}]);
+ assert.deepEqual(JSON.parse(JSON.stringify(report)),[{key:"wood",missing:50,material:false},{key:"royal_blueprint",missing:1,material:true}]);
+ assert.equal(shortages(option,{wood:300,stone:200},[{item_key:"royal_blueprint",quantity:2}]).length,0);
+ assert.equal(shortages(null,{},[]).length,0);
 });

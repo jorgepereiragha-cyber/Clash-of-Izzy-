@@ -150,8 +150,10 @@
       const hasSkin=owned.has(id);button.disabled=busy||hasSkin;
       button.textContent=hasSkin?"ADQUIRIDA":"Comprar · "+fmt(skin.price)+" diamantes";
       button.addEventListener("click",()=>perform({type:"cosmetic_buy",skin:id},"Skin "+skin.name+" adquirida."));
+      const art=window.COI_SKIN_ART?.create(id,skin.name);if(art)card.append(art);
       card.append(title,rarity,description,button);return card;
     }));
+    if(window.COI_SKIN_ART){const section=grid.closest(".norse-skins");if(section&&!section.querySelector(".coi-skin-credit"))section.append(window.COI_SKIN_ART.credit());}
     $("skin-gems").textContent="Diamantes: "+fmt(state?.player?.gems);
     $("skin-shards").textContent="Fragmentos: "+fmt(cosmetics.shards);
     const collection=cosmetics.collections?.find(item=>item.id==="col_norse");
@@ -345,6 +347,7 @@
       if(hero.rarity_key)card.dataset.heroRarity=String(hero.rarity_key);
       const portrait=document.createElementNS("http://www.w3.org/2000/svg","svg");
       portrait.setAttribute("class","hero-roster-portrait");
+      portrait.dataset.entityArtCategory="heroes";portrait.dataset.entityArtId=hero.hero_key;portrait.setAttribute("data-entity-art-existing","");
       portrait.setAttribute("viewBox","0 0 320 480");
       portrait.setAttribute("role","img");
       portrait.setAttribute("aria-label",hero.portrait_alt||hero.name||"Retrato de herói");
@@ -447,6 +450,7 @@
       card.append(portrait,details);
       root.append(card);
     }
+    window.dispatchEvent(new Event("coi:entity-art-targets"));
   }
   function renderSummonOdds(){
     const root=$("hero-summon-rates");
@@ -561,12 +565,15 @@
     const lock=$("lock-btn");lock.textContent=item.isLocked?"🔒 Travado":"🔓 Destravado";lock.setAttribute("aria-pressed",String(item.isLocked));
     const upgrade=$("upgrade-btn");upgrade.disabled=busy||item.isLocked||item.level>=item.maxLevel;
     upgrade.textContent=item.level>=item.maxLevel?"NÍVEL MÁXIMO":item.isLocked?"DESTRAVE PARA EVOLUIR":"⚒️ EVOLUIR EQUIPAMENTO";
-    const enhancement=Number(item.enhancement||0),fragment=state.equipmentFragments?.[item.rarity];
-    $("enhancement-title").textContent="Reforço +"+enhancement+" / +10";
-    $("enhancement-preview").textContent=item.nextEnhancementStats?Object.entries(item.nextEnhancementStats).map(([key,value])=>(labels[key]||key)+": "+formatGearStat(key,value)).join(" · "):"Reforço máximo";
+    const enhancement=item.enhancement,fragment=state.equipmentFragments?.[item.rarity];
+    const validEnhancement=Number.isSafeInteger(enhancement)&&enhancement>=0&&enhancement<=10;
+    const validCost=Number.isSafeInteger(item.enhancementCost)&&item.enhancementCost>0;
+    const validBalance=Number.isSafeInteger(fragment?.balance)&&fragment.balance>=0;
+    $("enhancement-title").textContent=validEnhancement?"Reforço +"+enhancement+" / +10":"Reforço indisponível";
+    $("enhancement-preview").textContent=item.nextEnhancementStats?Object.entries(item.nextEnhancementStats).map(([key,value])=>(labels[key]||key)+": "+formatGearStat(key,value)).join(" · "):enhancement===10?"Reforço máximo":"Sincronize os dados de reforço.";
     $("fragment-balance").textContent="Fragmentos "+(rarityLabels[item.rarity]||item.rarity)+": "+fmt(fragment?.balance)+" · Próximo custo: "+(item.enhancementCost??"—");
     $("fragment-recipe").textContent=fragment?"Forja: "+fmt(fragment.gold)+" ouro · "+fmt(fragment.iron)+" ferro · Castelo Nv. "+fragment.castle:"";
-    $("enhance-btn").disabled=busy||item.isLocked||enhancement>=10||!fragment||Number(fragment.balance)<Number(item.enhancementCost);
+    $("enhance-btn").disabled=busy||item.isLocked||!validEnhancement||enhancement>=10||!validCost||!validBalance||fragment.balance<item.enhancementCost;
     $("fragment-forge-btn").disabled=busy||!fragment||Number(state.kingdom?.castle_level)<fragment.castle||Number(state.kingdom?.gold)<fragment.gold||Number(state.kingdom?.iron)<fragment.iron;
     const equip=$("equip-btn");equip.disabled=busy||!selectedHeroId||Number(item.equippedHeroId)===selectedHeroId;
     equip.textContent=Number(item.equippedHeroId)===selectedHeroId?"EQUIPADO NESTE HERÓI":"EQUIPAR NESTE HERÓI";

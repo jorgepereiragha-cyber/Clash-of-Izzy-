@@ -52,7 +52,7 @@ test("strategic 3D world map and territory controls parse before deployment", ()
 });
 
 test("territory actions submit intent and troop quantities to the server API", () => {
-  for (const marker of ['request("/game/state")', 'request("/game/action"', 'type: "march"', 'targetId: territory.id', 'marchType, units', 'const defaultValue = 0', 'availableTypes.has(unitType)']) assert.ok(script.includes(marker), "missing march contract: " + marker);
+  for (const marker of ['request("/game/state")', 'request("/game/action"', 'type: "march"', 'targetId: target.id', 'marchType, units', 'selectedUnits[type] || 0', 'availableTypes.has(unitType)']) assert.ok(script.includes(marker), "missing march contract: " + marker);
   assert.ok(script.includes('Number(unit.tier) === 1'));
 });
 
@@ -83,7 +83,7 @@ test("world map exposes pan and zoom controls without enabling PvP", () => {
     'id="mapContent"', 'class="map-controls"', 'Arraste para explorar',
   ]) assert.ok(html.includes(marker), "missing map navigation marker: " + marker);
   for (const marker of [
-    'import { clampMapViewport, mapViewportTransform, nextMapZoom }',
+    'import { clampMapViewport, mapViewportTransform, nextMapZoom,',
     'setPointerCapture(event.pointerId)', 'pointermove', 'pointerup',
     'addEventListener("wheel"', 'changeMapZoom(0.25)', 'resetMapViewport()',
   ]) assert.ok(script.includes(marker), "missing map navigation behavior: " + marker);
@@ -118,7 +118,7 @@ test("map viewport transform is finite and deterministic", () => {
 test("shared world map applies the local player's equipped skin to the central castle", async () => {
   const scene = await readFile(new URL("../world-map-3d.js", import.meta.url), "utf8");
   assert.ok(script.includes("castleSkinId: Number(state.kingdom?.equipped_skin_id || 0)"));
-  assert.ok(scene.includes("homeCastleGroup=createCastle(terrainRoot,0,0,1.4,\"home\",Number(worldState.castleSkinId)||0)"));
+  assert.match(scene, /homeCastleGroup=createCastle\(terrainRoot,[^\n]+Number\(worldState.castleSkinId\)\|\|0,worldState.castleLevel\)/);
   assert.ok(scene.includes("Number(window.__coiWorldMapState?.castleSkinId)||0"));
 });
 
@@ -152,4 +152,80 @@ test("map forest instancing minimizes WebGL draw calls without changing territor
   assert.match(scene, /quality === "low" \? 38 : quality === "high" \? 105 : 68/);
   assert.doesNotMatch(scene, /addTree\(terrainRoot/);
   assert.match(scene, /for \(const geometry of geometries\) geometry\.dispose\(\)/);
+});
+
+test("tactical world fits distant castles without collapsing markers at the map edge",async()=>{
+ const {tacticalWorldBounds,tacticalWorldPoint}=await import("../world-map-viewport.js");
+ const home={x:-50,z:350};
+ const locations=[{x:45,z:355},{x:45,z:360},{x:-12,z:24},{x:0,z:0}];
+ const bounds=tacticalWorldBounds(home,locations);
+ for(const p of [home,...locations]){
+  const projected=tacticalWorldPoint(p.x,p.z,bounds);
+  assert.ok(projected.left>0&&projected.left<100&&projected.top>0&&projected.top<100);
+ }
+ assert.notDeepEqual(tacticalWorldPoint(45,355,bounds),tacticalWorldPoint(45,360,bounds));
+ assert.ok(tacticalWorldPoint(45,360,bounds).top<tacticalWorldPoint(45,355,bounds).top);
+ assert.equal(tacticalWorldPoint(NaN,0,bounds),null);
+ assert.deepEqual(tacticalWorldBounds(null),{minX:-56,maxX:56,minZ:-56,maxZ:56});
+});
+
+test("expanded 3D footprint fits distant castles with a fixed geometry budget",async()=>{
+ const {worldSceneBounds,worldSceneFrame}=await import("../world-map-viewport.js");
+ const home={x:-50,z:350},targets=[{x:45,z:360},{x:0,z:0}];
+ const b=worldSceneBounds(home,targets);
+ for(const p of [home,...targets]){
+  assert.ok(b.minX<p.x&&p.x<b.maxX&&b.minZ<p.z&&p.z<b.maxZ);
+ }
+ assert.deepEqual(worldSceneBounds({...home,z:351},targets),b);
+ for(const aspect of [.6,1,2]){
+  const f=worldSceneFrame(b,aspect);
+  assert.ok(f.viewWidth>=Math.hypot(f.width,f.depth));
+  assert.ok(f.viewHeight>=Math.hypot(f.width,f.depth)*.9);
+  assert.ok(f.segmentsX<=96&&f.segmentsZ<=96);
+  assert.ok(f.distanceScale>1);
+ }
+ const scene=await readFile(new URL("../world-map-3d.js",import.meta.url),"utf8");
+ assert.match(scene,/groundMesh\.geometry\.dispose\(\)/);
+ assert.match(scene,/waterMesh\.geometry\.dispose\(\)/);
+ assert.match(scene,/if\(footprintChanged\)\{loadedBounds=nextBounds;updateGround/);
+});
+
+test("mobile map zoom preserves the touched location and follows the pinch midpoint", async () => {
+  const { anchoredMapZoom } = await import("../world-map-viewport.js");
+  const width = 400, height = 300;
+  const viewport = { zoom: 2, panX: 20, panY: -10 };
+  const from = { x: 80, y: 30 }, to = { x: 90, y: 10 };
+  const next = anchoredMapZoom({ viewport, zoom: 2.5, from, to, width, height });
+  assert.deepEqual(next, { zoom: 2.5, panX: 15, panY: -40 });
+  assert.equal((from.x - viewport.panX) / viewport.zoom, (to.x - next.panX) / next.zoom);
+  assert.equal((from.y - viewport.panY) / viewport.zoom, (to.y - next.panY) / next.zoom);
+  const translated = anchoredMapZoom({ viewport, zoom: 2, from, to, width, height });
+  assert.deepEqual(translated, { zoom: 2, panX: 30, panY: -30 });
+  assert.deepEqual(anchoredMapZoom({ viewport, zoom: 0, from, to, width, height }), { zoom: 1, panX: 0, panY: 0 });
+  assert.deepEqual(anchoredMapZoom({ viewport, zoom: 99, from: { x: 0, y: 0 }, width, height }),
+    { zoom: 3, panX: 30, panY: -15 });
+  const invalid = anchoredMapZoom({ viewport, zoom: NaN, from: { x: NaN, y: Infinity }, width, height });
+  assert.ok(Object.values(invalid).every(Number.isFinite));
+  assert.match(script, /applyAnchoredMapZoom\(mapPinchStart\.viewport/);
+  assert.match(script, /mapGestureAnchor\(event\.clientX, event\.clientY\)/);
+  assert.match(script, /activeMapPointers\.size >= 2/);
+  assert.match(script, /\.territory-pin,\.resource-node-pin,\.world-monster-pin/);
+});
+
+test("manual sector return clears remote target and restores home coordinates, but locating a target preserves it",async()=>{
+ const {runInNewContext}=await import("node:vm");
+ const start=script.indexOf("function returnToCastleMap("),end=script.indexOf("async function visitSector(",start);
+ const fields={mapSectorX:{value:"10"},mapSectorZ:{value:"2300"},mapSectorStatus:{textContent:"setor"}};
+ let invalidations=0,events=0;
+ const ctx={mapSector:{bounds:{}},selectedTerritoryId:34,selectedHunt:{monster:{}},selectedResourceNode:{label:"node"},state:{kingdom:{map_x:-50,map_z:-45}},
+ sectorRefreshGate:{invalidate(){invalidations++;}},$:id=>fields[id],window:{dispatchEvent(){events++;}},Event:class{},
+ renderSectorControls(){},resetMapViewport(){},renderMap(){},renderDetails(){}};
+ const back=runInNewContext(script.slice(start,end)+"\nreturnToCastleMap",ctx);
+ back({preserveTarget:true});
+ assert.equal(ctx.selectedTerritoryId,34);assert.equal(events,0);
+ back();
+ assert.equal(ctx.selectedTerritoryId,null);assert.equal(ctx.selectedHunt,null);assert.equal(ctx.selectedResourceNode,null);
+ assert.equal(ctx.mapSector,null);assert.equal(fields.mapSectorX.value,"-50");assert.equal(fields.mapSectorZ.value,"-45");
+ assert.equal(invalidations,2);assert.equal(events,1);
+ assert.match(script,/returnToCastleMap\(\{ preserveTarget: true \}\)/);
 });

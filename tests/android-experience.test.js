@@ -29,22 +29,23 @@ test("Android stylesheet defines accessible touch targets, safe areas and dynami
   assert.match(css, /prefers-reduced-motion/);
 });
 
-test("PWA runtime reports offline state, dispatches app-resume and does not force-reload after updates", async () => {
+test("Android runtime reports connection loss and resumption without caching private pages", async () => {
   const runtime = await readFile(new URL("../scripts/pwa-runtime.js", import.meta.url), "utf8");
   assert.match(runtime, /window\.addEventListener\("offline"/);
   assert.match(runtime, /window\.addEventListener\("online"/);
   assert.match(runtime, /coi:app-resume/);
-  assert.match(runtime, /Nova versão pronta/);
-  assert.match(runtime, /updateButton\.addEventListener\("click", \(\) => window\.location\.reload\(\)\)/);
-  assert.doesNotMatch(runtime, /controllerchange[\s\S]{0,180}location\.reload\(\)/);
-  assert.doesNotMatch(runtime, /registration\.update\(\)/);
+  assert.match(runtime, /appResumed\("online"\)/);
+  assert.match(runtime, /appResumed\("pageshow-bfcache"\)/);
+  assert.doesNotMatch(runtime, /navigator\.serviceWorker|location\.reload\(/);
 });
 
 test("world map supports one-finger pan, two-finger pinch, and safe pointer release", async () => {
   const world = await readFile(new URL("../world-map.js", import.meta.url), "utf8");
   assert.match(world, /const activeMapPointers = new Map\(\)/);
   assert.match(world, /mapPinchStart = \{/);
-  assert.match(world, /mapPinchStart\.zoom \* \(distance \/ mapPinchStart\.distance\)/);
+  assert.match(world, /mapPinchStart\.viewport\.zoom \* \(distance \/ mapPinchStart\.distance\)/);
+  assert.match(world, /applyAnchoredMapZoom\(mapPinchStart\.viewport,/);
+  assert.match(world, /mapPinchStart\.anchor, anchor\)/);
   assert.match(world, /setPointerCapture\(event\.pointerId\)/);
   assert.match(world, /releasePointerCapture\(pointerId\)/);
   assert.match(world, /coi:app-resume/);

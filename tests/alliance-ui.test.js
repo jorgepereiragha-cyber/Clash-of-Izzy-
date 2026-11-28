@@ -66,3 +66,17 @@ test("chat da arena usa feed autenticado compacto em vez de consultar o estado i
   assert.ok(worker.includes("LEFT JOIN alliance_chat c ON c.alliance_id=a.id"));
   assert.ok(worker.includes('rateLimitDecision(env,"alliance-chat-read-player",playerId,60,60)'));
 });
+
+test("arena chat opts in to external translation and clears inaccessible history", async () => {
+  const arena = await readFile(new URL("../arena.html", import.meta.url), "utf8");
+  const toggle = arena.match(/<input id="chatAutoTranslate"[^>]*>/)?.[0];
+  assert.ok(toggle);
+  assert.doesNotMatch(toggle,/\bchecked\b/);
+  assert.match(toggle,/serviço externo Google Tradutor/);
+  assert.ok(arena.includes("if(chatAllianceId!==alliance.id){clearAllianceChat();chatAllianceId=alliance.id}"));
+  assert.ok(arena.includes("if(token!==chatToken()||!chatPanel.classList.contains('open')){clearAllianceChat();return}"));
+  assert.ok(arena.includes("catch(error){clearAllianceChat(error.message)}"));
+  assert.ok(arena.includes("clearAllianceChat();chatAuto.checked=false"));
+  assert.ok(arena.includes("if(chatAuto.checked&&translated.isConnected)"));
+  assert.ok(arena.includes("if(translatedCache.size>=100)translatedCache.clear()"));
+});

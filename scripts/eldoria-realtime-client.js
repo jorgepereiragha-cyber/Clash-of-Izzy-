@@ -2,6 +2,15 @@
 const TICKET_PATTERN = /^[a-f0-9-]{72}$/i;
 const MAX_RETRIES = 5;
 
+// Equal jitter spreads reconnects while preserving a nonzero delay.
+export function realtimeRetryDelay(attempt, random = Math.random) {
+  const n = Number.isSafeInteger(attempt) ? Math.max(1, Math.min(6, attempt)) : 1;
+  const cap = Math.min(30000, 1000 * (2 ** (n - 1)));
+  const sample = random();
+  const fraction = Number.isFinite(sample) ? Math.max(0, Math.min(1, sample)) : 0.5;
+  return Math.floor(cap / 2 + fraction * cap / 2);
+}
+
 export function readGameToken(storageA, storageB) {
   for (const storage of [storageA, storageB]) {
     try {
@@ -22,6 +31,7 @@ export function readRealtimePacket(raw) {
     }
     if (packet?.type === "connected") return { type: "connected" };
     if (packet?.type === "pong") return { type: "pong" };
+    if (packet?.type === "world_changed") return { type: "world_changed" };
   } catch {}
   return null;
 }
@@ -55,6 +65,7 @@ export function startRealtimePresence({
   windowRef = window,
   fetchImpl = fetch,
   WebSocketImpl = WebSocket,
+  onWorldChanged = () => {},
 } = {}) {
   const status = documentRef.getElementById("eldoriaPresence");
   if (!status) return () => {};
@@ -91,18 +102,27 @@ export function startRealtimePresence({
       if (attempts >= MAX_RETRIES) update("Tempo real indisponível; atualize para tentar novamente.");
       return;
     }
+    if (reconnectTimer !== null) return;
     attempts++;
-    const delay = Math.min(30000, 1000 * (2 ** (attempts - 1)));
+    const delay = realtimeRetryDelay(attempts);
     reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, delay);
   }
 
   async function connect() {
-    if (!active || documentRef.hidden || !windowRef.navigator.onLine || socket || pendingTicketController) return;
+    if (!active || documentRef.hidden || !windowRef.navigator.onLine || socket || pendingTicketController || reconnectTimer !== null) return;
     if (windowRef.location.protocol !== "https:") {
       update("Tempo real requer HTTPS.");
       return;
     }
-    const token = readGameToken(windowRef.localStorage, windowRef.sessionStorage);
+    // Storage properties themselves can throw SecurityError in restricted WebViews.
+    // Read lazily so an unavailable localStorage never blocks sessionStorage.
+    let token = "";
+    for (const key of ["localStorage", "sessionStorage"]) {
+      try {
+        token = readGameToken(windowRef[key], null);
+        if (token) break;
+      } catch {}
+    }
     if (!token) {
       update("Entre na conta para usar o tempo real.");
       return;
@@ -130,6 +150,7 @@ export function startRealtimePresence({
       client.addEventListener("message", event => {
         if (socket !== client) return;
         const packet = readRealtimePacket(event.data);
+        if (packet?.type === "world_changed") { onWorldChanged(); return; }
         if (packet?.type === "presence") {
           update("Presença na sala: " + packet.online + " conexões");
         }
@@ -142,7 +163,13 @@ export function startRealtimePresence({
         update("Tempo real desconectado.");
         retry();
       });
-      client.addEventListener("error", () => { update("Falha na conexão em tempo real."); });
+      client.addEventListener("error", () => {
+        // A delayed error from a replaced socket must not change the new session.
+        if (!active || socket !== client) return;
+        disconnect();
+        update("Falha na conexão em tempo real; tentando reconectar.");
+        retry();
+      });
     } catch {
       if (pendingTicketController === controller && active && !controller.signal.aborted) {
         update("Tempo real temporariamente indisponível.");

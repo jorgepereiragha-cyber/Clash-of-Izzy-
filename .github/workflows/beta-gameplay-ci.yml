@@ -22,6 +22,20 @@ jobs:
       - name: Dragons and package rules (no real transactions)
         run: node --test tests/dragons-master-pack.test.js tests/daily-package-offers.test.js tests/level-packs.test.js tests/starter-package-399.test.js
       - name: Existing queue, march and realtime safety regressions
-        run: node --test tests/castle-science.test.js tests/hospital-policy.test.js tests/city-layout-rules.test.js tests/recruitment-sites.test.js tests/kingdom-queues.test.js tests/march-capacity.test.js tests/march-slots.test.js tests/eldoria-realtime-client.test.js tests/eldoria-realtime-routing.test.js tests/eldoria-room.test.js
+        run: node --test tests/castle-science.test.js tests/hospital-policy.test.js tests/city-layout-rules.test.js tests/recruitment-sites.test.js tests/kingdom-queues.test.js tests/march-capacity.test.js tests/march-slots.test.js tests/eldoria-realtime-client.test.js tests/eldoria-realtime-routing.test.js tests/eldoria-room.test.js tests/throne-war.test.js
       - name: Synthetic load harness checks (mock transport only)
         run: node --test tests/staging-load-smoke.test.js
+      - name: Rally ownership, settlement rollback and resource regeneration
+        run: node --test tests/rally-troop-ownership.test.js
+      - name: Collective rally capacity and concurrent joins
+        run: node --test tests/rally-capacity.test.js
+      - name: Tactical combat versioning and deterministic simulations
+        run: node --test tests/tactical-combat-v2.test.js tests/battle-report-summary.test.js
+
+      - name: Castle shield activation, concurrency and rollback
+        run: node --test tests/castle-shield.test.js
+      - name: Castle PvP eligibility and deterministic combat
+        run: node --test tests/castle-pvp-policy.test.js tests/castle-pvp-simulator.test.js
+
+      - name: Monster hunt progression and energy contract
+        run: node --test tests/monster-hunt-policy.test.js
