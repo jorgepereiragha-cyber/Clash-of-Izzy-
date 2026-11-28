@@ -178,4 +178,11 @@ jobs:
         run: |
           set -euo pipefail
           gh release create "$TAG" --target "$GITHUB_SHA" --title "Clash of Izzy — acesso por convite" --notes "Instalador Android assinado para acesso por convite. Não é a versão comercial. Verifique SHA-256." --prerelease --draft --latest=false verified-apk/clash-of-izzy-access.apk verified-apk/clash-of-izzy-access.apk.sha256
+          verified="$(mktemp -d "$RUNNER_TEMP/izzy-access-verified.XXXXXX")"
+          trap 'rm -rf "$verified"' EXIT
+          gh release download "$TAG" --dir "$verified" --pattern 'clash-of-izzy-access.apk' --pattern 'clash-of-izzy-access.apk.sha256'
+          cmp verified-apk/clash-of-izzy-access.apk "$verified/clash-of-izzy-access.apk"
+          cmp verified-apk/clash-of-izzy-access.apk.sha256 "$verified/clash-of-izzy-access.apk.sha256"
+          (cd "$verified" && sha256sum -c clash-of-izzy-access.apk.sha256)
+          node scripts/check-android-access-server.mjs
           gh release edit "$TAG" --draft=false --prerelease --latest=false
