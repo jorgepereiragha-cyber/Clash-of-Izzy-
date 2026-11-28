@@ -203,8 +203,29 @@ function renderNodeList(){
   Array.from(card?.querySelectorAll("button")||[]).find(button=>button.textContent===focusedAction)?.focus({preventScroll:true});
  }
 }
+function rallyTimingLabel(rally,now=Date.now()){
+ const deadline=rally.status==="gathering"?rally.departure_time:rally.status==="marching"?rally.arrival_time:null;
+ if(!Number.isFinite(deadline)||deadline<=0||!Number.isFinite(now))return "Horário indisponível";
+ const seconds=Math.max(0,Math.ceil(deadline-now/1000));
+ if(seconds===0)return "Aguardando confirmação do servidor";
+ const label=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
+ return (rally.status==="gathering"?"Partida prevista em ":"Chegada prevista em ")+label;
+}
+function rallyCanJoin(rally,now=Date.now()){
+ const capacity=rally.troop_capacity,total=rally.total_troops;
+ return rally.status==="gathering"&&!rally.joined&&Number.isFinite(now)&&Number.isFinite(rally.departure_time)&&rally.departure_time>now/1000&&Number.isSafeInteger(capacity)&&capacity>0&&Number.isSafeInteger(total)&&total>=0&&total<capacity;
+}
+const rallyTimerRows=[];
+function updateRallyTimers(now=Date.now()){
+ for(const {rally,label,joinButton} of rallyTimerRows){
+  const message=rallyTimingLabel(rally,now);
+  if(label.textContent!==message)label.textContent=message;
+  if(joinButton)joinButton.disabled=busy||!rallySnapshotFresh||!rallyCanJoin(rally,now);
+ }
+}
 function renderRallies(){
  const root=$("rally-active-list");if(!root)return;
+ rallyTimerRows.length=0;
  root.replaceChildren();
  if(!rallies.length){root.append(make("p","rally-empty","Nenhum rally ativo na sua aliança."));return;}
  for(const rally of rallies){
@@ -213,12 +234,23 @@ function renderRallies(){
   heading.append(make("strong","",rally.leader_name||"Líder do rally"),make("span","rally-state",rally.status==="gathering"?"Reunindo":"Marchando"));
   const meta=make("p","",nodeLabel({node_type:rally.node_type,level:rally.node_level})+" · "+fmt(rally.total_power)+" poder");
   const members=make("p","",fmt(rally.member_count)+" participantes");
-  card.append(heading,meta,members);
+  const timer=make("p","resource-node-yield",rallyTimingLabel(rally));
+  const timerRow={rally,label:timer,joinButton:null};
+  rallyTimerRows.push(timerRow);
+  card.append(heading,meta,members,timer);
+  const capacity=Number(rally.troop_capacity),total=Number(rally.total_troops);
+  if(Number.isSafeInteger(capacity)&&capacity>0&&Number.isSafeInteger(total)&&total>=0){
+   const meter=make("progress","resource-node-stock");
+   meter.max=capacity;meter.value=Math.min(total,capacity);
+   meter.setAttribute("aria-label","Capacidade de tropas do rally");
+   card.append(make("p","",fmt(total)+" / "+fmt(capacity)+" tropas"),meter);
+  }
   if(inAlliance&&rally.status==="gathering"&&!rally.joined){
-   addAction(card,"Enviar reforços",()=>{
+   timerRow.joinButton=addAction(card,"Enviar reforços",()=>{
+    if(busy||!rallySnapshotFresh||!rallyCanJoin(rally)){notify("O período de reunião terminou ou a capacidade foi preenchida. Aguarde a atualização.",true);return;}
     const troops=expeditionTroops();if(!troops)return;
     sendRallyAction("join",{rally_id:rally.id,troops},data=>"Reforços enviados. Poder adicionado: "+fmt(data.power_added)+".");
-   },busy||!rallySnapshotFresh);
+   },busy||!rallySnapshotFresh||!rallyCanJoin(rally));
   }
   root.append(card);
  }
@@ -390,6 +422,7 @@ function init(){
  $("rallyFormation")?.addEventListener("click",focusMarchFormation);
  refresh();
  window.setInterval(()=>{if(!document.hidden&&!busy)refresh();},12000);
+ window.setInterval(()=>{if(!document.hidden)updateRallyTimers();},1000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!busy)refresh();});
  window.addEventListener("coi:refresh-resource-nodes",()=>{if(!document.hidden&&!busy)refresh();});
 }
