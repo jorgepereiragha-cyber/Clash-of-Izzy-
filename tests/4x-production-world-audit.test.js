@@ -23,3 +23,14 @@ test("remote schema inventory is manually authorized from main only",async()=>{
  assert.doesNotMatch(workflow,/\n  (push|pull_request|workflow_run|schedule):/);
  assert.match(workflow,/permissions:\s+contents: read/);
 });
+
+test("read-only activation audit detects duplicates, gaps and out-of-order candidate history",async()=>{
+ const workflow=await readFile(new URL("../.github/workflows/4x-prod-readonly.yml",import.meta.url),"utf8");
+ assert.ok(workflow.includes("pending=[x for x in expected if x not in last]"));
+ assert.ok(workflow.includes("duplicate_history=sorted({name for name in last if last.count(name)>1})"));
+ assert.ok(workflow.includes("chronological=list(reversed(last))"));
+ assert.ok(workflow.includes("and not pending and not duplicate_history"));
+ assert.ok(workflow.includes("chronological[candidate_start:candidate_start+len(expected)]==expected"));
+ assert.ok(workflow.includes('"candidateHistoryOrderedAndComplete":candidate_order_ok'));
+ assert.ok(workflow.includes('"duplicateMigrationNames":duplicate_history'));
+});
