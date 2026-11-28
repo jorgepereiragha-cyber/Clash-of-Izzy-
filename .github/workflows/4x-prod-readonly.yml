@@ -1,12 +1,17 @@
 name: Diagnostico de readiness D1 producao 4X (somente leitura)
 on:
-  push:
-    branches: [feat/4x-industries-defenses-p1-p8]
-    paths: [.github/workflows/4x-prod-readonly.yml]
+  workflow_dispatch:
+    inputs:
+      confirm_readonly:
+        description: 'Confirmar inventario de schema D1 em producao (somente leitura)'
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   audit:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_readonly == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:

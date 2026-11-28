@@ -14,3 +14,12 @@ test("production 4X audit covers full history and every 0040-0051 migration with
  assert.ok(workflow.includes('"writesPerformed":0,"playerDataRead":False'));
  assert.doesNotMatch(workflow,/wrangler .*deploy|wrangler .*migrations apply/);
 });
+
+test("remote schema inventory is manually authorized from main only",async()=>{
+ const workflow=await readFile(new URL("../.github/workflows/4x-prod-readonly.yml",import.meta.url),"utf8");
+ assert.match(workflow,/workflow_dispatch:\s+inputs:\s+confirm_readonly:/);
+ assert.match(workflow,/default: false/);
+ assert.ok(workflow.includes("github.ref == 'refs/heads/main' && inputs.confirm_readonly == true"));
+ assert.doesNotMatch(workflow,/\n  (push|pull_request|workflow_run|schedule):/);
+ assert.match(workflow,/permissions:\s+contents: read/);
+});
