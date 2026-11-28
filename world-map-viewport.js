@@ -84,3 +84,25 @@ export function anchoredMapZoom({ viewport = {}, zoom = 1, from = {}, to = from,
     panY: finite(to.y) - (finite(from.y) - current.panY) * ratio,
   });
 }
+
+/** Clip a visual route to the loaded sector without changing server coordinates. */
+export function clipWorldRoute(origin,target,bounds){
+ if(![origin?.x,origin?.z,target?.x,target?.z].every(Number.isFinite))return null;
+ if(!bounds)return {start:origin,end:target};
+ if(![bounds.minX,bounds.maxX,bounds.minZ,bounds.maxZ].every(Number.isFinite)||bounds.minX>bounds.maxX||bounds.minZ>bounds.maxZ)return null;
+ let lo=0,hi=1;
+ const dx=target.x-origin.x,dz=target.z-origin.z;
+ for(const [p,q] of [[-dx,origin.x-bounds.minX],[dx,bounds.maxX-origin.x],[-dz,origin.z-bounds.minZ],[dz,bounds.maxZ-origin.z]]){
+  if(p===0){if(q<0)return null;continue;}
+  const r=q/p;
+  if(p<0)lo=Math.max(lo,r);else hi=Math.min(hi,r);
+  if(lo>hi)return null;
+ }
+ if(hi===lo)return null;
+ const at=t=>({x:origin.x+dx*t,z:origin.z+dz*t});
+ return {start:at(lo),end:at(hi)};
+}
+export function worldPointVisible(point,bounds){
+ if(!Number.isFinite(point?.x)||!Number.isFinite(point?.z))return false;
+ return !bounds||(point.x>=bounds.minX&&point.x<=bounds.maxX&&point.z>=bounds.minZ&&point.z<=bounds.maxZ);
+}
