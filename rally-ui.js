@@ -17,6 +17,7 @@ const NODE_TYPES={
  quarry:{icon:"🪨",name:"Pedreira",resource:"Pedra"}
 };
 let nodes=[],rallies=[],inAlliance=false,collectReturnEnabled=false,selectedNodeId=null,busy=false,refreshing=null,lastMapNodes="";
+let rallySnapshotFresh=false;
 function make(tag,className,text){
  const el=document.createElement(tag);
  if(className)el.className=className;
@@ -132,18 +133,20 @@ async function runNodeAction(action,node){
 }
 async function sendRallyAction(action,body,message){
  if(busy||readRallySession().token!==token)return;
+ if(!rallySnapshotFresh){notify("Mapa desatualizado. Sincronize antes de enviar tropas ou coletar.",true);void refresh();return;}
  busy=true;
  renderNodeList();renderRallies();
  try{
   const data=await api(action,{method:"POST",body:JSON.stringify(body)});
   if(readRallySession().token!==token)return;
+  rallySnapshotFresh=false;
   const receipt=message(data);
   if(body.troops)clearMarchFormation();
   window.dispatchEvent(new Event("coi:refresh-world"));
   if(refreshing)await refreshing;
   if(readRallySession().token!==token)return;
   await refresh(receipt);
- }catch(error){if(readRallySession().token===token)notify(error.message,true);}
+ }catch(error){if(readRallySession().token===token){rallySnapshotFresh=false;notify(error.message+" Sincronize antes de repetir a operação.",true);void refresh();}}
  finally{
   busy=false;
   if(readRallySession().token===token){renderNodeList();renderRallies();}
@@ -173,21 +176,21 @@ function renderNodeList(){
   if(node.is_mine){
    const amount=collectableNodeAmount(node);
    card.append(make("p","resource-node-yield",amount>0?"Coleta estimada: "+fmt(amount)+" "+type.resource.toLowerCase():nodeReadyLabel(node)));
-   addAction(actions,"Coletar",()=>runNodeAction("collect",node),busy||amount<1);
-   if(collectReturnEnabled)addAction(actions,"Coletar e retornar",()=>runNodeAction("collect-return",node),busy||amount<1||Boolean(node.reserved_by_rally));
-   addAction(actions,"Recolher tropas",()=>runNodeAction("recall",node),busy||Boolean(node.reserved_by_rally));
+   addAction(actions,"Coletar",()=>runNodeAction("collect",node),busy||!rallySnapshotFresh||amount<1);
+   if(collectReturnEnabled)addAction(actions,"Coletar e retornar",()=>runNodeAction("collect-return",node),busy||!rallySnapshotFresh||amount<1||Boolean(node.reserved_by_rally));
+   addAction(actions,"Recolher tropas",()=>runNodeAction("recall",node),busy||!rallySnapshotFresh||Boolean(node.reserved_by_rally));
   }else if(node.occupied_by){
    addAction(actions,"Ocupado",()=>selectNode(node),true);
   }else{
    const locked=Boolean(node.reserved_by_rally);
    if(!locked)card.append(make("p","resource-node-yield",collectableNodeAmount(node)>0?"Coleta estimada: "+fmt(collectableNodeAmount(node))+" "+type.resource.toLowerCase():nodeReadyLabel(node)));
-   addAction(actions,"Ocupar nó",()=>runNodeAction("occupy",node),locked||busy);
+   addAction(actions,"Ocupar nó",()=>runNodeAction("occupy",node),locked||busy||!rallySnapshotFresh);
    if(inAlliance){
     addAction(actions,"Criar rally",()=>{
      const troops=expeditionTroops();if(!troops)return;
      sendRallyAction("create",{target_type:"resource_node",target_id:node.id,troops},data=>
       "Rally criado. Reunião por 5 minutos. Poder: "+fmt(data.power)+".");
-    },locked||busy);
+    },locked||busy||!rallySnapshotFresh);
    }
   }
   addAction(actions,"Ver no mapa",()=>locateNode(node));
@@ -215,7 +218,7 @@ function renderRallies(){
    addAction(card,"Enviar reforços",()=>{
     const troops=expeditionTroops();if(!troops)return;
     sendRallyAction("join",{rally_id:rally.id,troops},data=>"Reforços enviados. Poder adicionado: "+fmt(data.power_added)+".");
-   },busy);
+   },busy||!rallySnapshotFresh);
   }
   root.append(card);
  }
@@ -361,6 +364,7 @@ async function loadRallyState(successMessage){
   rallies=Array.isArray(data.rallies)?data.rallies:[];
   inAlliance=data.in_alliance===true;
   collectReturnEnabled=data.collect_return_enabled===true;
+  rallySnapshotFresh=true;
   if(selectedNodeId&&!filteredNodes().some(node=>node.id===selectedNodeId))selectNode(null);
   renderMapNodes();renderNodeList();renderRallies();
   const selected=nodes.find(node=>node.id===selectedNodeId);
@@ -368,12 +372,14 @@ async function loadRallyState(successMessage){
   notify(successMessage||nodes.length+" nós de recursos sincronizados.");
  }catch(error){
   if(readRallySession().token!==token)return;
+  rallySnapshotFresh=false;
   if(error.status===401||error.status===403){
    nodes=[];rallies=[];inAlliance=false;collectReturnEnabled=false;
    updateResourceLevels();
    if(selectedNodeId)selectNode(null);
-   renderMapNodes();renderNodeList();renderRallies();
+   renderMapNodes();
   }
+  renderNodeList();renderRallies();
   notify(successMessage?successMessage+" Não foi possível atualizar o mapa; aguarde a próxima sincronização.":error.message,true);
  }
 }
