@@ -643,3 +643,19 @@ test("resource snapshot failure disables mutations while preserving map inspecti
  assert.match(ui,/busy\|\|!rallySnapshotFresh\|\|amount<1/);
  assert.match(ui,/addAction\(actions,"Ver no mapa",\(\)=>locateNode\(node\)\)/);
 });
+
+
+test("world terrain uses one bounded periodic detail texture anchored to absolute coordinates",async()=>{
+ const {worldGroundUV,createWorldGroundDetail}=await import("../scripts/world-map-terrain.js");
+ const a=createWorldGroundDetail(),b=createWorldGroundDetail();
+ assert.equal(a.size,128);assert.equal(a.data.length,128*128*4);assert.deepEqual(a,b);
+ const values=new Set();for(let i=0;i<a.data.length;i+=4){assert.equal(a.data[i+3],255);assert.equal(a.data[i],a.data[i+1]);assert.equal(a.data[i],a.data[i+2]);assert.ok(a.data[i]>=170);values.add(a.data[i]);}
+ assert.ok(values.size>30);
+ assert.deepEqual(worldGroundUV(16,-8),[2,1]);assert.deepEqual(worldGroundUV(-8,16),[-1,-2]);
+ const source=await read("world-map-3d.js");
+ assert.match(source,/quality==="low"\|\|shared\.terrainGround\.map/);
+ assert.match(source,/uvs\.push\(\.\.\.worldGroundUV\(x,z\)\)/);
+ assert.match(source,/texture\.generateMipmaps=true/);
+ assert.match(source,/renderer\.shadowMap\.enabled = false;\s*releaseGroundDetail\(\)/);
+ assert.match(source,/releaseGroundDetail\(\);\s*Object\.values\(shared\)/);
+});
