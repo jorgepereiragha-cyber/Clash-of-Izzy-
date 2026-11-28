@@ -55,3 +55,17 @@ test("game state and scheduled recovery share the disabled accounting guard",asy
  const config=JSON.parse(await readFile(new URL("../wrangler.beta.jsonc",import.meta.url),"utf8"));
  assert.equal(config.triggers,undefined);
 });
+
+
+test("individual node control replaces instant occupation when accounting is active",async()=>{
+ const [rally,ui,map]=await Promise.all(["rally.js","rally-ui.js","world-map.js"].map(p=>readFile(new URL("../"+p,import.meta.url),"utf8")));
+ assert.ok(rally.includes("individual_expeditions:expeditionAccountingEnabled(env)"));
+ assert.ok(rally.includes('if(expeditionAccountingEnabled(env))return reply({error:"Use a marcha individual'));
+ assert.ok(ui.includes('if(individualExpeditions)addAction(actions,"Enviar coleta"'));
+ assert.ok(ui.includes('else addAction(actions,"Ocupar nó"'));
+ assert.ok(ui.includes('requestId:pendingExpedition.id'));
+ assert.ok(ui.includes('if(error.status>=400&&error.status<500)pendingExpedition=null'));
+ assert.ok(map.includes('sendExpeditionAction("harvest",march.expeditionId)'));
+ assert.ok(map.includes('sendExpeditionAction("recall",march.expeditionId)'));
+ assert.ok(map.includes("Recursos serão entregues na chegada ao castelo"));
+});
