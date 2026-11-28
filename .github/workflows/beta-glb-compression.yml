@@ -1,0 +1,38 @@
+name: Beta GLB compression candidates (no deploy)
+on:
+  pull_request:
+    branches: [beta]
+    paths:
+      - .github/workflows/beta-glb-compression.yml
+      - scripts/report-glb-compression.mjs
+      - assets/3d/manifest.json
+permissions:
+  contents: read
+jobs:
+  candidates:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Encode candidates outside the shipped asset tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p glb-candidates
+          for model in siege_workshop stable swordsman lumber_mill farm; do
+            npx --yes @gltf-transform/cli@4.5.1 meshopt "assets/3d/quaternius/$model.glb" "glb-candidates/$model.glb" --level medium
+          done
+      - name: Report bytes and structural compatibility
+        run: node scripts/report-glb-compression.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eldoria-meshopt-candidates
+          path: glb-candidates/
+          retention-days: 7
+          if-no-files-found: error
