@@ -14,3 +14,9 @@ export function getSharedWorldCoordinates(kingdomId) {
     mapRegion: 1,
   };
 }
+
+// Preview opt-in is independent of invite access and never changes production.
+// Keep disabled until the isolated schema and existing coordinates are audited.
+export function canonicalWorldEnabled(env) {
+  return env?.ENVIRONMENT === "beta" || (env?.ENVIRONMENT === "preview" && env.PREVIEW_CANONICAL_WORLD_ENABLED === "true");
+}
