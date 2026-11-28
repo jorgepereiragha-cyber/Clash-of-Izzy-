@@ -31,7 +31,7 @@ test("public name is clean; technical identity remains distinct",()=>{
  const portal=read("portal.html");
  assert.match(portal,/id="download-invite" aria-disabled="true"/);
  assert.match(portal,/r\.prerelease === true/);
- assert.match(portal,/release\.tag_name \+ "\/" \+ expected/);
+ assert.match(portal,/new URL\(asset\.browser_download_url\)\.pathname === prefix \+ encodeURIComponent\(release\.tag_name\) \+ "\/" \+ expected/);
  const workflow=read(".github/workflows/android-beta-apk.yml");
  assert.match(workflow,/inputs\.publish_invite_installer == true/);
  assert.match(workflow,/--prerelease --draft --latest=false/);
