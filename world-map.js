@@ -1,3 +1,4 @@
+import { expeditionVisualRows, worldRenderMarches } from "./scripts/resource-expedition-visuals.js";
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
 import { throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
@@ -209,8 +210,9 @@ function tacticalMarches(now=Date.now()) {
   if (!$('worldMap').classList.contains('map-3d-fallback')) return;
   const home=tacticalHome();
   for (const marker of $('mapContent').querySelectorAll('.tactical-march')) {
-    const { x, z, start, end } = marker.dataset;
-    const point=marchVisualPoint(home,{x:Number(x),z:Number(z)},marchVisualProgress(now,Number(start),Number(end)));
+    const { x, z, start, end, originX, originZ } = marker.dataset;
+    const origin=originX===undefined?home:{x:Number(originX),z:Number(originZ)};
+    const point=marchVisualPoint(origin,{x:Number(x),z:Number(z)},marchVisualProgress(now,Number(start),Number(end)));
     const projected=projectTacticalPoint(point.x,point.z);
     marker.toggleAttribute("data-outside-sector",!pointInMapSector(point.x,point.z));
     if(projected){marker.style.left=projected.left+'%';marker.style.top=projected.top+'%';}
@@ -225,6 +227,7 @@ function renderMap() {
     territories: mapTerritories(),
     sectorBounds:mapSector?.bounds,
     marches: state.marches || [],
+    resourceExpeditions:state.resourceExpeditions||[],
     kingdomId: state.kingdom?.id || 0,
     worldCoordinateSpace:state.worldCoordinateSpace,
     homeX:state.kingdom?.map_x,homeZ:state.kingdom?.map_z,
@@ -303,13 +306,14 @@ function renderMap() {
     window.__coiWorldMap3D.setProjectionButtons(buttonRefs);
     window.__coiWorldMap3D.update(visualState);
   }
-  for (const march of visualState.marches.filter(row=>row.status==="marching")) {
-    const target=march.march_type==="hunt"?{x:march.monster_x,z:march.monster_z}:
-      visualState.territories.find(row=>Number(row.id)===Number(march.target_territory_id));
+  for (const march of worldRenderMarches(visualState).filter(row=>row.status==="marching"||row.expeditionPhase==="gathering")) {
+    const target=march.expeditionTarget||(march.march_type==="hunt"?{x:march.monster_x,z:march.monster_z}:
+      visualState.territories.find(row=>Number(row.id)===Number(march.target_territory_id)));
     if(!target||target.x==null||target.z==null)continue;
     const marker=make("span","tactical-march",march.march_type==="gather"?"◆":"⚑");
     marker.dataset.type=march.march_type;
     marker.dataset.x=target.x;marker.dataset.z=target.z;
+    if(march.expeditionOrigin){marker.dataset.originX=march.expeditionOrigin.x;marker.dataset.originZ=march.expeditionOrigin.z;}
     marker.dataset.start=marchTimestamp(march.started_at);marker.dataset.end=marchTimestamp(march.arrives_at);
     marker.setAttribute("aria-hidden","true");
     root.append(marker);
@@ -577,7 +581,7 @@ function renderMarches() {
   marchCountdownRows.length=0;
   const root = $("marches");
   root.replaceChildren();
-  const marches = prioritizeMarches(state.marches);
+  const marches = [...expeditionVisualRows(state),...prioritizeMarches(state.marches)];
   if (!marches.length) {
     root.append(make("div", "muted", "Nenhuma marcha registrada."));
     return;
@@ -594,9 +598,10 @@ function renderMarches() {
     const card = make("div", "march");
     const types={hunt:"Caça",gather:"Coleta",scout:"Exploração",attack:"Conquista",reinforce:"Reforço",return:"Retorno"};
     const statuses={marching:"Em marcha",completed:"Concluída",arrived:"Chegou",returning:"Retornando",cancelled:"Cancelada"};
-    const title = make("strong", "", (types[march.march_type] || "Marcha") + " · " + (march.monster_name || territories.get(Number(march.target_territory_id)) || "Território"));
+    const title = make("strong", "", (types[march.march_type] || "Marcha") + " · " + (march.expeditionId?march.nodeId: march.monster_name || territories.get(Number(march.target_territory_id)) || "Território"));
     const date = march.arrives_at ? new Date(marchTimestamp(march.arrives_at)).toLocaleString("pt-BR") : "—";
-    card.append(title, make("div", "muted", statuses[march.status]||"Situação indisponível"));
+    card.append(title, make("div", "muted", march.expeditionPhase?({outbound:"A caminho da coleta",gathering:"No ponto de coleta",returning:"Retornando ao castelo"})[march.expeditionPhase]:statuses[march.status]||"Situação indisponível"));
+    if(march.expeditionPhase==="returning")card.append(make("div","muted",march.cargoAmount>0?"Carga em transporte: "+fmt(march.cargoAmount)+" "+(RESOURCE[march.cargoResource]?.label||""):"Retorno sem carga"));
     if(march.status==="marching"){
       card.append(make("div","muted","Chegada prevista: "+(date==="Invalid Date"?"—":date)));
       if(marchCountdown(march)){
@@ -622,6 +627,14 @@ function renderMarches() {
       const outcomes={victory:"Criatura derrotada. Recompensas entregues ao reino.",wounded:"Criatura ferida. As tropas retornaram.",unavailable:"Alvo indisponível. As tropas retornaram e a energia foi devolvida."};
       card.append(make("div","muted",outcomes[march.hunt_outcome]));
       if(march.hunt_damage>0)card.append(make("div","muted",fmt(march.hunt_damage)+" PV de dano"));
+    }
+    if(march.expeditionId&&["outbound","gathering"].includes(march.expeditionPhase)){
+      if(march.expeditionPhase==="gathering"){
+        const collect=make("button","secondary","Coletar e iniciar retorno");collect.type="button";collect.disabled=busy;
+        collect.addEventListener("click",()=>void sendExpeditionAction("harvest",march.expeditionId));card.append(collect);
+      }
+      const recall=make("button","secondary","Recolher tropas");recall.type="button";recall.disabled=busy;
+      recall.addEventListener("click",()=>void sendExpeditionAction("recall",march.expeditionId));card.append(recall);
     }
     root.append(card);
   }
@@ -771,6 +784,21 @@ function applyWorldState(response){
   if (!mapSector&&!selectedHunt&&!selectedResourceNode&&!getSelectedTerritory()&&state.territories?.length) selectedTerritoryId = state.territories[0].id;
   renderSectorControls();
   render();
+}
+async function sendExpeditionAction(action,id){
+ if(busy||!token||readWorldSession().token!==token||!["harvest","recall"].includes(action))return;
+ const row=expeditionVisualRows(state).find(item=>item.expeditionId===id);
+ if(!row||!["outbound","gathering"].includes(row.expeditionPhase)||(action==="harvest"&&row.expeditionPhase!=="gathering"))return;
+ busy=true;worldRefreshGate.invalidate();updateActionButtons();renderMarches();
+ try{
+  const data=await request("/game/resource-expeditions/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  if(data.ok!==true)throw Error("Operação não confirmada pelo servidor.");
+  if(readWorldSession().token!==token)return;
+  await refreshState();
+  window.dispatchEvent(new Event("coi:refresh-resource-nodes"));
+  $("marchNotice").textContent=action==="harvest"?"Carga recolhida. Recursos serão entregues na chegada ao castelo.":"Retorno das tropas iniciado.";
+ }catch(error){if(readWorldSession().token===token){$("marchNotice").textContent=error.message;setStatus(error.message,true);try{await refreshState();}catch{}}}
+ finally{busy=false;if(readWorldSession().token===token){updateActionButtons();renderMarches();}}
 }
 async function sendThroneAssault(){
   if(busy||getSelectedTerritory()?.territory_kind!=="throne"||state?.throne?.phase!=="contest")return;
