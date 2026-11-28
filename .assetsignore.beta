@@ -144,3 +144,8 @@ world-map-sector.js
 monster-hunt-policy.js
 monster-hunt-state.js
 monster-hunt-marches.js
+
+# Server-only resource expedition modules.
+resource-expeditions.js
+resource-expedition-accounting.js
+resource-expedition-api.js
