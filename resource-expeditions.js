@@ -19,7 +19,9 @@ export async function dispatchResourceExpedition(db,{kingdomId,nodeId,requestId,
  if(!Number.isSafeInteger(kingdomId)||kingdomId<1||typeof nodeId!=="string"||!/^node_\d{3}$/.test(nodeId)||
   typeof requestId!=="string"||!UUID.test(requestId)||!Number.isSafeInteger(maxSlots)||maxSlots<1||
   !Number.isSafeInteger(now)||now<0)return {ok:false,code:"INVALID_DISPATCH"};
- const formation=canonicalExpeditionUnits(units,capacity);
+ // Canonicalize against the hard ceiling first so a retry can recover its original result
+ // even when the hero or research capacity changed after the first dispatch.
+ const formation=canonicalExpeditionUnits(units,MAX_MARCH_CAPACITY);
  if(!formation)return {ok:false,code:"INVALID_FORMATION"};
  requestId=requestId.toLowerCase();
  const id=kingdomId+":"+requestId, reservation="expedition:"+id;
@@ -29,6 +31,7 @@ export async function dispatchResourceExpedition(db,{kingdomId,nodeId,requestId,
   return row.node_id===nodeId&&row.units_json===formation.json?{ok:true,id:row.id,phase:row.phase,replayed:true}:{ok:false,code:"REQUEST_CONFLICT"};
  };
  const prior=await replay();if(prior)return prior;
+ if(!Number.isSafeInteger(capacity)||capacity<1||capacity>MAX_MARCH_CAPACITY||formation.quantity>capacity)return {ok:false,code:"INVALID_FORMATION"};
  const [home,node]=await Promise.all([
   db.prepare("SELECT map_x,map_z FROM kingdoms WHERE id=?").bind(kingdomId).first(),
   db.prepare("SELECT map_x,map_y FROM resource_nodes WHERE id=?").bind(nodeId).first()
