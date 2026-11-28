@@ -52,6 +52,26 @@ export class KingdomEntityArtController {
     }
   }
 }
+// Recover on subsequent render or reconnect, with a single in-flight request
+// and a short cooldown after failures. No background polling or GPU dependency.
+export function createArtManifestRecovery(load,onReady,{now=Date.now,retryMs=5000}={}){
+  let ready=false,pending=null,retryAt=-Infinity;
+  return function recover(){
+    if(ready)return Promise.resolve(true);
+    if(pending)return pending;
+    if(now()<retryAt)return Promise.resolve(false);
+    pending=Promise.resolve().then(load).then(manifest=>{
+      onReady(manifest);
+      ready=true;
+      return true;
+    }).catch(()=>{
+      retryAt=now()+retryMs;
+      return false;
+    }).finally(()=>{pending=null;});
+    return pending;
+  };
+}
+
 if(typeof window!=="undefined"&&typeof document!=="undefined"){
   let controller,revision=0,inFlightSignature=null;
   const currentBuildings=()=>window.__coiKingdomBuildings||[];
@@ -86,12 +106,13 @@ if(typeof window!=="undefined"&&typeof document!=="undefined"){
       if(results.some(Boolean)&&!host.classList.contains("has-3d"))window.dispatchEvent(new Event("coi:entity-art-ready"));
     });
   }
-  function render(){paint();warmCity();}
-  for(const type of ["coi:kingdom-render","coi:kingdom-2d-fallback","coi:entity-art-targets"])window.addEventListener(type,()=>queueMicrotask(render));
-  document.addEventListener("change",event=>{if(["unitType","coiHeroCandidate","coiHeroRole"].includes(event.target?.id))queueMicrotask(paint);});
-  loadEntityManifest().then(manifest=>{
+  function render(){if(!controller){void recover();return;}paint();warmCity();}
+  const recover=createArtManifestRecovery(loadEntityManifest,manifest=>{
     controller=new KingdomEntityArtController({manifest});
     window.__coiDrawCityEntityArt=(ctx,options)=>controller.drawCanvas2DEntity(ctx,options);
     render();
-  }).catch(()=>{/* Existing DOM and procedural art continue to work. */});
+  });
+  for(const type of ["coi:kingdom-render","coi:kingdom-2d-fallback","coi:entity-art-targets","online"])window.addEventListener(type,()=>queueMicrotask(render));
+  document.addEventListener("change",event=>{if(["unitType","coiHeroCandidate","coiHeroRole"].includes(event.target?.id))queueMicrotask(render);});
+  void recover();
 }
