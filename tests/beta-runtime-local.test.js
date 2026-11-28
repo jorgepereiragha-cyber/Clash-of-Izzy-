@@ -126,10 +126,15 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     }
 
     const port = await freePort();
+    // Keep the inspector off its shared default port during parallel local tests.
+    // Only the disposable emulator is affected; remote Worker settings are untouched.
+    let inspectorPort = await freePort();
+    while (inspectorPort === port) inspectorPort = await freePort();
     const base = "http://127.0.0.1:" + port;
     processWorker = spawn(process.execPath, [wrangler,
       "--config", config, "dev", "--local", "--test-scheduled", "--persist-to", persist,
       "--ip", "127.0.0.1", "--port", String(port),
+      "--inspector-port", String(inspectorPort),
       "--var", "SESSION_SECRET:beta-runtime-local-testing-secret-not-for-release",
       "--log-level", "error"
     ], { cwd: root, env: { ...process.env, CI: "1",
@@ -1213,7 +1218,8 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
         await page.waitForFunction(()=>document.querySelector("#merchant-refresh")?.textContent.includes("Renova em"));
         await page.goto(base+"/world.html?coleta=forest#resource-nodes");
         await page.locator("#resource-node-list .resource-node-card").first().waitFor();
-        assert.equal(await page.locator("#resourceMapFilter").inputValue(),"forest");
+        assert.equal(await page.locator("#resourceMapType").inputValue(),"forest");
+        assert.equal(await page.locator("#resourceMapFilter").inputValue(),"all");
         const nodeNames=await page.locator("#resource-node-list .resource-node-name").allTextContents();
         assert.ok(nodeNames.length>0&&nodeNames.every(name=>name.startsWith("Floresta")));
         await page.getByRole("link",{name:"Trocar recursos no mercador"}).click();
@@ -1509,7 +1515,8 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
         await page.locator(".map-center svg").waitFor({state:"visible"});
         await page.locator("#resources .world-resource-art").first().waitFor({state:"visible"});
         await page.locator(".resource-node-pin .world-resource-art").first().waitFor({state:"visible"});
-        assert.equal(await page.locator("#resourceMapFilter").inputValue(),"farm","merchant link applies its resource type");
+        assert.equal(await page.locator("#resourceMapType").inputValue(),"farm","merchant link applies its resource type");
+        assert.equal(await page.locator("#resourceMapFilter").inputValue(),"all","merchant link does not constrain occupation");
         assert.equal(await page.locator("#resource-nodes a").getAttribute("href"),"/market.html#merchant");
         const farmPins=page.locator(".resource-node-pin");
         assert.equal(await farmPins.count(),await page.locator(".resource-node-card").count());
@@ -1531,12 +1538,14 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
         await farmCard.getByRole("button",{name:"Recolher tropas"}).waitFor();
         assert.equal(await militia.inputValue(),"0","confirmed deployment clears the shared formation");
         await page.locator("#resourceMapFilter").selectOption("mine-owned");
+        assert.equal(await page.locator("#resourceMapType").inputValue(),"farm","type survives status changes");
         assert.equal(await selectedFarm.getAttribute("data-node-id"),farmId);
         await farmCard.getByRole("button",{name:"Coletar",exact:true}).click();
         await page.waitForFunction(()=>document.querySelector("#rally-status").textContent.includes("Coleta concluída: 5.000.000"));
         await farmCard.getByRole("button",{name:"Recolher tropas"}).click();
         await page.waitForFunction(()=>document.querySelector("#resourceMapCount").textContent==="0 nós");
         await page.locator("#resourceMapFilter").selectOption("all");
+        await page.locator("#resourceMapType").selectOption("all");
 
         await page.locator("#worldMonsterLevel").selectOption("3");
         assert.equal(await page.locator(".world-monster-pin:visible").count(),1);
@@ -1561,6 +1570,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
         await page.evaluate(()=>localStorage.setItem("coi_graphics_preference","balanced"));
         await page.reload();
         await page.locator("#resourceMapFilter").selectOption("all");
+        await page.locator("#resourceMapType").selectOption("all");
         await page.locator("#worldMap").scrollIntoViewIfNeeded();
         await page.waitForFunction(()=>window.__coiWorldMap3D?.diagnostics().rebuilds.marches>0);
         await page.waitForFunction(()=>document.querySelector(".world-monster-pin")?.style.left.endsWith("px"));

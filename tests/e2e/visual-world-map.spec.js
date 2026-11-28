@@ -128,7 +128,13 @@ test("mobile map frames remote coordinates and returns to the player's castle", 
   await page.getByRole("button", { name: "Próximos castelos" }).click();
   await expect(page.getByRole("button", { name: /Fortaleza do Norte/ })).toBeVisible();
   await expect(castle).toHaveCount(0);
+  await page.getByRole("button", { name: /Fortaleza do Norte/ }).click();
+  await expect(page.locator("#territoryDetails")).toContainText("Fortaleza do Norte");
   await page.getByRole("button", { name: "Voltar ao castelo" }).click();
   await expect(page.locator(".map-center")).toBeVisible();
   await expect(page.getByRole("button", { name: /Bosque Local/ })).toBeVisible();
+  await expect(page.getByLabel("X", { exact: true })).toHaveValue("-50");
+  await expect(page.getByLabel("Z", { exact: true })).toHaveValue("-45");
+  await expect(page.locator("#territoryDetails")).not.toContainText("Fortaleza do Norte");
+  await expect(page.locator("#attack")).toBeDisabled();
 });

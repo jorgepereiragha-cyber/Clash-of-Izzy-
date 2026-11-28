@@ -149,3 +149,25 @@ test("creature anatomy distinguishes wolf, boar, bear and drake without color cu
  assert.equal(new Set([wolf,boar,bear,drake].map(withoutColor)).size,4);
  for(const parts of [wolf,boar,bear,drake])assert.ok(parts.length<=12);
 });
+
+test("hunt availability distinguishes server-confirmed readiness, energy, level and respawn",async()=>{
+ const {runInNewContext}=await import("node:vm");
+ const ui=await readFile(new URL("../scripts/world-monster-preview.js",import.meta.url),"utf8");
+ const start=ui.indexOf("function monsterReadiness("),end=ui.indexOf("const READINESS_LABEL",start);
+ assert.ok(start>=0&&end>start);
+ const classify=runInNewContext(ui.slice(start,end)+"\nmonsterReadiness");
+ const monster={hp:80,level:3},progress={unlockedLevel:3,energy:12,energyCosts:{3:12}};
+ assert.equal(classify(monster,progress,true),"ready");
+ assert.equal(classify(monster,{...progress,energy:11},true),"energy");
+ assert.equal(classify(monster,{...progress,unlockedLevel:1},true),"locked");
+ assert.equal(classify({...monster,hp:0},progress,true),"respawning");
+ assert.equal(classify(monster,progress,false),"unknown");
+ assert.equal(classify(monster,null,true),"unknown");
+ assert.equal(classify(monster,{...progress,energyCosts:{}},true),"unknown");
+ assert.match(ui,/readinessFilter\?\.addEventListener\("change",applyLevelFilter\)/);
+ assert.match(ui,/button\.dataset\.readiness=readiness/);
+ assert.match(ui,/combatEnabled=false;\s*applyLevelFilter\(\)/);
+ const html=await readFile(new URL("../world.html",import.meta.url),"utf8");
+ assert.match(html,/id="worldMonsterReadiness"/);
+ for(const key of ["ready","energy","locked","respawning","unknown"])assert.ok(html.includes('value="'+key+'"'));
+});
