@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
-import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals,recallEmptyResourceExpedition,settleEmptyResourceExpedition,settleLoadedResourceExpedition,harvestResourceExpedition} from "../resource-expeditions.js";
+import {dispatchResourceExpedition,canonicalExpeditionUnits,advanceResourceExpeditionArrivals,recallEmptyResourceExpedition,settleEmptyResourceExpedition,settleLoadedResourceExpedition,harvestResourceExpedition,reconcileKingdomResourceExpeditions} from "../resource-expeditions.js";
 const schema=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
 const req="00000000-0000-4000-8000-000000000001";
 const req2="00000000-0000-4000-8000-000000000002";
@@ -33,6 +33,7 @@ function fixture(){
    return {bind(...args){
     return {
      first:async()=>sql.prepare(query).get(...args),
+     all:async()=>({results:sql.prepare(query).all(...args)}),
      run:async()=>({meta:{changes:Number(sql.prepare(query).run(...args).changes)}}),
      execute:()=>({meta:{changes:Number(sql.prepare(query).run(...args).changes)}})
     };
@@ -206,5 +207,40 @@ test("harvest rollback preserves gathering and stock if node update fails",async
   assert.equal(sql.prepare("SELECT phase FROM resource_expeditions").get().phase,"gathering");
   assert.equal(sql.prepare("SELECT current_resources FROM resource_nodes WHERE id='node_001'").get().current_resources,80);
   assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,0);
+ }finally{sql.close();}
+});
+
+
+test("realm reconciliation is bounded, advances only that realm and settles once",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const a=await dispatch(db);assert.equal(a.ok,true);
+  const b=await dispatch(db,{kingdomId:2,nodeId:"node_002",requestId:req2});assert.equal(b.ok,true);
+  assert.deepEqual(await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:200,limit:1}),{arrivals:1,completed:0,deferred:0,errors:0});
+  assert.equal(sql.prepare("SELECT phase FROM resource_expeditions WHERE kingdom_id=2").get().phase,"outbound");
+  assert.equal((await recallEmptyResourceExpedition(db,{kingdomId:1,id:a.id,now:200})).ok,true);
+  assert.equal((await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:299})).completed,0);
+  assert.equal((await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:300})).completed,1);
+  assert.equal((await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:301})).completed,0);
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=1 AND unit_type='militia'").get().quantity,10);
+  assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=2 AND unit_type='militia'").get().quantity,5);
+  await assert.rejects(reconcileKingdomResourceExpeditions(db,{kingdomId:0,now:300}),/Invalid expedition/);
+  await assert.rejects(reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:300,limit:11}),/Invalid expedition/);
+ }finally{sql.close();}
+});
+
+test("reconciliation reports failed settlement without losing cargo or troops",async()=>{
+ const {sql,db}=fixture();
+ try{
+  const a=await dispatch(db);assert.equal(a.ok,true);
+  await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:200});
+  assert.equal((await harvestResourceExpedition({DB:db,ENVIRONMENT:"beta",BETA_GATHERING_5M_ENABLED:"true"},{kingdomId:1,id:a.id,now:200})).ok,true);
+  sql.exec("CREATE TRIGGER fail_ledger BEFORE INSERT ON resource_ledger BEGIN SELECT RAISE(ABORT,'ledger failure'); END;");
+  assert.equal((await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:300})).errors,1);
+  assert.equal(sql.prepare("SELECT phase FROM resource_expeditions").get().phase,"returning");
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,0);
+  sql.exec("DROP TRIGGER fail_ledger");
+  assert.equal((await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:301})).completed,1);
+  assert.equal(sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,5000000);
  }finally{sql.close();}
 });
