@@ -67,3 +67,20 @@ test("rally countdown presents server deadlines without settling the rally",asyn
  assert.match(ui,/Capacidade de tropas do rally/);
  assert.match(ui,/if\(!document\.hidden\)updateRallyTimers\(\)/);
 });
+
+test("rally join control expires locally without claiming a server settlement",async()=>{
+ const {runInNewContext}=await import("node:vm");
+ const ui=await read("rally-ui.js");
+ const start=ui.indexOf("function rallyCanJoin("),end=ui.indexOf("const rallyTimerRows",start);
+ assert.ok(start>=0&&end>start);
+ const canJoin=runInNewContext(ui.slice(start,end)+"\nrallyCanJoin");
+ const rally={status:"gathering",departure_time:1300,troop_capacity:100,total_troops:90,joined:0};
+ assert.equal(canJoin(rally,1299000),true);
+ assert.equal(canJoin(rally,1300000),false);
+ assert.equal(canJoin({...rally,total_troops:100},1000000),false);
+ assert.equal(canJoin({...rally,joined:1},1000000),false);
+ assert.equal(canJoin({...rally,status:"marching"},1000000),false);
+ assert.equal(canJoin({...rally,troop_capacity:null},1000000),false);
+ assert.equal(rally.status,"gathering");
+ assert.match(ui,/joinButton\.disabled=busy\|\|!rallyCanJoin\(rally,now\)/);
+});
