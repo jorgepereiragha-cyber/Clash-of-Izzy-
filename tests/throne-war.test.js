@@ -198,3 +198,18 @@ test("map displays the authoritative duration rather than obsolete fixed text",a
  assert.match(ui,/throneHoldLabel\(throne\.holdRequiredMinutes\)/);
  assert.match(ui,/throneHoldLabel\(outcome\.battle\.holdMinutes\?\?state\?\.throne\?\.holdRequiredMinutes\)/);
 });
+
+
+test("throne dates interpret D1 UTC and explicit offsets as the same instant",()=>{
+ const formats=[origin,"2026-11-01 00:00:00","2026-10-31T21:00:00-03:00","2026-11-01T00:00:00.000"];
+ for(const format of formats){
+  assert.deepEqual(throneTimeline(format,at(35,1)),throneTimeline(origin,at(35,1)));
+  assert.equal(mayCoronate({occupation_cycle:0,occupying_alliance_id:7,occupied_since:"2026-12-06 01:00:00",crowned_cycle:null},format,at(35,3.5)),true);
+ }
+ for(const malformed of [null,"","2026-11-01","not-a-date"])assert.throws(()=>throneTimeline(malformed,at(35)));
+});
+test("public throne state never treats null cycle as the first contest",()=>{
+ const view=thronePublicView({realm_id:1,unlocked_at:origin},{occupation_cycle:null,occupying_alliance_id:7,crowned_cycle:null,crowned_alliance_id:7},at(35));
+ assert.equal(view.occupantAllianceId,null);
+ assert.equal(view.kingAllianceId,null);
+});
