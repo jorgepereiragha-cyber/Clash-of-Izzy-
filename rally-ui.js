@@ -208,11 +208,16 @@ function rallyTimingLabel(rally,now=Date.now()){
  const label=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
  return (rally.status==="gathering"?"Partida prevista em ":"Chegada prevista em ")+label;
 }
+function rallyCanJoin(rally,now=Date.now()){
+ const capacity=rally.troop_capacity,total=rally.total_troops;
+ return rally.status==="gathering"&&!rally.joined&&Number.isFinite(now)&&Number.isFinite(rally.departure_time)&&rally.departure_time>now/1000&&Number.isSafeInteger(capacity)&&capacity>0&&Number.isSafeInteger(total)&&total>=0&&total<capacity;
+}
 const rallyTimerRows=[];
 function updateRallyTimers(now=Date.now()){
- for(const {rally,label} of rallyTimerRows){
+ for(const {rally,label,joinButton} of rallyTimerRows){
   const message=rallyTimingLabel(rally,now);
   if(label.textContent!==message)label.textContent=message;
+  if(joinButton)joinButton.disabled=busy||!rallyCanJoin(rally,now);
  }
 }
 function renderRallies(){
@@ -227,7 +232,8 @@ function renderRallies(){
   const meta=make("p","",nodeLabel({node_type:rally.node_type,level:rally.node_level})+" · "+fmt(rally.total_power)+" poder");
   const members=make("p","",fmt(rally.member_count)+" participantes");
   const timer=make("p","resource-node-yield",rallyTimingLabel(rally));
-  rallyTimerRows.push({rally,label:timer});
+  const timerRow={rally,label:timer,joinButton:null};
+  rallyTimerRows.push(timerRow);
   card.append(heading,meta,members,timer);
   const capacity=Number(rally.troop_capacity),total=Number(rally.total_troops);
   if(Number.isSafeInteger(capacity)&&capacity>0&&Number.isSafeInteger(total)&&total>=0){
@@ -237,10 +243,11 @@ function renderRallies(){
    card.append(make("p","",fmt(total)+" / "+fmt(capacity)+" tropas"),meter);
   }
   if(inAlliance&&rally.status==="gathering"&&!rally.joined){
-   addAction(card,"Enviar reforços",()=>{
+   timerRow.joinButton=addAction(card,"Enviar reforços",()=>{
+    if(busy||!rallyCanJoin(rally)){notify("O período de reunião terminou ou a capacidade foi preenchida. Aguarde a atualização.",true);return;}
     const troops=expeditionTroops();if(!troops)return;
     sendRallyAction("join",{rally_id:rally.id,troops},data=>"Reforços enviados. Poder adicionado: "+fmt(data.power_added)+".");
-   },busy||(Number.isSafeInteger(capacity)&&capacity>0&&Number.isSafeInteger(total)&&total>=capacity));
+   },busy||!rallyCanJoin(rally));
   }
   root.append(card);
  }
