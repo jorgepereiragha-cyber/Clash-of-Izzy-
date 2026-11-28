@@ -3,6 +3,8 @@ wrangler.jsonc
 wrangler.beta.jsonc
 wrangler.preview-migrations.jsonc
 .assetsignore
+.assetsignore.beta
+wrangler.portal.jsonc
 README.md
 .git/**
 .github/**
@@ -15,16 +17,7 @@ hero-catalog.js
 skin-sets.js
 package.json
 
-# In this beta-only branch, retire old public-facing pages from the beta asset bundle.
-# The files stay in Git for the official portal and later production integrations.
-index.html
-portal.html
-apoie.html
-admin.html
-offline.html
-# Exclude only the root PWA manifest; preserve nested gameplay manifests.
-manifest.json
-!assets/3d/manifest.json
+# The independent marketing Worker packages its own directory.
 public-portal/**
 
 # Worker-only modules are bundled by worker.js and must not be published as browser assets.

@@ -127,7 +127,12 @@ async function redeemInvite(request, env, url) {
 }
 
 export async function betaAccessGuard(request, env) {
-  if (env?.ENVIRONMENT !== "beta") return null; // Existing production behavior is untouched.
+  if (env?.ENVIRONMENT !== "beta") {
+    if (/^\/beta-access(?:\.html)?\/?$/.test(new URL(request.url).pathname)) {
+      return new Response("Not found", { status: 404, headers: {"Cache-Control":"no-store"} });
+    }
+    return null;
+  }
   if (!env.DB || env.INVITE_ONLY !== "true") {
     return responseJson({ error: "Servidor de acesso restrito indisponível." }, 503);
   }

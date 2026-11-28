@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, webcrypto } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { betaAccessGuard, betaPaymentDisabled, normalizeInviteCode } from "../beta-access.js";
 import { checkBetaIsolation } from "../beta/check-isolation.mjs";
 
@@ -421,7 +421,8 @@ test("beta landing routes and asset pack do not include old marketing, admin or 
     assert.equal(redirect.status, 302);
     assert.equal(new URL(redirect.headers.get("Location")).pathname, "/kingdom.html");
   }
-  const ignored = new Set(read(".assetsignore").split("\n").map(line => line.trim()));
+  const betaMask = existsSync(new URL("../.assetsignore.beta", import.meta.url)) ? ".assetsignore.beta" : ".assetsignore";
+  const ignored = new Set(read(betaMask).split("\n").map(line => line.trim()));
   for (const file of ["index.html", "portal.html", "apoie.html", "admin.html",
     "offline.html", "manifest.json", "public-portal/**"]) {
     assert.ok(ignored.has(file), file + " must be absent from the beta static bundle");
@@ -430,5 +431,24 @@ test("beta landing routes and asset pack do not include old marketing, admin or 
   for (const file of ["/kingdom.html", "/world.html", "/market.html",
     "/equipment-ui.html", "/alliance.html", "/events.html"]) {
     assert.ok(entry.includes('href="' + file + '"'), file + " must be linked for invited testers");
+  }
+});
+
+
+test("unified release preserves the official PWA and keeps invitation entry private", async () => {
+  if (!existsSync(new URL("../.assetsignore.beta", import.meta.url))) return;
+  const official = new Set(read(".assetsignore").split("\n").map(line => line.trim()));
+  const restricted = new Set(read(".assetsignore.beta").split("\n").map(line => line.trim()));
+  for (const file of ["index.html","portal.html","apoie.html","admin.html","offline.html","manifest.json"]) {
+    assert.ok(!official.has(file), file + " is required in the official bundle");
+    assert.ok(restricted.has(file), file + " must be excluded in the invite bundle");
+  }
+  for (const mask of [official, restricted]) for (const file of ["beta/**","beta-access.js","worker.js","wrangler.beta.jsonc","public-portal/**",".assetsignore.beta"]) assert.ok(mask.has(file));
+  const config = JSON.parse(read("wrangler.jsonc"));
+  assert.ok(config.assets.run_worker_first.includes("/beta-access*"));
+  for (const route of ["/beta-access", "/beta-access.html", "/beta-access/"]) {
+    const denied = await betaAccessGuard(request(route), {ENVIRONMENT:"production"});
+    assert.equal(denied.status,404);
+    assert.match(denied.headers.get("cache-control") || "", /no-store/);
   }
 });

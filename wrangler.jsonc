@@ -11,7 +11,8 @@
     "directory": ".",
     "binding": "ASSETS",
     "run_worker_first": [
-      "/api/*"
+      "/api/*",
+      "/beta-access*"
     ]
   },
   "d1_databases": [
