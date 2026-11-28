@@ -114,6 +114,14 @@ async function listRallies(env,kingdomId){
  `).bind(kingdomId,membership.alliance_id).all();
  return {rallies:rows.results||[],in_alliance:true};
 }
+// Beta uses the same absolute map coordinates as the castle and tactical map.
+export function rallyTravelSeconds(origin,target,marchSpeedPercent=0){
+ if(![origin?.x,origin?.z,target?.x,target?.z].every(Number.isFinite))return null;
+ const bonus=Number.isFinite(marchSpeedPercent)?Math.max(0,marchSpeedPercent):0;
+ const distance=Math.hypot(target.x-origin.x,target.z-origin.z);
+ const seconds=Math.max(60,Math.ceil((distance/10)/(1+bonus/100)));
+ return Number.isSafeInteger(seconds)?seconds:null;
+}
 async function createRally(env,kingdomId,body){
  const membership=await env.DB.prepare("SELECT alliance_id FROM alliance_members WHERE kingdom_id=?").bind(kingdomId).first();
  if(!membership)return reply({error:"Você precisa estar em uma aliança para criar um rally."},403);
@@ -128,9 +136,15 @@ async function createRally(env,kingdomId,body){
  if(marchError)return marchError;
  const troopJson=JSON.stringify(troops),count=Object.keys(troops).length;
  const rallyId=crypto.randomUUID(),now=Math.floor(Date.now()/1000),duration=300;
- const distance=Math.hypot(Number(node.map_x),Number(node.map_y));
+ let origin={x:0,z:0};
+ if(env.ENVIRONMENT==="beta"){
+  const home=await env.DB.prepare("SELECT map_x,map_z FROM kingdoms WHERE id=?").bind(kingdomId).first();
+  if(!home||!Number.isFinite(home.map_x)||!Number.isFinite(home.map_z))return reply({error:"Coordenadas do castelo indisponíveis. Atualize o mapa."},409);
+  origin={x:home.map_x,z:home.map_z};
+ }
  const petBonuses=await getPetBonuses(env,kingdomId);
- const travelSeconds=Math.max(60,Math.ceil((distance/10)/(1+petBonuses.marchSpeedPercent/100)));
+ const travelSeconds=rallyTravelSeconds(origin,{x:node.map_x,z:node.map_y},petBonuses.marchSpeedPercent);
+ if(travelSeconds===null)return reply({error:"Coordenadas do destino indisponíveis."},409);
  const arrival=now+duration+travelSeconds;
  const withdrawal=withdrawalStatement(
   troopJson,kingdomId,
