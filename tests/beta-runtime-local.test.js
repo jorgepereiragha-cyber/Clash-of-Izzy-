@@ -1625,3 +1625,111 @@ test("construction preview reports only missing resources and special materials"
  assert.equal(shortages(option,{wood:300,stone:200},[{item_key:"royal_blueprint",quantity:2}]).length,0);
  assert.equal(shortages(null,{},[]).length,0);
 });
+
+test("actual local Worker and D1 settle individual expeditions with feature flags enabled", {timeout:180_000}, async()=>{
+ const persist=await mkdtemp(path.join(os.tmpdir(),"coi-expedition-runtime-"));
+ // Use the same ignored local config name as the preceding serial test.
+ const cfgFile=path.join(root,"wrangler.beta.local-smoke.jsonc");
+ let child;
+ let output="";
+ try{
+  const config=JSON.parse(await readFile(path.join(root,"wrangler.beta.jsonc"),"utf8"));
+  const production=JSON.parse(await readFile(path.join(root,"wrangler.jsonc"),"utf8"));
+  assert.equal(config.vars.ENVIRONMENT,"beta");
+  assert.equal(config.vars.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED,"false");
+  assert.equal(config.vars.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED,"false");
+  assert.equal(config.vars.BETA_LIVE_PAYMENTS_APPROVED,"false");
+  assert.notEqual(testUuid,production.d1_databases[0].database_id);
+  assert.notEqual(testUuid,production.previews.d1_databases[0].database_id);
+  config.d1_databases[0].database_id=testUuid;
+  config.vars.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED="true";
+  config.vars.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED="true";
+  await writeFile(cfgFile,JSON.stringify(config));
+  const common=["--config",path.basename(cfgFile),"d1"];
+  await command([...common,"migrations","apply","clash-of-izzy-beta-db","--local","--persist-to",persist]);
+  await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--file","beta/schema.sql"]);
+  const sql=async statement=>{
+   const result=JSON.parse((await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--json","--command",statement])).trim());
+   assert.ok(result.every(row=>row.success===true));
+   return result[0].results;
+  };
+  const invite="IZZY-"+"D".repeat(20),otherInvite="IZZY-"+"E".repeat(20);
+  await sql("INSERT INTO beta_invites(code_hash,max_uses) VALUES('"+createHash("sha256").update(invite).digest("hex")+"',1),('"+createHash("sha256").update(otherInvite).digest("hex")+"',1)");
+  const port=await freePort();let inspector=await freePort();while(inspector===port)inspector=await freePort();
+  const base="http://127.0.0.1:"+port;
+  child=spawn(process.execPath,[wrangler,"--config",path.basename(cfgFile),"dev","--local","--test-scheduled","--persist-to",persist,"--ip","127.0.0.1","--port",String(port),"--inspector-port",String(inspector),"--var","SESSION_SECRET:local-expedition-test-secret-not-for-release","--log-level","error"],{cwd:root,env:{...process.env,CI:"1",WRANGLER_SEND_METRICS:"false",NO_COLOR:"1"},stdio:["ignore","pipe","pipe"]});
+  const append=chunk=>{output=(output+String(chunk)).slice(-30000);};
+  child.stdout.on("data",append);child.stderr.on("data",append);
+  await ready(base,child,()=>output);
+  const endpoint="/api/game/resource-expeditions/";
+  assert.equal((await http(base,endpoint+"list")).status,403);
+  const player=async code=>{
+   const joined=await http(base,"/api/beta/invite/redeem",{method:"POST",body:{code},origin:base});
+   assert.equal(joined.status,200);
+   const cookie=joined.headers.get("set-cookie")?.split(";")[0];
+   assert.match(cookie||"",/^__Host-izzy_beta=[a-f0-9]{64}$/);
+   const start=await http(base,"/api/game/start",{method:"POST",body:{},cookie});
+   assert.equal(start.status,201);
+   const auth={cookie,bearer:start.data.token};
+   const kingdomId=Number(start.data.state.kingdom.id);
+   assert.ok(Number.isSafeInteger(kingdomId)&&kingdomId>0);
+   return {auth,kingdomId};
+  };
+  const a=await player(invite),b=await player(otherInvite);
+  const call=(p,action,body)=>http(base,endpoint+action,{...p.auth,method:body?"POST":"GET",body});
+  const state=async p=>{
+   const response=await http(base,"/api/game/state",p.auth);
+   assert.equal(response.status,200);
+   return response.data.state;
+  };
+  const army=s=>Number(s.troops.find(t=>t.unit_type==="militia"&&t.tier===1)?.quantity||0);
+  const before=await state(a);assert.ok(army(before)>0);
+  assert.equal(before.resourceExpeditionDispatchEnabled,true);
+  assert.equal((await call(a,"list")).data.dispatchEnabled,true);
+  assert.equal((await http(base,endpoint+"list",{cookie:a.auth.cookie})).status,401);
+  const world=await http(base,"/api/game/rally/world",a.auth);
+  assert.equal(world.status,200);
+  const node=world.data.nodes.find(n=>!n.occupied_by&&!n.reserved_by_rally&&n.collection_amount===5000000);
+  assert.ok(node);assert.match(node.id,/^node_\d{3}$/);
+  const requestId=randomUUID();
+  const payload={nodeId:node.id,requestId,units:{militia:1}};
+  const dispatched=await call(a,"dispatch",payload);
+  assert.equal(dispatched.status,201,JSON.stringify(dispatched.data));
+  const id=dispatched.data.id;assert.equal(id,a.kingdomId+":"+requestId);
+  assert.equal((await call(a,"dispatch",payload)).data.replayed,true);
+  assert.equal((await call(b,"dispatch",{...payload,requestId:randomUUID()})).status,409);
+  assert.equal((await call(b,"harvest",{id})).status,404);
+  const outbound=await state(a);
+  assert.equal(army(outbound),army(before)-1);
+  assert.ok(outbound.resourceExpeditions.some(e=>e.id===id&&e.phase==="outbound"));
+  assert.deepEqual((await call(b,"list")).data.expeditions,[]);
+  assert.equal((await call(a,"harvest",{id})).status,409);
+  const ledger=async()=> (await sql("SELECT COUNT(*) AS n,COALESCE(SUM(amount),0) AS total FROM resource_ledger WHERE kingdom_id="+a.kingdomId+" AND reason='expedition:"+id+"'"))[0];
+  assert.deepEqual(await ledger(),{n:0,total:0});
+  // Only the disposable local DB clock is moved; the Worker still performs settlement.
+  await sql("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id='"+id+"' AND phase='outbound'");
+  assert.ok((await call(a,"list")).data.expeditions.some(e=>e.id===id&&e.phase==="gathering"));
+  const harvest=await call(a,"harvest",{id});
+  assert.equal(harvest.status,200,JSON.stringify(harvest.data));
+  assert.equal(harvest.data.amount,5000000);
+  assert.equal((await call(a,"harvest",{id})).data.replayed,true);
+  assert.deepEqual(await ledger(),{n:0,total:0});
+  const returning=await state(a);
+  assert.equal(army(returning),army(before)-1);
+  assert.ok(returning.resourceExpeditions.some(e=>e.id===id&&e.phase==="returning"));
+  await sql("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id='"+id+"' AND phase='returning'");
+  const done=await state(a);
+  assert.equal(army(done),army(before));
+  assert.ok(!done.resourceExpeditions.some(e=>e.id===id));
+  assert.deepEqual(await ledger(),{n:1,total:5000000});
+  await state(a);assert.deepEqual(await ledger(),{n:1,total:5000000});
+  console.log("Local Worker/D1 expedition: authenticated dispatch, competing reservation, private state, exactly-once harvest and return.");
+ }finally{
+  if(child){
+   child.kill("SIGTERM");
+   await Promise.race([new Promise(resolve=>child.once("close",resolve)),delay(3000)]).catch(()=>{});
+   if(child.exitCode===null)child.kill("SIGKILL");
+  }
+  await rm(cfgFile,{force:true});await rm(persist,{recursive:true,force:true});
+ }
+});
