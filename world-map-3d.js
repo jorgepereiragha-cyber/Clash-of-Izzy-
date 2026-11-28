@@ -1,6 +1,6 @@
 import {createWorldMonsterLayer} from "./scripts/world-monster-models.js";
 import { castleSkinPalettes } from "./scripts/castle-skin-visuals.js";
-import {worldTerrainHeight,worldTerrainBlend,worldRiverDistance,worldRiverRibbon,worldGroundUV,createWorldGroundDetail} from "./scripts/world-map-terrain.js";
+import {worldTerrainHeight,worldTerrainBlend,worldRiverDistance,worldRiverRibbon,worldGroundUV,createWorldGroundDetail,createWorldArchitectureDetail} from "./scripts/world-map-terrain.js";
 import * as THREE from "three";
 import { readGraphicsChoice } from "./scripts/kingdom-visual-preferences.js";
 import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
@@ -217,6 +217,34 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     }
   }
 
+  const architectureTextures=new Set();
+  function installArchitectureDetail(){
+    if(quality==="low"||architectureTextures.size)return;
+    const themes=Object.values(castleSkinMaterials);
+    for(const [kind,materials] of [
+      ["stone",[shared.stone,shared.stoneLight,...themes.flatMap(t=>[t.wall,t.wallLight])]],
+      ["roof",[shared.roof,...themes.map(t=>t.roof)]]
+    ]){
+      const {size,data}=createWorldArchitectureDetail(kind);
+      const map=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);
+      map.colorSpace=THREE.NoColorSpace;
+      map.wrapS=map.wrapT=THREE.RepeatWrapping;
+      map.magFilter=THREE.LinearFilter;
+      map.minFilter=THREE.LinearMipmapLinearFilter;
+      map.generateMipmaps=true;
+      map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+      map.needsUpdate=true;
+      architectureTextures.add(map);
+      for(const material of materials){material.map=map;material.needsUpdate=true;}
+    }
+  }
+  function releaseArchitectureDetail(){
+    for(const material of [...Object.values(shared),...Object.values(castleSkinMaterials).flatMap(theme=>Object.values(theme))]){
+      if(architectureTextures.has(material.map)){material.map=null;material.needsUpdate=true;}
+    }
+    for(const map of architectureTextures)map.dispose();
+    architectureTextures.clear();
+  }
   function installGroundDetail(){
     if(quality==="low"||shared.terrainGround.map)return;
     const {size,data}=createWorldGroundDetail();
@@ -732,6 +760,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     window.__coiWorldGraphicsQuality = "low";
     renderer.shadowMap.enabled = false;
     releaseGroundDetail();
+    releaseArchitectureDetail();
     if (worldSunLight) worldSunLight.castShadow = false;
     worldRoot.traverse(object => { if ("castShadow" in object) object.castShadow = false; });
     resize(); // Reapplies the low-end pixel budget and ratio cap.
@@ -849,6 +878,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       renderer.dispose();
       renderer.domElement.remove();
     }
+    releaseArchitectureDetail();
     releaseGroundDetail();
     Object.values(shared).forEach(material => material.dispose());
     Object.values(castleSkinMaterials).forEach(theme => Object.values(theme).forEach(material => material.dispose()));
@@ -901,6 +931,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       scene.add(worldRoot);
       worldRoot.add(terrainRoot, routeRoot, territoryRoot, armyRoot);
       installGroundDetail();
+      installArchitectureDetail();
       createGround();
       homeCastleGroup=createCastle(terrainRoot,0,0,1.4,"home",Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel);
       resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
