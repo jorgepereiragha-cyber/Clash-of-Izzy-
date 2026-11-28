@@ -280,7 +280,7 @@ test("collection estimate matches server rounding and disables empty node collec
  assert.equal(estimate({current_resources:4000000,collection_amount:0}),0);
  assert.equal(estimate({current_resources:5000000,collection_amount:5000000}),5000000);
  assert.match(server,/available>=betaHarvestThreshold\(node\)\?5000000:0/);
- assert.match(ui,/addAction\(actions,"Coletar",\(\)=>runNodeAction\("collect",node\),busy\|\|amount<1\)/);
+ assert.match(ui,/addAction\(actions,"Coletar",\(\)=>runNodeAction\("collect",node\),busy\|\|!rallySnapshotFresh\|\|amount<1\)/);
  assert.match(ui,/Aguardando regeneração para coletar/);
 });
 test("monster search favors living unlocked targets with sufficient hunt energy",async()=>{
