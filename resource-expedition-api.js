@@ -1,6 +1,7 @@
 // Only invoked after the Worker's existing invite, player session and rate-limit gates.
 // Neither kingdom ownership, speed, slot count nor troop capacity comes from the client.
-import {expeditionAccountingEnabled} from "./resource-expedition-accounting.js";
+import {expeditionAccountingEnabled,expeditionDispatchEnabled} from "./resource-expedition-accounting.js";
+export {expeditionDispatchEnabled} from "./resource-expedition-accounting.js";
 import {dispatchResourceExpedition,harvestResourceExpedition,recallEmptyResourceExpedition,reconcileKingdomResourceExpeditions,listKingdomResourceExpeditions} from "./resource-expeditions.js";
 import {marchCapacityForKingdom} from "./march-capacity.js";
 import {marchSlots} from "./march-slots.js";
@@ -8,9 +9,7 @@ import {getPetBonuses} from "./pets.js";
 import {notifyWorldChanged} from "./scripts/eldoria-world-notify.js";
 
 const reply=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
-export function expeditionDispatchEnabled(env){
- return expeditionAccountingEnabled(env)&&env.GAME_4X_SYSTEMS_ENABLED==="true"&&env.BETA_GATHERING_5M_ENABLED==="true"&&env.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true";
-}
+
 export async function handleResourceExpedition(request,env,publicPlayerId,path,body={}){
  if(!expeditionAccountingEnabled(env))return reply({error:"Expedições indisponíveis."},404);
  if(!["list","dispatch","harvest","recall"].includes(path))return reply({error:"Rota inválida."},404);
