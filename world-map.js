@@ -3,7 +3,7 @@ import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-a
 import { throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
 import { clampMapViewport, mapViewportTransform, nextMapZoom } from "./world-map-viewport.js";
 import { tacticalWorldBounds,tacticalWorldPoint } from "./world-map-viewport.js";
-import { marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition } from "./scripts/march-visual-path.js";
+import { marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
 
@@ -298,7 +298,7 @@ function renderMap() {
 window.addEventListener("coi:world-map-2d-fallback", () => {
   if (state?.kingdom) renderMap();
 });
-window.setInterval(()=>{if(!document.hidden)tacticalMarches();},1000);
+window.setInterval(()=>{if(!document.hidden){tacticalMarches();updateMarchCountdowns();}},1000);
 window.addEventListener("coi:monster-selected",({detail})=>{
   selectedHunt=detail.monster?detail:null;
   if(!state)return;
@@ -536,10 +536,22 @@ function renderDetails() {
       : "Escolha as tropas e uma ação. O servidor confirma custos, disponibilidade e resultado.";
   renderTroops();
 }
+const marchCountdownRows = [];
+function updateMarchCountdowns(now = Date.now()){
+  for(const {march,label,bar} of marchCountdownRows){
+    const countdown=marchCountdown(march,now);
+    if(!countdown)continue;
+    const message=countdown.seconds>0?"Chegada em "+countdown.label:"Aguardando confirmação do servidor";
+    if(label.textContent!==message)label.textContent=message;
+    if(countdown.progress!==null)bar.value=countdown.progress;
+    else bar.removeAttribute("value");
+  }
+}
 function renderMarches() {
+  marchCountdownRows.length=0;
   const root = $("marches");
   root.replaceChildren();
-  const marches = state.marches || [];
+  const marches = prioritizeMarches(state.marches);
   if (!marches.length) {
     root.append(make("div", "muted", "Nenhuma marcha registrada."));
     return;
@@ -559,7 +571,18 @@ function renderMarches() {
     const title = make("strong", "", (types[march.march_type] || "Marcha") + " · " + (march.monster_name || territories.get(Number(march.target_territory_id)) || "Território"));
     const date = march.arrives_at ? new Date(marchTimestamp(march.arrives_at)).toLocaleString("pt-BR") : "—";
     card.append(title, make("div", "muted", statuses[march.status]||"Situação indisponível"));
-    if(march.status==="marching")card.append(make("div","muted","Chegada prevista: "+date));
+    if(march.status==="marching"){
+      card.append(make("div","muted","Chegada prevista: "+(date==="Invalid Date"?"—":date)));
+      if(marchCountdown(march)){
+        const label=make("div","muted");
+        const bar=make("progress");
+        bar.max=1;
+        bar.style.width="100%";
+        bar.setAttribute("aria-label","Progresso previsto da marcha");
+        card.append(label,bar);
+        marchCountdownRows.push({march,label,bar});
+      }
+    }
     const composition=readMarchComposition(march.units_json);
     if(composition.length)card.append(make("div","muted","Formação: "+composition.map(u=>UNIT_NAMES[u.type]+" × "+fmt(u.count)).join(" · ")));
     const report=scoutReports.get(Number(march.id));
@@ -576,6 +599,7 @@ function renderMarches() {
     }
     root.append(card);
   }
+  updateMarchCountdowns();
 }
 async function updateRealmCards({background=false}={}){
   const grid=$("realmGrid"),label=$("realmStatus");
