@@ -95,7 +95,7 @@ test("the beta config never binds either existing D1 and intercepts all asset re
   assert.equal(isolation.ok, true, isolation.errors.join("; "));
   assert.equal(betaConfig.triggers, undefined);
   assert.match(read("worker.js"), /const betaGateResponse=await betaAccessGuard\(request,env\);/);
-  assert.match(read("worker.js"), /if\(env\.ENVIRONMENT==="beta"&&advanced4xEnabled\(env\)\)requiredTables\.push\("intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger"\)/);
+  assert.match(read("worker.js"), /if\(advanced4xEnabled\(env\)\)requiredTables\.push\("intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger"\)/);
 });
 
 test("production behavior stays unchanged and beta fails closed on missing prerequisites", async () => {
