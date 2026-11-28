@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { readGraphicsChoice } from "./scripts/kingdom-visual-preferences.js";
 import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
 import { marchTimestamp, marchVisualProgress, marchVisualPoint, planMarchFormation, planMarchRepresentatives } from "./scripts/march-visual-path.js";
-import {worldSceneBounds,worldSceneFrame} from "./world-map-viewport.js";
+import {worldSceneBounds,worldSceneFrame,clipWorldRoute,worldPointVisible} from "./world-map-viewport.js";
 import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
 
 /*
@@ -520,8 +520,10 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       const x = Number(territory.x) || 0;
       const z = Number(territory.z) || 0;
       const origin=visualHome();
+      const route=clipWorldRoute(origin,{x,z},worldState?.sectorBounds);
+      if(!route)continue;
       const points=Array.from({length:19},(_,i)=>{
-        const p=marchVisualPoint(origin,{x,z},i/18);
+        const p=marchVisualPoint(route.start,route.end,i/18);
         return new THREE.Vector3(p.x,terrainHeight(p.x,p.z)+.10,p.z);
       });
       const curve=new THREE.CatmullRomCurve3(points);
@@ -621,10 +623,15 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   function updateMarchPositions(now) {
     for (const march of activeMarches) {
       const target = march.monsterTarget || territoryLookup.get(march.targetId);
-      if (!target) continue;
+      if (!target || target.x==null || target.z==null || !Number.isFinite(Number(target.x)) || !Number.isFinite(Number(target.z))) {
+        march.group.visible=false;
+        continue;
+      }
       const progress=marchVisualProgress(now,march.startAt,march.endAt);
       const origin=visualHome();
-      const point=marchVisualPoint(origin,{x:Number(target.x)||0,z:Number(target.z)||0},progress);
+      const point=marchVisualPoint(origin,{x:Number(target.x),z:Number(target.z)},progress);
+      march.group.visible=worldPointVisible(point,worldState?.sectorBounds);
+      if(!march.group.visible)continue;
       march.group.position.set(point.x,terrainHeight(point.x,point.z)+.15,point.z);
       march.group.rotation.y=point.heading;
       const moving=!reduceMotion && quality!=="low" && progress>0 && progress<1;
@@ -759,6 +766,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       homeCastleGroup=createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel);
       visualRebuilds.home++;
     }
+    if(homeCastleGroup)homeCastleGroup.visible=worldPointVisible(visualHome(),nextState.sectorBounds);
     if(keys.features!==previous?.features){rebuildTerritories();visualRebuilds.features++;}
     if(keys.routes!==previous?.routes){rebuildRoads();visualRebuilds.routes++;}
     if(keys.marches!==previous?.marches){rebuildMarches();visualRebuilds.marches++;}
