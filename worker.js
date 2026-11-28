@@ -29,7 +29,8 @@ import { handleValhallaAdmin } from "./valhalla-admin.js";
 import { handleRally, processDueRallies, detachedTroops, DETACHED_TROOPS_SQL } from "./rally.js";
 import {marchCapacity,marchCapacityForKingdom,withinMarchCapacity} from "./march-capacity.js";
 import {marchSlots} from "./march-slots.js";
-import {expeditionSlotSuffix,expeditionTroopSuffix,withExpeditionSlotGuard} from "./resource-expedition-accounting.js";
+import {handleResourceExpedition} from "./resource-expedition-api.js";
+import {expeditionAccountingEnabled,expeditionSlotSuffix,expeditionTroopSuffix,withExpeditionSlotGuard} from "./resource-expedition-accounting.js";
 import { resolveDueMarchKingdoms } from "./march-scheduler-policy.js";
 import { ENHANCEMENT_COSTS, FRAGMENT_RECIPES, enhancementLevel, enhancementCost, enhancedStats, reinforcementSetBonus, pveFragmentReward } from "./equipment-enhancement.js";
 import {realmStatusView} from "./realm-progression.js";
@@ -2350,6 +2351,7 @@ export default {
     requiredTables.push("equipment_fragments");
     if(specialCityEnabled(env))requiredTables.push("city_special_buildings");
     if(env.ENVIRONMENT==="beta")requiredTables.push("beta_invites","beta_access_sessions","beta_redeem_attempts","world_monsters","monster_hunt_progress","monster_hunt_marches");
+    if(expeditionAccountingEnabled(env))requiredTables.push("resource_expeditions");
     // An enabled 4X beta must fail readiness until all additive 0041 tables exist.
     if(env.ENVIRONMENT==="beta"&&advanced4xEnabled(env))requiredTables.push("intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger");
     let missingTables=[...requiredTables];
@@ -3020,6 +3022,23 @@ export default {
         const kingdom=await env.DB.prepare("SELECT k.id,k.map_region FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
         if(!kingdom)return json({error:"Reino não encontrado."},404);
         return json(await readWorldSector(env.DB,kingdom,sector));
+      }
+      if(url.pathname.startsWith("/api/game/resource-expeditions/")){
+        if(!expeditionAccountingEnabled(env))return json({error:"Expedições indisponíveis."},404);
+        const path=url.pathname.slice("/api/game/resource-expeditions/".length);
+        if(!["list","dispatch","harvest","recall"].includes(path))return json({error:"Rota inválida."},404);
+        const isWrite=request.method==="POST";
+        if(request.method!==(path==="list"?"GET":"POST"))return json({error:"Método não permitido."},405);
+        // Reuse rally limits to prevent a new route from multiplying military action quotas.
+        const playerLimit=await rateLimitDecision(env,isWrite?"rally-write-player":"rally-read-player",playerId,isWrite?20:120,60);
+        if(playerLimit)return playerLimit;
+        if(isWrite){
+          const networkLimit=await rateLimitDecision(env,"rally-write-network",request.headers.get("CF-Connecting-IP")||"unknown",120,60);
+          if(networkLimit)return networkLimit;
+        }
+        const body=isWrite?await readBody(request,8192):{};
+        if(body.__bodyError)return json({error:"Solicitação de expedição inválida."},body.__bodyError==="payload_too_large"?413:400);
+        return await handleResourceExpedition(request,env,playerId,path,body);
       }
       if(url.pathname.startsWith("/api/game/rally/")){
         const rallyPath=url.pathname.slice("/api/game/rally/".length);
