@@ -18,6 +18,9 @@ export function assertAndroidReleaseServer(health, httpStatus) {
   if (!Array.isArray(health.missingTables) || health.missingTables.length !== 0) {
     throw new Error("Há tabelas D1 ausentes no backend de produção.");
   }
+  if (health.gameplay4xEnabled !== true) {
+    throw new Error("Modo 4X de Eldoria ainda não está ativo no Worker de produção: release completa bloqueada.");
+  }
   return { compatible: true, contract: REQUIRED_ANDROID_CONTRACT };
 }
 
@@ -25,6 +28,7 @@ export async function checkAndroidReleaseServer(fetchImpl = fetch) {
   const response = await fetchImpl(LIVE_API_URL, {
     method: "GET",
     redirect: "error",
+    cache: "no-store",
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(12000)
   });
