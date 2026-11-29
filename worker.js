@@ -1,4 +1,4 @@
-import {civilizationSelectionEnabled,readCivilizationState,selectCivilization} from "./civilization-state.js";
+import {civilizationSelectionEnabled,readCivilizationState,selectCivilization,inspectCivilizationSchema} from "./civilization-state.js";
 import {huntProgressView,huntCombatForKingdom} from "./monster-hunt-state.js";
 import {worldMonsterPreview, worldMonstersEnabled} from "./world-monsters.js";
 import {parseWorldSector, readWorldSector} from "./world-map-sector.js";
@@ -2399,7 +2399,8 @@ export default {
         }
         // 0046 must be present before individual dragon queries are accepted.
         await env.DB.prepare("SELECT level,experience,bond FROM kingdom_dragons LIMIT 0").all();
-        checks.schema=missingTables.length===0&&missingTriggers.length===0;
+        if(civilizationSelectionEnabled(env))checks.civilizationSchema=await inspectCivilizationSchema(env.DB);
+        checks.schema=missingTables.length===0&&missingTriggers.length===0&&(!civilizationSelectionEnabled(env)||checks.civilizationSchema===true);
       }catch(error){
         console.error("health_check_failed",String(error?.message||error));
       }

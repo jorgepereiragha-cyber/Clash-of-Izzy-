@@ -37,3 +37,27 @@ export async function selectCivilization(db,kingdomId,body,now=Math.floor(Date.n
  ]);
  return result[0]?.meta?.changes===1?{ok:true}:{ok:false,status:409,error:"Troca indisponível: decreto, intervalo de sete dias, revisão ou operação militar ativa."};
 }
+
+// Check the actual immutable 0054 schema, not merely the table names.
+const civilizationTableContract = [
+  [
+    "kingdom_civilization",
+    "CREATE TABLE kingdom_civilization (\n kingdom_id INTEGER PRIMARY KEY REFERENCES kingdoms(id) ON DELETE CASCADE,\n civilization_id TEXT NOT NULL CHECK(civilization_id IN ('aurendal','valeforte','celestia')),\n changed_at INTEGER NOT NULL CHECK(changed_at>=0),\n revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1)\n)"
+  ],
+  [
+    "civilization_progress",
+    "CREATE TABLE civilization_progress (\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n civilization_id TEXT NOT NULL CHECK(civilization_id IN ('aurendal','valeforte','celestia')),\n popularity INTEGER NOT NULL DEFAULT 0 CHECK(popularity>=0),\n PRIMARY KEY(kingdom_id,civilization_id)\n)"
+  ]
+];
+function normalizedCivilizationSql(sql){
+ if(typeof sql!=="string")return null;
+ const tokens=sql.match(/'(?:''|[^'])*'|[A-Za-z_][A-Za-z_0-9]*|[^\s]/g);
+ return tokens?tokens.map(token=>token.startsWith("'")?token:token.toLowerCase()).join(" ").replace(/ ;$/,""):null;
+}
+export async function inspectCivilizationSchema(db){
+ try{
+  const rows=(await db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name IN ('kingdom_civilization','civilization_progress')").all()).results||[];
+  const definitions=new Map(rows.map(row=>[row.name,row.sql]));
+  return civilizationTableContract.every(([name,sql])=>normalizedCivilizationSql(definitions.get(name))===normalizedCivilizationSql(sql));
+ }catch{return false;}
+}

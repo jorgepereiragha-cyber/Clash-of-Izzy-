@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
-import {selectCivilization,readCivilizationState} from "../civilization-state.js";
+import {selectCivilization,readCivilizationState,inspectCivilizationSchema} from "../civilization-state.js";
 const schema=await readFile(new URL("../migrations/0054_civilization_selection.sql",import.meta.url),"utf8");
 const expeditionSchema=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
 const day7=604800,first=1000,after=first+day7;
@@ -66,4 +66,28 @@ test("failure to record change rolls back selection and decree debit",async()=>{
   assert.equal((await choose(db,"valeforte",1,after)).ok,false);
   assert.equal((await readCivilizationState(db,1,after)).revision,1);
  }finally{sql.close();}
+});
+
+test("civilization readiness accepts canonical 0054 and rejects missing economic or ownership constraints",async()=>{
+ const variants=[
+  schema.replace(" CHECK(revision>=1)",""),
+  schema.replace(" CHECK(changed_at>=0)",""),
+  schema.replace(" CHECK(popularity>=0)",""),
+  schema.replace(" CHECK(civilization_id IN ('aurendal','valeforte','celestia'))",""),
+  schema.replace(" REFERENCES kingdoms(id) ON DELETE CASCADE",""),
+  schema.replace("PRIMARY KEY(kingdom_id,civilization_id)","UNIQUE(kingdom_id,civilization_id)"),
+  schema.replace("ON DELETE CASCADE","ON DELETE RESTRICT")
+ ];
+ for(const [i,ddl] of [schema,...variants].entries()){
+  if(i>0)assert.notEqual(ddl,schema);
+  const sql=new DatabaseSync(":memory:");
+  try{
+   sql.exec("PRAGMA foreign_keys=ON; CREATE TABLE kingdoms(id INTEGER PRIMARY KEY);");
+   const db={prepare(query){return {async all(){return {results:sql.prepare(query).all()};}};}};
+   assert.equal(await inspectCivilizationSchema(db),false);
+   sql.exec(ddl);
+   assert.equal(await inspectCivilizationSchema(db),i===0);
+  }finally{sql.close();}
+ }
+ assert.equal(await inspectCivilizationSchema({prepare(){throw Error("unavailable");}}),false);
 });
