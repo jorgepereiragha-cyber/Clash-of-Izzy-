@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -6,6 +6,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const THREE_ROOT = path.join(ROOT, "node_modules", "three");
 const VENDOR_ROOT = path.join(ROOT, "vendor", "three");
 const EXPECTED_THREE_VERSION = "0.187.0";
+let stagingRoot;
 
 const ENTRYPOINTS = [
   "build/three.module.js",
@@ -43,13 +44,30 @@ function packagePath(relativePath) {
   return resolved;
 }
 
+// Wrangler may start several local Workers while npm test runs. Never delete
+// or truncate files another Worker is reading. Stage writes under .wrangler
+// (excluded from public assets), then atomically replace only changed bytes.
+async function writeIfChanged(destinationPath, data) {
+  const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data, "utf8");
+  try {
+    if ((await readFile(destinationPath)).equals(bytes)) return;
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  await mkdir(path.dirname(destinationPath), { recursive: true });
+  const temporaryPath = path.join(stagingRoot, path.relative(VENDOR_ROOT, destinationPath));
+  await mkdir(path.dirname(temporaryPath), { recursive: true });
+  await writeFile(temporaryPath, bytes);
+  await rename(temporaryPath, destinationPath);
+}
+
 async function copyFileIntoVendor(relativePath) {
   if (copied.has(relativePath)) return;
   const sourcePath = packagePath(relativePath);
   const destinationPath = path.join(VENDOR_ROOT, relativePath);
   let source;
   try {
-    source = await readFile(sourcePath, "utf8");
+    source = await readFile(sourcePath);
   } catch (error) {
     if (error.code === "ENOENT") {
       throw new Error("Arquivo necessário não encontrado em three@" + EXPECTED_THREE_VERSION + ": " + relativePath);
@@ -57,13 +75,12 @@ async function copyFileIntoVendor(relativePath) {
     throw error;
   }
 
-  await mkdir(path.dirname(destinationPath), { recursive: true });
-  await copyFile(sourcePath, destinationPath);
+  await writeIfChanged(destinationPath, source);
   copied.add(relativePath);
 
   if (!relativePath.endsWith(".js")) return;
   importPattern.lastIndex = 0;
-  for (const match of source.matchAll(importPattern)) {
+  for (const match of source.toString("utf8").matchAll(importPattern)) {
     const specifier = match[1];
     if (!specifier.startsWith(".")) continue;
     const dependency = path.posix.normalize(path.posix.join(path.posix.dirname(relativePath), specifier));
@@ -76,8 +93,7 @@ async function copyRuntimeFile(relativePath, optional = false) {
   const sourcePath = packagePath(relativePath);
   const destinationPath = path.join(VENDOR_ROOT, relativePath);
   try {
-    await mkdir(path.dirname(destinationPath), { recursive: true });
-    await copyFile(sourcePath, destinationPath);
+    await writeIfChanged(destinationPath, await readFile(sourcePath));
     copied.add(relativePath);
   } catch (error) {
     if (optional && error.code === "ENOENT") return;
@@ -96,8 +112,11 @@ async function main() {
     throw new Error("Versão Three.js divergente: esperada " + EXPECTED_THREE_VERSION + ", encontrada " + packageJson.version + ".");
   }
 
-  await rm(VENDOR_ROOT, { recursive: true, force: true });
   await mkdir(VENDOR_ROOT, { recursive: true });
+  const temporaryParent = path.join(ROOT, ".wrangler");
+  await mkdir(temporaryParent, { recursive: true });
+  stagingRoot = await mkdtemp(path.join(temporaryParent, "vendor-three-"));
+  try {
 
   for (const entry of ENTRYPOINTS) await copyFileIntoVendor(entry);
   while (pending.length) {
@@ -106,20 +125,19 @@ async function main() {
   }
   for (const file of RUNTIME_FILES) await copyRuntimeFile(file);
 
-  await copyFile(path.join(THREE_ROOT, "LICENSE"), path.join(VENDOR_ROOT, "LICENSE"));
+  await writeIfChanged(path.join(VENDOR_ROOT, "LICENSE"), await readFile(path.join(THREE_ROOT, "LICENSE")));
   const assets = [...copied].sort().map(file => "/vendor/three/" + file.replaceAll(path.sep, "/"));
   const manifest = {
     format: 1,
     threeVersion: packageJson.version,
     assets
   };
-  await writeFile(
+  await writeIfChanged(
     path.join(VENDOR_ROOT, "asset-manifest.json"),
-    JSON.stringify(manifest, null, 2) + "\n",
-    "utf8"
+    JSON.stringify(manifest, null, 2) + "\n"
   );
 
-  await writeFile(
+  await writeIfChanged(
     path.join(VENDOR_ROOT, "THIRD_PARTY_NOTICES.md"),
     [
       "# Third-party notices",
@@ -131,14 +149,16 @@ async function main() {
       "Meshopt decoder code is copied from the same pinned Three.js package.",
       "",
       "Do not edit generated files here. Update the pinned dependency and regenerate with npm run vendor:three."
-    ].join("\n") + "\n",
-    "utf8"
+    ].join("\n") + "\n"
   );
 
   console.log(
     "Three.js " + packageJson.version + " preparado localmente: " +
     assets.length + " arquivos runtime em /vendor/three."
   );
+  } finally {
+    await rm(stagingRoot, { recursive: true, force: true });
+  }
 }
 
 main().catch(error => {
