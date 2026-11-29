@@ -11,9 +11,12 @@ const QUERIES=Object.freeze({
   castlePairsCollidingAfterRegionMerge:"SELECT COUNT(*) AS n FROM kingdoms a JOIN kingdoms b ON a.id<b.id AND a.map_region<>b.map_region AND ABS(a.map_x-b.map_x)<8 AND ABS(a.map_z-b.map_z)<8",
   castlePairsAtThrone:"SELECT COUNT(*) AS n FROM kingdoms WHERE ABS(map_x)<10 AND ABS(map_z)<10",
   castleNodeOverlaps:"SELECT COUNT(*) AS n FROM kingdoms k JOIN resource_nodes n ON ABS(k.map_x-n.map_x)<5 AND ABS(k.map_z-n.map_y)<5",
-  castleTerritoryOverlaps:"SELECT COUNT(*) AS n FROM kingdoms k JOIN world_territories t ON k.map_region=t.map_region AND ABS(k.map_x-t.x)<5 AND ABS(k.map_z-t.z)<5",
+  // The exact authoritative mirror of a player's own castle is not an obstacle.
+  // Null or malformed identity is never accepted as a valid mirror.
+  castleTerritoryOverlaps:"SELECT COUNT(*) AS n FROM kingdoms k JOIN world_territories t ON k.map_region=t.map_region AND ABS(k.map_x-t.x)<5 AND ABS(k.map_z-t.z)<5 WHERE NOT COALESCE(t.territory_kind='castle' AND t.owner_kingdom_id=k.id AND t.territory_key='kingdom_castle_'||k.id AND t.x=k.map_x AND t.z=k.map_z,0)",
   castleMonsterOverlaps:"SELECT COUNT(*) AS n FROM kingdoms k JOIN world_monsters m ON k.map_region=m.map_region AND ABS(k.map_x-m.x)<5 AND ABS(k.map_z-m.z)<5",
   activeMarches:"SELECT COUNT(*) AS n FROM marches WHERE status='marching'",
+  activeRallies:"SELECT COUNT(*) AS n FROM rallies WHERE status IN ('gathering','marching')",
   activeExpeditions:"SELECT COUNT(*) AS n FROM resource_expeditions WHERE phase IN ('outbound','gathering','returning')",
   reservedOrOccupiedNodes:"SELECT COUNT(*) AS n FROM resource_nodes WHERE reserved_by_rally IS NOT NULL OR occupied_by IS NOT NULL"
 });
