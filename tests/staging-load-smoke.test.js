@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { percentile, runStagingLoad, validateStagingTarget } from "../scripts/staging-load-smoke.mjs";
 
+const readyHealth = JSON.stringify({ok:true,status:"ready",checks:{database:true,session:true,schema:true},missingTables:[]});
+
 test("staging origin allowlist rejects production, redirects and external domains", () => {
   const allowed = [
     "https://preview.clash-of-izzy.jorgepereiragha.workers.dev/",
@@ -18,6 +20,7 @@ test("staging origin allowlist rejects production, redirects and external domain
     "https://preview.clash-of-izzy.jorgepereiragha.workers.dev:8443/",
     "https://preview.clash-of-izzy.jorgepereiragha.workers.dev@evil.example/",
     "https://evil-preview.workers.dev/",
+    "https://clash-of-izzy-preview.other-account.workers.dev/",
     "http://preview.clash-of-izzy.jorgepereiragha.workers.dev/",
     "https://preview.clash-of-izzy.jorgepereiragha.workers.dev.evil.example/"
   ]) assert.throws(() => validateStagingTarget(url), { name: "Error" });
@@ -39,7 +42,7 @@ test("bounded probe makes 1000 GETs only to staging and summarizes success", asy
     peak = Math.max(peak, inFlight);
     await Promise.resolve();
     inFlight--;
-    return new Response('{"ok":true}', { status: 200 });
+    return new Response(readyHealth, { status: 200 });
   };
   const result = await runStagingLoad({
     targetUrl: "https://preview.clash-of-izzy.jorgepereiragha.workers.dev/",
@@ -65,7 +68,7 @@ test("rate and latency failures cause a failed acceptance without retries or wri
     concurrency: 3,
     fetchImpl: async () => {
       number++;
-      return new Response("unavailable", { status: number <= 2 ? 503 : 200 });
+      return new Response(number <= 2 ? "unavailable" : readyHealth, { status: number <= 2 ? 503 : 200 });
     }
   });
   assert.equal(number, 10);
@@ -80,4 +83,27 @@ test("rejects unbounded request, concurrency and timeout settings", async () => 
   for (const bad of [{ requests: 1001 }, { requests: 0 }, { concurrency: 51 }, { concurrency: 0 }, { timeoutMs: 99 }]) {
     await assert.rejects(runStagingLoad({ targetUrl, ...bad, fetchImpl: async () => new Response("{}") }));
   }
+});
+
+test("HTTP 200 with invalid or degraded health is never counted as success", async () => {
+  const bodies = [
+    "<html>fallback</html>",
+    JSON.stringify({ok:true}),
+    JSON.stringify({...JSON.parse(readyHealth),ok:false}),
+    JSON.stringify({...JSON.parse(readyHealth),checks:{database:true,session:true,schema:false}}),
+    JSON.stringify({...JSON.parse(readyHealth),missingTables:["marches"]}),
+    JSON.stringify({...JSON.parse(readyHealth),status:"degraded"}),
+    readyHealth
+  ];
+  let i=0;
+  const result=await runStagingLoad({
+    targetUrl:"https://clash-of-izzy-preview.jorgepereiragha.workers.dev/",
+    requests:bodies.length,concurrency:1,
+    fetchImpl:async()=>new Response(bodies[i++],{status:200})
+  });
+  assert.equal(result.httpStatuses["200"],bodies.length);
+  assert.equal(result.successes,1);
+  assert.equal(result.failures,6);
+  assert.equal(result.fetchErrors.InvalidHealthContract,6);
+  assert.equal(result.passed,false);
 });
