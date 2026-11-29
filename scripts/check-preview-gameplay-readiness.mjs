@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { validateStagingTarget } from "./staging-load-smoke.mjs";
+import { validateStagingTarget, assertIsolatedBetaHealth } from "./staging-load-smoke.mjs";
 import { assertAndroidReleaseServer } from "./check-android-release-server.mjs";
 
 // A health-only load test can pass on a server with gameplay disabled.
@@ -13,6 +13,7 @@ export async function checkPreviewGameplay({targetUrl, fetchImpl=fetch}={}) {
   if (!response || typeof response.status!=="number") throw new Error("Resposta HTTP ausente.");
   const health=await response.json().catch(()=>null);
   const result=assertAndroidReleaseServer(health,response.status);
+  assertIsolatedBetaHealth(origin,health);
   return {...result,origin,scope:"preview-health-only",caveat:"Não prova gameplay ativo sob carga nem isolamento do banco remoto."};
 }
 

@@ -128,11 +128,17 @@ export async function settleEmptyResourceExpedition(db,{kingdomId,id,now=Math.fl
    ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity`).bind(kingdomId,formation.json)
  ]);
  if(Number(result[0]?.meta?.changes)===1)return {ok:true,replayed:false};
+ // Another authenticated request or the cron may have committed the same return.
+ // Confirm the persisted terminal state; never perform another credit.
+ const current=await db.prepare("SELECT phase,cargo_amount FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
+ if(current?.phase==="completed"&&current.cargo_amount===0)return {ok:true,replayed:true};
  return {ok:false,code:"RETURN_BLOCKED"};
 }
 
 // Cargo settlement uses only the persisted cargo, never a client-provided amount.
 // The D1 batch commits the phase, resource balance, ledger and troops together.
+// Until overflow storage is integrated, reject insufficient space atomically rather
+// than silently losing cargo to the migration 0025 warehouse triggers.
 // Still a draft primitive: no route/scheduler invokes it until full integration.
 export async function settleLoadedResourceExpedition(db,{kingdomId,id,now=Math.floor(Date.now()/1000)}={}){
  if(!Number.isSafeInteger(kingdomId)||kingdomId<1||typeof id!=="string"||!Number.isSafeInteger(now)||now<0)return {ok:false,code:"INVALID_RETURN"};
@@ -147,9 +153,9 @@ export async function settleLoadedResourceExpedition(db,{kingdomId,id,now=Math.f
  const result=await db.batch([
   db.prepare(`UPDATE resource_expeditions SET phase='completed',phase_started_at=phase_due_at,phase_due_at=NULL,revision=revision+1
    WHERE id=? AND kingdom_id=? AND phase='returning' AND revision=? AND phase_due_at<=? AND cargo_resource=? AND cargo_amount=? AND units_json=?
-   AND EXISTS(SELECT 1 FROM kingdoms WHERE id=? AND typeof(${resource})='integer' AND ${resource}>=0 AND ${resource}<=?)
+   AND EXISTS(SELECT 1 FROM kingdoms WHERE id=? AND typeof(${resource})='integer' AND ${resource}>=0 AND ${resource}<=? AND typeof(${resource}_capacity)='integer' AND ${resource}_capacity>=${resource} AND ${resource}_capacity-${resource}>=?)
    AND NOT EXISTS(SELECT 1 FROM resource_nodes WHERE id=? AND reserved_by_rally=?)`)
-   .bind(id,kingdomId,row.revision,now,resource,amount,row.units_json,kingdomId,Number.MAX_SAFE_INTEGER-amount,row.node_id,"expedition:"+id),
+   .bind(id,kingdomId,row.revision,now,resource,amount,row.units_json,kingdomId,Number.MAX_SAFE_INTEGER-amount,amount,row.node_id,"expedition:"+id),
   db.prepare(`UPDATE kingdoms SET ${resource}=${resource}+?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND changes()=1`).bind(amount,kingdomId),
   db.prepare("INSERT INTO resource_ledger(kingdom_id,resource,amount,reason) SELECT ?,?,?,? WHERE changes()=1").bind(kingdomId,resource,amount,"expedition:"+id),
   db.prepare(`INSERT INTO army_units(kingdom_id,unit_type,tier,quantity)
@@ -157,6 +163,11 @@ export async function settleLoadedResourceExpedition(db,{kingdomId,id,now=Math.f
    ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity`).bind(kingdomId,formation.json)
  ]);
  if(Number(result[0]?.meta?.changes)===1)return {ok:true,replayed:false,resource,amount};
+ // Distinguish a concurrent successful settlement from an actual blocked return.
+ // The original cargo must match the persisted terminal state.
+ const current=await db.prepare("SELECT phase,cargo_resource,cargo_amount FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
+ if(current?.phase==="completed"&&current.cargo_resource===resource&&current.cargo_amount===amount)
+  return {ok:true,replayed:true,resource,amount};
  return {ok:false,code:"RETURN_BLOCKED"};
 }
 
