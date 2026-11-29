@@ -1,4 +1,5 @@
 // Original procedural art for the equipped dragon, purely visual.
+import {getDragonCosmeticPreview} from "./dragon-cosmetic-preview.js";
 export const DRAGON_PALETTES=Object.freeze({
  ember_wyrm:[0x326a9f,0xe28a46,0xf2c36e],mist_talon:[0x608db0,0xb9d7e1,0x8cd9f6],
  frost_glimmer:[0x3e87bf,0xb3ebf5,0xd9f7ff],storm_rune:[0x6c4696,0x9d7ee2,0xe4d0ff],
@@ -98,14 +99,14 @@ export function makeDragonFigure(THREE, visual, tier) {
   mesh(root,new THREE.ConeGeometry(.055,.17,5),crestMat,0,.34-i*.025,.25-i*.22);
  }
  configureDragonRoot(root, visual);
- return {root,wings,tail,aura:makeElementalAura(THREE,root,visual,tier)};
+ return {root,wings,tail,cosmeticMaterials:[bodyMat,wingMat,crestMat],aura:makeElementalAura(THREE,root,visual,tier)};
 }
 // The normalized template owns geometry and textures; each equipped clone owns
 // only its tinted materials, skeletons and animation mixer.
 export function makeImportedDragonFigure(THREE,cloneSkinned,asset,visual,tier) {
  const clip=asset.animations.find(a=>a.name===asset.animation);
  if(!clip)throw new Error("Dragon flight clip missing");
- const root=cloneSkinned(asset.template),materials=new Map(),skeletons=new Set();
+ const root=cloneSkinned(asset.template),materials=new Map(),skeletons=new Set(),baseColors=new Map();
  const tint=new THREE.Color(DRAGON_PALETTES[visual.key][0]).lerp(new THREE.Color(0xffffff),.35);
  root.traverse(node=>{
   if(node.isSkinnedMesh)skeletons.add(node.skeleton);
@@ -113,7 +114,7 @@ export function makeImportedDragonFigure(THREE,cloneSkinned,asset,visual,tier) {
   const cloneMaterial=original=>{
    if(!materials.has(original)){
     const copy=original.clone();
-    copy.color?.multiply(tint);
+    if(copy.color){baseColors.set(copy,copy.color.clone());copy.color.multiply(tint);}
     materials.set(original,copy);
    }
    return materials.get(original);
@@ -124,7 +125,7 @@ export function makeImportedDragonFigure(THREE,cloneSkinned,asset,visual,tier) {
  configureDragonRoot(root, visual);
  const mixer=new THREE.AnimationMixer(root);
  mixer.clipAction(clip).play();
- return {root,imported:true,mixer,materials:[...materials.values()],skeletons:[...skeletons],wings:[],aura:makeElementalAura(THREE,root,visual,tier)};
+ return {root,imported:true,mixer,materials:[...materials.values()],baseColors,skeletons:[...skeletons],wings:[],aura:makeElementalAura(THREE,root,visual,tier)};
 }
 export function disposeImportedDragonFigure(figure){
  figure.mixer.stopAllAction();
@@ -147,4 +148,20 @@ export function poseDragon(figure,time,animated) {
   joint.rotation.y=animated?Math.sin(elapsed*2.6-index*.65)*.12:0;
   joint.rotation.x=animated?Math.cos(elapsed*2.6-index*.65)*.035:0;
  }
+}
+
+// Recolor only owned materials. Restoring the original uses the untinted clone,
+// so repeated previews never accumulate color multiplication or allocate meshes.
+export function applyDragonCosmeticPreview(THREE,figure,visual,id){
+ const preview=getDragonCosmeticPreview(id),key=preview?.id||null;
+ if(figure.cosmeticPreviewId===key)return;
+ const colors=preview?.colors||DRAGON_PALETTES[visual.key];
+ if(figure.imported){
+  const tint=new THREE.Color(colors[0]).lerp(new THREE.Color(0xffffff),.35);
+  for(const [mat,base] of figure.baseColors||[])mat.color.copy(base).multiply(tint);
+ }else{
+  for(const [index,mat] of (figure.cosmeticMaterials||[]).entries())mat.color.setHex(colors[index]);
+ }
+ figure.aura?.material.color.setHex(colors[2]);
+ figure.cosmeticPreviewId=key;
 }

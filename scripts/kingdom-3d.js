@@ -11,9 +11,10 @@ import { selectKingdomQualityProfile, calculateKingdomPixelRatio, createFrameTim
 import { readGraphicsChoice, getGraphicsStorage } from "./kingdom-visual-preferences.js";
 import { planArmyFigures, createProceduralUnit, troopAnimationPhase } from "./kingdom-army-visual.js";
 import { readCityFootprint, cityModelAnchor, cityModelFit, CITY_TILE_WORLD, planCityStreetCells } from "./city-art-layout.js";
-import { projectDragonVisual, makeDragonFigure, makeImportedDragonFigure, disposeImportedDragonFigure, poseDragon } from "./kingdom-dragon-visual.js";
+import { projectDragonVisual, makeDragonFigure, makeImportedDragonFigure, disposeImportedDragonFigure, poseDragon, applyDragonCosmeticPreview } from "./kingdom-dragon-visual.js";
 import { derivePbrTextureData, forEachPeriodicSurfaceCell, cityContactShadowSize, CITY_DAYLIGHT } from "./kingdom-materials.js";
 import { AdvancedShaders } from "./advanced-shaders.js";
+import { resolveDragonPreviewId } from "./dragon-cosmetic-preview.js";
 import { applyCastleVisualUpgrades, disposeCastleVisualUpgrades } from "./castle-visual-upgrades.js";
 import { planSpecialCityLandmarks } from "./kingdom-special-landmarks.js";
 import { approvedManifestEntry } from "./art-license-policy.js";
@@ -83,6 +84,7 @@ if (host && "WebGLRenderingContext" in window) {
   let scannedMaterialsPending=false;
   let disposed = false;
   let kingdomRenderHandler = null;
+  let dragonPreviewHandler = null;
   let kingdomZoomHandler = null;
   let cameraZoomFactor = 1;
   let cameraFocusCenter = true;
@@ -1469,6 +1471,7 @@ if (host && "WebGLRenderingContext" in window) {
       scene.add(activeDragon.figure.root);
       poseDragon(activeDragon.figure,0,false);
     }
+    applyDragonCosmeticPreview(THREE,activeDragon.figure,visual,resolveDragonPreviewId(window.__coiDragonCosmeticPreview,visual.key));
     const castleIndex=latestBuildings.findIndex(b=>b.building_type==="castle");
     const anchor=castleIndex>=0?cityWorldPoint(latestBuildings[castleIndex],castleIndex):{x:0,z:0};
     activeDragon.figure.root.position.set(anchor.x+1.65,2.35,anchor.z-1.05);
@@ -1846,7 +1849,7 @@ if (host && "WebGLRenderingContext" in window) {
         importedBuildings:activeModels.filter(model=>model.userData.coIAssetId).map(model=>({type:model.userData.coIType,assetId:model.userData.coIAssetId})),
         specialLandmarks:activeModels.filter(model=>model.userData.coISpecial).map(model=>({type:model.userData.coIType,x:model.position.x,z:model.position.z})),
         troopFigures: activeTroops.map(entry => ({type:entry.root.userData.coIUnitType, procedural:entry.procedural})),
-        dragonVisual: activeDragon ? {key:activeDragon.key,level:activeDragon.level,animated:canAnimateDragon(),imported:Boolean(activeDragon.figure.imported),auraParticles:activeDragon.figure.aura?.geometry.attributes.position.count||0,scale:activeDragon.figure.root.scale.toArray()} : null,
+        dragonVisual: activeDragon ? {key:activeDragon.key,level:activeDragon.level,animated:canAnimateDragon(),imported:Boolean(activeDragon.figure.imported),auraParticles:activeDragon.figure.aura?.geometry.attributes.position.count||0,cosmeticPreviewId:activeDragon.figure.cosmeticPreviewId||null,scale:activeDragon.figure.root.scale.toArray()} : null,
         animationLoop: { active: Boolean(animationFrame), ...animationFrameTiming.snapshot(), session: animationSessionTiming.snapshot() }
       };
     };
@@ -1870,6 +1873,7 @@ if (host && "WebGLRenderingContext" in window) {
       visibilityChangeHandler = null;
       if (resizeHandler) window.removeEventListener("resize", resizeHandler);
       if (kingdomRenderHandler) window.removeEventListener("coi:kingdom-render", kingdomRenderHandler);
+       if (dragonPreviewHandler) window.removeEventListener("coi:dragon-cosmetic-preview", dragonPreviewHandler);
       if (kingdomZoomHandler) window.removeEventListener("coi:kingdom-zoom", kingdomZoomHandler);
       if (defensePreviewHandler) window.removeEventListener("coi:defense-preview", defensePreviewHandler);
       if (valhallaModeHandler) window.removeEventListener("coi:valhalla-mode", valhallaModeHandler);
@@ -1904,6 +1908,12 @@ if (host && "WebGLRenderingContext" in window) {
       if (!disposed) loadOptionalGlbAssets(list, latestTroops);
     };
     window.addEventListener("coi:kingdom-render", kingdomRenderHandler);
+    dragonPreviewHandler=()=>{
+      if(disposed||!activeDragon||!renderer||!scene||!camera)return;
+      applyDragonCosmeticPreview(THREE,activeDragon.figure,activeDragon,resolveDragonPreviewId(window.__coiDragonCosmeticPreview,activeDragon.key));
+      renderer.render(scene,camera);
+    };
+    window.addEventListener("coi:dragon-cosmetic-preview",dragonPreviewHandler);
     kingdomZoomHandler = event => {
       if (disposed || cinematicCaptureActive || !renderer || !scene || !camera) return;
       const action = event.detail?.action;
@@ -2022,6 +2032,7 @@ if (host && "WebGLRenderingContext" in window) {
     visibilityChangeHandler = null;
     if (resizeHandler) window.removeEventListener("resize", resizeHandler);
     if (kingdomRenderHandler) window.removeEventListener("coi:kingdom-render", kingdomRenderHandler);
+       if (dragonPreviewHandler) window.removeEventListener("coi:dragon-cosmetic-preview", dragonPreviewHandler);
     if (kingdomZoomHandler) window.removeEventListener("coi:kingdom-zoom", kingdomZoomHandler);
     if (defensePreviewHandler) window.removeEventListener("coi:defense-preview", defensePreviewHandler);
     if (valhallaModeHandler) window.removeEventListener("coi:valhalla-mode", valhallaModeHandler);
