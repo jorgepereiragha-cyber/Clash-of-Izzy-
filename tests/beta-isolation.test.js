@@ -432,3 +432,21 @@ test("beta landing routes and asset pack do not include old marketing, admin or 
     assert.ok(entry.includes('href="' + file + '"'), file + " must be linked for invited testers");
   }
 });
+
+
+test("expedition activation requires explicit compatible flags and permits drain-only mode", () => {
+  const beta = JSON.parse(read("wrangler.beta.jsonc"));
+  const prod = JSON.parse(read("wrangler.jsonc"));
+  const check = overrides => checkBetaIsolation({...beta, vars: {...beta.vars, ...overrides}}, prod);
+  const accounting = "BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED";
+  const dispatch = "BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED";
+  const gathering = "BETA_GATHERING_5M_ENABLED";
+  assert.equal(check({[accounting]:"false",[dispatch]:"true",[gathering]:"true"}).ok, false);
+  assert.equal(check({[accounting]:"true",[dispatch]:"true",[gathering]:"false"}).ok, false);
+  assert.equal(check({[accounting]:"true",[dispatch]:"false",[gathering]:"true"}).ok, true);
+  assert.equal(check({[accounting]:"true",[dispatch]:"true",[gathering]:"true"}).ok, true);
+  for (const flag of [accounting,dispatch,gathering]) {
+    assert.equal(check({[flag]:undefined}).ok, false);
+    assert.equal(check({[flag]:true}).ok, false);
+  }
+});
