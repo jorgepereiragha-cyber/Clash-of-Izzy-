@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createWorldRefreshGate} from "../scripts/world-state-refresh.js";
+import {createWorldRefreshGate,createWorldInvalidationScheduler} from "../scripts/world-state-refresh.js";
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject};}
 test("old polling cannot revert a newer action snapshot",async()=>{
  const gate=createWorldRefreshGate(),old=deferred(),seen=[];
@@ -43,4 +43,33 @@ test("changing realms invalidates an in-flight throne response",async()=>{
  old.resolve({realmId:1});
  assert.equal(await poll,false);
  assert.deepEqual(seen,[]);
+});
+
+
+test("300 clients spread a broadcast across 1500ms instead of refreshing synchronously",()=>{
+ const times=[];
+ for(let i=0;i<300;i++){
+  const scheduler=createWorldInvalidationScheduler({now:()=>0,random:()=>i/299,
+   schedule:(_fn,ms)=>{times.push(ms);return i;},cancel:()=>{},onRefresh:()=>{}});
+  assert.equal(scheduler.notify(),true);
+  for(let n=0;n<20;n++)assert.equal(scheduler.notify(),false);
+ }
+ assert.equal(times.length,300);
+ assert.equal(Math.min(...times),250);
+ assert.equal(Math.max(...times),1750);
+ const bins=new Map();
+ for(const t of times){const b=Math.floor(t/100);bins.set(b,(bins.get(b)||0)+1);}
+ assert.ok(Math.max(...bins.values())<=21);
+});
+test("invalidation bursts are coalesced, throttled and cancelled when hidden",()=>{
+ let now=0,callback,delay,cancelled=0,refreshes=0;
+ const s=createWorldInvalidationScheduler({now:()=>now,random:()=>0,
+  schedule:(fn,ms)=>{callback=fn;delay=ms;return 1;},
+  cancel:()=>{cancelled++;callback=null;},onRefresh:()=>refreshes++});
+ assert.equal(s.notify(),true);assert.equal(delay,250);
+ assert.equal(s.notify(),false);
+ now=250;callback();assert.equal(refreshes,1);
+ now=300;assert.equal(s.notify(),true);assert.equal(delay,5200);
+ s.cancel();assert.equal(cancelled,1);assert.equal(callback,null);
+ assert.equal(s.notify(),true);
 });
