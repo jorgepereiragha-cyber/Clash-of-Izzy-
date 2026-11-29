@@ -825,8 +825,12 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     const pixelBudgetRatio = Math.sqrt(maxPixelCount / (width * height));
     const profileRatioCap = quality === "high" ? 1.5 : quality === "balanced" ? 1.15 : 1;
     const scale = preference === "auto" && quality !== "low" && !qualityDowngraded ? adaptivePixelScale.scale : 1;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profileRatioCap, pixelBudgetRatio) * scale);
-    renderer.setSize(width, height, false);
+    const ratio = Math.min(window.devicePixelRatio || 1, profileRatioCap, pixelBudgetRatio) * scale;
+    // Three.js reallocates/resets the drawing buffer on setSize, including
+    // the internal setSize called by setPixelRatio. Avoid redundant resets.
+    const currentSize = renderer.getSize(new THREE.Vector2());
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    if (currentSize.x !== width || currentSize.y !== height) renderer.setSize(width, height, false);
   }
 
   function dispose() {
