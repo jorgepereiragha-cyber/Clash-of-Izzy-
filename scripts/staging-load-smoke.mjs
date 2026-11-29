@@ -69,10 +69,11 @@ export async function runStagingLoad({
   let failures = 0;
   let peakInFlight = 0;
   let inFlight = 0;
+  let stopReason = null;
   const started = performance.now();
 
   async function worker() {
-    while (cursor < requests) {
+    while (!stopReason && cursor < requests) {
       cursor++;
       inFlight++;
       peakInFlight = Math.max(peakInFlight, inFlight);
@@ -88,6 +89,9 @@ export async function runStagingLoad({
         // Always consume the response body so fetch connections can be reused.
         const status = Number(response.status);
         counts[status] = (counts[status] || 0) + 1;
+        // A 429 is an explicit backpressure signal. Stop scheduling new work;
+        // drain requests already in flight, without retries or extra traffic.
+        if (status === 429) stopReason = "HTTP_429_RATE_LIMIT";
         const body = await response.text();
         if (status !== 200) {
           failures++;
@@ -117,17 +121,21 @@ export async function runStagingLoad({
   }
   await Promise.all(Array.from({ length: Math.min(requests, concurrency) }, () => worker()));
   const elapsedSeconds = Math.max((performance.now() - started) / 1000, 0.001);
+  const completed = successes + failures;
+  const unattempted = requests - completed;
+  // An incomplete run must not pass even when every attempted request succeeds.
   const successRate = successes / requests;
   const p95Ms = percentile(durations, 95);
   const thresholds = { successRateMin: 0.99, p95MsMax: 1500 };
   return {
     origin, endpoint: "/api/health", mode: "GET-only", targetRequests: requests,
-    concurrency, peakInFlight, completed: successes + failures,
+    concurrency, peakInFlight, completed, unattempted, stopReason,
     successes, failures, successRate,
     latencyMs: { p50: percentile(durations, 50), p95: p95Ms, p99: percentile(durations, 99) },
-    throughputPerSecond: Math.round((requests / elapsedSeconds) * 100) / 100,
+    throughputPerSecond: Math.round((completed / elapsedSeconds) * 100) / 100,
     httpStatuses: counts, fetchErrors: errors,
-    thresholds, passed: successRate >= thresholds.successRateMin && p95Ms <= thresholds.p95MsMax,
+    thresholds, passed: stopReason === null && completed === requests &&
+      successRate >= thresholds.successRateMin && p95Ms <= thresholds.p95MsMax,
     caveat: "GET /api/health não equivale a 1000 jogadores autenticados ou WebSockets simultâneos."
   };
 }
