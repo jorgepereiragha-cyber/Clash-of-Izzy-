@@ -2,7 +2,8 @@
 // Once real expeditions exist, accounting must remain enabled until they settle.
 // Disabled environments never reference migration 0051, preserving legacy schemas.
 export function expeditionAccountingEnabled(env){
- return env?.ENVIRONMENT==="beta"&&env.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED==="true";
+ return (env?.ENVIRONMENT==="beta"&&env.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED==="true") ||
+  (env?.ENVIRONMENT==="preview"&&env.PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED==="true");
 }
 const ACTIVE="('outbound','gathering','returning')";
 function column(name){
@@ -27,5 +28,5 @@ export function withExpeditionSlotGuard(sql,env,kingdomColumn){
 }
 
 export function expeditionDispatchEnabled(env){
- return expeditionAccountingEnabled(env)&&env.GAME_4X_SYSTEMS_ENABLED==="true"&&env.BETA_GATHERING_5M_ENABLED==="true"&&env.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true";
+ return env?.ENVIRONMENT==="beta"&&expeditionAccountingEnabled(env)&&env.GAME_4X_SYSTEMS_ENABLED==="true"&&env.BETA_GATHERING_5M_ENABLED==="true"&&env.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true";
 }
