@@ -58,7 +58,7 @@ test("Worker anuncia o contrato e APK oficial exige o health antes e depois do b
   const ignore=await readFile(new URL("../.assetsignore",import.meta.url),"utf8");
   const magic='androidApiContract:"'+REQUIRED_ANDROID_CONTRACT+'"';
   assert.ok(worker.includes(magic));
-  assert.equal(workflow.split("node scripts/check-android-release-server.mjs").length-1,2);
+  assert.equal(workflow.split("node scripts/check-android-release-server.mjs").length-1,3);
   assert.ok(ignore.split(/\r?\n/).includes("scripts/check-android-release-server.mjs"));
   assert.ok(workflow.includes("Validar assinatura privada de release"));
   assert.ok(workflow.includes("ANDROID_RELEASE_CERT_SHA256"));
@@ -72,4 +72,19 @@ test("healthy legacy backend cannot authorize full gameplay release",()=>{
  }
  const old={...complete};delete old.gameplayReadiness;
  assert.throws(()=>assertAndroidReleaseServer(old,200),/funcionalidades de jogo não confirmadas/);
+});
+
+test("release revalidates live backend and commercial gates after downloaded draft checksum", async () => {
+  const workflow = await readFile(new URL("../.github/workflows/publicar-apk-android.yml", import.meta.url), "utf8");
+  const start = workflow.indexOf('gh release create "$tag"');
+  const end = workflow.indexOf('gh release edit "$tag"', start);
+  assert.ok(start >= 0 && end > start);
+  const draft = workflow.slice(start, end);
+  assert.match(draft, /--draft/);
+  const download = draft.indexOf('gh release download "$tag"');
+  const checksum = draft.indexOf('sha256sum -c clash-of-izzy-android.apk.sha256');
+  const backend = draft.indexOf("node scripts/check-android-release-server.mjs");
+  const commercial = draft.indexOf("node scripts/check-commercial-store.mjs");
+  assert.ok(download >= 0 && checksum > download && backend > checksum && commercial > backend);
+  assert.match(workflow.slice(end), /--draft=false/);
 });
