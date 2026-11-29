@@ -58,6 +58,10 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   let territoryLookup = new Map();
   const visualRebuilds = { home:0, features:0, routes:0, marches:0 };
   let staticFramesSkipped = 0;
+  let renderCount = 0;
+  let projectionWrites = 0;
+  let actualAntialias = null;
+  const territoryProjectionPoint = new THREE.Vector3();
   let activeMarches = [];
   let homeCastleGroup = null;
   let groundMesh=null,waterMesh=null,loadedBounds=null;
@@ -677,15 +681,21 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       const castleScale=Number(territory.owner_kingdom_id||0)>0&&!own ? .92 : 1.1;
       // The throne roof reaches 6.27 world units; anchor its phase label above it.
       const labelHeight=isCastle?(7.05+(tier-1)*.48+(tier>=3?.52:0))*castleScale:territory.territory_kind==="throne"?6.65:2.45;
-      const point = new THREE.Vector3(x,terrainHeight(x,z)+labelHeight,z).project(camera);
-      button.style.left = ((point.x * .5 + .5) * width) + "px";
-      button.style.top = ((-point.y * .5 + .5) * height) + "px";
+      const point = territoryProjectionPoint.set(x,terrainHeight(x,z)+labelHeight,z).project(camera);
+      if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+      // Subpixel rounding stabilizes CSS serialization. Avoid repeated DOM writes
+      // on inventory-only polls while still positioning newly created buttons.
+      const left = `${Number(((point.x * .5 + .5) * width).toFixed(2))}px`;
+      const top = `${Number(((-point.y * .5 + .5) * height).toFixed(2))}px`;
+      if (button.style.left !== left) { button.style.left = left; projectionWrites++; }
+      if (button.style.top !== top) { button.style.top = top; projectionWrites++; }
     }
   }
 
   function draw() {
     if (disposed || contextLost || !renderer || !scene || !camera) return;
     renderer.render(scene, camera);
+    renderCount++;
     projectTerritories();
   }
 
@@ -772,6 +782,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       const now = Date.now();
       updateMarchPositions(now);
       renderer.render(scene, camera);
+      renderCount++;
       // Territory anchors are static during march animation. draw(), resize()
       // and camera/state updates already project them when their positions change.
       if (activeMarches.some(march => now < march.endAt) && canAnimateMarches()) {
@@ -902,11 +913,12 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       renderer = new THREE.WebGLRenderer({
         canvas,
         alpha: false,
-        antialias: quality === "high",
+        antialias: mobilePerformanceMode ? quality === "high" : quality !== "low",
         powerPreference: preference === "high" ? "high-performance" : "default",
         stencil: false,
         depth: true
       });
+      actualAntialias = renderer.getContext().getContextAttributes()?.antialias ?? null;
       quality = mapProfile(renderer.capabilities.maxTextureSize).tier;
       window.__coiWorldGraphicsQuality = quality;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -967,7 +979,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
         projectPoint: projectMapPoint,
         setMonsters(rows){if(!disposed&&!contextLost&&monsterLayer.update(rows))draw();},
         diagnostics: () => ({ rebuilds: {...visualRebuilds}, tier: quality,
-          staticFramesSkipped,
+          staticFramesSkipped, renderCount, projectionWrites, actualAntialias,
           drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
           geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
           pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
