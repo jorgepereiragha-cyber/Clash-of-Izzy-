@@ -185,26 +185,43 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     const tops = new THREE.InstancedMesh(crownTopGeo, shared.forest, positions.length);
     const darkCrowns = darkCount ? new THREE.InstancedMesh(crownGeo, shared.forest, darkCount) : null;
     const lightCrowns = lightCount ? new THREE.InstancedMesh(crownGeo, shared.forestLight, lightCount) : null;
-    const dummy = new THREE.Object3D();
+    const dummy = new THREE.Object3D(), tint = new THREE.Color();
     let dark = 0, light = 0;
     for (let i = 0; i < positions.length; i++) {
       const { x, z, scale, variant } = positions[i];
       const y = terrainHeight(x, z);
+      // Stable per-position variation: forest rebuilds never flicker or move trees.
+      const seed = (Math.imul(Math.round(x * 100), 73856093)
+        ^ Math.imul(Math.round(z * 100), 19349663)
+        ^ Math.imul(variant, 83492791)) >>> 0;
+      const angle = (seed % 360) * Math.PI / 180;
+      const width = .86 + ((seed >>> 8) % 31) / 100;
+      const height = .94 + ((seed >>> 16) % 19) / 100;
+      const shade = .80 + ((seed >>> 24) % 21) / 100;
+      dummy.rotation.set(0, angle, 0);
       dummy.scale.setScalar(scale);
       dummy.position.set(x, y + .4 * scale, z);
       dummy.updateMatrix();
       trunks.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = y + 1.86 * scale;
+      dummy.scale.set(scale * width * .94, scale * height, scale / width * .94);
+      dummy.position.set(x + Math.cos(angle) * .08 * scale,
+        y + (1.35 + .51 * height) * scale, z + Math.sin(angle) * .08 * scale);
       dummy.updateMatrix();
       tops.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = y + 1.2 * scale;
+      tops.setColorAt(i, tint.setScalar(shade));
+      dummy.position.set(x, y + 1.2 * scale, z);
+      dummy.scale.set(scale * width, scale * height, scale / width);
+      dummy.rotation.y = angle + .35;
       dummy.updateMatrix();
-      if (variant % 2) lightCrowns.setMatrixAt(light++, dummy.matrix);
-      else darkCrowns.setMatrixAt(dark++, dummy.matrix);
+      const crown = variant % 2 ? lightCrowns : darkCrowns;
+      const index = variant % 2 ? light++ : dark++;
+      crown.setMatrixAt(index, dummy.matrix);
+      crown.setColorAt(index, tint.setScalar(shade));
     }
     for (const batch of [trunks, tops, darkCrowns, lightCrowns]) {
       if (!batch) continue;
       batch.instanceMatrix.needsUpdate = true;
+      if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
       batch.castShadow = quality !== "low";
       batch.receiveShadow = false;
       batch.computeBoundingSphere();
@@ -213,14 +230,16 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   }
 
   function clearGroup(group) {
+    const geometries = new Set();
     while (group.children.length) {
       const child = group.children[group.children.length - 1];
       child.traverse(node => {
         if (node.isInstancedMesh) node.dispose();
-        if (node.geometry) node.geometry.dispose();
+        if (node.geometry) geometries.add(node.geometry);
       });
       group.remove(child);
     }
+    for (const geometry of geometries) geometry.dispose();
   }
 
   const architectureTextures=new Set();
