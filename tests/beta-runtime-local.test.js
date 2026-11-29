@@ -101,6 +101,10 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.notEqual(testUuid, production.previews.d1_databases[0].database_id);
     // The placeholder is replaced ONLY in this disposable local config.
     original.d1_databases[0].database_id = testUuid;
+    // Retain the legacy compatibility regression in a disposable environment.
+    // The separate expedition smoke below uses the real committed activation flags.
+    original.vars.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED = "false";
+    original.vars.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED = "false";
     await writeFile(cfgFile, JSON.stringify(original, null, 2));
 
     const config = path.basename(cfgFile);
@@ -1636,14 +1640,13 @@ test("actual local Worker and D1 settle individual expeditions with feature flag
   const config=JSON.parse(await readFile(path.join(root,"wrangler.beta.jsonc"),"utf8"));
   const production=JSON.parse(await readFile(path.join(root,"wrangler.jsonc"),"utf8"));
   assert.equal(config.vars.ENVIRONMENT,"beta");
-  assert.equal(config.vars.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED,"false");
-  assert.equal(config.vars.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED,"false");
+  assert.equal(config.vars.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED,"true");
+  assert.equal(config.vars.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED,"true");
   assert.equal(config.vars.BETA_LIVE_PAYMENTS_APPROVED,"false");
   assert.notEqual(testUuid,production.d1_databases[0].database_id);
   assert.notEqual(testUuid,production.previews.d1_databases[0].database_id);
   config.d1_databases[0].database_id=testUuid;
-  config.vars.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED="true";
-  config.vars.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED="true";
+  // Do not override activation flags: test the actual committed beta configuration.
   await writeFile(cfgFile,JSON.stringify(config));
   const common=["--config",path.basename(cfgFile),"d1"];
   await command([...common,"migrations","apply","clash-of-izzy-beta-db","--local","--persist-to",persist]);
