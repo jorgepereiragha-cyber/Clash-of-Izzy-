@@ -174,9 +174,9 @@ test("loaded return rolls back phase, balance and army if ledger write fails",as
  }finally{sql.close();}
 });
 
-test("harvest requires arrival and beta flag, consumes node once and credits only at home",async()=>{
+for(const environment of ["beta","preview"]) test(environment+" harvest requires arrival, consumes node once and credits only at home",async()=>{
  const {sql,db}=fixture();
- const env={DB:db,ENVIRONMENT:"beta",BETA_GATHERING_5M_ENABLED:"true"};
+ const env={DB:db,ENVIRONMENT:environment,...(environment==="beta"?{BETA_GATHERING_5M_ENABLED:"true"}:{PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true",PREVIEW_GATHERING_5M_ENABLED:"true"})};
  try{
   const first=await dispatch(db);assert.equal(first.ok,true);
   const args={kingdomId:1,id:first.id,now:200};
@@ -425,4 +425,17 @@ test("preview accounting is independent, explicit, and cannot enable dispatch",a
  const sql="(SELECT COUNT(*) FROM marches WHERE kingdom_id=? AND status='marching')<?";
  assert.match(withExpeditionSlotGuard(sql,preview,"?"),/resource_expeditions/);
  assert.equal(withExpeditionSlotGuard(sql,{ENVIRONMENT:"preview"},"?"),sql);
+});
+
+test("preview dispatch requires canonical map, accounting, 4X, harvest and independent dispatch flag",async()=>{
+ const {expeditionDispatchEnabled,expeditionHarvestEnabled}=await import("../resource-expedition-accounting.js");
+ const env={ENVIRONMENT:"preview",GAME_4X_SYSTEMS_ENABLED:"true",PREVIEW_CANONICAL_WORLD_ENABLED:"true",PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true",PREVIEW_GATHERING_5M_ENABLED:"true",PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"true"};
+ assert.equal(expeditionDispatchEnabled(env),true);
+ for(const key of Object.keys(env).filter(key=>key!=="ENVIRONMENT")){
+   assert.equal(expeditionDispatchEnabled({...env,[key]:"false"}),false,key);
+   assert.equal(expeditionDispatchEnabled({...env,[key]:true}),false,key);
+ }
+ assert.equal(expeditionHarvestEnabled({...env,PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"false"}),true);
+ assert.equal(expeditionHarvestEnabled({...env,ENVIRONMENT:"production"}),false);
+ assert.equal(expeditionDispatchEnabled({...env,ENVIRONMENT:"production"}),false);
 });
