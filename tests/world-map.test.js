@@ -142,18 +142,6 @@ test("world-map renderer caps drawing-buffer pixels and restores from Android ba
   assert.ok(scene.includes("syncMarchAnimation()"));
 });
 
-test("map forest instancing minimizes WebGL draw calls without changing territory state", async () => {
-  const scene = await readFile(new URL("../world-map-3d.js", import.meta.url), "utf8");
-  assert.match(scene, /function addInstancedForest\(parent, positions\)/);
-  assert.match(scene, /new THREE\.InstancedMesh\(trunkGeo/);
-  assert.match(scene, /new THREE\.InstancedMesh\(crownGeo/);
-  assert.match(scene, /batch\.instanceMatrix\.needsUpdate = true/);
-  assert.match(scene, /addInstancedForest\(terrainRoot, forestPositions\)/);
-  assert.match(scene, /quality === "low" \? 38 : quality === "high" \? 105 : 68/);
-  assert.doesNotMatch(scene, /addTree\(terrainRoot/);
-  assert.match(scene, /for \(const geometry of geometries\) geometry\.dispose\(\)/);
-});
-
 test("tactical world fits distant castles without collapsing markers at the map edge",async()=>{
  const {tacticalWorldBounds,tacticalWorldPoint}=await import("../world-map-viewport.js");
  const home={x:-50,z:350};
@@ -228,4 +216,13 @@ test("manual sector return clears remote target and restores home coordinates, b
  assert.equal(ctx.mapSector,null);assert.equal(fields.mapSectorX.value,"-50");assert.equal(fields.mapSectorZ.value,"-45");
  assert.equal(invalidations,2);assert.equal(events,1);
  assert.match(script,/returnToCastleMap\(\{ preserveTarget: true \}\)/);
+});
+
+test("world has no decorative trees and retains functional resource sites",async()=>{
+ const scene=await readFile(new URL("../world-map-3d.js",import.meta.url),"utf8");
+ assert.doesNotMatch(scene,/addInstancedForest|forestPositions|treeCount/);
+ assert.match(scene,/createResourceSite\(parent,x,z,resource\)/);
+ assert.match(scene,/resource==="wood"/);
+ assert.match(scene,/territory\.terrain === "forest"/);
+ assert.match(scene,/for \(const geometry of geometries\) geometry\.dispose\(\)/);
 });
