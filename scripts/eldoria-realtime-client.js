@@ -66,6 +66,7 @@ export function startRealtimePresence({
   fetchImpl = fetch,
   WebSocketImpl = WebSocket,
   onWorldChanged = () => {},
+  timers = globalThis,
 } = {}) {
   const status = documentRef.getElementById("eldoriaPresence");
   if (!status) return () => {};
@@ -75,13 +76,28 @@ export function startRealtimePresence({
   let heartbeatTimer = null;
   let attempts = 0;
   let pendingTicketController = null;
+  let deadlineTimer = null;
+  let awaitingPong = false;
   const update = message => { status.textContent = message; };
 
   function clearTimers() {
-    if (reconnectTimer !== null) clearTimeout(reconnectTimer);
-    if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
+    if (reconnectTimer !== null) timers.clearTimeout(reconnectTimer);
+    if (heartbeatTimer !== null) timers.clearInterval(heartbeatTimer);
+    clearDeadline();
+    awaitingPong = false;
     reconnectTimer = null;
     heartbeatTimer = null;
+  }
+
+  function clearDeadline() {
+    if (deadlineTimer !== null) timers.clearTimeout(deadlineTimer);
+    deadlineTimer = null;
+  }
+
+  function connectionFailed(message) {
+    disconnect();
+    update(message);
+    retry();
   }
 
   function disconnect() {
@@ -105,7 +121,7 @@ export function startRealtimePresence({
     if (reconnectTimer !== null) return;
     attempts++;
     const delay = realtimeRetryDelay(attempts);
-    reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, delay);
+    reconnectTimer = timers.setTimeout(() => { reconnectTimer = null; connect(); }, delay);
   }
 
   async function connect() {
@@ -130,26 +146,42 @@ export function startRealtimePresence({
     update("Conectando ao tempo real…");
     const controller = new AbortController();
     pendingTicketController = controller;
+    deadlineTimer = timers.setTimeout(() => {
+      if (pendingTicketController === controller) connectionFailed("Tempo real: solicitação expirou; reconectando.");
+    }, 15000);
     try {
       const { ticket, room } = await requestRealtimeTicket({ token, fetchImpl, signal: controller.signal });
       if (pendingTicketController !== controller || !active || documentRef.hidden || !windowRef.navigator.onLine) return;
+      clearDeadline();
       const address = "wss://" + windowRef.location.host + "/api/realtime/eldoria" +
         (room === null ? "" : "?room=" + room);
       const client = new WebSocketImpl(address, ["coi-eldoria", "coi-ticket." + ticket]);
       socket = client;
+      deadlineTimer = timers.setTimeout(() => {
+        if (socket === client) connectionFailed("Tempo real: conexão expirou; reconectando.");
+      }, 15000);
       client.addEventListener("open", () => {
         if (!active || socket !== client) return;
-        attempts = 0;
+        clearDeadline();
+        awaitingPong = false;
         update("Tempo real conectado; aguardando presença.");
-        heartbeatTimer = setInterval(() => {
-          if (client.readyState === WebSocketImpl.OPEN) {
-            client.send(JSON.stringify({ type: "ping" }));
+        heartbeatTimer = timers.setInterval(() => {
+          if (socket !== client) return;
+          if (awaitingPong || client.readyState !== WebSocketImpl.OPEN) {
+            connectionFailed("Tempo real sem resposta; reconectando.");
+            return;
           }
+          awaitingPong = true;
+          try { client.send(JSON.stringify({ type: "ping" })); }
+          catch { connectionFailed("Falha no sinal de atividade; reconectando."); }
         }, 30000);
+        // Invalidations may have been missed during the disconnect.
+        onWorldChanged();
       });
       client.addEventListener("message", event => {
         if (socket !== client) return;
         const packet = readRealtimePacket(event.data);
+        if (packet?.type === "pong") { awaitingPong = false; attempts = 0; return; }
         if (packet?.type === "world_changed") { onWorldChanged(); return; }
         if (packet?.type === "presence") {
           update("Presença na sala: " + packet.online + " conexões");
@@ -158,8 +190,7 @@ export function startRealtimePresence({
       client.addEventListener("close", () => {
         if (socket !== client) return;
         socket = null;
-        if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
-        heartbeatTimer = null;
+        clearTimers();
         update("Tempo real desconectado.");
         retry();
       });
@@ -176,7 +207,10 @@ export function startRealtimePresence({
         retry();
       }
     } finally {
-      if (pendingTicketController === controller) pendingTicketController = null;
+      if (pendingTicketController === controller) {
+        pendingTicketController = null;
+        if (!socket) clearDeadline();
+      }
     }
   }
 

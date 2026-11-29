@@ -59,7 +59,7 @@ test("kingdom displays realtime status without exposing principal token in a URL
   assert.doesNotMatch(client, /new WebSocketImpl\([^;\n]*\+ token/);
 });
 
-function mockPresenceEnvironment(fetchImpl, configureWindow = () => {}) {
+function mockPresenceEnvironment(fetchImpl, configureWindow = () => {}, options = {}) {
   const events = (target => ({
     target,
     handlers: new Map(),
@@ -92,7 +92,7 @@ function mockPresenceEnvironment(fetchImpl, configureWindow = () => {}) {
     close() { this.closed = true; }
     send() {}
   }
-  const stop = startRealtimePresence({ documentRef, windowRef, fetchImpl, WebSocketImpl: FakeWebSocket });
+  const stop = startRealtimePresence({ documentRef, windowRef, fetchImpl, WebSocketImpl: FakeWebSocket, ...options });
   return { documentRef, windowRef, status, sockets, stop };
 }
 
@@ -225,4 +225,30 @@ test("socket error closes the faulty connection and ignores late errors from old
   assert.equal(client.status.textContent,status);
   assert.equal(second.closed,false);
  }finally{client.stop();}
+});
+
+function manualTimers() {
+ let next=0; const tasks=new Map();
+ const add=(fn,ms,repeat)=>{const id=++next;tasks.set(id,{fn,ms,repeat});return id;};
+ return {setTimeout:(fn,ms)=>add(fn,ms,false),setInterval:(fn,ms)=>add(fn,ms,true),clearTimeout:id=>tasks.delete(id),clearInterval:id=>tasks.delete(id),
+  fire(ms){const item=[...tasks].find(([,task])=>task.ms===ms);assert.ok(item,"timer exists: "+ms);const [id,task]=item;if(!task.repeat)tasks.delete(id);task.fn();},size:()=>tasks.size};
+}
+test("ticket and handshake deadlines release stalled connections",async()=>{
+ const timers=manualTimers();const pending=[];
+ const env=mockPresenceEnvironment((_url,options)=>new Promise(resolve=>pending.push({resolve,signal:options.signal})),undefined,{timers});
+ try{
+  timers.fire(15000);assert.equal(pending[0].signal.aborted,true);assert.match(env.status.textContent,/expirou/);
+  env.documentRef.hidden=true;env.documentRef.emit("visibilitychange");env.documentRef.hidden=false;env.documentRef.emit("visibilitychange");
+  pending[0].resolve(validTicketResponse());pending[1].resolve(validTicketResponse());await flushMicrotasks();assert.equal(env.sockets.length,1);
+  timers.fire(15000);assert.equal(env.sockets[0].closed,true);assert.match(env.status.textContent,/expirou/);
+ }finally{env.stop();assert.equal(timers.size(),0);}
+});
+test("heartbeat pong keeps connection alive; missing pong reconnects and refreshes state",async()=>{
+ const timers=manualTimers();let refresh=0;const env=mockPresenceEnvironment(async()=>validTicketResponse(),undefined,{timers,onWorldChanged:()=>refresh++});
+ try{
+  await flushMicrotasks();const socket=env.sockets[0];socket.readyState=1;socket.listeners.get("open")();assert.equal(refresh,1);
+  timers.fire(30000);socket.listeners.get("message")({data:'{"type":"pong"}'});timers.fire(30000);assert.equal(socket.closed,false);
+  timers.fire(30000);assert.equal(socket.closed,true);assert.match(env.status.textContent,/sem resposta/);
+  socket.listeners.get("message")({data:'{"type":"world_changed"}'});assert.equal(refresh,1);
+ }finally{env.stop();assert.equal(timers.size(),0);}
 });
