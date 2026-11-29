@@ -14,7 +14,7 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   await page.route(releases, route => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }));
   await page.goto("/");
   await expect(page).toHaveURL(/\/portal(?:\.html)?$/);
-  await expect(page.locator("h1")).toContainText("CLASH OF IZZY");
+  await expect(page.locator("h1")).toContainText("CLASH OF ELDORIA");
   await expect(page.locator(".tagline")).toHaveText("Construa seu reino. Reúna seus heróis. Conquiste Eldoria.");
   for(const id of ["download-apk","download-invite"]) {
     const button = page.locator("#" + id);
