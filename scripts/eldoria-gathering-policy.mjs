@@ -19,3 +19,29 @@ export function gatheredAt(plan, now) {
   const quantity=elapsed*BigInt(ratePerHour)/3600n;
   return Number(quantity>BigInt(amount)?BigInt(amount):quantity);
 }
+
+// Pure server-side arithmetic only; persist with atomic revision guards before use.
+export function regenerateNode({stock,capacity,ratePerHour,lastAt,remainder=0,now}={}) {
+  if(![stock,capacity,ratePerHour,lastAt,remainder,now].every(Number.isSafeInteger)||
+    stock<0||capacity<1||stock>capacity||ratePerHour<0||lastAt<0||now<lastAt||remainder<0||remainder>=3600)return null;
+  if(stock===capacity)return Object.freeze({stock,capacity,ratePerHour,lastAt:now,remainder:0});
+  const accumulated=BigInt(now-lastAt)*BigInt(ratePerHour)+BigInt(remainder);
+  const room=BigInt(capacity-stock);
+  const produced=accumulated/3600n;
+  const actual=produced>=room?room:produced;
+  return Object.freeze({stock:stock+Number(actual),capacity,ratePerHour,lastAt:now,remainder:produced>=room?0:Number(accumulated%3600n)});
+}
+
+export function splitGatheringCredit({amount,balance,capacity,reserve=0}={}) {
+  if(![amount,balance,capacity,reserve].every(Number.isSafeInteger)||amount<1||amount>5000000||balance<0||capacity<0||balance>capacity||reserve<0)return null;
+  const warehouseCredit=Math.min(amount,capacity-balance);
+  const reserveCredit=amount-warehouseCredit;
+  if(reserveCredit>Number.MAX_SAFE_INTEGER-reserve)return null;
+  return Object.freeze({warehouseCredit,reserveCredit,warehouseAfter:balance+warehouseCredit,reserveAfter:reserve+reserveCredit});
+}
+
+export function planReserveTransfer({balance,capacity,reserve}={}) {
+  if(![balance,capacity,reserve].every(Number.isSafeInteger)||balance<0||capacity<0||balance>capacity||reserve<0)return null;
+  const moved=Math.min(capacity-balance,reserve);
+  return Object.freeze({moved,warehouseAfter:balance+moved,reserveAfter:reserve-moved});
+}
