@@ -251,3 +251,17 @@ test("isolated beta requires complete expedition readiness, not merely HTTP 200"
   const html=await runStagingLoad({targetUrl,requests:1,concurrency:1,fetchImpl:async()=>new Response("<html>login</html>",{status:200})});
   assert.equal(html.passed,false);
 });
+
+
+test("full gameplay beta probe stops at the first loss of expedition schema or triggers",async()=>{
+  const targetUrl="https://clash-of-izzy-beta.jorgepereiragha.workers.dev/";
+  const beta={...fullHealth,checks:{...fullHealth.checks,expeditionSchema:true},missingTriggers:[]};
+  for(const broken of [{...beta,checks:{...beta.checks,expeditionSchema:false}},{...beta,missingTriggers:["required"]}]){
+    let calls=0;
+    const result=await runStagingLoad({targetUrl,requests:1000,concurrency:1,requireFullGameplay:true,fetchImpl:async()=>Response.json(++calls===1?beta:broken)});
+    assert.equal(calls,2);
+    assert.equal(result.successes,1);
+    assert.equal(result.stopReason,"GAMEPLAY_READINESS_LOST");
+    assert.equal(result.passed,false);
+  }
+});
