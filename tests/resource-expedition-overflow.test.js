@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync} from "node:fs";
+import {settleExpeditionOverflow,claimExpeditionOverflow} from "../resource-expedition-overflow.js";
+const migration=name=>readFileSync(new URL("../migrations/"+name,import.meta.url),"utf8");
+function fixture(t){
+ const sql=new DatabaseSync(":memory:");t.after(()=>sql.close());
+ sql.exec("PRAGMA foreign_keys=ON; CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,wood INTEGER NOT NULL,wood_capacity INTEGER NOT NULL,updated_at TEXT); CREATE TABLE resource_nodes(id TEXT PRIMARY KEY,reserved_by_rally TEXT); CREATE TABLE army_units(kingdom_id INTEGER,unit_type TEXT,tier INTEGER,quantity INTEGER,PRIMARY KEY(kingdom_id,unit_type,tier)); CREATE TABLE resource_ledger(kingdom_id INTEGER,resource TEXT,amount INTEGER,reason TEXT); INSERT INTO kingdoms VALUES(1,100,1000,NULL),(2,200,1000,NULL); INSERT INTO resource_nodes VALUES('node_001',NULL); INSERT INTO army_units VALUES(1,'militia',1,10),(2,'militia',1,20);");
+ const trigger=migration("0025_kingdom_world_queues_defense_audit.sql").match(/CREATE TRIGGER IF NOT EXISTS trg_kingdom_wood_capacity\b[\s\S]*?\bEND;/);
+ assert.ok(trigger);sql.exec(trigger[0]);sql.exec(migration("0051_resource_expeditions.sql"));sql.exec(migration("0053_resource_expedition_overflow.sql"));
+ sql.prepare("INSERT INTO resource_expeditions(id,kingdom_id,node_id,request_id,units_json,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount,revision) VALUES('e1',1,'node_001','request-1',?,0,0,1,1,'returning',10,20,'wood',5000000,1)").run('{"militia":3,"archer":2}');
+ const db={prepare(q){return {bind(...args){return {async first(){return sql.prepare(q).get(...args)||null;},execute(){return {meta:{changes:Number(sql.prepare(q).run(...args).changes)}};}};}};},async batch(stmts){sql.exec("BEGIN");try{const r=stmts.map(s=>s.execute());sql.exec("COMMIT");return r;}catch(e){sql.exec("ROLLBACK");throw e;}}};
+ const snapshot=()=>({balance:sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,troops:sql.prepare("SELECT SUM(quantity) AS n FROM army_units WHERE kingdom_id=1").get().n,phase:sql.prepare("SELECT phase FROM resource_expeditions").get().phase,escrow:sql.prepare("SELECT remaining FROM resource_expedition_overflow").get()?.remaining??null,ledger:sql.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM resource_ledger").get().n,claims:sql.prepare("SELECT COUNT(*) AS n FROM resource_expedition_overflow_claims").get().n});
+ return {sql,db,snapshot};
+}
+const settle=(db,overrides={})=>settleExpeditionOverflow(db,{kingdomId:1,id:"e1",now:20,...overrides});
+const req="00000000-0000-4000-8000-000000000001";
+const claim=(db,overrides={})=>claimExpeditionOverflow(db,{kingdomId:1,id:"e1",requestId:req,amount:900,...overrides});
+test("50 overflow retries release troops exactly once without crediting the warehouse",async t=>{
+ const {db,snapshot}=fixture(t);
+ const all=await Promise.all(Array.from({length:50},()=>settle(db)));
+ assert.equal(all.filter(x=>x.ok&&!x.replayed).length,1);assert.equal(all.filter(x=>x.ok&&x.replayed).length,49);
+ assert.deepEqual(snapshot(),{balance:100,troops:15,phase:"completed",escrow:5000000,ledger:0,claims:0});
+});
+test("overflow rejects foreign kingdoms, early returns and cargo that already fits",async t=>{
+ const {db,sql,snapshot}=fixture(t);const before=snapshot();
+ assert.equal((await settle(db,{kingdomId:2})).code,"NOT_FOUND");assert.equal((await settle(db,{now:19})).code,"RETURN_BLOCKED");
+ sql.exec("UPDATE kingdoms SET wood_capacity=5000100 WHERE id=1");
+ assert.equal((await settle(db)).code,"RETURN_BLOCKED");assert.deepEqual(snapshot(),before);
+});
+test("partial claim conserves warehouse plus escrow under 50 duplicate requests",async t=>{
+ const {db,snapshot}=fixture(t);await settle(db);
+ assert.equal((await claim(db,{kingdomId:2})).code,"NOT_FOUND");
+ assert.equal((await claim(db,{amount:901})).code,"CLAIM_BLOCKED");
+ const all=await Promise.all(Array.from({length:50},()=>claim(db)));
+ assert.equal(all.filter(x=>x.ok&&!x.replayed).length,1);assert.equal(all.filter(x=>x.ok&&x.replayed).length,49);
+ assert.equal((await claim(db,{amount:1})).code,"REQUEST_CONFLICT");
+ assert.deepEqual(snapshot(),{balance:1000,troops:15,phase:"completed",escrow:4999100,ledger:900,claims:1});
+});
+test("settlement and claim roll back every write after injected downstream failure",async t=>{
+ const {db,sql,snapshot}=fixture(t);const initial=snapshot();
+ sql.exec("CREATE TRIGGER fail_troops BEFORE INSERT ON army_units BEGIN SELECT RAISE(ABORT,'troop failure'); END;");
+ await assert.rejects(settle(db),/troop failure/);assert.deepEqual(snapshot(),initial);
+ sql.exec("DROP TRIGGER fail_troops");assert.equal((await settle(db)).ok,true);const settled=snapshot();
+ sql.exec("CREATE TRIGGER fail_ledger BEFORE INSERT ON resource_ledger BEGIN SELECT RAISE(ABORT,'ledger failure'); END;");
+ await assert.rejects(claim(db),/ledger failure/);assert.deepEqual(snapshot(),settled);
+ sql.exec("DROP TRIGGER fail_ledger");assert.equal((await claim(db)).ok,true);
+});
