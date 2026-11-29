@@ -24,6 +24,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --ignore-scripts
+      - name: Reject duplicate modern D1 migration prefixes
+        run: node --test tests/modern-d1-migration-order.test.js
       - name: Validate D1 migrations locally
         run: npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --local
       - name: Validate isolated Preview D1 migrations locally
