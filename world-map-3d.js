@@ -59,9 +59,11 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   const visualRebuilds = { home:0, features:0, routes:0, marches:0 };
   let staticFramesSkipped = 0;
   let renderCount = 0;
+  let hiddenFramesSkipped = 0;
   let projectionWrites = 0;
   let actualAntialias = null;
   const territoryProjectionPoint = new THREE.Vector3();
+  const rendererSize = new THREE.Vector2();
   let activeMarches = [];
   let homeCastleGroup = null;
   let groundMesh=null,waterMesh=null,loadedBounds=null;
@@ -75,13 +77,15 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   // Same hysteresis as city; never raise resolution above the hardware budget.
   const adaptivePixelScale = createAdaptivePixelScaleController();
   let valhallaModeActive = window.__COI_VALHALLA_ACTIVE === true;
+  let appliedValhallaMode = null;
   let valhallaAuroraLight = null;
   let worldHemisphereLight = null;
   let worldSunLight = null;
 
   function setValhallaMode(active) {
     valhallaModeActive = Boolean(active);
-    if (!scene) return;
+    if (!scene || appliedValhallaMode === valhallaModeActive) return;
+    appliedValhallaMode = valhallaModeActive;
     scene.background = new THREE.Color(valhallaModeActive ? 0x0a0510 : 0x355d69);
     scene.fog = valhallaModeActive
       ? new THREE.FogExp2(0x1a0f25, 0.0025)
@@ -97,6 +101,9 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       valhallaAuroraLight.position.set(22, 48, -38);
       scene.add(valhallaAuroraLight);
     }
+    // A static map still needs repainting when its lighting mode changes.
+    // Initialization draws after geometry and camera are ready.
+    if (worldState) draw();
   }
   const valhallaModeHandler = event => {
     if (!disposed && !contextLost) setValhallaMode(event.detail?.active === true);
@@ -694,6 +701,10 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
 
   function draw() {
     if (disposed || contextLost || !renderer || !scene || !camera) return;
+    if (document.hidden || !sceneInViewport) {
+      hiddenFramesSkipped++;
+      return;
+    }
     renderer.render(scene, camera);
     renderCount++;
     projectTerritories();
@@ -864,9 +875,12 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     const ratio = Math.min(window.devicePixelRatio || 1, profileRatioCap, pixelBudgetRatio) * scale;
     // Three.js reallocates/resets the drawing buffer on setSize, including
     // the internal setSize called by setPixelRatio. Avoid redundant resets.
-    const currentSize = renderer.getSize(new THREE.Vector2());
-    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-    if (currentSize.x !== width || currentSize.y !== height) renderer.setSize(width, height, false);
+    const currentSize = renderer.getSize(rendererSize);
+    // setDrawingBufferSize updates width, height and DPR together, without
+    // changing CSS layout or allocating the old-size buffer first.
+    if (renderer.getPixelRatio() !== ratio || currentSize.x !== width || currentSize.y !== height) {
+      renderer.setDrawingBufferSize(width, height, ratio);
+    }
   }
 
   function dispose() {
@@ -979,7 +993,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
         projectPoint: projectMapPoint,
         setMonsters(rows){if(!disposed&&!contextLost&&monsterLayer.update(rows))draw();},
         diagnostics: () => ({ rebuilds: {...visualRebuilds}, tier: quality,
-          staticFramesSkipped, renderCount, projectionWrites, actualAntialias,
+          staticFramesSkipped, renderCount, projectionWrites, actualAntialias, hiddenFramesSkipped,
           drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
           geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
           pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
