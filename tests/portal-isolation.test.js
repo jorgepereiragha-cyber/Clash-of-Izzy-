@@ -107,3 +107,18 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
   assert.match(publicHtml,/function validAsset\(asset, expectedName\)/);
   assert.doesNotMatch(publicHtml,/href="\/(?:kingdom|world|arena)\.html"/);
 });
+
+
+test("marca Eldoria consistente no portal e aplicativo sem alterar identificadores de distribuição",async()=>{
+  const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
+  const [portal,publicPortal,index,manifest,android,activity,logo]=await Promise.all(["portal.html","public-portal/portal.html","index.html","manifest.json","android-sideload/app/src/main/AndroidManifest.xml","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java","logo.svg"].map(read));
+  assert.equal(portal,publicPortal);
+  assert.match(portal,/<h1>CLASH OF <span class="golden">ELDORIA<\/span><\/h1>/);
+  assert.match(portal,/Baixar aplicativo<\/a>/);
+  assert.match(portal,/clash-of-izzy-android\.apk/);
+  assert.match(index,/CLASH OF ELDORIA/);
+  assert.equal(JSON.parse(manifest).name,"Clash of Eldoria");
+  assert.match(android,/android:label="Clash of Eldoria"/);
+  assert.match(activity,/loadingTitle\.setText\("CLASH OF ELDORIA"\)/);
+  assert.match(logo,/>ELDORIA<\/text>/);
+});

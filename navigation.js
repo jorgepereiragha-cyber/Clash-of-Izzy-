@@ -1,4 +1,4 @@
-/* Clash of Izzy — navegação compartilhada e busca local + online. */
+/* Clash of Eldoria — navegação compartilhada e busca local + online. */
 (() => {
   "use strict";
   if (window.__COI_NAV__) return;
@@ -22,7 +22,7 @@
   const root = document.createElement("nav");
   root.className = "coi-global-nav";
   root.setAttribute("aria-label","Navegação principal");
-  root.innerHTML = '<a class="coi-nav-brand" href="/kingdom.html" aria-label="Clash of Izzy — meu reino"><span aria-hidden="true">⚔</span><b>CLASH OF IZZY</b></a><button class="coi-nav-toggle" type="button" aria-expanded="false" aria-controls="coi-nav-links">☰ <span>Menu</span></button><div class="coi-nav-links" id="coi-nav-links"></div><form class="coi-nav-search" role="search"><label class="coi-sr-only" for="coi-nav-query">Buscar seções e conteúdo do jogo</label><input id="coi-nav-query" type="search" autocomplete="off" placeholder="Buscar jogador, reino, aliança, território, skin…" aria-controls="coi-nav-results"><button type="submit" aria-label="Buscar no jogo">⌕</button><div class="coi-nav-results" id="coi-nav-results" role="listbox" aria-label="Resultados da busca" hidden></div></form>';
+  root.innerHTML = '<a class="coi-nav-brand" href="/kingdom.html" aria-label="Clash of Eldoria — meu reino"><span aria-hidden="true">⚔</span><b>CLASH OF ELDORIA</b></a><button class="coi-nav-toggle" type="button" aria-expanded="false" aria-controls="coi-nav-links">☰ <span>Menu</span></button><div class="coi-nav-links" id="coi-nav-links"></div><form class="coi-nav-search" role="search"><label class="coi-sr-only" for="coi-nav-query">Buscar seções e conteúdo do jogo</label><input id="coi-nav-query" type="search" autocomplete="off" placeholder="Buscar jogador, reino, aliança, território, skin…" aria-controls="coi-nav-results"><button type="submit" aria-label="Buscar no jogo">⌕</button><div class="coi-nav-results" id="coi-nav-results" role="listbox" aria-label="Resultados da busca" hidden></div></form>';
 
   const linksBox = root.querySelector(".coi-nav-links");
   for (const item of links) {
