@@ -8,6 +8,7 @@ test("staging origin allowlist rejects production, redirects and external domain
   const allowed = [
     "https://preview.clash-of-izzy.jorgepereiragha.workers.dev/",
     "https://clash-of-izzy-preview.jorgepereiragha.workers.dev/",
+    "https://clash-of-izzy-beta.jorgepereiragha.workers.dev/",
     "https://staging.clashofbrazil.com/"
   ];
   for (const url of allowed) assert.equal(validateStagingTarget(url), new URL(url).origin);
@@ -213,4 +214,24 @@ test("full gameplay load accepts only the complete release contract, legacy mode
     assert.equal(result.stopReason,"GAMEPLAY_READINESS_LOST");
   }
   await assert.rejects(runStagingLoad({targetUrl,requireFullGameplay:"true"}),/booleano/);
+});
+
+test("beta health requires expedition schema and empty missing triggers without weakening backpressure or gameplay checks",async()=>{
+  const targetUrl="https://clash-of-izzy-beta.jorgepereiragha.workers.dev/";
+  const beta={...JSON.parse(readyHealth),checks:{...JSON.parse(readyHealth).checks,expeditionSchema:true},missingTriggers:[]};
+  for(const body of [JSON.parse(readyHealth),{...beta,checks:{...beta.checks,expeditionSchema:false}},{...beta,missingTriggers:["required"]}]){
+    const result=await runStagingLoad({targetUrl,requests:1,concurrency:1,fetchImpl:async()=>Response.json(body)});
+    assert.equal(result.passed,false);
+    assert.equal(result.failures,1);
+    assert.equal(result.fetchErrors.InvalidHealthContract,1);
+  }
+  const valid=await runStagingLoad({targetUrl,requests:1,concurrency:1,fetchImpl:async()=>Response.json(beta)});
+  assert.equal(valid.passed,true);
+  const limited=await runStagingLoad({targetUrl,requests:10,concurrency:1,fetchImpl:async()=>new Response("limited",{status:429})});
+  assert.equal(limited.stopReason,"HTTP_429_RATE_LIMIT");
+  assert.equal(limited.unattempted,9);
+  assert.equal(limited.passed,false);
+  const missingGameplay=await runStagingLoad({targetUrl,requests:1,concurrency:1,requireFullGameplay:true,fetchImpl:async()=>Response.json(beta)});
+  assert.equal(missingGameplay.stopReason,"GAMEPLAY_READINESS_LOST");
+  assert.equal(missingGameplay.passed,false);
 });
