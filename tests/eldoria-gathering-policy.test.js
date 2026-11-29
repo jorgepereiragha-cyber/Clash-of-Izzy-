@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {planGathering,gatheredAt} from "../scripts/eldoria-gathering-policy.mjs";
+test("5M cap",()=>{assert.equal((()=>planGathering({available:6000000,troopLoad:7000000,ratePerHour:1000000,arrivedAt:100}).amount===5000000)(),true)});
+test("troop load",()=>{assert.equal((()=>planGathering({available:5000000,troopLoad:100000,ratePerHour:200000,arrivedAt:100}).amount===100000)(),true)});
+test("stock",()=>{assert.equal((()=>planGathering({available:750,troopLoad:1000,ratePerHour:3600,arrivedAt:100}).amount===750)(),true)});
+test("empty",()=>{assert.equal((()=>planGathering({available:0,troopLoad:1000,ratePerHour:3600,arrivedAt:100})===null)(),true)});
+test("invalid",()=>{assert.equal((()=>planGathering({available:1000,troopLoad:1.5,ratePerHour:3600,arrivedAt:100})===null)(),true)});
+test("due",()=>{assert.equal((()=>planGathering({available:1001,troopLoad:1001,ratePerHour:3600,arrivedAt:100}).dueAt===1101)(),true)});
+test("round up",()=>{assert.equal((()=>planGathering({available:1,troopLoad:1,ratePerHour:10000,arrivedAt:0}).dueAt===1)(),true)});
+test("overflow",()=>{assert.equal((()=>planGathering({available:5000000,troopLoad:5000000,ratePerHour:1,arrivedAt:Number.MAX_SAFE_INTEGER})===null)(),true)});
+test("partial",()=>{assert.equal((()=>{let p=planGathering({available:1000,troopLoad:1000,ratePerHour:3600,arrivedAt:100});return [gatheredAt(p,99),gatheredAt(p,600),gatheredAt(p,1100),gatheredAt(p,5000)].join(",")==="0,500,1000,1000"})(),true)});
+test("invalid snapshot",()=>{assert.equal((()=>gatheredAt({amount:1000,ratePerHour:3600,arrivedAt:0,dueAt:1},1)===null)(),true)});
