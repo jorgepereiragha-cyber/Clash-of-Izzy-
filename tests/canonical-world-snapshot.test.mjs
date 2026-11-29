@@ -78,3 +78,27 @@ test("exact own castle mirror is not a collision but nearby foreign or malformed
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM world_territories").get().n,2);
  }finally{db.close();}
 });
+
+test("malformed non-castle positions cannot silently pass overlap checks",()=>{
+ const db=fixture();try{
+  db.exec("INSERT INTO kingdoms VALUES(1,1,-40,-40); INSERT INTO resource_nodes VALUES(NULL,80,NULL,NULL),('bad',80,NULL,NULL),(1e999,80,NULL,NULL); INSERT INTO world_territories VALUES(1,80,NULL,'resource',NULL,'bad_1'),(1,80,'bad','resource',NULL,'bad_2'); INSERT INTO world_monsters VALUES(1,NULL,80),(1,80,'bad')");
+  const report=inspectCanonicalSnapshot(db);
+  assert.equal(report.counts.invalidNodeCoordinates,3);
+  assert.equal(report.counts.invalidTerritoryCoordinates,2);
+  assert.equal(report.counts.invalidMonsterCoordinates,2);
+  for(const key of ["invalidNodeCoordinates","invalidTerritoryCoordinates","invalidMonsterCoordinates"]) assert.ok(report.blockers.includes(key));
+  assert.equal(report.preflightClear,false);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_nodes").get().n,3);
+ }finally{db.close();}
+});
+
+test("valid fractional non-castle positions remain accepted by the coordinate audit",()=>{
+ const db=fixture();try{
+  db.exec("INSERT INTO kingdoms VALUES(1,1,-40,-40); INSERT INTO resource_nodes VALUES(20.5,-20.5,NULL,NULL); INSERT INTO world_territories VALUES(1,80.25,80.25,'resource',NULL,'valid_1'); INSERT INTO world_monsters VALUES(1,30.5,30.5)");
+  const report=inspectCanonicalSnapshot(db);
+  assert.equal(report.counts.invalidNodeCoordinates,0);
+  assert.equal(report.counts.invalidTerritoryCoordinates,0);
+  assert.equal(report.counts.invalidMonsterCoordinates,0);
+  assert.equal(report.preflightClear,true);
+ }finally{db.close();}
+});

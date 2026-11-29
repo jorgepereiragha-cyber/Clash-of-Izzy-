@@ -7,6 +7,10 @@ const QUERIES=Object.freeze({
   castles:"SELECT COUNT(*) AS n FROM kingdoms",
   castlesOutsideRealm1:"SELECT COUNT(*) AS n FROM kingdoms WHERE map_region IS NULL OR map_region<>1",
   invalidCastleCoordinates:"SELECT COUNT(*) AS n FROM kingdoms WHERE map_x IS NULL OR map_z IS NULL OR typeof(map_x) NOT IN ('integer','real') OR typeof(map_z) NOT IN ('integer','real') OR map_x<>CAST(map_x AS INTEGER) OR map_z<>CAST(map_z AS INTEGER)",
+  // NULL or nonnumeric entity coordinates can silently evade the overlap joins.
+  invalidNodeCoordinates:"SELECT COUNT(*) AS n FROM resource_nodes WHERE map_x IS NULL OR map_y IS NULL OR typeof(map_x) NOT IN ('integer','real') OR typeof(map_y) NOT IN ('integer','real') OR map_x NOT BETWEEN -9007199254740991 AND 9007199254740991 OR map_y NOT BETWEEN -9007199254740991 AND 9007199254740991",
+  invalidTerritoryCoordinates:"SELECT COUNT(*) AS n FROM world_territories WHERE x IS NULL OR z IS NULL OR typeof(x) NOT IN ('integer','real') OR typeof(z) NOT IN ('integer','real') OR x NOT BETWEEN -9007199254740991 AND 9007199254740991 OR z NOT BETWEEN -9007199254740991 AND 9007199254740991",
+  invalidMonsterCoordinates:"SELECT COUNT(*) AS n FROM world_monsters WHERE x IS NULL OR z IS NULL OR typeof(x) NOT IN ('integer','real') OR typeof(z) NOT IN ('integer','real') OR x NOT BETWEEN -9007199254740991 AND 9007199254740991 OR z NOT BETWEEN -9007199254740991 AND 9007199254740991",
   castlePairsTooClose:"SELECT COUNT(*) AS n FROM kingdoms a JOIN kingdoms b ON a.id<b.id AND a.map_region=b.map_region AND ABS(a.map_x-b.map_x)<8 AND ABS(a.map_z-b.map_z)<8",
   castlePairsCollidingAfterRegionMerge:"SELECT COUNT(*) AS n FROM kingdoms a JOIN kingdoms b ON a.id<b.id AND a.map_region<>b.map_region AND ABS(a.map_x-b.map_x)<8 AND ABS(a.map_z-b.map_z)<8",
   castlePairsAtThrone:"SELECT COUNT(*) AS n FROM kingdoms WHERE ABS(map_x)<10 AND ABS(map_z)<10",
