@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createWorldRefreshGate,createWorldInvalidationScheduler} from "../scripts/world-state-refresh.js";
+import {createWorldRefreshGate,createWorldInvalidationScheduler,worldPollInterval} from "../scripts/world-state-refresh.js";
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject};}
 test("old polling cannot revert a newer action snapshot",async()=>{
  const gate=createWorldRefreshGate(),old=deferred(),seen=[];
@@ -72,4 +72,21 @@ test("invalidation bursts are coalesced, throttled and cancelled when hidden",()
  now=300;assert.equal(s.notify(),true);assert.equal(delay,5200);
  s.cancel();assert.equal(cancelled,1);assert.equal(callback,null);
  assert.equal(s.notify(),true);
+});
+
+
+test("300 simultaneous map loads stagger fallback polls without increasing their frequency",()=>{
+ for(const [base,jitter] of [[15000,3000],[60000,12000]]){
+  const times=Array.from({length:300},(_,i)=>worldPollInterval(base,jitter,()=>i/299));
+  assert.equal(Math.min(...times),base);assert.equal(Math.max(...times),base+jitter);
+  const bins=new Map();for(const time of times){const bin=Math.floor((time-base)/100);bins.set(bin,(bins.get(bin)||0)+1);}
+  assert.ok(Math.max(...bins.values())<=11);
+ }
+});
+test("poll interval bounds invalid samples and rejects invalid configurations",()=>{
+ assert.equal(worldPollInterval(15000,3000,()=>NaN),16500);
+ assert.equal(worldPollInterval(15000,3000,()=>-1),15000);
+ assert.equal(worldPollInterval(15000,3000,()=>2),18000);
+ assert.throws(()=>worldPollInterval(0,3000),RangeError);
+ assert.throws(()=>worldPollInterval(15000,-1),RangeError);
 });
