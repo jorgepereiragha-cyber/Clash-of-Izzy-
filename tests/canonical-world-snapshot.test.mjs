@@ -4,7 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {inspectCanonicalSnapshot} from "../scripts/audit-canonical-world-snapshot.mjs";
 function fixture(){
  const db=new DatabaseSync(":memory:");
- db.exec("CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,map_region INTEGER,map_x INTEGER,map_z INTEGER); CREATE TABLE resource_nodes(map_x INTEGER,map_y INTEGER,reserved_by_rally TEXT,occupied_by INTEGER); CREATE TABLE world_territories(map_region INTEGER,x INTEGER,z INTEGER); CREATE TABLE world_monsters(map_region INTEGER,x INTEGER,z INTEGER); CREATE TABLE marches(status TEXT); CREATE TABLE resource_expeditions(phase TEXT);");
+ db.exec("CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,map_region INTEGER,map_x INTEGER,map_z INTEGER); CREATE TABLE resource_nodes(map_x INTEGER,map_y INTEGER,reserved_by_rally TEXT,occupied_by INTEGER); CREATE TABLE world_territories(map_region INTEGER,x INTEGER,z INTEGER); CREATE TABLE world_monsters(map_region INTEGER,x INTEGER,z INTEGER); CREATE TABLE marches(status TEXT); CREATE TABLE rallies(status TEXT); CREATE TABLE resource_expeditions(phase TEXT);");
  return db;
 }
 test("clean isolated world snapshot has no detected blockers",()=>{
@@ -31,5 +31,28 @@ test("missing gameplay schema is never interpreted as zero conflicts",()=>{
  assert.equal(report.counts.activeExpeditions,null);
  assert.ok(report.unavailable.includes("activeExpeditions"));
  assert.equal(report.preflightClear,false);
+ }finally{db.close();}
+});
+
+test("alliance rallies block coordinate promotion even without node reservations",()=>{
+ const db=fixture();try{
+  db.exec("INSERT INTO rallies VALUES('gathering'),('marching'),('completed'),('cancelled')");
+  const report=inspectCanonicalSnapshot(db);
+  assert.equal(report.counts.activeRallies,2);
+  assert.equal(report.counts.reservedOrOccupiedNodes,0);
+  assert.ok(report.blockers.includes("activeRallies"));
+  assert.equal(report.preflightClear,false);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM rallies").get().n,4);
+  db.exec("UPDATE rallies SET status='completed' WHERE status IN ('gathering','marching')");
+  assert.equal(inspectCanonicalSnapshot(db).preflightClear,true);
+ }finally{db.close();}
+});
+test("missing rally schema blocks coordinate promotion",()=>{
+ const db=fixture();try{
+  db.exec("DROP TABLE rallies");
+  const report=inspectCanonicalSnapshot(db);
+  assert.equal(report.counts.activeRallies,null);
+  assert.ok(report.unavailable.includes("activeRallies"));
+  assert.equal(report.preflightClear,false);
  }finally{db.close();}
 });
