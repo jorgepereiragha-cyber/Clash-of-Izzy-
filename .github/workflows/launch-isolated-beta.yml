@@ -194,6 +194,9 @@ jobs:
       - name: Require live beta health, invite page and closed anonymous routes
         run: |
           node --input-type=module - <<'JS'
+          import {readFileSync} from "node:fs";
+          const config=JSON.parse(readFileSync("beta-source/wrangler.beta.jsonc","utf8"));
+          const expectExpeditionSchema=config.vars?.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED==="true";
           const origin="https://clash-of-izzy-beta.jorgepereiragha.workers.dev";
           const get=path=>fetch(origin+path,{redirect:"manual",signal:AbortSignal.timeout(12000)});
           let healthy=false;
@@ -204,7 +207,8 @@ jobs:
                 body.checks?.database===true&&body.checks?.schema===true&&
                 body.checks?.session===true&&Array.isArray(body.missingTables)&&
                 body.missingTables.length===0&&Array.isArray(body.missingTriggers)&&
-                body.missingTriggers.length===0){healthy=true;break;}
+                body.missingTriggers.length===0&&
+                (!expectExpeditionSchema||body.checks?.expeditionSchema===true)){healthy=true;break;}
             }catch{}
             await new Promise(resolve=>setTimeout(resolve,5000));
           }
@@ -216,6 +220,12 @@ jobs:
             new URL(kingdom.headers.get("location"),origin).pathname!=="/beta-access.html"||
             api.status!==403||(await api.json()).code!=="BETA_INVITE_REQUIRED")
             throw Error("Rotas beta nao isoladas; NAO distribuir convites");
+          if(expectExpeditionSchema){
+            const expeditions=await get("/api/game/resource-expeditions/list");
+            if(expeditions.status!==403||(await expeditions.json()).code!=="BETA_INVITE_REQUIRED")
+              throw Error("Expedicoes nao protegidas por convite; NAO distribuir convites");
+            console.log("Schema remoto das expedicoes e bloqueio anonimo comprovados; teste autenticado ainda necessario");
+          }
           console.log("Beta online: health pronto, convite disponivel, mundo privado para anonimos");
           JS
 
