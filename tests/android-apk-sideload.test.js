@@ -67,7 +67,7 @@ test('Tela de abertura nativa usa a identidade do jogo e libera acesso quando a 
   assert.match(activity, /GradientDrawable\.Orientation\.TOP_BOTTOM/);
   assert.match(activity, /loadingTitle\.setText\("CLASH OF ELDORIA"\)/);
   assert.match(activity, /loadingPanel\.setVisibility\(View\.GONE\)/);
-  assert.match(activity, /if \(!hasLoadedPage\) \{\s*loadingPanel\.setVisibility\(View\.VISIBLE\);\s*scheduleStartupTimeout\(\);/);
+  assert.match(activity, /if \(!hasLoadedPage\) \{\s*loadingPanel\.setVisibility\(View\.VISIBLE\);\s*startupProgress\.setProgress\(0\);/);
   assert.match(activity, /progress\.setProgressTintList/);
   assert.match(activity, /offlinePanel\.setVisibility\(View\.VISIBLE\)/);
   assert.doesNotMatch(activity, /WebView\.setWebContentsDebuggingEnabled\(true\)/);
@@ -115,7 +115,8 @@ test('Abertura WebView tem limite de espera, cancela em sucesso e recupera conex
   assert.match(activity, /root\.removeCallbacks\(pendingLoadTimeout\)/);
   assert.match(activity, /if \(isFinishing\(\) \|\| webView == null \|\| hasLoadedPage \|\| mainFrameFailed\) return/);
   assert.match(activity, /loadingPanel\.setVisibility\(View\.GONE\);\s*offlinePanel\.setVisibility\(View\.VISIBLE\)/);
-  assert.match(activity, /onPageFinished\(WebView view, String url\) \{\s*cancelStartupTimeout\(\)/);
+  assert.match(activity, /view\.postVisualStateCallback\(generation, new WebView\.VisualStateCallback\(\)/);
+  assert.match(activity, /requestId != navigationGeneration \|\| hasLoadedPage\) return;\s*cancelStartupTimeout\(\)/);
   assert.match(activity, /onDestroy\(\) \{\s*cancelStartupTimeout\(\)/);
 });
 
@@ -180,4 +181,16 @@ test('Checkout WebView handles renderer termination independently without reusin
   assert.match(popup, /public boolean onRenderProcessGone\(WebView child, RenderProcessGoneDetail detail\)/);
   assert.match(popup, /if \(child == popupWebView\) \{\s*popupWebView = null;\s*root\.removeView\(child\);\s*child\.destroy\(\);\s*\}\s*return true;/);
   assert.doesNotMatch(popup, /child\.stopLoading\(|child\.reload\(|child\.loadUrl\(/);
+});
+
+
+test('abertura nativa tem progresso real, visualização protegida e não libera callbacks obsoletos',()=>{
+  assert.match(activity,/startupProgress\.setProgress\(Math\.min\(newProgress, 95\)\)/);
+  assert.match(activity,/loadingTitle\.setTypeface\(android\.graphics\.Typeface\.create\("serif", android\.graphics\.Typeface\.BOLD\)\)/);
+  assert.match(activity,/navigationGeneration\+\+;/);
+  assert.match(activity,/view != webView \|\| mainFrameFailed/);
+  assert.match(activity,/requestId != navigationGeneration \|\| hasLoadedPage\) return;/);
+  const finished=activity.slice(activity.indexOf('public void onPageFinished(WebView view'),activity.indexOf('public void onReceivedSslError(WebView view'));
+  assert.ok(finished.indexOf('postVisualStateCallback')<finished.indexOf('loadingPanel.setVisibility(View.GONE)'));
+  assert.match(finished,/startupProgress\.setProgress\(100\);/);
 });
