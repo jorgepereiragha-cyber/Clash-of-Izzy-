@@ -185,7 +185,7 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
   assert.equal(reconnectLatencies.length,30);
   await verifyAllPongs();
   // Sustain all 300 sessions for 30 seconds after reconnect, with concurrent D1 health probes.
-  const holdStart=performance.now(),roundLatencies=[],healthLatencies=[];
+  const holdStart=performance.now(),roundLatencies=[],healthLatencies=[],searchLatencies=[];
   for(let round=0;round<3;round++){
    await delay(10000);
    const roundStart=performance.now();
@@ -197,7 +197,24 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
     assert.equal(response.data.ok,true);
     assert.equal(response.data.checks?.database,true);
    };
-   const outcomes=await Promise.allSettled([verifyAllPongs(),health()]);
+   // Thirty distinct authenticated players search per round while all 300
+   // transports remain open. Stay below the shared 180/min network search quota.
+   const search=async()=>{
+    const cohort=players.slice(round*30,(round+1)*30);
+    for(let offset=0;offset<cohort.length;offset+=10){
+     const results=await Promise.allSettled(cohort.slice(offset,offset+10).map(async player=>{
+      const started=performance.now();
+      const response=await api("/api/game/search?type=players&q=Synthetic&limit=5",{token:tokenFor(player)});
+      searchLatencies.push(performance.now()-started);
+      assert.equal(response.status,200,"authenticated search under realtime load");
+      assert.ok(Array.isArray(response.data.results));
+      assert.ok(response.data.results.length<=5);
+     }));
+     const failed=results.find(result=>result.status==="rejected");
+     if(failed)throw failed.reason;
+    }
+   };
+   const outcomes=await Promise.allSettled([verifyAllPongs(),health(),search()]);
    const failed=outcomes.find(result=>result.status==="rejected");
    if(failed)throw failed.reason;
    roundLatencies.push(Math.round(performance.now()-roundStart));
@@ -205,6 +222,10 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
   assert.equal(live.size,300);
   assert.equal(heartbeatLatencies.length,1500,"five successful heartbeat rounds for every client");
   assert.ok(heartbeatLatencies.every(ms=>Number.isFinite(ms)&&ms>=0&&ms<15000));
+  assert.equal(searchLatencies.length,90,"90 authenticated searches during sustained realtime");
+  assert.ok(searchLatencies.every(ms=>Number.isFinite(ms)&&ms>=0&&ms<15000));
+  const sortedSearch=[...searchLatencies].sort((a,b)=>a-b);
+  t.diagnostic(JSON.stringify({environment:"local",scenario:"realtime+authenticated-search",searchSamples:sortedSearch.length,searchP95Ms:Math.round(sortedSearch[Math.ceil(sortedSearch.length*.95)-1]),searchP99Ms:Math.round(sortedSearch[Math.ceil(sortedSearch.length*.99)-1]),searchMaxMs:Math.round(sortedSearch.at(-1))}));
   const sortedHeartbeat=[...heartbeatLatencies].sort((a,b)=>a-b);
   const heartbeatPercentile=p=>Math.round(sortedHeartbeat[Math.ceil(sortedHeartbeat.length*p)-1]);
   t.diagnostic(JSON.stringify({environment:"local",heartbeatSamples:heartbeatLatencies.length,heartbeatP50Ms:heartbeatPercentile(.5),heartbeatP95Ms:heartbeatPercentile(.95),heartbeatP99Ms:heartbeatPercentile(.99),heartbeatMaxMs:Math.round(sortedHeartbeat.at(-1)),sustainedConnections:live.size,holdMs:Math.round(performance.now()-holdStart),heartbeatRounds:roundLatencies.length,roundLatenciesMs:roundLatencies,healthLatenciesMs:healthLatencies.map(Math.round)}));
