@@ -2,7 +2,13 @@ import { pathToFileURL } from "node:url";
 import { performance } from "node:perf_hooks";
 import { assertAndroidReleaseServer } from "./check-android-release-server.mjs";
 
-const PREVIEW_MARKER = /(^|[.-])(preview|staging)([.-]|$)/;
+const ISOLATED_BETA_HOST = "clash-of-izzy-beta.jorgepereiragha.workers.dev";
+const STAGING_HOSTS = new Set([
+  "preview.clash-of-izzy.jorgepereiragha.workers.dev",
+  "clash-of-izzy-preview.jorgepereiragha.workers.dev",
+  "staging.clashofbrazil.com",
+  ISOLATED_BETA_HOST,
+]);
 const PROD_HOST = "clash-of-izzy.jorgepereiragha.workers.dev";
 
 export function validateStagingTarget(value) {
@@ -23,10 +29,7 @@ export function validateStagingTarget(value) {
   if (host === PROD_HOST || host === "clashofbrazil.com" || host === "www.clashofbrazil.com") {
     throw new Error("É proibido executar o teste de carga em produção.");
   }
-  const approvedWorkersPreview = host.endsWith(".jorgepereiragha.workers.dev") &&
-    host.includes("clash-of-izzy") && PREVIEW_MARKER.test(host);
-  const approvedCustomStaging = host === "staging.clashofbrazil.com";
-  if (!approvedWorkersPreview && !approvedCustomStaging) {
+  if (!STAGING_HOSTS.has(host)) {
     throw new Error("Destino não é um staging/preview autorizado do Clash of Izzy.");
   }
   return target.origin;
@@ -52,6 +55,7 @@ export async function runStagingLoad({
   fetchImpl = fetch,
 } = {}) {
   const origin = validateStagingTarget(targetUrl);
+  const isolatedBeta = new URL(origin).hostname === ISOLATED_BETA_HOST;
   if (typeof requireFullGameplay !== "boolean") throw new Error("requireFullGameplay deve ser booleano.");
   if (!Number.isSafeInteger(requests) || requests < 1 || requests > 1000) {
     throw new Error("requests deve estar entre 1 e 1000.");
@@ -122,7 +126,9 @@ export async function runStagingLoad({
         if (health?.ok === true && health?.status === "ready" &&
             health?.checks?.database === true && health?.checks?.session === true &&
             health?.checks?.schema === true && Array.isArray(health?.missingTables) &&
-            health.missingTables.length === 0) {
+            health.missingTables.length === 0 &&
+            (!isolatedBeta || (health.checks.expeditionSchema === true &&
+              Array.isArray(health.missingTriggers) && health.missingTriggers.length === 0))) {
           successes++;
         } else {
           failures++;
