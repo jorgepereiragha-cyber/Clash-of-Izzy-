@@ -15,10 +15,17 @@ export function parseGfxSummary(raw) {
     p99Ms:read(/99th percentile:\s*(\d+(?:\.\d+)?)ms/i)
   };
 }
-export function assertPhysical(qemu,bootQemu,model){
+export function parseBatteryTemperature(raw){
+  const match=raw.match(/^\s*temperature:\s*(-?\d+)\s*$/mi);
+  if(!match)return null;
+  const value=Number(match[1])/10;
+  return Number.isFinite(value)&&value>=-40&&value<=100?value:null;
+}
+export function assertPhysical(qemu,bootQemu,model,hardware){
   if(qemu.trim()==="1"||bootQemu.trim()==="1"||/sdk_gphone|android sdk built for|emulator|goldfish|ranchu/i.test(model))
     throw new Error("Emulador recusado: use Android físico.");
   if(!model.trim())throw new Error("Modelo do dispositivo ausente.");
+  if(!hardware?.trim()||/ranchu|goldfish|vbox|cuttlefish|qemu/i.test(hardware))throw new Error("Hardware físico não identificado ou emulado.");
 }
 export function assertSamePid(expected,actual){
   if(!/^\d+$/.test(expected)||expected!==actual)
@@ -42,7 +49,10 @@ function sample(pkg,pid){
   const gfx=parseGfxSummary(adb("shell","dumpsys","gfxinfo",pkg));
   const mem=adb("shell","dumpsys","meminfo",pkg);
   const pss=mem.match(/TOTAL PSS:\s*(\d+)/i)?.[1]??mem.match(/^\s*TOTAL\s+(\d+)/m)?.[1];
-  return {elapsedAt:new Date().toISOString(),gfx,appPssKb:pss===undefined?null:Number(pss)};
+  let batteryTemperatureC=null;
+  try{batteryTemperatureC=parseBatteryTemperature(adb("shell","dumpsys","battery"));}catch{}
+  assertSamePid(pid,readPid(pkg));
+  return {elapsedAt:new Date().toISOString(),gfx,appPssKb:pss===undefined?null:Number(pss),batteryTemperatureC};
 }
 async function main(){
   const pkg=process.env.ANDROID_QA_PACKAGE||"com.clashofizzy.android.debug";
@@ -51,14 +61,14 @@ async function main(){
   if(!Number.isInteger(seconds)||seconds<60||seconds>3600)throw new Error("Duração entre 60 e 3600 segundos.");
   if(adb("get-state")!=="device")throw new Error("Conecte e autorize exatamente um aparelho Android físico via ADB.");
   const model=adb("shell","getprop","ro.product.model");
-  assertPhysical(adb("shell","getprop","ro.kernel.qemu"),adb("shell","getprop","ro.boot.qemu"),model);
+  assertPhysical(adb("shell","getprop","ro.kernel.qemu"),adb("shell","getprop","ro.boot.qemu"),model,adb("shell","getprop","ro.hardware"));
   const version=getAppVersion(pkg),pid=readPid(pkg);
   assertSamePid(pid,pid);
   const samples=[];
   const start=Date.now();
-  const out={schema:1,package:pkg,version,model,android:adb("shell","getprop","ro.build.version.release"),plannedSeconds:seconds,
+  const out={schema:2,package:pkg,version,model,android:adb("shell","getprop","ro.build.version.release"),plannedSeconds:seconds,
     status:"incomplete",samples,
-    caveat:"gfxinfo mede a UI Android e pode omitir frames WebGL; PSS do app não inclui necessariamente renderizadores isolados. Não comprova FPS, jogabilidade, estabilidade completa, identidade do APK ou qualidade visual."};
+    caveat:"gfxinfo mede a UI Android e pode omitir frames WebGL; PSS do app não inclui necessariamente renderizadores isolados. Temperatura da bateria não equivale à temperatura da GPU ou ao estado térmico do SoC. Não comprova FPS, jogabilidade, estabilidade completa, identidade do APK ou qualidade visual."};
   const output=process.env.ANDROID_QA_OUTPUT||"android-physical-evidence.json";
   try{
     for(;;){
