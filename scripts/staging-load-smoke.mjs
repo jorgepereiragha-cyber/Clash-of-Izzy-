@@ -22,7 +22,7 @@ export function validateStagingTarget(value) {
   if (host === PROD_HOST || host === "clashofbrazil.com" || host === "www.clashofbrazil.com") {
     throw new Error("É proibido executar o teste de carga em produção.");
   }
-  const approvedWorkersPreview = host.endsWith(".workers.dev") &&
+  const approvedWorkersPreview = host.endsWith(".jorgepereiragha.workers.dev") &&
     host.includes("clash-of-izzy") && PREVIEW_MARKER.test(host);
   const approvedCustomStaging = host === "staging.clashofbrazil.com";
   if (!approvedWorkersPreview && !approvedCustomStaging) {
@@ -86,11 +86,25 @@ export async function runStagingLoad({
           headers: { "Accept": "application/json", "User-Agent": "Clash-of-Izzy-staging-probe/1.0" }
         });
         // Always consume the response body so fetch connections can be reused.
-        await response.arrayBuffer();
         const status = Number(response.status);
         counts[status] = (counts[status] || 0) + 1;
-        if (status === 200) successes++;
-        else failures++;
+        const body = await response.text();
+        if (status !== 200) {
+          failures++;
+          continue;
+        }
+        // HTTP 200 alone may be a cached HTML fallback or an unhealthy API.
+        let health;
+        try { health = JSON.parse(body); } catch {}
+        if (health?.ok === true && health?.status === "ready" &&
+            health?.checks?.database === true && health?.checks?.session === true &&
+            health?.checks?.schema === true && Array.isArray(health?.missingTables) &&
+            health.missingTables.length === 0) {
+          successes++;
+        } else {
+          failures++;
+          errors.InvalidHealthContract = (errors.InvalidHealthContract || 0) + 1;
+        }
       } catch (error) {
         failures++;
         const message = String(error?.name || "FetchError").slice(0, 60);
