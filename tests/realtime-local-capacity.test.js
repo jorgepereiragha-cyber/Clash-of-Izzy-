@@ -95,7 +95,7 @@ import { shardForPlayerId } from "../scripts/eldoria-realtime-routing.js";
 
 // Real local transport/DO/D1 test, never a remote stress test.
 // Seed synthetic identities (not complete kingdoms) to isolate realtime capacity.
-test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSockets", {timeout:240000}, async t=>{
+test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSockets", {timeout:300000}, async t=>{
  const persistDir=await mkdtemp(path.join(os.tmpdir(),"eldoria-realtime-capacity-"));
  let child=null,output="";
  const sockets=new Set(),live=new Set(),latencies=[],reconnectLatencies=[];
@@ -182,11 +182,29 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
   }
   assert.equal(reconnectLatencies.length,30);
   await verifyAllPongs();
-  await delay(5000);
-  await verifyAllPongs();
+  // Sustain all 300 sessions for 30 seconds after reconnect, with concurrent D1 health probes.
+  const holdStart=performance.now(),roundLatencies=[],healthLatencies=[];
+  for(let round=0;round<3;round++){
+   await delay(10000);
+   const roundStart=performance.now();
+   const health=async()=>{
+    const started=performance.now();
+    const response=await api("/api/health");
+    healthLatencies.push(performance.now()-started);
+    assert.equal(response.status,200);
+    assert.equal(response.data.ok,true);
+    assert.equal(response.data.checks?.database,true);
+   };
+   const outcomes=await Promise.allSettled([verifyAllPongs(),health()]);
+   const failed=outcomes.find(result=>result.status==="rejected");
+   if(failed)throw failed.reason;
+   roundLatencies.push(Math.round(performance.now()-roundStart));
+  }
+  assert.equal(live.size,300);
+  t.diagnostic(JSON.stringify({environment:"local",sustainedConnections:live.size,holdMs:Math.round(performance.now()-holdStart),heartbeatRounds:roundLatencies.length,roundLatenciesMs:roundLatencies,healthLatenciesMs:healthLatencies.map(Math.round)}));
   reconnectLatencies.sort((a,b)=>a-b);
   latencies.sort((a,b)=>a-b);
-  t.diagnostic(JSON.stringify({environment:"local",connections:live.size,shardCounts:counts,ticketAndPongP95Ms:Math.round(latencies[Math.ceil(latencies.length*.95)-1]),maxMs:Math.round(latencies.at(-1)),reconnected:reconnectLatencies.length,reconnectP95Ms:Math.round(reconnectLatencies[Math.ceil(reconnectLatencies.length*.95)-1]),postReconnectHoldMs:5000}));
+  t.diagnostic(JSON.stringify({environment:"local",connections:live.size,shardCounts:counts,ticketAndPongP95Ms:Math.round(latencies[Math.ceil(latencies.length*.95)-1]),maxMs:Math.round(latencies.at(-1)),reconnected:reconnectLatencies.length,reconnectP95Ms:Math.round(reconnectLatencies[Math.ceil(reconnectLatencies.length*.95)-1]),postReconnectHoldMs:30000}));
  }finally{
   for(const ws of sockets){try{ws.close();}catch{}}
   if(child&&child.exitCode===null){const stopped=new Promise(resolve=>child.once("close",resolve));child.kill("SIGTERM");await Promise.race([stopped,delay(3000)]);if(child.exitCode===null){child.kill("SIGKILL");await Promise.race([stopped,delay(3000)]);}}
