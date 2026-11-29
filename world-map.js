@@ -4,7 +4,7 @@ import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-a
 import { throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
 import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
 import { marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
-import { createWorldRefreshGate, createWorldInvalidationScheduler } from "./scripts/world-state-refresh.js";
+import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
 
 const API = "/api";
@@ -1038,8 +1038,8 @@ window.addEventListener("pagehide",()=>realtimeRefresh.cancel());
 window.setInterval(() => {
   if (document.hidden || busy || !token) return;
   refreshState({background:true}).catch(error => setStatus(error.message, true));
-}, 15000);
-window.setInterval(() => { if(!document.hidden&&!busy&&token) updateRealmCards({background:true}); },60000);
+}, worldPollInterval(15000,3000));
+window.setInterval(() => { if(!document.hidden&&!busy&&token) updateRealmCards({background:true}); },worldPollInterval(60000,12000));
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && !busy && token) refreshState({background:true}).catch(error => setStatus(error.message, true));
 });
