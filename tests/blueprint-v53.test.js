@@ -14,7 +14,7 @@ test("castle upgrades não mutam materiais compartilhados nem permanecem em clon
   assert.match(module, /disposeCastleVisualUpgrades/);
   assert.doesNotMatch(module, /child\.material\s*=|castle\.traverse\(/);
   assert.match(renderer, /disposeCastleVisualUpgrades\(item\)/);
-  assert.match(renderer, /applyCastleVisualUpgrades\(group, b\.level, latestCastleVipLevel\)/);
+  assert.match(renderer, /applyCastleVisualUpgrades\(group, b\.level, latestCastleVipLevel, latestCastleSkinId, qualityProfile\?\.tier\)/);
   assert.match(view, /castleVipLevel:window\.__coiKingdomCastleVipLevel/);
 });
 
