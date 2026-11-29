@@ -21,6 +21,11 @@ function fixture(){
  ALTER TABLE kingdoms ADD COLUMN wood INTEGER NOT NULL DEFAULT 0;
  ALTER TABLE kingdoms ADD COLUMN stone INTEGER NOT NULL DEFAULT 0;
  ALTER TABLE kingdoms ADD COLUMN iron INTEGER NOT NULL DEFAULT 0;
+ -- This fixture models a warehouse with room for multiple 5M shipments.
+ ALTER TABLE kingdoms ADD COLUMN food_capacity INTEGER NOT NULL DEFAULT 20000000;
+ ALTER TABLE kingdoms ADD COLUMN wood_capacity INTEGER NOT NULL DEFAULT 20000000;
+ ALTER TABLE kingdoms ADD COLUMN stone_capacity INTEGER NOT NULL DEFAULT 20000000;
+ ALTER TABLE kingdoms ADD COLUMN iron_capacity INTEGER NOT NULL DEFAULT 20000000;
  ALTER TABLE kingdoms ADD COLUMN updated_at TEXT;
  CREATE TABLE resource_ledger(kingdom_id INTEGER,resource TEXT,amount INTEGER,reason TEXT);`);
  sql.exec(`ALTER TABLE resource_nodes ADD COLUMN node_type TEXT NOT NULL DEFAULT 'forest';
