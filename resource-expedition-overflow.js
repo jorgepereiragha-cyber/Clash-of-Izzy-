@@ -1,5 +1,6 @@
-// Draft server-only primitives. No public endpoint or scheduler calls these yet.
-import {canonicalExpeditionUnits} from "./resource-expeditions.js";
+// Server-only protected storage; automatic settlement remains opt-in.
+import {expeditionOverflowSettlementEnabled} from "./resource-expedition-accounting.js";
+import {canonicalExpeditionUnits,settleLoadedResourceExpedition} from "./resource-expeditions.js";
 import {MAX_MARCH_CAPACITY} from "./march-capacity.js";
 const RESOURCE=new Set(["food","wood","stone","iron"]);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -70,4 +71,17 @@ export async function listExpeditionOverflow(db,{kingdomId,after="",limit=20}={}
  const rows=result.results||[];
  const entries=rows.slice(0,limit).map(row=>({id:row.expedition_id,resource:row.resource,amount:row.original_amount,remaining:row.remaining}));
  return {entries,nextCursor:rows.length>limit?entries[entries.length-1].id:null};
+}
+
+// Standard settlement always has priority. A failed transaction is never
+// converted into an overflow credit: only a clean conditional refusal can
+// enter the independently guarded overflow transaction.
+export function loadedSettlementForEnvironment(env){
+ if(!expeditionOverflowSettlementEnabled(env))return settleLoadedResourceExpedition;
+ return async (db,args)=>{
+  const direct=await settleLoadedResourceExpedition(db,args);
+  if(direct.ok||direct.code!=="RETURN_BLOCKED")return direct;
+  const overflow=await settleExpeditionOverflow(db,args);
+  return overflow.ok?overflow:direct;
+ };
 }

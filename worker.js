@@ -32,6 +32,7 @@ import {marchCapacity,marchCapacityForKingdom,withinMarchCapacity} from "./march
 import {marchSlots} from "./march-slots.js";
 import {handleResourceExpedition,expeditionDispatchEnabled} from "./resource-expedition-api.js";
 import {reconcileKingdomResourceExpeditions,reconcileDueResourceExpeditions,listKingdomResourceExpeditions} from "./resource-expeditions.js";
+import {loadedSettlementForEnvironment} from "./resource-expedition-overflow.js";
 import {expeditionAccountingEnabled,expeditionSlotSuffix,expeditionTroopSuffix,withExpeditionSlotGuard,expeditionOverflowAccessEnabled} from "./resource-expedition-accounting.js";
 import { resolveDueMarchKingdoms } from "./march-scheduler-policy.js";
 import { inspectExpeditionSchema } from "./expedition-schema-health.js";
@@ -914,7 +915,7 @@ async function gameState(env,playerId){
   await seedWorld(env,Number(kingdom.map_region)||1);
   await processMarches(env,kingdom.id);
   if(expeditionAccountingEnabled(env)){
-    const progress=await reconcileKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id,limit:5});
+    const progress=await reconcileKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id,limit:5,settleLoaded:loadedSettlementForEnvironment(env)});
     if(progress.arrivals||progress.completed||progress.recovered)await notifyWorldChanged(env);
   }
   await processDueKingdomQueues(env,kingdom.id);
@@ -2288,7 +2289,7 @@ export default {
   catch(error){console.error("scheduled_rally_resolution_failed",String(error?.message||error));}
   if(expeditionAccountingEnabled(env)){
     try{
-      const progress=await reconcileDueResourceExpeditions(env.DB);
+      const progress=await reconcileDueResourceExpeditions(env.DB,{settleLoaded:loadedSettlementForEnvironment(env)});
       if(progress.arrivals||progress.completed||progress.recovered)await notifyWorldChanged(env);
       if(progress.errors||progress.deferred)console.warn("scheduled_expedition_deferred",progress.errors,progress.deferred);
     }catch(error){console.error("scheduled_expedition_resolution_failed",String(error?.message||error));}

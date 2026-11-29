@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync} from "node:fs";
-import {settleExpeditionOverflow,claimExpeditionOverflow,listExpeditionOverflow} from "../resource-expedition-overflow.js";
+import {settleLoadedResourceExpedition} from "../resource-expeditions.js";
+import {settleExpeditionOverflow,claimExpeditionOverflow,listExpeditionOverflow,loadedSettlementForEnvironment} from "../resource-expedition-overflow.js";
 const migration=name=>readFileSync(new URL("../migrations/"+name,import.meta.url),"utf8");
 function fixture(t){
  const sql=new DatabaseSync(":memory:");t.after(()=>sql.close());
@@ -57,4 +58,31 @@ test("private overflow listing omits fully claimed deposits and other kingdoms",
  assert.equal((await claim(db,{amount:5000000})).ok,true);
  assert.deepEqual(await listExpeditionOverflow(db,{kingdomId:1}),{entries:[],nextCursor:null});
  await assert.rejects(listExpeditionOverflow(db,{kingdomId:1,limit:51}),RangeError);
+});
+
+
+const isolated={ENVIRONMENT:"beta",BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true",BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED:"true",BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED:"true"};
+test("automatic protected settlement is disabled by default and requires isolated access",()=>{
+ for(const env of [{},{...isolated,ENVIRONMENT:"production"},{...isolated,BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED:"false"},{...isolated,BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED:"false"},{...isolated,BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"false"}]){
+  assert.equal(loadedSettlementForEnvironment(env),settleLoadedResourceExpedition);
+ }
+});
+test("normal warehouse remains preferred and overflow is used only for insufficient capacity",async t=>{
+ const normal=fixture(t);normal.sql.exec("UPDATE kingdoms SET wood_capacity=5000100 WHERE id=1");
+ const args={kingdomId:1,id:"e1",now:20};
+ assert.equal((await loadedSettlementForEnvironment(isolated)(normal.db,args)).ok,true);
+ assert.deepEqual(normal.snapshot(),{balance:5000100,troops:15,phase:"completed",escrow:null,ledger:5000000,claims:0});
+ const small=fixture(t);const before=small.snapshot();
+ assert.equal((await loadedSettlementForEnvironment({...isolated,BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED:"false"})(small.db,args)).code,"RETURN_BLOCKED");
+ assert.deepEqual(small.snapshot(),before);
+ const outcomes=await Promise.all(Array.from({length:50},()=>loadedSettlementForEnvironment(isolated)(small.db,args)));
+ assert.equal(outcomes.filter(x=>x.ok&&!x.replayed).length,1);
+ assert.equal(outcomes.filter(x=>x.ok&&x.replayed).length,49);
+ assert.deepEqual(small.snapshot(),{balance:100,troops:15,phase:"completed",escrow:5000000,ledger:0,claims:0});
+});
+test("normal settlement errors are not diverted into protected storage",async t=>{
+ const {db,sql,snapshot}=fixture(t);sql.exec("UPDATE kingdoms SET wood_capacity=5000100 WHERE id=1; CREATE TRIGGER fail_ledger BEFORE INSERT ON resource_ledger BEGIN SELECT RAISE(ABORT,'ledger failure'); END;");
+ const original=snapshot();
+ await assert.rejects(loadedSettlementForEnvironment(isolated)(db,{kingdomId:1,id:"e1",now:20}),/ledger failure/);
+ assert.deepEqual(snapshot(),original);
 });

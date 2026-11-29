@@ -45,3 +45,11 @@ export function expeditionOverflowAccessEnabled(env){
  return (env.ENVIRONMENT==="beta"&&env.BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED==="true") ||
  (env.ENVIRONMENT==="preview"&&env.PREVIEW_EXPEDITION_OVERFLOW_ACCESS_ENABLED==="true");
 }
+
+// New deposits are independently paused without disabling withdrawal access.
+// Never enable this in production or without the migration and claim access.
+export function expeditionOverflowSettlementEnabled(env){
+ if(!expeditionOverflowAccessEnabled(env))return false;
+ return (env.ENVIRONMENT==="beta"&&env.BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED==="true") ||
+ (env.ENVIRONMENT==="preview"&&env.PREVIEW_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED==="true");
+}

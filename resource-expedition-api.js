@@ -3,7 +3,7 @@
 import {expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionOverflowAccessEnabled} from "./resource-expedition-accounting.js";
 export {expeditionDispatchEnabled} from "./resource-expedition-accounting.js";
 import {dispatchResourceExpedition,harvestResourceExpedition,recallEmptyResourceExpedition,reconcileKingdomResourceExpeditions,listKingdomResourceExpeditions} from "./resource-expeditions.js";
-import {listExpeditionOverflow,claimExpeditionOverflow} from "./resource-expedition-overflow.js";
+import {listExpeditionOverflow,claimExpeditionOverflow,loadedSettlementForEnvironment} from "./resource-expedition-overflow.js";
 import {marchCapacityForKingdom} from "./march-capacity.js";
 import {marchSlots} from "./march-slots.js";
 import {getPetBonuses} from "./pets.js";
@@ -35,7 +35,7 @@ export async function handleResourceExpedition(request,env,publicPlayerId,path,b
   return result.ok?reply(result):reply({error:"Resgate indisponível.",code:result.code},result.code==="NOT_FOUND"?404:result.code.startsWith("INVALID_")?400:409);
  }
  const now=Math.floor(Date.now()/1000);
- const reconciliation=await reconcileKingdomResourceExpeditions(env.DB,{kingdomId,now,limit:5});
+ const reconciliation=await reconcileKingdomResourceExpeditions(env.DB,{kingdomId,now,limit:5,settleLoaded:loadedSettlementForEnvironment(env)});
  if(reconciliation.arrivals||reconciliation.completed||reconciliation.recovered)await notifyWorldChanged(env);
  if(path==="list")return reply({expeditions:await listKingdomResourceExpeditions(env.DB,{kingdomId}),dispatchEnabled:expeditionDispatchEnabled(env),serverTime:now});
  if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Solicitação inválida."},400);
