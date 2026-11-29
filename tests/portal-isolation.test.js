@@ -107,3 +107,18 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
   assert.match(publicHtml,/function validAsset\(asset, expectedName\)/);
   assert.doesNotMatch(publicHtml,/href="\/(?:kingdom|world|arena)\.html"/);
 });
+
+
+test("Eldoria 2.0 preserves mirrored portals and candidate installer validation",async()=>{
+ const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
+ const [a,b,manifest,gradle,android]=await Promise.all(["portal.html","public-portal/portal.html","manifest.json","android-sideload/app/build.gradle","android-sideload/app/src/main/AndroidManifest.xml"].map(read));
+ assert.equal(a,b);
+ assert.match(a,/<h1>CLASH OF <span class="golden">ELDORIA<\/span><\/h1>/);
+ assert.match(a,/typeof r\.tag_name === "string"/);
+ assert.match(a,/clash-of-izzy-android\.apk/);
+ assert.match(a,/aria-disabled="true"/);
+ assert.equal(JSON.parse(manifest).name,"Clash of Eldoria");
+ assert.ok(android.includes('android:label="\${appLabel}"'.replace("\\","")));
+ assert.match(gradle,/appLabel: 'Clash of Eldoria'/);
+ assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
+});
