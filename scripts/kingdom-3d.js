@@ -452,48 +452,6 @@ if (host && "WebGLRenderingContext" in window) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
   }
-  function addForestInstances() {
-    const low=qualityProfile?.tier==="low";
-    const count = 18;
-    const trunkGeometry = new THREE.CylinderGeometry(.075, .14, .88, low?5:8);
-    // Broadleaf crowns replace the toy-like cone silhouette on every profile.
-    // Two shared foliage geometries and three draw calls, independent of tree count.
-    const crownGeometry = new THREE.IcosahedronGeometry(.69, low?0:1);
-    const crownTopGeometry = new THREE.IcosahedronGeometry(.48, low?0:1);
-    const trunks = new THREE.InstancedMesh(trunkGeometry, mats.wood, count);
-    const crowns = new THREE.InstancedMesh(crownGeometry, mats.leaf, count);
-    const crownTops = new THREE.InstancedMesh(crownTopGeometry, mats.leafLight, count);
-    trunks.castShadow = crowns.castShadow = crownTops.castShadow = true;
-    trunks.receiveShadow = true;
-    const dummy = new THREE.Object3D(), tint=new THREE.Color();
-    let added = 0;
-    for (let i = 0; i < count; i++) {
-      const x = ((i * 37) % 125) / 10 - 6.2;
-      const z = ((i * 23) % 95) / 10 - 4.7;
-      if (Math.abs(x) < 5 && Math.abs(z) < 4) continue;
-      const scale = .72 + (i % 4) * .12;
-      const angle=i*2.399963;
-      dummy.rotation.set(0,angle,0);
-      dummy.position.set(x, .44 * scale, z);
-      dummy.scale.setScalar(scale); dummy.updateMatrix(); trunks.setMatrixAt(added, dummy.matrix);
-      dummy.position.set(x, 1.22 * scale, z);
-      dummy.scale.set(scale*(.94+(i%3)*.1),scale*1.12,scale*.89);
-      dummy.updateMatrix(); crowns.setMatrixAt(added, dummy.matrix);
-      tint.setScalar(.77+(i%5)*.055);crowns.setColorAt(added,tint);
-      dummy.position.set(x+Math.cos(angle)*.22*scale, 1.64 * scale, z+Math.sin(angle)*.22*scale);
-      dummy.scale.set(scale*.90,scale*1.14,scale*.87);
-      dummy.updateMatrix(); crownTops.setMatrixAt(added, dummy.matrix);
-      tint.setScalar(.72+(i%4)*.075);crownTops.setColorAt(added,tint);
-      added++;
-    }
-    for (const mesh of [trunks, crowns, crownTops]) {
-      mesh.count = added;
-      mesh.instanceMatrix.needsUpdate = true;
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
-      mesh.computeBoundingSphere();
-      scene.add(mesh);
-    }
-  }
   function addCylinder(parent, radiusTop, radiusBottom, height, mat, x, y, z, segments = 8) {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments), mat);
     mesh.position.set(x, y, z);
@@ -1040,8 +998,6 @@ if (host && "WebGLRenderingContext" in window) {
     };
     pathRibbon(.46, -.06, mats.roadEdge);
     pathRibbon(.36, -.045, mats.road);
-    // Forest is batched into three instanced draw calls instead of one per tree part.
-    addForestInstances();
     createCityContactShadows();
   }
   // Rebuild only when the actual plot layout changes. Two batched draw calls,
@@ -1651,9 +1607,7 @@ if (host && "WebGLRenderingContext" in window) {
       const template = glbPropTemplates.get(asset.id);
       if (!template) continue;
       const positions = Array.isArray(asset.positions) && asset.positions.length ? asset.positions : [asset.position || [0, 0, 0]];
-      // Limit optional textured trees per tier; existing instanced forest stays as baseline.
-      const visiblePositions = asset.id === "kenney-tree-high"
-        ? positions.slice(0, qualityProfile?.tier === "high" ? 6 : 3) : positions;
+      const visiblePositions = positions;
       for (let index = 0; index < visiblePositions.length; index += 1) {
         const position = visiblePositions[index];
         if (!Array.isArray(position) || position.length !== 3 || position.some(value => !Number.isFinite(Number(value)))) continue;
@@ -1716,7 +1670,7 @@ if (host && "WebGLRenderingContext" in window) {
           const manifest = await loadEntityManifest();
           if (disposed || !renderer) return;
           manifestAssets = Array.isArray(manifest.models) ? manifest.models.slice(0, 32).filter(asset => approvedManifestEntry(asset, manifest.files)) : [];
-          manifestProps = Array.isArray(manifest.props) ? manifest.props.slice(0, 16).filter(asset => approvedManifestEntry(asset, manifest.files)) : [];
+          manifestProps = Array.isArray(manifest.props) ? manifest.props.slice(0, 16).filter(asset => asset.id !== "kenney-tree-high" && approvedManifestEntry(asset, manifest.files)) : [];
           manifestUnits = Array.isArray(manifest.units) ? manifest.units.slice(0, 16).filter(asset => approvedManifestEntry(asset, manifest.files)) : [];
         })().catch(error => {
           manifestLoad = null;
