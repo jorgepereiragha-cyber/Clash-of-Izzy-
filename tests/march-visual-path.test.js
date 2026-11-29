@@ -88,3 +88,18 @@ test("march and castle queue clocks use UTC across supported server timestamp fo
  }
  for(const timestamp of [null,123,"","tomorrow","2026-11-28","11/28/2026"])assert.ok(Number.isNaN(marchTimestamp(timestamp)));
 });
+
+test("map repaints authoritative march interpolation once after visibility and BFCache recovery",async()=>{
+ const src=await readFile(new URL("../world-map-3d.js",import.meta.url),"utf8");
+ const resume=src.split("function resumeVisibleMarches() {")[1]?.split("function animateMarches()")[0];
+ assert.ok(resume);
+ assert.match(resume,/if \(disposed \|\| contextLost\) return;/);
+ assert.match(resume,/if \(!document\.hidden && sceneInViewport\) \{\s*updateMarchPositions\(Date\.now\(\)\);\s*draw\(\);\s*\}/);
+ assert.match(resume,/syncMarchAnimation\(\);/);
+ assert.match(src,/visibilityChangeHandler = resumeVisibleMarches;/);
+ assert.match(src,/if \(sceneInViewport !== wasVisible\) resumeVisibleMarches\(\);/);
+ assert.match(src,/if \(!event\.persisted\) dispose\(\);\s*else stopMarchAnimation\(\);/);
+ assert.match(src,/if \(event\.persisted && !disposed\) \{\s*resize\(\);\s*resumeVisibleMarches\(\);/);
+ const start=Date.parse("2026-11-28T18:00:00Z"),end=start+60000;
+ assert.deepEqual(marchVisualPoint({x:0,z:0},{x:5,z:0},marchVisualProgress(end+5000,start,end)),{x:5,z:0,heading:Math.PI/2});
+});

@@ -5,7 +5,7 @@ import {worldTerrainHeight,worldTerrainBlend,worldRiverDistance,worldRiverRibbon
 import * as THREE from "three";
 import { readGraphicsChoice } from "./scripts/kingdom-visual-preferences.js";
 import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
-import { createAdaptivePixelScaleController } from "./scripts/kingdom-quality.js";
+import { createAdaptivePixelScaleController, createFrameTimingSampler, createFrameSessionSampler } from "./scripts/kingdom-quality.js";
 import { marchTimestamp, marchVisualProgress, marchVisualPoint, planMarchFormation, planMarchRepresentatives } from "./scripts/march-visual-path.js";
 import {worldSceneBounds,worldSceneFrame,clipWorldRoute,worldPointVisible} from "./world-map-viewport.js";
 import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
@@ -63,6 +63,8 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   let lastFrameTime = 0;
   let lastFpsCheck = 0;
   let fpsSamples = [];
+  const marchFrameTiming = createFrameTimingSampler(120);
+  const marchSessionTiming = createFrameSessionSampler();
   let qualityDowngraded = false;
   // Same hysteresis as city; never raise resolution above the hardware budget.
   const adaptivePixelScale = createAdaptivePixelScaleController();
@@ -754,6 +756,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     lastFrameTime = 0;
     lastFpsCheck = 0;
     fpsSamples = [];
+    marchSessionTiming.breakWindow();
     adaptivePixelScale.reset();
   }
 
@@ -788,15 +791,29 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     else stopMarchAnimation();
   }
 
+  // Repaint authoritative route interpolation when a suspended WebView returns.
+  function resumeVisibleMarches() {
+    if (disposed || contextLost) return;
+    if (!document.hidden && sceneInViewport) {
+      updateMarchPositions(Date.now());
+      draw();
+    }
+    syncMarchAnimation();
+  }
+
   function animateMarches() {
     if (frame || !canAnimateMarches() || !activeMarches.length) return;
     lastFrameTime = 0;
+    marchFrameTiming.reset();
+    marchSessionTiming.breakWindow();
     const tick = timestamp => {
       frame = 0;
       if (!canAnimateMarches() || !renderer || !scene) return;
       // Only measure continuous, visible march frames; exclude tab resumption gaps.
       if (lastFrameTime > 0) {
         const delta = timestamp - lastFrameTime;
+        marchFrameTiming.record(delta);
+        marchSessionTiming.record(delta);
         if (delta >= 8 && delta <= 1000) {
           fpsSamples.push(1000 / delta);
           if (fpsSamples.length > 60) fpsSamples.shift();
@@ -963,13 +980,14 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       resizeObserver?.observe(host);
       resizeHandler = resize;
       window.addEventListener("resize", resizeHandler, { passive: true });
-      visibilityChangeHandler = syncMarchAnimation;
+      visibilityChangeHandler = resumeVisibleMarches;
       document.addEventListener("visibilitychange", visibilityChangeHandler);
       if ("IntersectionObserver" in window) {
         sceneVisibilityObserver = new IntersectionObserver(entries => {
           const entry = entries[entries.length - 1];
+          const wasVisible = sceneInViewport;
           sceneInViewport = entry?.isIntersecting === true;
-          syncMarchAnimation();
+          if (sceneInViewport !== wasVisible) resumeVisibleMarches();
         }, { threshold: 0.01 });
         sceneVisibilityObserver.observe(host);
       }
@@ -989,7 +1007,12 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
         project: projectTerritories,
         projectPoint: projectMapPoint,
         setMonsters(rows){if(!disposed&&!contextLost&&monsterLayer.update(rows))draw();},
-        diagnostics: () => ({ rebuilds: {...visualRebuilds} })
+        diagnostics: () => ({ rebuilds: {...visualRebuilds}, tier: quality,
+          drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+          geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
+          pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
+          animationLoop: { active: Boolean(frame), ...marchFrameTiming.snapshot(), session: marchSessionTiming.snapshot() }
+        })
       };
       host.classList.add("map-3d-ready");
       window.dispatchEvent(new CustomEvent("coi:world-map-3d-ready"));
@@ -998,12 +1021,12 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       projectTerritories();
       window.addEventListener("pagehide", event => {
         if (!event.persisted) dispose();
+        else stopMarchAnimation();
       });
       window.addEventListener("pageshow", event => {
         if (event.persisted && !disposed) {
           resize();
-          draw();
-          syncMarchAnimation();
+          resumeVisibleMarches();
         }
       });
     } catch (error) {
