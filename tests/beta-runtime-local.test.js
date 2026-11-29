@@ -1724,16 +1724,11 @@ test("actual local Worker and D1 settle individual expeditions with feature flag
   assert.ok(!done.resourceExpeditions.some(e=>e.id===id));
   assert.deepEqual(await ledger(),{n:1,total:5000000});
   await state(a);assert.deepEqual(await ledger(),{n:1,total:5000000});
-  // Disposable local D1 only: readiness must fail if the reservation index is absent.
-  await sql("DROP INDEX idx_resource_expeditions_active_node");
-  const degraded=await http(base,"/api/health");
-  assert.equal(degraded.status,503);
-  assert.equal(degraded.data.checks.schema,false);
-  assert.equal(degraded.data.checks.expeditionSchema,false);
-  await sql("CREATE UNIQUE INDEX idx_resource_expeditions_active_node ON resource_expeditions(node_id) WHERE phase IN ('outbound','gathering')");
-  const restored=await http(base,"/api/health");
-  assert.equal(restored.status,200);
-  assert.equal(restored.data.checks.expeditionSchema,true);
+  // Keep the smoke's prohibition on destructive SQL intact. Negative index
+  // cases run against isolated in-memory SQLite in resource-expedition-schema.test.js.
+  const settledHealth=await http(base,"/api/health");
+  assert.equal(settledHealth.status,200);
+  assert.equal(settledHealth.data.checks.expeditionSchema,true);
   console.log("Local Worker/D1 expedition: authenticated dispatch, competing reservation, private state, exactly-once harvest and return.");
  }finally{
   if(child){
