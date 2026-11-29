@@ -163,14 +163,16 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   }
 
   function clearGroup(group) {
+    const geometries = new Set();
     while (group.children.length) {
       const child = group.children[group.children.length - 1];
       child.traverse(node => {
         if (node.isInstancedMesh) node.dispose();
-        if (node.geometry) node.geometry.dispose();
+        if (node.geometry) geometries.add(node.geometry);
       });
       group.remove(child);
     }
+    for (const geometry of geometries) geometry.dispose();
   }
 
   const architectureTextures=new Set();
@@ -519,7 +521,15 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     }
   }
 
-  function createSoldier(parent, material, x, z, variant = 0, type = "spearman") {
+  function createSoldier(parent, material, x, z, variant = 0, type = "spearman", geometryCache = new Map()) {
+    // Cache is scoped to one army rebuild; clearGroup owns its disposal.
+    const geo = (kind, ...args) => {
+      const key = JSON.stringify([kind, ...args]);
+      if (!geometryCache.has(key)) geometryCache.set(key, new THREE[kind](...args));
+      return geometryCache.get(key);
+    };
+    const box = (p,w,h,d,m,px,py,pz) => makeMesh(geo("BoxGeometry",w,h,d),m,p,px,py,pz);
+    const cone = (p,r,h,m,px,py,pz,sides=5) => makeMesh(geo("ConeGeometry",r,h,sides),m,p,px,py,pz);
     const soldier = new THREE.Group();
     soldier.position.set(x, .1, z);
     soldier.userData.marchLegs=[];
@@ -527,7 +537,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     if(siege){
       box(soldier,.62,.23,.78,shared.wood,0,.22,0);
       for(const sx of [-.35,.35])for(const sz of [-.25,.25]){
-        const wheel=makeMesh(new THREE.CylinderGeometry(.15,.15,.09,6),shared.leather,soldier,sx,.15,sz);
+        const wheel=makeMesh(geo("CylinderGeometry",.15,.15,.09,6),shared.leather,soldier,sx,.15,sz);
         wheel.rotation.z=Math.PI/2;
       }
       if(type==="ram")box(soldier,.24,.24,1.0,shared.spear,0,.48,.12);
@@ -540,23 +550,23 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       box(soldier,.22,.3,.24,shared.leather,0,.55,.34);
       for(const sx of [-.13,.13])for(const sz of [-.24,.24])box(soldier,.09,.25,.09,shared.leather,sx,.13,sz);
     }
-    const body = makeMesh(new THREE.CylinderGeometry(.22, .27, .78, 6), material, soldier, 0, .57, 0);
+    const body = makeMesh(geo("CylinderGeometry",.22, .27, .78, 6), material, soldier, 0, .57, 0);
     body.castShadow = quality !== "low";
-    makeMesh(new THREE.SphereGeometry(.19, 7, 6), shared.skin, soldier, 0, 1.12, 0);
+    makeMesh(geo("SphereGeometry",.19, 7, 6), shared.skin, soldier, 0, 1.12, 0);
     cone(soldier, .25, .32, shared.gold, 0, 1.34, 0, 5);
     box(soldier, .38, .43, .12, shared.leather, variant % 2 ? -.28 : .28, .6, .04);
     if(type==="archer"||type==="crossbowman"){
-      const bow=makeMesh(new THREE.TorusGeometry(.22,.025,4,10,Math.PI),shared.wood,soldier,.31,.73,.12);
+      const bow=makeMesh(geo("TorusGeometry",.22,.025,4,10,Math.PI),shared.wood,soldier,.31,.73,.12);
       bow.rotation.z=-Math.PI/2;
       if(type==="crossbowman")box(soldier,.1,.08,.38,shared.wood,.31,.73,.12);
     }else if(type==="mage"){
       box(soldier,.045,.98,.045,shared.wood,.31,.8,0);
-      makeMesh(new THREE.OctahedronGeometry(.11),shared.gold,soldier,.31,1.33,0);
+      makeMesh(geo("OctahedronGeometry",.11),shared.gold,soldier,.31,1.33,0);
     }else if(type==="swordsman"||type==="militia"||type==="knight"){
       box(soldier,.08,.58,.035,shared.spear,.31,.91,0);
       box(soldier,.19,.045,.065,shared.gold,.31,.65,0);
     }else{
-      const spear = makeMesh(new THREE.CylinderGeometry(.025,.035,1.35,5),shared.wood,soldier,.3,1.14,-.08);
+      const spear = makeMesh(geo("CylinderGeometry",.025,.035,1.35,5),shared.wood,soldier,.3,1.14,-.08);
       spear.rotation.z=-.16;
       cone(soldier,.085,.24,shared.spear,.3,1.85,-.08,4);
     }
@@ -573,7 +583,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     return soldier;
   }
 
-  function createMarchFormation(march) {
+  function createMarchFormation(march, geometryCache) {
     const group = new THREE.Group();
     const formation = planMarchFormation(march.march_type, quality);
     const cue=expeditionVisualCue(march);
@@ -582,7 +592,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       tint === "green" ? shared.forest : tint === "gold" ? shared.neutral : shared.blueTroop;
     const representatives=planMarchRepresentatives(march.units_json,formation.positions.length);
     const positions=representatives.length?formation.positions.slice(0,representatives.length):formation.positions;
-    const soldiers=positions.map(([x,z],index)=>createSoldier(group,material,x,z,index,representatives[index]||"spearman"));
+    const soldiers=positions.map(([x,z],index)=>createSoldier(group,material,x,z,index,representatives[index]||"spearman",geometryCache));
     const flagPole = box(group, .07, 1.45, .07, shared.gold, 0, 1.25, -.72);
     flagPole.castShadow = false;
     box(group, .67, .35, .06, material, .3, 1.73, -.72);
@@ -612,7 +622,8 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     activeMarches = [];
     const rows = worldRenderMarches(worldState)
       .filter(march => (march.status === "marching"||march.expeditionPhase==="gathering") && Number.isFinite(marchTimestamp(march.arrives_at)));
-    for (const march of rows.slice(0, 8)) activeMarches.push(createMarchFormation(march));
+    const geometryCache = new Map();
+    for (const march of rows.slice(0, 8)) activeMarches.push(createMarchFormation(march, geometryCache));
     updateMarchPositions(Date.now());
     animateMarches();
   }
