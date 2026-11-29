@@ -178,6 +178,66 @@ jobs:
                           "Nenhuma escrita realizada.\n")
               if operation == "create":
                   fail("reutilize o D1 beta existente; nao criar duplicata")
+              if operation == "audit" and is_configured:
+                  # Fixed SQL only; no workflow input or database result becomes SQL.
+                  # The REST query endpoint uses POST even for read-only statements.
+                  queries = {
+                      "history": "SELECT id, name, applied_at FROM d1_migrations ORDER BY id ASC",
+                      "schema": "SELECT type, name, tbl_name FROM sqlite_master WHERE type IN ('table','index','trigger') ORDER BY type,name",
+                      "triggers": "SELECT name,tbl_name,sql FROM sqlite_master WHERE type='trigger' AND (tbl_name IN ('kingdoms','resource_nodes','resource_expeditions','resource_expedition_overflow','resource_expedition_overflow_claims','army_units','resource_ledger','kingdom_civilization','civilization_progress') OR name LIKE '%capacity%') ORDER BY name",
+                      "expedition_indexes": "SELECT name,tbl_name,sql FROM sqlite_master WHERE type='index' AND tbl_name IN ('resource_expeditions','resource_expedition_overflow','resource_expedition_overflow_claims') ORDER BY name",
+                      "return_plan": "EXPLAIN QUERY PLAN SELECT id,cargo_amount FROM resource_expeditions WHERE kingdom_id=1 AND phase='returning' AND phase_due_at<=0 ORDER BY phase_due_at,id LIMIT 5",
+                      "foreign_keys": "PRAGMA foreign_key_check",
+                      "expedition_counts": "SELECT phase,COUNT(*) AS total FROM resource_expeditions GROUP BY phase ORDER BY phase",
+                  }
+                  def query(label):
+                      result = api("POST", "/" + candidate + "/query", {"sql": queries[label]}).get("result")
+                      if not isinstance(result, list) or len(result) != 1:
+                          fail("resposta SQL inesperada: " + label)
+                      item = result[0]
+                      if item.get("success") is not True or not isinstance(item.get("results"), list):
+                          fail("consulta SQL nao confirmada: " + label)
+                      return item["results"]
+
+                  def report(label, rows):
+                      # JSON escaping prevents untrusted metadata from becoming log commands.
+                      encoded = json.dumps(rows, ensure_ascii=True, sort_keys=True)
+                      print("BETA_SCHEMA " + label + ": " + encoded)
+
+                  schema = query("schema")
+                  report("schema", schema)
+                  tables = {row["name"] for row in schema if row.get("type") == "table"}
+                  if "d1_migrations" not in tables:
+                      fail("d1_migrations ausente; historico nao comprovado")
+                  history = query("history")
+                  report("migration_history", history)
+                  report("economy_triggers", query("triggers"))
+                  report("expedition_indexes", query("expedition_indexes"))
+                  if "resource_expeditions" in tables:
+                      report("return_query_plan", query("return_plan"))
+                      report("expedition_counts_by_phase", query("expedition_counts"))
+                  else:
+                      print("BETA_SCHEMA resource_expeditions ausente; plano nao executado.")
+                  # Never log foreign-key row IDs or other player-specific values.
+                  violations = query("foreign_keys")
+                  report("foreign_key_violation_count", len(violations))
+                  if violations:
+                      fail("violacoes referenciais detectadas; interromper promocao")
+                  prefixes = {}
+                  for row in history:
+                      match = re.match(r"^([0-9]{4})_", str(row.get("name", "")))
+                      if match:
+                          prefixes.setdefault(match.group(1), []).append(row["name"])
+                  collisions = {prefix: names for prefix, names in prefixes.items() if len(names) > 1}
+                  report("duplicate_migration_prefixes", collisions)
+                  with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                      f.write("### Inspecao SQL beta (somente leitura)\n")
+                      f.write("Migracoes registradas: " + str(len(history)) + "\n\n")
+                      f.write("Violacoes referenciais retornadas: " + str(len(violations)) + "\n\n")
+                      f.write("Historico, triggers e planos de consulta: consulte as linhas BETA_SCHEMA do log.\n")
+                      f.write("Sem autorizacao automatica de renumeracao, migracao ou deploy.\n")
+              elif operation == "audit":
+                  print("BETA_SCHEMA auditoria SQL ignorada: binding beta ainda nao vinculado.")
           elif is_configured:
               fail("Binding beta configurado, mas D1 correspondente nao existe nesta conta")
           elif operation == "audit":
