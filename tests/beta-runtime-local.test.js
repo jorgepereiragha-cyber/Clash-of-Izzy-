@@ -1626,7 +1626,7 @@ test("construction preview reports only missing resources and special materials"
  assert.equal(shortages(null,{},[]).length,0);
 });
 
-test("actual local Worker and D1 settle individual expeditions with feature flags enabled", {timeout:180_000}, async()=>{
+for(const environment of ["beta","preview"]) test("actual local "+environment+" Worker and D1 settle individual expeditions with feature flags enabled", {timeout:180_000}, async()=>{
  const persist=await mkdtemp(path.join(os.tmpdir(),"coi-expedition-runtime-"));
  // Use the same ignored local config name as the preceding serial test.
  const cfgFile=path.join(root,"wrangler.beta.local-smoke.jsonc");
@@ -1644,6 +1644,9 @@ test("actual local Worker and D1 settle individual expeditions with feature flag
   config.d1_databases[0].database_id=testUuid;
   config.vars.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED="true";
   config.vars.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED="true";
+  if(environment==="preview"){
+   config.vars={ENVIRONMENT:"preview",GAME_4X_SYSTEMS_ENABLED:"true",PREVIEW_CANONICAL_WORLD_ENABLED:"true",PREVIEW_CITY_SPECIAL_BUILDINGS_ENABLED:"true",PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true",PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"true",PREVIEW_GATHERING_5M_ENABLED:"true",PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED:"true",PAYMENTS_LIVE_ENABLED:"false",MP_PAYMENTS_ENABLED:"false",LEVEL_PACKS_ENABLED:"false"};
+  }
   await writeFile(cfgFile,JSON.stringify(config));
   const common=["--config",path.basename(cfgFile),"d1"];
   await command([...common,"migrations","apply","clash-of-izzy-beta-db","--local","--persist-to",persist]);
@@ -1660,14 +1663,18 @@ test("actual local Worker and D1 settle individual expeditions with feature flag
   child=spawn(process.execPath,[wrangler,"--config",path.basename(cfgFile),"dev","--local","--test-scheduled","--persist-to",persist,"--ip","127.0.0.1","--port",String(port),"--inspector-port",String(inspector),"--var","SESSION_SECRET:local-expedition-test-secret-not-for-release","--log-level","error"],{cwd:root,env:{...process.env,CI:"1",WRANGLER_SEND_METRICS:"false",NO_COLOR:"1"},stdio:["ignore","pipe","pipe"]});
   const append=chunk=>{output=(output+String(chunk)).slice(-30000);};
   child.stdout.on("data",append);child.stderr.on("data",append);
-  await ready(base,child,()=>output);
+  const health=await ready(base,child,()=>output);
+  if(environment==="preview")assert.ok(Object.values(health.gameplayReadiness).every(value=>value===true));
   const endpoint="/api/game/resource-expeditions/";
-  assert.equal((await http(base,endpoint+"list")).status,403);
+  assert.equal((await http(base,endpoint+"list")).status,environment==="beta"?403:401);
   const player=async code=>{
-   const joined=await http(base,"/api/beta/invite/redeem",{method:"POST",body:{code},origin:base});
-   assert.equal(joined.status,200);
-   const cookie=joined.headers.get("set-cookie")?.split(";")[0];
-   assert.match(cookie||"",/^__Host-izzy_beta=[a-f0-9]{64}$/);
+   let cookie;
+   if(environment==="beta"){
+    const joined=await http(base,"/api/beta/invite/redeem",{method:"POST",body:{code},origin:base});
+    assert.equal(joined.status,200);
+    cookie=joined.headers.get("set-cookie")?.split(";")[0];
+    assert.match(cookie||"",/^__Host-izzy_beta=[a-f0-9]{64}$/);
+   }
    const start=await http(base,"/api/game/start",{method:"POST",body:{},cookie});
    assert.equal(start.status,201);
    const auth={cookie,bearer:start.data.token};

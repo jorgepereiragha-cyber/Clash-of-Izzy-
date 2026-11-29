@@ -2,7 +2,7 @@ import {notifyWorldChanged} from "./scripts/eldoria-world-notify.js";
 import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
 import { getPetBonuses } from "./pets.js";
 import {marchCapacityForKingdom,countTroops} from "./march-capacity.js";
-import {expeditionTroopSuffix,expeditionAccountingEnabled,expeditionDispatchEnabled} from "./resource-expedition-accounting.js";
+import {expeditionTroopSuffix,expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestEnabled} from "./resource-expedition-accounting.js";
 
 const UNIT_POWER=Object.freeze({
  militia:2,swordsman:5,spearman:4,archer:5,cavalry:9,knight:14,
@@ -88,7 +88,7 @@ async function loadNodes(env,kingdomId){
  const now=Math.floor(Date.now()/1000);
  return (rows.results||[]).map(row=>{
   const available=nodeRegeneration(row,now), capacity=Number(row.max_resources);
-  const accelerated=betaFiveMillion(env)&&capacity>0;
+  const accelerated=expeditionHarvestEnabled(env)&&capacity>0;
   const threshold=accelerated?betaHarvestThreshold(row):capacity;
   const scale=accelerated?5000000/threshold:1;
   return {...row,current_resources:accelerated&&available>=threshold?5000000:Math.floor(available*scale),max_resources:accelerated?5000000:capacity,
