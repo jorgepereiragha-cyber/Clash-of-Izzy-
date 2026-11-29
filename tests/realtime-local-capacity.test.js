@@ -94,7 +94,7 @@ import { performance } from "node:perf_hooks";
 import { shardForPlayerId } from "../scripts/eldoria-realtime-routing.js";
 
 // Real local transport/DO/D1 test, never a remote stress test.
-// Seed synthetic identities (not complete kingdoms) to isolate realtime capacity.
+// Seed synthetic identities; replace six transport slots with complete game sessions.
 test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSockets", {timeout:300000}, async t=>{
  const persistDir=await mkdtemp(path.join(os.tmpdir(),"eldoria-realtime-capacity-"));
  let child=null,output="";
@@ -103,8 +103,10 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
  const heartbeatLatencies=[];
  const connectionStages={initial:[],reconnect:[]};
  const counts=Array(8).fill(0);
+ const realTokens=new Map();
  const players=Array.from({length:300},(_,i)=>"izzy_"+i.toString(16).padStart(32,"0"));
  function tokenFor(sub){
+  if(realTokens.has(sub))return realTokens.get(sub);
   const claims=Buffer.from(JSON.stringify({sub,scope:"game",exp:Math.floor(Date.now()/1000)+3600})).toString("base64url");
   return claims+"."+createHmac("sha256",SESSION_SECRET).update(claims).digest("base64url");
  }
@@ -161,7 +163,13 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
    assert.ok(started.data.token);
    const kingdomId=Number(started.data.state?.kingdom?.id);
    assert.ok(Number.isSafeInteger(kingdomId)&&kingdomId>0);
-   gameplayFixtures.push({token:started.data.token,kingdomId});
+   // Bind the actual issued game session to a slot in the 300-client cohort.
+   const playerId=JSON.parse(Buffer.from(started.data.token.split(".")[0],"base64url").toString("utf8")).sub;
+   assert.equal(typeof playerId,"string");
+   assert.ok(playerId.length>0&&!players.includes(playerId)&&!realTokens.has(playerId));
+   realTokens.set(playerId,started.data.token);
+   players[290+i]=playerId; // Includes index 290 in the 10% reconnect cohort.
+   gameplayFixtures.push({token:started.data.token,kingdomId,playerId});
    const named=await api("/api/game/action",{method:"POST",token:started.data.token,body:{type:"set_nickname",nickname}});
    assert.equal(named.status,200,"register indexed public nickname");
    searchableNicknames.add(nickname);
@@ -176,6 +184,8 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
   }
   assert.equal(live.size,300,"all 300 sockets simultaneously connected");
   assert.equal(latencies.length,300);
+  assert.equal(new Set(players).size,300);
+  for(const fixture of gameplayFixtures)assert.ok(live.has(byPlayer.get(fixture.playerId)),"real kingdom session has an open transport");
   assert.ok(counts.every(n=>n>0&&n<=200));
   // Verify every client after ramp and again after a realistic partial disconnect.
   async function verifyAllPongs(){
@@ -209,6 +219,7 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
    if(failure)throw failure.reason;
   }
   assert.equal(reconnectLatencies.length,30);
+  assert.ok(recovering.includes(gameplayFixtures[0].playerId),"a complete kingdom session exercised reconnect");
   await verifyAllPongs();
   // Sustain all 300 sessions for 30 seconds after reconnect, with concurrent D1 health probes.
   const holdStart=performance.now(),roundLatencies=[],healthLatencies=[],searchLatencies=[],gameplayLatencies=[];
@@ -249,6 +260,7 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
    // Exercise full kingdom state, not only synthetic transport and search identities.
    const gameplay=async()=>{
     const reads=await Promise.allSettled(gameplayFixtures.map(async fixture=>{
+     assert.ok(live.has(byPlayer.get(fixture.playerId)),"same kingdom session connected during state read");
      const started=performance.now();
      const response=await api("/api/game/state",{token:fixture.token});
      gameplayLatencies.push(performance.now()-started);
@@ -258,6 +270,7 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
      for(const key of ["food","wood","stone","iron","gold"])assert.ok(Number.isFinite(Number(state.kingdom[key]))&&Number(state.kingdom[key])>=0,"valid kingdom resource: "+key);
      assert.ok(Array.isArray(state.troops),"troops loaded");
      assert.ok(Array.isArray(state.heroInventory)&&state.heroInventory.length>=1,"initial hero loaded");
+     assert.ok(live.has(byPlayer.get(fixture.playerId)),"same kingdom session remains connected after state read");
     }));
     const failed=reads.find(result=>result.status==="rejected");
     if(failed)throw failed.reason;
@@ -275,7 +288,7 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
   assert.equal(gameplayLatencies.length,18,"six complete kingdoms across three rounds");
   assert.ok(gameplayLatencies.every(ms=>Number.isFinite(ms)&&ms>=0&&ms<15000));
   const sortedGameplay=[...gameplayLatencies].sort((a,b)=>a-b);
-  t.diagnostic(JSON.stringify({environment:"local",scenario:"realtime+kingdom-state",samples:sortedGameplay.length,distinctKingdoms:gameplayFixtures.length,openSockets:live.size,p95Ms:Math.round(sortedGameplay[Math.ceil(sortedGameplay.length*.95)-1]),maxMs:Math.round(sortedGameplay.at(-1))}));
+  t.diagnostic(JSON.stringify({environment:"local",scenario:"realtime+kingdom-state",samples:sortedGameplay.length,distinctKingdoms:gameplayFixtures.length,connectedKingdoms:gameplayFixtures.filter(f=>live.has(byPlayer.get(f.playerId))).length,openSockets:live.size,p95Ms:Math.round(sortedGameplay[Math.ceil(sortedGameplay.length*.95)-1]),maxMs:Math.round(sortedGameplay.at(-1))}));
   const sortedSearch=[...searchLatencies].sort((a,b)=>a-b);
   t.diagnostic(JSON.stringify({environment:"local",scenario:"realtime+authenticated-search",searchSamples:sortedSearch.length,searchP95Ms:Math.round(sortedSearch[Math.ceil(sortedSearch.length*.95)-1]),searchP99Ms:Math.round(sortedSearch[Math.ceil(sortedSearch.length*.99)-1]),searchMaxMs:Math.round(sortedSearch.at(-1))}));
   const sortedHeartbeat=[...heartbeatLatencies].sort((a,b)=>a-b);
