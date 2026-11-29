@@ -37,7 +37,8 @@ test("worker route shares existing authenticated military quotas and checks migr
  assert.ok(route.includes("rateLimitDecision(env,isWrite?"));
  assert.ok(route.includes('rally-write-network'));
  assert.ok(route.includes('handleResourceExpedition(request,env,playerId,path,body)'));
- assert.ok(worker.includes('if(expeditionAccountingEnabled(env))requiredTables.push("resource_expeditions")'));
+ assert.match(worker, /if\s*\(\s*expeditionAccountingEnabled\s*\(\s*env\s*\)\s*\|\|\s*civilizationSelectionEnabled\s*\(\s*env\s*\)\s*\)\s*requiredTables\.push\s*\(\s*["']resource_expeditions["']\s*\)/);
+ assert.match(worker, /if\s*\(\s*civilizationSelectionEnabled\s*\(\s*env\s*\)\s*\)\s*requiredTables\.push\s*\(\s*["']kingdom_civilization["']\s*,\s*["']civilization_progress["']\s*\)/);
  for(const flag of ["BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED"])assert.equal(JSON.parse(config).vars[flag],"false");
  for(const file of ["resource-expeditions.js","resource-expedition-accounting.js","resource-expedition-api.js"])assert.ok(ignore.split(/\r?\n/).includes(file));
 });
