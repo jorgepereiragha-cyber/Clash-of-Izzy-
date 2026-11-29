@@ -1,0 +1,46 @@
+// Read-only preflight for expedition migrations 0051 and 0052.
+// Check index definitions, not only names: a non-unique or differently filtered
+// reservation index must not be mistaken for the active-node constraint.
+const REQUIRED_INDEXES = {
+  idx_resource_expeditions_active_node: "CREATE UNIQUE INDEX idx_resource_expeditions_active_node ON resource_expeditions(node_id) WHERE phase IN ('outbound','gathering')",
+  idx_resource_expeditions_due: "CREATE INDEX idx_resource_expeditions_due ON resource_expeditions(phase,phase_due_at,id) WHERE phase IN ('outbound','returning')",
+  idx_resource_expeditions_kingdom: "CREATE INDEX idx_resource_expeditions_kingdom ON resource_expeditions(kingdom_id,phase)",
+  idx_expedition_return_due: "CREATE INDEX idx_expedition_return_due ON resource_expeditions(kingdom_id,phase_due_at,id) WHERE phase='returning'",
+};
+function normalizedIndexSql(sql) {
+  if (typeof sql !== "string") return null;
+  const tokens = sql.match(/'(?:''|[^'])*'|[A-Za-z_][A-Za-z0-9_]*|[^\s]/g);
+  if (!tokens) return null;
+  return tokens.map(t => t.startsWith("'") ? t : t.toLowerCase()).join(" ")
+    .replace(/^create (unique )?index if not exists /, "create $1index ")
+    .replace(/ ;$/, "");
+}
+export async function inspectExpeditionSchema(db) {
+  try {
+    const result = await db.prepare("SELECT name,sql FROM sqlite_master WHERE type='index' AND tbl_name='resource_expeditions'").all();
+    const definitions = new Map((result.results || []).map(row => [row.name, row.sql]));
+    if (!Object.entries(REQUIRED_INDEXES).every(([name,sql]) =>
+      normalizedIndexSql(definitions.get(name)) === normalizedIndexSql(sql))) return false;
+    // The table-level UNIQUE(kingdom_id,request_id) is an automatic index.
+    // Its absence would invalidate the dispatch idempotency contract.
+    const listed = await db.prepare('PRAGMA index_list("resource_expeditions")').all();
+    let requestUnique = false;
+    for (const index of listed.results || []) {
+      if (index.unique !== 1 || index.partial !== 0 || index.origin !== "u" ||
+          typeof index.name !== "string" ||
+          !/^sqlite_autoindex_resource_expeditions_[0-9]+$/.test(index.name)) continue;
+      const info = await db.prepare(`PRAGMA index_info("${index.name}")`).all();
+      const columns = [...(info.results || [])].sort((a,b) => a.seqno-b.seqno);
+      if (columns.length === 2 && columns[0].seqno === 0 && columns[0].name === "kingdom_id" &&
+          columns[1].seqno === 1 && columns[1].name === "request_id") {
+        requestUnique = true;
+        break;
+      }
+    }
+    if (!requestUnique) return false;
+    await db.prepare("SELECT id,kingdom_id,node_id,request_id,units_json,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount,revision FROM resource_expeditions LIMIT 0").all();
+    return true;
+  } catch {
+    return false;
+  }
+}

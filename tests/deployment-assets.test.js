@@ -58,9 +58,12 @@ test("every root JavaScript Worker import is excluded from public assets", async
   const modules = [...worker.matchAll(/^(?:import|export)[^\n]+from\s+"\.\/([^"/]+\.js)";/gm)]
     .map(([, module]) => module);
   assert.ok(modules.length >= 25, "Worker root-import discovery unexpectedly empty");
-  const excluded = new Set(ignore.split("\n").map(line => line.trim()));
-  for (const module of modules) {
-    assert.ok(excluded.has(module), "Worker module must never be a public asset: " + module);
+  const betaIgnore = await readFile(new URL("../.assetsignore.beta", import.meta.url), "utf8");
+  for (const [name, contents] of [[".assetsignore", ignore], [".assetsignore.beta", betaIgnore]]) {
+    const excluded = new Set(contents.split(/\r?\n/).map(line => line.trim()));
+    for (const module of modules) {
+      assert.ok(excluded.has(module), name + ": Worker module must never be a public asset: " + module);
+    }
   }
 });
 

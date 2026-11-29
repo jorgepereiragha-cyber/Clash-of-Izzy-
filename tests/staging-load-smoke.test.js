@@ -251,3 +251,40 @@ test("isolated beta requires complete expedition readiness, not merely HTTP 200"
   const html=await runStagingLoad({targetUrl,requests:1,concurrency:1,fetchImpl:async()=>new Response("<html>login</html>",{status:200})});
   assert.equal(html.passed,false);
 });
+
+
+test("full gameplay beta probe stops at the first loss of expedition schema or triggers",async()=>{
+  const targetUrl="https://clash-of-izzy-beta.jorgepereiragha.workers.dev/";
+  const beta={...fullHealth,checks:{...fullHealth.checks,expeditionSchema:true},missingTriggers:[]};
+  for(const broken of [{...beta,checks:{...beta.checks,expeditionSchema:false}},{...beta,missingTriggers:["required"]}]){
+    let calls=0;
+    const result=await runStagingLoad({targetUrl,requests:1000,concurrency:1,requireFullGameplay:true,fetchImpl:async()=>Response.json(++calls===1?beta:broken)});
+    assert.equal(calls,2);
+    assert.equal(result.successes,1);
+    assert.equal(result.stopReason,"GAMEPLAY_READINESS_LOST");
+    assert.equal(result.passed,false);
+  }
+});
+
+
+test("explicit HTTP 503 readiness loss cannot pass the full gameplay error budget", async () => {
+  const targetUrl = "https://clash-of-izzy-beta.jorgepereiragha.workers.dev/";
+  const beta = {...fullHealth, checks:{...fullHealth.checks,expeditionSchema:true},missingTriggers:[]};
+  const unavailable = {...beta,ok:false,status:"not_ready",checks:{...beta.checks,schema:false,expeditionSchema:false}};
+  for (const [requireFullGameplay, retryAfter, expectedStop, expectedCalls, passed] of [
+    [true,null,"GAMEPLAY_READINESS_LOST",2,false],
+    [false,null,null,100,true],
+    [true,"30","HTTP_503_RETRY_AFTER",2,false],
+  ]) {
+    let calls = 0;
+    const result = await runStagingLoad({targetUrl,requests:100,concurrency:1,requireFullGameplay,
+      fetchImpl:async()=>++calls===2
+        ? Response.json(unavailable,{status:503,headers:retryAfter?{"Retry-After":retryAfter}:{}})
+        : Response.json(beta)});
+    assert.equal(calls,expectedCalls);
+    assert.equal(result.stopReason,expectedStop);
+    assert.equal(result.passed,passed);
+    assert.equal(result.failures,1);
+    if(requireFullGameplay) assert.equal(result.fetchErrors.InvalidGameplayContract,1);
+  }
+});
