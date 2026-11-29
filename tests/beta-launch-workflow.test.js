@@ -34,3 +34,12 @@ test("beta Worker deploys with the session secret in one version, never as an ex
   assert.match(workflow, /status==="ready"/);
   assert.match(workflow, /BETA_INVITE_REQUIRED/);
 });
+
+test("deployment with expedition accounting enabled requires live migration readiness and invite isolation",()=>{
+  assert.match(workflow,/readFileSync\("beta-source\/wrangler\.beta\.jsonc","utf8"\)/);
+  assert.ok(workflow.includes('const expectExpeditionSchema=config.vars?.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED==="true"'));
+  assert.ok(workflow.includes('(!expectExpeditionSchema||body.checks?.expeditionSchema===true)'));
+  assert.ok(workflow.includes('get("/api/game/resource-expeditions/list")'));
+  assert.ok(workflow.includes('expeditions.status!==403'));
+  assert.ok(workflow.includes('teste autenticado ainda necessario'));
+});
