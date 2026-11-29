@@ -86,7 +86,7 @@ export async function recallEmptyResourceExpedition(db,{kingdomId,id,now=Math.fl
  if(!Number.isSafeInteger(kingdomId)||kingdomId<1||typeof id!=="string"||!Number.isSafeInteger(now)||now<0)return {ok:false,code:"INVALID_RECALL"};
  const row=await db.prepare("SELECT * FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
  if(!row)return {ok:false,code:"NOT_FOUND"};
- if(row.phase==="returning"&&row.cargo_amount===0)return {ok:true,replayed:true,phase:"returning"};
+ if(["returning","completed"].includes(row.phase)&&row.cargo_amount===0)return {ok:true,replayed:true,phase:row.phase};
  if(!["outbound","gathering"].includes(row.phase)||row.cargo_amount!==0||now<row.phase_started_at)return {ok:false,code:"RECALL_BLOCKED"};
  const seconds=rallyTravelSeconds({x:row.target_x,z:row.target_z},{x:row.origin_x,z:row.origin_z},marchSpeedPercent);
  if(!Number.isSafeInteger(seconds)||seconds<1||!Number.isSafeInteger(now+seconds))return {ok:false,code:"INVALID_TRAVEL"};
@@ -99,6 +99,11 @@ export async function recallEmptyResourceExpedition(db,{kingdomId,id,now=Math.fl
   db.prepare("UPDATE resource_nodes SET reserved_by_rally=NULL WHERE id=? AND reserved_by_rally=? AND occupied_by IS NULL AND changes()=1").bind(row.node_id,reservation)
  ]);
  if(Number(result[1]?.meta?.changes)===1)return {ok:true,replayed:false,phase:"returning"};
+ // A competing recall may already have released the reservation and committed.
+ // Read only this authenticated kingdom's persisted state; never refund twice.
+ const current=await db.prepare("SELECT phase,cargo_amount FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
+ if(current&&["returning","completed"].includes(current.phase)&&current.cargo_amount===0)
+  return {ok:true,replayed:true,phase:current.phase};
  return {ok:false,code:"RECALL_BLOCKED"};
 }
 
@@ -164,9 +169,17 @@ export async function harvestResourceExpedition(env,{kingdomId,id,now=Math.floor
  if(!row)return {ok:false,code:"NOT_FOUND"};
  if(["returning","completed"].includes(row.phase)&&row.cargo_amount>0)return {ok:true,replayed:true,resource:row.cargo_resource,amount:row.cargo_amount};
  if(row.phase!=="gathering"||row.cargo_amount!==0||now<row.phase_started_at)return {ok:false,code:"HARVEST_BLOCKED"};
+ // A concurrent harvest can commit between the first read and our node read
+ // or conditional batch. Report its persisted result without crediting again.
+ const replayOrBlocked=async()=>{
+  const current=await db.prepare("SELECT phase,cargo_resource,cargo_amount FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
+  if(current&&["returning","completed"].includes(current.phase)&&current.cargo_amount>0)
+   return {ok:true,replayed:true,resource:current.cargo_resource,amount:current.cargo_amount};
+  return {ok:false,code:"HARVEST_BLOCKED"};
+ };
  const node=await db.prepare("SELECT * FROM resource_nodes WHERE id=?").bind(row.node_id).first();
  const resources={mine:"iron",forest:"wood",farm:"food",quarry:"stone"};
- if(!node||!Object.hasOwn(resources,node.node_type)||node.reserved_by_rally!=="expedition:"+id||node.occupied_by!==null||node.map_x!==row.target_x||node.map_y!==row.target_z)return {ok:false,code:"HARVEST_BLOCKED"};
+ if(!node||!Object.hasOwn(resources,node.node_type)||node.reserved_by_rally!=="expedition:"+id||node.occupied_by!==null||node.map_x!==row.target_x||node.map_y!==row.target_z)return await replayOrBlocked();
  const stock=node.current_resources, max=node.max_resources, rate=node.regen_rate, last=node.last_regen;
  if(![stock,max,rate,last].every(Number.isSafeInteger)||stock<0||max<1||stock>max||rate<0||last<0||last>now)return {ok:false,code:"INVALID_STOCK"};
  const regenerated=(now-last)*rate;
@@ -184,7 +197,7 @@ export async function harvestResourceExpedition(env,{kingdomId,id,now=Math.floor
    .bind(now,now+seconds,resource,amount,id,kingdomId,row.revision,row.node_id,reservation,row.target_x,row.target_z,node.node_type,stock,max,rate,last),
   db.prepare("UPDATE resource_nodes SET reserved_by_rally=NULL,current_resources=0,last_regen=? WHERE id=? AND reserved_by_rally=? AND changes()=1").bind(now,row.node_id,reservation)
  ]);
- return Number(result[1]?.meta?.changes)===1?{ok:true,replayed:false,resource,amount}:{ok:false,code:"HARVEST_BLOCKED"};
+ return Number(result[1]?.meta?.changes)===1?{ok:true,replayed:false,resource,amount}:await replayOrBlocked();
 }
 
 // Recover orphaned outbound/gathering expeditions without collecting resources.
