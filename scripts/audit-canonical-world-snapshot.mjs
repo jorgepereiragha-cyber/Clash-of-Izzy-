@@ -14,6 +14,7 @@ const QUERIES=Object.freeze({
   castleTerritoryOverlaps:"SELECT COUNT(*) AS n FROM kingdoms k JOIN world_territories t ON k.map_region=t.map_region AND ABS(k.map_x-t.x)<5 AND ABS(k.map_z-t.z)<5",
   castleMonsterOverlaps:"SELECT COUNT(*) AS n FROM kingdoms k JOIN world_monsters m ON k.map_region=m.map_region AND ABS(k.map_x-m.x)<5 AND ABS(k.map_z-m.z)<5",
   activeMarches:"SELECT COUNT(*) AS n FROM marches WHERE status='marching'",
+  activeRallies:"SELECT COUNT(*) AS n FROM rallies WHERE status IN ('gathering','marching')",
   activeExpeditions:"SELECT COUNT(*) AS n FROM resource_expeditions WHERE phase IN ('outbound','gathering','returning')",
   reservedOrOccupiedNodes:"SELECT COUNT(*) AS n FROM resource_nodes WHERE reserved_by_rally IS NOT NULL OR occupied_by IS NOT NULL"
 });
