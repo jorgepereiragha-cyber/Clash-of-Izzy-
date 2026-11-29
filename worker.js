@@ -31,7 +31,7 @@ import {marchCapacity,marchCapacityForKingdom,withinMarchCapacity} from "./march
 import {marchSlots} from "./march-slots.js";
 import {handleResourceExpedition,expeditionDispatchEnabled} from "./resource-expedition-api.js";
 import {reconcileKingdomResourceExpeditions,reconcileDueResourceExpeditions,listKingdomResourceExpeditions} from "./resource-expeditions.js";
-import {expeditionAccountingEnabled,expeditionSlotSuffix,expeditionTroopSuffix,withExpeditionSlotGuard} from "./resource-expedition-accounting.js";
+import {expeditionAccountingEnabled,expeditionSlotSuffix,expeditionTroopSuffix,withExpeditionSlotGuard,expeditionSchemaReady} from "./resource-expedition-accounting.js";
 import { resolveDueMarchKingdoms } from "./march-scheduler-policy.js";
 import { ENHANCEMENT_COSTS, FRAGMENT_RECIPES, enhancementLevel, enhancementCost, enhancedStats, reinforcementSetBonus, pveFragmentReward } from "./equipment-enhancement.js";
 import {realmStatusView} from "./realm-progression.js";
@@ -2390,7 +2390,11 @@ export default {
         }
         // 0046 must be present before individual dragon queries are accepted.
         await env.DB.prepare("SELECT level,experience,bond FROM kingdom_dragons LIMIT 0").all();
+        // Evaluate before declaring readiness; exceptions must leave schema false.
+        const expeditionReady=!expeditionAccountingEnabled(env)||await expeditionSchemaReady(env.DB);
         checks.schema=missingTables.length===0&&missingTriggers.length===0;
+        checks.schema=checks.schema&&expeditionReady;
+        if(expeditionAccountingEnabled(env))checks.expeditionSchema=expeditionReady;
       }catch(error){
         console.error("health_check_failed",String(error?.message||error));
       }
