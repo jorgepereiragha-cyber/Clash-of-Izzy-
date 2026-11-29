@@ -45,3 +45,24 @@ test("inventory-only seasonal heroes retain catalog name and legacy rarity",asyn
   assert.deepEqual([h.hero_name,h.rarity,h.level,h.experience],["Seasonal hero","mythic",8,17]);
  }finally{sql.close()}
 });
+
+test("a failed mirror write rolls back legacy import and allows safe retry",async()=>{
+ const {sql,env,calls}=fixture();
+ try{
+  // Force the second statement to fail after the legacy import statement.
+  sql.exec(`CREATE TRIGGER reject_hero_mirror BEFORE UPDATE ON heroes
+    WHEN NEW.kingdom_id=1 AND NEW.hero_key='kael_sunwarden'
+    BEGIN SELECT RAISE(ABORT,'simulated mirror failure'); END;`);
+  await assert.rejects(syncHeroSystems(env,1),/simulated mirror failure/);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM hero_inventory WHERE kingdom_id=1 AND hero_key='legacy'").get().n,0);
+  assert.deepEqual(Object.values(sql.prepare("SELECT level,experience FROM heroes WHERE kingdom_id=1 AND hero_key='kael_sunwarden'").get()),[3,140]);
+  assert.deepEqual(Object.values(sql.prepare("SELECT level,experience FROM hero_inventory WHERE kingdom_id=1 AND hero_key='kael_sunwarden'").get()),[4,10]);
+  sql.exec("DROP TRIGGER reject_hero_mirror");
+  await syncHeroSystems(env,1);
+  await syncHeroSystems(env,1);
+  assert.deepEqual(calls,[2,2,2]);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM hero_inventory WHERE kingdom_id=1 AND hero_key='legacy'").get().n,1);
+  assert.deepEqual(Object.values(sql.prepare("SELECT level,experience FROM heroes WHERE kingdom_id=1 AND hero_key='kael_sunwarden'").get()),[4,10]);
+  assert.deepEqual(Object.values(sql.prepare("SELECT level,experience FROM heroes WHERE kingdom_id=2 AND hero_key='kael_sunwarden'").get()),[9,250]);
+ }finally{sql.close()}
+});
