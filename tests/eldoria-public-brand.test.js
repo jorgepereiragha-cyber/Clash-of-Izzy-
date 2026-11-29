@@ -21,3 +21,11 @@ test("rebrand preserves Android update identity and existing portal download con
   assert.ok(portal.includes("clash-of-izzy-android.apk"));
   assert.ok(portal.includes("jorgepereiragha-cyber/Clash-of-Izzy-"));
 });
+
+test("public communications use the canonical brand without changing infrastructure contracts", async () => {
+  for (const path of ["email-system.js", "landing.js", "worker.js"]) {
+    const source = await read(path);
+    assert.match(source, /Clash of Eldoria/, path);
+    assert.doesNotMatch(source, /Clash of Izzy/i, path);
+  }
+});
