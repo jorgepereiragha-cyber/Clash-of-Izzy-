@@ -32,15 +32,16 @@ test("only internal beta POST broadcasts a data-free invalidation",async()=>{
 });
 
 test("world invalidation reaches 300 synthetic sockets across eight shards despite a failed peer",async()=>{
- const delivered=new Set(), attempted=new Set(), calledRooms=new Set();
+ const delivered=new Set(), attempted=new Set(), calledRooms=new Set(), payloads=[];
+ let sendCalls=0;
  const env={ENVIRONMENT:"beta"};
  const rooms=new Map();
  // One failed peer is additional to the 300 healthy recipients.
  const socketFor=id=>({send:message=>{
-  assert.equal(message,'{"type":"world_changed"}');
+  sendCalls++;
+  payloads.push(message);
   attempted.add(id);
   if(id==="failed-peer")throw new Error("socket closed");
-  assert.ok(!delivered.has(id),"one invalidation per connection");
   delivered.add(id);
  }});
  for(let shard=0;shard<8;shard++){
@@ -57,5 +58,7 @@ test("world invalidation reaches 300 synthetic sockets across eight shards despi
  await notifyWorldChanged(env);
  assert.equal(calledRooms.size,9);
  assert.equal(attempted.size,301);
+ assert.equal(sendCalls,301,"one invalidation per connection including failed peer");
+ assert.ok(payloads.every(message=>message==='{\"type\":\"world_changed\"}'));
  assert.equal(delivered.size,300);
 });
