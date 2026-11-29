@@ -8,10 +8,15 @@ on:
         type: string
         required: true
       confirm_staging:
-        description: "Confirmo que e staging isolado e autorizo ate 1000 GETs /api/health"
+        description: "Confirmo que e staging isolado e autorizo ate 1000 GETs /api/health (incluindo preflight)"
         type: boolean
         required: true
         default: false
+      require_full_gameplay:
+        description: "Exigir seis funcionalidades Eldoria ativas antes da carga (desmarque apenas para triagem de health legado)"
+        type: boolean
+        required: true
+        default: true
       requests:
         description: "Requisicoes GET (maximo 1000)"
         type: choice
@@ -46,11 +51,22 @@ jobs:
         with:
           node-version: '22'
       - name: Testar restricoes e metricas do probe (sem requisicoes externas)
-        run: node --test tests/staging-load-smoke.test.js
+        run: node --test tests/staging-load-smoke.test.js tests/preview-gameplay-readiness.test.mjs
+      - name: Confirmar funcionalidades Eldoria no preview
+        if: ${{ inputs.require_full_gameplay }}
+        env:
+          CONFIRM_STAGING_LOAD: 'true'
+          LOAD_TARGET_URL: ${{ inputs.target_url }}
+        run: node scripts/check-preview-gameplay-readiness.mjs
       - name: Executar probe read-only em staging
         env:
           CONFIRM_STAGING_LOAD: 'true'
           LOAD_TARGET_URL: ${{ inputs.target_url }}
           LOAD_REQUESTS: ${{ inputs.requests }}
+          REQUIRE_FULL_GAMEPLAY: ${{ inputs.require_full_gameplay }}
           LOAD_CONCURRENCY: ${{ inputs.concurrency }}
-        run: node scripts/staging-load-smoke.mjs
+        run: |
+          if [ "$REQUIRE_FULL_GAMEPLAY" = "true" ]; then
+            export LOAD_REQUESTS=$((LOAD_REQUESTS - 1))
+          fi
+          node scripts/staging-load-smoke.mjs
