@@ -83,3 +83,11 @@ test("D1 Preview workflow cannot deploy or apply production SQL",async()=>{
   assert.match(yaml,/node scripts\/check-d1-preview-readonly\.mjs/);
   assert.doesNotMatch(yaml,/d1 migrations apply|wrangler\s+deploy|time-travel restore/);
 });
+
+test("historical shared migration numbers are accepted only for the exact existing filenames",()=>{
+  assert.deepEqual(canonicalHistory([...migrationFiles].reverse()),expected);
+  assert.throws(()=>canonicalHistory([...migrationFiles,"0051_collision.sql"]),/Unexpected duplicate migration number/);
+  assert.throws(()=>canonicalHistory([...migrationFiles,"0002_collision.sql"]),/Unexpected duplicate migration number/);
+  assert.throws(()=>canonicalHistory([...migrationFiles,"0002_world.sql"]),/Duplicate migration filename/);
+  assert.throws(()=>canonicalHistory(migrationFiles.filter(n=>n!=="0002_world.sql")),/Missing historical migration files/);
+});
