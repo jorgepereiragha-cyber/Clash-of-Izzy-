@@ -725,3 +725,34 @@ test("world resolution skips redundant drawing-buffer resets but applies real di
  assert.equal(calls[1][0],"ratio");
  assert.ok(Math.abs(calls[1][1]-1.035)<1e-9);
 });
+
+test("mixed slow and fast world-map frames trigger the existing GPU downgrade using elapsed time", async () => {
+  const source=await read("world-map-3d.js");
+  const start=source.indexOf("function checkAndDowngradeQuality(");
+  const end=source.indexOf("function syncMarchAnimation(",start);
+  assert.ok(start>=0 && end>start);
+  assert.match(source,/fpsSamples\.push\(delta\)/);
+  function run(samples){
+    let resizes=0, ground=0, architecture=0;
+    const events=[];
+    const ctx={qualityDowngraded:false,quality:"balanced",renderer:{shadowMap:{enabled:true}},
+      lastFpsCheck:1,fpsSamples:samples,window:{dispatchEvent:event=>events.push(event)},
+      worldSunLight:{castShadow:true},worldRoot:{traverse:fn=>fn({castShadow:true})},
+      releaseGroundDetail:()=>ground++,releaseArchitectureDetail:()=>architecture++,
+      resize:()=>resizes++,console:{warn(){}},CustomEvent:class {constructor(type,opts){this.type=type;this.detail=opts.detail;}}};
+    const check=runInNewContext(source.slice(start,end)+"\ncheckAndDowngradeQuality",ctx);
+    check(4000);
+    return {ctx,resizes,ground,architecture,events};
+  }
+  const mixed=run([...Array(10).fill(16),...Array(10).fill(100)]);
+  assert.equal(mixed.ctx.quality,"low");
+  assert.equal(mixed.ctx.renderer.shadowMap.enabled,false);
+  assert.equal(mixed.resizes,1);
+  assert.equal(mixed.ground,1);
+  assert.equal(mixed.architecture,1);
+  assert.ok(Math.abs(mixed.events[0].detail.avg-1000/58)<1e-9);
+  const stable=run(Array(20).fill(33));
+  assert.equal(stable.ctx.quality,"balanced");
+  assert.equal(stable.resizes,0);
+  assert.equal(stable.events.length,0);
+});

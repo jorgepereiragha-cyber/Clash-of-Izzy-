@@ -699,7 +699,9 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     lastFpsCheck = timestamp;
     const samples = fpsSamples;
     fpsSamples = [];
-    const avg = samples.reduce((total, fps) => total + fps, 0) / samples.length;
+    // Use frames / elapsed time, not the mean of instantaneous FPS values.
+    // Fast frames must not hide expensive frames in a mixed workload.
+    const avg = 1000 * samples.length / samples.reduce((total, deltaMs) => total + deltaMs, 0);
     if (avg >= 22) return;
 
     // A visual-only update would not improve FPS: actually lower GPU work.
@@ -745,7 +747,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
         marchFrameTiming.record(delta);
         marchSessionTiming.record(delta);
         if (delta >= 8 && delta <= 1000) {
-          fpsSamples.push(1000 / delta);
+          fpsSamples.push(delta);
           if (fpsSamples.length > 60) fpsSamples.shift();
         }
         if (preference === "auto" && quality !== "low" && !qualityDowngraded && adaptivePixelScale.observe(delta)) {
