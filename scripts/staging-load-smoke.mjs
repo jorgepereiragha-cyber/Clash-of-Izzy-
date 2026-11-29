@@ -91,7 +91,12 @@ export async function runStagingLoad({
         counts[status] = (counts[status] || 0) + 1;
         // A 429 is an explicit backpressure signal. Stop scheduling new work;
         // drain requests already in flight, without retries or extra traffic.
-        if (status === 429) stopReason = "HTTP_429_RATE_LIMIT";
+        if (status === 429) stopReason ??= "HTTP_429_RATE_LIMIT";
+        // A 503 carrying Retry-After is also explicit backpressure. Never retry
+        // or keep scheduling traffic; preserve the first observed stop reason.
+        if (status === 503 && response.headers?.get("Retry-After")?.trim()) {
+          stopReason ??= "HTTP_503_RETRY_AFTER";
+        }
         const body = await response.text();
         if (status !== 200) {
           failures++;

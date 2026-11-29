@@ -148,3 +148,41 @@ test("staging probe drains in-flight workers without scheduling more after 429",
   assert.equal(result.failures, 1);
   assert.equal(result.passed, false);
 });
+
+test("503 with Retry-After stops new staging traffic and drains outstanding requests", async () => {
+  let calls = 0;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const result = await runStagingLoad({
+    targetUrl: "https://staging.clashofbrazil.com/",
+    requests: 100, concurrency: 3,
+    fetchImpl: async () => {
+      const n = ++calls;
+      if (n === 1) return { status: 503, headers: new Headers({"Retry-After":"30"}),
+        text: async () => { release(); return "overloaded"; } };
+      await gate;
+      return new Response(n === 2 ? "limited" : readyHealth, {status:n === 2 ? 429 : 200});
+    }
+  });
+  assert.equal(calls, 3);
+  assert.equal(result.stopReason, "HTTP_503_RETRY_AFTER");
+  assert.equal(result.completed, 3);
+  assert.equal(result.unattempted, 97);
+  assert.equal(result.failures, 2);
+  assert.equal(result.passed, false);
+});
+
+test("503 Retry-After HTTP-date also terminates the probe without retries", async () => {
+  let calls = 0;
+  const result = await runStagingLoad({
+    targetUrl: "https://staging.clashofbrazil.com/", requests: 10, concurrency: 1,
+    fetchImpl: async () => {
+      calls++;
+      return new Response("maintenance", {status:503,headers:{"Retry-After":"Sat, 28 Nov 2026 23:59:00 GMT"}});
+    }
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.stopReason, "HTTP_503_RETRY_AFTER");
+  assert.equal(result.unattempted, 9);
+  assert.equal(result.passed, false);
+});
