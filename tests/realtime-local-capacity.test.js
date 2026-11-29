@@ -1,0 +1,169 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { spawn } from "node:child_process";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { mkdtemp, rm } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const wrangler = path.join(root, "node_modules", "wrangler", "bin", "wrangler.js");
+const SESSION_SECRET = "clash-of-izzy-runtime-integration-secret";
+
+function runCli(args, timeoutMs = 120_000) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [wrangler, ...args], {
+      cwd: root,
+      env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", NO_COLOR: "1" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    const append = chunk => {
+      output = (output + chunk.toString()).slice(-20_000);
+    };
+    child.stdout.on("data", append);
+    child.stderr.on("data", append);
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("Wrangler ultrapassou o tempo limite.\n" + output));
+    }, timeoutMs);
+    child.once("error", error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.once("close", code => {
+      clearTimeout(timer);
+      if (code === 0) resolve(output);
+      else reject(new Error("Wrangler terminou com código " + code + ".\n" + output));
+    });
+  });
+}
+
+async function freePort() {
+  const server = net.createServer();
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const port = server.address().port;
+  await new Promise(resolve => server.close(resolve));
+  return port;
+}
+
+async function waitForWorker(baseUrl, child, getOutput) {
+  const deadline = Date.now() + 45_000;
+  let lastError = "O Worker ainda não respondeu.";
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) {
+      throw new Error("Wrangler encerrou antes de abrir a porta.\n" + getOutput());
+    }
+    try {
+      const response = await fetch(baseUrl + "/api/health", { signal: AbortSignal.timeout(2500) });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 200 && data.ok === true) return;
+      lastError = "Health respondeu HTTP " + response.status + ": " + JSON.stringify(data);
+    } catch (error) {
+      lastError = String(error?.message || error);
+    }
+    await delay(350);
+  }
+  throw new Error("Worker local não ficou pronto: " + lastError + "\n" + getOutput());
+}
+
+function makeApi(baseUrl) {
+  return async function api(route, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (options.token) headers.Authorization = "Bearer " + options.token;
+    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    const response = await fetch(baseUrl + route, {
+      method: options.method || "GET",
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const data = await response.json().catch(() => ({}));
+    return { status: response.status, data, headers: response.headers };
+  };
+}
+
+
+import { performance } from "node:perf_hooks";
+import { shardForPlayerId } from "../scripts/eldoria-realtime-routing.js";
+
+// Real local transport/DO/D1 test, never a remote stress test.
+// Seed synthetic identities (not complete kingdoms) to isolate realtime capacity.
+test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSockets", {timeout:240000}, async t=>{
+ const persistDir=await mkdtemp(path.join(os.tmpdir(),"eldoria-realtime-capacity-"));
+ let child=null,output="";
+ const sockets=new Set(),live=new Set(),latencies=[];
+ const counts=Array(8).fill(0);
+ const players=Array.from({length:300},(_,i)=>"izzy_"+i.toString(16).padStart(32,"0"));
+ function tokenFor(sub){
+  const claims=Buffer.from(JSON.stringify({sub,scope:"game",exp:Math.floor(Date.now()/1000)+3600})).toString("base64url");
+  return claims+"."+createHmac("sha256",SESSION_SECRET).update(claims).digest("base64url");
+ }
+ async function connect(baseUrl,api,player){
+  const start=performance.now();
+  const response=await api("/api/realtime/eldoria/ticket",{method:"POST",token:tokenFor(player),headers:{"X-COI-Shard-Support":"1"}});
+  assert.equal(response.status,201,"local authenticated ticket");
+  assert.equal(response.data.room,shardForPlayerId(player));
+  assert.match(response.data.ticket,/^[a-f0-9-]{72}$/i);
+  const ws=new WebSocket(baseUrl.replace(/^http:/,"ws:")+"/api/realtime/eldoria?room="+response.data.room,["coi-eldoria","coi-ticket."+response.data.ticket]);
+  sockets.add(ws);
+  ws.addEventListener("close",()=>live.delete(ws));
+  await new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>finish(new Error("local realtime heartbeat timeout")),15000);
+   let done=false;
+   function finish(error){if(done)return;done=true;clearTimeout(timeout);if(error)reject(error);else resolve();}
+   ws.addEventListener("open",()=>{live.add(ws);try{ws.send('{"type":"ping"}');}catch(e){finish(e);}});
+   ws.addEventListener("error",()=>finish(new Error("local WebSocket error")));
+   ws.addEventListener("close",()=>finish(new Error("local WebSocket closed before pong")));
+   ws.addEventListener("message",event=>{try{if(JSON.parse(event.data).type==="pong")finish();}catch(e){finish(e);}});
+  });
+  latencies.push(performance.now()-start);
+  counts[response.data.room]++;
+ }
+ try{
+  await runCli(["--config","wrangler.jsonc","d1","migrations","apply","clash-of-izzy-db","--local","--persist-to",persistDir]);
+  for(let offset=0;offset<players.length;offset+=50){
+   const values=players.slice(offset,offset+50).map(id=>"('"+id+"','Synthetic realtime test',0)").join(",");
+   await runCli(["--config","wrangler.jsonc","d1","execute","clash-of-izzy-db","--local","--persist-to",persistDir,"--command","INSERT INTO players(player_id,name,gems) VALUES "+values+";"]);
+  }
+  const port=await freePort();
+  const baseUrl="http://127.0.0.1:"+port;
+  child=spawn(process.execPath,[wrangler,"--config","wrangler.jsonc","dev","--local","--persist-to",persistDir,"--ip","127.0.0.1","--port",String(port),"--var","SESSION_SECRET:"+SESSION_SECRET,"--log-level","error"],{cwd:root,env:{...process.env,CI:"1",WRANGLER_SEND_METRICS:"false",NO_COLOR:"1"},stdio:["ignore","pipe","pipe"]});
+  const append=chunk=>{output=(output+chunk.toString()).slice(-20000);};
+  child.stdout.on("data",append);child.stderr.on("data",append);
+  await waitForWorker(baseUrl,child,()=>output);
+  const api=makeApi(baseUrl);
+  assert.equal((await api("/api/realtime/eldoria/ticket",{method:"POST"})).status,401);
+  for(let offset=0;offset<players.length;offset+=25){
+   const outcomes=await Promise.allSettled(players.slice(offset,offset+25).map(player=>connect(baseUrl,api,player)));
+   const failure=outcomes.find(x=>x.status==="rejected");
+   if(failure)throw failure.reason;
+  }
+  assert.equal(live.size,300,"all 300 sockets simultaneously connected");
+  assert.equal(latencies.length,300);
+  assert.ok(counts.every(n=>n>0&&n<=200));
+  // After the ramp, every still-connected client must respond again.
+  await Promise.all([...live].map(ws=>new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>finish(new Error("steady-state pong timeout")),15000);
+   let done=false;
+   const onMessage=e=>{try{if(JSON.parse(e.data).type==="pong")finish();}catch(err){finish(err);}};
+   const onClose=()=>finish(new Error("socket closed during steady state"));
+   function finish(error){if(done)return;done=true;clearTimeout(timer);ws.removeEventListener("message",onMessage);ws.removeEventListener("close",onClose);if(error)reject(error);else resolve();}
+   ws.addEventListener("message",onMessage);ws.addEventListener("close",onClose);
+   try{ws.send('{"type":"ping"}');}catch(e){finish(e);}
+  })));
+  assert.equal(live.size,300);
+  latencies.sort((a,b)=>a-b);
+  t.diagnostic(JSON.stringify({environment:"local",connections:live.size,shardCounts:counts,ticketAndPongP95Ms:Math.round(latencies[Math.ceil(latencies.length*.95)-1]),maxMs:Math.round(latencies.at(-1))}));
+ }finally{
+  for(const ws of sockets){try{ws.close();}catch{}}
+  if(child&&child.exitCode===null){const stopped=new Promise(resolve=>child.once("close",resolve));child.kill("SIGTERM");await Promise.race([stopped,delay(3000)]);if(child.exitCode===null){child.kill("SIGKILL");await Promise.race([stopped,delay(3000)]);}}
+  await rm(persistDir,{recursive:true,force:true,maxRetries:5,retryDelay:250});
+ }
+});
