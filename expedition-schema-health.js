@@ -1,16 +1,26 @@
-// Read-only readiness check for expedition migrations 0051 and 0052.
-// Named indexes and accessible columns are a preflight, not a migration history audit.
-const REQUIRED_INDEXES = [
-  "idx_resource_expeditions_active_node",
-  "idx_resource_expeditions_due",
-  "idx_resource_expeditions_kingdom",
-  "idx_expedition_return_due",
-];
+// Read-only preflight for expedition migrations 0051 and 0052.
+// Check index definitions, not only names: a non-unique or differently filtered
+// reservation index must not be mistaken for the active-node constraint.
+const REQUIRED_INDEXES = {
+  idx_resource_expeditions_active_node: "CREATE UNIQUE INDEX idx_resource_expeditions_active_node ON resource_expeditions(node_id) WHERE phase IN ('outbound','gathering')",
+  idx_resource_expeditions_due: "CREATE INDEX idx_resource_expeditions_due ON resource_expeditions(phase,phase_due_at,id) WHERE phase IN ('outbound','returning')",
+  idx_resource_expeditions_kingdom: "CREATE INDEX idx_resource_expeditions_kingdom ON resource_expeditions(kingdom_id,phase)",
+  idx_expedition_return_due: "CREATE INDEX idx_expedition_return_due ON resource_expeditions(kingdom_id,phase_due_at,id) WHERE phase='returning'",
+};
+function normalizedIndexSql(sql) {
+  if (typeof sql !== "string") return null;
+  const tokens = sql.match(/'(?:''|[^'])*'|[A-Za-z_][A-Za-z0-9_]*|[^\s]/g);
+  if (!tokens) return null;
+  return tokens.map(t => t.startsWith("'") ? t : t.toLowerCase()).join(" ")
+    .replace(/^create (unique )?index if not exists /, "create $1index ")
+    .replace(/ ;$/, "");
+}
 export async function inspectExpeditionSchema(db) {
   try {
-    const result = await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='resource_expeditions'").all();
-    const names = new Set((result.results || []).map(row => row.name));
-    if (!REQUIRED_INDEXES.every(name => names.has(name))) return false;
+    const result = await db.prepare("SELECT name,sql FROM sqlite_master WHERE type='index' AND tbl_name='resource_expeditions'").all();
+    const definitions = new Map((result.results || []).map(row => [row.name, row.sql]));
+    if (!Object.entries(REQUIRED_INDEXES).every(([name,sql]) =>
+      normalizedIndexSql(definitions.get(name)) === normalizedIndexSql(sql))) return false;
     await db.prepare("SELECT id,kingdom_id,node_id,request_id,units_json,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount,revision FROM resource_expeditions LIMIT 0").all();
     return true;
   } catch {
