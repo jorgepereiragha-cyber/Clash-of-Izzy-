@@ -141,3 +141,4 @@ resource-expeditions.js
 resource-expedition-accounting.js
 resource-expedition-api.js
 expedition-schema-health.js
+resource-reserves.js
