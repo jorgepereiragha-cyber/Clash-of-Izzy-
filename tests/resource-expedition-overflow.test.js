@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync} from "node:fs";
-import {settleExpeditionOverflow,claimExpeditionOverflow} from "../resource-expedition-overflow.js";
+import {settleExpeditionOverflow,claimExpeditionOverflow,listExpeditionOverflow} from "../resource-expedition-overflow.js";
 const migration=name=>readFileSync(new URL("../migrations/"+name,import.meta.url),"utf8");
 function fixture(t){
  const sql=new DatabaseSync(":memory:");t.after(()=>sql.close());
@@ -10,7 +10,7 @@ function fixture(t){
  const trigger=migration("0025_kingdom_world_queues_defense_audit.sql").match(/CREATE TRIGGER IF NOT EXISTS trg_kingdom_wood_capacity\b[\s\S]*?\bEND;/);
  assert.ok(trigger);sql.exec(trigger[0]);sql.exec(migration("0051_resource_expeditions.sql"));sql.exec(migration("0053_resource_expedition_overflow.sql"));
  sql.prepare("INSERT INTO resource_expeditions(id,kingdom_id,node_id,request_id,units_json,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount,revision) VALUES('e1',1,'node_001','request-1',?,0,0,1,1,'returning',10,20,'wood',5000000,1)").run('{"militia":3,"archer":2}');
- const db={prepare(q){return {bind(...args){return {async first(){return sql.prepare(q).get(...args)||null;},execute(){return {meta:{changes:Number(sql.prepare(q).run(...args).changes)}};}};}};},async batch(stmts){sql.exec("BEGIN");try{const r=stmts.map(s=>s.execute());sql.exec("COMMIT");return r;}catch(e){sql.exec("ROLLBACK");throw e;}}};
+ const db={prepare(q){return {bind(...args){return {async first(){return sql.prepare(q).get(...args)||null;},async all(){return {results:sql.prepare(q).all(...args)}},execute(){return {meta:{changes:Number(sql.prepare(q).run(...args).changes)}};}};}};},async batch(stmts){sql.exec("BEGIN");try{const r=stmts.map(s=>s.execute());sql.exec("COMMIT");return r;}catch(e){sql.exec("ROLLBACK");throw e;}}};
  const snapshot=()=>({balance:sql.prepare("SELECT wood FROM kingdoms WHERE id=1").get().wood,troops:sql.prepare("SELECT SUM(quantity) AS n FROM army_units WHERE kingdom_id=1").get().n,phase:sql.prepare("SELECT phase FROM resource_expeditions").get().phase,escrow:sql.prepare("SELECT remaining FROM resource_expedition_overflow").get()?.remaining??null,ledger:sql.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM resource_ledger").get().n,claims:sql.prepare("SELECT COUNT(*) AS n FROM resource_expedition_overflow_claims").get().n});
  return {sql,db,snapshot};
 }
@@ -46,4 +46,15 @@ test("settlement and claim roll back every write after injected downstream failu
  sql.exec("CREATE TRIGGER fail_ledger BEFORE INSERT ON resource_ledger BEGIN SELECT RAISE(ABORT,'ledger failure'); END;");
  await assert.rejects(claim(db),/ledger failure/);assert.deepEqual(snapshot(),settled);
  sql.exec("DROP TRIGGER fail_ledger");assert.equal((await claim(db)).ok,true);
+});
+
+
+test("private overflow listing omits fully claimed deposits and other kingdoms",async t=>{
+ const {db,sql}=fixture(t);await settle(db);
+ assert.deepEqual(await listExpeditionOverflow(db,{kingdomId:2}),{entries:[],nextCursor:null});
+ assert.deepEqual(await listExpeditionOverflow(db,{kingdomId:1}),{entries:[{id:"e1",resource:"wood",amount:5000000,remaining:5000000}],nextCursor:null});
+ sql.exec("UPDATE kingdoms SET wood_capacity=5000100 WHERE id=1");
+ assert.equal((await claim(db,{amount:5000000})).ok,true);
+ assert.deepEqual(await listExpeditionOverflow(db,{kingdomId:1}),{entries:[],nextCursor:null});
+ await assert.rejects(listExpeditionOverflow(db,{kingdomId:1,limit:51}),RangeError);
 });

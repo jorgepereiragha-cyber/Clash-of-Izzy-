@@ -61,3 +61,13 @@ export async function claimExpeditionOverflow(db,{kingdomId,id,requestId,amount}
  if(changes(result[0])===1)return {ok:true,replayed:false,amount};
  return await replay()||{ok:false,code:"CLAIM_BLOCKED"};
 }
+
+// Private, bounded keyset pagination. Fully claimed rows remain for replay but
+// are not returned in the inventory. No other kingdom's data is exposed.
+export async function listExpeditionOverflow(db,{kingdomId,after="",limit=20}={}){
+ if(!positive(kingdomId)||typeof after!=="string"||after.length>128||!positive(limit)||limit>50)throw new RangeError("Invalid overflow list");
+ const result=await db.prepare("SELECT expedition_id,resource,original_amount,remaining FROM resource_expedition_overflow WHERE kingdom_id=? AND remaining>0 AND expedition_id>? ORDER BY expedition_id LIMIT ?").bind(kingdomId,after,limit+1).all();
+ const rows=result.results||[];
+ const entries=rows.slice(0,limit).map(row=>({id:row.expedition_id,resource:row.resource,amount:row.original_amount,remaining:row.remaining}));
+ return {entries,nextCursor:rows.length>limit?entries[entries.length-1].id:null};
+}

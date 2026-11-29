@@ -32,7 +32,7 @@ import {marchCapacity,marchCapacityForKingdom,withinMarchCapacity} from "./march
 import {marchSlots} from "./march-slots.js";
 import {handleResourceExpedition,expeditionDispatchEnabled} from "./resource-expedition-api.js";
 import {reconcileKingdomResourceExpeditions,reconcileDueResourceExpeditions,listKingdomResourceExpeditions} from "./resource-expeditions.js";
-import {expeditionAccountingEnabled,expeditionSlotSuffix,expeditionTroopSuffix,withExpeditionSlotGuard} from "./resource-expedition-accounting.js";
+import {expeditionAccountingEnabled,expeditionSlotSuffix,expeditionTroopSuffix,withExpeditionSlotGuard,expeditionOverflowAccessEnabled} from "./resource-expedition-accounting.js";
 import { resolveDueMarchKingdoms } from "./march-scheduler-policy.js";
 import { inspectExpeditionSchema } from "./expedition-schema-health.js";
 import { ENHANCEMENT_COSTS, FRAGMENT_RECIPES, enhancementLevel, enhancementCost, enhancedStats, reinforcementSetBonus, pveFragmentReward } from "./equipment-enhancement.js";
@@ -2369,6 +2369,7 @@ export default {
   if(url.pathname==="/api/health"&&request.method==="GET"){
     const checks={database:false,session:Boolean(env.SESSION_SECRET),schema:false};
     const requireExpeditionSchema=expeditionAccountingEnabled(env);
+    const requireOverflowSchema=expeditionOverflowAccessEnabled(env);
     if(env.ENVIRONMENT==="beta"||requireExpeditionSchema)checks.expeditionSchema=false;
     const requiredTables=["players","player_accounts","google_account_links","google_auth_challenges","mercadopago_orders","kingdoms","kingdom_buildings","army_units","heroes","dragons","kingdom_dragons","kingdom_mailbox","master_bonus_claims","resource_ledger","world_territories","marches","research","battle_reports","inventory_items","kingdom_events","alliances","alliance_members","alliance_invites","alliance_chat","alliance_wars","kingdom_equipment","api_rate_limits","purchase_requests","game_search_documents","game_search_fts","game_search_substring_fts","player_nicknames","game_player_search_fts","game_player_substring_fts","world_events","world_event_participants","world_event_attacks","world_event_rewards","realm_openings","realm_thrones","throne_assaults","kingdom_queues","email_templates","player_email_contacts","email_queue","email_history","analytics_events","feedback","beta_signups","daily_reward_claims","onboarding_bonus_claims","support_orders","referral_tracking","game_config","valhalla_troop_catalog","valhalla_hero_catalog","valhalla_catalog","valhalla_troops","valhalla_rune_ledger","valhalla_purchases","valhalla_buffs","valhalla_daily_rewards","valhalla_wild_hunt","valhalla_wild_hunt_attacks","valhalla_leaderboard","valhalla_rewards_claimed","resource_nodes","rallies","rally_reinforcements","kingdom_tech","tech_catalog","pet_catalog","kingdom_pets","kingdom_pet_feed_requests"];
     requiredTables.push("equipment_fragments");
@@ -2376,6 +2377,7 @@ export default {
     if(env.ENVIRONMENT==="beta")requiredTables.push("beta_invites","beta_access_sessions","beta_redeem_attempts","world_monsters","monster_hunt_progress","monster_hunt_marches");
     if(env.ENVIRONMENT==="preview"&&canonicalWorldEnabled(env))requiredTables.push("world_monsters");
     if(requireExpeditionSchema)requiredTables.push("resource_expeditions");
+    if(requireOverflowSchema)requiredTables.push("resource_expedition_overflow","resource_expedition_overflow_claims");
     // Every enabled 4X environment must fail readiness until migration 0041 exists.
     if(advanced4xEnabled(env))requiredTables.push("intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger");
     let missingTables=[...requiredTables];
@@ -2395,6 +2397,10 @@ export default {
         }
         if((env.ENVIRONMENT==="beta"||requireExpeditionSchema)&&existing.has("resource_expeditions")){
           checks.expeditionSchema=await inspectExpeditionSchema(env.DB);
+        }
+        if(requireOverflowSchema){
+          await env.DB.prepare("SELECT expedition_id,kingdom_id,resource,original_amount,remaining FROM resource_expedition_overflow LIMIT 0").all();
+          await env.DB.prepare("SELECT kingdom_id,request_id,expedition_id,amount FROM resource_expedition_overflow_claims LIMIT 0").all();
         }
         // 0046 must be present before individual dragon queries are accepted.
         await env.DB.prepare("SELECT level,experience,bond FROM kingdom_dragons LIMIT 0").all();
@@ -3053,9 +3059,10 @@ export default {
       if(url.pathname.startsWith("/api/game/resource-expeditions/")){
         if(!expeditionAccountingEnabled(env))return json({error:"Expedições indisponíveis."},404);
         const path=url.pathname.slice("/api/game/resource-expeditions/".length);
-        if(!["list","dispatch","harvest","recall"].includes(path))return json({error:"Rota inválida."},404);
+        if(!["list","dispatch","harvest","recall","overflow-list","overflow-claim"].includes(path))return json({error:"Rota inválida."},404);
+        if((path==="overflow-list"||path==="overflow-claim")&&!expeditionOverflowAccessEnabled(env))return json({error:"Depósito protegido indisponível."},404);
         const isWrite=request.method==="POST";
-        if(request.method!==(path==="list"?"GET":"POST"))return json({error:"Método não permitido."},405);
+        if(request.method!==((path==="list"||path==="overflow-list")?"GET":"POST"))return json({error:"Método não permitido."},405);
         // Reuse rally limits to prevent a new route from multiplying military action quotas.
         const playerLimit=await rateLimitDecision(env,isWrite?"rally-write-player":"rally-read-player",playerId,isWrite?20:120,60);
         if(playerLimit)return playerLimit;

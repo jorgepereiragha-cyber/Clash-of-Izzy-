@@ -37,3 +37,11 @@ export function expeditionDispatchEnabled(env){
  return (env.ENVIRONMENT==="beta"&&env.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true") ||
   (env.ENVIRONMENT==="preview"&&env.PREVIEW_CANONICAL_WORLD_ENABLED==="true"&&env.PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true");
 }
+
+// Read/claim access is isolated and opt-in. Keep this enabled for any existing
+// protected deposits even if new expedition dispatch is paused.
+export function expeditionOverflowAccessEnabled(env){
+ if(!expeditionAccountingEnabled(env))return false;
+ return (env.ENVIRONMENT==="beta"&&env.BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED==="true") ||
+ (env.ENVIRONMENT==="preview"&&env.PREVIEW_EXPEDITION_OVERFLOW_ACCESS_ENABLED==="true");
+}
