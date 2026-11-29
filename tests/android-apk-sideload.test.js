@@ -133,7 +133,7 @@ test('tela nativa segue o visual rei guerreiro azul e ouro sem downloads na aber
 
 test("TLS invalido de subrecurso nao bloqueia o jogo, e URL HTTP externa fica bloqueada", () => {
   const ssl = activity.slice(activity.indexOf("public void onReceivedSslError("),
-    activity.indexOf("public boolean onRenderProcessGone("));
+    activity.indexOf("public boolean onRenderProcessGone(WebView view,", activity.indexOf("public void onReceivedSslError(")));
   assert.ok(ssl.includes("handler.cancel()"));
   assert.ok(ssl.includes("String failedUrl = error != null ? error.getUrl() : null;"));
   assert.ok(ssl.includes("!failedUrl.equals(pageUrl) && !failedUrl.equals(originalUrl)) return;"));
