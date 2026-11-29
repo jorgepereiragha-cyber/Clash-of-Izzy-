@@ -171,3 +171,13 @@ test('candidato Android 2.0 valida versao e preserva pacote de teste separado', 
   assert.ok(workflow.includes("versionCode='20000'"));
   assert.ok(workflow.includes("aapt\" dump badging"));
 });
+
+test('Checkout WebView handles renderer termination independently without reusing the dead view', () => {
+  const popupStart = activity.indexOf('popup.setWebViewClient(new WebViewClient()');
+  const popupEnd = activity.indexOf('root.addView(popup,', popupStart);
+  assert.ok(popupStart >= 0 && popupEnd > popupStart);
+  const popup = activity.slice(popupStart, popupEnd);
+  assert.match(popup, /public boolean onRenderProcessGone\(WebView child, RenderProcessGoneDetail detail\)/);
+  assert.match(popup, /if \(child == popupWebView\) \{\s*popupWebView = null;\s*root\.removeView\(child\);\s*child\.destroy\(\);\s*\}\s*return true;/);
+  assert.doesNotMatch(popup, /child\.stopLoading\(|child\.reload\(|child\.loadUrl\(/);
+});
