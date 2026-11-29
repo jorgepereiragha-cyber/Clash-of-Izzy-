@@ -241,6 +241,19 @@ public final class MainActivity extends Activity {
                         // Fallback quando a navegacao da janela nao chama o override.
                         handlePopupNavigation(popup, Uri.parse(url), handled);
                     }
+
+                    @Override
+                    public boolean onRenderProcessGone(WebView child, RenderProcessGoneDetail detail) {
+                        // A popup can share the renderer with the game. Android requires
+                        // every affected WebView to handle termination independently.
+                        // Do not call stopLoading or reuse a WebView with a dead renderer.
+                        if (child == popupWebView) {
+                            popupWebView = null;
+                            root.removeView(child);
+                            child.destroy();
+                        }
+                        return true;
+                    }
                 });
                 // Manter a janela tecnica associada a hierarquia, sem exibir o checkout no app.
                 root.addView(popup, new FrameLayout.LayoutParams(1, 1));
