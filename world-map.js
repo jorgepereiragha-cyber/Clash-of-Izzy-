@@ -215,14 +215,31 @@ function tacticalMarches(now=Date.now()) {
     const point=marchVisualPoint(origin,{x:Number(x),z:Number(z)},marchVisualProgress(now,Number(start),Number(end)));
     const projected=projectTacticalPoint(point.x,point.z);
     marker.toggleAttribute("data-outside-sector",!pointInMapSector(point.x,point.z));
-    if(projected){marker.style.left=projected.left+'%';marker.style.top=projected.top+'%';}
+    setMarkerPosition(marker,projected);
+  }
+}
+// Retain only markers in the current sector. Detached nodes are never reused.
+let territoryMarkerPool = new Map();
+let tacticalMarchPool = new Map();
+let homeMarker = null;
+function setMarkerPosition(node, projected) {
+  if (!projected) return;
+  const left = projected.left + "%", top = projected.top + "%";
+  if (node.style.left !== left) node.style.left = left;
+  if (node.style.top !== top) node.style.top = top;
+}
+function removeStaleMarkers(previous, next) {
+  for (const [id, entry] of previous) {
+    if (next.get(id)?.node !== entry.node) entry.node.remove();
   }
 }
 function renderMap() {
   tacticalBounds=tacticalWorldBounds(tacticalHome(),mapTerritories(),mapSector?.bounds);
   const root = $("mapContent");
   const focusedTerritory = document.activeElement?.dataset.territoryId;
-  root.querySelectorAll(".territory-pin,.tactical-march,.map-center").forEach(pin => pin.remove());
+  const nextTerritoryPool = new Map(), nextMarchPool = new Map();
+  const newMarkers = document.createDocumentFragment();
+  const ready3D = $("worldMap").classList.contains("map-3d-ready");
   const visualState = {
     territories: mapTerritories(),
     sectorBounds:mapSector?.bounds,
@@ -238,14 +255,25 @@ function renderMap() {
     throneClaimed:Boolean(state.throne?.kingAllianceId || state.throne?.occupantAllianceId)
   };
   const buttonRefs = new Map();
-  const home=make("div","map-center");
   const homeLocation=tacticalHome();
   const projectedHome=projectTacticalPoint(homeLocation.x,homeLocation.z);
-  home.style.left=projectedHome.left+"%";
-  home.style.top=projectedHome.top+"%";
-  const homeArt=createEntityArtElement({kind:"symbol",src:"/assets/art/buildings/icons.svg#"+castleCityArtId(visualState.castleSkinId),viewBox:"0 0 100 90"},document);
-  home.append(homeArt,make("small","",state.kingdom.kingdom_name||"Seu castelo"));
-  if(pointInMapSector(homeLocation.x,homeLocation.z))root.append(home);
+  const homeName=state.kingdom.kingdom_name||"Seu castelo";
+  const homeKey=JSON.stringify([visualState.castleSkinId,homeName]);
+  if(pointInMapSector(homeLocation.x,homeLocation.z)&&projectedHome){
+    if(!homeMarker||homeMarker.key!==homeKey||homeMarker.node.parentNode!==root){
+      homeMarker?.node.remove();
+      const home=make("div","map-center");
+      const homeArt=createEntityArtElement({kind:"symbol",src:"/assets/art/buildings/icons.svg#"+castleCityArtId(visualState.castleSkinId),viewBox:"0 0 100 90"},document);
+      home.append(homeArt,make("small","",homeName));
+      homeMarker={key:homeKey,node:home};
+      newMarkers.append(home);
+    }
+    setMarkerPosition(homeMarker.node,projectedHome);
+  }else{
+    homeMarker?.node.remove();
+    homeMarker=null;
+  }
+  const territoryById=new Map(visualState.territories.map(row=>[Number(row.id),row]));
   for (const territory of visualState.territories) {
     const isCastle = territory.territory_kind === "castle";
     const isThrone = territory.territory_kind === "throne";
@@ -254,18 +282,29 @@ function renderMap() {
       (RESOURCE[territory.resource_type]||{icon:"📍",label:"Território"});
     const terrain = TERRAIN[territory.terrain] || { icon: "🗺️", label: "Terreno" };
     const owner = territoryOwner(territory);
-    const button = make("button", "territory-pin" +
-      (owner === "Seu reino" ? " owned" : owner === "Outro reino" ? " enemy" : "") +
-      (isCastle ? " castle" : "") + (isThrone ? " throne" : "") +
-      (Number(territory.id) === Number(selectedTerritoryId) ? " selected" : ""));
-    button.type = "button";
-    button.dataset.territoryId = String(territory.id);
-    button.setAttribute("aria-pressed", String(Number(territory.id) === Number(selectedTerritoryId)));
-    if (isThrone) button.dataset.throneState = throneVisualState(visualState);
+    const id=Number(territory.id);
+    if(nextTerritoryPool.has(id))continue;
     const projected=projectTacticalPoint(Number(territory.x||0),Number(territory.z||0));
     if(!projected)continue;
-    button.style.left=projected.left+"%";
-    button.style.top=projected.top+"%";
+    const selected=id===Number(selectedTerritoryId);
+    const className="territory-pin" +
+      (owner === "Seu reino" ? " owned" : owner === "Outro reino" ? " enemy" : "") +
+      (isCastle ? " castle" : "") + (isThrone ? " throne" : "") +
+      (selected ? " selected" : "");
+    const contentKey=JSON.stringify([territory.territory_kind,territory.resource_type,territory.terrain,owner,territory.name,territory.commander_name,territory.power,territory.castle_skin_id,territory.castle_level??territory.level]);
+    const previous=territoryMarkerPool.get(id);
+    const reused=previous?.node.parentNode===root;
+    const button=reused?previous.node:make("button",className);
+    if(button.className!==className)button.className=className;
+    button.type="button";
+    button.dataset.territoryId=String(territory.id);
+    if(button.getAttribute("aria-pressed")!==String(selected))button.setAttribute("aria-pressed",String(selected));
+    if(isThrone)button.dataset.throneState=throneVisualState(visualState);
+    else if(button.dataset.throneState!==undefined)delete button.dataset.throneState;
+    // Preserve pixel coordinates owned by WebGL, but restore percentages on fallback.
+    if(!ready3D||!reused)setMarkerPosition(button,projected);
+    if(!reused||previous.key!==contentKey){
+    button.replaceChildren();
     button.setAttribute("aria-label", territory.name + ", " + (isCastle ? "castelo de " + (territory.commander_name || "outro comandante") : terrain.label) + ", " + owner);
     button.title = isCastle
       ? territory.name + " · " + (territory.commander_name || "Comandante") + " · poder " + fmt(territory.power)
@@ -288,41 +327,60 @@ function renderMap() {
       button.append((!isThrone&&worldResourceArt(territory.resource_type,document))||make("span", "", resource.icon));
     }
     button.append(make("small", "", territory.name));
-    button.addEventListener("click", () => {
-      selectedTerritoryId = territory.id;
-      selectedHunt = null;
-      selectedResourceNode = null;
-      window.dispatchEvent(new Event("coi:territory-selected"));
-      renderMap();
-      renderDetails();
-    });
-    buttonRefs.set(Number(territory.id), button);
-    root.append(button);
+    }
+    if(!reused){
+      button.addEventListener("click", () => {
+        selectedTerritoryId = id;
+        selectedHunt = null;
+        selectedResourceNode = null;
+        window.dispatchEvent(new Event("coi:territory-selected"));
+        renderMap();
+        renderDetails();
+      });
+      newMarkers.append(button);
+    }
+    nextTerritoryPool.set(id,{key:contentKey,node:button});
+    buttonRefs.set(id,button);
   }
+  removeStaleMarkers(territoryMarkerPool,nextTerritoryPool);
+  territoryMarkerPool=nextTerritoryPool;
   window.__coiWorldMapButtons = buttonRefs;
   window.__coiWorldMapState = visualState;
+  for (const [index,march] of worldRenderMarches(visualState).entries()) {
+    if(march.status!=="marching"&&march.expeditionPhase!=="gathering")continue;
+    const target=march.expeditionTarget||(march.march_type==="hunt"?{x:march.monster_x,z:march.monster_z}:
+      territoryById.get(Number(march.target_territory_id)));
+    if(!target||target.x==null||target.z==null)continue;
+    const cue=expeditionVisualCue(march);
+    const baseId=JSON.stringify([march.expeditionId?"expedition":"legacy",march.id??null]);
+    const id=march.id==null||nextMarchPool.has(baseId)?JSON.stringify([baseId,index]):baseId;
+    const previous=tacticalMarchPool.get(id);
+    const reused=previous?.node.parentNode===root;
+    const marker=reused?previous.node:make("span","tactical-march");
+    const glyph=cue?.glyph||(march.march_type==="gather"?"◆":"⚑");
+    if(marker.textContent!==glyph)marker.textContent=glyph;
+    marker.dataset.type=march.march_type;
+    if(cue){marker.dataset.phase=cue.phase;marker.dataset.loaded=String(cue.loaded);}
+    else{delete marker.dataset.phase;delete marker.dataset.loaded;}
+    marker.dataset.x=target.x;marker.dataset.z=target.z;
+    if(march.expeditionOrigin){marker.dataset.originX=march.expeditionOrigin.x;marker.dataset.originZ=march.expeditionOrigin.z;}
+    else{delete marker.dataset.originX;delete marker.dataset.originZ;}
+    marker.dataset.start=marchTimestamp(march.started_at);marker.dataset.end=marchTimestamp(march.arrives_at);
+    marker.setAttribute("aria-hidden","true");
+    nextMarchPool.set(id,{node:marker});
+    if(!reused)newMarkers.append(marker);
+  }
+  removeStaleMarkers(tacticalMarchPool,nextMarchPool);
+  tacticalMarchPool=nextMarchPool;
+  root.append(newMarkers);
   window.dispatchEvent(new Event("coi:tactical-bounds-changed"));
   if (window.__coiWorldMap3D) {
     window.__coiWorldMap3D.setProjectionButtons(buttonRefs);
     window.__coiWorldMap3D.update(visualState);
   }
-  for (const march of worldRenderMarches(visualState).filter(row=>row.status==="marching"||row.expeditionPhase==="gathering")) {
-    const target=march.expeditionTarget||(march.march_type==="hunt"?{x:march.monster_x,z:march.monster_z}:
-      visualState.territories.find(row=>Number(row.id)===Number(march.target_territory_id)));
-    if(!target||target.x==null||target.z==null)continue;
-    const cue=expeditionVisualCue(march);
-    const marker=make("span","tactical-march",cue?.glyph||(march.march_type==="gather"?"◆":"⚑"));
-    marker.dataset.type=march.march_type;
-    if(cue){marker.dataset.phase=cue.phase;marker.dataset.loaded=String(cue.loaded);}
-    marker.dataset.x=target.x;marker.dataset.z=target.z;
-    if(march.expeditionOrigin){marker.dataset.originX=march.expeditionOrigin.x;marker.dataset.originZ=march.expeditionOrigin.z;}
-    marker.dataset.start=marchTimestamp(march.started_at);marker.dataset.end=marchTimestamp(march.arrives_at);
-    marker.setAttribute("aria-hidden","true");
-    root.append(marker);
-  }
   tacticalMarches();
   applyMapViewport();
-  if (focusedTerritory) buttonRefs.get(Number(focusedTerritory))?.focus({ preventScroll: true });
+  if (focusedTerritory && document.activeElement!==buttonRefs.get(Number(focusedTerritory))) buttonRefs.get(Number(focusedTerritory))?.focus({ preventScroll: true });
 }
 // Rebuild tactical positions immediately when the 3D renderer is lost.
 window.addEventListener("coi:world-map-2d-fallback", () => {
