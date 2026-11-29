@@ -18,6 +18,12 @@ export function assertAndroidReleaseServer(health, httpStatus) {
   if (!Array.isArray(health.missingTables) || health.missingTables.length !== 0) {
     throw new Error("Há tabelas D1 ausentes no backend de produção.");
   }
+  // A healthy legacy server can still have the actual 2.0 gameplay disabled.
+  const required = ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","worldInvalidation"];
+  const disabled = required.filter(key => health.gameplayReadiness?.[key] !== true);
+  if (disabled.length) {
+    throw new Error("APK oficial bloqueado: funcionalidades de jogo não confirmadas: " + disabled.join(", "));
+  }
   return { compatible: true, contract: REQUIRED_ANDROID_CONTRACT };
 }
 

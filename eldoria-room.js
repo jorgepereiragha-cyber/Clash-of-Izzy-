@@ -1,3 +1,4 @@
+import { worldInvalidationEnabled } from "./scripts/eldoria-realtime-routing.js";
 // Sala realtime compartilhada de Eldoria. D1/Worker continuam autoritativos para o estado do jogo.
 const MAX_CONNECTIONS = 200;
 const REALTIME_TICKET_TTL_MS = 30_000;
@@ -59,7 +60,7 @@ export class EldoriaRoom {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === "/ticket") return this.issueTicket(request);
-    if (url.hostname === "eldoria.internal" && url.pathname === "/world-changed" && request.method === "POST" && this.env.ENVIRONMENT === "beta") {
+    if (url.hostname === "eldoria.internal" && url.pathname === "/world-changed" && request.method === "POST" && worldInvalidationEnabled(this.env)) {
       const message = JSON.stringify({ type: "world_changed" });
       for (const socket of this.ctx.getWebSockets()) { try { socket.send(message); } catch {} }
       return new Response(null, { status: 204 });

@@ -37,6 +37,7 @@
   "vars": {
     "ENVIRONMENT": "production",
     "GAME_4X_SYSTEMS_ENABLED": "false",
+    "WORLD_REALTIME_INVALIDATION_ENABLED": "false",
     "LEVEL_PACKS_ENABLED": "false",
     "LEVEL_PACKS_PUBLIC_ENABLED": "false",
     "LEVEL_PACKS_PROPOSED_PRICES_APPROVED": "false"
