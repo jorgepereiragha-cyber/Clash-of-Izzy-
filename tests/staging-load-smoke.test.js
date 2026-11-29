@@ -22,6 +22,7 @@ test("staging origin allowlist rejects production, redirects and external domain
     "https://preview.clash-of-izzy.jorgepereiragha.workers.dev@evil.example/",
     "https://evil-preview.workers.dev/",
     "https://clash-of-izzy-preview.other-account.workers.dev/",
+    "https://clash-of-izzy-preview.evil.workers.dev/",
     "http://preview.clash-of-izzy.jorgepereiragha.workers.dev/",
     "https://preview.clash-of-izzy.jorgepereiragha.workers.dev.evil.example/"
   ]) assert.throws(() => validateStagingTarget(url), { name: "Error" });
@@ -234,4 +235,19 @@ test("beta health requires expedition schema and empty missing triggers without 
   const missingGameplay=await runStagingLoad({targetUrl,requests:1,concurrency:1,requireFullGameplay:true,fetchImpl:async()=>Response.json(beta)});
   assert.equal(missingGameplay.stopReason,"GAMEPLAY_READINESS_LOST");
   assert.equal(missingGameplay.passed,false);
+});
+
+test("isolated beta requires complete expedition readiness, not merely HTTP 200",async()=>{
+  const targetUrl="https://clash-of-izzy-beta.jorgepereiragha.workers.dev/";
+  const beta={...JSON.parse(readyHealth),checks:{...JSON.parse(readyHealth).checks,expeditionSchema:true},missingTriggers:[]};
+  for(const body of [{ok:true},JSON.parse(readyHealth),{...beta,checks:{...beta.checks,expeditionSchema:false}},{...beta,missingTriggers:["required"]}]){
+    const result=await runStagingLoad({targetUrl,requests:1,concurrency:1,fetchImpl:async()=>Response.json(body)});
+    assert.equal(result.passed,false);
+    assert.equal(result.failures,1);
+    assert.equal(result.httpStatuses["200"],1);
+  }
+  const result=await runStagingLoad({targetUrl,requests:1,concurrency:1,fetchImpl:async()=>Response.json(beta)});
+  assert.equal(result.passed,true);
+  const html=await runStagingLoad({targetUrl,requests:1,concurrency:1,fetchImpl:async()=>new Response("<html>login</html>",{status:200})});
+  assert.equal(html.passed,false);
 });
