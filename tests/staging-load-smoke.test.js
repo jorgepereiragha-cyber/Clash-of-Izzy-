@@ -265,3 +265,26 @@ test("full gameplay beta probe stops at the first loss of expedition schema or t
     assert.equal(result.passed,false);
   }
 });
+
+
+test("explicit HTTP 503 readiness loss cannot pass the full gameplay error budget", async () => {
+  const targetUrl = "https://clash-of-izzy-beta.jorgepereiragha.workers.dev/";
+  const beta = {...fullHealth, checks:{...fullHealth.checks,expeditionSchema:true},missingTriggers:[]};
+  const unavailable = {...beta,ok:false,status:"not_ready",checks:{...beta.checks,schema:false,expeditionSchema:false}};
+  for (const [requireFullGameplay, retryAfter, expectedStop, expectedCalls, passed] of [
+    [true,null,"GAMEPLAY_READINESS_LOST",2,false],
+    [false,null,null,100,true],
+    [true,"30","HTTP_503_RETRY_AFTER",2,false],
+  ]) {
+    let calls = 0;
+    const result = await runStagingLoad({targetUrl,requests:100,concurrency:1,requireFullGameplay,
+      fetchImpl:async()=>++calls===2
+        ? Response.json(unavailable,{status:503,headers:retryAfter?{"Retry-After":retryAfter}:{}})
+        : Response.json(beta)});
+    assert.equal(calls,expectedCalls);
+    assert.equal(result.stopReason,expectedStop);
+    assert.equal(result.passed,passed);
+    assert.equal(result.failures,1);
+    if(requireFullGameplay) assert.equal(result.fetchErrors.InvalidGameplayContract,1);
+  }
+});
