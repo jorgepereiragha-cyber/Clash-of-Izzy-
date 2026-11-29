@@ -44,3 +44,11 @@ export function createWorldInvalidationScheduler({
   cancel(){if(timer!==null){cancel(timer);timer=null;}}
  };
 }
+
+// Select a bounded per-page polling period to avoid synchronized fallback
+// requests after a mass login or reload. Never poll faster than before.
+export function worldPollInterval(baseMs, jitterMs, random=Math.random){
+ if(!Number.isSafeInteger(baseMs)||baseMs<=0||!Number.isSafeInteger(jitterMs)||jitterMs<0||baseMs+jitterMs>2147483647)throw new RangeError("invalid world poll interval");
+ const sample=Number(random());
+ return baseMs+Math.floor(Math.max(0,Math.min(1,Number.isFinite(sample)?sample:0.5))*jitterMs);
+}
