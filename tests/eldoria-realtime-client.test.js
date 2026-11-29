@@ -231,7 +231,7 @@ function manualTimers() {
  let next=0; const tasks=new Map();
  const add=(fn,ms,repeat)=>{const id=++next;tasks.set(id,{fn,ms,repeat});return id;};
  return {setTimeout:(fn,ms)=>add(fn,ms,false),setInterval:(fn,ms)=>add(fn,ms,true),clearTimeout:id=>tasks.delete(id),clearInterval:id=>tasks.delete(id),
-  fire(ms){const item=[...tasks].find(([,task])=>task.ms===ms);assert.ok(item,"timer exists: "+ms);const [id,task]=item;if(!task.repeat)tasks.delete(id);task.fn();},size:()=>tasks.size};
+  fire(ms){const item=[...tasks].find(([,task])=>typeof ms==="function"?ms(task.ms):task.ms===ms);assert.ok(item,"timer exists: "+ms);const [id,task]=item;if(!task.repeat)tasks.delete(id);task.fn();},size:()=>tasks.size};
 }
 test("ticket and handshake deadlines release stalled connections",async()=>{
  const timers=manualTimers();const pending=[];
@@ -251,4 +251,24 @@ test("heartbeat pong keeps connection alive; missing pong reconnects and refresh
   timers.fire(30000);assert.equal(socket.closed,true);assert.match(env.status.textContent,/sem resposta/);
   socket.listeners.get("message")({data:'{"type":"world_changed"}'});assert.equal(refresh,1);
  }finally{env.stop();assert.equal(timers.size(),0);}
+});
+
+
+test("prolonged transient outage retries after staggered cooldown without reload", async()=>{
+ const timers=manualTimers(); let calls=0;
+ const env=mockPresenceEnvironment(async()=>++calls<=6?new Response("unavailable",{status:503}):validTicketResponse(),undefined,{timers});
+ try{
+  await flushMicrotasks();
+  for(let i=0;i<5;i++){timers.fire(ms=>ms>=500&&ms<=16000);await flushMicrotasks();}
+  assert.equal(calls,6);
+  assert.match(env.status.textContent,/tentativa automática/);
+  timers.fire(ms=>ms>=75000&&ms<=90000);await flushMicrotasks();
+  assert.equal(calls,7);assert.equal(env.sockets.length,1);
+ }finally{env.stop();assert.equal(timers.size(),0);}
+});
+test("rejected session stops automatic retries until explicit resume",async()=>{
+ const timers=manualTimers();let calls=0;
+ const env=mockPresenceEnvironment(async()=>{calls++;return new Response("denied",{status:401});},undefined,{timers});
+ try{await flushMicrotasks();assert.equal(calls,1);assert.equal(timers.size(),0);assert.match(env.status.textContent,/Sessão não autorizada/);}
+ finally{env.stop();}
 });
