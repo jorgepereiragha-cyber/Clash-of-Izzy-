@@ -128,6 +128,10 @@ export async function settleEmptyResourceExpedition(db,{kingdomId,id,now=Math.fl
    ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity`).bind(kingdomId,formation.json)
  ]);
  if(Number(result[0]?.meta?.changes)===1)return {ok:true,replayed:false};
+ // Another authenticated request or the cron may have committed the same return.
+ // Confirm the persisted terminal state; never perform another credit.
+ const current=await db.prepare("SELECT phase,cargo_amount FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
+ if(current?.phase==="completed"&&current.cargo_amount===0)return {ok:true,replayed:true};
  return {ok:false,code:"RETURN_BLOCKED"};
 }
 
@@ -157,6 +161,11 @@ export async function settleLoadedResourceExpedition(db,{kingdomId,id,now=Math.f
    ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity`).bind(kingdomId,formation.json)
  ]);
  if(Number(result[0]?.meta?.changes)===1)return {ok:true,replayed:false,resource,amount};
+ // Distinguish a concurrent successful settlement from an actual blocked return.
+ // The original cargo must match the persisted terminal state.
+ const current=await db.prepare("SELECT phase,cargo_resource,cargo_amount FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
+ if(current?.phase==="completed"&&current.cargo_resource===resource&&current.cargo_amount===amount)
+  return {ok:true,replayed:true,resource,amount};
  return {ok:false,code:"RETURN_BLOCKED"};
 }
 
