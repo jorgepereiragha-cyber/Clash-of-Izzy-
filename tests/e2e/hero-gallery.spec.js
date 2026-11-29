@@ -200,3 +200,29 @@ test("summon result keeps white, blue, purple and gold labels and matching visua
   await expect(page.locator(".hero-summon-result.rarity-gold")).toHaveCSS("border-top-color", "rgb(255, 215, 0)");
   await expect(page.locator("#hero-summon-status")).toContainText("4 herói(s) novo(s)");
 });
+
+
+test("hero filters and fragment progress use the server snapshot without gameplay requests",async({page})=>{
+ const state=makeHeroState();
+ state.heroInventory[0].fragments=7;
+ state.heroInventory.push({...state.heroInventory[0],hero_key:"gold_fixture",name:"Auré lion",rarity_key:"gold",rarity:"legendary",rarity_label:"Dourado",fragments:20,fragments_to_next:10});
+ const actions=[];
+ await page.addInitScript(token=>window.localStorage.setItem("coi_game_token",token),TOKEN);
+ await page.route("**/api/game/state",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({state})}));
+ await page.route("**/api/game/action",route=>{actions.push(route.request().postDataJSON());return route.fulfill({status:400,body:"Unexpected action"});});
+ await page.goto("/equipment-ui.html");
+ await expect(page.locator(".hero-roster-card")).toHaveCount(2);
+ await expect(page.locator(".hero-fragment-progress").first()).toHaveAttribute("value","7");
+ await page.locator("#hero-roster-rarity").selectOption("gold");
+ await expect(page.locator(".hero-roster-name")).toHaveText("Auré lion");
+ await expect(page.locator(".hero-fragment-progress")).toHaveAttribute("value","10");
+ await page.locator("#hero-roster-search").fill("aure");
+ await expect(page.locator(".hero-roster-card")).toHaveCount(1);
+ await page.locator("#hero-roster-search").fill("kael");
+ await expect(page.locator("#hero-roster-grid")).toContainText("Nenhum herói corresponde");
+ await page.locator("#hero-roster-rarity").selectOption("all");
+ await expect(page.locator(".hero-roster-name")).toHaveText("Kael");
+ await page.locator("#hero-roster-search").clear();
+ await expect(page.locator(".hero-roster-card")).toHaveCount(2);
+ expect(actions).toEqual([]);
+});

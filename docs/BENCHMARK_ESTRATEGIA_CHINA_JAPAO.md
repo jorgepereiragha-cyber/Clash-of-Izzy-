@@ -37,3 +37,7 @@ Reutilizar o controlador de escala adaptativa do reino no mapa mundial durante m
 
 ## LOD de sombras das marchas (incremento isolado)
 No perfil equilibrado, somente a silhueta principal do soldado, montaria e chassi de cerco projeta sombra; detalhes continuam visíveis e recebem sombra. Alto preserva o original, baixo não projeta sombras das tropas. Sem alterar posições, composições, tempos, recursos ou combate. Validar capturas equivalentes em zoom próximo/distante, draw calls, p95 e pior janela de FPS no Android físico; não presumir melhoria percentual. Referências: NetEase (https://www.gdcvault.com/play/1028763), CEDEC 2026/Bandai Namco Studios (https://cedec.cesa.or.jp/2026/timetable/detail/s698455ae50692/), documentação Three.js (https://threejs.org/manual/pages/shadows.html).
+
+
+## Coleção de heróis: navegação mobile e evolução
+Filtros de nome, título, classe, facção e raridade canônica operam exclusivamente sobre o snapshot existente, sem chamadas de jogo ou alteração de economia. Busca tolera acentos; progresso nativo de fragmentos é limitado ao custo da próxima estrela informado pelo servidor. Índice de heróis por chave evita busca repetida no inventário durante a renderização. Referências: Tencent Cloud https://developer.cloud.tencent.com/article/2658722 ; CEDEC+KYUSHU 2026 https://gamemakers.jp/article/2026_11_20_151270/ . Validar em Chromium e Android, sem presumir redução de latência medida.
