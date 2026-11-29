@@ -49,6 +49,21 @@ export async function inspectExpeditionSchema(db) {
  // prove idempotency: the primary keys must actually enforce unique operations.
 export async function inspectExpeditionOverflowSchema(db) {
   try {
+    // Fail closed on missing CHECK or foreign-key constraints as well as keys.
+    // The canonical DDL below is migration 0053's immutable table contract.
+    // An intentionally changed schema requires an explicit readiness update.
+    const tableSql = new Map((await db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name IN ('resource_expedition_overflow','resource_expedition_overflow_claims')").all()).results?.map(row => [row.name,row.sql]) || []);
+    const canonicalTables = [
+      [
+        "resource_expedition_overflow",
+        "CREATE TABLE resource_expedition_overflow (\n expedition_id TEXT PRIMARY KEY NOT NULL REFERENCES resource_expeditions(id) ON DELETE CASCADE,\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n resource TEXT NOT NULL CHECK(resource IN ('food','wood','stone','iron')),\n original_amount INTEGER NOT NULL CHECK(typeof(original_amount)='integer' AND original_amount BETWEEN 1 AND 9007199254740991),\n remaining INTEGER NOT NULL CHECK(typeof(remaining)='integer' AND remaining BETWEEN 0 AND original_amount)\n)"
+      ],
+      [
+        "resource_expedition_overflow_claims",
+        "CREATE TABLE resource_expedition_overflow_claims (\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n request_id TEXT NOT NULL,\n expedition_id TEXT NOT NULL REFERENCES resource_expedition_overflow(expedition_id) ON DELETE CASCADE,\n amount INTEGER NOT NULL CHECK(typeof(amount)='integer' AND amount BETWEEN 1 AND 9007199254740991),\n PRIMARY KEY(kingdom_id,request_id)\n)"
+      ]
+    ];
+    if (!canonicalTables.every(([name,sql]) => normalizedIndexSql(tableSql.get(name)) === normalizedIndexSql(sql))) return false;
     const specs = [
       ["resource_expedition_overflow", ["expedition_id"], ["expedition_id","kingdom_id","resource","original_amount","remaining"]],
       ["resource_expedition_overflow_claims", ["kingdom_id","request_id"], ["kingdom_id","request_id","expedition_id","amount"]]

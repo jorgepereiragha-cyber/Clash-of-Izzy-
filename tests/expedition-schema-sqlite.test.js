@@ -72,3 +72,22 @@ test("overflow readiness rejects lookalike tables without replay protection", as
 test("overflow readiness fails closed when D1 metadata cannot be read", async () => {
   assert.equal(await inspectExpeditionOverflowSchema({prepare(){throw Error("unavailable");}}), false);
 });
+
+test("overflow readiness rejects missing economic checks and foreign keys despite valid keys and index", async t => {
+  const variants = [
+    migration53.replace(" CHECK(typeof(remaining)='integer' AND remaining BETWEEN 0 AND original_amount)", ""),
+    migration53.replace(" CHECK(typeof(original_amount)='integer' AND original_amount BETWEEN 1 AND 9007199254740991)", ""),
+    migration53.replace(" CHECK(resource IN ('food','wood','stone','iron'))", ""),
+    migration53.replace(" CHECK(typeof(amount)='integer' AND amount BETWEEN 1 AND 9007199254740991)", ""),
+    migration53.replace(" REFERENCES resource_expeditions(id) ON DELETE CASCADE", ""),
+    migration53.replace(" REFERENCES resource_expedition_overflow(expedition_id) ON DELETE CASCADE", ""),
+    migration53.replace(" REFERENCES kingdoms(id) ON DELETE CASCADE", ""),
+    migration53.replace("REFERENCES kingdoms(id) ON DELETE CASCADE", "REFERENCES kingdoms(id) ON DELETE RESTRICT")
+  ];
+  for (const unsafe of variants) {
+    assert.notEqual(unsafe, migration53);
+    const {db,adapter} = fixture(t);
+    db.exec(unsafe);
+    assert.equal(await inspectExpeditionOverflowSchema(adapter), false);
+  }
+});
