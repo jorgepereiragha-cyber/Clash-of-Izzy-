@@ -39,7 +39,7 @@ export async function expeditionSchemaReady(db){
   idx_resource_expeditions_kingdom:"createindexidx_resource_expeditions_kingdomonresource_expeditions(kingdom_id,phase)"
  };
  const rows=await db.prepare("SELECT name,sql FROM sqlite_master WHERE type='index' AND tbl_name='resource_expeditions'").all();
- const found=new Map((rows.results||[]).map(row=>[row.name,String(row.sql||"").toLowerCase().replace(/\s+/g,"").replace(/;$/,"")]));
+ const found=new Map((rows.results||[]).map(row=>[row.name,String(row.sql||"").split(/('(?:''|[^'])*')/g).map((part,i)=>i%2?part:part.toLowerCase().replace(/\s+/g,"")).join("").replace(/;$/,"")]));
  if(!Object.entries(expected).every(([name,sql])=>found.get(name)===sql))return false;
  await db.prepare("SELECT id,kingdom_id,node_id,request_id,units_json,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount,revision FROM resource_expeditions LIMIT 0").all();
  return true;
