@@ -110,3 +110,27 @@ test("300 simulated sockets receive one world invalidation each across eight sha
  for(let i=0;i<300;i++)assert.equal(received[i].length,shardForPlayerId("izzy_"+i.toString(16).padStart(32,"0"))===0?1:2);
  // No HTTP traffic, authentication throughput or real WebSockets measured here.
 });
+
+
+test("production invalidation requires explicit opt-in on both sender and room",async()=>{
+ const {worldInvalidationEnabled}=await import("../scripts/eldoria-realtime-routing.js");
+ const {notifyWorldChanged}=await import("../scripts/eldoria-world-notify.js");
+ const {EldoriaRoom}=await import("../eldoria-room.js");
+ for(const [vars,enabled] of [[{ENVIRONMENT:"production"},false],[{ENVIRONMENT:"production",WORLD_REALTIME_INVALIDATION_ENABLED:"false"},false],[{ENVIRONMENT:"production",WORLD_REALTIME_INVALIDATION_ENABLED:true},false],[{ENVIRONMENT:"preview",WORLD_REALTIME_INVALIDATION_ENABLED:"true"},false],[{ENVIRONMENT:"production",WORLD_REALTIME_INVALIDATION_ENABLED:"true"},true],[{ENVIRONMENT:"beta"},true]]){
+  assert.equal(worldInvalidationEnabled(vars),enabled);
+  const messages=[];
+  const room=new EldoriaRoom({getWebSockets:()=>[{send:raw=>messages.push(JSON.parse(raw))}]},vars);
+  const direct=await room.fetch(new Request("https://eldoria.internal/world-changed",{method:"POST"}));
+  assert.equal(direct.status,enabled?204:405);
+  assert.equal(messages.length,enabled?1:0);
+  messages.length=0;
+  await notifyWorldChanged({...vars,ELDORIA_ROOM:{idFromName:n=>n,get:()=>room}});
+  assert.equal(messages.length,enabled?9:0);
+  assert.ok(messages.every(m=>JSON.stringify(m)==='{"type":"world_changed"}'));
+  assert.equal((await room.fetch(new Request("https://external.example/world-changed",{method:"POST"}))).status,405);
+ }
+});
+test("production defaults keep world invalidation disabled",async()=>{
+ const config=JSON.parse(await readFile(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
+ assert.equal(config.vars.WORLD_REALTIME_INVALIDATION_ENABLED,"false");
+});
