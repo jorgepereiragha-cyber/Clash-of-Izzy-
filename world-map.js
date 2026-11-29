@@ -4,7 +4,7 @@ import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-a
 import { throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
 import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
 import { marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
-import { createWorldRefreshGate } from "./scripts/world-state-refresh.js";
+import { createWorldRefreshGate, createWorldInvalidationScheduler } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
 
 const API = "/api";
@@ -1023,15 +1023,18 @@ async function connect() {
   }
 }
 connect();
-let lastRealtimeRefresh=0;
-if(typeof WebSocket==="function")startRealtimePresence({onWorldChanged:()=>{
-  if(document.hidden||busy||!token||Date.now()-lastRealtimeRefresh<5000)return;
-  lastRealtimeRefresh=Date.now();
+const realtimeRefresh=createWorldInvalidationScheduler({onRefresh:()=>{
+  if(document.hidden||busy||!token)return;
   window.dispatchEvent(new Event("coi:refresh-monsters"));
   window.dispatchEvent(new Event("coi:refresh-resource-nodes"));
   refreshState({background:true}).catch(()=>{/* periodic polling remains available */});
   updateRealmCards({background:true});
 }});
+if(typeof WebSocket==="function")startRealtimePresence({onWorldChanged:()=>{
+  if(!document.hidden&&token)realtimeRefresh.notify();
+}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)realtimeRefresh.cancel();});
+window.addEventListener("pagehide",()=>realtimeRefresh.cancel());
 window.setInterval(() => {
   if (document.hidden || busy || !token) return;
   refreshState({background:true}).catch(error => setStatus(error.message, true));
