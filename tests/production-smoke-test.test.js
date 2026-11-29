@@ -60,7 +60,7 @@ function successfulFetch() {
         { type: "wall", enabled: true, src: "/assets/3d/kenney/castle-kit/Models/GLB format/wall.glb" },
       ],
       props: [{
-        id: "kenney-tree-high", enabled: true,
+        id: "kenney-tree-high", enabled: false,
         src: "/assets/3d/kenney/mini-forest/Models/GLB format/tree-high.glb",
         positions: Array.from({ length: 6 }, (_, i) => [i, 0, i]),
       }],
@@ -110,12 +110,12 @@ test("production smoke validates D1, secrets, game auth, store, core screens and
   assert.equal(result.checks.worldMapNavigation, true);
   assert.equal(result.checks.worldMap3D, true);
   assert.equal(result.checks.threeVendorRuntime, true);
-  assert.equal(result.checks.castleForestGlbAssets, true);
+  assert.equal(result.checks.castleGlbAssets, true);
   assert.equal(result.checks.trailerRecorderRemovedFromGameplay, true);
   assert.ok(calls.includes("/assets/3d/manifest.json"));
   assert.ok(calls.some(path => path.endsWith("/tower-square.glb")));
   assert.ok(calls.some(path => path.endsWith("/wall.glb")));
-  assert.ok(calls.some(path => path.endsWith("/tree-high.glb")));
+  assert.ok(!calls.some(path => path.endsWith("/tree-high.glb")));
   assert.ok(calls.includes("/world-map-viewport.js"));
   assert.ok(calls.includes("/world-map-3d.js"));
   assert.ok(!calls.includes("/scripts/cinematic/capture-system.js"));
@@ -250,7 +250,7 @@ test("production smoke rejects a published HTML error page posing as a GLB", asy
   const { fetchImpl } = successfulFetch();
   const malformed = async url => {
     const path = decodeURIComponent(new URL(url).pathname);
-    if (path.endsWith("/tree-high.glb")) return makeResponse("<html>failure</html>".repeat(5), 200, "text/html");
+    if (path.endsWith("/wall.glb")) return makeResponse("<html>failure</html>".repeat(5), 200, "text/html");
     return fetchImpl(url);
   };
   await assert.rejects(
@@ -259,18 +259,18 @@ test("production smoke rejects a published HTML error page posing as a GLB", asy
   );
 });
 
-test("production smoke rejects a 3D manifest missing required forest placements", async () => {
+test("production smoke rejects a 3D manifest enabling decorative trees", async () => {
   const { fetchImpl } = successfulFetch();
   const missingForest = async url => {
     if (new URL(url).pathname === "/assets/3d/manifest.json")
       return makeResponse({ version: 2, models: [
         { type: "watchtower", enabled: true, src: "/assets/3d/kenney/castle-kit/Models/GLB format/tower-square.glb" },
         { type: "wall", enabled: true, src: "/assets/3d/kenney/castle-kit/Models/GLB format/wall.glb" }
-      ], props: [] });
+      ], props: [{id:"kenney-tree-high",enabled:true}] });
     return fetchImpl(url);
   };
   await assert.rejects(
     runProductionSmokeTests({ baseUrl: "https://clash-of-izzy.example.workers.dev", fetchImpl: missingForest }),
-    /Manifesto 3D não contém torre, muralha e árvore Kenney/
+    /Manifesto 3D contém árvores decorativas habilitadas/
   );
 });

@@ -177,7 +177,7 @@
     {
       "id": "kenney-tree-high",
       "src": "/assets/3d/kenney/mini-forest/Models/GLB format/tree-high.glb",
-      "enabled": true,
+      "enabled": false,
       "positions": [
         [
           -6,

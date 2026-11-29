@@ -12,7 +12,7 @@ const rallySession=readRallySession();
 const token=rallySession.token;
 const NODE_TYPES={
  mine:{icon:"⛏️",name:"Mina",resource:"Ferro"},
- forest:{icon:"🌲",name:"Floresta",resource:"Madeira"},
+ forest:{icon:"🪵",name:"Madeireira",resource:"Madeira"},
  farm:{icon:"🌾",name:"Fazenda",resource:"Comida"},
  quarry:{icon:"🪨",name:"Pedreira",resource:"Pedra"}
 };
