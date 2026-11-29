@@ -606,8 +606,6 @@ function drawKingdomScene(buildings,castleSkinId=0){
  }
  // Stone road crossing the settlement.
  ctx.save();ctx.globalAlpha=.9;ctx.strokeStyle="#c5b58a";ctx.lineWidth=Math.max(13,Math.min(cw,ch)*.15);ctx.lineCap="round";ctx.beginPath();ctx.moveTo(cw*.08,ch*2.52);ctx.bezierCurveTo(cw*.9,ch*2.18,cw*1.6,ch*1.95,cw*2.9,ch*.42);ctx.stroke();ctx.strokeStyle="#e7d9ae";ctx.lineWidth=1.2;ctx.setLineDash([5,8]);ctx.stroke();ctx.restore();
- // Trees and shrubs decorate the outer tiles.
- for(let n=0;n<12;n++){const col=n%3,row=Math.floor(n/3),x=col*cw+((n*43+17)%(Math.max(1,cw-28)))+14,y=row*ch+((n*29+13)%(Math.max(1,ch-26)))+13;if(n===4)continue;ctx.fillStyle="#172e20aa";ctx.beginPath();ctx.ellipse(x+3,y+5,8,4,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=n%2?"#315f3b":"#477747";ctx.beginPath();ctx.arc(x,y,7+(n%3),0,Math.PI*2);ctx.fill();ctx.fillStyle="#8eaa65";ctx.beginPath();ctx.arc(x-2,y-3,3,0,Math.PI*2);ctx.fill();}
  const palette={castle:["#9b805c","#d6b777","#5a5362"],barracks:["#8e6447","#b18a5d","#4e3940"],farm:["#8c9b59","#c4bd75","#637a45"],quarry:["#858b8a","#c5c9bd","#59646a"],lumber_mill:["#795b3e","#b58a56","#493a31"],iron_mine:["#66727c","#a4aeb1","#394954"],market:["#a27a50","#d4b36c","#9a4f3d"],academy:["#6c7190","#c2b5a0","#4d4b6e"],wall:["#8d9695","#c6c4b3","#626d75"],hospital:["#d0c8b2","#e4d9b8","#a65a50"],watchtower:["#7d827b","#c3b58e","#5b4d3d"],stable:["#946a48","#c4a36d","#51403a"],archery_range:["#a18a58","#d0bd7b","#657c4c"],siege_workshop:["#6f6255","#a58d70","#51433c"],embassy:["#9b8a70","#d7c7a1","#536d81"],warehouse:["#8a7759","#c3a775","#5c4a3a"]};
  const castleSkinPalettes={
   1:["#c7a86f","#9b6627","#8d401f"],2:["#d2d0c5","#264d77","#17385f"],
