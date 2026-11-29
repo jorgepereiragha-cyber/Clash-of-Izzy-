@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {runInNewContext} from "node:vm";
 import * as THREE from "three";
+import {applyMarchShadowBudget} from "../scripts/march-visual-path.js";
 
 test("march soldiers share identical geometry but retain independent transforms and disposal",async()=>{
  const src=await readFile(new URL("../world-map-3d.js",import.meta.url),"utf8");
@@ -12,7 +13,7 @@ test("march soldiers share identical geometry but retain independent transforms 
  const material=new THREE.MeshStandardMaterial();
  const shared=Object.fromEntries(["wood","leather","spear","skin","gold"].map(k=>[k,material]));
  const makeMesh=(geometry,material,parent,x,y,z)=>{const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);parent.add(mesh);return mesh;};
- const {createSoldier,clearGroup}=runInNewContext(src.slice(start,end)+src.slice(cs,ce)+"\n({createSoldier,clearGroup})",{THREE,shared,makeMesh,quality:"balanced"});
+ const {createSoldier,clearGroup}=runInNewContext(src.slice(start,end)+src.slice(cs,ce)+"\n({createSoldier,clearGroup})",{THREE,shared,makeMesh,quality:"balanced",applyMarchShadowBudget});
  const army=new THREE.Group(),a=new THREE.Group(),b=new THREE.Group();army.add(a,b);
  const cache=new Map();
  const first=createSoldier(a,material,0,0,0,"spearman",cache);

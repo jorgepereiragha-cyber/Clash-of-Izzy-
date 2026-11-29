@@ -10,12 +10,15 @@ test("CI keeps running main validations while cancelling superseded PR revisions
   assert.match(concurrency, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/,
     "push/main workflows must not cancel prior running validation");
   assert.doesNotMatch(concurrency, /cancel-in-progress:\s*true/);
-  const pushBranches = source.match(/^  push:\s*\n    branches:\s*\[([^\]\n]+)\]/m)?.[1]
+  const pushBranches = source.match(/^  push:\s*\n(?:    #[^\n]*\n)*    branches:\s*\[([^\]\n]+)\]/m)?.[1]
     .split(",").map(value => value.trim());
   assert.ok(pushBranches, "CI must explicitly list push branches");
   assert.ok(pushBranches.includes("main"), "main must remain validated on every push");
   assert.equal(new Set(pushBranches).size, pushBranches.length, "duplicate push branches");
-  assert.ok(pushBranches.every(branch => branch === "main" || branch === "release/integracao-oficial-20261128"),
-    "only main and the audited integration candidate may trigger push CI");
+  const approved = new Set(["main","release/integracao-oficial-20261128","perf/eldoria-frame-window-evidence-20261129","feat/eldoria-civilizations-lab-20261129"]);
+  assert.ok(pushBranches.every(branch=>approved.has(branch)), "only explicitly audited branches may trigger push CI");
+  assert.ok(pushBranches.includes("release/integracao-oficial-20261128"));
+  assert.ok(pushBranches.includes("perf/eldoria-frame-window-evidence-20261129"));
+  assert.doesNotMatch(source,/workflow_run:/);
   assert.match(source, /pull_request:/);
 });
