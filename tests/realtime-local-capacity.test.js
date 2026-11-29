@@ -98,14 +98,15 @@ import { shardForPlayerId } from "../scripts/eldoria-realtime-routing.js";
 test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSockets", {timeout:240000}, async t=>{
  const persistDir=await mkdtemp(path.join(os.tmpdir(),"eldoria-realtime-capacity-"));
  let child=null,output="";
- const sockets=new Set(),live=new Set(),latencies=[];
+ const sockets=new Set(),live=new Set(),latencies=[],reconnectLatencies=[];
+ const byPlayer=new Map();
  const counts=Array(8).fill(0);
  const players=Array.from({length:300},(_,i)=>"izzy_"+i.toString(16).padStart(32,"0"));
  function tokenFor(sub){
   const claims=Buffer.from(JSON.stringify({sub,scope:"game",exp:Math.floor(Date.now()/1000)+3600})).toString("base64url");
   return claims+"."+createHmac("sha256",SESSION_SECRET).update(claims).digest("base64url");
  }
- async function connect(baseUrl,api,player){
+ async function connect(baseUrl,api,player,{reconnect=false}={}){
   const start=performance.now();
   const response=await api("/api/realtime/eldoria/ticket",{method:"POST",token:tokenFor(player),headers:{"X-COI-Shard-Support":"1"}});
   assert.equal(response.status,201,"local authenticated ticket");
@@ -123,8 +124,9 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
    ws.addEventListener("close",()=>finish(new Error("local WebSocket closed before pong")));
    ws.addEventListener("message",event=>{try{if(JSON.parse(event.data).type==="pong")finish();}catch(e){finish(e);}});
   });
-  latencies.push(performance.now()-start);
-  counts[response.data.room]++;
+  byPlayer.set(player,ws);
+  (reconnect?reconnectLatencies:latencies).push(performance.now()-start);
+  if(!reconnect)counts[response.data.room]++;
  }
  try{
   await runCli(["--config","wrangler.jsonc","d1","migrations","apply","clash-of-izzy-db","--local","--persist-to",persistDir]);
@@ -148,8 +150,10 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
   assert.equal(live.size,300,"all 300 sockets simultaneously connected");
   assert.equal(latencies.length,300);
   assert.ok(counts.every(n=>n>0&&n<=200));
-  // After the ramp, every still-connected client must respond again.
-  await Promise.all([...live].map(ws=>new Promise((resolve,reject)=>{
+  // Verify every client after ramp and again after a realistic partial disconnect.
+  async function verifyAllPongs(){
+   assert.equal(live.size,300);
+   await Promise.all([...live].map(ws=>new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>finish(new Error("steady-state pong timeout")),15000);
    let done=false;
    const onMessage=e=>{try{if(JSON.parse(e.data).type==="pong")finish();}catch(err){finish(err);}};
@@ -158,9 +162,31 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
    ws.addEventListener("message",onMessage);ws.addEventListener("close",onClose);
    try{ws.send('{"type":"ping"}');}catch(e){finish(e);}
   })));
-  assert.equal(live.size,300);
+   assert.equal(live.size,300);
+  }
+  await verifyAllPongs();
+  // Simulate 10% of clients losing transport; use fresh tickets on reconnect.
+  const recovering=players.filter((_,i)=>i%10===0);
+  await Promise.all(recovering.map(player=>new Promise((resolve,reject)=>{
+   const ws=byPlayer.get(player);
+   const timer=setTimeout(()=>{ws.removeEventListener('close',onClose);reject(new Error('disconnect timeout'));},10000);
+   function onClose(){clearTimeout(timer);resolve();}
+   ws.addEventListener('close',onClose,{once:true});
+   try{ws.close(1000,'test network recovery');}catch(error){clearTimeout(timer);ws.removeEventListener('close',onClose);reject(error);}
+  })));
+  assert.equal(live.size,270,'unaffected connections survive partial disconnect');
+  for(let offset=0;offset<recovering.length;offset+=10){
+   const outcomes=await Promise.allSettled(recovering.slice(offset,offset+10).map(player=>connect(baseUrl,api,player,{reconnect:true})));
+   const failure=outcomes.find(x=>x.status==='rejected');
+   if(failure)throw failure.reason;
+  }
+  assert.equal(reconnectLatencies.length,30);
+  await verifyAllPongs();
+  await delay(5000);
+  await verifyAllPongs();
+  reconnectLatencies.sort((a,b)=>a-b);
   latencies.sort((a,b)=>a-b);
-  t.diagnostic(JSON.stringify({environment:"local",connections:live.size,shardCounts:counts,ticketAndPongP95Ms:Math.round(latencies[Math.ceil(latencies.length*.95)-1]),maxMs:Math.round(latencies.at(-1))}));
+  t.diagnostic(JSON.stringify({environment:"local",connections:live.size,shardCounts:counts,ticketAndPongP95Ms:Math.round(latencies[Math.ceil(latencies.length*.95)-1]),maxMs:Math.round(latencies.at(-1)),reconnected:reconnectLatencies.length,reconnectP95Ms:Math.round(reconnectLatencies[Math.ceil(reconnectLatencies.length*.95)-1]),postReconnectHoldMs:5000}));
  }finally{
   for(const ws of sockets){try{ws.close();}catch{}}
   if(child&&child.exitCode===null){const stopped=new Promise(resolve=>child.once("close",resolve));child.kill("SIGTERM");await Promise.race([stopped,delay(3000)]);if(child.exitCode===null){child.kill("SIGKILL");await Promise.race([stopped,delay(3000)]);}}
