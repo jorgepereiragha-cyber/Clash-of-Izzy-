@@ -38,32 +38,44 @@ export function visibleMonsterRows(rows){
 // changed visible creature identity/position, not on every HP or polling update.
 export function createWorldMonsterLayer(THREE,parent,terrainHeight){
  const group=new THREE.Group();parent.add(group);
- let current="",disposed=false,geometries=null,material=null,batches=[];
- function clear(){for(const batch of batches){group.remove(batch);batch.dispose();}batches=[];}
+ let current="",disposed=false,geometries=null,material=null;
+ const batches=new Map();
+ function drop(shape){const batch=batches.get(shape);if(!batch)return;group.remove(batch);batch.dispose();batches.delete(shape);}
+ function clear(){for(const shape of batches.keys())drop(shape);}
  function update(rows){
   if(disposed)return false;
   const visible=visibleMonsterRows(rows),key=JSON.stringify(visible);
   if(key===current)return false;
-  current=key;clear();
-  if(!visible.length)return true;
+  current=key;
+  if(!visible.length){clear();return true;}
   if(!geometries){
    geometries={orb:new THREE.SphereGeometry(1,8,5),box:new THREE.BoxGeometry(1,1,1),cone:new THREE.ConeGeometry(1,1,5),rock:new THREE.DodecahedronGeometry(1,0)};
    material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.86});
   }
   const byShape={orb:[],box:[],cone:[],rock:[]};
-  for(const row of visible)for(const part of monsterParts(row.key))byShape[part.shape].push({row,part});
+  for(const row of visible){
+   const height=terrainHeight(row.x,row.z);
+   for(const part of models[row.key])byShape[part.shape].push({row,part,height});
+  }
   const dummy=new THREE.Object3D(),color=new THREE.Color();
   for(const [shape,parts] of Object.entries(byShape)){
-   if(!parts.length)continue;
-   const batch=new THREE.InstancedMesh(geometries[shape],material,parts.length);
-   for(const [i,{row,part}] of parts.entries()){
-    dummy.position.set(row.x+part.x,terrainHeight(row.x,row.z)+part.y,row.z+part.z);
+   if(!parts.length){drop(shape);continue;}
+   // Preserve GPU instance buffers when shape counts are unchanged. Only
+   // replace the batch whose exact capacity changed; keep bounds current.
+   let batch=batches.get(shape);
+   if(!batch||batch.count!==parts.length){
+    drop(shape);batch=new THREE.InstancedMesh(geometries[shape],material,parts.length);
+    group.add(batch);batches.set(shape,batch);
+   }
+   for(const [i,{row,part,height}] of parts.entries()){
+    dummy.position.set(row.x+part.x,height+part.y,row.z+part.z);
     dummy.scale.set(part.sx,part.sy,part.sz);
     dummy.rotation.set(part.rx,part.ry,part.rz);dummy.updateMatrix();
     batch.setMatrixAt(i,dummy.matrix);batch.setColorAt(i,color.setHex(part.color));
    }
    batch.instanceMatrix.needsUpdate=true;batch.instanceColor.needsUpdate=true;
-   batch.computeBoundingSphere();group.add(batch);batches.push(batch);
+   batch.computeBoundingSphere();
+   if(batch.boundingBox!==null)batch.computeBoundingBox();
   }
   return true;
  }

@@ -96,19 +96,29 @@ test("3D monster models have bounded distinct silhouettes and ignore invalid or 
 });
 test("monster GPU batches rebuild only on changed visual state and dispose resources",async()=>{
  const {createWorldMonsterLayer}=await import("../scripts/world-monster-models.js");
- const counters={batch:0,geometry:0,material:0};
+ const counters={batch:0,geometry:0,material:0,sphere:0,box:0};
  class Group{constructor(){this.children=[];}add(x){this.children.push(x);}remove(x){this.children=this.children.filter(v=>v!==x);}}
  class Geo{dispose(){counters.geometry++;}}
  class Material{dispose(){counters.material++;}}
  class Object3D{constructor(){this.position=this.scale=this.rotation={set(){}};}updateMatrix(){}}
  class Color{setHex(){return this;}}
- class InstancedMesh{constructor(){this.instanceMatrix={};this.instanceColor={};}setMatrixAt(){}setColorAt(){}computeBoundingSphere(){}dispose(){counters.batch++;}}
+ class InstancedMesh{constructor(geometry,material,count){this.geometry=geometry;this.material=material;this.count=count;this.boundingBox=null;this.boundingSphere=null;this.instanceMatrix={};this.instanceColor={};}setMatrixAt(){}setColorAt(){}computeBoundingSphere(){this.boundingSphere={};counters.sphere++;}computeBoundingBox(){this.boundingBox={};counters.box++;}dispose(){counters.batch++;}}
  const THREE={Group,SphereGeometry:Geo,BoxGeometry:Geo,ConeGeometry:Geo,DodecahedronGeometry:Geo,MeshStandardMaterial:Material,Object3D,Color,InstancedMesh};
  const root=new Group(),layer=createWorldMonsterLayer(THREE,root,()=>0);
  const row={id:1,x:1,z:2,hp:100,monster_key:"ash_wolf"};
  assert.equal(layer.update([row]),true);
  assert.ok(root.children[0].children.length<=4);
+ const batches=[...root.children[0].children];
+ assert.ok(batches.length>0);
+ assert.equal(counters.sphere,batches.length);
+ assert.equal(counters.box,0);
+ batches[0].computeBoundingBox();
  assert.equal(layer.update([{...row,hp:20}]),false);
+ assert.equal(counters.sphere,batches.length);
+ assert.equal(layer.update([{...row,x:3}]),true);
+ assert.deepEqual(root.children[0].children,batches);
+ assert.equal(counters.sphere,batches.length*2);
+ assert.equal(counters.box,2);
  assert.equal(counters.batch,0);
  assert.equal(layer.update([{...row,hp:0}]),true);
  assert.ok(counters.batch>0);
