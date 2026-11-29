@@ -2,10 +2,9 @@ name: Clash of Izzy CI
 
 on:
   push:
-    # Isolated QA branch only; push runs skip the production informational probes.
-    branches: [main, release/integracao-oficial-20261128, fix/eldoria-beta-preflight-contract-20261129]
+    branches: [main, release/integracao-oficial-20261128]
   pull_request:
-    branches: [main, release/one-shared-realm-early-access, release/integracao-oficial-20261128]
+    branches: [main, release/one-shared-realm-early-access, release/integracao-oficial-20261128, fix/eldoria-reconcile-main-580-20261129]
 
 concurrency:
   group: clash-of-izzy-ci-${{ github.ref }}
