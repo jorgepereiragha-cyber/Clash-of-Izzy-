@@ -1053,15 +1053,23 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
         "--local", "--persist-to", persistDir,
         "--command", "UPDATE kingdom_queues SET started_at=datetime('now','-2 seconds'),completes_at=datetime('now','-1 seconds') WHERE kingdom_id=" + kingdomA + " AND status='running' AND queue_type IN ('construction','training');",
       ]);
-      stateA = (await api("/api/game/state", { token: tokenA })).data.state;
-      assert.ok(Number(stateA.buildings.find(item => item.building_type === "farm")?.level || 0) > farmLevelBefore,
-        "construção da fazenda é aplicada ao concluir a fila");
-      assert.ok(Number(stateA.buildings.find(item => item.building_type === "barracks")?.level || 0) > barracksLevelBefore,
-        "melhoria do quartel é aplicada ao concluir a fila");
-      assert.ok(troopCount("mage", stateA) >= mageBeforeTraining + 1,
-        "tropa treinada entra no exército após a conclusão");
-      assert.ok(troopCount("archer", stateA) >= archerBeforeTraining + 1,
-        "segunda tropa treinada também entra no exército");
+      // Multiple devices and other players may refresh while the same due queues settle.
+      const concurrentReads=Array.from({length:12},(_,i)=>[
+        {token:tokenA,id:kingdomA},{token:tokenB,id:kingdomB},{token:tokenC,id:kingdomC}
+      ][i%3]);
+      const snapshots=await Promise.all(concurrentReads.map(async ({token,id})=>{
+        const result=expectStatus(await api("/api/game/state",{token}),200,"estado concorrente autenticado");
+        assert.equal(Number(result.state.kingdom.id),id,"isolamento entre reinos sob concorrência");
+        return result.state;
+      }));
+      assert.equal(snapshots.length,12);
+      stateA=expectStatus(await api("/api/game/state",{token:tokenA}),200,"estado final após concorrência").state;
+      assert.equal(Number(stateA.buildings.find(item=>item.building_type==="farm")?.level),farmLevelBefore+1,
+        "a fazenda sobe exatamente um nível");
+      assert.equal(Number(stateA.buildings.find(item=>item.building_type==="barracks")?.level),barracksLevelBefore+1,
+        "o quartel sobe exatamente um nível");
+      assert.equal(troopCount("mage",stateA),mageBeforeTraining+1,"treinamento não duplica tropas");
+      assert.equal(troopCount("archer",stateA),archerBeforeTraining+1,"segundo treinamento não duplica tropas");
       assert.equal(stateA.queues.filter(item => item.status === "running" && ["construction", "training"].includes(item.queue_type)).length, 0,
         "filas de construção e treinamento são encerradas após a conclusão");
     });
