@@ -95,3 +95,7 @@ O fallback de dragão mantém as nove paletas e proporções existentes, com uma
 
 ## Acabamento de ornamentos do castelo por skin e perfil
 Os ornamentos cerimoniais reaproveitam a paleta canônica da skin equipada (metal, selo e estandarte). Asas e coroa têm geometria simplificada no perfil econômico e silhueta mais detalhada no alto, sem novos meshes, luzes ou sombras. Mantidos os requisitos de nível/VIP, os modelos existentes e os atributos do servidor. Validar contraste e leitura em Android físico. Referências: https://threejs.org/docs/pages/MeshStandardMaterial.html ; https://developer.cloud.tencent.com/article/2661903 ; https://developer.android.com/games/optimize?hl=ja .
+
+
+## Aura elemental dos dragões equipados
+Os nove dragões recebem a cor de destaque da paleta existente em um único lote de 24 partículas, exclusivo do perfil alto, sem textura, luz dinâmica ou alocações por quadro. O mesmo efeito acompanha o GLB e o fallback procedural; a preferência de movimento reduzido mantém pose estática. A instância GLB libera sua aura separadamente dos recursos compartilhados. O diagnóstico da cidade registra auraParticles. Não cria skins compráveis, não altera atributos. Validar contraste, sobreposição, draw calls, temperatura e FPS em Android físico. Referências: comunidade Tencent Cloud https://developer.cloud.tencent.com/article/2655874 ; relato técnico japonês CEDEC 2022 (Alice Fiction) https://www.gamebusiness.jp/article/2022/09/01/20683.html ; https://threejs.org/manual/en/primitives.html .

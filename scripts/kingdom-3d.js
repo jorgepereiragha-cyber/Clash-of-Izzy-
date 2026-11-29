@@ -1461,7 +1461,7 @@ if (host && "WebGLRenderingContext" in window) {
     if(!activeDragon){
       let figure;
       if(template){
-        try { figure=makeImportedDragonFigure(THREE,cloneSkinned,template,visual); }
+        try { figure=makeImportedDragonFigure(THREE,cloneSkinned,template,visual,qualityProfile?.tier); }
         catch(error){ console.info("Clash of Izzy: dragão GLB indisponível.",error); }
       }
       activeDragon={...visual,figure:figure || makeDragonFigure(THREE,visual,qualityProfile?.tier)};
@@ -1846,7 +1846,7 @@ if (host && "WebGLRenderingContext" in window) {
         importedBuildings:activeModels.filter(model=>model.userData.coIAssetId).map(model=>({type:model.userData.coIType,assetId:model.userData.coIAssetId})),
         specialLandmarks:activeModels.filter(model=>model.userData.coISpecial).map(model=>({type:model.userData.coIType,x:model.position.x,z:model.position.z})),
         troopFigures: activeTroops.map(entry => ({type:entry.root.userData.coIUnitType, procedural:entry.procedural})),
-        dragonVisual: activeDragon ? {key:activeDragon.key,level:activeDragon.level,animated:canAnimateDragon(),imported:Boolean(activeDragon.figure.imported),scale:activeDragon.figure.root.scale.toArray()} : null,
+        dragonVisual: activeDragon ? {key:activeDragon.key,level:activeDragon.level,animated:canAnimateDragon(),imported:Boolean(activeDragon.figure.imported),auraParticles:activeDragon.figure.aura?.geometry.attributes.position.count||0,scale:activeDragon.figure.root.scale.toArray()} : null,
         animationLoop: { active: Boolean(animationFrame), ...animationFrameTiming.snapshot(), session: animationSessionTiming.snapshot() }
       };
     };

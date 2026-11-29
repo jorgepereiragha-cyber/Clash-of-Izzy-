@@ -34,6 +34,27 @@ export function projectDragonVisual(row) {
  const level=Number.isFinite(value)?Math.max(1,Math.min(100,Math.floor(value))):1;
  return {key,level,scale:0.72+0.20*(level-1)/99};
 }
+// A single bounded particle batch, no textures, extra lights or per-frame allocation.
+// Only high quality uses the effect; low/balanced retain the original silhouette.
+function makeElementalAura(THREE,root,visual,tier){
+ if(tier!=="high")return null;
+ const count=24,positions=new Float32Array(count*3);
+ for(let i=0;i<count;i++){
+  const a=i*Math.PI*2/count,r=.92+.18*Math.sin(i*2.4);
+  positions[i*3]=Math.cos(a)*r;
+  positions[i*3+1]=-.34+.13*Math.sin(a*3);
+  positions[i*3+2]=Math.sin(a)*r;
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute("position",new THREE.BufferAttribute(positions,3));
+ const material=new THREE.PointsMaterial({color:DRAGON_PALETTES[visual.key][2],size:.045,
+  transparent:true,opacity:.65,depthWrite:false,blending:THREE.AdditiveBlending});
+ const points=new THREE.Points(geometry,material);
+ points.name="coi-dragon-elemental-aura";
+ root.add(points);
+ return points;
+}
+
 export function makeDragonFigure(THREE, visual, tier) {
  const [bodyColor,wingColor,crestColor]=DRAGON_PALETTES[visual.key];
  const root=new THREE.Group(), wings=[], tail=[];
@@ -77,11 +98,11 @@ export function makeDragonFigure(THREE, visual, tier) {
   mesh(root,new THREE.ConeGeometry(.055,.17,5),crestMat,0,.34-i*.025,.25-i*.22);
  }
  configureDragonRoot(root, visual);
- return {root,wings,tail};
+ return {root,wings,tail,aura:makeElementalAura(THREE,root,visual,tier)};
 }
 // The normalized template owns geometry and textures; each equipped clone owns
 // only its tinted materials, skeletons and animation mixer.
-export function makeImportedDragonFigure(THREE,cloneSkinned,asset,visual) {
+export function makeImportedDragonFigure(THREE,cloneSkinned,asset,visual,tier) {
  const clip=asset.animations.find(a=>a.name===asset.animation);
  if(!clip)throw new Error("Dragon flight clip missing");
  const root=cloneSkinned(asset.template),materials=new Map(),skeletons=new Set();
@@ -103,17 +124,22 @@ export function makeImportedDragonFigure(THREE,cloneSkinned,asset,visual) {
  configureDragonRoot(root, visual);
  const mixer=new THREE.AnimationMixer(root);
  mixer.clipAction(clip).play();
- return {root,imported:true,mixer,materials:[...materials.values()],skeletons:[...skeletons],wings:[]};
+ return {root,imported:true,mixer,materials:[...materials.values()],skeletons:[...skeletons],wings:[],aura:makeElementalAura(THREE,root,visual,tier)};
 }
 export function disposeImportedDragonFigure(figure){
  figure.mixer.stopAllAction();
  figure.mixer.uncacheRoot(figure.root);
+ if(figure.aura){figure.aura.removeFromParent();figure.aura.geometry.dispose();figure.aura.material.dispose();figure.aura=null;}
  for(const skeleton of figure.skeletons)skeleton.dispose();
  for(const material of figure.materials)material.dispose();
 }
 export function poseDragon(figure,time,animated) {
- if(figure.imported){figure.mixer.setTime(animated?time:0);return;}
  const elapsed=Number.isFinite(time)?time:0;
+ if(figure.aura){
+  figure.aura.rotation.y=animated?elapsed*.45:0;
+  figure.aura.material.opacity=animated?.55+.10*Math.sin(elapsed*1.5):.65;
+ }
+ if(figure.imported){figure.mixer.setTime(animated?elapsed:0);return;}
  const phase=animated?Math.sin(elapsed*2.6):0;
  for(const {wing,sign} of figure.wings)wing.rotation.z=sign*(.18+phase*.36);
  // A traveling tail wave follows the wing beat; no additional meshes or lights.

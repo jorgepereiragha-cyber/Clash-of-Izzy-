@@ -80,3 +80,33 @@ test("procedural dragons share body geometry within each figure and retain all f
   const resources=new Set();figure.root.traverse(n=>{if(n.isMesh){resources.add(n.geometry);resources.add(n.material);}});for(const r of resources)r.dispose();
  }
 });
+
+
+test("elemental aura is high-tier only, bounded and follows reduced-motion pose",async()=>{
+ const THREE=await import("three");
+ for(const {key} of DRAGON_CATALOG){
+  const visual=projectDragonVisual({dragon_key:key,level:1});
+  const low=makeDragonFigure(THREE,visual,"low"),balanced=makeDragonFigure(THREE,visual,"balanced"),high=makeDragonFigure(THREE,visual,"high");
+  assert.equal(low.aura,null);assert.equal(balanced.aura,null);
+  assert.equal(high.aura.geometry.attributes.position.count,24);
+  assert.equal(high.aura.material.color.getHex(),DRAGON_PALETTES[key][2]);
+  assert.equal(high.aura.material.depthWrite,false);
+  const geometry=high.aura.geometry;
+  poseDragon(high,2,true);assert.notEqual(high.aura.rotation.y,0);
+  assert.equal(high.aura.geometry,geometry);
+  poseDragon(high,2,false);assert.equal(high.aura.rotation.y,0);
+  for(const figure of [low,balanced,high]){
+   const resources=new Set();figure.root.traverse(n=>{if(n.geometry)resources.add(n.geometry);if(n.material)resources.add(n.material);});for(const r of resources)r.dispose();
+  }
+ }
+});
+test("imported dragon aura is instance-owned and disposed without touching template resources",async()=>{
+ const THREE=await import("three");
+ const template=new THREE.Group(),visual=projectDragonVisual({dragon_key:"sun_ascendant",level:1});
+ const figure=makeImportedDragonFigure(THREE,root=>root.clone(true),{template,animations:[new THREE.AnimationClip("flight",1,[])],animation:"flight"},visual,"high");
+ const aura=figure.aura;let disposed=0;
+ aura.geometry.addEventListener("dispose",()=>disposed++);aura.material.addEventListener("dispose",()=>disposed++);
+ assert.equal(template.children.length,0);assert.equal(aura.parent,figure.root);
+ disposeImportedDragonFigure(figure);
+ assert.equal(disposed,2);assert.equal(aura.parent,null);assert.equal(figure.aura,null);
+});
