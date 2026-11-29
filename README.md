@@ -1,5 +1,6 @@
-# Clash of Izzy
+# Clash of Eldoria
 
+Identidade pública oficial: **Clash of Eldoria**. Identificadores legados de infraestrutura e compatibilidade permanecem estáveis; consulte [identidade e contratos](docs/ELDORIA_BRAND_CONTRACT.md).
 **Status verificado em 22/11/2026:** código e CI aprovados na `main` (PR #277), mas a auditoria remota mais recente retornou **HTTP 503** por três tabelas D1 ainda não criadas. A recuperação 0037–0039 foi comprovada com Wrangler em banco local sintético, **não executada em produção**; use somente o [reparo D1 protegido](https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/actions/workflows/repair-production-d1-core.yml). Depois de comprovar `GET /api/health` como HTTP 200, use o [deploy Worker-only protegido](https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/actions/workflows/deploy-worker-only.yml). O **APK oficial assinado ainda não foi publicado**; o APK interno de teste não equivale à distribuição comercial. A publicação e os recebimentos comerciais permanecem bloqueados.
 
 Veja [guia de distribuição](docs/DISTRIBUICAO_APK_OFICIAL.md), [auditoria da candidata](docs/AUDITORIA_COMPLETA_2026-11-21.md) [monetização segura](docs/MONETIZACAO_SEGURA.md) e [status auditado do lançamento](docs/STATUS_LANCAMENTO_ANDROID.md).
@@ -10,8 +11,8 @@ Jogo de estratégia medieval com interface Web 3D, API em Cloudflare Workers e p
 
 ## Produção e release
 
-- **Site de divulgação Android:** [Clash of Izzy](https://clash-of-izzy.jorgepereiragha.workers.dev)
-- **Portal isolado:** [Clash of Izzy — instalação](https://clash-of-izzy-portal.jorgepereiragha.workers.dev)
+- **Site de divulgação Android:** [Clash of Eldoria](https://clash-of-izzy.jorgepereiragha.workers.dev)
+- **Portal isolado:** [Clash of Eldoria — instalação](https://clash-of-izzy-portal.jorgepereiragha.workers.dev)
 - **APK oficial:** [GitHub Releases](https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases) — nenhuma release assinada disponível na última auditoria.
 - 📘 **Relatório oficial:** [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)
 - ⚙️ **Deploy Cloudflare atualizado e validado (22/11/2026):** [GitHub Actions — run #45018496723](https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/actions/runs/45018496723) — migrações remotas 0031–0035, Worker/assets, auditoria de schema Android e smoke test de produção aprovados. Bookmark de recuperação D1 arquivado como artifact da execução.
