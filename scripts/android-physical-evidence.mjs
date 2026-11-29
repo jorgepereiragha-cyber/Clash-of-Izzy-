@@ -1,0 +1,78 @@
+import {execFileSync} from "node:child_process";
+import {writeFileSync} from "node:fs";
+import {pathToFileURL} from "node:url";
+import {setTimeout as delay} from "node:timers/promises";
+
+// Physical device evidence only: never installs, authenticates, captures screens,
+// resets device stats, modifies game state, uploads data or contacts production.
+export function parseGfxSummary(raw) {
+  const read=(pattern)=>{const m=raw.match(pattern);return m?Number(m[1]):null;};
+  return {
+    frames:read(/Total frames rendered:\s*(\d+)/i),
+    jankyFrames:read(/Janky frames:\s*(\d+)/i),
+    p50Ms:read(/50th percentile:\s*(\d+(?:\.\d+)?)ms/i),
+    p95Ms:read(/95th percentile:\s*(\d+(?:\.\d+)?)ms/i),
+    p99Ms:read(/99th percentile:\s*(\d+(?:\.\d+)?)ms/i)
+  };
+}
+export function assertPhysical(qemu,bootQemu,model){
+  if(qemu.trim()==="1"||bootQemu.trim()==="1"||/sdk_gphone|android sdk built for|emulator|goldfish|ranchu/i.test(model))
+    throw new Error("Emulador recusado: use Android físico.");
+  if(!model.trim())throw new Error("Modelo do dispositivo ausente.");
+}
+export function assertSamePid(expected,actual){
+  if(!/^\d+$/.test(expected)||expected!==actual)
+    throw new Error("Processo Android ausente ou reiniciado durante a coleta.");
+}
+function adb(...args){
+  return execFileSync("adb",["-d",...args],{encoding:"utf8",timeout:20000,stdio:["ignore","pipe","pipe"]}).trim();
+}
+function readPid(pkg){
+  try{return adb("shell","pidof",pkg);}catch{return "";}
+}
+function getAppVersion(pkg){
+  const raw=adb("shell","dumpsys","package",pkg);
+  const name=raw.match(/^\s*versionName=(\S+)/m)?.[1];
+  const code=raw.match(/^\s*versionCode=(\d+)/m)?.[1];
+  if(!name||!code)throw new Error("Versão do pacote não identificada.");
+  return {name,code};
+}
+function sample(pkg,pid){
+  assertSamePid(pid,readPid(pkg));
+  const gfx=parseGfxSummary(adb("shell","dumpsys","gfxinfo",pkg));
+  const mem=adb("shell","dumpsys","meminfo",pkg);
+  const pss=mem.match(/TOTAL PSS:\s*(\d+)/i)?.[1]??mem.match(/^\s*TOTAL\s+(\d+)/m)?.[1];
+  return {elapsedAt:new Date().toISOString(),gfx,appPssKb:pss===undefined?null:Number(pss)};
+}
+async function main(){
+  const pkg=process.env.ANDROID_QA_PACKAGE||"com.clashofizzy.android.debug";
+  if(!["com.clashofizzy.android.debug","com.clashofizzy.android"].includes(pkg))throw new Error("Pacote não autorizado.");
+  const seconds=Number(process.env.ANDROID_QA_SECONDS||1200);
+  if(!Number.isInteger(seconds)||seconds<60||seconds>3600)throw new Error("Duração entre 60 e 3600 segundos.");
+  if(adb("get-state")!=="device")throw new Error("Conecte e autorize exatamente um aparelho Android físico via ADB.");
+  const model=adb("shell","getprop","ro.product.model");
+  assertPhysical(adb("shell","getprop","ro.kernel.qemu"),adb("shell","getprop","ro.boot.qemu"),model);
+  const version=getAppVersion(pkg),pid=readPid(pkg);
+  assertSamePid(pid,pid);
+  const samples=[];
+  const start=Date.now();
+  const out={schema:1,package:pkg,version,model,android:adb("shell","getprop","ro.build.version.release"),plannedSeconds:seconds,
+    status:"incomplete",samples,
+    caveat:"gfxinfo mede a UI Android e pode omitir frames WebGL; PSS do app não inclui necessariamente renderizadores isolados. Não comprova FPS, jogabilidade, estabilidade completa, identidade do APK ou qualidade visual."};
+  const output=process.env.ANDROID_QA_OUTPUT||"android-physical-evidence.json";
+  try{
+    for(;;){
+      samples.push(sample(pkg,pid));
+      if(Date.now()-start>=seconds*1000)break;
+      await delay(Math.min(15000,Math.max(1,seconds*1000-(Date.now()-start))));
+    }
+    out.status="collection-complete";
+  }finally{
+    out.elapsedSeconds=Math.round((Date.now()-start)/1000);
+    writeFileSync(output,JSON.stringify(out,null,2)+"\n",{mode:0o600});
+  }
+  console.log("Coleta física concluída; ainda requer inspeção manual e métricas WebGL: "+output);
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  try{await main();}catch(error){console.error("Coleta recusada/interrompida:",String(error.message||error));process.exitCode=1;}
+}
