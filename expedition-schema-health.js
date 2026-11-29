@@ -44,3 +44,27 @@ export async function inspectExpeditionSchema(db) {
     return false;
   }
 }
+
+ // Read-only readiness contract for 0053. Table names and columns alone do not
+ // prove idempotency: the primary keys must actually enforce unique operations.
+export async function inspectExpeditionOverflowSchema(db) {
+  try {
+    const specs = [
+      ["resource_expedition_overflow", ["expedition_id"], ["expedition_id","kingdom_id","resource","original_amount","remaining"]],
+      ["resource_expedition_overflow_claims", ["kingdom_id","request_id"], ["kingdom_id","request_id","expedition_id","amount"]]
+    ];
+    for (const [table, keys, required] of specs) {
+      const rows = (await db.prepare('PRAGMA table_info("' + table + '")').all()).results || [];
+      const columns = new Map(rows.map(row => [row.name, row]));
+      if (!required.every(name => columns.get(name)?.notnull === 1)) return false;
+      const pk = rows.filter(row => row.pk > 0).sort((a,b) => a.pk-b.pk);
+      if (pk.length !== keys.length || !keys.every((name,i) => pk[i].name === name && pk[i].pk === i+1)) return false;
+    }
+    const indexes = (await db.prepare("SELECT name,sql FROM sqlite_master WHERE type='index' AND tbl_name='resource_expedition_overflow'").all()).results || [];
+    const index = indexes.find(row => row.name === "idx_expedition_overflow_kingdom");
+    if (normalizedIndexSql(index?.sql) !== normalizedIndexSql("CREATE INDEX idx_expedition_overflow_kingdom ON resource_expedition_overflow(kingdom_id,expedition_id) WHERE remaining>0")) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
