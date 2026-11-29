@@ -134,7 +134,7 @@ test("world terrain blends and river ribbons are deterministic, bounded, above g
  assert.equal(ribbon.positions.length,49*2*3);assert.equal(ribbon.indices.length,48*6);
  for(let i=0;i<ribbon.positions.length;i+=3){const [x,y,z]=ribbon.positions.slice(i,i+3);assert.ok(y>worldTerrainHeight(x,z)-.25&&y<worldTerrainHeight(x,z)+.1);}
  assert.ok(ribbon.indices.every(i=>Number.isInteger(i)&&i>=0&&i<98));
- const source=await read("world-map-3d.js");assert.match(source,/worldRiverRibbon\(/);assert.match(source,/worldRiverDistance\(x,z\)<3/);assert.match(source,/shared\.terrainGround/);
+ const source=await read("world-map-3d.js");assert.match(source,/worldRiverRibbon\(/);assert.match(source,/worldTerrainBlend\(x,z\)/);assert.match(source,/worldRiverRibbon\(\{segments,halfWidth:width,offset\}\)/);assert.doesNotMatch(source,/addInstancedForest|forestPositions/);assert.match(source,/shared\.terrainGround/);
  assert.doesNotMatch(source,/TubeGeometry\(river,/);
 });
 
