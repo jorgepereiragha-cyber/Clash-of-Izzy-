@@ -153,16 +153,21 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
   // Create discoverable kingdoms using the real public game flow before load.
   // Synthetic transport identities alone have neither nicknames nor kingdoms.
   const searchableNicknames=new Set();
+  const gameplayFixtures=[];
   for(let i=0;i<6;i++){
    const nickname="SyntheticLord"+String(i).padStart(2,"0");
    const started=await api("/api/game/start",{method:"POST",body:{}});
    assert.equal(started.status,201,"create local search fixture kingdom");
    assert.ok(started.data.token);
+   const kingdomId=Number(started.data.state?.kingdom?.id);
+   assert.ok(Number.isSafeInteger(kingdomId)&&kingdomId>0);
+   gameplayFixtures.push({token:started.data.token,kingdomId});
    const named=await api("/api/game/action",{method:"POST",token:started.data.token,body:{type:"set_nickname",nickname}});
    assert.equal(named.status,200,"register indexed public nickname");
    searchableNicknames.add(nickname);
   }
   assert.equal(searchableNicknames.size,6);
+  assert.equal(new Set(gameplayFixtures.map(f=>f.kingdomId)).size,6);
 
   for(let offset=0;offset<players.length;offset+=25){
    const outcomes=await Promise.allSettled(players.slice(offset,offset+25).map(player=>connect(baseUrl,api,player)));
@@ -206,7 +211,7 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
   assert.equal(reconnectLatencies.length,30);
   await verifyAllPongs();
   // Sustain all 300 sessions for 30 seconds after reconnect, with concurrent D1 health probes.
-  const holdStart=performance.now(),roundLatencies=[],healthLatencies=[],searchLatencies=[];
+  const holdStart=performance.now(),roundLatencies=[],healthLatencies=[],searchLatencies=[],gameplayLatencies=[];
   for(let round=0;round<3;round++){
    await delay(10000);
    const roundStart=performance.now();
@@ -241,7 +246,23 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
      if(failed)throw failed.reason;
     }
    };
-   const outcomes=await Promise.allSettled([verifyAllPongs(),health(),search()]);
+   // Exercise full kingdom state, not only synthetic transport and search identities.
+   const gameplay=async()=>{
+    const reads=await Promise.allSettled(gameplayFixtures.map(async fixture=>{
+     const started=performance.now();
+     const response=await api("/api/game/state",{token:fixture.token});
+     gameplayLatencies.push(performance.now()-started);
+     assert.equal(response.status,200,"kingdom state under realtime load");
+     const state=response.data.state;
+     assert.equal(Number(state?.kingdom?.id),fixture.kingdomId,"session must retain its own kingdom");
+     for(const key of ["food","wood","stone","iron","gold"])assert.ok(Number.isFinite(Number(state.kingdom[key]))&&Number(state.kingdom[key])>=0,"valid kingdom resource: "+key);
+     assert.ok(Array.isArray(state.troops),"troops loaded");
+     assert.ok(Array.isArray(state.heroInventory)&&state.heroInventory.length>=1,"initial hero loaded");
+    }));
+    const failed=reads.find(result=>result.status==="rejected");
+    if(failed)throw failed.reason;
+   };
+   const outcomes=await Promise.allSettled([verifyAllPongs(),health(),search(),gameplay()]);
    const failed=outcomes.find(result=>result.status==="rejected");
    if(failed)throw failed.reason;
    roundLatencies.push(Math.round(performance.now()-roundStart));
@@ -251,6 +272,10 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
   assert.ok(heartbeatLatencies.every(ms=>Number.isFinite(ms)&&ms>=0&&ms<15000));
   assert.equal(searchLatencies.length,90,"90 authenticated searches during sustained realtime");
   assert.ok(searchLatencies.every(ms=>Number.isFinite(ms)&&ms>=0&&ms<15000));
+  assert.equal(gameplayLatencies.length,18,"six complete kingdoms across three rounds");
+  assert.ok(gameplayLatencies.every(ms=>Number.isFinite(ms)&&ms>=0&&ms<15000));
+  const sortedGameplay=[...gameplayLatencies].sort((a,b)=>a-b);
+  t.diagnostic(JSON.stringify({environment:"local",scenario:"realtime+kingdom-state",samples:sortedGameplay.length,distinctKingdoms:gameplayFixtures.length,openSockets:live.size,p95Ms:Math.round(sortedGameplay[Math.ceil(sortedGameplay.length*.95)-1]),maxMs:Math.round(sortedGameplay.at(-1))}));
   const sortedSearch=[...searchLatencies].sort((a,b)=>a-b);
   t.diagnostic(JSON.stringify({environment:"local",scenario:"realtime+authenticated-search",searchSamples:sortedSearch.length,searchP95Ms:Math.round(sortedSearch[Math.ceil(sortedSearch.length*.95)-1]),searchP99Ms:Math.round(sortedSearch[Math.ceil(sortedSearch.length*.99)-1]),searchMaxMs:Math.round(sortedSearch.at(-1))}));
   const sortedHeartbeat=[...heartbeatLatencies].sort((a,b)=>a-b);
