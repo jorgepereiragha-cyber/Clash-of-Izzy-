@@ -410,3 +410,19 @@ test("simultaneous recalls and late retries preserve exactly one empty return",a
   assert.equal((await recallEmptyResourceExpedition(db,{...args,kingdomId:2})).code,"NOT_FOUND");
  }finally{sql.close();}
 });
+
+test("preview accounting is independent, explicit, and cannot enable dispatch",async()=>{
+ const {expeditionDispatchEnabled,withExpeditionSlotGuard}=await import("../resource-expedition-accounting.js");
+ const preview={ENVIRONMENT:"preview",PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true"};
+ const betaFlags={GAME_4X_SYSTEMS_ENABLED:"true",BETA_GATHERING_5M_ENABLED:"true",BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"true",BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true"};
+ assert.equal(expeditionAccountingEnabled(preview),true);
+ assert.equal(expeditionAccountingEnabled({...preview,PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:true}),false);
+ assert.equal(expeditionAccountingEnabled({ENVIRONMENT:"preview",...betaFlags}),false);
+ assert.equal(expeditionAccountingEnabled({...preview,ENVIRONMENT:"production"}),false);
+ assert.equal(expeditionDispatchEnabled({...preview,...betaFlags}),false);
+ assert.match(expeditionSlotSuffix(preview,"?"),/resource_expeditions/);
+ assert.match(expeditionTroopSuffix(preview,"kingdoms.id"),/resource_expeditions/);
+ const sql="(SELECT COUNT(*) FROM marches WHERE kingdom_id=? AND status='marching')<?";
+ assert.match(withExpeditionSlotGuard(sql,preview,"?"),/resource_expeditions/);
+ assert.equal(withExpeditionSlotGuard(sql,{ENVIRONMENT:"preview"},"?"),sql);
+});
