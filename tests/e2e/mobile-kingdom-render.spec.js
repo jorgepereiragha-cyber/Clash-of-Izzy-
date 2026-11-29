@@ -451,3 +451,30 @@ test("2D city paints local atlas art and troop preview follows selection",async(
  await mkdir("test-results/beta-visual",{recursive:true});
  await page.locator("#coiCityGrid").screenshot({path:"test-results/beta-visual/special-landmarks-layout.png"});
  });
+
+
+test("civilization preview loads its public modules and never posts game actions",async({page,request})=>{
+ const {actions}=await installApiFixtures(page);
+ for(const path of ["/civilization-catalog.js","/scripts/civilization-lab.js"]){
+  const asset=await request.get(path);
+  expect(asset.ok(),path).toBe(true);
+  expect(asset.headers()["content-type"]).toMatch(/javascript/);
+ }
+ for(const path of ["/game-adapter.js","/civilization-state.js"]){
+  const asset=await request.get(path);
+  expect(asset.headers()["content-type"]||"").not.toMatch(/javascript/);
+ }
+ await page.goto("/kingdom.html");
+ await expect(page.locator("#game")).toBeVisible();
+ const panel=page.locator("#civilizationLab");
+ await expect(panel.locator("#civilizationChoices > div")).toHaveCount(3);
+ await expect(panel.getByText("Seleção permanente ainda indisponível.")).toBeAttached();
+ await expect(panel.getByRole("button",{name:"Primeira escolha gratuita"})).toHaveCount(3);
+ for(const button of await panel.getByRole("button",{name:"Primeira escolha gratuita"}).all())await expect(button).toBeDisabled();
+ // The laboratory can be in a collapsed game panel; execute its real DOM click handlers.
+ await panel.getByRole("button",{name:"Comparar defensiva"}).evaluate(button=>button.click());
+ await expect(panel.locator("#civilizationResult")).toContainText("dano recebido 950");
+ await panel.getByRole("button",{name:"Comparar ofensiva"}).evaluate(button=>button.click());
+ await expect(panel.locator("#civilizationResult")).toContainText("ataque 1.050");
+ expect(actions).toEqual([]);
+});

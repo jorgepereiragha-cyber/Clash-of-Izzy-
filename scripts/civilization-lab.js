@@ -25,7 +25,7 @@ if(root&&result){
  function refreshSelection(){
   const state=window.__coiCivilizationState,status=document.getElementById("civilizationSelectionStatus");
   for(const {civ,select} of selectionButtons){select.disabled=!state||!state.idle||state.selected===civ.id||Boolean(state.selected&&(state.decrees<1||state.serverTime<state.nextChangeAt));select.textContent=state?.selected===civ.id?"Civilização atual":state?.selected?"Trocar · 1 decreto":"Primeira escolha gratuita";}
-  if(status)status.textContent=state?"Decretos: "+state.decrees+" · "+(state.selected?"Próxima troca: "+new Date(state.nextChangeAt*1000).toLocaleString("pt-BR"):"Primeira escolha gratuita")+" · "+(state.idle?"Sem marchas ou comícios ativos.":"Operação militar ativa.")+" Bônus reais desativados.":"Seleção permanente ainda indisponível.";
+  if(status)status.textContent=state?"Decretos: "+state.decrees+" · "+(state.selected?"Próxima troca: "+new Date(state.nextChangeAt*1000).toLocaleString("pt-BR"):"Primeira escolha gratuita")+" · "+(state.idle?"Sem marchas, expedições, comícios ou guarnições ativas.":"Operação militar ativa.")+" Bônus reais desativados.":"Seleção permanente ainda indisponível.";
  }
  window.addEventListener("coi:kingdom-render",refreshSelection);refreshSelection();
 }
