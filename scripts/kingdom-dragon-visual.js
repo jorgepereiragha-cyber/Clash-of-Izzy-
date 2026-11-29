@@ -36,7 +36,7 @@ export function projectDragonVisual(row) {
 }
 export function makeDragonFigure(THREE, visual, tier) {
  const [bodyColor,wingColor,crestColor]=DRAGON_PALETTES[visual.key];
- const root=new THREE.Group(), wings=[];
+ const root=new THREE.Group(), wings=[], tail=[];
  const bodyMat=new THREE.MeshStandardMaterial({color:bodyColor,roughness:.72,metalness:.12,flatShading:true});
  const wingMat=new THREE.MeshStandardMaterial({color:wingColor,roughness:.79,side:THREE.DoubleSide,flatShading:true});
  const crestMat=new THREE.MeshStandardMaterial({color:crestColor,roughness:.48,metalness:.22});
@@ -44,10 +44,20 @@ export function makeDragonFigure(THREE, visual, tier) {
   const obj=new THREE.Mesh(geom,mat);obj.position.set(x,y,z);obj.scale.set(sx,sy,sz);
   obj.castShadow=false;obj.receiveShadow=false;parent.add(obj);return obj;
  }
- const body=(x,y,z,sx,sy,sz)=>mesh(root,new THREE.IcosahedronGeometry(1,1),bodyMat,x,y,z,sx,sy,sz);
+ // Shared only within this figure; scene teardown deduplicates geometry disposal.
+ const bodyGeometry=new THREE.IcosahedronGeometry(1,tier==="low"?0:1);
+ const body=(x,y,z,sx,sy,sz,parent=root)=>mesh(parent,bodyGeometry,bodyMat,x,y,z,sx,sy,sz);
  body(0,0,0,.32,.35,.68);body(0,.19,.47,.19,.27,.38);body(0,.38,.72,.23,.19,.26);
  body(0,.29,.92,.15,.11,.17);
- for(let i=0;i<4;i++)body(0,-.10-i*.045,-.60-i*.20,.17-i*.027,.16-i*.023,.25);
+ // Four existing tail meshes on nested joints, preserving the rest silhouette.
+ let tailParent=root;
+ for(let i=0;i<4;i++){
+  const joint=new THREE.Group();
+  joint.position.set(0,i===0?-.10:-.045,i===0?-.48:-.20);
+  tailParent.add(joint);tail.push(joint);
+  body(0,0,-.12,.17-i*.027,.16-i*.023,.25,joint);
+  tailParent=joint;
+ }
  for(const s of [-1,1]){
   for(const z of [-.36,.24])body(s*.23,-.25,z,.10,.20,.14);
   const horn=mesh(root,new THREE.ConeGeometry(.065,.23,5),crestMat,s*.12,.58,.68);
@@ -67,7 +77,7 @@ export function makeDragonFigure(THREE, visual, tier) {
   mesh(root,new THREE.ConeGeometry(.055,.17,5),crestMat,0,.34-i*.025,.25-i*.22);
  }
  configureDragonRoot(root, visual);
- return {root,wings};
+ return {root,wings,tail};
 }
 // The normalized template owns geometry and textures; each equipped clone owns
 // only its tinted materials, skeletons and animation mixer.
@@ -103,6 +113,12 @@ export function disposeImportedDragonFigure(figure){
 }
 export function poseDragon(figure,time,animated) {
  if(figure.imported){figure.mixer.setTime(animated?time:0);return;}
- const phase=animated?Math.sin(time*2.6):0;
+ const elapsed=Number.isFinite(time)?time:0;
+ const phase=animated?Math.sin(elapsed*2.6):0;
  for(const {wing,sign} of figure.wings)wing.rotation.z=sign*(.18+phase*.36);
+ // A traveling tail wave follows the wing beat; no additional meshes or lights.
+ for(const [index,joint] of (figure.tail||[]).entries()){
+  joint.rotation.y=animated?Math.sin(elapsed*2.6-index*.65)*.12:0;
+  joint.rotation.x=animated?Math.cos(elapsed*2.6-index*.65)*.035:0;
+ }
 }
