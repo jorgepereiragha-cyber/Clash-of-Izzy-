@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { performance } from "node:perf_hooks";
+import { assertAndroidReleaseServer } from "./check-android-release-server.mjs";
 
 const PREVIEW_MARKER = /(^|[.-])(preview|staging)([.-]|$)/;
 const PROD_HOST = "clash-of-izzy.jorgepereiragha.workers.dev";
@@ -47,9 +48,11 @@ export async function runStagingLoad({
   requests = 1000,
   concurrency = 25,
   timeoutMs = 8000,
+  requireFullGameplay = false,
   fetchImpl = fetch,
 } = {}) {
   const origin = validateStagingTarget(targetUrl);
+  if (typeof requireFullGameplay !== "boolean") throw new Error("requireFullGameplay deve ser booleano.");
   if (!Number.isSafeInteger(requests) || requests < 1 || requests > 1000) {
     throw new Error("requests deve estar entre 1 e 1000.");
   }
@@ -105,6 +108,17 @@ export async function runStagingLoad({
         // HTTP 200 alone may be a cached HTML fallback or an unhealthy API.
         let health;
         try { health = JSON.parse(body); } catch {}
+        // The initial preflight is not enough: a deployment or configuration change
+        // during the probe must never silently downgrade a gameplay acceptance.
+        if (requireFullGameplay) {
+          try { assertAndroidReleaseServer(health, status); }
+          catch {
+            stopReason ??= "GAMEPLAY_READINESS_LOST";
+            failures++;
+            errors.InvalidGameplayContract = (errors.InvalidGameplayContract || 0) + 1;
+            continue;
+          }
+        }
         if (health?.ok === true && health?.status === "ready" &&
             health?.checks?.database === true && health?.checks?.session === true &&
             health?.checks?.schema === true && Array.isArray(health?.missingTables) &&
@@ -134,7 +148,7 @@ export async function runStagingLoad({
   const thresholds = { successRateMin: 0.99, p95MsMax: 1500 };
   return {
     origin, endpoint: "/api/health", mode: "GET-only", targetRequests: requests,
-    concurrency, peakInFlight, completed, unattempted, stopReason,
+    concurrency, requireFullGameplay, peakInFlight, completed, unattempted, stopReason,
     successes, failures, successRate,
     latencyMs: { p50: percentile(durations, 50), p95: p95Ms, p99: percentile(durations, 99) },
     throughputPerSecond: Math.round((completed / elapsedSeconds) * 100) / 100,
@@ -155,6 +169,7 @@ async function main() {
     targetUrl: process.env.LOAD_TARGET_URL,
     requests,
     concurrency,
+    requireFullGameplay: process.env.REQUIRE_FULL_GAMEPLAY === "true",
   });
   console.log(JSON.stringify(result, null, 2));
   if (!result.passed) process.exitCode = 1;

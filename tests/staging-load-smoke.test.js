@@ -186,3 +186,31 @@ test("503 Retry-After HTTP-date also terminates the probe without retries", asyn
   assert.equal(result.unattempted, 9);
   assert.equal(result.passed, false);
 });
+
+const fullHealth = {...JSON.parse(readyHealth),androidApiContract:"eldoria-android-v1",gameplayReadiness:Object.fromEntries(["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","worldInvalidation"].map(key=>[key,true]))};
+
+test("full gameplay load stops when a capability disappears after initial success",async()=>{
+  let calls=0;
+  const result=await runStagingLoad({targetUrl:"https://staging.clashofbrazil.com/",requests:1000,concurrency:1,requireFullGameplay:true,fetchImpl:async()=>{
+    calls++;
+    return Response.json(calls===1?fullHealth:{...fullHealth,gameplayReadiness:{...fullHealth.gameplayReadiness,expeditionDispatch:false}});
+  }});
+  assert.equal(calls,2);
+  assert.equal(result.successes,1);
+  assert.equal(result.stopReason,"GAMEPLAY_READINESS_LOST");
+  assert.equal(result.fetchErrors.InvalidGameplayContract,1);
+  assert.equal(result.passed,false);
+});
+
+test("full gameplay load accepts only the complete release contract, legacy mode remains unchanged",async()=>{
+  const targetUrl="https://staging.clashofbrazil.com/";
+  const good=await runStagingLoad({targetUrl,requests:3,concurrency:1,requireFullGameplay:true,fetchImpl:async()=>Response.json(fullHealth)});
+  assert.equal(good.passed,true);
+  assert.equal(good.requireFullGameplay,true);
+  for(const bad of [JSON.parse(readyHealth),{...fullHealth,androidApiContract:"legacy"}]){
+    const result=await runStagingLoad({targetUrl,requests:3,concurrency:1,requireFullGameplay:true,fetchImpl:async()=>Response.json(bad)});
+    assert.equal(result.passed,false);
+    assert.equal(result.stopReason,"GAMEPLAY_READINESS_LOST");
+  }
+  await assert.rejects(runStagingLoad({targetUrl,requireFullGameplay:"true"}),/booleano/);
+});
