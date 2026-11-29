@@ -27,6 +27,8 @@ jobs:
         run: node --test tests/staging-load-smoke.test.js
       - name: Rally ownership, settlement rollback and resource regeneration
         run: node --test tests/rally-troop-ownership.test.js
+      - name: Individual expeditions - schema, ownership, resource settlement and visual contracts
+        run: node --test tests/resource-expedition-schema.test.js tests/resource-expedition-dispatch.test.js tests/resource-expedition-api.test.js tests/resource-expedition-visuals.test.js
       - name: Collective rally capacity and concurrent joins
         run: node --test tests/rally-capacity.test.js
       - name: Tactical combat versioning and deterministic simulations
