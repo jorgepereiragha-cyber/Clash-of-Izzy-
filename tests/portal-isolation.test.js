@@ -114,7 +114,7 @@ test("marca Eldoria consistente no portal e aplicativo sem alterar identificador
   const [portal,publicPortal,index,manifest,android,activity,logo]=await Promise.all(["portal.html","public-portal/portal.html","index.html","manifest.json","android-sideload/app/src/main/AndroidManifest.xml","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java","logo.svg"].map(read));
   assert.equal(portal,publicPortal);
   assert.match(portal,/<h1>CLASH OF <span class="golden">ELDORIA<\/span><\/h1>/);
-  assert.match(portal,/Baixar aplicativo<\/a>/);
+  assert.match(portal,/Baixar APK Android<\/a>/);
   assert.match(portal,/clash-of-izzy-android\.apk/);
   assert.match(index,/CLASH OF ELDORIA/);
   assert.equal(JSON.parse(manifest).name,"Clash of Eldoria");

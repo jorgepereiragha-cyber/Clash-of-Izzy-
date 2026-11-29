@@ -111,6 +111,8 @@ test("Android: invite APK remains visible when commercial release is unavailable
  await page.goto("/portal.html");
  await expect(page.locator("#download-invite")).toBeVisible();
  await expect(page.locator("#download-invite")).toHaveAttribute("href",base+inviteName);
+ await expect(page.locator("#invite-download-status")).toBeVisible();
+ await expect(page.locator("#invite-download-status")).toHaveText("Código de convite obrigatório.");
  await expect(page.locator("#download-apk")).not.toBeVisible();
  await expect(page.locator(".download:visible")).toHaveCount(1);
  await expect(page.locator("#invite-checksum")).toHaveAttribute("href",base+inviteName+".sha256");
@@ -125,5 +127,6 @@ test("official release takes precedence when both Android installers exist",asyn
  await expect(page.locator("#download-apk")).toHaveAttribute("href",prefix+apk);
  await expect(page.locator("#download-invite")).toHaveAttribute("href",/android-access-v11/);
  await expect(page.locator("#download-invite")).toBeHidden();
+ await expect(page.locator("#invite-download-status")).toBeHidden();
  await expect(page.locator(".download:visible")).toHaveCount(1);
 });
