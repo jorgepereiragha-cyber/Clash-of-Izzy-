@@ -8,7 +8,7 @@ const PREVIEW_ID = "6674c0ac-3636-4e57-bff8-23cf60ab9637";
 const PROD_ID = "7e63af59-d9ff-4159-a9cf-b02e35b92605";
 const SQL = Object.freeze({
   history: "SELECT name FROM d1_migrations ORDER BY id",
-  tables: "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('players','daily_reward_claims','onboarding_bonus_claims','support_orders','kingdom_buildings')",
+  tables: "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('players','daily_reward_claims','onboarding_bonus_claims','support_orders','kingdom_buildings','kingdoms','army_units','marches','resource_nodes','resource_ledger','intermediate_resources','city_defenses','kingdom_progression','progression_xp_ledger','city_special_buildings','world_monsters','resource_expeditions')",
   count: "SELECT COUNT(*) AS n FROM players"
 });
 export function normalizeToken(value) {
@@ -20,8 +20,10 @@ export function normalizeToken(value) {
   return token;
 }
 export function canonicalHistory(files) {
-  const expected = files.filter(n => /^00\d{2}_.+\.sql$/.test(n) && Number(n.slice(0,4)) <= 41).sort();
+  const expected = files.filter(n => /^\d{4}_.+\.sql$/.test(n)).sort();
   if (!expected.includes("0041_4x_industries_defenses_progression.sql")) throw new Error("Missing 0041 SQL source.");
+  if (!expected.includes("0051_resource_expeditions.sql")) throw new Error("Missing 0051 SQL source.");
+  if (new Set(expected.map(n => n.slice(0,4))).size !== expected.length) throw new Error("Duplicate migration number.");
   return expected;
 }
 export async function auditPreview({ fetchImpl, token, accountId, migrationFiles }) {
@@ -50,20 +52,20 @@ export async function auditPreview({ fetchImpl, token, accountId, migrationFiles
   const unexpected = history.filter(name => !expected.includes(name));
   const duplicateNames = history.length !== new Set(history).size;
   const last = history.at(-1) || null;
-  const required = ["players","kingdom_buildings","daily_reward_claims","onboarding_bonus_claims","support_orders"];
+  const required = ["players","daily_reward_claims","onboarding_bonus_claims","support_orders","kingdom_buildings","kingdoms","army_units","marches","resource_nodes","resource_ledger","intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger","city_special_buildings","world_monsters","resource_expeditions"];
   const missingTables = required.filter(name => !tables.has(name));
   let playerCount = null;
   if (tables.has("players")) {
     const rows = await readOnly(SQL.count);
-    playerCount = rows.length === 1 && Number.isSafeInteger(Number(rows[0]?.n)) ? Number(rows[0].n) : null;
+    playerCount = rows.length === 1 && Number.isSafeInteger(rows[0]?.n) && rows[0].n >= 0 ? rows[0].n : null;
   }
   const ready = history.length === expected.length && historicalMissing.length === 0 &&
     unexpected.length === 0 && !duplicateNames &&
-    last === "0041_4x_industries_defenses_progression.sql" &&
+    history.every((name,index) => name === expected[index]) &&
     missingTables.length === 0 && playerCount === 0;
   return {
     mode: "read-only", database: "Preview", productionAccess: false, productionWrites: 0,
-    latestMigration: last, appliedCount: history.length, expectedThrough0041Count: expected.length,
+    latestMigration: last, appliedCount: history.length, expectedMigrationCount: expected.length, expectedLatestMigration: expected.at(-1),
     missingMigrationFilenames: historicalMissing, unexpectedMigrationFilenames: unexpected,
     duplicateNames, missingRequiredTables: missingTables, playerCount,
     safeToReview4XPreviewSmoke: ready
@@ -83,7 +85,7 @@ async function main() {
     const {appendFile} = await import("node:fs/promises");
     await appendFile(process.env.GITHUB_STEP_SUMMARY,
       "## D1 Preview - somente leitura\n" +
-      "- Schema 4X completo: " + report.safeToReview4XPreviewSmoke + "\n" +
+      "- Schema de homologação completo: " + report.safeToReview4XPreviewSmoke + "\n" +
       "- Ultima migration: " + report.latestMigration + "\n" +
       "- Migrações ausentes: " + report.missingMigrationFilenames.join(", ") + "\n" +
       "- Tabelas ausentes: " + report.missingRequiredTables.join(", ") + "\n" +
