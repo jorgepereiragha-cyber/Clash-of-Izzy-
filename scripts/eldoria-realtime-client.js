@@ -12,6 +12,13 @@ export function realtimeRetryDelay(attempt, random = Math.random) {
   return Math.floor(cap / 2 + fraction * cap / 2);
 }
 
+// Spread periodic heartbeats across clients after synchronized login/reconnect.
+export function realtimeHeartbeatDelay(random = Math.random) {
+  const sample = random();
+  const fraction = Number.isFinite(sample) ? Math.max(0, Math.min(1, sample)) : 0.5;
+  return Math.floor(27000 + fraction * 6000);
+}
+
 export function readGameToken(storageA, storageB) {
   for (const storage of [storageA, storageB]) {
     try {
@@ -184,7 +191,7 @@ export function startRealtimePresence({
           awaitingPong = true;
           try { client.send(JSON.stringify({ type: "ping" })); }
           catch { connectionFailed("Falha no sinal de atividade; reconectando."); }
-        }, 30000);
+        }, realtimeHeartbeatDelay());
         // Invalidations may have been missed during the disconnect.
         onWorldChanged();
       });
