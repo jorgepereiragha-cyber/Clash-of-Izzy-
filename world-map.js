@@ -43,7 +43,7 @@ const RESOURCE = {
   gold: { icon: "🪙", label: "Ouro" },
 };
 const TERRAIN = {
-  forest: { icon: "🌲", label: "Floresta" },
+  forest: { icon: "🪵", label: "Floresta" },
   plains: { icon: "🌾", label: "Planície" },
   mountain: { icon: "⛰️", label: "Montanha" },
 };
