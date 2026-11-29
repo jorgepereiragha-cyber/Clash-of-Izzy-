@@ -1,7 +1,13 @@
 import { pathToFileURL } from "node:url";
 import { performance } from "node:perf_hooks";
 
-const PREVIEW_MARKER = /(^|[.-])(preview|staging)([.-]|$)/;
+const ISOLATED_BETA_HOST = "clash-of-izzy-beta.jorgepereiragha.workers.dev";
+const STAGING_HOSTS = new Set([
+  "preview.clash-of-izzy.jorgepereiragha.workers.dev",
+  "clash-of-izzy-preview.jorgepereiragha.workers.dev",
+  "staging.clashofbrazil.com",
+  ISOLATED_BETA_HOST,
+]);
 const PROD_HOST = "clash-of-izzy.jorgepereiragha.workers.dev";
 
 export function validateStagingTarget(value) {
@@ -22,10 +28,7 @@ export function validateStagingTarget(value) {
   if (host === PROD_HOST || host === "clashofbrazil.com" || host === "www.clashofbrazil.com") {
     throw new Error("É proibido executar o teste de carga em produção.");
   }
-  const approvedWorkersPreview = host.endsWith(".workers.dev") &&
-    host.includes("clash-of-izzy") && PREVIEW_MARKER.test(host);
-  const approvedCustomStaging = host === "staging.clashofbrazil.com";
-  if (!approvedWorkersPreview && !approvedCustomStaging) {
+  if (!STAGING_HOSTS.has(host)) {
     throw new Error("Destino não é um staging/preview autorizado do Clash of Izzy.");
   }
   return target.origin;
@@ -85,12 +88,26 @@ export async function runStagingLoad({
           signal: AbortSignal.timeout(timeoutMs),
           headers: { "Accept": "application/json", "User-Agent": "Clash-of-Izzy-staging-probe/1.0" }
         });
-        // Always consume the response body so fetch connections can be reused.
-        await response.arrayBuffer();
         const status = Number(response.status);
         counts[status] = (counts[status] || 0) + 1;
-        if (status === 200) successes++;
-        else failures++;
+        if (status !== 200) {
+          await response.arrayBuffer();
+          failures++;
+        } else {
+          const body = await response.json();
+          const ready = body?.ok === true && body.status === "ready" &&
+            body.checks?.database === true && body.checks?.schema === true &&
+            body.checks?.session === true &&
+            Array.isArray(body.missingTables) && body.missingTables.length === 0 &&
+            (new URL(origin).hostname !== ISOLATED_BETA_HOST ||
+              (body.checks.expeditionSchema === true &&
+                Array.isArray(body.missingTriggers) && body.missingTriggers.length === 0));
+          if (ready) successes++;
+          else {
+            failures++;
+            errors.HealthContractMismatch = (errors.HealthContractMismatch || 0) + 1;
+          }
+        }
       } catch (error) {
         failures++;
         const message = String(error?.name || "FetchError").slice(0, 60);
