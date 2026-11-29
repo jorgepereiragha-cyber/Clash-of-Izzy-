@@ -7,7 +7,7 @@ import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
-import { selectKingdomQualityProfile, calculateKingdomPixelRatio, createFrameTimingSampler, createFrameSessionSampler, createAdaptivePixelScaleController } from "./kingdom-quality.js";
+import { selectKingdomQualityProfile, calculateKingdomPixelRatio, createFrameTimingSampler, createFrameSessionSampler, createAdaptivePixelScaleController, selectAssetDecoderWorkerLimit } from "./kingdom-quality.js";
 import { readGraphicsChoice, getGraphicsStorage } from "./kingdom-visual-preferences.js";
 import { planArmyFigures, createProceduralUnit, troopAnimationPhase } from "./kingdom-army-visual.js";
 import { readCityFootprint, cityModelAnchor, cityModelFit, CITY_TILE_WORLD, planCityStreetCells } from "./city-art-layout.js";
@@ -17,7 +17,7 @@ import { AdvancedShaders } from "./advanced-shaders.js";
 import { applyCastleVisualUpgrades, disposeCastleVisualUpgrades } from "./castle-visual-upgrades.js";
 import { planSpecialCityLandmarks } from "./kingdom-special-landmarks.js";
 import { approvedManifestEntry } from "./art-license-policy.js";
-import { CITY_SCANNED_MATERIALS, scannedMaterialResolution, neutralizeScanColor } from "./city-scanned-materials.js";
+import { CITY_SCANNED_MATERIALS, scannedMaterialResolution, neutralizeScanColor, fitScannedMaterialSize } from "./city-scanned-materials.js";
 
 const host = document.getElementById("city");
 if (host && "WebGLRenderingContext" in window) {
@@ -405,8 +405,9 @@ if (host && "WebGLRenderingContext" in window) {
       const [color,normal]=await Promise.all([loader.loadAsync(paths.color),loader.loadAsync(paths.normal)]);
       if(disposed||!renderer||!scene)return;
       const createMap=(image,isColor)=>{
-        const canvas=document.createElement("canvas");canvas.width=resolution;
-        canvas.height=Math.max(1,Math.round(resolution*image.height/image.width));
+        const size=fitScannedMaterialSize(image.width,image.height,resolution);
+        const canvas=document.createElement("canvas");canvas.width=size.width;
+        canvas.height=size.height;
         const ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas indisponível");
         ctx.drawImage(image,0,0,canvas.width,canvas.height);
         if(isColor){const data=ctx.getImageData(0,0,canvas.width,canvas.height);neutralizeScanColor(data.data);ctx.putImageData(data,0,0);}
@@ -1797,10 +1798,13 @@ if (host && "WebGLRenderingContext" in window) {
         console.info("Clash of Izzy: shader premium indisponível; mantendo renderização padrão.", shaderError);
       }
     }
+    const decoderWorkerLimit=selectAssetDecoderWorkerLimit(qualityProfile,navigator.hardwareConcurrency);
     ktx2 = new KTX2Loader();
+    ktx2.setWorkerLimit(decoderWorkerLimit);
     ktx2.setTranscoderPath("/vendor/three/examples/jsm/libs/basis/");
     ktx2.detectSupport(renderer);
     draco = new DRACOLoader();
+    draco.setWorkerLimit(decoderWorkerLimit);
     draco.setDecoderPath("/vendor/three/examples/jsm/libs/draco/");
     gltfLoader = new GLTFLoader();
     gltfLoader.setDRACOLoader(draco);
@@ -1832,6 +1836,7 @@ if (host && "WebGLRenderingContext" in window) {
         cityPavedPlots:cityStreetMeshes[0]?.userData.coIPlazaCount||0,
         cityArtLayout:activeModels.filter(m=>!m.userData.coISpecial).map(m=>({type:m.userData.coIType,x:m.position.x,z:m.position.z,scale:m.userData.coIArtScale})),
         surfaceTextureSize: qualityProfile.surfaceTextureSize,
+        decoderWorkerLimit,
         pbrMaps: qualityProfile.pbrMaps,
         loadedGlbTemplates: { buildings: glbTemplates.size, props: glbPropTemplates.size, units: glbUnitTemplates.size },
         pendingGlbLoads: glbLoadPromises.size,

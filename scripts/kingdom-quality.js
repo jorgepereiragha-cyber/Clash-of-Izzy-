@@ -193,3 +193,11 @@ export function createFrameSessionSampler() {
     }
   });
 }
+
+
+// Independent Draco and Basis worker pools share the same mobile CPU budget.
+// Unknown hardware stays conservative; the graphics tier cannot override core limits.
+export function selectAssetDecoderWorkerLimit(profile, hardwareConcurrency){
+ const cores=Number(hardwareConcurrency);
+ return profile?.tier==="high" && Number.isFinite(cores) && cores>=8 ? 2 : 1;
+}
