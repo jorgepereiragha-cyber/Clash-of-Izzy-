@@ -4,9 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       versao:
-        description: "Versao Android (exemplo: 1.0.0)"
+        description: "Versao Android homologada (2.0.0 para o novo ciclo)"
         type: string
         required: true
+        default: "2.0.0"
       codigo_versao:
         description: "VersionCode minimo: 4 (atualiza o APK candidato 0.9.2)"
         type: string
@@ -181,7 +182,7 @@ jobs:
             "$RUNNER_TEMP/clash-of-izzy-android.apk" \
             "$RUNNER_TEMP/clash-of-izzy-android.apk.sha256" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "Clash of Izzy Android $tag" \
+            --title "Clash of Eldoria Android $tag" \
             --notes "APK Android assinado, instalado fora da Play Store. Confira a integridade pelo SHA-256. Requer internet e backend do jogo."
           verified="$(mktemp -d "$RUNNER_TEMP/izzy-verified.XXXXXX")"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$verified" \

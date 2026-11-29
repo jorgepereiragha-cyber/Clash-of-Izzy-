@@ -65,7 +65,7 @@ test('APK client keeps city navigation and official game backend separate', () =
 
 test('Tela de abertura nativa usa a identidade do jogo e libera acesso quando a pagina conclui', () => {
   assert.match(activity, /GradientDrawable\.Orientation\.TOP_BOTTOM/);
-  assert.match(activity, /loadingTitle\.setText\("CLASH OF IZZY"\)/);
+  assert.match(activity, /loadingTitle\.setText\("CLASH OF ELDORIA"\)/);
   assert.match(activity, /loadingPanel\.setVisibility\(View\.GONE\)/);
   assert.match(activity, /if \(!hasLoadedPage\) \{\s*loadingPanel\.setVisibility\(View\.VISIBLE\);\s*scheduleStartupTimeout\(\);/);
   assert.match(activity, /progress\.setProgressTintList/);
@@ -161,4 +161,13 @@ test('Modo imersivo Android restaura tela cheia sem bloquear gestos do sistema',
   assert.match(activity, /SYSTEM_UI_FLAG_IMMERSIVE_STICKY/);
   assert.match(activity, /onWindowFocusChanged\(boolean hasFocus\)/);
   assert.match(manifest, /android:screenOrientation="unspecified"/);
+});
+
+test('candidato Android 2.0 valida versao e preserva pacote de teste separado', () => {
+  assert.match(workflow, /ANDROID_VERSION_NAME: '2\.0\.0'/);
+  assert.match(workflow, /ANDROID_VERSION_CODE: '20000'/);
+  assert.ok(workflow.includes("name='com.clashofizzy.android.debug'"));
+  assert.ok(workflow.includes("versionName='2.0.0-teste'"));
+  assert.ok(workflow.includes("versionCode='20000'"));
+  assert.ok(workflow.includes("aapt\" dump badging"));
 });
