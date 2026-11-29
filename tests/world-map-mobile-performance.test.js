@@ -692,7 +692,35 @@ test("automatic world resolution adapts during visible marches without moving ma
  assert.equal(controller.scale,.95);
  const res=scene.slice(scene.indexOf("function applyWorldResolution()"),scene.indexOf("function dispose()"));
  assert.match(res,/preference === "auto" && quality !== "low" && !qualityDowngraded/);
- assert.match(res,/renderer\.setPixelRatio\(Math\.min\(window\.devicePixelRatio \|\| 1, profileRatioCap, pixelBudgetRatio\) \* scale\)/);
+ assert.match(res,/const ratio = Math\.min\(window\.devicePixelRatio \|\| 1, profileRatioCap, pixelBudgetRatio\) \* scale/);
+ assert.match(res,/renderer\.getPixelRatio\(\) !== ratio/);
  assert.doesNotMatch(res,/projectTerritories|camera\.|coi:world-map-projection-changed/);
  assert.match(scene,/adaptivePixelScale\.observe\(delta\)/);
+});
+
+test("world resolution skips redundant drawing-buffer resets but applies real dimension and quality changes",async()=>{
+ const scene=await read("world-map-3d.js");
+ const start=scene.indexOf("function applyWorldResolution()"),end=scene.indexOf("function dispose()",start);
+ const host={clientWidth:400,clientHeight:800};
+ const adaptivePixelScale={scale:1};
+ let ratio=1.15,width=400,height=800;
+ const calls=[];
+ const renderer={
+  getPixelRatio:()=>ratio,
+  getSize:target=>Object.assign(target,{x:width,y:height}),
+  setPixelRatio:value=>{ratio=value;calls.push(["ratio",value]);},
+  setSize:(w,h,css)=>{width=w;height=h;calls.push(["size",w,h,css]);}
+ };
+ const apply=runInNewContext(scene.slice(start,end)+"\napplyWorldResolution",{
+  disposed:false,contextLost:false,renderer,host,quality:"balanced",preference:"auto",qualityDowngraded:false,
+  adaptivePixelScale,window:{devicePixelRatio:2},THREE:{Vector2:class {}}
+ });
+ apply();apply();
+ assert.equal(calls.length,0);
+ host.clientWidth=420;apply();apply();
+ assert.deepEqual(calls,[["size",420,800,false]]);
+ adaptivePixelScale.scale=.9;apply();apply();
+ assert.equal(calls.length,2);
+ assert.equal(calls[1][0],"ratio");
+ assert.ok(Math.abs(calls[1][1]-1.035)<1e-9);
 });
