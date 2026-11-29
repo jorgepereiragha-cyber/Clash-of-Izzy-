@@ -31,7 +31,7 @@ jobs:
       - name: Report bytes and structural compatibility
         run: node scripts/report-glb-compression.mjs
       - name: Install pinned game dependencies
-        run: npm ci --ignore-scripts
+        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund three@0.187.0
       - name: Decode original and compressed models with the game loader
         run: node scripts/check-glb-candidate-decoding.mjs
       - uses: actions/upload-artifact@v4
