@@ -100,6 +100,7 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
  let child=null,output="";
  const sockets=new Set(),live=new Set(),latencies=[],reconnectLatencies=[];
  const byPlayer=new Map();
+ const heartbeatLatencies=[];
  const counts=Array(8).fill(0);
  const players=Array.from({length:300},(_,i)=>"izzy_"+i.toString(16).padStart(32,"0"));
  function tokenFor(sub){
@@ -154,11 +155,12 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
   async function verifyAllPongs(){
    assert.equal(live.size,300);
    await Promise.all([...live].map(ws=>new Promise((resolve,reject)=>{
+   const started=performance.now();
    const timer=setTimeout(()=>finish(new Error("steady-state pong timeout")),15000);
    let done=false;
    const onMessage=e=>{try{if(JSON.parse(e.data).type==="pong")finish();}catch(err){finish(err);}};
    const onClose=()=>finish(new Error("socket closed during steady state"));
-   function finish(error){if(done)return;done=true;clearTimeout(timer);ws.removeEventListener("message",onMessage);ws.removeEventListener("close",onClose);if(error)reject(error);else resolve();}
+   function finish(error){if(done)return;done=true;clearTimeout(timer);ws.removeEventListener("message",onMessage);ws.removeEventListener("close",onClose);if(error)reject(error);else {heartbeatLatencies.push(performance.now()-started);resolve();}}
    ws.addEventListener("message",onMessage);ws.addEventListener("close",onClose);
    try{ws.send('{"type":"ping"}');}catch(e){finish(e);}
   })));
@@ -201,7 +203,11 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
    roundLatencies.push(Math.round(performance.now()-roundStart));
   }
   assert.equal(live.size,300);
-  t.diagnostic(JSON.stringify({environment:"local",sustainedConnections:live.size,holdMs:Math.round(performance.now()-holdStart),heartbeatRounds:roundLatencies.length,roundLatenciesMs:roundLatencies,healthLatenciesMs:healthLatencies.map(Math.round)}));
+  assert.equal(heartbeatLatencies.length,1500,"five successful heartbeat rounds for every client");
+  assert.ok(heartbeatLatencies.every(ms=>Number.isFinite(ms)&&ms>=0&&ms<15000));
+  const sortedHeartbeat=[...heartbeatLatencies].sort((a,b)=>a-b);
+  const heartbeatPercentile=p=>Math.round(sortedHeartbeat[Math.ceil(sortedHeartbeat.length*p)-1]);
+  t.diagnostic(JSON.stringify({environment:"local",heartbeatSamples:heartbeatLatencies.length,heartbeatP50Ms:heartbeatPercentile(.5),heartbeatP95Ms:heartbeatPercentile(.95),heartbeatP99Ms:heartbeatPercentile(.99),heartbeatMaxMs:Math.round(sortedHeartbeat.at(-1)),sustainedConnections:live.size,holdMs:Math.round(performance.now()-holdStart),heartbeatRounds:roundLatencies.length,roundLatenciesMs:roundLatencies,healthLatenciesMs:healthLatencies.map(Math.round)}));
   reconnectLatencies.sort((a,b)=>a-b);
   latencies.sort((a,b)=>a-b);
   t.diagnostic(JSON.stringify({environment:"local",connections:live.size,shardCounts:counts,ticketAndPongP95Ms:Math.round(latencies[Math.ceil(latencies.length*.95)-1]),maxMs:Math.round(latencies.at(-1)),reconnected:reconnectLatencies.length,reconnectP95Ms:Math.round(reconnectLatencies[Math.ceil(reconnectLatencies.length*.95)-1]),postReconnectHoldMs:30000}));
