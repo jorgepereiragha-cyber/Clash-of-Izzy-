@@ -19,3 +19,7 @@ Auditoria 2026-11-29. Nome comercial oficial: Clash of Eldoria. Preservar nomes 
 
 ## Revisão de marca
 Atualizar títulos, cabeçalhos, metadados e textos de interface restantes; manifest PWA, tela inicial Android e navegação já usam Eldoria. Manter espelhos do portal idênticos. Esta revisão não altera imagens, identidade técnica, configuração Cloudflare, migrações remotas ou publicação.
+
+
+## APK: identidade binária e ciclo de vida
+A label oficial já é Clash of Eldoria nos tipos release/debug/beta. A compilação de teste, candidata assinada e publicação oficial agora verificam a label real com aapt além da identidade, versão e assinatura existentes. Preservar applicationId e chave de assinatura para atualização sobre instalação anterior; manter token UA legado e acrescentar o token Eldoria. O shell de atividade única pausa temporizadores WebView no onStop e retoma no onStart, sem reload, sem limpar sessão e sem alterar onPause/onResume existentes. Validar retorno do seletor de conta, links externos, suspensão e reconexão em Android físico; pauseTimers é global ao processo. Referências: https://developer.android.com/reference/android/webkit/WebView#pauseTimers() ; https://developer.android.com/stories/games/netmarble-got-adpf ; https://github.com/Tencent/WeTest-Assistant . Não há APK comercial publicado por este commit.

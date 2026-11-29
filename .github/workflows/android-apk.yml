@@ -79,6 +79,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$dir/app-debug.apk"
           metadata="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$dir/app-debug.apk" | sed -n '1p')"
           [[ "$metadata" == *"name='com.clashofizzy.android.debug'"* && "$metadata" == *"versionCode='20000'"* && "$metadata" == *"versionName='2.0.0-teste'"* ]] || { echo "::error::Identidade ou versao do candidato 2.0 incorreta"; exit 1; }
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$dir/app-debug.apk" | grep -Fx "application-label:'Clash of Eldoria'" > /dev/null || { echo "::error::Nome oficial do APK incorreto."; exit 1; }
           (cd "$dir" && sha256sum app-debug.apk > app-debug.apk.sha256)
           echo "APK de teste SHA-256: $(cut -d' ' -f1 "$dir/app-debug.apk.sha256")" >> "$GITHUB_STEP_SUMMARY"
       - name: Publicar APK de teste (ZIP no GitHub Actions)
