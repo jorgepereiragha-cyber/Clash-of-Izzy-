@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {inspectCanonicalSnapshot} from "../scripts/audit-canonical-world-snapshot.mjs";
+function fixture(){
+ const db=new DatabaseSync(":memory:");
+ db.exec("CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,map_region INTEGER,map_x INTEGER,map_z INTEGER); CREATE TABLE resource_nodes(map_x INTEGER,map_y INTEGER,reserved_by_rally TEXT,occupied_by INTEGER); CREATE TABLE world_territories(map_region INTEGER,x INTEGER,z INTEGER); CREATE TABLE world_monsters(map_region INTEGER,x INTEGER,z INTEGER); CREATE TABLE marches(status TEXT); CREATE TABLE resource_expeditions(phase TEXT);");
+ return db;
+}
+test("clean isolated world snapshot has no detected blockers",()=>{
+ const db=fixture();try{
+ db.exec("INSERT INTO kingdoms VALUES(1,1,-40,-40),(2,1,-30,-30); INSERT INTO resource_nodes VALUES(20,20,NULL,NULL); INSERT INTO world_monsters VALUES(1,10,20)");
+ const report=inspectCanonicalSnapshot(db);
+ assert.equal(report.counts.castles,2);assert.equal(report.preflightClear,true);
+ }finally{db.close();}
+});
+test("detects overlaps, legacy regions and in-flight state without mutating",()=>{
+ const db=fixture();try{
+ db.exec("INSERT INTO kingdoms VALUES(1,1,0,0),(2,1,5,5),(3,2,0,0),(4,1,NULL,0); INSERT INTO resource_nodes VALUES(0,0,'rally',NULL); INSERT INTO world_territories VALUES(1,0,0); INSERT INTO world_monsters VALUES(1,0,0); INSERT INTO marches VALUES('marching'); INSERT INTO resource_expeditions VALUES('returning')");
+ const report=inspectCanonicalSnapshot(db);
+ for(const key of ["castlesOutsideRealm1","invalidCastleCoordinates","castlePairsTooClose","castlePairsCollidingAfterRegionMerge","castlePairsAtThrone","castleNodeOverlaps","castleTerritoryOverlaps","castleMonsterOverlaps","activeMarches","activeExpeditions","reservedOrOccupiedNodes"]) assert.ok(report.counts[key]>0,key);
+ assert.equal(report.preflightClear,false);
+ assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kingdoms").get().n,4);
+ assert.equal(db.prepare("SELECT phase FROM resource_expeditions").get().phase,"returning");
+ }finally{db.close();}
+});
+test("missing gameplay schema is never interpreted as zero conflicts",()=>{
+ const db=fixture();try{
+ db.exec("DROP TABLE resource_expeditions");
+ const report=inspectCanonicalSnapshot(db);
+ assert.equal(report.counts.activeExpeditions,null);
+ assert.ok(report.unavailable.includes("activeExpeditions"));
+ assert.equal(report.preflightClear,false);
+ }finally{db.close();}
+});
