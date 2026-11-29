@@ -58,7 +58,12 @@ function sizeCase(column) {
     " ELSE 5 END";
 }
 
-export const specialCityEnabled=env=>env.ENVIRONMENT==="beta"&&env.GAME_4X_SYSTEMS_ENABLED==="true";
+// Production opt-in must remain on after the first persistent landmark.
+// Independent of the 4X toggle: temporarily stopping 4X must not remove
+// landmark visibility or its collision protection for ordinary buildings.
+export const specialCityEnabled=env=>env?.ENVIRONMENT==="beta"
+  ? env.GAME_4X_SYSTEMS_ENABLED==="true"
+  : env?.ENVIRONMENT==="production"&&env.CITY_SPECIAL_BUILDINGS_ENABLED==="true";
 export const SPECIAL_CITY_CLEAR="NOT EXISTS(SELECT 1 FROM city_special_buildings s WHERE s.kingdom_id=? AND s.grid_x<? AND s.grid_x+s.width>? AND s.grid_z<? AND s.grid_z+s.height>?)";
 const ATOMIC_MOVE_SQL =
   "UPDATE kingdom_buildings SET position_x=?,position_z=? " +
