@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { readGameToken, readRealtimePacket, requestRealtimeTicket, startRealtimePresence, realtimeRetryDelay } from "../scripts/eldoria-realtime-client.js";
+import { readGameToken, readRealtimePacket, requestRealtimeTicket, startRealtimePresence, realtimeRetryDelay, realtimeHeartbeatDelay } from "../scripts/eldoria-realtime-client.js";
 
 test("realtime client reads only existing game session storage", () => {
   const fail = { getItem() { throw new Error("storage blocked"); } };
@@ -247,8 +247,8 @@ test("heartbeat pong keeps connection alive; missing pong reconnects and refresh
  const timers=manualTimers();let refresh=0;const env=mockPresenceEnvironment(async()=>validTicketResponse(),undefined,{timers,onWorldChanged:()=>refresh++});
  try{
   await flushMicrotasks();const socket=env.sockets[0];socket.readyState=1;socket.listeners.get("open")();assert.equal(refresh,1);
-  timers.fire(30000);socket.listeners.get("message")({data:'{"type":"pong"}'});timers.fire(30000);assert.equal(socket.closed,false);
-  timers.fire(30000);assert.equal(socket.closed,true);assert.match(env.status.textContent,/sem resposta/);
+  timers.fire(ms => ms >= 27000 && ms <= 33000);socket.listeners.get("message")({data:'{"type":"pong"}'});timers.fire(ms => ms >= 27000 && ms <= 33000);assert.equal(socket.closed,false);
+  timers.fire(ms => ms >= 27000 && ms <= 33000);assert.equal(socket.closed,true);assert.match(env.status.textContent,/sem resposta/);
   socket.listeners.get("message")({data:'{"type":"world_changed"}'});assert.equal(refresh,1);
  }finally{env.stop();assert.equal(timers.size(),0);}
 });
@@ -271,4 +271,14 @@ test("rejected session stops automatic retries until explicit resume",async()=>{
  const env=mockPresenceEnvironment(async()=>{calls++;return new Response("denied",{status:401});},undefined,{timers});
  try{await flushMicrotasks();assert.equal(calls,1);assert.equal(timers.size(),0);assert.match(env.status.textContent,/Sessão não autorizada/);}
  finally{env.stop();}
+});
+
+
+test("heartbeat period is staggered and bounded around 30 seconds", () => {
+  assert.equal(realtimeHeartbeatDelay(() => 0), 27000);
+  assert.equal(realtimeHeartbeatDelay(() => 1), 33000);
+  assert.equal(realtimeHeartbeatDelay(() => 0.5), 30000);
+  assert.equal(realtimeHeartbeatDelay(() => NaN), 30000);
+  assert.equal(realtimeHeartbeatDelay(() => -1), 27000);
+  assert.equal(realtimeHeartbeatDelay(() => 2), 33000);
 });
