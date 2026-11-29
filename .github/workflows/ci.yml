@@ -2,7 +2,7 @@ name: Clash of Izzy CI
 
 on:
   push:
-    branches: [main, release/integracao-oficial-20261128, feat/eldoria-expedition-overflow-20261129]
+    branches: [main, release/integracao-oficial-20261128, feat/eldoria-expedition-overflow-20261129, perf/eldoria-mobile-light-profile-20261129]
   pull_request:
     branches: [main, release/one-shared-realm-early-access, release/integracao-oficial-20261128, fix/eldoria-reconcile-main-580-20261129]
 

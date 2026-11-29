@@ -142,3 +142,7 @@ resource-expedition-accounting.js
 resource-expedition-api.js
 expedition-schema-health.js
 resource-expedition-overflow.js
+
+# Keep maintenance scripts and server-only invalidation code out of browser uploads.
+scripts/*.sh
+scripts/eldoria-world-notify.js
