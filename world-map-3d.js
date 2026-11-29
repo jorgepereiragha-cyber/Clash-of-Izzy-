@@ -57,6 +57,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   let visualKeys = null;
   let territoryLookup = new Map();
   const visualRebuilds = { home:0, features:0, routes:0, marches:0 };
+  let staticFramesSkipped = 0;
   let activeMarches = [];
   let homeCastleGroup = null;
   let groundMesh=null,waterMesh=null,loadedBounds=null;
@@ -798,13 +799,23 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       homeCastleGroup=createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel);
       visualRebuilds.home++;
     }
+    const homeVisibleBefore=homeCastleGroup?.visible;
     if(homeCastleGroup)homeCastleGroup.visible=worldPointVisible(visualHome(),nextState.sectorBounds);
+    const homeVisibilityChanged=homeVisibleBefore!==homeCastleGroup?.visible;
     if(keys.features!==previous?.features){rebuildTerritories();visualRebuilds.features++;}
     if(keys.routes!==previous?.routes){rebuildRoads();visualRebuilds.routes++;}
     if(keys.marches!==previous?.marches){rebuildMarches();visualRebuilds.marches++;}
     else {updateMarchPositions(Date.now());syncMarchAnimation();}
     visualKeys=keys;
-    if(footprintChanged)resize();else draw();
+    const sceneChanged=!previous||homeVisibilityChanged||keys.home!==previous.home||keys.features!==previous.features||keys.routes!==previous.routes||keys.marches!==previous.marches;
+    if(footprintChanged)resize();
+    else if(sceneChanged||activeMarches.length)draw();
+    else {
+      // Polls that change only inventory or other nonvisual data need no GPU
+      // redraw. HTML anchors may still have been replaced by world-map.js.
+      staticFramesSkipped++;
+      projectTerritories();
+    }
   }
 
   function resize() {
@@ -956,6 +967,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
         projectPoint: projectMapPoint,
         setMonsters(rows){if(!disposed&&!contextLost&&monsterLayer.update(rows))draw();},
         diagnostics: () => ({ rebuilds: {...visualRebuilds}, tier: quality,
+          staticFramesSkipped,
           drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
           geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
           pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,

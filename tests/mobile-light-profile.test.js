@@ -25,3 +25,13 @@ test("city and world pass touch-first policy; world binds actual shadow work to 
  assert.ok(map.includes('antialias: quality === "high"'));
  assert.ok(map.includes('worldSunLight.castShadow = renderer.shadowMap.enabled'));
 });
+
+
+test("unchanged static world refreshes skip GPU drawing while preserving HTML projection",async()=>{
+ const map=await readFile(new URL("../world-map-3d.js",import.meta.url),"utf8");
+ const state=map.slice(map.indexOf("function setWorldState("),map.indexOf("function resize()"));
+ assert.ok(state.includes("homeVisibilityChanged"));
+ assert.ok(state.includes("else if(sceneChanged||activeMarches.length)draw()"));
+ assert.match(state,/staticFramesSkipped\+\+;\s*projectTerritories\(\)/);
+ assert.ok(map.includes("staticFramesSkipped,"));
+});

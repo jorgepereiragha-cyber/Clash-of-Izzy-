@@ -70,3 +70,13 @@ test("every root JavaScript Worker import is excluded from public assets", async
 test("D1 audit and validation CLIs do not deploy as public scripts", () => {
   assert.ok(ignore.split("\n").includes("scripts/*.mjs"));
 });
+
+
+test("maintenance shell scripts and server-side invalidation never ship as static assets", async () => {
+ const betaIgnore=await readFile(new URL("../.assetsignore.beta",import.meta.url),"utf8");
+ for(const source of [ignore,betaIgnore]){
+  const rules=new Set(source.split(/\r?\n/));
+  assert.ok(rules.has("scripts/*.sh"));
+  assert.ok(rules.has("scripts/eldoria-world-notify.js"));
+ }
+});
