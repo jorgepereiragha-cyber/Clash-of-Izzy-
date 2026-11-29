@@ -50,6 +50,10 @@ test("readiness rejects absent, missing or weakened expedition indexes without c
   assert.equal(await expeditionSchemaReady(d1),false);
   db.exec("CREATE INDEX idx_resource_expeditions_active_node ON resource_expeditions(node_id) WHERE phase IN ('outbound','gathering')");
   assert.equal(await expeditionSchemaReady(d1),false);
+  for(const phase of ["OUTBOUND","out bound"]){
+   db.exec("DROP INDEX idx_resource_expeditions_active_node; CREATE UNIQUE INDEX idx_resource_expeditions_active_node ON resource_expeditions(node_id) WHERE phase IN ('"+phase+"','gathering')");
+   assert.equal(await expeditionSchemaReady(d1),false);
+  }
   db.exec("DROP INDEX idx_resource_expeditions_active_node; CREATE UNIQUE INDEX idx_resource_expeditions_active_node ON resource_expeditions(node_id) WHERE phase IN ('outbound','gathering')");
   assert.equal(await expeditionSchemaReady(d1),true);
   db.exec("DROP INDEX idx_resource_expeditions_due");
