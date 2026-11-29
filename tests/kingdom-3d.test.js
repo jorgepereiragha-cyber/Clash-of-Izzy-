@@ -20,14 +20,6 @@ test("original imperial keep is rendered at every skin and quality without subst
   }
 });
 
-test("mobile GLB trees scale to device tier without discarding instanced procedural forest", () => {
-  const trees=manifest.props.find(asset=>asset.id==="kenney-tree-high");
-  assert.equal(trees.positions.length,6);
-  assert.match(renderer,/positions\.slice\(0, qualityProfile\?\.tier === "high" \? 6 : 3\)/);
-  assert.match(renderer,/function addForestInstances\(\)/);
-  assert.match(renderer,/new THREE\.InstancedMesh\(trunkGeometry/);
-});
-
 test("kingdom progressively loads Three.js with a safe 2D fallback", () => {
   assert.match(kingdom, /type="module" src="\/scripts\/kingdom-visual-boot\.js"/);
   assert.match(kingdom, /drawKingdomScene\(buildings,Number\(k\.equipped_skin_id\|\|0\)\)/);
@@ -39,7 +31,7 @@ test("kingdom progressively loads Three.js with a safe 2D fallback", () => {
   assert.match(renderer, /frameCityBuildings\(list\)/);
   assert.match(renderer, /Number\(building\?\.position_x\)/);
   assert.ok(renderer.includes("new THREE.InstancedMesh"));
-  assert.match(renderer, /addForestInstances/);
+  assert.doesNotMatch(renderer, /addForestInstances/);
   assert.match(kingdom, /type="importmap"/);
   assert.ok(kingdom.includes('"three":"/vendor/three/build/three.module.js"'));
 });
@@ -567,18 +559,6 @@ test("royal citadel includes a layered silhouette and focused initial view",()=>
 });
 
 
-test("forest uses broadleaf crowns and bounded instanced tonal variation",()=>{
- const start=renderer.indexOf("function addForestInstances()");
- const end=renderer.indexOf("function addCylinder(",start);
- const forest=renderer.slice(start,end);
- assert.match(forest,/new THREE\.IcosahedronGeometry/);
- assert.doesNotMatch(forest,/new THREE\.ConeGeometry/);
- assert.equal((forest.match(/new THREE\.InstancedMesh/g)||[]).length,3);
- assert.match(forest,/setColorAt/);
- assert.match(forest,/instanceColor\.needsUpdate=true/);
-});
-
-
 test("imported dragon animates on balanced graphics while low and reduced motion remain static",()=>{
  const match=renderer.match(/function canAnimateDragon\(\)\s*\{([\s\S]*?)\n  \}/);
  assert.ok(match);
@@ -614,4 +594,10 @@ test("special city entrances follow persisted 3D landmarks and retain 2D navigat
  assert.equal(nest.hidden,true);assert.equal(altar.hidden,true);assert.deepEqual(focus,["coiDragonNest"]);
  assert.match(renderer,/const specialPositions=currentSpecialLandmarks\(\)\.map/);
  assert.match(renderer,/detail: \{ positions,specialPositions \}/);
+});
+
+test("city and arena do not render decorative trees",()=>{
+ assert.equal(manifest.props.find(asset=>asset.id==="kenney-tree-high").enabled,false);
+ assert.match(renderer,/asset.id !== "kenney-tree-high"/);
+ assert.doesNotMatch(renderer,/addForestInstances|trunkGeometry/);
 });
