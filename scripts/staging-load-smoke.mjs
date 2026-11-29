@@ -35,6 +35,15 @@ export function validateStagingTarget(value) {
   return target.origin;
 }
 
+// Keep the initial preflight and in-flight probe on the same beta contract.
+export function assertIsolatedBetaHealth(origin, health) {
+  if (new URL(origin).hostname !== ISOLATED_BETA_HOST) return;
+  if (health?.checks?.expeditionSchema !== true ||
+      !Array.isArray(health?.missingTriggers) || health.missingTriggers.length !== 0) {
+    throw new Error("Beta isolado: expeditionSchema ou triggers D1 não confirmados.");
+  }
+}
+
 export function percentile(values, percent) {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -115,7 +124,7 @@ export async function runStagingLoad({
         // The initial preflight is not enough: a deployment or configuration change
         // during the probe must never silently downgrade a gameplay acceptance.
         if (requireFullGameplay) {
-          try { assertAndroidReleaseServer(health, status); }
+          try { assertAndroidReleaseServer(health, status); assertIsolatedBetaHealth(origin, health); }
           catch {
             stopReason ??= "GAMEPLAY_READINESS_LOST";
             failures++;
