@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { readGameToken, readRealtimePacket, requestRealtimeTicket, startRealtimePresence, realtimeRetryDelay, realtimeHeartbeatDelay } from "../scripts/eldoria-realtime-client.js";
+import { readGameToken, readRealtimePacket, requestRealtimeTicket, startRealtimePresence, realtimeRetryDelay, realtimeHeartbeatDelay, realtimeRetryAfterMs } from "../scripts/eldoria-realtime-client.js";
 
 test("realtime client reads only existing game session storage", () => {
   const fail = { getItem() { throw new Error("storage blocked"); } };
@@ -281,4 +281,24 @@ test("heartbeat period is staggered and bounded around 30 seconds", () => {
   assert.equal(realtimeHeartbeatDelay(() => NaN), 30000);
   assert.equal(realtimeHeartbeatDelay(() => -1), 27000);
   assert.equal(realtimeHeartbeatDelay(() => 2), 33000);
+});
+
+test("Retry-After parsing accepts delta seconds and HTTP dates, rejects malformed values",()=>{
+ const now=Date.parse("2026-11-29T00:00:00Z");
+ assert.equal(realtimeRetryAfterMs("60",now),60000);
+ assert.equal(realtimeRetryAfterMs("Sun, 29 Nov 2026 00:01:00 GMT",now),60000);
+ for(const bad of [null,"","-1","0","NaN","1.5","Sat, 28 Nov 2026 23:59:00 GMT"])assert.equal(realtimeRetryAfterMs(bad,now),0);
+ assert.equal(realtimeRetryAfterMs("999999999",now),86400000);
+});
+test("ticket backpressure survives background and online events without early retry",async()=>{
+ const timers=manualTimers();let time=1000,calls=0;
+ const env=mockPresenceEnvironment(async()=>++calls===1?new Response("limited",{status:429,headers:{"Retry-After":"60"}}):validTicketResponse(),undefined,{timers,now:()=>time});
+ try{
+  await flushMicrotasks();assert.equal(calls,1);
+  env.documentRef.hidden=true;env.documentRef.emit("visibilitychange");
+  time+=1000;env.documentRef.hidden=false;env.documentRef.emit("visibilitychange");env.windowRef.emit("online");
+  assert.equal(calls,1);
+  time+=61000;timers.fire(ms=>ms>=59500&&ms<=60000);await flushMicrotasks();
+  assert.equal(calls,2);assert.equal(env.sockets.length,1);
+ }finally{env.stop();assert.equal(timers.size(),0);}
 });
