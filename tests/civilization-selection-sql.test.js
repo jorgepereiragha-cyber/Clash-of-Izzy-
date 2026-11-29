@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
 import {selectCivilization,readCivilizationState} from "../civilization-state.js";
-const schema=await readFile(new URL("../migrations/0053_civilization_selection.sql",import.meta.url),"utf8");
+const schema=await readFile(new URL("../migrations/0054_civilization_selection.sql",import.meta.url),"utf8");
 const expeditionSchema=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
 const day7=604800,first=1000,after=first+day7;
 function fixture(){

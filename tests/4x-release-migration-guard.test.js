@@ -29,3 +29,23 @@ test("P1-P8 migration 0043 has only one approved canonical file", async () => {
     }
   }
 });
+
+test("migration prefix collisions are limited to the audited legacy filenames", async () => {
+  const names = (await readdir(new URL("../migrations/", import.meta.url))).filter(name => /^\d{4}_.*\.sql$/.test(name));
+  const legacy = new Map([
+    ["0002", ["0002_seed_catalog.sql", "0002_world.sql"]],
+    ["0004", ["0004_alliance_social.sql", "0004_castle_prestige.sql", "0004_mage_unit.sql"]],
+    ["0012", ["0012_game_search.sql", "0012_mercadopago_payment_link.sql"]]
+  ]);
+  const groups = new Map();
+  for (const name of names) {
+    const prefix = name.slice(0, 4);
+    if (!groups.has(prefix)) groups.set(prefix, []);
+    groups.get(prefix).push(name);
+  }
+  for (const [prefix, files] of groups) {
+    if (files.length > 1) assert.deepEqual(files.sort(), (legacy.get(prefix) || []).slice().sort(), "Unexpected migration prefix collision: " + prefix);
+  }
+  assert.ok(!names.includes("0053_civilization_selection.sql"), "0053 is reserved for expedition overflow");
+  assert.ok(names.includes("0054_civilization_selection.sql"), "Civilization selection must use 0054");
+});
