@@ -60,3 +60,47 @@ test("projection avoids redundant DOM writes and positions replacement buttons",
  ctx.host.clientHeight=800;ctx.projectTerritories();assert.equal(writes,6);assert.equal(replacement.style.top,"400px");
  assert.equal(ctx.projectionWrites,writes);
 });
+
+test("hidden world skips drawing and resumes with current state",async()=>{
+ const map=await readFile(new URL("../world-map-3d.js",import.meta.url),"utf8");
+ const drawSource=map.slice(map.indexOf("  function draw()"),map.indexOf("  function canAnimateMarches()"));
+ const resumeSource=map.slice(map.indexOf("  function resumeVisibleMarches()"),map.indexOf("  function animateMarches()"));
+ let renders=0,projections=0,positions=0,syncs=0;
+ const ctx={disposed:false,contextLost:false,renderer:{render(){renders++;}},scene:{},camera:{},
+  document:{hidden:true},sceneInViewport:true,hiddenFramesSkipped:0,renderCount:0,
+  projectTerritories(){projections++;},updateMarchPositions(){positions++;},syncMarchAnimation(){syncs++;}};
+ runInNewContext(drawSource+resumeSource,ctx);
+ ctx.draw();assert.equal(renders,0);
+ ctx.document.hidden=false;ctx.sceneInViewport=false;ctx.draw();assert.equal(renders,0);
+ assert.equal(ctx.hiddenFramesSkipped,2);
+ ctx.sceneInViewport=true;ctx.resumeVisibleMarches();
+ assert.equal(renders,1);assert.equal(projections,1);assert.equal(positions,1);assert.equal(syncs,1);
+ ctx.disposed=true;ctx.draw();assert.equal(renders,1);
+});
+test("world changes size and DPR in one allocation and skips unchanged buffer",async()=>{
+ const map=await readFile(new URL("../world-map-3d.js",import.meta.url),"utf8");
+ const source=map.slice(map.indexOf("  function applyWorldResolution()"),map.indexOf("  function dispose()"));
+ const calls=[];let w=100,h=100,dpr=1;
+ const ctx={disposed:false,contextLost:false,quality:"balanced",preference:"auto",qualityDowngraded:false,
+  adaptivePixelScale:{scale:1},host:{clientWidth:400,clientHeight:600},window:{devicePixelRatio:2},rendererSize:{},
+  renderer:{getSize(target){target.x=w;target.y=h;return target;},getPixelRatio(){return dpr;},
+   setDrawingBufferSize(width,height,ratio){calls.push([width,height,ratio]);w=width;h=height;dpr=ratio;}}};
+ runInNewContext(source,ctx);
+ ctx.applyWorldResolution();assert.deepEqual(calls,[[400,600,1.15]]);
+ ctx.applyWorldResolution();assert.equal(calls.length,1);
+ ctx.adaptivePixelScale.scale=.8;ctx.host.clientWidth=450;ctx.applyWorldResolution();
+ assert.equal(calls.length,2);assert.equal(calls[1][0],450);assert.ok(Math.abs(calls[1][2]-.92)<1e-10);
+ ctx.host.clientWidth=0;ctx.applyWorldResolution();assert.equal(calls.length,2);
+});
+test("lighting mode is idempotent and redraws a static initialized world",async()=>{
+ const map=await readFile(new URL("../world-map-3d.js",import.meta.url),"utf8");
+ const source=map.slice(map.indexOf("  function setValhallaMode("),map.indexOf("  const valhallaModeHandler"));
+ let adds=0,removes=0,draws=0;
+ const ctor=class {constructor(){this.position={set(){}};}};
+ const ctx={valhallaModeActive:false,appliedValhallaMode:null,worldState:{},valhallaAuroraLight:null,
+  scene:{add(){adds++;},remove(){removes++;}},worldHemisphereLight:{},worldSunLight:{},
+  THREE:{Color:ctor,Fog:ctor,FogExp2:ctor,DirectionalLight:ctor},draw(){draws++;}};
+ runInNewContext(source,ctx);
+ ctx.setValhallaMode(true);ctx.setValhallaMode(true);assert.equal(adds,1);assert.equal(draws,1);
+ ctx.setValhallaMode(false);ctx.setValhallaMode(false);assert.equal(removes,1);assert.equal(draws,2);
+});
