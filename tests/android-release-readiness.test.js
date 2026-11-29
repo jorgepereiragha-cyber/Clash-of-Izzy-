@@ -10,7 +10,8 @@ import {
 const ready = () => ({
   ok: true, status: "ready", androidApiContract: REQUIRED_ANDROID_CONTRACT,
   checks: { database: true, session: true, schema: true },
-  missingTables: []
+  missingTables: [],
+  gameplayReadiness: {advanced4x:true,canonicalWorld:true,specialCity:true,expeditionAccounting:true,expeditionDispatch:true,worldInvalidation:true}
 });
 
 test("release só aprova servidor Android com contrato atual e esquema D1 completo",()=>{
@@ -61,4 +62,14 @@ test("Worker anuncia o contrato e APK oficial exige o health antes e depois do b
   assert.ok(ignore.split(/\r?\n/).includes("scripts/check-android-release-server.mjs"));
   assert.ok(workflow.includes("Validar assinatura privada de release"));
   assert.ok(workflow.includes("ANDROID_RELEASE_CERT_SHA256"));
+});
+
+test("healthy legacy backend cannot authorize full gameplay release",()=>{
+ const complete=ready();
+ for(const key of Object.keys(complete.gameplayReadiness)){
+  assert.throws(()=>assertAndroidReleaseServer({...complete,gameplayReadiness:{...complete.gameplayReadiness,[key]:false}},200),new RegExp(key));
+  assert.throws(()=>assertAndroidReleaseServer({...complete,gameplayReadiness:{...complete.gameplayReadiness,[key]:"true"}},200),new RegExp(key));
+ }
+ const old={...complete};delete old.gameplayReadiness;
+ assert.throws(()=>assertAndroidReleaseServer(old,200),/funcionalidades de jogo não confirmadas/);
 });
