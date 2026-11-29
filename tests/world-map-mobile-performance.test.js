@@ -476,9 +476,9 @@ test("3D castle nameplates clear the architecture without weakening 2D touch con
  assert.ok(start>=0&&end>start);
  const territories=[{id:1,territory_kind:"castle",castle_level:1,owner_kingdom_id:7},{id:2,territory_kind:"castle",castle_level:30,owner_kingdom_id:7},{id:3,territory_kind:"castle",castle_level:30,owner_kingdom_id:9},{id:4,territory_kind:"resource"},{id:5,territory_kind:"throne"}];
  const heights=[];
- class Vector3{constructor(x,y,z){heights.push(y);this.x=0;this.y=0;}project(){return this;}}
+ const territoryProjectionPoint={set(x,y,z){heights.push(y);this.x=0;this.y=0;return this;},project(){return this;}};
  const projectionButtons=new Map(territories.map(row=>[row.id,{style:{}}]));
- const project=runInNewContext(scene.slice(start,end)+"\nprojectTerritories",{disposed:false,contextLost:false,camera:{},renderer:{},worldState:{kingdomId:7,territories},host:{clientWidth:100,clientHeight:100},projectionButtons,THREE:{Vector3},terrainHeight:()=>0,worldCastleTier});
+ const project=runInNewContext(scene.slice(start,end)+"\nprojectTerritories",{disposed:false,contextLost:false,camera:{},renderer:{},worldState:{kingdomId:7,territories},host:{clientWidth:100,clientHeight:100},projectionButtons,territoryProjectionPoint,projectionWrites:0,terrainHeight:()=>0,worldCastleTier});
  project();
  assert.equal(heights.length,5);
  assert.ok(heights[1]>heights[0]&&heights[1]>heights[2]&&heights[2]>heights[3]);
@@ -709,21 +709,20 @@ test("world resolution skips redundant drawing-buffer resets but applies real di
  const renderer={
   getPixelRatio:()=>ratio,
   getSize:target=>Object.assign(target,{x:width,y:height}),
-  setPixelRatio:value=>{ratio=value;calls.push(["ratio",value]);},
-  setSize:(w,h,css)=>{width=w;height=h;calls.push(["size",w,h,css]);}
+  setDrawingBufferSize:(w,h,dpr)=>{width=w;height=h;ratio=dpr;calls.push(["buffer",w,h,dpr]);}
  };
  const apply=runInNewContext(scene.slice(start,end)+"\napplyWorldResolution",{
   disposed:false,contextLost:false,renderer,host,quality:"balanced",preference:"auto",qualityDowngraded:false,
-  adaptivePixelScale,window:{devicePixelRatio:2},THREE:{Vector2:class {}}
+  adaptivePixelScale,window:{devicePixelRatio:2},rendererSize:{}
  });
  apply();apply();
  assert.equal(calls.length,0);
  host.clientWidth=420;apply();apply();
- assert.deepEqual(calls,[["size",420,800,false]]);
+ assert.deepEqual(calls,[["buffer",420,800,1.15]]);
  adaptivePixelScale.scale=.9;apply();apply();
  assert.equal(calls.length,2);
- assert.equal(calls[1][0],"ratio");
- assert.ok(Math.abs(calls[1][1]-1.035)<1e-9);
+ assert.deepEqual(calls[1].slice(0,3),["buffer",420,800]);
+ assert.ok(Math.abs(calls[1][3]-1.035)<1e-9);
 });
 
 test("mixed slow and fast world-map frames trigger the existing GPU downgrade using elapsed time", async () => {
