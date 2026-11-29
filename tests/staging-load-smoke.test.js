@@ -2,10 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { percentile, runStagingLoad, validateStagingTarget } from "../scripts/staging-load-smoke.mjs";
 
+const validHealth = {ok:true,status:"ready",checks:{database:true,schema:true,session:true},missingTables:[]};
+const readyResponse = (body=validHealth) => new Response(JSON.stringify(body),{status:200});
+
 test("staging origin allowlist rejects production, redirects and external domains", () => {
   const allowed = [
     "https://preview.clash-of-izzy.jorgepereiragha.workers.dev/",
     "https://clash-of-izzy-preview.jorgepereiragha.workers.dev/",
+    "https://clash-of-izzy-beta.jorgepereiragha.workers.dev/",
     "https://staging.clashofbrazil.com/"
   ];
   for (const url of allowed) assert.equal(validateStagingTarget(url), new URL(url).origin);
@@ -18,6 +22,7 @@ test("staging origin allowlist rejects production, redirects and external domain
     "https://preview.clash-of-izzy.jorgepereiragha.workers.dev:8443/",
     "https://preview.clash-of-izzy.jorgepereiragha.workers.dev@evil.example/",
     "https://evil-preview.workers.dev/",
+    "https://clash-of-izzy-preview.evil.workers.dev/",
     "http://preview.clash-of-izzy.jorgepereiragha.workers.dev/",
     "https://preview.clash-of-izzy.jorgepereiragha.workers.dev.evil.example/"
   ]) assert.throws(() => validateStagingTarget(url), { name: "Error" });
@@ -39,7 +44,7 @@ test("bounded probe makes 1000 GETs only to staging and summarizes success", asy
     peak = Math.max(peak, inFlight);
     await Promise.resolve();
     inFlight--;
-    return new Response('{"ok":true}', { status: 200 });
+    return readyResponse();
   };
   const result = await runStagingLoad({
     targetUrl: "https://preview.clash-of-izzy.jorgepereiragha.workers.dev/",
@@ -65,7 +70,7 @@ test("rate and latency failures cause a failed acceptance without retries or wri
     concurrency: 3,
     fetchImpl: async () => {
       number++;
-      return new Response("unavailable", { status: number <= 2 ? 503 : 200 });
+      return number <= 2 ? new Response("unavailable", { status: 503 }) : readyResponse();
     }
   });
   assert.equal(number, 10);
@@ -80,4 +85,19 @@ test("rejects unbounded request, concurrency and timeout settings", async () => 
   for (const bad of [{ requests: 1001 }, { requests: 0 }, { concurrency: 51 }, { concurrency: 0 }, { timeoutMs: 99 }]) {
     await assert.rejects(runStagingLoad({ targetUrl, ...bad, fetchImpl: async () => new Response("{}") }));
   }
+});
+
+test("isolated beta requires complete expedition readiness, not merely HTTP 200",async()=>{
+  const targetUrl="https://clash-of-izzy-beta.jorgepereiragha.workers.dev/";
+  const beta={...validHealth,checks:{...validHealth.checks,expeditionSchema:true},missingTriggers:[]};
+  for(const body of [{ok:true},validHealth,{...beta,checks:{...beta.checks,expeditionSchema:false}},{...beta,missingTriggers:["required"]}]){
+    const result=await runStagingLoad({targetUrl,requests:1,concurrency:1,fetchImpl:async()=>readyResponse(body)});
+    assert.equal(result.passed,false);
+    assert.equal(result.failures,1);
+    assert.equal(result.httpStatuses["200"],1);
+  }
+  const result=await runStagingLoad({targetUrl,requests:1,concurrency:1,fetchImpl:async()=>readyResponse(beta)});
+  assert.equal(result.passed,true);
+  const html=await runStagingLoad({targetUrl,requests:1,concurrency:1,fetchImpl:async()=>new Response("<html>login</html>",{status:200})});
+  assert.equal(html.passed,false);
 });
