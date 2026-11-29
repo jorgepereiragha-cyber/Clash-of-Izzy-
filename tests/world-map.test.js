@@ -226,3 +226,11 @@ test("world has no decorative trees and retains functional resource sites",async
  assert.match(scene,/territory\.terrain === "forest"/);
  assert.match(scene,/for \(const geometry of geometries\) geometry\.dispose\(\)/);
 });
+
+test("wood resource markers use logs rather than decorative tree icons",async()=>{
+ const map=await readFile(new URL("../world-map.js",import.meta.url),"utf8");
+ const rally=await readFile(new URL("../rally-ui.js",import.meta.url),"utf8");
+ assert.doesNotMatch(map,/🌲/);
+ assert.match(map,/wood: \{ icon: "🪵", label: "Madeira"/);
+ assert.match(rally,/forest:\{icon:"🪵",name:"Madeireira",resource:"Madeira"\}/);
+});
