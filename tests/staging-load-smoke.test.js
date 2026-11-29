@@ -107,3 +107,44 @@ test("HTTP 200 with invalid or degraded health is never counted as success", asy
   assert.equal(result.fetchErrors.InvalidHealthContract,6);
   assert.equal(result.passed,false);
 });
+
+test("staging probe stops scheduling on HTTP 429 and reports incomplete run", async () => {
+  let calls = 0;
+  const result = await runStagingLoad({
+    targetUrl: "https://staging.clashofbrazil.com/",
+    requests: 1000, concurrency: 1,
+    fetchImpl: async () => {
+      calls++;
+      return new Response("limited", { status: 429 });
+    }
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.stopReason, "HTTP_429_RATE_LIMIT");
+  assert.equal(result.completed, 1);
+  assert.equal(result.unattempted, 999);
+  assert.equal(result.failures, 1);
+  assert.equal(result.httpStatuses[429], 1);
+  assert.equal(result.passed, false);
+});
+
+test("staging probe drains in-flight workers without scheduling more after 429", async () => {
+  let calls = 0;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const result = await runStagingLoad({
+    targetUrl: "https://staging.clashofbrazil.com/",
+    requests: 100, concurrency: 3,
+    fetchImpl: async () => {
+      const n = ++calls;
+      if (n === 1) return { status: 429, text: async () => { release(); return "limited"; } };
+      await gate;
+      return new Response(readyHealth, { status: 200 });
+    }
+  });
+  assert.equal(calls, 3);
+  assert.equal(result.completed, 3);
+  assert.equal(result.unattempted, 97);
+  assert.equal(result.successes, 2);
+  assert.equal(result.failures, 1);
+  assert.equal(result.passed, false);
+});
