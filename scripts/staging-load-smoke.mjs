@@ -115,6 +115,16 @@ export async function runStagingLoad({
         }
         const body = await response.text();
         if (status !== 200) {
+          // A Worker health response can explicitly report schema/readiness loss as
+          // HTTP 503 without Retry-After. Do not let the 1% error budget mask it.
+          if (requireFullGameplay && status === 503) {
+            let unavailable;
+            try { unavailable = JSON.parse(body); } catch {}
+            if (unavailable?.ok === false && unavailable?.status === "not_ready") {
+              stopReason ??= "GAMEPLAY_READINESS_LOST";
+              errors.InvalidGameplayContract = (errors.InvalidGameplayContract || 0) + 1;
+            }
+          }
           failures++;
           continue;
         }
