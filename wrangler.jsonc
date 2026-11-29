@@ -45,7 +45,8 @@
   "previews": {
     "vars": {
       "ENVIRONMENT": "preview",
-      "PREVIEW_CANONICAL_WORLD_ENABLED": "false"
+      "PREVIEW_CANONICAL_WORLD_ENABLED": "false",
+      "PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED": "false"
     },
     "d1_databases": [
       {
