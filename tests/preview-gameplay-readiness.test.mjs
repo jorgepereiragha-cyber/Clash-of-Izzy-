@@ -31,3 +31,14 @@ test("production or malformed target is rejected before any fetch",async()=>{
  }
  assert.equal(count,0);
 });
+
+
+test("isolated beta preflight requires expedition schema and empty missing triggers",async()=>{
+ const targetUrl="https://clash-of-izzy-beta.jorgepereiragha.workers.dev/";
+ const beta={...health,checks:{...health.checks,expeditionSchema:true},missingTriggers:[]};
+ for(const broken of [health,{...beta,checks:{...beta.checks,expeditionSchema:false}},{...beta,missingTriggers:["required"]}]){
+   await assert.rejects(checkPreviewGameplay({targetUrl,fetchImpl:async()=>Response.json(broken)}),/expeditionSchema/);
+ }
+ const result=await checkPreviewGameplay({targetUrl,fetchImpl:async()=>Response.json(beta)});
+ assert.equal(result.compatible,true);
+});

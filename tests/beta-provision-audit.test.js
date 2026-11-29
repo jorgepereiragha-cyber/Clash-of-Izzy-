@@ -33,7 +33,24 @@ def mock_urlopen(request, timeout=30):
             rows.append({"uuid": os.environ["MOCK_BETA"], "name": "clash-of-izzy-beta-db"})
         return io.BytesIO(json.dumps({"success": True, "result": rows,
             "result_info": {"total_count": len(rows)}}).encode())
+    if method == "POST" and request.full_url.endswith("/query"):
+        assert request.full_url.endswith("/" + os.environ["MOCK_BETA"] + "/query"), "unexpected database target"
+        sql = json.loads(request.data)["sql"]
+        responses = {
+            "SELECT id, name, applied_at FROM d1_migrations ORDER BY id ASC": [{"id": 51, "name": "0051_resource_expeditions.sql", "applied_at": "2026-11-29"}],
+            "SELECT type, name, tbl_name FROM sqlite_master WHERE type IN (\'table\',\'index\',\'trigger\') ORDER BY type,name": [{"type": "table", "name": "d1_migrations", "tbl_name": "d1_migrations"}, {"type": "table", "name": "resource_expeditions", "tbl_name": "resource_expeditions"}],
+            "SELECT name,tbl_name,sql FROM sqlite_master WHERE type=\'trigger\' AND (tbl_name IN (\'kingdoms\',\'resource_nodes\',\'resource_expeditions\',\'resource_expedition_overflow\',\'resource_expedition_overflow_claims\',\'army_units\',\'resource_ledger\',\'kingdom_civilization\',\'civilization_progress\') OR name LIKE \'%capacity%\') ORDER BY name": [],
+            "SELECT name,tbl_name,sql FROM sqlite_master WHERE type=\'index\' AND tbl_name IN (\'resource_expeditions\',\'resource_expedition_overflow\',\'resource_expedition_overflow_claims\') ORDER BY name": [],
+            "EXPLAIN QUERY PLAN SELECT id,cargo_amount FROM resource_expeditions WHERE kingdom_id=1 AND phase=\'returning\' AND phase_due_at<=0 ORDER BY phase_due_at,id LIMIT 5": [{"detail":"SCAN resource_expeditions"}],
+            "PRAGMA foreign_key_check": [{"table":"resource_expeditions","rowid":987654321,"parent":"kingdoms","fkid":0}] if os.environ["MOCK_FK"] == "true" else [],
+            "SELECT phase,COUNT(*) AS total FROM resource_expeditions GROUP BY phase ORDER BY phase": [{"phase":"completed","total":0}],
+        }
+        assert sql in responses, "unexpected or non-read-only SQL"
+        if os.environ["MOCK_BAD_SQL"] == "true":
+            return io.BytesIO(json.dumps({"success":True,"result":[]}).encode())
+        return io.BytesIO(json.dumps({"success":True,"result":[{"success":True,"results":responses[sql]}]}).encode())
     if method == "POST":
+        assert request.full_url.endswith("/d1/database"), "unexpected write endpoint"
         return io.BytesIO(json.dumps({"success": True, "result": {
             "uuid": os.environ["MOCK_NEW"], "name": "clash-of-izzy-beta-db"}}).encode())
     raise AssertionError("unexpected network method: " + method)
@@ -41,7 +58,7 @@ urllib.request.urlopen = mock_urlopen
 `;
 
 function runAudit({ bound = placeholder, remote = "none", operation = "audit",
-  confirmation = "" } = {}) {
+  confirmation = "", foreignKeyViolation = false, malformedSqlResponse = false } = {}) {
   const work = mkdtempSync(join(tmpdir(), "coi-beta-provision-contract-"));
   try {
     writeFileSync(join(work, "wrangler.jsonc"), JSON.stringify(production));
@@ -58,7 +75,7 @@ function runAudit({ bound = placeholder, remote = "none", operation = "audit",
         CLOUDFLARE_ACCOUNT_ID:"1".repeat(32), CLOUDFLARE_BETA_D1_TOKEN:"synthetic-test-token",
         OPERATION:operation, CONFIRMATION:confirmation, LOCATION_HINT:"enam",
         MOCK_PROD:prod, MOCK_PREVIEW:preview, MOCK_BETA:remote, MOCK_NEW:betaUuid,
-        MOCK_NETWORK_LOG:logFile
+        MOCK_NETWORK_LOG:logFile, MOCK_FK:String(foreignKeyViolation), MOCK_BAD_SQL:String(malformedSqlResponse)
       }
     });
     let requests = [];
@@ -82,7 +99,13 @@ test("auditing after beta D1 provisioning succeeds if UUID matches Cloudflare",(
   const r=runAudit({bound:betaUuid,remote:betaUuid});
   assert.equal(r.status,0,r.stderr);
   assert.match(r.summary,/Binding beta corresponde ao D1 remoto/);
-  assert.ok(r.requests.length>0 && r.requests.every(s=>s.startsWith("GET ")));
+  assert.equal(r.requests.filter(s=>s.startsWith("GET ")).length,1);
+  const queries=r.requests.filter(s=>s.startsWith("POST "));
+  assert.equal(queries.length,7);
+  assert.ok(queries.every(s=>s.endsWith("/"+betaUuid+"/query")));
+  assert.match(r.stdout,/BETA_SCHEMA migration_history:.*0051_resource_expeditions/);
+  assert.match(r.stdout,/BETA_SCHEMA foreign_key_violation_count: 0/);
+  assert.match(r.stdout,/BETA_SCHEMA return_query_plan:/);
 });
 
 test("wrong or missing remote beta D1 never passes a configured audit",()=>{
@@ -114,4 +137,20 @@ test("first-time creation only calls POST with literal double confirmation",()=>
   const approved=runAudit({operation:"create",confirmation:"CRIAR-D1-BETA"});
   assert.equal(approved.status,0,approved.stderr);
   assert.equal(approved.requests.filter(s=>s.startsWith("POST ")).length,1);
+});
+
+
+test("foreign key violations block promotion without printing individual row IDs",()=>{
+  const r=runAudit({bound:betaUuid,remote:betaUuid,foreignKeyViolation:true});
+  assert.notEqual(r.status,0);
+  assert.match(r.stderr,/violacoes referenciais/);
+  assert.match(r.stdout,/foreign_key_violation_count: 1/);
+  assert.doesNotMatch(r.stdout+r.stderr+r.summary,/987654321/);
+});
+
+test("malformed D1 query response fails closed",()=>{
+  const r=runAudit({bound:betaUuid,remote:betaUuid,malformedSqlResponse:true});
+  assert.notEqual(r.status,0);
+  assert.match(r.stderr,/resposta SQL inesperada: schema/);
+  assert.equal(r.requests.filter(s=>s.startsWith("POST ")).length,1);
 });

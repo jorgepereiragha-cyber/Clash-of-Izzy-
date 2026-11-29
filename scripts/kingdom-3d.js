@@ -1752,6 +1752,7 @@ if (host && "WebGLRenderingContext" in window) {
       maxTextureSize: renderer.capabilities.maxTextureSize,
       saveData: connection?.saveData === true,
       preferredTier,
+      mobilePerformanceMode: window.matchMedia?.("(pointer: coarse)")?.matches === true,
       prefersReducedMotion
     });
     window.__coiKingdomQuality = Object.freeze({
