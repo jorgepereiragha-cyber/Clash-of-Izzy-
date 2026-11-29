@@ -4,7 +4,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { disposeGLTFResources } from './resource-disposal.js';
+import { disposeGLTFResources, disposeClonedSkeletons } from './resource-disposal.js';
 
 const modelPromises = new Map();
 const mixers = new Set();
@@ -125,9 +125,11 @@ export async function addModel(scene, name, url, options = {}) {
       instanceDisposed = true;
       if (mixer) {
         mixer.stopAllAction();
+        mixer.uncacheRoot(root);
         mixers.delete(mixer);
       }
       root.removeFromParent();
+      disposeClonedSkeletons(root, gltf.scene);
       activeInstances.delete(instance);
       // Geometry/material/texture are shared with the cached GLTF template.
       // The global loader disposal owns their final release.
