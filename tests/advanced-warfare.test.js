@@ -47,7 +47,15 @@ test("rally travel uses the actual castle location and preserves the minimum dur
  assert.equal(rallyTravelSeconds({x:null,z:0},node),null);
  assert.equal(rallyTravelSeconds({x:0,z:0},{x:Infinity,z:0}),null);
  const source=await read("rally.js");
- assert.match(source,/if\(env\.ENVIRONMENT==="beta"\)\{\s*const home=await env\.DB\.prepare\("SELECT map_x,map_z FROM kingdoms WHERE id=\?"\)/);
+ assert.match(source,/if\(canonicalWorldEnabled\(env\)\)\{\s*const home=await env\.DB\.prepare\("SELECT map_x,map_z FROM kingdoms WHERE id=\?"\)/);
+ const {canonicalWorldEnabled}=await import("../shared-world-coordinates.js");
+ for(const [env,expected] of [
+  [{ENVIRONMENT:"beta"},true],
+  [{ENVIRONMENT:"preview"},false],
+  [{ENVIRONMENT:"preview",PREVIEW_CANONICAL_WORLD_ENABLED:"true"},true],
+  [{ENVIRONMENT:"production",PREVIEW_CANONICAL_WORLD_ENABLED:"true"},false],
+  [{},false]
+ ])assert.equal(canonicalWorldEnabled(env),expected);
  assert.match(source,/rallyTravelSeconds\(origin,\{x:node\.map_x,z:node\.map_y\},petBonuses\.marchSpeedPercent\)/);
 });
 
