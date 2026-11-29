@@ -33,3 +33,7 @@ Reutilizar o controlador de escala adaptativa do reino no mapa mundial durante m
 1. Mapa: testar legibilidade de rotas de marcha e fronteiras com 10+ destacamentos; proposta futura de marcações privadas de aliança, autorizadas no servidor. Não introduzir bloqueio de rota nem custo de abastecimento sem simulação e migração compatível.
 2. Operação: medir intervalos de frames e consumo térmico por 20 minutos em dois aparelhos físicos. A resolução adaptativa só altera o framebuffer; não confundir esse controle WebGL com integração nativa de ADPF/Swappy.
 3. Ativação: primeiro validar SHA combinado, D1 isolado com migrations, operações concorrentes e retorno; depois preview remoto, APK e aprovação de produção. Não habilitar expedições novas sem confirmar migração 0051, reconciliar estado e testar desligamento seguro. Manter pagamentos separados.
+
+
+## LOD de sombras das marchas (incremento isolado)
+No perfil equilibrado, somente a silhueta principal do soldado, montaria e chassi de cerco projeta sombra; detalhes continuam visíveis e recebem sombra. Alto preserva o original, baixo não projeta sombras das tropas. Sem alterar posições, composições, tempos, recursos ou combate. Validar capturas equivalentes em zoom próximo/distante, draw calls, p95 e pior janela de FPS no Android físico; não presumir melhoria percentual. Referências: NetEase (https://www.gdcvault.com/play/1028763), CEDEC 2026/Bandai Namco Studios (https://cedec.cesa.or.jp/2026/timetable/detail/s698455ae50692/), documentação Three.js (https://threejs.org/manual/pages/shadows.html).

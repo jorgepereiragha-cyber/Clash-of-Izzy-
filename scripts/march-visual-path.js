@@ -67,3 +67,15 @@ export function prioritizeMarches(marches){
   return x===y?0:x<y?-1:1;
  });
 }
+
+
+// Presentation-only shadow LOD: the balanced tier retains the main silhouette
+// without re-rendering every weapon, limb or wheel into the shadow map.
+// Never change visibility, materials, transforms or receiveShadow.
+export function applyMarchShadowBudget(group, quality, primaryCasters=[]){
+ if(quality==="high")return;
+ const keep=new Set(quality==="low"?[]:primaryCasters);
+ group.traverse(node=>{
+  if(node.isMesh && !keep.has(node))node.castShadow=false;
+ });
+}
