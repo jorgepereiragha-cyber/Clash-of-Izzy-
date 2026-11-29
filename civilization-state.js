@@ -3,7 +3,7 @@ export const civilizationSelectionEnabled=env=>env?.ENVIRONMENT==="beta"&&env?.B
 const idleSQL=`NOT EXISTS(SELECT 1 FROM marches WHERE kingdom_id=? AND status='marching')
  AND NOT EXISTS(SELECT 1 FROM resource_expeditions WHERE kingdom_id=? AND phase IN ('outbound','gathering','returning'))
  AND NOT EXISTS(SELECT 1 FROM rallies r WHERE r.status IN ('gathering','marching') AND (r.leader_kingdom_id=? OR EXISTS(SELECT 1 FROM rally_reinforcements rr WHERE rr.rally_id=r.id AND rr.kingdom_id=?)))
- AND NOT EXISTS(SELECT 1 FROM resource_nodes n WHERE n.occupied_by IS NOT NULL AND (n.occupied_by=? OR EXISTS(SELECT 1 FROM json_each(n.garrison_json,'$.owners') o WHERE o.key=CAST(? AS TEXT))))`;
+ AND NOT EXISTS(SELECT 1 FROM resource_nodes n WHERE n.occupied_by IS NOT NULL AND (n.occupied_by=? OR EXISTS(SELECT 1 FROM json_each(n.garrison_json,'$.owners') o WHERE o.key=CAST(CAST(? AS INTEGER) AS TEXT))))`;
 const idleArgs=kingdomId=>Array(6).fill(kingdomId);
 export async function readCivilizationState(db,kingdomId,now=Math.floor(Date.now()/1000)){
  const [selected,progress,item,idle]=await Promise.all([
