@@ -133,7 +133,7 @@ test('tela nativa segue o visual rei guerreiro azul e ouro sem downloads na aber
 
 test("TLS invalido de subrecurso nao bloqueia o jogo, e URL HTTP externa fica bloqueada", () => {
   const ssl = activity.slice(activity.indexOf("public void onReceivedSslError("),
-    activity.indexOf("public boolean onRenderProcessGone("));
+    activity.indexOf("public boolean onRenderProcessGone(WebView view,", activity.indexOf("public void onReceivedSslError(")));
   assert.ok(ssl.includes("handler.cancel()"));
   assert.ok(ssl.includes("String failedUrl = error != null ? error.getUrl() : null;"));
   assert.ok(ssl.includes("!failedUrl.equals(pageUrl) && !failedUrl.equals(originalUrl)) return;"));
@@ -170,4 +170,14 @@ test('candidato Android 2.0 valida versao e preserva pacote de teste separado', 
   assert.ok(workflow.includes("versionName='2.0.0-teste'"));
   assert.ok(workflow.includes("versionCode='20000'"));
   assert.ok(workflow.includes("aapt\" dump badging"));
+});
+
+test('Checkout WebView handles renderer termination independently without reusing the dead view', () => {
+  const popupStart = activity.indexOf('popup.setWebViewClient(new WebViewClient()');
+  const popupEnd = activity.indexOf('root.addView(popup,', popupStart);
+  assert.ok(popupStart >= 0 && popupEnd > popupStart);
+  const popup = activity.slice(popupStart, popupEnd);
+  assert.match(popup, /public boolean onRenderProcessGone\(WebView child, RenderProcessGoneDetail detail\)/);
+  assert.match(popup, /if \(child == popupWebView\) \{\s*popupWebView = null;\s*root\.removeView\(child\);\s*child\.destroy\(\);\s*\}\s*return true;/);
+  assert.doesNotMatch(popup, /child\.stopLoading\(|child\.reload\(|child\.loadUrl\(/);
 });
