@@ -143,6 +143,20 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
   await waitForWorker(baseUrl,child,()=>output);
   const api=makeApi(baseUrl);
   assert.equal((await api("/api/realtime/eldoria/ticket",{method:"POST"})).status,401);
+  // Create discoverable kingdoms using the real public game flow before load.
+  // Synthetic transport identities alone have neither nicknames nor kingdoms.
+  const searchableNicknames=new Set();
+  for(let i=0;i<6;i++){
+   const nickname="SyntheticLord"+String(i).padStart(2,"0");
+   const started=await api("/api/game/start",{method:"POST",body:{}});
+   assert.equal(started.status,201,"create local search fixture kingdom");
+   assert.ok(started.data.token);
+   const named=await api("/api/game/action",{method:"POST",token:started.data.token,body:{type:"set_nickname",nickname}});
+   assert.equal(named.status,200,"register indexed public nickname");
+   searchableNicknames.add(nickname);
+  }
+  assert.equal(searchableNicknames.size,6);
+
   for(let offset=0;offset<players.length;offset+=25){
    const outcomes=await Promise.allSettled(players.slice(offset,offset+25).map(player=>connect(baseUrl,api,player)));
    const failure=outcomes.find(x=>x.status==="rejected");
@@ -208,7 +222,13 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
       searchLatencies.push(performance.now()-started);
       assert.equal(response.status,200,"authenticated search under realtime load");
       assert.ok(Array.isArray(response.data.results));
-      assert.ok(response.data.results.length<=5);
+      assert.equal(response.data.results.length,5,"search must return populated indexed results, not an empty HTTP 200");
+      assert.equal(new Set(response.data.results.map(item=>item.nickname)).size,5,"unique public search matches");
+      for(const item of response.data.results){
+       assert.equal(item.type,"player");
+       assert.ok(searchableNicknames.has(item.nickname),"expected seeded nickname");
+       assert.ok(!("player_id" in item)&&!("email" in item),"no private account data");
+      }
      }));
      const failed=results.find(result=>result.status==="rejected");
      if(failed)throw failed.reason;
