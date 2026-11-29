@@ -123,8 +123,11 @@ export function createAdaptivePixelScaleController({
       const sorted = samples.sort((a, b) => a - b);
       const percentile = p => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)];
       const p50 = percentile(0.5), p95 = percentile(0.95);
+      const averageMs = sorted.reduce((sum, ms) => sum + ms, 0) / sorted.length;
       samples.length = 0;
-      if (p50 > 21 && p95 > 28) {
+      // A fast median can hide a substantial minority of slow frames.
+      // Preserve the existing hysteresis; also act when sustained throughput falls below 30 FPS.
+      if (p95 > 28 && (p50 > 21 || averageMs > 1000 / 30)) {
         quickWindows = 0;
         const next = Math.max(floor, Number((scale - down).toFixed(2)));
         if (next === scale) return false;
