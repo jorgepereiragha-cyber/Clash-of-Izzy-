@@ -1,5 +1,4 @@
-import {CIVILIZATIONS,civilizationSciencePreview} from "../civilization-catalog.js";
-import {simulateBattle} from "../game-adapter.js";
+import {CIVILIZATIONS,civilizationSciencePreview,civilizationStatPreview} from "../civilization-catalog.js";
 const root=document.getElementById("civilizationChoices"),result=document.getElementById("civilizationResult");
 if(root&&result){
  const buttons=[],selectionButtons=[];
@@ -8,11 +7,11 @@ if(root&&result){
   const title=document.createElement("strong");title.textContent=civ.name+" · "+civ.role;
   const stats=document.createElement("p");stats.textContent="Ataque +"+civ.attackPercent+"% · Defesa +"+civ.defensePercent+"%";
   const detail=document.createElement("p");detail.className="muted";detail.textContent=civ.description;
-  const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Simular "+civ.role.toLowerCase();button.setAttribute("aria-pressed","false");
+  const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Comparar "+civ.role.toLowerCase();button.setAttribute("aria-pressed","false");
   button.addEventListener("click",()=>{
    for(const other of buttons)other.setAttribute("aria-pressed",String(other===button));
-   const sim=simulateBattle({civilizationId:civ.id,army:[{unit_type:"swordsman",tier:2,quantity:80},{unit_type:"archer",tier:2,quantity:60}],castleLevel:8,defenderLevel:8,criticalSeed:1,roll:1});
-   result.textContent=civ.name+" · demonstração fixa (80 espadachins e 60 arqueiros, ambos T2): "+(sim.won?"vitória":"sem vitória")+" · poder ofensivo "+sim.attackerPower.toLocaleString("pt-BR")+" · sobreviventes "+sim.survivors+"/140. Nenhuma alteração no reino.";
+   const preview=civilizationStatPreview(civ.id);
+   result.textContent=civ.name+" · exemplo ilustrativo de 1.000 pontos: ataque "+preview.attack.toLocaleString("pt-BR")+" · dano recebido "+preview.incomingDamage.toLocaleString("pt-BR")+". Não prevê vitória, baixas ou efeitos de outros bônus. Nenhuma alteração no reino.";
   });
   const science=document.createElement("p");science.className="muted";science.textContent="Ciências propostas (Academia Nv. 5, 10 níveis): "+civilizationSciencePreview(civ.id).map(s=>s.name+" (ATQ +"+s.attackMax+"%, DEF +"+s.defenseMax+"%)").join(" · ");
   const select=document.createElement("button");select.type="button";select.disabled=true;select.textContent="Selecionar civilização";

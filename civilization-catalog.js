@@ -21,3 +21,9 @@ export const CIVILIZATION_SCIENCES=Object.freeze({
 export function civilizationSciencePreview(id){
  return (Object.hasOwn(CIVILIZATION_SCIENCES,id)?CIVILIZATION_SCIENCES[id]:[]).map(s=>({...s,maxLevel:10,academyLevel:5,attackMax:Math.round(s.attackPerLevel*1000)/100,defenseMax:Math.round(s.defensePerLevel*1000)/100}));
 }
+
+// Browser-safe illustration of the base bonuses, not a simulated battle or authoritative outcome.
+export function civilizationStatPreview(id){
+ const {attackPercent,defensePercent}=civilizationBonuses(id);
+ return {baseAttack:1000,baseIncomingDamage:1000,attack:1000+10*attackPercent,incomingDamage:1000-10*defensePercent};
+}

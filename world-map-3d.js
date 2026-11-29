@@ -11,7 +11,7 @@ import {worldSceneBounds,worldSceneFrame,clipWorldRoute,worldPointVisible} from 
 import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
 
 /*
- * Strategic world map for Clash of Izzy.
+ * Strategic world map for Clash of Eldoria.
  * The map is server-state driven: territory ownership and active marches are
  * visualized from the same D1 snapshot used by the tactical controls.
  * Marching formations travel from the home keep to their actual destination;
@@ -729,7 +729,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     if (worldSunLight) worldSunLight.castShadow = false;
     worldRoot.traverse(object => { if ("castShadow" in object) object.castShadow = false; });
     resize(); // Reapplies the low-end pixel budget and ratio cap.
-    console.warn("Clash of Izzy: qualidade reduzida para low (FPS médio: " + avg.toFixed(1) + ").");
+    console.warn("Clash of Eldoria: qualidade reduzida para low (FPS médio: " + avg.toFixed(1) + ").");
     window.dispatchEvent(new CustomEvent("coi:quality-downgraded", { detail: { avg } }));
   }
 
@@ -945,7 +945,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       canvas.addEventListener("webglcontextlost", event => {
         event.preventDefault();
         activateMapFallback();
-        console.warn("Clash of Izzy: WebGL do mapa indisponível; marcadores táticos continuam ativos.");
+        console.warn("Clash of Eldoria: WebGL do mapa indisponível; marcadores táticos continuam ativos.");
       }, { once: true });
       resize();
       window.__coiWorldMap3D = {
@@ -982,7 +982,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       });
     } catch (error) {
       activateMapFallback();
-      console.warn("Clash of Izzy: mapa 3D não pôde iniciar; mantendo mapa tático acessível.", error);
+      console.warn("Clash of Eldoria: mapa 3D não pôde iniciar; mantendo mapa tático acessível.", error);
     }
   }
 

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {CIVILIZATIONS,civilizationBonuses} from "../civilization-catalog.js";
+import {CIVILIZATIONS,civilizationBonuses,civilizationStatPreview} from "../civilization-catalog.js";
 import {simulateBattle} from "../game-adapter.js";
 const base={army:[{unit_type:"swordsman",tier:2,quantity:80},{unit_type:"archer",tier:2,quantity:60}],castleLevel:8,defenderLevel:8,criticalSeed:1,roll:1};
 test("three civilizations have different attack and defense with equal total budget",()=>{
@@ -36,6 +36,20 @@ test("defensive specialization mitigates incoming damage compared to neutral",()
 test("laboratory does not authorize a civilization or mutate server state",async()=>{
  const [html,ui]=await Promise.all(["kingdom.html","scripts/civilization-lab.js"].map(p=>readFile(new URL("../"+p,import.meta.url),"utf8")));
  assert.match(html,/id="civilizationLab"/);assert.match(html,/civilization-lab\.js/);
- assert.match(ui,/simulateBattle\(\{civilizationId:civ.id/);
+ assert.match(ui,/civilizationStatPreview\(civ.id\)/);
+ assert.doesNotMatch(ui,/game-adapter\.js|civilization-state\.js/);
  assert.doesNotMatch(ui,/fetch\(|localStorage|sessionStorage|runKingdomPanelAction/);
+});
+
+
+test("public comparison uses canonical stats and keeps server modules excluded from both bundles",async()=>{
+ assert.deepEqual(civilizationStatPreview("aurendal"),{baseAttack:1000,baseIncomingDamage:1000,attack:1050,incomingDamage:990});
+ assert.equal(civilizationStatPreview("valeforte").incomingDamage,950);
+ assert.equal(civilizationStatPreview("celestia").attack,1030);
+ assert.equal(civilizationStatPreview("constructor").attack,1000);
+ for(const path of [".assetsignore",".assetsignore.beta"]){
+  const excluded=(await readFile(new URL("../"+path,import.meta.url),"utf8")).split(/\r?\n/);
+  for(const server of ["game-adapter.js","civilization-state.js"])assert.ok(excluded.includes(server),path+": "+server);
+  for(const publicFile of ["civilization-catalog.js","scripts/civilization-lab.js"])assert.ok(!excluded.includes(publicFile),path+": "+publicFile);
+ }
 });
