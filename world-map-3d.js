@@ -34,9 +34,10 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   try { preference = readGraphicsChoice(window.localStorage); } catch { /* Use automatic quality safely. */ }
   // Same device policy as the city. Re-evaluate with the actual GPU capability
   // after creating the context; the map retains its smaller pixel budget.
+  const mobilePerformanceMode = window.matchMedia?.("(pointer: coarse)")?.matches === true;
   const mapProfile = maxTextureSize => selectKingdomQualityProfile({
     deviceMemory:memory,hardwareConcurrency:cores,viewportWidth:host.clientWidth||window.innerWidth,
-    maxTextureSize,saveData,prefersReducedMotion:reduceMotion,preferredTier:preference
+    maxTextureSize,saveData,prefersReducedMotion:reduceMotion,preferredTier:preference,mobilePerformanceMode
   });
   let quality = mapProfile(8192).tier;
   window.__coiWorldGraphicsQuality = quality;
@@ -56,6 +57,13 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   let visualKeys = null;
   let territoryLookup = new Map();
   const visualRebuilds = { home:0, features:0, routes:0, marches:0 };
+  let staticFramesSkipped = 0;
+  let renderCount = 0;
+  let hiddenFramesSkipped = 0;
+  let projectionWrites = 0;
+  let actualAntialias = null;
+  const territoryProjectionPoint = new THREE.Vector3();
+  const rendererSize = new THREE.Vector2();
   let activeMarches = [];
   let homeCastleGroup = null;
   let groundMesh=null,waterMesh=null,loadedBounds=null;
@@ -69,13 +77,15 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   // Same hysteresis as city; never raise resolution above the hardware budget.
   const adaptivePixelScale = createAdaptivePixelScaleController();
   let valhallaModeActive = window.__COI_VALHALLA_ACTIVE === true;
+  let appliedValhallaMode = null;
   let valhallaAuroraLight = null;
   let worldHemisphereLight = null;
   let worldSunLight = null;
 
   function setValhallaMode(active) {
     valhallaModeActive = Boolean(active);
-    if (!scene) return;
+    if (!scene || appliedValhallaMode === valhallaModeActive) return;
+    appliedValhallaMode = valhallaModeActive;
     scene.background = new THREE.Color(valhallaModeActive ? 0x0a0510 : 0x355d69);
     scene.fog = valhallaModeActive
       ? new THREE.FogExp2(0x1a0f25, 0.0025)
@@ -91,6 +101,9 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       valhallaAuroraLight.position.set(22, 48, -38);
       scene.add(valhallaAuroraLight);
     }
+    // A static map still needs repainting when its lighting mode changes.
+    // Initialization draws after geometry and camera are ready.
+    if (worldState) draw();
   }
   const valhallaModeHandler = event => {
     if (!disposed && !contextLost) setValhallaMode(event.detail?.active === true);
@@ -675,15 +688,25 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       const castleScale=Number(territory.owner_kingdom_id||0)>0&&!own ? .92 : 1.1;
       // The throne roof reaches 6.27 world units; anchor its phase label above it.
       const labelHeight=isCastle?(7.05+(tier-1)*.48+(tier>=3?.52:0))*castleScale:territory.territory_kind==="throne"?6.65:2.45;
-      const point = new THREE.Vector3(x,terrainHeight(x,z)+labelHeight,z).project(camera);
-      button.style.left = ((point.x * .5 + .5) * width) + "px";
-      button.style.top = ((-point.y * .5 + .5) * height) + "px";
+      const point = territoryProjectionPoint.set(x,terrainHeight(x,z)+labelHeight,z).project(camera);
+      if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+      // Subpixel rounding stabilizes CSS serialization. Avoid repeated DOM writes
+      // on inventory-only polls while still positioning newly created buttons.
+      const left = `${Number(((point.x * .5 + .5) * width).toFixed(2))}px`;
+      const top = `${Number(((-point.y * .5 + .5) * height).toFixed(2))}px`;
+      if (button.style.left !== left) { button.style.left = left; projectionWrites++; }
+      if (button.style.top !== top) { button.style.top = top; projectionWrites++; }
     }
   }
 
   function draw() {
     if (disposed || contextLost || !renderer || !scene || !camera) return;
+    if (document.hidden || !sceneInViewport) {
+      hiddenFramesSkipped++;
+      return;
+    }
     renderer.render(scene, camera);
+    renderCount++;
     projectTerritories();
   }
 
@@ -770,6 +793,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       const now = Date.now();
       updateMarchPositions(now);
       renderer.render(scene, camera);
+      renderCount++;
       // Territory anchors are static during march animation. draw(), resize()
       // and camera/state updates already project them when their positions change.
       if (activeMarches.some(march => now < march.endAt) && canAnimateMarches()) {
@@ -797,13 +821,23 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       homeCastleGroup=createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel);
       visualRebuilds.home++;
     }
+    const homeVisibleBefore=homeCastleGroup?.visible;
     if(homeCastleGroup)homeCastleGroup.visible=worldPointVisible(visualHome(),nextState.sectorBounds);
+    const homeVisibilityChanged=homeVisibleBefore!==homeCastleGroup?.visible;
     if(keys.features!==previous?.features){rebuildTerritories();visualRebuilds.features++;}
     if(keys.routes!==previous?.routes){rebuildRoads();visualRebuilds.routes++;}
     if(keys.marches!==previous?.marches){rebuildMarches();visualRebuilds.marches++;}
     else {updateMarchPositions(Date.now());syncMarchAnimation();}
     visualKeys=keys;
-    if(footprintChanged)resize();else draw();
+    const sceneChanged=!previous||homeVisibilityChanged||keys.home!==previous.home||keys.features!==previous.features||keys.routes!==previous.routes||keys.marches!==previous.marches;
+    if(footprintChanged)resize();
+    else if(sceneChanged||activeMarches.length)draw();
+    else {
+      // Polls that change only inventory or other nonvisual data need no GPU
+      // redraw. HTML anchors may still have been replaced by world-map.js.
+      staticFramesSkipped++;
+      projectTerritories();
+    }
   }
 
   function resize() {
@@ -841,9 +875,12 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     const ratio = Math.min(window.devicePixelRatio || 1, profileRatioCap, pixelBudgetRatio) * scale;
     // Three.js reallocates/resets the drawing buffer on setSize, including
     // the internal setSize called by setPixelRatio. Avoid redundant resets.
-    const currentSize = renderer.getSize(new THREE.Vector2());
-    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-    if (currentSize.x !== width || currentSize.y !== height) renderer.setSize(width, height, false);
+    const currentSize = renderer.getSize(rendererSize);
+    // setDrawingBufferSize updates width, height and DPR together, without
+    // changing CSS layout or allocating the old-size buffer first.
+    if (renderer.getPixelRatio() !== ratio || currentSize.x !== width || currentSize.y !== height) {
+      renderer.setDrawingBufferSize(width, height, ratio);
+    }
   }
 
   function dispose() {
@@ -890,17 +927,18 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       renderer = new THREE.WebGLRenderer({
         canvas,
         alpha: false,
-        antialias: quality !== "low",
+        antialias: mobilePerformanceMode ? quality === "high" : quality !== "low",
         powerPreference: preference === "high" ? "high-performance" : "default",
         stencil: false,
         depth: true
       });
+      actualAntialias = renderer.getContext().getContextAttributes()?.antialias ?? null;
       quality = mapProfile(renderer.capabilities.maxTextureSize).tier;
       window.__coiWorldGraphicsQuality = quality;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.05;
-      renderer.shadowMap.enabled = quality !== "low";
+      renderer.shadowMap.enabled = quality !== "low" && (!mobilePerformanceMode || mapProfile(renderer.capabilities.maxTextureSize).shadows);
       renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === "high" ? 1.6 : 1.15));
       scene = new THREE.Scene();
@@ -913,7 +951,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       scene.add(worldHemisphereLight);
       worldSunLight = new THREE.DirectionalLight(0xffe0a4, 2.6);
       worldSunLight.position.set(-35, 62, 32);
-      worldSunLight.castShadow = quality !== "low";
+      worldSunLight.castShadow = renderer.shadowMap.enabled;
       if (worldSunLight.castShadow) worldSunLight.shadow.mapSize.set(quality === "high" ? 1024 : 512, quality === "high" ? 1024 : 512);
       scene.add(worldSunLight);
       setValhallaMode(valhallaModeActive);
@@ -955,6 +993,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
         projectPoint: projectMapPoint,
         setMonsters(rows){if(!disposed&&!contextLost&&monsterLayer.update(rows))draw();},
         diagnostics: () => ({ rebuilds: {...visualRebuilds}, tier: quality,
+          staticFramesSkipped, renderCount, projectionWrites, actualAntialias, hiddenFramesSkipped,
           drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
           geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
           pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
