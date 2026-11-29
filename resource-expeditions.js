@@ -4,6 +4,7 @@
 // must be implemented before enabling any endpoint.
 import {rallyTravelSeconds} from "./rally.js";
 import {MAX_MARCH_CAPACITY} from "./march-capacity.js";
+import {expeditionHarvestEnabled} from "./resource-expedition-accounting.js";
 const TYPES=["militia","swordsman","spearman","archer","crossbowman","cavalry","knight","mage","catapult","ram","trebuchet"];
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function canonicalExpeditionUnits(raw,capacity){
@@ -162,7 +163,7 @@ export async function settleLoadedResourceExpedition(db,{kingdomId,id,now=Math.f
 // Draft manual harvest after arrival, preserving the existing accelerated
 // beta node economy. No balance is credited until the loaded return settles.
 export async function harvestResourceExpedition(env,{kingdomId,id,now=Math.floor(Date.now()/1000),marchSpeedPercent=0}={}){
- if(env?.ENVIRONMENT!=="beta"||env.BETA_GATHERING_5M_ENABLED!=="true")return {ok:false,code:"DISABLED"};
+ if(!expeditionHarvestEnabled(env))return {ok:false,code:"DISABLED"};
  if(!Number.isSafeInteger(kingdomId)||kingdomId<1||typeof id!=="string"||!Number.isSafeInteger(now)||now<0)return {ok:false,code:"INVALID_HARVEST"};
  const db=env.DB;
  const row=await db.prepare("SELECT * FROM resource_expeditions WHERE id=? AND kingdom_id=?").bind(id,kingdomId).first();
