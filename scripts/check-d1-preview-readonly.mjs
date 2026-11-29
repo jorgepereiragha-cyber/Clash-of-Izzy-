@@ -23,7 +23,30 @@ export function canonicalHistory(files) {
   const expected = files.filter(n => /^\d{4}_.+\.sql$/.test(n)).sort();
   if (!expected.includes("0041_4x_industries_defenses_progression.sql")) throw new Error("Missing 0041 SQL source.");
   if (!expected.includes("0051_resource_expeditions.sql")) throw new Error("Missing 0051 SQL source.");
-  if (new Set(expected.map(n => n.slice(0,4))).size !== expected.length) throw new Error("Duplicate migration number.");
+  if (new Set(expected).size !== expected.length) throw new Error("Duplicate migration filename.");
+  // Historical filenames already applied by Wrangler cannot be renamed.
+  // Permit only the exact legacy groups observed in the successful local migration run.
+  const legacy = new Map([
+    ["0002", ["0002_seed_catalog.sql","0002_world.sql"]],
+    ["0004", ["0004_alliance_social.sql","0004_castle_prestige.sql","0004_mage_unit.sql"]],
+    ["0012", ["0012_game_search.sql","0012_mercadopago_payment_link.sql"]]
+  ]);
+  const groups = new Map();
+  for (const name of expected) {
+    const number = name.slice(0,4);
+    if (!groups.has(number)) groups.set(number, []);
+    groups.get(number).push(name);
+  }
+  for (const [number, names] of groups) {
+    if (names.length > 1 && JSON.stringify(names) !== JSON.stringify(legacy.get(number))) {
+      throw new Error("Unexpected duplicate migration number: " + number);
+    }
+  }
+  for (const [number, names] of legacy) {
+    if (JSON.stringify(groups.get(number)) !== JSON.stringify(names)) {
+      throw new Error("Missing historical migration files: " + number);
+    }
+  }
   return expected;
 }
 export async function auditPreview({ fetchImpl, token, accountId, migrationFiles }) {
