@@ -101,6 +101,7 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
  const sockets=new Set(),live=new Set(),latencies=[],reconnectLatencies=[];
  const byPlayer=new Map();
  const heartbeatLatencies=[];
+ const connectionStages={initial:[],reconnect:[]};
  const counts=Array(8).fill(0);
  const players=Array.from({length:300},(_,i)=>"izzy_"+i.toString(16).padStart(32,"0"));
  function tokenFor(sub){
@@ -110,9 +111,12 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
  async function connect(baseUrl,api,player,{reconnect=false}={}){
   const start=performance.now();
   const response=await api("/api/realtime/eldoria/ticket",{method:"POST",token:tokenFor(player),headers:{"X-COI-Shard-Support":"1"}});
+  const ticketReady=performance.now();
   assert.equal(response.status,201,"local authenticated ticket");
   assert.equal(response.data.room,shardForPlayerId(player));
   assert.match(response.data.ticket,/^[a-f0-9-]{72}$/i);
+  const handshakeStart=performance.now();
+  let openedAt=null;
   const ws=new WebSocket(baseUrl.replace(/^http:/,"ws:")+"/api/realtime/eldoria?room="+response.data.room,["coi-eldoria","coi-ticket."+response.data.ticket]);
   sockets.add(ws);
   ws.addEventListener("close",()=>live.delete(ws));
@@ -120,13 +124,16 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
    const timeout=setTimeout(()=>finish(new Error("local realtime heartbeat timeout")),15000);
    let done=false;
    function finish(error){if(done)return;done=true;clearTimeout(timeout);if(error)reject(error);else resolve();}
-   ws.addEventListener("open",()=>{live.add(ws);try{ws.send('{"type":"ping"}');}catch(e){finish(e);}});
+   ws.addEventListener("open",()=>{openedAt=performance.now();live.add(ws);try{ws.send('{"type":"ping"}');}catch(e){finish(e);}});
    ws.addEventListener("error",()=>finish(new Error("local WebSocket error")));
    ws.addEventListener("close",()=>finish(new Error("local WebSocket closed before pong")));
    ws.addEventListener("message",event=>{try{if(JSON.parse(event.data).type==="pong")finish();}catch(e){finish(e);}});
   });
   byPlayer.set(player,ws);
-  (reconnect?reconnectLatencies:latencies).push(performance.now()-start);
+  const pongAt=performance.now();
+  assert.ok(openedAt!==null,"handshake opens before first pong");
+  connectionStages[reconnect?"reconnect":"initial"].push({ticketMs:ticketReady-start,handshakeMs:openedAt-handshakeStart,firstPongMs:pongAt-openedAt});
+  (reconnect?reconnectLatencies:latencies).push(pongAt-start);
   if(!reconnect)counts[response.data.room]++;
  }
  try{
@@ -249,6 +256,18 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
   const sortedHeartbeat=[...heartbeatLatencies].sort((a,b)=>a-b);
   const heartbeatPercentile=p=>Math.round(sortedHeartbeat[Math.ceil(sortedHeartbeat.length*p)-1]);
   t.diagnostic(JSON.stringify({environment:"local",heartbeatSamples:heartbeatLatencies.length,heartbeatP50Ms:heartbeatPercentile(.5),heartbeatP95Ms:heartbeatPercentile(.95),heartbeatP99Ms:heartbeatPercentile(.99),heartbeatMaxMs:Math.round(sortedHeartbeat.at(-1)),sustainedConnections:live.size,holdMs:Math.round(performance.now()-holdStart),heartbeatRounds:roundLatencies.length,roundLatenciesMs:roundLatencies,healthLatenciesMs:healthLatencies.map(Math.round)}));
+  // Break down the combined admission latency to identify the actual bottleneck
+  // instead of optimizing D1 or WebSockets based on an aggregate alone.
+  for(const [phase,samples] of Object.entries(connectionStages)){
+   assert.equal(samples.length,phase==="initial"?300:30);
+   const metrics={};
+   for(const key of ["ticketMs","handshakeMs","firstPongMs"]){
+    const values=samples.map(sample=>sample[key]).sort((a,b)=>a-b);
+    assert.ok(values.every(value=>Number.isFinite(value)&&value>=0));
+    metrics[key]={p50:Math.round(values[Math.ceil(values.length*.5)-1]),p95:Math.round(values[Math.ceil(values.length*.95)-1]),p99:Math.round(values[Math.ceil(values.length*.99)-1]),max:Math.round(values.at(-1))};
+   }
+   t.diagnostic(JSON.stringify({environment:"local",scenario:"connection-stage-latency",phase,samples:samples.length,metrics}));
+  }
   reconnectLatencies.sort((a,b)=>a-b);
   latencies.sort((a,b)=>a-b);
   t.diagnostic(JSON.stringify({environment:"local",connections:live.size,shardCounts:counts,ticketAndPongP95Ms:Math.round(latencies[Math.ceil(latencies.length*.95)-1]),maxMs:Math.round(latencies.at(-1)),reconnected:reconnectLatencies.length,reconnectP95Ms:Math.round(reconnectLatencies[Math.ceil(reconnectLatencies.length*.95)-1]),postReconnectHoldMs:30000}));
