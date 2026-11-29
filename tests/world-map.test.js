@@ -229,3 +229,20 @@ test("manual sector return clears remote target and restores home coordinates, b
  assert.equal(invalidations,2);assert.equal(events,1);
  assert.match(script,/returnToCastleMap\(\{ preserveTarget: true \}\)/);
 });
+
+test("forest variation is stable and keeps the existing instanced draw budget",async()=>{
+ const source=await readFile(new URL("../world-map-3d.js",import.meta.url),"utf8");
+ const forest=source.slice(source.indexOf("function addInstancedForest("),source.indexOf("function clearGroup("));
+ assert.equal((forest.match(/new THREE\.InstancedMesh\(/g)||[]).length,4);
+ assert.doesNotMatch(forest,/Math\.random\(/);
+ assert.match(forest,/Math\.imul\(Math\.round\(x \* 100\), 73856093\)/);
+ assert.match(forest,/Math\.imul\(Math\.round\(z \* 100\), 19349663\)/);
+ assert.match(forest,/tops\.setColorAt\(i, tint\.setScalar\(shade\)\)/);
+ assert.match(forest,/crown\.setColorAt\(index, tint\.setScalar\(shade\)\)/);
+ assert.match(forest,/batch\.instanceColor\.needsUpdate = true/);
+ assert.match(forest,/batch\.computeBoundingSphere\(\)/);
+ const cleanup=source.slice(source.indexOf("function clearGroup("),source.indexOf("const architectureTextures"));
+ assert.match(cleanup,/const geometries = new Set\(\)/);
+ assert.match(cleanup,/geometries\.add\(node\.geometry\)/);
+ assert.match(cleanup,/for \(const geometry of geometries\) geometry\.dispose\(\)/);
+});
