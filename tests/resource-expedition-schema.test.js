@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
+import {expeditionSchemaReady} from "../resource-expedition-accounting.js";
 const migration=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
 function fixture(){
  const db=new DatabaseSync(":memory:");
@@ -37,4 +38,24 @@ test("expedition schema rejects inconsistent time, cargo and missing foreign key
   db.exec("UPDATE resource_expeditions SET phase='completed',phase_started_at=240,phase_due_at=NULL WHERE id='a'");
   assert.equal(db.prepare("SELECT cargo_amount FROM resource_expeditions WHERE id='a'").get().cargo_amount,5000000);
  }finally{db.close()}
+});
+
+test("readiness rejects absent, missing or weakened expedition indexes without changing data",async()=>{
+ const db=fixture();
+ const d1={prepare(sql){return {all:async()=>({results:db.prepare(sql).all()})}}};
+ try{
+  add(db,"a",1,"node_001","req");
+  assert.equal(await expeditionSchemaReady(d1),true);
+  db.exec("DROP INDEX idx_resource_expeditions_active_node");
+  assert.equal(await expeditionSchemaReady(d1),false);
+  db.exec("CREATE INDEX idx_resource_expeditions_active_node ON resource_expeditions(node_id) WHERE phase IN ('outbound','gathering')");
+  assert.equal(await expeditionSchemaReady(d1),false);
+  db.exec("DROP INDEX idx_resource_expeditions_active_node; CREATE UNIQUE INDEX idx_resource_expeditions_active_node ON resource_expeditions(node_id) WHERE phase IN ('outbound','gathering')");
+  assert.equal(await expeditionSchemaReady(d1),true);
+  db.exec("DROP INDEX idx_resource_expeditions_due");
+  assert.equal(await expeditionSchemaReady(d1),false);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_expeditions").get().n,1);
+ }finally{db.close()}
+ const empty=new DatabaseSync(":memory:");
+ try{assert.equal(await expeditionSchemaReady({prepare(sql){return {all:async()=>({results:empty.prepare(sql).all()})}}}),false)}finally{empty.close()}
 });
