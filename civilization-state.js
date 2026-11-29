@@ -2,13 +2,15 @@ import {CIVILIZATIONS,CIVILIZATION_CHANGE_ITEM,CIVILIZATION_COOLDOWN_SECONDS,civ
 export const civilizationSelectionEnabled=env=>env?.ENVIRONMENT==="beta"&&env?.BETA_CIVILIZATION_SELECTION_ENABLED==="true";
 const idleSQL=`NOT EXISTS(SELECT 1 FROM marches WHERE kingdom_id=? AND status='marching')
  AND NOT EXISTS(SELECT 1 FROM resource_expeditions WHERE kingdom_id=? AND phase IN ('outbound','gathering','returning'))
- AND NOT EXISTS(SELECT 1 FROM rallies r WHERE r.status IN ('gathering','marching') AND (r.leader_kingdom_id=? OR EXISTS(SELECT 1 FROM rally_reinforcements rr WHERE rr.rally_id=r.id AND rr.kingdom_id=?)))`;
+ AND NOT EXISTS(SELECT 1 FROM rallies r WHERE r.status IN ('gathering','marching') AND (r.leader_kingdom_id=? OR EXISTS(SELECT 1 FROM rally_reinforcements rr WHERE rr.rally_id=r.id AND rr.kingdom_id=?)))
+ AND NOT EXISTS(SELECT 1 FROM resource_nodes n WHERE n.occupied_by IS NOT NULL AND (n.occupied_by=? OR EXISTS(SELECT 1 FROM json_each(n.garrison_json,'$.owners') o WHERE o.key=CAST(? AS TEXT))))`;
+const idleArgs=kingdomId=>Array(6).fill(kingdomId);
 export async function readCivilizationState(db,kingdomId,now=Math.floor(Date.now()/1000)){
  const [selected,progress,item,idle]=await Promise.all([
   db.prepare("SELECT civilization_id,changed_at,revision FROM kingdom_civilization WHERE kingdom_id=?").bind(kingdomId).first(),
   db.prepare("SELECT civilization_id,popularity FROM civilization_progress WHERE kingdom_id=?").bind(kingdomId).all(),
   db.prepare("SELECT quantity FROM inventory_items WHERE kingdom_id=? AND item_key=?").bind(kingdomId,CIVILIZATION_CHANGE_ITEM).first(),
-  db.prepare("SELECT "+idleSQL+" AS idle").bind(kingdomId,kingdomId,kingdomId,kingdomId).first()
+  db.prepare("SELECT "+idleSQL+" AS idle").bind(...idleArgs(kingdomId)).first()
  ]);
  return {selected:selected?.civilization_id||null,revision:selected?.revision||0,decrees:Math.max(0,Number(item?.quantity)||0),idle:Number(idle?.idle)===1,
   nextChangeAt:selected?selected.changed_at+CIVILIZATION_COOLDOWN_SECONDS:0,serverTime:now,liveCombatEnabled:false,
@@ -17,7 +19,7 @@ export async function readCivilizationState(db,kingdomId,now=Math.floor(Date.now
 export async function selectCivilization(db,kingdomId,body,now=Math.floor(Date.now()/1000)){
  const id=body?.civilizationId,revision=body?.expectedRevision;
  if(!CIVILIZATIONS.some(c=>c.id===id)||!Number.isSafeInteger(revision)||revision<0||body.confirm!==true)return {ok:false,status:400,error:"Escolha e confirme uma civilização válida."};
- const idle=[kingdomId,kingdomId,kingdomId,kingdomId];
+ const idle=idleArgs(kingdomId);
  if(revision===0){
   const result=await db.batch([
    db.prepare("INSERT INTO kingdom_civilization(kingdom_id,civilization_id,changed_at,revision) SELECT ?,?,?,1 WHERE "+idleSQL+" ON CONFLICT(kingdom_id) DO NOTHING").bind(kingdomId,id,now,...idle),
