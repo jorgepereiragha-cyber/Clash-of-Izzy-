@@ -601,3 +601,13 @@ test("city and arena do not render decorative trees",()=>{
  assert.match(renderer,/asset.id !== "kenney-tree-high"/);
  assert.doesNotMatch(renderer,/addForestInstances|trunkGeometry/);
 });
+
+test("fallback 2D removes tree decoration while retaining the terrain and city structures",()=>{
+ const start=kingdom.indexOf("function drawKingdomScene(");
+ const end=kingdom.indexOf('window.addEventListener("coi:entity-art-ready"',start);
+ assert.ok(start>=0&&end>start);
+ const scene=kingdom.slice(start,end);
+ assert.doesNotMatch(scene,/Trees and shrubs decorate|ctx\.arc\(x,y,7\+/);
+ assert.match(scene,/Stone road crossing the settlement/);
+ assert.match(scene,/lumber_mill/);
+});
