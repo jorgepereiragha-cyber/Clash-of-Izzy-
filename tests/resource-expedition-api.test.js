@@ -38,7 +38,9 @@ test("worker route shares existing authenticated military quotas and checks migr
  assert.ok(route.includes('rally-write-network'));
  assert.ok(route.includes('handleResourceExpedition(request,env,playerId,path,body)'));
  assert.ok(worker.includes('if(expeditionAccountingEnabled(env))requiredTables.push("resource_expeditions")'));
- for(const flag of ["BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED"])assert.equal(JSON.parse(config).vars[flag],"false");
+ assert.equal(expeditionDispatchEnabled(JSON.parse(config).vars),true);
+ const production=JSON.parse(await readFile(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
+ assert.equal(expeditionDispatchEnabled(production.vars),false);
  for(const file of ["resource-expeditions.js","resource-expedition-accounting.js","resource-expedition-api.js"])assert.ok(ignore.split(/\r?\n/).includes(file));
 });
 
