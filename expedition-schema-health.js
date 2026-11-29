@@ -21,6 +21,23 @@ export async function inspectExpeditionSchema(db) {
     const definitions = new Map((result.results || []).map(row => [row.name, row.sql]));
     if (!Object.entries(REQUIRED_INDEXES).every(([name,sql]) =>
       normalizedIndexSql(definitions.get(name)) === normalizedIndexSql(sql))) return false;
+    // The table-level UNIQUE(kingdom_id,request_id) is an automatic index.
+    // Its absence would invalidate the dispatch idempotency contract.
+    const listed = await db.prepare('PRAGMA index_list("resource_expeditions")').all();
+    let requestUnique = false;
+    for (const index of listed.results || []) {
+      if (index.unique !== 1 || index.partial !== 0 || index.origin !== "u" ||
+          typeof index.name !== "string" ||
+          !/^sqlite_autoindex_resource_expeditions_[0-9]+$/.test(index.name)) continue;
+      const info = await db.prepare(`PRAGMA index_info("${index.name}")`).all();
+      const columns = [...(info.results || [])].sort((a,b) => a.seqno-b.seqno);
+      if (columns.length === 2 && columns[0].seqno === 0 && columns[0].name === "kingdom_id" &&
+          columns[1].seqno === 1 && columns[1].name === "request_id") {
+        requestUnique = true;
+        break;
+      }
+    }
+    if (!requestUnique) return false;
     await db.prepare("SELECT id,kingdom_id,node_id,request_id,units_json,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount,revision FROM resource_expeditions LIMIT 0").all();
     return true;
   } catch {
