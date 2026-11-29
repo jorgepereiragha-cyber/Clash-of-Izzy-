@@ -36,6 +36,21 @@ export function parseDeviceMemory(raw){
   };
   return {totalKb:get("MemTotal"),availableKb:get("MemAvailable")};
 }
+// The framework thermal status is distinct from the battery temperature.
+// Do not trust an overridden status or a thermal service without a ready HAL.
+export function parseThermalStatus(raw){
+  const status=raw.match(/^[ \t]*Thermal Status:[ \t]*([0-6])[ \t]*\r?$/m);
+  const override=raw.match(/^[ \t]*IsStatusOverride:[ \t]*(true|false)[ \t]*\r?$/m);
+  const ready=raw.match(/^[ \t]*HAL Ready:[ \t]*(true|false)[ \t]*\r?$/m);
+  return {status:status&&override?.[1]==="false"&&ready?.[1]==="true"?Number(status[1]):null,
+    overridden:override?override[1]==="true":null,halReady:ready?ready[1]==="true":null};
+}
+export function thermalStopReason(thermal){
+  if(thermal?.overridden===true)return "Estado térmico simulado: encerre o teste e restaure a configuração antes de repetir.";
+  if(Number.isInteger(thermal?.status)&&thermal.status>=3&&thermal.status<=6)
+    return "Limitação térmica severa ou superior: encerre a sessão de jogo e deixe o aparelho esfriar.";
+  return null;
+}
 export function parsePowerSaver(raw){
   return raw.trim()==="1"?true:raw.trim()==="0"?false:null;
 }
@@ -67,12 +82,13 @@ function sample(pkg,pid){
   const gfx=parseGfxSummary(adb("shell","dumpsys","gfxinfo",pkg));
   const mem=adb("shell","dumpsys","meminfo",pkg);
   const pss=mem.match(/TOTAL PSS:\s*(\d+)/i)?.[1]??mem.match(/^\s*TOTAL\s+(\d+)/m)?.[1];
-  let batteryTemperatureC=null,batteryLevelPercent=null,systemMemory=null,powerSaver=null;
+  let batteryTemperatureC=null,batteryLevelPercent=null,systemMemory=null,powerSaver=null,thermal=null;
+  try{thermal=parseThermalStatus(adb("shell","dumpsys","thermalservice"));}catch{}
   try{const battery=adb("shell","dumpsys","battery");batteryTemperatureC=parseBatteryTemperature(battery);batteryLevelPercent=parseBatteryLevel(battery);}catch{}
   try{systemMemory=parseDeviceMemory(adb("shell","cat","/proc/meminfo"));}catch{}
   try{powerSaver=parsePowerSaver(adb("shell","settings","get","global","low_power"));}catch{}
   assertSamePid(pid,readPid(pkg));
-  return {elapsedAt:new Date().toISOString(),gfx,appPssKb:pss===undefined?null:Number(pss),batteryTemperatureC,batteryLevelPercent,systemMemory,powerSaver};
+  return {elapsedAt:new Date().toISOString(),gfx,appPssKb:pss===undefined?null:Number(pss),batteryTemperatureC,batteryLevelPercent,systemMemory,powerSaver,thermal};
 }
 async function main(){
   const pkg=process.env.ANDROID_QA_PACKAGE||"com.clashofizzy.android.debug";
@@ -86,14 +102,17 @@ async function main(){
   assertSamePid(pid,pid);
   const samples=[];
   const start=Date.now();
-  const out={schema:3,package:pkg,version,model,android:adb("shell","getprop","ro.build.version.release"),plannedSeconds:seconds,
+  const out={schema:4,package:pkg,version,model,android:adb("shell","getprop","ro.build.version.release"),plannedSeconds:seconds,
     status:"incomplete",samples,
     caveatBaseline:"A primeira amostra é coletada com o jogo aberto; a linha de base pré-abertura, FPS WebGL e trocas de rede exigem evidência separada. Bateria abaixo de 40% é cenário de teste, não prova de limitação de clock.",
-    caveat:"gfxinfo mede a UI Android e pode omitir frames WebGL; PSS do app não inclui necessariamente renderizadores isolados. Temperatura da bateria não equivale à temperatura da GPU ou ao estado térmico do SoC. Não comprova FPS, jogabilidade, estabilidade completa, identidade do APK ou qualidade visual."};
+    caveat:"gfxinfo mede a UI Android e pode omitir frames WebGL; PSS do app não inclui necessariamente renderizadores isolados. Temperatura da bateria não equivale à temperatura da GPU ou ao estado térmico do SoC. Estado térmico Android ausente, HAL indisponível ou simulado não comprova estabilidade térmica. O coletor não encerra o aplicativo: o operador deve interromper o jogo quando alertado. Não comprova FPS, jogabilidade, estabilidade completa, identidade do APK ou qualidade visual."};
   const output=process.env.ANDROID_QA_OUTPUT||"android-physical-evidence.json";
   try{
     for(;;){
-      samples.push(sample(pkg,pid));
+      const reading=sample(pkg,pid);
+      samples.push(reading);
+      const reason=thermalStopReason(reading.thermal);
+      if(reason){out.stopReason=reason;throw new Error(reason);}
       if(Date.now()-start>=seconds*1000)break;
       await delay(Math.min(15000,Math.max(1,seconds*1000-(Date.now()-start))));
     }
