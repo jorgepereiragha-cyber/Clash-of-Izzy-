@@ -1660,7 +1660,8 @@ test("actual local Worker and D1 settle individual expeditions with feature flag
   child=spawn(process.execPath,[wrangler,"--config",path.basename(cfgFile),"dev","--local","--test-scheduled","--persist-to",persist,"--ip","127.0.0.1","--port",String(port),"--inspector-port",String(inspector),"--var","SESSION_SECRET:local-expedition-test-secret-not-for-release","--log-level","error"],{cwd:root,env:{...process.env,CI:"1",WRANGLER_SEND_METRICS:"false",NO_COLOR:"1"},stdio:["ignore","pipe","pipe"]});
   const append=chunk=>{output=(output+String(chunk)).slice(-30000);};
   child.stdout.on("data",append);child.stderr.on("data",append);
-  await ready(base,child,()=>output);
+  const health=await ready(base,child,()=>output);
+  assert.equal(health.checks.expeditionSchema,true);
   const endpoint="/api/game/resource-expeditions/";
   assert.equal((await http(base,endpoint+"list")).status,403);
   const player=async code=>{
@@ -1723,6 +1724,16 @@ test("actual local Worker and D1 settle individual expeditions with feature flag
   assert.ok(!done.resourceExpeditions.some(e=>e.id===id));
   assert.deepEqual(await ledger(),{n:1,total:5000000});
   await state(a);assert.deepEqual(await ledger(),{n:1,total:5000000});
+  // Disposable local D1 only: readiness must fail if the reservation index is absent.
+  await sql("DROP INDEX idx_resource_expeditions_active_node");
+  const degraded=await http(base,"/api/health");
+  assert.equal(degraded.status,503);
+  assert.equal(degraded.data.checks.schema,false);
+  assert.equal(degraded.data.checks.expeditionSchema,false);
+  await sql("CREATE UNIQUE INDEX idx_resource_expeditions_active_node ON resource_expeditions(node_id) WHERE phase IN ('outbound','gathering')");
+  const restored=await http(base,"/api/health");
+  assert.equal(restored.status,200);
+  assert.equal(restored.data.checks.expeditionSchema,true);
   console.log("Local Worker/D1 expedition: authenticated dispatch, competing reservation, private state, exactly-once harvest and return.");
  }finally{
   if(child){
