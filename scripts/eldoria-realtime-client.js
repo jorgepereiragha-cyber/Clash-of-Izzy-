@@ -1,6 +1,7 @@
 // Cliente de presença: não altera estado de jogo e não expõe o token Bearer ao WebSocket.
 const TICKET_PATTERN = /^[a-f0-9-]{72}$/i;
 const MAX_RETRIES = 5;
+const RECOVERY_COOLDOWN_MS = 60000;
 
 // Equal jitter spreads reconnects while preserving a nonzero delay.
 export function realtimeRetryDelay(attempt, random = Math.random) {
@@ -50,6 +51,7 @@ export async function requestRealtimeTicket({ token, fetchImpl = fetch, signal }
     },
     signal
   });
+  if (response.status === 401 || response.status === 403) throw new Error("session-rejected");
   if (response.status !== 201) throw new Error("ticket-unavailable");
   const data = await response.json();
   if (!TICKET_PATTERN.test(String(data.ticket || ""))) throw new Error("invalid-ticket");
@@ -114,11 +116,19 @@ export function startRealtimePresence({
   }
 
   function retry() {
-    if (!active || documentRef.hidden || !windowRef.navigator.onLine || attempts >= MAX_RETRIES) {
-      if (attempts >= MAX_RETRIES) update("Tempo real indisponível; atualize para tentar novamente.");
+    if (!active || documentRef.hidden || !windowRef.navigator.onLine) return;
+    if (reconnectTimer !== null) return;
+    // A prolonged outage must not require a page reload; stagger recovery across clients.
+    if (attempts >= MAX_RETRIES) {
+      update("Tempo real indisponível; nova tentativa automática em breve.");
+      const cooldown = RECOVERY_COOLDOWN_MS + realtimeRetryDelay(6);
+      reconnectTimer = timers.setTimeout(() => {
+        reconnectTimer = null;
+        attempts = 0;
+        connect();
+      }, cooldown);
       return;
     }
-    if (reconnectTimer !== null) return;
     attempts++;
     const delay = realtimeRetryDelay(attempts);
     reconnectTimer = timers.setTimeout(() => { reconnectTimer = null; connect(); }, delay);
@@ -201,10 +211,14 @@ export function startRealtimePresence({
         update("Falha na conexão em tempo real; tentando reconectar.");
         retry();
       });
-    } catch {
+    } catch (error) {
       if (pendingTicketController === controller && active && !controller.signal.aborted) {
-        update("Tempo real temporariamente indisponível.");
-        retry();
+        if (error?.message === "session-rejected") {
+          update("Sessão não autorizada para o tempo real; entre na conta novamente.");
+        } else {
+          update("Tempo real temporariamente indisponível.");
+          retry();
+        }
       }
     } finally {
       if (pendingTicketController === controller) {
