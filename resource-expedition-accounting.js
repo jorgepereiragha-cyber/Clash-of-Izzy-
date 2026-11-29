@@ -27,6 +27,13 @@ export function withExpeditionSlotGuard(sql,env,kingdomColumn){
  return sql.replace(predicate,"("+predicate.slice(0,-2)+expeditionSlotSuffix(env,kingdomColumn)+")<?");
 }
 
+// Harvesting existing departures must remain available during a dispatch pause.
+export function expeditionHarvestEnabled(env){
+ return (env?.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true") ||
+  (env?.ENVIRONMENT==="preview"&&expeditionAccountingEnabled(env)&&env.PREVIEW_GATHERING_5M_ENABLED==="true");
+}
 export function expeditionDispatchEnabled(env){
- return env?.ENVIRONMENT==="beta"&&expeditionAccountingEnabled(env)&&env.GAME_4X_SYSTEMS_ENABLED==="true"&&env.BETA_GATHERING_5M_ENABLED==="true"&&env.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true";
+ if(!expeditionAccountingEnabled(env)||env.GAME_4X_SYSTEMS_ENABLED!=="true"||!expeditionHarvestEnabled(env))return false;
+ return (env.ENVIRONMENT==="beta"&&env.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true") ||
+  (env.ENVIRONMENT==="preview"&&env.PREVIEW_CANONICAL_WORLD_ENABLED==="true"&&env.PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true");
 }
