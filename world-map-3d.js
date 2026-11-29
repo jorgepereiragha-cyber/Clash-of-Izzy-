@@ -1,7 +1,7 @@
 import { worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import {createWorldMonsterLayer} from "./scripts/world-monster-models.js";
 import { castleSkinPalettes } from "./scripts/castle-skin-visuals.js";
-import {worldTerrainHeight,worldTerrainBlend,worldRiverDistance,worldRiverRibbon,worldGroundUV,createWorldGroundDetail,createWorldArchitectureDetail} from "./scripts/world-map-terrain.js";
+import {worldTerrainHeight,worldTerrainBlend,worldRiverRibbon,worldGroundUV,createWorldGroundDetail,createWorldArchitectureDetail} from "./scripts/world-map-terrain.js";
 import * as THREE from "three";
 import { readGraphicsChoice } from "./scripts/kingdom-visual-preferences.js";
 import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
@@ -141,16 +141,6 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   );
 
 
-  function seeded(seed) {
-    let value = (Number(seed) || 1) >>> 0;
-    return () => {
-      value = (Math.imul(value ^ (value >>> 15), 1 | value) + 0x6d2b79f5) | 0;
-      let out = value;
-      out = Math.imul(out ^ (out >>> 7), 61 | out);
-      return ((out ^ (out >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
   function terrainHeight(x, z) {
     return worldTerrainHeight(x,z);
   }
@@ -170,46 +160,6 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
 
   function cone(parent, radius, height, material, x, y, z, sides = 5) {
     return makeMesh(new THREE.ConeGeometry(radius, height, sides), material, parent, x, y, z);
-  }
-
-  // One instanced batch per tree component/material instead of three draw calls
-  // per tree. Keep terrain positions deterministic and do not add GPU animations.
-  function addInstancedForest(parent, positions) {
-    if (!positions.length) return;
-    const trunkGeo = new THREE.CylinderGeometry(.13, .18, .85, 5);
-    const crownGeo = new THREE.ConeGeometry(.72, 1.35, 6);
-    const crownTopGeo = new THREE.ConeGeometry(.48, .95, 6);
-    const lightCount = positions.filter((p) => p.variant % 2 === 1).length;
-    const darkCount = positions.length - lightCount;
-    const trunks = new THREE.InstancedMesh(trunkGeo, shared.trunk, positions.length);
-    const tops = new THREE.InstancedMesh(crownTopGeo, shared.forest, positions.length);
-    const darkCrowns = darkCount ? new THREE.InstancedMesh(crownGeo, shared.forest, darkCount) : null;
-    const lightCrowns = lightCount ? new THREE.InstancedMesh(crownGeo, shared.forestLight, lightCount) : null;
-    const dummy = new THREE.Object3D();
-    let dark = 0, light = 0;
-    for (let i = 0; i < positions.length; i++) {
-      const { x, z, scale, variant } = positions[i];
-      const y = terrainHeight(x, z);
-      dummy.scale.setScalar(scale);
-      dummy.position.set(x, y + .4 * scale, z);
-      dummy.updateMatrix();
-      trunks.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = y + 1.86 * scale;
-      dummy.updateMatrix();
-      tops.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = y + 1.2 * scale;
-      dummy.updateMatrix();
-      if (variant % 2) lightCrowns.setMatrixAt(light++, dummy.matrix);
-      else darkCrowns.setMatrixAt(dark++, dummy.matrix);
-    }
-    for (const batch of [trunks, tops, darkCrowns, lightCrowns]) {
-      if (!batch) continue;
-      batch.instanceMatrix.needsUpdate = true;
-      batch.castShadow = quality !== "low";
-      batch.receiveShadow = false;
-      batch.computeBoundingSphere();
-      parent.add(batch);
-    }
   }
 
   function clearGroup(group) {
@@ -319,21 +269,6 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       const surface=makeMesh(meshGeometry,material,terrainRoot,0,0,0);
       surface.castShadow=false;surface.receiveShadow=true;
     }
-
-    const random = seeded(27011);
-    const treeCount = quality === "low" ? 38 : quality === "high" ? 105 : 68;
-    const forestPositions = [];
-    for (let i = 0; i < treeCount; i++) {
-      // Alternate scattered trees and compact woodland clusters at fixed locations.
-      const clusters=[[-36,-26],[-29,20],[28,25],[36,-25],[-12,31]];
-      const center=clusters[i%clusters.length],clustered=i%3!==0;
-      const x=clustered?center[0]+(random()-.5)*15:(random()-.5)*96;
-      const z=clustered?center[1]+(random()-.5)*12:(random()-.5)*72;
-      if (Math.abs(x) < 9 && Math.abs(z) < 9) continue;
-      if (worldRiverDistance(x,z)<3) continue;
-      forestPositions.push({ x, z, scale: .62 + random() * .58, variant: i });
-    }
-    addInstancedForest(terrainRoot, forestPositions);
 
     // A few ridges make the mountain belt visible even before a territory is selected.
     for (const [x, z, scale] of [[-42, -31, 1.5], [-30, 34, 1.25], [43, 28, 1.65], [47, -36, 1.15], [0, 37, .9]]) {
@@ -513,7 +448,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     parent.add(group);
   }
 
-  function createTerritoryFeature(parent, territory, forestPositions) {
+  function createTerritoryFeature(parent, territory) {
     const x = Number(territory.x) || 0;
     const z = Number(territory.z) || 0;
     const y = terrainHeight(x, z);
@@ -545,11 +480,8 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
         cone(parent, .72 + i * .09, 1.55 + i * .25, shared.stone, rockX, y + 1.1 + i * .1, rockZ, 5);
       }
     } else if (territory.terrain === "forest") {
-      forestPositions.push(
-        {x:x-.9,z:z-.1,scale:.74,variant:2},
-        {x:x+.95,z:z+.45,scale:.68,variant:3},
-        {x,z:z-1.05,scale:.62,variant:4}
-      );
+      // Preserve terrain classification; keep the tactical tile unobstructed.
+      makeMesh(new THREE.CylinderGeometry(1.65, 1.7, .08, 6), shared.forest, parent, x, y + .42, z);
     } else {
       box(parent, 1.25, .58, 1.15, shared.food, x, y + .78, z);
       cone(parent, .9, .55, shared.roof, x, y + 1.32, z, 4);
@@ -563,9 +495,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   function rebuildTerritories() {
     clearGroup(territoryRoot);
     const rows = Array.isArray(worldState?.territories) ? worldState.territories : [];
-    const forestPositions = [];
-    for (const territory of rows) createTerritoryFeature(territoryRoot, territory, forestPositions);
-    addInstancedForest(territoryRoot, forestPositions);
+    for (const territory of rows) createTerritoryFeature(territoryRoot, territory);
   }
 
   function visualHome(){return {x:homeCastleGroup?.position.x??0,z:homeCastleGroup?.position.z??0};}
