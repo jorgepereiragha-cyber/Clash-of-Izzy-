@@ -44,6 +44,15 @@ export function readRealtimePacket(raw) {
   return null;
 }
 
+// The Worker sends delta-seconds on 429. Also accept HTTP-date for 503.
+export function realtimeRetryAfterMs(value, now = Date.now()) {
+  if (typeof value !== "string" || !value.trim()) return 0;
+  const raw = value.trim();
+  const delay = /^\d+$/.test(raw) ? Number(raw) * 1000 :
+    /^[A-Za-z]{3}, /.test(raw) ? Date.parse(raw) - now : NaN;
+  return Number.isFinite(delay) && delay > 0 ? Math.min(delay, 86400000) : 0;
+}
+
 export async function requestRealtimeTicket({ token, fetchImpl = fetch, signal } = {}) {
   if (typeof token !== "string" || !token.trim()) throw new Error("missing-session");
   const response = await fetchImpl("/api/realtime/eldoria/ticket", {
@@ -59,7 +68,13 @@ export async function requestRealtimeTicket({ token, fetchImpl = fetch, signal }
     signal
   });
   if (response.status === 401 || response.status === 403) throw new Error("session-rejected");
-  if (response.status !== 201) throw new Error("ticket-unavailable");
+  if (response.status !== 201) {
+    const error = new Error("ticket-unavailable");
+    if (response.status === 429 || response.status === 503) {
+      error.retryAfter = response.headers.get("Retry-After");
+    }
+    throw error;
+  }
   const data = await response.json();
   if (!TICKET_PATTERN.test(String(data.ticket || ""))) throw new Error("invalid-ticket");
   const room = data.room === undefined ? null : data.room;
@@ -76,6 +91,7 @@ export function startRealtimePresence({
   WebSocketImpl = WebSocket,
   onWorldChanged = () => {},
   timers = globalThis,
+  now = Date.now,
 } = {}) {
   const status = documentRef.getElementById("eldoriaPresence");
   if (!status) return () => {};
@@ -87,6 +103,7 @@ export function startRealtimePresence({
   let pendingTicketController = null;
   let deadlineTimer = null;
   let awaitingPong = false;
+  let retryNotBefore = 0;
   const update = message => { status.textContent = message; };
 
   function clearTimers() {
@@ -128,7 +145,7 @@ export function startRealtimePresence({
     // A prolonged outage must not require a page reload; stagger recovery across clients.
     if (attempts >= MAX_RETRIES) {
       update("Tempo real indisponível; nova tentativa automática em breve.");
-      const cooldown = RECOVERY_COOLDOWN_MS + realtimeRetryDelay(6);
+      const cooldown = Math.max(RECOVERY_COOLDOWN_MS + realtimeRetryDelay(6), retryNotBefore - now());
       reconnectTimer = timers.setTimeout(() => {
         reconnectTimer = null;
         attempts = 0;
@@ -137,12 +154,17 @@ export function startRealtimePresence({
       return;
     }
     attempts++;
-    const delay = realtimeRetryDelay(attempts);
+    const delay = Math.max(realtimeRetryDelay(attempts), retryNotBefore - now());
     reconnectTimer = timers.setTimeout(() => { reconnectTimer = null; connect(); }, delay);
   }
 
   async function connect() {
     if (!active || documentRef.hidden || !windowRef.navigator.onLine || socket || pendingTicketController || reconnectTimer !== null) return;
+    if (retryNotBefore > now()) {
+      // Resume/online events must not bypass server-directed backpressure.
+      reconnectTimer = timers.setTimeout(() => { reconnectTimer = null; connect(); }, retryNotBefore - now());
+      return;
+    }
     if (windowRef.location.protocol !== "https:") {
       update("Tempo real requer HTTPS.");
       return;
@@ -223,6 +245,11 @@ export function startRealtimePresence({
         if (error?.message === "session-rejected") {
           update("Sessão não autorizada para o tempo real; entre na conta novamente.");
         } else {
+          const retryAfter = realtimeRetryAfterMs(error?.retryAfter, now());
+          if (retryAfter > 0) {
+            // Add a small jitter so clients receiving the same deadline do not retry together.
+            retryNotBefore = Math.max(retryNotBefore, now() + retryAfter + realtimeRetryDelay(1));
+          }
           update("Tempo real temporariamente indisponível.");
           retry();
         }
