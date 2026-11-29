@@ -190,6 +190,10 @@ jobs:
           cmp "$RUNNER_TEMP/clash-of-izzy-android.apk" "$verified/clash-of-izzy-android.apk"
           cmp "$RUNNER_TEMP/clash-of-izzy-android.apk.sha256" "$verified/clash-of-izzy-android.apk.sha256"
           (cd "$verified" && sha256sum -c clash-of-izzy-android.apk.sha256)
+          # A draft can take time to upload and verify. Recheck live readiness
+          # before exposing the verified bytes; on failure keep the draft private.
+          node scripts/check-android-release-server.mjs
+          node scripts/check-commercial-store.mjs
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
       - name: Remover chave privada do runner
         if: always()
