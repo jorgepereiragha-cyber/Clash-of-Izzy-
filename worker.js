@@ -2790,7 +2790,7 @@ export default {
         if(!player)return json({error:"Jogador não encontrado."},404);
         await env.DB.prepare("INSERT INTO feedback(player_id,rating,text) VALUES(?,?,?)")
           .bind(player.id,rating,feedbackText||null).run();
-        return json({success:true,message:"Feedback recebido. Obrigado por ajudar a melhorar o Clash of Izzy."},201);
+        return json({success:true,message:"Feedback recebido. Obrigado por ajudar a melhorar o Clash of Eldoria."},201);
       }
       if(url.pathname==="/api/game/state"&&request.method==="GET"){
         const limited=await rateLimitDecision(env,"game-state-player",playerId,120,60);
