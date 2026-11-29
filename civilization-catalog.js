@@ -8,3 +8,16 @@ export function civilizationBonuses(id){
  const row=CIVILIZATIONS.find(c=>c.id===id);
  return row?{attackPercent:row.attackPercent,defensePercent:row.defensePercent}:{attackPercent:0,defensePercent:0};
 }
+
+export const CIVILIZATION_CHANGE_ITEM="civilization_decree";
+export const CIVILIZATION_COOLDOWN_SECONDS=7*86400;
+// Research design preview: equal maximum combined bonus for each civilization.
+// Only the active civilization's research may be applied in a future live ruleset.
+export const CIVILIZATION_SCIENCES=Object.freeze({
+ aurendal:Object.freeze([{id:"imperial_legions",name:"Legiões Imperiais",attackPerLevel:.2,defensePerLevel:0},{id:"campaign_discipline",name:"Disciplina de Campanha",attackPerLevel:0,defensePerLevel:.1}].map(Object.freeze)),
+ valeforte:Object.freeze([{id:"fortified_doctrine",name:"Doutrina da Fortaleza",attackPerLevel:0,defensePerLevel:.2},{id:"shield_counterattack",name:"Contra-ataque dos Escudos",attackPerLevel:.1,defensePerLevel:0}].map(Object.freeze)),
+ celestia:Object.freeze([{id:"harmonic_strategy",name:"Estratégia Harmônica",attackPerLevel:.15,defensePerLevel:0},{id:"unified_guard",name:"Guarda Unificada",attackPerLevel:0,defensePerLevel:.15}].map(Object.freeze))
+});
+export function civilizationSciencePreview(id){
+ return (Object.hasOwn(CIVILIZATION_SCIENCES,id)?CIVILIZATION_SCIENCES[id]:[]).map(s=>({...s,maxLevel:10,academyLevel:5,attackMax:Math.round(s.attackPerLevel*1000)/100,defenseMax:Math.round(s.defensePerLevel*1000)/100}));
+}
