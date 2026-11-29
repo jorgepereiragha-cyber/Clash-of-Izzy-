@@ -116,7 +116,7 @@ test("production invalidation requires explicit opt-in on both sender and room",
  const {worldInvalidationEnabled}=await import("../scripts/eldoria-realtime-routing.js");
  const {notifyWorldChanged}=await import("../scripts/eldoria-world-notify.js");
  const {EldoriaRoom}=await import("../eldoria-room.js");
- for(const [vars,enabled] of [[{ENVIRONMENT:"production"},false],[{ENVIRONMENT:"production",WORLD_REALTIME_INVALIDATION_ENABLED:"false"},false],[{ENVIRONMENT:"production",WORLD_REALTIME_INVALIDATION_ENABLED:true},false],[{ENVIRONMENT:"preview",WORLD_REALTIME_INVALIDATION_ENABLED:"true"},false],[{ENVIRONMENT:"production",WORLD_REALTIME_INVALIDATION_ENABLED:"true"},true],[{ENVIRONMENT:"beta"},true]]){
+ for(const [vars,enabled] of [[{ENVIRONMENT:"production"},false],[{ENVIRONMENT:"production",WORLD_REALTIME_INVALIDATION_ENABLED:"false"},false],[{ENVIRONMENT:"production",WORLD_REALTIME_INVALIDATION_ENABLED:true},false],[{ENVIRONMENT:"preview",WORLD_REALTIME_INVALIDATION_ENABLED:"true"},false],[{ENVIRONMENT:"preview"},false],[{ENVIRONMENT:"preview",PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED:"false"},false],[{ENVIRONMENT:"preview",PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED:true},false],[{ENVIRONMENT:"preview",PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED:"true"},true],[{ENVIRONMENT:"production",PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED:"true"},false],[{ENVIRONMENT:"production",WORLD_REALTIME_INVALIDATION_ENABLED:"true"},true],[{ENVIRONMENT:"beta"},true]]){
   assert.equal(worldInvalidationEnabled(vars),enabled);
   const messages=[];
   const room=new EldoriaRoom({getWebSockets:()=>[{send:raw=>messages.push(JSON.parse(raw))}]},vars);
@@ -132,5 +132,13 @@ test("production invalidation requires explicit opt-in on both sender and room",
 });
 test("production defaults keep world invalidation disabled",async()=>{
  const config=JSON.parse(await readFile(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
+ assert.equal(config.vars.WORLD_REALTIME_INVALIDATION_ENABLED,"false");
+});
+
+test("preview world invalidation is disabled by default and does not configure production",async()=>{
+ const config=JSON.parse(await readFile(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
+ assert.equal(config.previews.vars.PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED,"false");
+ assert.equal(config.vars.PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED,undefined);
+ assert.notEqual(config.previews.d1_databases[0].database_id,config.d1_databases[0].database_id);
  assert.equal(config.vars.WORLD_REALTIME_INVALIDATION_ENABLED,"false");
 });
