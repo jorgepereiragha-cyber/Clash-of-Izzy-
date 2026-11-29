@@ -28,26 +28,38 @@ export function finishOverflowClaim(storage,kingdomId,value){
  const current=readPendingOverflow(storage,kingdomId);
  if(current&&current.id===value.id&&current.amount===value.amount&&current.requestId===value.requestId)storage.removeItem(overflowClaimKey(kingdomId));
 }
-export function createOverflowPanel({document,storage,request,session,onClaim=()=>{}}){
+// The lock covers the persisted operation and the network result across tabs.
+// Without Web Locks there is no safe atomic localStorage read/modify/write.
+export async function withOverflowClaimLock(locks,kingdomId,operation){
+ if(!locks||typeof locks.request!=="function")throw Error("Este navegador não oferece resgate seguro entre abas. Atualize o navegador.");
+ return await locks.request(overflowClaimKey(kingdomId),{mode:"exclusive",ifAvailable:true},async lock=>{
+  if(!lock)throw Error("Outro painel está processando um resgate. Atualize o depósito.");
+  return await operation();
+ });
+}
+export function createOverflowPanel({document,storage,request,session,locks=()=>globalThis.navigator?.locks,onClaim=()=>{}}){
  const $=id=>document.getElementById(id), panel=$("expedition-overflow-panel");
  if(!panel)return {configure(){}};
  const labels={food:"Comida",wood:"Madeira",stone:"Pedra",iron:"Ferro"};
  const fmt=n=>Number(n).toLocaleString("pt-BR");
- let scope=null,loading=false,cursor=null,version=0,pending=null;
+ let scope=null,loading=false,cursor=null,version=0,pending=null,storageReady=false;
  const status=text=>{$("overflowStatus").textContent=text;};
  const same=s=>scope===s&&session()===s.token;
  const make=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
  function controls(){
   $("overflowRefresh").disabled=loading;
   $("overflowNext").hidden=!cursor;$("overflowNext").disabled=loading||Boolean(pending);
-  $("overflowRetry").hidden=!pending;$("overflowRetry").disabled=loading;
-  for(const button of $("overflowEntries").querySelectorAll("button"))button.disabled=loading||Boolean(pending);
+  $("overflowRetry").hidden=!pending;$("overflowRetry").disabled=loading||!storageReady;
+  for(const button of $("overflowEntries").querySelectorAll("button"))button.disabled=loading||!storageReady||Boolean(pending);
  }
  function loadPending(){
-  pending=null;
-  try{pending=readPendingOverflow(storage(),scope.kingdomId);}
+  pending=null;storageReady=false;
+  try{
+   pending=readPendingOverflow(storage(),scope.kingdomId);
+   if(typeof locks()?.request!=="function"){status("Atualize o navegador para realizar resgates seguros entre abas.");return false;}
+  }
   catch{status("Armazenamento local indisponível ou inválido. Resgates bloqueados até a recuperação.");return false;}
-  return true;
+  storageReady=true;return true;
  }
  async function list(after=""){
   const s=scope;if(!s||!same(s)||loading)return;
@@ -73,36 +85,46 @@ export function createOverflowPanel({document,storage,request,session,onClaim=()
   }catch(e){if(same(s))status(e.message||"Falha ao consultar depósito.");}
   finally{if(same(s)&&seq===version){loading=false;controls();}}
  }
- async function claim(id,amount){
-  const s=scope;if(!s||!same(s)||loading)return;
-  let value;
-  try{value=prepareOverflowClaim(storage(),s.kingdomId,id,amount);pending=value;}
-  catch(e){status(e.message||"Não foi possível registrar o resgate.");controls();return;}
+ async function claim(id,amount,retryId=null){
+  const s=scope;if(!s||!same(s)||loading||!storageReady)return;
   loading=true;controls();
   try{
-   const data=await request("/game/resource-expeditions/overflow-claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(value)});
-   if(!same(s))return;
-   if(data.ok!==true||data.amount!==value.amount)throw Error("Resultado do resgate não confirmado.");
-   finishOverflowClaim(storage(),s.kingdomId,value);pending=null;
-   $("overflowEntries").replaceChildren();cursor=null;
-   status("Resgate confirmado: "+fmt(value.amount)+". Consulte novamente para atualizar o depósito.");
-   onClaim();
-  }catch(e){
-   if(!same(s))return;
-   // CLAIM_BLOCKED means the server proved this exact request was not committed.
-   // Other failures, including network errors and 429/503, retain the ID.
-   if(e.code==="CLAIM_BLOCKED"){
-    try{finishOverflowClaim(storage(),s.kingdomId,value);pending=null;status("Resgate não efetuado. Confira o espaço no armazém ou escolha uma quantidade menor.");}
-    catch{status("Não foi possível limpar o registro pendente. Repita a operação.");}
-   }else status("Resgate não confirmado. Repita a mesma operação; nenhum novo pedido será criado.");
-  }finally{if(same(s)){loading=false;controls();}}
+   await withOverflowClaimLock(locks(),s.kingdomId,async()=>{
+    if(!same(s))return;
+    // A stale retry after another tab completed must never create a fresh ID.
+    const existing=readPendingOverflow(storage(),s.kingdomId);
+    if(retryId&&existing?.requestId!==retryId){
+     pending=existing;$("overflowEntries").replaceChildren();cursor=null;
+     status("O resgate mudou em outra aba. Consulte o depósito novamente.");return;
+    }
+    if(!retryId&&existing){
+     pending=existing;status("Existe um resgate pendente. Repita essa operação antes de iniciar outra.");return;
+    }
+    const value=prepareOverflowClaim(storage(),s.kingdomId,id,amount);pending=value;
+    try{
+     const data=await request("/game/resource-expeditions/overflow-claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(value)});
+     if(!same(s))return;
+     if(data.ok!==true||data.amount!==value.amount)throw Error("Resultado do resgate não confirmado.");
+     finishOverflowClaim(storage(),s.kingdomId,value);pending=null;
+     $("overflowEntries").replaceChildren();cursor=null;
+     status("Resgate confirmado: "+fmt(value.amount)+". Consulte novamente para atualizar o depósito.");
+     onClaim();
+    }catch(e){
+     if(!same(s))return;
+     // Even a refusal may race an earlier request with an uncertain outcome.
+     // Retain the ID until a successful replay; no speculative cancellation.
+     status(e.code==="CLAIM_BLOCKED"?"Resgate pendente. Libere espaço no armazém e repita a mesma operação.":"Resgate não confirmado. Repita a mesma operação; nenhum novo pedido será criado.");
+    }
+   });
+  }catch(e){if(same(s)){loadPending();status(e.message||"Não foi possível registrar o resgate.");}}
+  finally{if(same(s)){loading=false;controls();}}
  }
  $("overflowRefresh").addEventListener("click",()=>void list());
  $("overflowNext").addEventListener("click",()=>{if(cursor)void list(cursor);});
- $("overflowRetry").addEventListener("click",()=>{if(pending)void claim(pending.id,pending.amount);});
+ $("overflowRetry").addEventListener("click",()=>{if(pending)void claim(pending.id,pending.amount,pending.requestId);});
  return {configure({enabled,kingdomId,token}){
   if(enabled!==true||!positive(kingdomId)||!token||session()!==token){
-   scope=null;loading=false;pending=null;cursor=null;version++;panel.hidden=true;$("overflowEntries").replaceChildren();return;
+   scope=null;loading=false;storageReady=false;pending=null;cursor=null;version++;panel.hidden=true;$("overflowEntries").replaceChildren();return;
   }
   panel.hidden=false;
   if(scope&&scope.kingdomId===kingdomId&&scope.token===token)return;
