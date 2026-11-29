@@ -1264,7 +1264,7 @@ if (host && "WebGLRenderingContext" in window) {
       }
       group.traverse(node => { if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; } });
       // Adicionar acessórios depois das sombras: ornamentos mobile não projetam sombras.
-      if (b.building_type === "castle") applyCastleVisualUpgrades(group, b.level, latestCastleVipLevel);
+      if (b.building_type === "castle") applyCastleVisualUpgrades(group, b.level, latestCastleVipLevel, latestCastleSkinId, qualityProfile?.tier);
       group.scale.multiplyScalar(artScale);
       group.userData.coIArtScale=artScale;
       scene.add(group);

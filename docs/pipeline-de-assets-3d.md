@@ -91,3 +91,7 @@ Na cidade, os pools Draco e Basis/KTX2 ficam limitados a um worker cada nos perf
 
 ## Dragão procedural: silhueta e animação de cauda
 O fallback de dragão mantém as nove paletas e proporções existentes, com uma geometria corporal compartilhada por figura e detalhe reduzido no perfil econômico. A cauda existente passa a usar quatro juntas aninhadas, com movimento em onda quando a animação já está habilitada; não acrescenta malhas, luzes, regras de combate ou skins compráveis. O modelo GLB importado e a escolha de movimento reduzido permanecem intactos. Validar silhueta, fluidez e consumo em Android físico. Referências técnicas: documentação de compartilhamento de geometria e hierarquia de objetos Three.js (https://threejs.org/docs/pages/Object3D.html) e perfil gráfico mobile Android (https://developer.android.com/games/optimize?hl=ja).
+
+
+## Acabamento de ornamentos do castelo por skin e perfil
+Os ornamentos cerimoniais reaproveitam a paleta canônica da skin equipada (metal, selo e estandarte). Asas e coroa têm geometria simplificada no perfil econômico e silhueta mais detalhada no alto, sem novos meshes, luzes ou sombras. Mantidos os requisitos de nível/VIP, os modelos existentes e os atributos do servidor. Validar contraste e leitura em Android físico. Referências: https://threejs.org/docs/pages/MeshStandardMaterial.html ; https://developer.cloud.tencent.com/article/2661903 ; https://developer.android.com/games/optimize?hl=ja .
