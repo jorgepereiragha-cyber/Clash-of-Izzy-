@@ -1725,6 +1725,20 @@ for(const environment of ["beta","preview"]) test("actual local "+environment+" 
   assert.equal(army(returning),army(before)-1);
   assert.ok(returning.resourceExpeditions.some(e=>e.id===id&&e.phase==="returning"));
   await sql("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id='"+id+"' AND phase='returning'");
+  // The normal early-game warehouse cannot hold a 5M shipment. Verify the
+  // production guard preserves both cargo and troops instead of clipping credit.
+  const resource=harvest.data.resource;
+  assert.ok(["food","wood","stone","iron"].includes(resource));
+  const storage=async()=> (await sql("SELECT "+resource+" AS balance,"+resource+"_capacity AS capacity FROM kingdoms WHERE id="+a.kingdomId))[0];
+  const small=await storage();
+  assert.ok(small.capacity-small.balance<5000000,"starter warehouse cannot fit the shipment");
+  const blocked=await state(a);
+  assert.equal(army(blocked),army(before)-1);
+  assert.ok(blocked.resourceExpeditions.some(e=>e.id===id&&e.phase==="returning"&&e.cargoAmount===5000000));
+  assert.deepEqual(await ledger(),{n:0,total:0});
+  // Increase capacity in the disposable local DB only. Never change live economy
+  // defaults or remove the warehouse protection to make this test pass.
+  await sql("UPDATE kingdoms SET "+resource+"_capacity="+resource+"+5010000 WHERE id="+a.kingdomId);
   const done=await state(a);
   assert.equal(army(done),army(before));
   assert.ok(!done.resourceExpeditions.some(e=>e.id===id));

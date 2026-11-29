@@ -58,12 +58,25 @@ test("every root JavaScript Worker import is excluded from public assets", async
   const modules = [...worker.matchAll(/^(?:import|export)[^\n]+from\s+"\.\/([^"/]+\.js)";/gm)]
     .map(([, module]) => module);
   assert.ok(modules.length >= 25, "Worker root-import discovery unexpectedly empty");
-  const excluded = new Set(ignore.split("\n").map(line => line.trim()));
-  for (const module of modules) {
-    assert.ok(excluded.has(module), "Worker module must never be a public asset: " + module);
+  const betaIgnore = await readFile(new URL("../.assetsignore.beta", import.meta.url), "utf8");
+  for (const [name, contents] of [[".assetsignore", ignore], [".assetsignore.beta", betaIgnore]]) {
+    const excluded = new Set(contents.split(/\r?\n/).map(line => line.trim()));
+    for (const module of modules) {
+      assert.ok(excluded.has(module), name + ": Worker module must never be a public asset: " + module);
+    }
   }
 });
 
 test("D1 audit and validation CLIs do not deploy as public scripts", () => {
   assert.ok(ignore.split("\n").includes("scripts/*.mjs"));
+});
+
+
+test("maintenance shell scripts and server-side invalidation never ship as static assets", async () => {
+ const betaIgnore=await readFile(new URL("../.assetsignore.beta",import.meta.url),"utf8");
+ for(const source of [ignore,betaIgnore]){
+  const rules=new Set(source.split(/\r?\n/));
+  assert.ok(rules.has("scripts/*.sh"));
+  assert.ok(rules.has("scripts/eldoria-world-notify.js"));
+ }
 });

@@ -8,6 +8,7 @@ export function selectKingdomQualityProfile({
   saveData = false,
   prefersReducedMotion = false,
   preferredTier = "auto",
+  mobilePerformanceMode = false,
 } = {}) {
   const memory = Number.isFinite(Number(deviceMemory)) ? Number(deviceMemory) : 0;
   const cores = Number.isFinite(Number(hardwareConcurrency)) ? Number(hardwareConcurrency) : 4;
@@ -29,9 +30,12 @@ export function selectKingdomQualityProfile({
   const highUnsafe = (memory > 0 && memory < 6)
     || (cores > 0 && cores < 6)
     || (textureLimit > 0 && textureLimit < 8192);
+  // On touch-first devices, automatic mode starts one tier lighter; explicit
+  // choices and hard hardware safety limits retain their original semantics.
+  const autoTier = mobilePerformanceMode === true ? (high ? "balanced" : "low") : (low ? "low" : high ? "high" : "balanced");
   const tier = dataSaver || severeLimits ? "low"
     : requested === "high" && highUnsafe ? "balanced"
-    : requested || (low ? "low" : high ? "high" : "balanced");
+    : requested || autoTier;
 
   return Object.freeze({
     tier,
