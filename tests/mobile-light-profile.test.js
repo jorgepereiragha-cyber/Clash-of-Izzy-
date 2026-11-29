@@ -104,3 +104,58 @@ test("lighting mode is idempotent and redraws a static initialized world",async(
  ctx.setValhallaMode(true);ctx.setValhallaMode(true);assert.equal(adds,1);assert.equal(draws,1);
  ctx.setValhallaMode(false);ctx.setValhallaMode(false);assert.equal(removes,1);assert.equal(draws,2);
 });
+
+
+test("world map reuses markers, updates visible content, and evicts unloaded entities",async()=>{
+ const source=await readFile(new URL("../world-map.js",import.meta.url),"utf8");
+ const render=source.slice(source.indexOf("let territoryMarkerPool ="),source.indexOf("// Rebuild tactical positions"));
+ let created=0,detailCalls=0,focusCalls=0;
+ const document={activeElement:null,createDocumentFragment(){return node("fragment");}};
+ function node(tag,className="",text=""){
+  created++;
+  const n={tag,className,textContent:String(text),style:{},dataset:{},children:[],parentNode:null,attributes:new Map(),listeners:new Map(),
+   classList:{add(){}},setAttribute(k,v){this.attributes.set(k,String(v));},getAttribute(k){return this.attributes.get(k)??null;},
+   append(...children){for(const child of children){if(child.tag==="fragment"){this.append(...[...child.children]);continue;}child.remove();child.parentNode=this;this.children.push(child);}},
+   replaceChildren(){for(const child of [...this.children])child.remove();},
+   remove(){if(this.parentNode){const p=this.parentNode;p.children.splice(p.children.indexOf(this),1);this.parentNode=null;}},
+   addEventListener(k,fn){assert.ok(!this.listeners.has(k));this.listeners.set(k,fn);},
+   focus(){focusCalls++;document.activeElement=this;}
+  };
+  return n;
+ }
+ const root=node("root");
+ let ready3D=false;
+ const map={classList:{contains(name){return name==="map-3d-ready"&&ready3D;}}};
+ const state={kingdom:{id:1,kingdom_name:"Eldoria"},territories:[{id:1,name:"Floresta",x:1,z:2,resource_type:"wood",terrain:"forest"},{id:2,name:"Castelo",x:3,z:4,territory_kind:"castle",owner_kingdom_id:2,castle_level:3,castle_skin_id:5,power:10}],marches:[{id:20,status:"marching",march_type:"gather",target_territory_id:1,started_at:1,arrives_at:2}]};
+ const window={dispatchEvent(){}};
+ const ctx={state,window,document,Event:class{},mapSector:null,tacticalBounds:null,selectedTerritoryId:1,selectedHunt:null,selectedResourceNode:null,
+  $:id=>id==="mapContent"?root:map,make:node,fmt:String,RESOURCE:{wood:{label:"Madeira",icon:"W"}},TERRAIN:{forest:{label:"Floresta"}},
+  tacticalHome:()=>({x:0,z:0}),mapTerritories:()=>state.territories,tacticalWorldBounds:()=>({}),projectTacticalPoint:(x,z)=>({left:x,top:z}),pointInMapSector:()=>true,
+  createEntityArtElement:()=>node("art"),castleCityArtId:String,worldResourceArt:()=>node("resource-art"),territoryOwner:t=>t.owner_kingdom_id?"Outro reino":"Território neutro",
+  throneVisualState:()=> "shield",worldRenderMarches:s=>s.marches,expeditionVisualCue:m=>m.cue||null,marchTimestamp:Number,
+  tacticalMarches(){},applyMapViewport(){},renderDetails(){detailCalls++}};
+ runInNewContext(render,ctx);
+ const markers=()=>root.children.filter(n=>n.className.includes("tactical-march"));
+ ctx.renderMap();
+ const first=window.__coiWorldMapButtons.get(1),castle=window.__coiWorldMapButtons.get(2),march=markers()[0],home=root.children.find(n=>n.className==="map-center");
+ first.focus();
+ const firstArt=first.children[0],castleArt=castle.children[0],baseline=created;
+ ctx.renderMap();
+ assert.equal(created-baseline,1,"only the empty fragment should be allocated");
+ assert.equal(window.__coiWorldMapButtons.get(1),first);assert.equal(first.children[0],firstArt);
+ assert.equal(window.__coiWorldMapButtons.get(2),castle);assert.equal(markers()[0],march);
+ assert.equal(root.children.find(n=>n.className==="map-center"),home);assert.equal(focusCalls,1);
+ first.listeners.get("click")();assert.equal(detailCalls,1);
+ state.territories[1].castle_level=4;state.territories[1].power=20;
+ ctx.renderMap();assert.equal(window.__coiWorldMapButtons.get(2),castle);
+ assert.notEqual(castle.children[0],castleArt);assert.match(castle.getAttribute("aria-label"),/nível 4/);
+ ready3D=true;first.style.left="99px";ctx.renderMap();assert.equal(first.style.left,"99px");
+ ready3D=false;state.territories[0].x=7;ctx.renderMap();assert.equal(first.style.left,"7%");assert.equal(march.dataset.x,7);
+ state.marches[0].cue={glyph:"▣",phase:"returning",loaded:true};state.marches[0].expeditionOrigin={x:2,z:3};
+ ctx.renderMap();assert.equal(markers()[0],march);assert.equal(march.dataset.phase,"returning");assert.equal(march.dataset.originX,2);
+ delete state.marches[0].cue;delete state.marches[0].expeditionOrigin;
+ ctx.renderMap();assert.equal(march.dataset.phase,undefined);assert.equal(march.dataset.originX,undefined);
+ state.territories=state.territories.slice(1);state.marches=[];
+ ctx.renderMap();assert.equal(first.parentNode,null);assert.equal(march.parentNode,null);
+ assert.equal(window.__coiWorldMapButtons.size,1);assert.equal(window.__coiWorldMapButtons.get(2),castle);
+});
