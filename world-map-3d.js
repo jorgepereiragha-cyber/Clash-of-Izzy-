@@ -34,9 +34,10 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   try { preference = readGraphicsChoice(window.localStorage); } catch { /* Use automatic quality safely. */ }
   // Same device policy as the city. Re-evaluate with the actual GPU capability
   // after creating the context; the map retains its smaller pixel budget.
+  const mobilePerformanceMode = window.matchMedia?.("(pointer: coarse)")?.matches === true;
   const mapProfile = maxTextureSize => selectKingdomQualityProfile({
     deviceMemory:memory,hardwareConcurrency:cores,viewportWidth:host.clientWidth||window.innerWidth,
-    maxTextureSize,saveData,prefersReducedMotion:reduceMotion,preferredTier:preference
+    maxTextureSize,saveData,prefersReducedMotion:reduceMotion,preferredTier:preference,mobilePerformanceMode
   });
   let quality = mapProfile(8192).tier;
   window.__coiWorldGraphicsQuality = quality;
@@ -890,7 +891,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       renderer = new THREE.WebGLRenderer({
         canvas,
         alpha: false,
-        antialias: quality !== "low",
+        antialias: quality === "high",
         powerPreference: preference === "high" ? "high-performance" : "default",
         stencil: false,
         depth: true
@@ -900,7 +901,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.05;
-      renderer.shadowMap.enabled = quality !== "low";
+      renderer.shadowMap.enabled = quality !== "low" && (!mobilePerformanceMode || mapProfile(renderer.capabilities.maxTextureSize).shadows);
       renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === "high" ? 1.6 : 1.15));
       scene = new THREE.Scene();
@@ -913,7 +914,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       scene.add(worldHemisphereLight);
       worldSunLight = new THREE.DirectionalLight(0xffe0a4, 2.6);
       worldSunLight.position.set(-35, 62, 32);
-      worldSunLight.castShadow = quality !== "low";
+      worldSunLight.castShadow = renderer.shadowMap.enabled;
       if (worldSunLight.castShadow) worldSunLight.shadow.mapSize.set(quality === "high" ? 1024 : 512, quality === "high" ? 1024 : 512);
       scene.add(worldSunLight);
       setValhallaMode(valhallaModeActive);
