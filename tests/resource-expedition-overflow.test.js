@@ -86,3 +86,25 @@ test("normal settlement errors are not diverted into protected storage",async t=
  await assert.rejects(loadedSettlementForEnvironment(isolated)(db,{kingdomId:1,id:"e1",now:20}),/ledger failure/);
  assert.deepEqual(snapshot(),original);
 });
+
+test("50 distinct claim IDs compete for the same remaining warehouse capacity",async t=>{
+ const {db,snapshot}=fixture(t);await settle(db);
+ const requests=Array.from({length:50},(_,i)=>({amount:100,requestId:"00000000-0000-4000-8000-"+String(i+1).padStart(12,"0")}));
+ const outcomes=await Promise.all(requests.map(args=>claim(db,args)));
+ const successful=outcomes.map((outcome,i)=>({outcome,args:requests[i]})).filter(x=>x.outcome.ok);
+ assert.equal(successful.length,9);
+ assert.ok(successful.every(x=>x.outcome.replayed===false));
+ assert.equal(outcomes.filter(x=>x.code==="CLAIM_BLOCKED").length,41);
+ const final={balance:1000,troops:15,phase:"completed",escrow:4999100,ledger:900,claims:9};
+ assert.deepEqual(snapshot(),final);
+ const retries=await Promise.all(successful.map(x=>claim(db,x.args)));
+ assert.ok(retries.every(x=>x.ok&&x.replayed===true));
+ assert.deepEqual(snapshot(),final);
+});
+test("competing normal and protected settlement conserve cargo and restore troops once",async t=>{
+ const {db,snapshot}=fixture(t);
+ const args={kingdomId:1,id:"e1",now:20};
+ const outcomes=await Promise.all(Array.from({length:50},(_,i)=>i%2===0?settleLoadedResourceExpedition(db,args):settleExpeditionOverflow(db,args)));
+ assert.equal(outcomes.filter(x=>x.ok&&!x.replayed).length,1);
+ assert.deepEqual(snapshot(),{balance:100,troops:15,phase:"completed",escrow:5000000,ledger:0,claims:0});
+});
