@@ -11,6 +11,9 @@ test("monster position changes reuse GPU batches, update transforms and sample t
  const group=parent.children[0],initial=[...group.children],before=new THREE.Matrix4();
  assert.ok(initial.length>0);initial[0].getMatrixAt(0,before);
  const sphere=initial[0].boundingSphere.clone();
+ assert.equal(initial[0].boundingBox,null);
+ initial[0].computeBoundingBox();
+ const box=initial[0].boundingBox.clone();
  let disposed=0;for(const mesh of initial)mesh.addEventListener("dispose",()=>disposed++);
  assert.equal(heights,1);
  assert.equal(layer.update([{...row,hp:50}]),false);
@@ -22,6 +25,9 @@ test("monster position changes reuse GPU batches, update transforms and sample t
  const after=new THREE.Matrix4();initial[0].getMatrixAt(0,after);
  assert.equal(after.elements[12]-before.elements[12],10);
  assert.equal(initial[0].boundingSphere.center.x-sphere.center.x,10);
+ assert.equal(initial[0].boundingBox.min.x-box.min.x,10);
+ assert.equal(initial[0].boundingBox.max.x-box.max.x,10);
+ for(const mesh of initial.slice(1))assert.equal(mesh.boundingBox,null);
  assert.equal(layer.update([]),true);
  assert.equal(group.children.length,0);assert.equal(disposed,initial.length);
  layer.dispose();assert.equal(parent.children.length,0);
