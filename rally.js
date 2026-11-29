@@ -1,4 +1,5 @@
 import {notifyWorldChanged} from "./scripts/eldoria-world-notify.js";
+import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
 import { getPetBonuses } from "./pets.js";
 import {marchCapacityForKingdom,countTroops} from "./march-capacity.js";
 import {expeditionTroopSuffix,expeditionAccountingEnabled,expeditionDispatchEnabled} from "./resource-expedition-accounting.js";
@@ -138,7 +139,7 @@ async function createRally(env,kingdomId,body){
  const troopJson=JSON.stringify(troops),count=Object.keys(troops).length;
  const rallyId=crypto.randomUUID(),now=Math.floor(Date.now()/1000),duration=300;
  let origin={x:0,z:0};
- if(env.ENVIRONMENT==="beta"){
+ if(canonicalWorldEnabled(env)){
   const home=await env.DB.prepare("SELECT map_x,map_z FROM kingdoms WHERE id=?").bind(kingdomId).first();
   if(!home||!Number.isFinite(home.map_x)||!Number.isFinite(home.map_z))return reply({error:"Coordenadas do castelo indisponíveis. Atualize o mapa."},409);
   origin={x:home.map_x,z:home.map_z};

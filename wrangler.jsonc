@@ -43,7 +43,8 @@
   },
   "previews": {
     "vars": {
-      "ENVIRONMENT": "preview"
+      "ENVIRONMENT": "preview",
+      "PREVIEW_CANONICAL_WORLD_ENABLED": "false"
     },
     "d1_databases": [
       {

@@ -1,6 +1,7 @@
 import {huntProgressView,huntCombatForKingdom} from "./monster-hunt-state.js";
 import {worldMonsterPreview, worldMonstersEnabled} from "./world-monsters.js";
 import {parseWorldSector, readWorldSector} from "./world-map-sector.js";
+import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
 import {dispatchMonsterHunt, monsterHuntSettlement} from "./monster-hunt-marches.js";
 import {calculateHuntDamage} from "./monster-hunt-policy.js";
 import { guardTerritoryAttackSettlement } from "./territory-attack-settlement.js";
@@ -398,9 +399,9 @@ export async function ensureKingdom(env,playerId){
     env.DB.prepare("INSERT OR IGNORE INTO players(player_id,name,gems) VALUES(?,?,?)").bind(playerId,"Lorde de Eldoria",50),
     // A região e a posição são reservadas no mesmo INSERT para evitar
     // dois castelos na mesma coordenada. Nunca remapear reinos antigos.
-    env.DB.prepare(env.ENVIRONMENT==="beta"?
+    env.DB.prepare(canonicalWorldEnabled(env)?
       // Scan a bounded window of future slots inside the atomic foundation batch.
-      // Realm 1 is the canonical destination for new beta players. Legacy regions
+      // Realm 1 is the canonical destination for new canonical-world players. Legacy regions
       // and existing castles remain untouched until a separately audited migration.
       "WITH RECURSIVE candidates(slot) AS (SELECT COALESCE(MAX(map_slot)+1,0) FROM kingdoms WHERE map_region=1 "+
       "UNION ALL SELECT slot+1 FROM candidates WHERE slot<(SELECT COALESCE(MAX(map_slot)+128,127) FROM kingdoms WHERE map_region=1)), "+
@@ -943,7 +944,7 @@ async function gameState(env,playerId){
       "LEFT JOIN players op ON op.id=owner.player_id LEFT JOIN player_nicknames n ON n.player_id=op.id "+
       "WHERE wt.map_region=? AND (wt.territory_kind='resource' OR (wt.territory_kind='castle' AND wt.owner_kingdom_id<>? "+
       "AND wt.x BETWEEN ? AND ? AND wt.z BETWEEN ? AND ?)) ORDER BY wt.territory_kind,wt.id LIMIT 250"
-    ).bind(env.ENVIRONMENT==="beta"?0:(Number(kingdom.map_x)||0),env.ENVIRONMENT==="beta"?0:(Number(kingdom.map_z)||0),Number(kingdom.map_region)||1,kingdom.id,
+    ).bind(canonicalWorldEnabled(env)?0:(Number(kingdom.map_x)||0),canonicalWorldEnabled(env)?0:(Number(kingdom.map_z)||0),Number(kingdom.map_region)||1,kingdom.id,
       (Number(kingdom.map_x)||0)-55,(Number(kingdom.map_x)||0)+55,
       (Number(kingdom.map_z)||0)-45,(Number(kingdom.map_z)||0)+45),
     env.DB.prepare(env.ENVIRONMENT==="beta"?
@@ -1041,7 +1042,7 @@ async function gameState(env,playerId){
   ]):null;
   const specialCityBuildings=specialCityEnabled(env)?(await env.DB.prepare("SELECT building_type,grid_x,grid_z,width,height FROM city_special_buildings WHERE kingdom_id=? ORDER BY building_type").bind(kingdom.id).all()).results||[]:[];
   const resourceExpeditions=expeditionAccountingEnabled(env)?await listKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id}):[];
-  return {resourceExpeditions,resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:env.ENVIRONMENT==="beta"?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
+  return {resourceExpeditions,resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:canonicalWorldEnabled(env)?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
     cityDefenses:advancedState?.[1]?.results||[],playerProgression:advancedState?.[2]||null,
     defenseCatalog:advancedState?DEFENSE_CATALOG:null,castleVip:getCastleVipState(fresh),equipmentFragments,dragonCollection,mailbox:mailRows.results||[],equipment,heroEquipment,equipmentCatalog,equipmentResearch,equipmentProgression,equipmentBonuses:activeGear,activeCastleSkin,cosmetics,castleSkins:castleSkins.results||[],heroShop,player:{player_id:p.player_id,name:p.name,nickname:p.nickname||null,gems:p.gems},pets:petState.pets,petBonuses:petState.bonuses,petGold:petState.gold,kingdom:fresh,shop,castleMaterials:CASTLE_MATERIALS,recentEvents:recentEvents.results||[],inventoryItems:inventoryItems.results||[],cityLayout:cityLayoutConfig(),buildings:buildings.results||[],troops:troops.results||[],heroes:heroes.results||[],heroInventory:(heroInventory.results||[]).map(heroView),heroSummonOdds:getHeroSummonOdds(),heroSummonHistory:heroHistory.results||[],dragon,research:research.results||[],researchBonuses:{troopDefensePercent:Math.min(30,Math.max(0,Number((research.results||[]).find(x=>x.research_key==="defense")?.level||0)))},combatBonuses:{castlePowerPercent:Math.min(30,Math.max(0,Number(fresh?.castle_level||1))),castleSkinAttackPercent:activeCastleSkin.attackPercent,castleSkinDefensePercent:activeCastleSkin.defensePercent,legendarySetActive:activeGear.legendarySetActive===true},territories:territories.results||[],marches:marches.results||[],battleReports:reports.results||[],alliance:allianceDetails,pendingInvites:pendingInvites.results||[],queues:queues.results||[],totalTroops,fieldTroops,rallyTroops,queuedTraining,armyCount,troopCapacity,marchCapacity:marchLimit,marchSlots:marchQueues};
 }
@@ -2370,6 +2371,7 @@ export default {
     requiredTables.push("equipment_fragments");
     if(specialCityEnabled(env))requiredTables.push("city_special_buildings");
     if(env.ENVIRONMENT==="beta")requiredTables.push("beta_invites","beta_access_sessions","beta_redeem_attempts","world_monsters","monster_hunt_progress","monster_hunt_marches");
+    if(env.ENVIRONMENT==="preview"&&canonicalWorldEnabled(env))requiredTables.push("world_monsters");
     if(expeditionAccountingEnabled(env))requiredTables.push("resource_expeditions");
     // Every enabled 4X environment must fail readiness until migration 0041 exists.
     if(advanced4xEnabled(env))requiredTables.push("intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger");
@@ -3033,7 +3035,7 @@ export default {
         const preview=await worldMonsterPreview(env,playerId);
         return preview?json(preview):json({error:"Reino não encontrado."},404);
       }
-      if(url.pathname==="/api/game/world-sector"&&request.method==="GET"&&env.ENVIRONMENT==="beta"){
+      if(url.pathname==="/api/game/world-sector"&&request.method==="GET"&&canonicalWorldEnabled(env)){
         const sector=parseWorldSector(url.searchParams);
         if(!sector)return json({error:"Informe coordenadas inteiras de Eldoria."},400);
         const limited=await rateLimitDecision(env,"world-sector-read-player",playerId,30,60);
