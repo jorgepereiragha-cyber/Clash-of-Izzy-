@@ -111,7 +111,7 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
 
 test("Eldoria 2.0 preserves mirrored portals and candidate installer validation",async()=>{
  const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
- const [a,b,manifest,gradle,android]=await Promise.all(["portal.html","public-portal/portal.html","manifest.json","android-sideload/app/build.gradle","android-sideload/app/src/main/AndroidManifest.xml"].map(read));
+ const [a,b,manifest,gradle,android,index,activity,logo]=await Promise.all(["portal.html","public-portal/portal.html","manifest.json","android-sideload/app/build.gradle","android-sideload/app/src/main/AndroidManifest.xml","index.html","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java","logo.svg"].map(read));
  assert.equal(a,b);
  assert.match(a,/<h1>CLASH OF <span class="golden">ELDORIA<\/span><\/h1>/);
  assert.match(a,/typeof r\.tag_name === "string"/);
@@ -121,4 +121,8 @@ test("Eldoria 2.0 preserves mirrored portals and candidate installer validation"
  assert.ok(android.includes('android:label="\${appLabel}"'.replace("\\","")));
  assert.match(gradle,/appLabel: 'Clash of Eldoria'/);
  assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
+ assert.match(a,/Baixar aplicativo<\/a>/);
+ assert.match(index,/CLASH OF ELDORIA/);
+ assert.match(activity,/loadingTitle\.setText\("CLASH OF ELDORIA"\)/);
+ assert.match(logo,/>ELDORIA<\/text>/);
 });
