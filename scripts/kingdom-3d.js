@@ -7,7 +7,7 @@ import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
-import { selectKingdomQualityProfile, calculateKingdomPixelRatio, createFrameTimingSampler, createAdaptivePixelScaleController } from "./kingdom-quality.js";
+import { selectKingdomQualityProfile, calculateKingdomPixelRatio, createFrameTimingSampler, createFrameSessionSampler, createAdaptivePixelScaleController } from "./kingdom-quality.js";
 import { readGraphicsChoice, getGraphicsStorage } from "./kingdom-visual-preferences.js";
 import { planArmyFigures, createProceduralUnit, troopAnimationPhase } from "./kingdom-army-visual.js";
 import { readCityFootprint, cityModelAnchor, cityModelFit, CITY_TILE_WORLD, planCityStreetCells } from "./city-art-layout.js";
@@ -43,6 +43,7 @@ if (host && "WebGLRenderingContext" in window) {
   let lastAnimationTime = 0;
   let sceneInViewport = true;
   const animationFrameTiming = createFrameTimingSampler(120);
+  const animationSessionTiming = createFrameSessionSampler();
   const adaptivePixelScale = createAdaptivePixelScaleController();
   let automaticGraphics = false;
   const glbTemplates = new Map();
@@ -1533,17 +1534,20 @@ if (host && "WebGLRenderingContext" in window) {
     if (animationFrame) cancelAnimationFrame(animationFrame);
     animationFrame = 0;
     lastAnimationTime = 0;
+    animationSessionTiming.breakWindow();
     adaptivePixelScale.reset();
   }
   function renderArmyFrame(timestamp) {
     if (!canRunArmyAnimation() || !renderer || !scene || !camera || (!armyMixers.length && !advancedShaders && !canAnimateDragon())) {
       animationFrame = 0;
       lastAnimationTime = 0;
+      animationSessionTiming.breakWindow();
       return;
     }
     if (lastAnimationTime) {
       const interval = timestamp - lastAnimationTime;
       animationFrameTiming.record(interval);
+      animationSessionTiming.record(interval);
       // Nao sobrescrever a escolha manual; reduzir DPR apenas apos lentidao
       // consistente. Sem animacao, nao temos amostras suficientes para inferir FPS.
       if (automaticGraphics && adaptivePixelScale.observe(interval) &&
@@ -1884,7 +1888,7 @@ if (host && "WebGLRenderingContext" in window) {
         specialLandmarks:activeModels.filter(model=>model.userData.coISpecial).map(model=>({type:model.userData.coIType,x:model.position.x,z:model.position.z})),
         troopFigures: activeTroops.map(entry => ({type:entry.root.userData.coIUnitType, procedural:entry.procedural})),
         dragonVisual: activeDragon ? {key:activeDragon.key,level:activeDragon.level,animated:canAnimateDragon(),imported:Boolean(activeDragon.figure.imported),scale:activeDragon.figure.root.scale.toArray()} : null,
-        animationLoop: { active: Boolean(animationFrame), ...animationFrameTiming.snapshot() }
+        animationLoop: { active: Boolean(animationFrame), ...animationFrameTiming.snapshot(), session: animationSessionTiming.snapshot() }
       };
     };
     window.__coiKingdomDiagnostics = diagnostics;
