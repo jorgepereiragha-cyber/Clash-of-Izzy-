@@ -63,7 +63,8 @@ function sizeCase(column) {
 // landmark visibility or its collision protection for ordinary buildings.
 export const specialCityEnabled=env=>env?.ENVIRONMENT==="beta"
   ? env.GAME_4X_SYSTEMS_ENABLED==="true"
-  : env?.ENVIRONMENT==="production"&&env.CITY_SPECIAL_BUILDINGS_ENABLED==="true";
+  : (env?.ENVIRONMENT==="production"&&env.CITY_SPECIAL_BUILDINGS_ENABLED==="true") ||
+    (env?.ENVIRONMENT==="preview"&&env.PREVIEW_CITY_SPECIAL_BUILDINGS_ENABLED==="true");
 export const SPECIAL_CITY_CLEAR="NOT EXISTS(SELECT 1 FROM city_special_buildings s WHERE s.kingdom_id=? AND s.grid_x<? AND s.grid_x+s.width>? AND s.grid_z<? AND s.grid_z+s.height>?)";
 const ATOMIC_MOVE_SQL =
   "UPDATE kingdom_buildings SET position_x=?,position_z=? " +
