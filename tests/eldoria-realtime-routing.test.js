@@ -83,3 +83,30 @@ test("a failed realtime room cannot turn a committed rally into a failed receipt
  const withoutBinding=new Response("committed",{status:200});
  assert.equal(await notifyCommittedRallyMutation({ENVIRONMENT:"beta"},"POST",withoutBinding),withoutBinding);
 });
+
+
+test("300 simulated sockets receive one world invalidation each across eight shards",async()=>{
+ const {EldoriaRoom}=await import("../eldoria-room.js");
+ const {notifyWorldChanged}=await import("../scripts/eldoria-world-notify.js");
+ const groups=new Map(Array.from({length:ELDORIA_ROOM_SHARDS},(_,i)=>[roomNameForShard(i),[]]));
+ groups.set(roomNameForShard(null),[]);
+ const received=Array.from({length:300},()=>[]);
+ for(let i=0;i<300;i++){
+  const id="izzy_"+i.toString(16).padStart(32,"0");
+  groups.get(roomNameForShard(shardForPlayerId(id))).push({send:raw=>received[i].push(JSON.parse(raw))});
+ }
+ const rooms=new Map([...groups].map(([name,sockets])=>[name,new EldoriaRoom({getWebSockets:()=>sockets},{ENVIRONMENT:"beta"})]));
+ const env={ENVIRONMENT:"beta",ELDORIA_ROOM:{idFromName:name=>name,get:name=>rooms.get(name)}};
+ assert.ok([...groups.values()].every(sockets=>sockets.length<=200));
+ await notifyWorldChanged(env);
+ for(const messages of received)assert.deepEqual(messages,[{type:"world_changed"}]);
+ // One room transport failing must not prevent deliveries to the others.
+ const bad=roomNameForShard(0);
+ const failing={...env,ELDORIA_ROOM:{...env.ELDORIA_ROOM,get:name=>{
+  if(name===bad)throw Error("simulated shard unavailable");
+  return rooms.get(name);
+ }}};
+ await notifyWorldChanged(failing);
+ for(let i=0;i<300;i++)assert.equal(received[i].length,shardForPlayerId("izzy_"+i.toString(16).padStart(32,"0"))===0?1:2);
+ // No HTTP traffic, authentication throughput or real WebSockets measured here.
+});
