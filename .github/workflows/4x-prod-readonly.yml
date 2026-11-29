@@ -1,12 +1,17 @@
 name: Diagnostico de readiness D1 producao 4X (somente leitura)
 on:
-  push:
-    branches: [feat/4x-industries-defenses-p1-p8]
-    paths: [.github/workflows/4x-prod-readonly.yml]
+  workflow_dispatch:
+    inputs:
+      confirm_readonly:
+        description: 'Confirmar inventario de schema D1 em producao (somente leitura)'
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   audit:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_readonly == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
@@ -38,22 +43,55 @@ jobs:
               if not value.get("success"):raise SystemExit("Prod D1 read failed")
               return value["result"][0]["results"]
           tables={x["name"] for x in query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
-          last=[x["name"] for x in query("SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 9")] if "d1_migrations" in tables else []
+          last=[x["name"] for x in query("SELECT name FROM d1_migrations ORDER BY id DESC")] if "d1_migrations" in tables else []
           expected=["0036_4x_read_indexes.sql","0037_daily_login_rewards.sql",
                     "0038_onboarding_bonus.sql","0039_support_orders.sql",
-                    "0040_support_packages.sql","0041_4x_industries_defenses_progression.sql"]
+                    "0040_support_packages.sql",
+                    "0041_4x_industries_defenses_progression.sql",
+                    "0042_level_packs_p1_p8.sql",
+                    "0043_fix_vip_catalog.sql",
+                    "0044_reconcile_level_packs.sql",
+                    "0045_equipment_enhancement.sql",
+                    "0046_individual_dragon_progression.sql",
+                    "0047_special_city_buildings.sql",
+                    "0048_world_monsters.sql",
+                    "0049_monster_hunt_progress.sql",
+                    "0050_monster_hunt_marches.sql",
+                    "0051_resource_expeditions.sql"]
           current=last[0] if last else None
+          pending=[x for x in expected if x not in last]
+          duplicate_history=sorted({name for name in last if last.count(name)>1})
+          chronological=list(reversed(last))
+          candidate_start=chronological.index(expected[0]) if expected[0] in chronological else -1
+          candidate_order_ok=(candidate_start>=0 and not pending and not duplicate_history
+              and chronological[candidate_start:candidate_start+len(expected)]==expected)
+          required_gameplay={"world_monsters","monster_hunt_progress","monster_hunt_marches","resource_expeditions"}
+          required_indexes={"idx_resource_expeditions_active_node","idx_resource_expeditions_due","idx_resource_expeditions_kingdom"}
+          indexes={x["name"] for x in query("SELECT name FROM sqlite_master WHERE type='index'")}
+          missing_gameplay=sorted(required_gameplay-tables)
+          missing_indexes=sorted(required_indexes-indexes)
           report={"target":"production-read-only","latestMigration":current,
-                  "pendingCandidateNames":[x for x in expected if x not in last],
+                  "pendingCandidateNames":pending,
+                  "duplicateMigrationNames":duplicate_history,
+                  "candidateHistoryOrderedAndComplete":candidate_order_ok,
                   "coreTablesPresent":{"players","kingdoms","kingdom_buildings"}.issubset(tables),
                   "advanced4xTablesPresent":all(x in tables for x in (
                     "intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger")),
+                  "missingWorldGameplayTables":missing_gameplay,
+                  "missingExpeditionIndexes":missing_indexes,
+                  "gameplaySchemaInventoryComplete":not missing_gameplay and not missing_indexes,
                   "writesPerformed":0,"playerDataRead":False}
           print("PRODUCTION_4X_READINESS="+json.dumps(report,sort_keys=True))
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf8") as out:
               out.write("## D1 producao 4X — somente leitura\n")
               out.write("- Ultima migration conhecida: "+str(current)+"\n")
               out.write("- Tabelas 4X presentes: "+str(report["advanced4xTablesPresent"])+"\n")
+              out.write("- Tabelas de mapa/caça/expedições ausentes: "+", ".join(missing_gameplay)+"\n")
+              out.write("- Índices de expedições ausentes: "+", ".join(missing_indexes)+"\n")
+              out.write("- Migrações candidatas ausentes do histórico completo: "+", ".join(report["pendingCandidateNames"])+"\n")
+              out.write("- Histórico candidato completo, contíguo e ordenado: "+str(candidate_order_ok)+"\n")
+              out.write("- Nomes de migrations duplicados: "+", ".join(duplicate_history)+"\n")
+              out.write("- Inventário de schema não equivale a autorização de ativação.\n")
               out.write("- Nenhuma conta, pedido, saldo ou dado pessoal consultado.\n")
               out.write("- Nenhuma escrita, migracao ou deploy efetuado.\n")
           PY
