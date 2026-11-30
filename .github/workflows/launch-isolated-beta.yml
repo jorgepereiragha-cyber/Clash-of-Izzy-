@@ -104,7 +104,7 @@ jobs:
           test "$(git -C beta-source rev-parse HEAD)" = "$EXPECTED_SHA"
           test "$(git -C beta-source ls-remote origin refs/heads/beta | cut -f1)" = "$EXPECTED_SHA"
 
-      - name: Require approved beta isolation CI for the exact SHA
+      - name: Require approved beta isolation, gameplay and visual CI for the exact SHA
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ inputs.beta_sha }}
@@ -112,16 +112,20 @@ jobs:
           node --input-type=module - <<'JS'
           const sha=process.env.EXPECTED_SHA;
           const response=await fetch("https://api.github.com/repos/"+process.env.GITHUB_REPOSITORY+
-            "/actions/runs?head_sha="+sha+"&per_page=100",{headers:{
+            "/actions/runs?head_sha="+sha+"&event=push&branch=beta&per_page=100",{headers:{
               Authorization:"Bearer "+process.env.GITHUB_TOKEN,
               Accept:"application/vnd.github+json"
             }});
           if(!response.ok)throw Error("GitHub CI API HTTP "+response.status);
           const body=await response.json();
-          if(!body.workflow_runs?.some(run=>run.head_sha===sha&&run.head_branch==="beta"&&
-            run.name==="Beta isolation checks (no deploy)"&&run.status==="completed"&&
-            run.conclusion==="success"))throw Error("CI beta nao aprovada no commit selecionado");
-          console.log("CI beta validada no SHA exato");
+          const required=["Beta isolation checks (no deploy)","Beta gameplay and economy checks (offline)","Beta troop visuals (offline)"];
+          for(const name of required){
+            const latest=(body.workflow_runs||[]).filter(run=>run.head_sha===sha&&run.head_branch==="beta"&&run.event==="push"&&run.name===name)
+              .sort((a,b)=>b.run_number-a.run_number)[0];
+            if(latest?.status!=="completed"||latest.conclusion!=="success")
+              throw Error("CI beta nao aprovada no commit selecionado: "+name);
+          }
+          console.log("CI beta validada no SHA exato: isolamento, jogabilidade/economia e visual");
           JS
 
       - name: Dry-run and isolation tests without remote credentials
@@ -187,6 +191,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git ls-remote origin refs/heads/beta | cut -f1)" = "$EXPECTED_SHA"
           # Keep this file OUTSIDE the assets root and remove it even if deployment fails.
           umask 077
           secret_file="$(mktemp --suffix=.json "$RUNNER_TEMP/izzy-beta-secrets.XXXXXX")"
@@ -231,7 +236,7 @@ jobs:
             get("/beta-access.html"),get("/kingdom.html"),get("/api/game/state")
           ]);
           if(page.status!==200||kingdom.status!==302||
-            new URL(kingdom.headers.get("location"),origin).pathname!=="/beta-access.html"||
+            new URL(kingdom.headers.get("location")||"/",origin).href!==origin+"/beta-access.html"||
             api.status!==403||(await api.json()).code!=="BETA_INVITE_REQUIRED")
             throw Error("Rotas beta nao isoladas; NAO distribuir convites");
           const expectedPage=readFileSync("beta-source/beta-access.html","utf8");
