@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       target_url:
-        description: "Origin HTTPS de staging/preview do Clash of Izzy (nunca producao)"
+        description: "Origin HTTPS de staging/preview ou beta isolado (nunca producao)"
         type: string
         required: true
       confirm_staging:
-        description: "Confirmo que e staging isolado e autorizo ate 1000 GETs /api/health"
+        description: "Confirmo ambiente isolado e autorizo ate 1000 GETs /api/health"
         type: boolean
         required: true
         default: false

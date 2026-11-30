@@ -5,6 +5,8 @@ import {
   assertCommercialStore,checkCommercialStore,COMMERCIAL_STORE_ORIGIN,REQUIRED_OFFERS
 } from "../scripts/check-commercial-store.mjs";
 
+import {assertCatalogReady} from "../scripts/check-catalog-readiness.mjs";
+
 const goodCatalog=()=>({
   packages:REQUIRED_OFFERS.map(x=>({
     name:x.name,price_brl:x.priceCents/100,gems:x.gems,
@@ -93,4 +95,26 @@ test("workflow de APK exige o gate comercial antes da assinatura e da publicaç�
   assert.ok(first>0&&first<signing&&second>signing&&second<release);
   assert.ok(ignore.split(/\r?\n/).includes("scripts/check-commercial-store.mjs"));
   assert.doesNotMatch(flow,/MP_ACCESS_TOKEN:\s*\$\{\{/);
+});
+
+
+test("both release gates reject fractional cents and coercible catalog values",()=>{
+  for(const mutate of [
+    x=>{x.packages[0].price_brl=3.991},
+    x=>{x.packages[0].price_brl="3.990"},
+    x=>{x.packages[0].price_brl="399e-2"},
+    x=>{x.packages[0].price_brl=[3.99]},
+    x=>{x.packages[0].gems=[35]},
+    x=>{x.packages[0].gems="3.5e1"},
+    x=>{x.packages[0].gems="35.0"},
+    x=>{x.packages[0].gems=null}
+  ]){
+    const catalog=goodCatalog();mutate(catalog);
+    assert.throws(()=>assertCommercialStore(catalog,methods),/preço ou gemas/);
+    assert.throws(()=>assertCatalogReady(catalog),/price\/gems mismatch/);
+  }
+  const catalog=goodCatalog();
+  for(const item of catalog.packages){item.price_brl=String(item.price_brl);item.gems=String(item.gems);}
+  assert.equal(assertCommercialStore(catalog,methods).ready,true);
+  assert.equal(assertCatalogReady(catalog).paymentsVerified,false);
 });

@@ -1,5 +1,5 @@
 // Read-only catalog validation, independent of payment-provider activation.
-import {REQUIRED_OFFERS} from "./check-commercial-store.mjs";
+import {REQUIRED_OFFERS,matchesApprovedAmounts} from "./check-commercial-store.mjs";
 import {pathToFileURL} from "node:url";
 
 export function assertCatalogReady(catalog) {
@@ -9,9 +9,7 @@ export function assertCatalogReady(catalog) {
     const matches=catalog.packages.filter(p=>p && p.name===expected.name);
     if (matches.length!==1) {errors.push(expected.name+": expected exactly one offer");continue;}
     const item=matches[0];
-    const amount=Number(item.price_brl);
-    if (!Number.isFinite(amount) || Math.round(amount*100)!==expected.priceCents ||
-        Number(item.gems)!==expected.gems) errors.push(expected.name+": price/gems mismatch");
+    if (!matchesApprovedAmounts(item,expected)) errors.push(expected.name+": price/gems mismatch");
     if (expected.daily && Number(item.dailyLimitHours)!==24)
       errors.push(expected.name+": daily limit mismatch");
     if (expected.master && (item.oneTime!==true || !item.bonus))

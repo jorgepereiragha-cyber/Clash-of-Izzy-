@@ -121,7 +121,7 @@ test("smoke reports HTTP 302 as a redirect without following or retrying", async
       assert.equal(options.redirect, "manual");
       return { status: 302, headers: { get: () => "https://outside.test/?token=" + privateToken } };
     }
-  }), error => error.message.includes("GET /api/health") &&
+  }), error => error.message.includes("/api/health: redirecionamento inesperado") &&
     error.message.includes("HTTP 302") && !error.message.includes(privateToken));
   assert.equal(calls, 1);
 });
@@ -138,3 +138,11 @@ test("opaque redirects fail closed without revealing redirect destination", asyn
   }), /Redirecionamento inesperado no smoke GET \/api\/health \(HTTP opaqueredirect\)/);
   assert.equal(calls, 1);
 });
+
+ test("smoke rejects every unexpected 3xx without retry or unsafe Location",async()=>{
+ for(const [status,location] of [[307,null],[308,"https://["],[300,"/"],[304,null],[399,"/"]]){
+  let calls=0;
+  await assert.rejects(runProductionSmokeTests({baseUrl:"https://example.test",networkRetryDelayMs:0,fetchImpl:async()=>{calls++;return {status,headers:{get:()=>location}}}}),/redirecionamento inesperado/);
+  assert.equal(calls,1);
+ }
+ });

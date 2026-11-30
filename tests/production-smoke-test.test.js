@@ -39,12 +39,12 @@ function successfulFetch() {
       "text/html; charset=utf-8"
     );
     if (path === "/account.html") return makeResponse(
-      '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conta persistente · Clash of Izzy</title></head><body><header><strong>CLASH OF IZZY</strong></header><main><h1>Conta do Comandante</h1><p>Proteja seu reino com uma conta persistente. Entre com nome de usuário ou e-mail para continuar o mesmo progresso em outro dispositivo.</p><section><form id="loginForm"><label for="loginIdentifier">Usuário ou e-mail</label><input id="loginIdentifier" name="identifier"><label for="loginPassword">Senha</label><input id="loginPassword" name="password" type="password"><button>ENTRAR NO REINO</button></form></section><section><form id="registerForm"><label for="registerUsername">Nome de usuário</label><input id="registerUsername" name="username"><label for="registerEmail">E-mail</label><input id="registerEmail" name="email"><label for="registerPassword">Senha</label><input id="registerPassword" name="password" type="password"><button>CRIAR CONTA E PROTEGER REINO</button></form></section><p>O cadastro vincula a conta ao reino existente sem apagar construções, tropas, recursos, alianças ou progresso.</p></main></body></html>',
+      '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conta persistente · Clash of Eldoria</title></head><body><header><strong>CLASH OF ELDORIA</strong></header><main><h1>Conta do Comandante</h1><p>Proteja seu reino com uma conta persistente. Entre com nome de usuário ou e-mail para continuar o mesmo progresso em outro dispositivo.</p><section><form id="loginForm"><label for="loginIdentifier">Usuário ou e-mail</label><input id="loginIdentifier" name="identifier"><label for="loginPassword">Senha</label><input id="loginPassword" name="password" type="password"><button>ENTRAR NO REINO</button></form></section><section><form id="registerForm"><label for="registerUsername">Nome de usuário</label><input id="registerUsername" name="username"><label for="registerEmail">E-mail</label><input id="registerEmail" name="email"><label for="registerPassword">Senha</label><input id="registerPassword" name="password" type="password"><button>CRIAR CONTA E PROTEGER REINO</button></form></section><p>O cadastro vincula a conta ao reino existente sem apagar construções, tropas, recursos, alianças ou progresso.</p></main></body></html>',
       200,
       "text/html; charset=utf-8"
     );
-    if (path === "/index.html") return makeResponse(
-      '<!doctype html><html lang="pt-BR"><head><title>Clash of Izzy</title></head><body><main><h1>CLASH OF IZZY</h1><p>Construa seu reino, fortaleça seu exército e dispute territórios.</p><form id="beta-signup-form"><label>Receber convite beta</label><input name="consent" type="checkbox"><button>Participar</button></form></main></body></html>',
+    if (path === "/index.html" || path === "/") return makeResponse(
+      '<!doctype html><html lang="pt-BR"><head><title>Clash of Eldoria</title></head><body><main><h1>CLASH OF ELDORIA</h1><p>Construa seu reino, fortaleça seu exército e dispute territórios.</p><form id="beta-signup-form"><label>Receber convite beta</label><input name="consent" type="checkbox"><button>Participar</button></form></main></body></html>',
       200,
       "text/html; charset=utf-8"
     );
@@ -81,7 +81,7 @@ function successfulFetch() {
     if (path === "/arena.html" || path === "/kingdom.html" || path === "/world.html") {
       return makeResponse('<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>', 200, "text/html; charset=utf-8");
     }
-    if (path === "/manifest.json") return makeResponse({ name: "Clash of Izzy" });
+    if (path === "/manifest.json") return makeResponse({ name: "Clash of Eldoria" });
     if (path === "/sw.js") return makeResponse('const CACHE_NAME="clash-of-izzy-shell-v35"; const CORE_ASSETS=["/account.html","/styles/landing.css","/landing.js","/world-map-3d.js","/world-map-viewport.js","/admin.html","/valhalla-admin-ui.js","/styles/valhalla-admin.css","/valhalla-shop-ui.js","/styles/valhalla-shop.css"];', 200, "text/javascript");
     if (path === "/styles/landing.css") return makeResponse("body{color:#fff}.landing-hero{display:grid}", 200, "text/css");
     if (path === "/landing.js") return makeResponse("function showInstallGuide(){} fetch(\"/api/game/referral/link\")", 200, "text/javascript");
@@ -89,7 +89,7 @@ function successfulFetch() {
     if (path === "/styles/premium-ui.css") return makeResponse("#trailer-recorder-panel{display:none!important}", 200, "text/css");
 
     if (path === "/world-map-viewport.js") return makeResponse("export function clampMapViewport(){} export function mapViewportTransform(){}", 200, "text/javascript");
-    return makeResponse("<!doctype html><html lang=\"pt-BR\"><head><title>Clash of Izzy</title></head><body><main>Clash of Izzy - estratégia medieval e reino</main></body></html>", 200, "text/html; charset=utf-8");
+    return makeResponse("<!doctype html><html lang=\"pt-BR\"><head><title>Clash of Eldoria</title></head><body><main>Clash of Eldoria - estratégia medieval e reino</main></body></html>", 200, "text/html; charset=utf-8");
   };
   return { fetchImpl, calls };
 }
@@ -148,6 +148,41 @@ test("production smoke fails closed when D1 schema or session is not ready", asy
   );
 });
 
+test("production smoke accepts the canonical HTML redirects observed on Workers Static Assets", async () => {
+  const { fetchImpl: serve } = successfulFetch();
+  const pages = new Set(["/account", "/kingdom", "/world", "/events", "/alliance", "/equipment-ui", "/admin", "/arena"]);
+  const fetchImpl = async (url, options) => {
+    assert.equal(options.redirect, "manual");
+    if (url.pathname === "/index.html") return Response.redirect(new URL("/", url), 307);
+    if (url.pathname.endsWith(".html")) return Response.redirect(new URL(url.pathname.slice(0, -5), url), 307);
+    if (pages.has(url.pathname)) return serve(new URL(url.pathname + ".html", url));
+    return serve(url);
+  };
+  const result = await runProductionSmokeTests({ baseUrl: "https://clash-of-izzy.example.workers.dev", fetchImpl });
+  assert.equal(result.checks.staticPages, 9);
+  assert.equal(result.checks.worldMap3D, true);
+});
+
+test("production smoke rejects API, cross-origin, unrelated and repeated redirects", async () => {
+  const baseUrl = "https://clash-of-izzy.example.workers.dev";
+  const { fetchImpl: serve } = successfulFetch();
+  for (const [source, destination, expected] of [
+    ["/api/account/status", "/account", /\/api\/account\/status: redirecionamento inesperado/],
+    ["/account.html", "https://elsewhere.example/account", /\/account\.html: redirecionamento inesperado/],
+    ["/account.html", "/portal", /\/account\.html: redirecionamento inesperado/],
+    ["/account.html", "/account", /\/account: redirecionamento adicional inesperado/],
+  ]) {
+    const fetchImpl = async url => {
+      assert.equal(url.origin, baseUrl);
+      if (url.pathname === source || (destination === "/account" && url.pathname === "/account")) {
+        return Response.redirect(new URL(destination, url), 307);
+      }
+      return serve(url);
+    };
+    await assert.rejects(runProductionSmokeTests({ baseUrl, fetchImpl }), expected);
+  }
+});
+
 test("production smoke fails if the admin health endpoint is publicly exposed", async () => {
   const { fetchImpl } = successfulFetch();
   const exposedFetch = async url => {
@@ -188,7 +223,7 @@ test("production smoke aceita entrada exclusivamente promocional com APK oficial
       '<html><meta http-equiv="refresh" content="0;url=/portal.html"><a href="/portal.html">Baixar aplicativo</a></html>',
       200, "text/html; charset=utf-8");
     if (path === "/portal.html") return makeResponse(
-      '<html><h1>CLASH OF IZZY</h1><a id="download-apk">Baixar aplicativo Android</a><script>fetch("releases/latest");const ext=".sha256";</script></html>',
+      '<html><h1>CLASH OF ELDORIA</h1><a id="download-apk">Baixar aplicativo Android</a><script>fetch("releases/latest");const ext=".sha256";</script></html>',
       200, "text/html; charset=utf-8");
     if (path === "/styles/coi-theme.css") return makeResponse("body{color:white}",200,"text/css; charset=utf-8");
     return legacy(url);

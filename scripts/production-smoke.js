@@ -16,6 +16,8 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
+
 // Static HTML gate: Pix may appear in the selector but must start disabled.
 // Old /<option\\\\b/ pattern matched a literal backslash, not a word boundary.
 export function assertArenaPaymentOptionsSafe(html) {
@@ -67,44 +69,46 @@ export async function runProductionSmokeTests({
     "Intervalo de nova tentativa inválido para o smoke.");
 
   const get = async path => {
-    const target = new URL(path.replace(/^\//, ""), base);
-    // GET-only retries handle short-lived transport errors. HTTP responses,
-    // including non-200/401 statuses, are NEVER retried or reclassified.
-    for (let attempt = 1; attempt <= networkRetries + 1; attempt++) {
-      let response;
-      try {
-        response = await fetchImpl(target, {
-          method: "GET",
-          redirect: "manual",
-          signal: AbortSignal.timeout(timeoutMs),
-          headers: { "User-Agent": "Clash-of-Izzy-production-smoke/1.0" },
-        });
-      } catch (error) {
-        const cause = error?.cause;
-        const code = typeof cause?.code === "string" && /^[A-Z][A-Z0-9_]{1,39}$/.test(cause.code) ? " [" + cause.code + "]" : "";
-        const message = error?.name === "TimeoutError" ? "timeout" : "fetch failed";
-        // Never interpolate URLs with query strings or native error objects:
-        // Node's nested causes could include tokens, headers and credentials.
-        const safeLabel = "smoke GET " + target.pathname + ": " + message + code;
-        if (attempt > networkRetries) {
-          throw new Error("Falha de rede no " + safeLabel + " após " + attempt + " tentativas");
+    const url = new URL(path.replace(/^\//, ""), base);
+    const options = {
+      method: "GET",
+      redirect: "manual",
+      headers: { "User-Agent": "Clash-of-Izzy-production-smoke/1.0" },
+    };
+    const isRedirect = response => response?.type === "opaqueredirect" ||
+      (response?.status >= 300 && response.status < 400);
+    const request = async target => {
+      // Three attempts maximum per URL, only for rejected GET transport.
+      for (let attempt=1; attempt<=networkRetries+1; attempt++) {
+        try {
+          return await fetchImpl(target, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+        } catch (error) {
+          const code = error?.cause?.code;
+          const detail = typeof code === "string" && /^[A-Z][A-Z0-9_]{1,39}$/.test(code) ? " ["+code+"]" : "";
+          const safeLabel = "smoke GET "+target.pathname+": "+(error?.name==="TimeoutError"?"timeout":"fetch failed")+detail;
+          if(attempt>networkRetries)throw new Error("Falha de rede no "+safeLabel+" após "+attempt+" tentativas");
+          console.warn("Falha temporária no "+safeLabel+" (tentativa "+attempt+"/"+(networkRetries+1)+"); repetindo GET somente leitura.");
+          if(networkRetryDelayMs>0)await new Promise(resolve=>setTimeout(resolve,networkRetryDelayMs*attempt));
         }
-        console.warn("Falha temporária no " + safeLabel + " (tentativa " + attempt +
-          "/" + (networkRetries + 1) + "); repetindo GET somente leitura.");
-        if (networkRetryDelayMs > 0) {
-          await new Promise(resolve => setTimeout(resolve, networkRetryDelayMs * attempt));
-        }
-        continue;
       }
-      // A real HTTP redirect is not a transport failure: fail immediately
-      // without following Location or exposing its potentially private query.
-      if (response?.type === "opaqueredirect" ||
-          (response?.status >= 300 && response.status < 400)) {
-        throw new Error("Redirecionamento inesperado no smoke GET " + target.pathname +
-          " (HTTP " + (response?.status || "opaqueredirect") + ").");
-      }
-      return response;
-    }
+    };
+    const response = await request(url);
+    if (!isRedirect(response)) return response;
+    if(response.type==="opaqueredirect")throw new Error("Redirecionamento inesperado no smoke GET "+path+" (HTTP opaqueredirect).");
+
+    // Only the exact, same-origin canonical HTML URL may be requested once.
+    // Never retry an HTTP status, follow arbitrary locations, or log Location.
+    const canonical = new URL(path === "/index.html" ? "/" : path.slice(0, -5), base);
+    const location = response.headers?.get?.("location");
+    let destination=null;
+    try{if(location)destination=new URL(location,url).href;}catch{}
+    assert(REDIRECT_STATUSES.includes(response.status) && [307, 308].includes(response.status) &&
+      /^\/[a-z-]+\.html$/.test(path) && destination===canonical.href,
+      path + ": redirecionamento inesperado (HTTP " + response.status + ").");
+    const canonicalResponse = await request(canonical);
+    assert(!isRedirect(canonicalResponse),
+      canonical.pathname + ": redirecionamento adicional inesperado (HTTP " + (canonicalResponse.status||"opaqueredirect") + ").");
+    return canonicalResponse;
   };
 
   const healthResponse = await get("/api/health");
@@ -309,7 +313,7 @@ export async function runProductionSmokeTests({
   const manifestResponse = await get("/manifest.json");
   assert(manifestResponse.status === 200, "Manifest da PWA indisponível.");
   const manifest = await readJson(manifestResponse, "Manifest da PWA");
-  assert(manifest.name === "Clash of Izzy", "Manifest não identifica o Clash of Izzy.");
+  assert(manifest.name === "Clash of Eldoria", "Manifest não identifica o Clash of Eldoria.");
 
   const serviceWorkerResponse = await get("/sw.js");
   assert(serviceWorkerResponse.status === 200, "Service worker indisponível.");

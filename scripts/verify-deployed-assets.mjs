@@ -11,6 +11,7 @@ export const TARGETS = Object.freeze({
       ["public-portal/portal.html", "/portal.html"],
       ["public-portal/styles/coi-theme.css", "/styles/coi-theme.css"],
       ["public-portal/assets/brand/royal-king.webp", "/assets/brand/royal-king.webp"],
+      ["public-portal/assets/brand/eldoria-keep.webp", "/assets/brand/eldoria-keep.webp"],
     ],
   },
   worker: {
@@ -56,7 +57,7 @@ export async function verifyDeployedAssets({
     url.searchParams.set("coi_revision", String(revision).slice(0, 40));
     const response = await fetchImpl(url, {
       method: "GET",
-      redirect: target === "portal" && remotePath === "/portal.html" ? "follow" : "error",
+      redirect: target === "worker" ? "manual" : target === "portal" && remotePath === "/portal.html" ? "follow" : "error",
       signal: AbortSignal.timeout(20000),
       headers: { Accept: "*/*", "Cache-Control": "no-cache" },
     });
