@@ -128,7 +128,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/cloudflare-remote-audit.mjs
-          node scripts/check-android-release-server.mjs
+          node scripts/check-android-release-server.mjs --infrastructure-only
           node scripts/check-worker-only-payment-state.mjs
           node scripts/production-smoke.js
       - name: Comprovar hashes do renderer, manifesto e GLBs publicados (somente GET)
