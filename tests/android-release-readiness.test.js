@@ -9,7 +9,7 @@ import {
 
 const ready = () => ({
   ok: true, status: "ready", androidApiContract: REQUIRED_ANDROID_CONTRACT,
-  checks: { database: true, session: true, schema: true },
+  checks: { database: true, session: true, schema: true, expeditionSchema: true },
   missingTables: [],
   gameplayReadiness: {advanced4x:true,canonicalWorld:true,specialCity:true,expeditionAccounting:true,expeditionDispatch:true,worldInvalidation:true}
 });
@@ -47,6 +47,8 @@ test("verificador lê exclusivamente health HTTPS do Worker real e rejeita JSON 
   assert.equal(captured.options.method,"GET");
   assert.equal(captured.options.redirect,"error");
   assert.equal(captured.options.headers.Accept,"application/json");
+  assert.equal(captured.options.cache,"no-store");
+  assert.equal(captured.options.headers["Cache-Control"],"no-cache");
   await assert.rejects(checkAndroidReleaseServer(async()=>new Response("<html>fail</html>",{
     status:200, headers:{"Content-Type":"text/html"}
   })),/API de produção indisponível/);
@@ -87,4 +89,11 @@ test("release revalidates live backend and commercial gates after downloaded dra
   const commercial = draft.indexOf("node scripts/check-commercial-store.mjs");
   assert.ok(download >= 0 && checksum > download && backend > checksum && commercial > backend);
   assert.match(workflow.slice(end), /--draft=false/);
+});
+
+test("official release requires verified expedition schema, not merely gameplay flags",()=>{
+ for(const value of [undefined,false,1,"true",null]){
+  const h=ready();h.checks.expeditionSchema=value;
+  assert.throws(()=>assertAndroidReleaseServer(h,200),/schema D1 de expedições não confirmado/);
+ }
 });
