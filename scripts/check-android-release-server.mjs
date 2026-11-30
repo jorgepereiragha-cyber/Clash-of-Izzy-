@@ -24,6 +24,9 @@ export function assertAndroidReleaseServer(health, httpStatus) {
   if (disabled.length) {
     throw new Error("APK oficial bloqueado: funcionalidades de jogo não confirmadas: " + disabled.join(", "));
   }
+  if (checks.expeditionSchema !== true) {
+    throw new Error("APK oficial bloqueado: schema D1 de expedições não confirmado.");
+  }
   return { compatible: true, contract: REQUIRED_ANDROID_CONTRACT };
 }
 
@@ -31,7 +34,8 @@ export async function checkAndroidReleaseServer(fetchImpl = fetch) {
   const response = await fetchImpl(LIVE_API_URL, {
     method: "GET",
     redirect: "error",
-    headers: { Accept: "application/json" },
+    cache: "no-store",
+    headers: { Accept: "application/json", "Cache-Control": "no-cache" },
     signal: AbortSignal.timeout(12000)
   });
   if (!response || typeof response.status !== "number") {
