@@ -135,8 +135,7 @@ h1 .golden{color:inherit;text-shadow:inherit}
   async function findOfficialApk() {
     try {
       const release = await fetchReleaseJson("/releases/latest");
-      if (!release || release.draft !== false || release.prerelease !== false || !Array.isArray(release.assets) || typeof release.tag_name !== "string" || !/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(release.tag_name)) throw new Error("release não oficial");
-      if (!/^v(?:[2-9]|[1-9][0-9]+)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/.test(release.tag_name)) throw new Error("release legada ou inválida");
+      if (!release || release.draft !== false || release.prerelease !== false || !Array.isArray(release.assets) || typeof release.tag_name !== "string" || !/^v([2-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(release.tag_name)) throw new Error("release não oficial");
       const exactAsset = expected => uniqueReleaseAsset(release, expected);
       const apk = exactAsset(filename), hash = exactAsset(filename + ".sha256");
       if (!apk || !hash || ![apk, hash].every(asset => typeof asset.digest === "string" && /^sha256:[a-f0-9]{64}$/.test(asset.digest))) {
