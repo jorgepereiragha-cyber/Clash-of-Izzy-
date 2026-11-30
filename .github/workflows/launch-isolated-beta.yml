@@ -88,7 +88,18 @@ jobs:
             "LEVEL_PACKS_PUBLIC_ENABLED","LEVEL_PACKS_PROPOSED_PRICES_APPROVED","MASTER_PACK_ENABLED"]){
             if(b.vars?.[key]!=="false")throw Error("Pagamento ou pacote nao bloqueado: "+key);
           }
-          console.log("Configuracao beta isolada, ainda sem escrita remota");
+          const page=readFileSync("beta-source/beta-access.html","utf8");
+          const gradle=readFileSync("beta-source/android-sideload/app/build.gradle","utf8");
+          if(!page.includes("<title>Clash of Eldoria | Acesso por convite</title>")||
+            !page.includes("<h1>Clash of Eldoria</h1>")||
+            !gradle.includes("appLabel: 'Clash of Eldoria'")||
+            gradle.includes("appLabel: 'Clash of Izzy'"))
+            throw Error("Identidade publica legada; nada aplicado");
+          for(const key of ["BETA_GATHERING_5M_ENABLED","BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED",
+            "BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED"]){
+            if(b.vars?.[key]!=="true")throw Error("Funcionalidade Eldoria nao habilitada: "+key);
+          }
+          console.log("Configuracao beta isolada, identidade e flags verificadas, ainda sem escrita remota");
           JS
           test "$(git -C beta-source rev-parse HEAD)" = "$EXPECTED_SHA"
           test "$(git -C beta-source ls-remote origin refs/heads/beta | cut -f1)" = "$EXPECTED_SHA"
@@ -121,7 +132,7 @@ jobs:
           npm install --ignore-scripts --no-save --no-audit --no-fund --package-lock=false
           npm run vendor:three
           node beta/check-isolation.mjs --require-provisioned
-          node --test tests/beta-isolation.test.js tests/beta-preflight.test.js tests/advanced-4x-systems.test.js
+          node --test tests/beta-isolation.test.js tests/beta-preflight.test.js tests/advanced-4x-systems.test.js tests/android-access-distribution.test.mjs tests/android-access-gameplay-gate.test.mjs
           node scripts/validate-3d-assets.js
           npx wrangler --config wrangler.beta.jsonc deploy --dry-run --outdir=../beta-dry-run
 
@@ -192,12 +203,12 @@ jobs:
           const config=JSON.parse(readFileSync("beta-source/wrangler.beta.jsonc","utf8"));
           const expectExpeditionSchema=config.vars?.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED==="true";
           const origin="https://clash-of-izzy-beta.jorgepereiragha.workers.dev";
-          const get=path=>fetch(origin+path,{redirect:"manual",signal:AbortSignal.timeout(12000)});
+          const get=path=>fetch(origin+path,{redirect:"manual",cache:"no-store",headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(12000)});
           let healthy=false;
           for(let attempt=0;attempt<10;attempt++){
             try{
               const response=await get("/api/health"),body=await response.json();
-              if(response.status===200&&body.ok===true&&body.status==="ready"&&
+              if(response.status===200&&body.ok===true&&body.status==="ready"&&body.androidApiContract==="eldoria-android-v1"&&
                 body.checks?.database===true&&body.checks?.schema===true&&
                 body.checks?.session===true&&Array.isArray(body.missingTables)&&
                 body.missingTables.length===0&&Array.isArray(body.missingTriggers)&&
@@ -214,13 +225,17 @@ jobs:
             new URL(kingdom.headers.get("location"),origin).pathname!=="/beta-access.html"||
             api.status!==403||(await api.json()).code!=="BETA_INVITE_REQUIRED")
             throw Error("Rotas beta nao isoladas; NAO distribuir convites");
+          const expectedPage=readFileSync("beta-source/beta-access.html","utf8");
+          const actualPage=await page.text();
+          if(!page.headers.get("content-type")?.includes("text/html")||actualPage!==expectedPage)
+            throw Error("Pagina remota diverge do SHA aprovado; NAO distribuir convites");
           if(expectExpeditionSchema){
             const expeditions=await get("/api/game/resource-expeditions/list");
             if(expeditions.status!==403||(await expeditions.json()).code!=="BETA_INVITE_REQUIRED")
               throw Error("Expedicoes nao protegidas por convite; NAO distribuir convites");
             console.log("Schema remoto das expedicoes e bloqueio anonimo comprovados; teste autenticado ainda necessario");
           }
-          console.log("Beta online: health pronto, convite disponivel, mundo privado para anonimos");
+          console.log("Beta online: health pronto, HTML identico ao checkout aprovado, mundo privado para anonimos");
           JS
 
       - name: Publish verified status in job summary
@@ -230,5 +245,5 @@ jobs:
         run: |
           echo "### Beta Worker e D1 exclusivos verificados" >> "$GITHUB_STEP_SUMMARY"
           echo "SHA aprovado: $EXPECTED_SHA" >> "$GITHUB_STEP_SUMMARY"
-          echo "Health remoto e protecao de acesso anonimo aprovados." >> "$GITHUB_STEP_SUMMARY"
+          echo "Health remoto, pagina identica ao SHA aprovado e protecao de acesso anonimo verificados." >> "$GITHUB_STEP_SUMMARY"
           echo "Convites, cron remoto e Android ainda requerem homologacao independente." >> "$GITHUB_STEP_SUMMARY"
