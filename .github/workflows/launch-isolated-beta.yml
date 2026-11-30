@@ -178,8 +178,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BETA_WORKER_TOKEN }}
           SESSION_SECRET: ${{ secrets.CLOUDFLARE_BETA_SESSION_SECRET }}
+          EXPECTED_SHA: ${{ inputs.beta_sha }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           # Keep this file OUTSIDE the assets root and remove it even if deployment fails.
           umask 077
           secret_file="$(mktemp --suffix=.json "$RUNNER_TEMP/izzy-beta-secrets.XXXXXX")"
@@ -194,9 +196,11 @@ jobs:
           with open(sys.argv[1], "w", encoding="utf-8") as output:
               json.dump({"SESSION_SECRET": secret}, output)
           PY
-          npx wrangler --config wrangler.beta.jsonc deploy --secrets-file "$secret_file"
+          npx wrangler --config wrangler.beta.jsonc deploy --secrets-file "$secret_file" --var "ELDORIA_RELEASE_SHA:$EXPECTED_SHA"
 
       - name: Require live beta health, invite page and closed anonymous routes
+        env:
+          EXPECTED_SHA: ${{ inputs.beta_sha }}
         run: |
           node --input-type=module - <<'JS'
           import {readFileSync} from "node:fs";
@@ -208,7 +212,7 @@ jobs:
           for(let attempt=0;attempt<10;attempt++){
             try{
               const response=await get("/api/health"),body=await response.json();
-              if(response.status===200&&body.ok===true&&body.status==="ready"&&body.androidApiContract==="eldoria-android-v1"&&
+              if(response.status===200&&body.ok===true&&body.status==="ready"&&body.androidApiContract==="eldoria-android-v1"&&body.releaseSha===process.env.EXPECTED_SHA&&
                 body.checks?.database===true&&body.checks?.schema===true&&
                 body.checks?.session===true&&Array.isArray(body.missingTables)&&
                 body.missingTables.length===0&&Array.isArray(body.missingTriggers)&&
@@ -245,5 +249,5 @@ jobs:
         run: |
           echo "### Beta Worker e D1 exclusivos verificados" >> "$GITHUB_STEP_SUMMARY"
           echo "SHA aprovado: $EXPECTED_SHA" >> "$GITHUB_STEP_SUMMARY"
-          echo "Health remoto, pagina identica ao SHA aprovado e protecao de acesso anonimo verificados." >> "$GITHUB_STEP_SUMMARY"
+          echo "Health remoto, SHA do Worker, pagina identica ao checkout e protecao de acesso anonimo verificados." >> "$GITHUB_STEP_SUMMARY"
           echo "Convites, cron remoto e Android ainda requerem homologacao independente." >> "$GITHUB_STEP_SUMMARY"
