@@ -5,7 +5,7 @@ export async function checkAccessServer(fetchImpl = fetch) {
   const body = await response.json().catch(() => null);
   if (response.status !== 200 || body?.ok !== true || body.status !== "ready" ||
       body.androidApiContract !== "eldoria-android-v1" ||
-      !["database","session","schema"].every(k => body.checks?.[k] === true) ||
+      !["database","session","schema","expeditionSchema"].every(k => body.checks?.[k] === true) ||
       !Array.isArray(body.missingTables) || body.missingTables.length !== 0 ||
       !Array.isArray(body.missingTriggers) || body.missingTriggers.length !== 0)
     throw new Error("Servidor por convite indisponível ou incompleto: distribuição bloqueada.");
