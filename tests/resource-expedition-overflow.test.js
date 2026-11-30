@@ -108,3 +108,17 @@ test("competing normal and protected settlement conserve cargo and restore troop
  assert.equal(outcomes.filter(x=>x.ok&&!x.replayed).length,1);
  assert.deepEqual(snapshot(),{balance:100,troops:15,phase:"completed",escrow:5000000,ledger:0,claims:0});
 });
+
+test("exhausted claim is definitive but an already committed request always replays",async t=>{
+ const {db,sql,snapshot}=fixture(t);await settle(db);
+ const other="00000000-0000-4000-8000-000000000002";
+ assert.equal((await claim(db,{amount:901})).code,"CLAIM_BLOCKED");
+ sql.exec("UPDATE kingdoms SET wood_capacity=5000100 WHERE id=1");
+ assert.equal((await claim(db,{requestId:other,amount:5000000})).ok,true);
+ const before=snapshot();
+ const denied=await Promise.all(Array.from({length:50},()=>claim(db,{amount:901})));
+ assert.ok(denied.every(x=>!x.ok&&x.code==="CLAIM_EXHAUSTED"));
+ const replays=await Promise.all(Array.from({length:50},()=>claim(db,{requestId:other,amount:5000000})));
+ assert.ok(replays.every(x=>x.ok&&x.replayed===true));
+ assert.deepEqual(snapshot(),before);
+});
