@@ -134,7 +134,13 @@ jobs:
             echo "::error::Certificado beta divergente do certificado aprovado"
             exit 1
           fi
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -q "package: name='com.clashofizzy.android.beta'"
+          metadata="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | sed -n '1p')"
+          if [[ "$metadata" != "package: name='com.clashofizzy.android.beta'"* ||
+                "$metadata" != *"versionCode='${GITHUB_RUN_NUMBER}'"* ||
+                "$metadata" != *"versionName='2.0.${GITHUB_RUN_NUMBER}-acesso'"* ]]; then
+            echo "::error::APK de acesso nao corresponde a identidade e versao Eldoria 2.0 desta execucao."
+            exit 1
+          fi
           (cd "$dir" && sha256sum app-beta.apk > app-beta.apk.sha256)
       - name: Publicar somente artefato temporario
         uses: actions/upload-artifact@v4
