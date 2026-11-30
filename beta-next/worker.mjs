@@ -34,7 +34,7 @@ export class BetaWorld extends DurableObject{
  one(q,...args){return this.sql.exec(q,...args).toArray()[0];}
  async fetch(req){
  const path=new URL(req.url).pathname,method=req.method,now=Date.now();
- if(method==="GET"&&path==="/api/health")return json({ok:true,service:"eldoria-beta-next",storage:"sqlite",registrationConfigured:typeof this.env.BETA_INVITE==="string"&&this.env.BETA_INVITE.length>=16});
+ if(method==="GET"&&path==="/api/health")return json({ok:true,service:"eldoria-beta-next",storage:"sqlite",database:this.one("SELECT 1 AS ok")?.ok===1,releaseSha:this.env.RELEASE_SHA||null,registrationConfigured:typeof this.env.BETA_INVITE==="string"&&this.env.BETA_INVITE.length>=16});
  try{
  if(method==="POST"&&(path==="/api/register"||path==="/api/login")){
   const a=await body(req);const session=token(),sessionHash=await hash(session);

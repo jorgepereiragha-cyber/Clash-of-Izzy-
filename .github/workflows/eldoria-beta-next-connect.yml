@@ -1,0 +1,89 @@
+name: Eldoria Beta Next - connect isolated Cloudflare
+on:
+  push:
+    branches: [eldoria-beta-rebuild]
+    paths: ['beta-next/**', '.github/workflows/eldoria-beta-next-connect.yml', 'hero-catalog.js', 'hero-expansion.js', 'hero-identities.js', 'dragon-catalog.js', 'shared-world-coordinates.js']
+permissions:
+  contents: read
+concurrency:
+  group: eldoria-beta-next-cloudflare
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: beta-next
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm test && npm run build
+      - name: Validate Worker and local SQLite HTTP integration
+        run: |
+          set -euo pipefail
+          node --check worker.mjs
+          node --check web/app.js
+          npx wrangler deploy --dry-run
+          npx wrangler dev --local --ip 127.0.0.1 --port 8789 --var BETA_INVITE:local-only-eldoria-smoke-2026 > "$RUNNER_TEMP/eldoria-next-local.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/eldoria-next-local.log"' EXIT
+          node smoke.mjs
+  connect:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/eldoria-beta-rebuild'
+    environment: beta-infrastructure
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: beta-next
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm test && npm run build
+      - name: Deploy isolated Worker using existing beta credentials only
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BETA_WORKER_TOKEN }}
+          NEXT_INVITE: ${{ secrets.ELDORIA_NEXT_INVITE }}
+        run: |
+          set -euo pipefail
+          node --input-type=module - <<'JS'
+          import {readFileSync} from "node:fs";
+          const c=JSON.parse(readFileSync("wrangler.jsonc","utf8"));
+          if(c.name!=="eldoria-beta-next"||c.main!=="worker.mjs"||c.workers_dev!==true||c.d1_databases||c.routes||c.triggers||c.env||c.durable_objects?.bindings?.length!==1||c.durable_objects.bindings[0].class_name!=="BetaWorld"||c.durable_objects.bindings[0].script_name)throw Error("Unexpected deployment target; no remote changes");
+          if(!/^[a-f0-9]{32}$/i.test(process.env.CLOUDFLARE_ACCOUNT_ID||"")||!process.env.CLOUDFLARE_API_TOKEN)throw Error("Existing beta credentials unavailable; configure protected environment");
+          JS
+          args=(--var "RELEASE_SHA:$GITHUB_SHA" --keep-vars)
+          if [ -n "$NEXT_INVITE" ]; then
+            umask 077
+            secretfile="$(mktemp "$RUNNER_TEMP/eldoria-next-invite.XXXXXX.json")"
+            trap 'rm -f "$secretfile"' EXIT
+            node --input-type=module -e 'import{writeFileSync}from"node:fs";if(process.env.NEXT_INVITE.length<16)throw Error("Invite too short");writeFileSync(process.argv[1],JSON.stringify({BETA_INVITE:process.env.NEXT_INVITE}));' "$secretfile"
+            args+=(--secrets-file "$secretfile")
+          fi
+          npx wrangler deploy "${args[@]}"
+      - name: Confirm live release and public security boundary
+        run: |
+          node --input-type=module - <<'JS'
+          import assert from "node:assert/strict";
+          const origin="https://eldoria-beta-next.jorgepereiragha.workers.dev";
+          let h;
+          for(let i=0;i<15;i++){try{const r=await fetch(origin+"/api/health",{cache:"no-store",signal:AbortSignal.timeout(10000)});if(r.ok){h=await r.json();if(h.releaseSha===process.env.GITHUB_SHA)break;}}catch{}await new Promise(r=>setTimeout(r,2000));}
+          assert.equal(h?.releaseSha,process.env.GITHUB_SHA);assert.equal(h.database,true);assert.equal(h.service,"eldoria-beta-next");
+          assert.equal((await fetch(origin+"/api/state")).status,401);
+          const page=await fetch(origin+"/");assert.equal(page.status,200);assert.match(await page.text(),/Clash of Eldoria/);
+          console.log("Verified live Worker:",origin,"registration configured:",h.registrationConfigured);
+          if(!h.registrationConfigured)throw Error("Worker online but registration closed: configure ELDORIA_NEXT_INVITE in protected environment or BETA_INVITE in Cloudflare");
+          JS

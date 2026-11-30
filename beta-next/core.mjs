@@ -11,7 +11,7 @@ export const coords=getSharedWorldCoordinates;
 export function initial(now){return {revision:0,updated:now,castle:1,resources:Object.fromEntries(RES.map(k=>[k,1000])),buildings:Object.fromEntries(BUILDINGS.map(k=>[k,1])),troops:Object.fromEntries(Object.keys(TROOPS).map(k=>[k,k==="militia"?20:0])),hero:HEROES[0].key,dragon:DRAGONS[0].key,march:null};}
 export function accrue(s,now){
  const minutes=Math.max(0,Math.min(1440,Math.floor((now-s.updated)/60000)));
- if(minutes){for(let i=0;i<RES.length;i++){let k=RES[i];s.resources[k]+=Math.max(0,Math.min(minutes*5*s.buildings[BUILDINGS[i]],1000000-s.resources[k]));}s.updated+=minutes*60000;if(now-s.updated>=86400000)s.updated=now;}
+ if(minutes){for(let i=0;i<RES.length;i++){let k=RES[i];s.resources[k]+=Math.max(0,Math.min(minutes*5*s.buildings[BUILDINGS[i]],1000000-(s.march?.res===k?s.march.yield:0)-s.resources[k]));}s.updated+=minutes*60000;if(now-s.updated>=86400000)s.updated=now;}
  if(s.march&&now>=s.march.ends){const m=s.march;for(const [k,v] of Object.entries(m.troops))s.troops[k]+=v;s.resources[m.res]+=m.yield;s.march=null;}
  return s;
 }
@@ -25,7 +25,7 @@ export function apply(state,a,now){
  else if(a.type==="train"){need(Object.hasOwn(TROOPS,a.key),"Tropa inválida");const n=a.count;need(Number.isSafeInteger(n)&&n>=1&&n<=100,"Quantidade inválida");need(Object.values(s.troops).reduce((a,b)=>a+b,0)+Object.values(s.march?.troops||{}).reduce((a,b)=>a+b,0)+n<=1000*s.buildings.barracks,"Limite do quartel");pay(s,{food:10*n,wood:5*n});s.troops[a.key]+=n;}
  else if(a.type==="hero"){need(HEROES.some(h=>h.key===a.key),"Herói inválido");s.hero=a.key;}
  else if(a.type==="dragon"){need(DRAGONS.some(d=>d.key===a.key),"Dragão inválido");s.dragon=a.key;}
- else if(a.type==="gather"){need(!s.march,"Já existe uma marcha");const node=NODES.find(n=>n.id===a.key);need(node,"Destino inválido");need(Object.hasOwn(TROOPS,a.unit)&&s.troops[a.unit]>=10,"São necessárias 10 tropas");need(s.resources[node.res]<1000000,"Armazém cheio");s.troops[a.unit]-=10;s.march={node:node.id,res:node.res,troops:{[a.unit]:10},yield:100,ends:now+30000};}
+ else if(a.type==="gather"){need(!s.march,"Já existe uma marcha");const node=NODES.find(n=>n.id===a.key);need(node,"Destino inválido");need(Object.hasOwn(TROOPS,a.unit)&&s.troops[a.unit]>=10,"São necessárias 10 tropas");need(s.resources[node.res]<=999900,"Sem espaço para a carga");s.troops[a.unit]-=10;s.march={node:node.id,res:node.res,troops:{[a.unit]:10},yield:100,ends:now+30000};}
  else throw Error("Ação inválida");
  s.revision++;return s;
 }

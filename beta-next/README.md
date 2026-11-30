@@ -13,3 +13,6 @@ Credencial de recuperação de alta entropia mostrada uma vez, hash no SQLite, s
 ## Verificação local
 
 cd beta-next; npm install; npm test; npm run build; npm run check. Para teste local HTTPS, configurar convite em .dev.vars (não versionado); validar cookie Secure no navegador. Nenhuma publicação é realizada pela CI de PR.
+
+## Pipeline protegido de conexão
+O workflow Eldoria Beta Next - connect isolated Cloudflare executa smoke HTTP com SQLite local e, somente após sucesso, usa o ambiente existente beta-infrastructure, conta e token beta. Não usa token de produção, não altera o Worker antigo. Respeita as regras de aprovação do ambiente. Se o token não autorizar o novo Worker, o deploy falha sem tentar credencial alternativa. O secret opcional ELDORIA_NEXT_INVITE do ambiente configura BETA_INVITE; sem ele o cadastro fica fechado até configurar no painel. O smoke remoto exige a identidade SHA e cadastro configurado; não cria contas reais. Escolher somente um mecanismo de publicação (pipeline GitHub ou Workers Builds), não ambos.
