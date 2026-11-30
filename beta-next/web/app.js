@@ -9,6 +9,7 @@ function tags(id,items){$(id).replaceChildren(...items.map(t=>{const e=document.
 function render(){
  const s=data.state;$("access").hidden=true;$("game").hidden=false;
  $("kingdom").textContent=data.name+" · Castelo "+s.castle;
+ $("castleProgress").textContent=s.castleQueue?"Evoluindo para nível "+s.castleQueue.level+" — "+Math.max(0,Math.ceil((s.castleQueue.ends-Date.now())/1000))+" s":"Armazém por recurso: "+(1000000+(s.castle-1)*200000).toLocaleString("pt-BR");$("castle").disabled=!!s.castleQueue||s.castle>=30;
  tags("resources",Object.entries(s.resources).map(([k,v])=>names[k]+": "+v.toLocaleString("pt-BR")));
  tags("army",Object.entries(s.troops).map(([k,v])=>data.troops[k]+": "+v));
  $("buildings").replaceChildren(...Object.entries(s.buildings).map(([k,v])=>{const b=document.createElement("button");b.textContent=names[k]+" "+v+" +";b.onclick=()=>act({type:"build",key:k});return b;}));
@@ -16,7 +17,7 @@ function render(){
  fill("heroes",data.heroes.map(h=>[h.key,h.name+" · "+h.rarity]),s.hero);
  fill("dragons",data.dragons.map(d=>[d.key,d.name+" · "+d.rarity]),s.dragon);
  fill("nodes",data.nodes.map(n=>[n.id,n.name+" · "+names[n.res]]));
- $("march").textContent=s.march?"Marcha em andamento — retorno em "+Math.max(0,Math.ceil((s.march.ends-Date.now())/1000))+" s":"Nenhuma marcha ativa";
+ $("march").textContent=s.march?((s.march.arrives&&Date.now()<s.march.arrives)?"Indo ao destino":(s.march.leaves&&Date.now()<s.march.leaves)?"Coletando":"Retornando")+" · Carga "+s.march.yield+" · retorno em "+Math.max(0,Math.ceil((s.march.ends-Date.now())/1000))+" s":"Nenhuma marcha ativa";
  const c=$("map").getContext("2d");c.clearRect(0,0,640,400);c.fillStyle="#304939";c.fillRect(0,0,640,400);
  const pts=[...data.players.map(p=>({x:p.mapX,z:p.mapZ,label:p.name,own:p.id===data.id,castle:true})),...data.nodes.map(n=>({...n,label:n.name}))];
  const minX=Math.min(-55,...pts.map(p=>p.x))-5,maxX=Math.max(55,...pts.map(p=>p.x))+5,minZ=Math.min(-55,...pts.map(p=>p.z))-5,maxZ=Math.max(55,...pts.map(p=>p.z))+5;
@@ -30,7 +31,9 @@ $("saved").onclick=()=>{recoveryPending=false;$("code").value="";$("recovery").h
 $("login").onsubmit=e=>{e.preventDefault();run(async()=>{await api("login",Object.fromEntries(new FormData(e.target)));e.target.reset();await refresh();});};
 $("logout").onclick=()=>run(async()=>{await api("logout",{});data=null;showAccess();});
 $("castle").onclick=()=>act({type:"castle"});
-for(const type of ["train","hero","dragon","gather"])$(type).onsubmit=e=>{e.preventDefault();const a=Object.fromEntries(new FormData(e.target));if(type==="train")a.count=Number(a.count);act({...a,type});};
+for(const type of ["train","hero","dragon","gather"])$(type).onsubmit=e=>{e.preventDefault();const a=Object.fromEntries(new FormData(e.target));if(type==="train"||type==="gather")a.count=Number(a.count);act({...a,type:type==="gather"?"expedition":type});};
 $("refresh").onclick=()=>run(refresh);
 setInterval(()=>{if(!document.hidden&&!busy&&!recoveryPending&&data)run(refresh);},10000);
 refresh();
+
+fetch("/api/health",{cache:"no-store"}).then(r=>r.json()).then(h=>{$("invite-label").hidden=!h.inviteRequired;$("invite-label").querySelector("input").required=!!h.inviteRequired;}).catch(()=>{});

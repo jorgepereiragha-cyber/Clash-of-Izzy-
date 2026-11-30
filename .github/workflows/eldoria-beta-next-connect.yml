@@ -87,3 +87,5 @@ jobs:
           console.log("Verified live Worker:",origin,"registration configured:",h.registrationConfigured);
           if(!h.registrationConfigured)throw Error("Worker online but registration closed: configure ELDORIA_NEXT_INVITE in protected environment or BETA_INVITE in Cloudflare");
           JS
+      - name: Play real beta on deployed Worker
+        run: node live-smoke.mjs

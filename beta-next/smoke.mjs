@@ -8,7 +8,7 @@ const page=await fetch(origin+"/");assert.equal(page.status,200);assert.match(aw
 assert.equal((await fetch(origin+"/api/state")).status,401);
 let cookie="";
 async function post(path,a,originHeader=origin){const r=await fetch(origin+"/api/"+path,{method:"POST",headers:{Origin:originHeader,"Content-Type":"application/json",Cookie:cookie},body:JSON.stringify(a)});const sc=r.headers.get("set-cookie");if(sc&&r.ok)cookie=sc.split(";")[0];return {r,b:await r.json()};}
-assert.equal((await post("register",{name:"Smoke",invite:"wrong"})).r.status,403);
+if(health.inviteRequired)assert.equal((await post("register",{name:"Smoke",invite:"wrong"})).r.status,403);
 assert.equal((await post("register",{name:"Smoke",invite:"local-only-eldoria-smoke-2026"},"https://invalid.example")).r.status,403);
 const reg=await post("register",{name:"Smoke Realm",invite:"local-only-eldoria-smoke-2026"});assert.equal(reg.r.status,200);assert.match(reg.b.recovery,/^[a-f0-9]{64}$/);assert.match(reg.r.headers.get("set-cookie"),/HttpOnly/);
 const recovery=reg.b.recovery;

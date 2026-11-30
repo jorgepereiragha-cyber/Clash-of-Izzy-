@@ -26,5 +26,8 @@
   ],
   "observability": {
     "enabled": true
+  },
+  "vars": {
+    "OPEN_BETA": "true"
   }
 }
