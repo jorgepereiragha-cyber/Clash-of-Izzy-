@@ -105,3 +105,15 @@ test("portal rejects legacy APKs and does not fall back to older access releases
  const noDigest=release(13);delete noDigest.assets[0].digest;
  const bad=await render([release(11),noDigest]);assert.equal(bad.button.href,undefined);
 });
+
+test("portal uses the same canonical generation policy as the APK publisher",async()=>{
+ assert.equal(html,readFileSync(new URL("../portal.html",import.meta.url),"utf8"));
+ for(const [tag,accepted] of [["v02.0.0",false],["v2.00.0",false],["v2.0.01",false],["v1.9.9",false],["v2.0.0-beta",false],["v2.0.0",true],["v2.1.3",true],["v10.0.0",true]]){
+  const x=commercialRelease();x.tag_name=tag;
+  for(const asset of x.assets)asset.browser_download_url=asset.browser_download_url.replace("v2.0.0",tag);
+  const r=await render([],x);
+  assert.equal(Boolean(r.official.href),accepted,tag);
+  assert.equal(r.officialHash.hidden,!accepted,tag);
+  assert.equal(r.official.getAttribute("aria-disabled"),accepted?undefined:"true",tag);
+ }
+});
