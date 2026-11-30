@@ -1,3 +1,4 @@
+import {readMarchComposition} from "./march-visual-path.js";
 // Presentation-only adapter for the authenticated private expedition snapshot.
 // The same absolute origin/destination feed 2D, WebGL and the march panel.
 const phases=new Set(["outbound","gathering","returning"]);
@@ -12,7 +13,8 @@ export function expeditionVisualRows(state){
   const gathering=row.phase==="gathering",end=gathering?start:iso(row.dueAt);
   if(!origin||!target||!start||!end||(!gathering&&row.dueAt<=row.startedAt)||(gathering&&(origin.x!==target.x||origin.z!==target.z)))continue;
   seen.add(row.id);
-  result.push({id:"expedition:"+row.id,expeditionId:row.id,expeditionPhase:row.phase,march_type:row.phase==="returning"?"return":"gather",status:gathering?"arrived":"marching",started_at:start,arrives_at:end,expeditionOrigin:origin,expeditionTarget:target,nodeId:typeof row.nodeId==="string"?row.nodeId:"",cargoAmount:Number.isSafeInteger(row.cargoAmount)&&row.cargoAmount>=0?row.cargoAmount:0,cargoResource:["food","wood","stone","iron"].includes(row.cargoResource)?row.cargoResource:null});
+  const units=Object.fromEntries(readMarchComposition(row.units).map(({type,count})=>[type,count]));
+  result.push({units_json:units,id:"expedition:"+row.id,expeditionId:row.id,expeditionPhase:row.phase,march_type:row.phase==="returning"?"return":"gather",status:gathering?"arrived":"marching",started_at:start,arrives_at:end,expeditionOrigin:origin,expeditionTarget:target,nodeId:typeof row.nodeId==="string"?row.nodeId:"",cargoAmount:Number.isSafeInteger(row.cargoAmount)&&row.cargoAmount>=0?row.cargoAmount:0,cargoResource:["food","wood","stone","iron"].includes(row.cargoResource)?row.cargoResource:null});
  }
  return result;
 }
