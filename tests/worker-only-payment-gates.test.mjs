@@ -54,7 +54,9 @@ test("production arena smoke detects enabled Pix and legacy payment options", as
 test("protected Worker-only deployment audits payment state before and after publishing", async () => {
   const workflow=await source(".github/workflows/deploy-worker-only.yml");
   const first=workflow.indexOf("node scripts/check-worker-only-payment-state.mjs");
-  const publish=workflow.indexOf("run: npx wrangler --config wrangler.jsonc deploy\n");
+  const publish=workflow.indexOf('npx wrangler --config wrangler.jsonc deploy --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA"');
+  assert.ok(workflow.includes('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"'));
+  assert.ok(workflow.includes('EXPECTED_ELDORIA_SHA="$GITHUB_SHA" node scripts/check-android-release-server.mjs --infrastructure-only'));
   const last=workflow.lastIndexOf("node scripts/check-worker-only-payment-state.mjs");
   assert.ok(first>0&&publish>first&&last>publish);
   assert.equal(workflow.split("node scripts/check-worker-only-payment-state.mjs").length-1,2);
