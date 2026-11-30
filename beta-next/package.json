@@ -1,0 +1,16 @@
+{
+  "name": "eldoria-beta-next",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test core.test.mjs",
+    "dev": "npm run build && wrangler dev",
+    "check": "npm test && npm run build && wrangler deploy --dry-run",
+    "deploy": "npm test && npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.161.0"
+  }
+}
