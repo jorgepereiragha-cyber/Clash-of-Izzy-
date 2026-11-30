@@ -63,3 +63,24 @@ test("readiness rejects absent, missing or weakened expedition indexes without c
  const empty=new DatabaseSync(":memory:");
  try{assert.equal(await expeditionSchemaReady({prepare(sql){return {all:async()=>({results:empty.prepare(sql).all()})}}}),false)}finally{empty.close()}
 });
+
+test("0052 indexes bounded return order without changing expedition data",async()=>{
+ const db=fixture();
+ try{
+  const insert=db.prepare("INSERT INTO resource_expeditions(id,kingdom_id,node_id,request_id,units_json,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount) VALUES(?,?,'node_001',?,'{}',0,0,10,10,'returning',0,?,'wood',5000000)");
+  db.exec("BEGIN");
+  for(let i=1;i<=10000;i++)insert.run("exp"+i,i%2+1,"req"+i,i);
+  db.exec("COMMIT");
+  const sql="SELECT id,cargo_amount FROM resource_expeditions WHERE kingdom_id=1 AND phase='returning' AND phase_due_at<=5000 ORDER BY phase_due_at,id LIMIT 5";
+  const before=db.prepare(sql).all();
+  const migration52=await readFile(new URL("../migrations/0052_resource_expedition_return_due_index.sql",import.meta.url),"utf8");
+  db.exec(migration52);
+  db.exec(migration52);
+  assert.deepEqual(db.prepare(sql).all(),before);
+  const plan=db.prepare("EXPLAIN QUERY PLAN "+sql).all().map(row=>row.detail).join(" ");
+  assert.match(plan,/idx_expedition_return_due/);
+  assert.doesNotMatch(plan,/TEMP B-TREE/);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_expeditions").get().n,10000);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
+ }finally{db.close()}
+});
