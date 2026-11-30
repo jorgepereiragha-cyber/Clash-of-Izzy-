@@ -24,3 +24,14 @@ test("bookmark de recuperação D1 não é impresso nem propagado nos outputs", 
   assert.match(workflow, /steps\.capture_d1\.outputs\.captured == 'true'/);
   assert.match(workflow, /clash-of-izzy-d1-pre-migration-restore-point\.json/);
 });
+
+
+test("full production deploy binds exact Git SHA and requires same live release identity", async () => {
+  const workflow=await read(".github/workflows/deploy-cloudflare.yml");
+  const dry=workflow.indexOf('deploy --dry-run --outdir=dist --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA"');
+  const migration=workflow.indexOf("d1 migrations apply clash-of-izzy-db --remote");
+  const checkout=workflow.indexOf('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"',migration);
+  const deploy=workflow.indexOf('deploy --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA" 2>&1',checkout);
+  const health=workflow.indexOf('EXPECTED_ELDORIA_SHA="$GITHUB_SHA" node scripts/check-android-release-server.mjs',deploy);
+  assert.ok(dry>=0&&migration>dry&&checkout>migration&&deploy>checkout&&health>deploy);
+});
