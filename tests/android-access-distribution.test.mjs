@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {checkAccessServer,HEALTH_URL} from "../scripts/check-android-access-server.mjs";
+import {checkAccessServer as verifyAccessServer,HEALTH_URL} from "../scripts/check-android-access-server.mjs";
+const SHA="a".repeat(40);
+const checkAccessServer=fetchImpl=>verifyAccessServer(fetchImpl,SHA);
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-const health={ok:true,status:"ready",androidApiContract:"eldoria-android-v1",checks:{database:true,session:true,schema:true,expeditionSchema:true},missingTables:[],missingTriggers:[]};
+const health={ok:true,status:"ready",androidApiContract:"eldoria-android-v1",releaseSha:SHA,checks:{database:true,session:true,schema:true,expeditionSchema:true},missingTables:[],missingTriggers:[]};
 function mock(body=health,location="/beta-access.html",status=200,gateStatus=403,pageStatus=200,pageHtml=read("beta-access.html")){
  return async url=>{
   if(url===HEALTH_URL)return Response.json(body,{status});

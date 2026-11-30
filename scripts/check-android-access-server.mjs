@@ -1,10 +1,11 @@
 import { pathToFileURL } from "node:url";
 export const HEALTH_URL = "https://clash-of-izzy-beta.jorgepereiragha.workers.dev/api/health";
-export async function checkAccessServer(fetchImpl = fetch) {
+export async function checkAccessServer(fetchImpl = fetch, expectedSha) {
+  if(typeof expectedSha !== "string" || !/^[a-f0-9]{40}$/.test(expectedSha)) throw new Error("SHA aprovado ausente ou inválido: distribuição bloqueada.");
   const response = await fetchImpl(HEALTH_URL, {redirect:"error",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(15000)});
   const body = await response.json().catch(() => null);
   if (response.status !== 200 || body?.ok !== true || body.status !== "ready" ||
-      body.androidApiContract !== "eldoria-android-v1" ||
+      body.androidApiContract !== "eldoria-android-v1" || body.releaseSha !== expectedSha ||
       !["database","session","schema","expeditionSchema"].every(k => body.checks?.[k] === true) ||
       !Array.isArray(body.missingTables) || body.missingTables.length !== 0 ||
       !Array.isArray(body.missingTriggers) || body.missingTriggers.length !== 0)
@@ -26,6 +27,6 @@ export async function checkAccessServer(fetchImpl = fetch) {
     throw new Error("Página de convite ausente ou inválida.");
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try { await checkAccessServer(); console.log("Servidor e convite validados."); }
+  try { await checkAccessServer(fetch, process.env.GITHUB_SHA); console.log("Servidor e convite validados."); }
   catch(e) { console.error(e.message); process.exitCode = 1; }
 }

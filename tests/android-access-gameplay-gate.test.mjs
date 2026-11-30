@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {checkAccessServer,HEALTH_URL} from "../scripts/check-android-access-server.mjs";
-const healthy=()=>({ok:true,status:"ready",androidApiContract:"eldoria-android-v1",checks:{database:true,session:true,schema:true,expeditionSchema:true},missingTables:[],missingTriggers:[]});
+import {checkAccessServer as verifyAccessServer,HEALTH_URL} from "../scripts/check-android-access-server.mjs";
+const SHA="a".repeat(40);
+const checkAccessServer=fetchImpl=>verifyAccessServer(fetchImpl,SHA);
+const healthy=()=>({ok:true,status:"ready",androidApiContract:"eldoria-android-v1",releaseSha:SHA,checks:{database:true,session:true,schema:true,expeditionSchema:true},missingTables:[],missingTriggers:[]});
 function transport(body){
  const calls=[];
  return {calls,fetch:async url=>{
@@ -26,4 +28,11 @@ test("access APK still requires database, session, invitation trigger and exact 
  for(const mutate of [b=>b.checks.database=false,b=>b.checks.session=false,b=>b.missingTriggers=["beta_claim_invite_for_session"],b=>b.androidApiContract="legacy"]){
   const body=healthy();mutate(body);const legacy=transport(body);await assert.rejects(checkAccessServer(legacy.fetch));assert.equal(legacy.calls.length,1);
  }
+});
+
+test("APK blocks even healthy servers if deployed SHA is missing or differs",async()=>{
+ for(const releaseSha of [undefined,"b".repeat(40),SHA.slice(0,7),SHA.toUpperCase()]){
+  const t=transport({...healthy(),releaseSha});await assert.rejects(checkAccessServer(t.fetch),/distribuição bloqueada/);assert.deepEqual(t.calls,[HEALTH_URL]);
+ }
+ const t=transport(healthy());await assert.rejects(verifyAccessServer(t.fetch),/SHA aprovado/);assert.equal(t.calls.length,0);
 });
