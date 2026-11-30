@@ -33,7 +33,7 @@ import {marchSlots} from "./march-slots.js";
 import {handleResourceExpedition,expeditionDispatchEnabled} from "./resource-expedition-api.js";
 import {reconcileKingdomResourceExpeditions,reconcileDueResourceExpeditions,listKingdomResourceExpeditions} from "./resource-expeditions.js";
 import {loadedSettlementForEnvironment} from "./resource-expedition-overflow.js";
-import {expeditionAccountingEnabled,expeditionSlotSuffix,expeditionTroopSuffix,withExpeditionSlotGuard,expeditionOverflowAccessEnabled,expeditionOverflowSettlementEnabled} from "./resource-expedition-accounting.js";
+import {expeditionAccountingEnabled,expeditionSlotSuffix,expeditionTroopSuffix,withExpeditionSlotGuard,expeditionOverflowAccessEnabled,expeditionOverflowSettlementEnabled,legacyGatherAdmissionBlocked} from "./resource-expedition-accounting.js";
 import { resolveDueMarchKingdoms } from "./march-scheduler-policy.js";
 import { inspectExpeditionSchema, inspectExpeditionOverflowSchema } from "./expedition-schema-health.js";
 import { ENHANCEMENT_COSTS, FRAGMENT_RECIPES, enhancementLevel, enhancementCost, enhancedStats, reinforcementSetBonus, pveFragmentReward } from "./equipment-enhancement.js";
@@ -1876,6 +1876,7 @@ async function gameAction(env,playerId,body){
     const hunting=marchType==="hunt";
     if(!["gather","scout","attack","hunt"].includes(marchType))return json({error:"Tipo de marcha inválido."},400);
     if(hunting&&!worldMonstersEnabled(env))return json({error:"Caça indisponível."},404);
+    if(marchType==="gather"&&legacyGatherAdmissionBlocked(env))return json({error:"Use o sistema de expedições de recursos para novas coletas.",code:"LEGACY_GATHER_DISABLED"},409);
     const targetId=Number(body.targetId);
     if(!Number.isSafeInteger(targetId)||targetId<1)return json({error:"Território inválido."},400);
     const region=Number(k.map_region)||1;

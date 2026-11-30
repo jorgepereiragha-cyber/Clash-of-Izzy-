@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {canonicalWorldEnabled} from "../shared-world-coordinates.js";
 import {worldMonstersEnabled,monsterHuntAccountingEnabled} from "../world-monsters.js";
-import {expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestEnabled,expeditionOverflowAccessEnabled,expeditionOverflowSettlementEnabled} from "../resource-expedition-accounting.js";
+import {expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestEnabled,expeditionOverflowAccessEnabled,expeditionOverflowSettlementEnabled,legacyGatherAdmissionBlocked} from "../resource-expedition-accounting.js";
 
 const keys=["PRODUCTION_CANONICAL_WORLD_ENABLED","PRODUCTION_WORLD_COORDINATES_VERIFIED","PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","PRODUCTION_GATHERING_5M_ENABLED","PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED","PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"];
 const full={ENVIRONMENT:"production",GAME_4X_SYSTEMS_ENABLED:"true",...Object.fromEntries(keys.map(k=>[k,"true"]))};
@@ -53,3 +53,18 @@ test("production hunts need audited world and independent settlement; pause keep
  assert.equal(monsterHuntAccountingEnabled({ENVIRONMENT:"beta"}),true);
  assert.equal(worldMonstersEnabled({ENVIRONMENT:"beta",GAME_4X_SYSTEMS_ENABLED:"true"}),true);
 });
+
+ test("official accounting blocks new legacy gather admission even during dispatch pause",()=>{
+ const cfg=JSON.parse(readFileSync(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
+ assert.equal(cfg.vars.CITY_SPECIAL_BUILDINGS_ENABLED,"false");
+ assert.equal(legacyGatherAdmissionBlocked(cfg.vars),false);
+ assert.equal(legacyGatherAdmissionBlocked(full),true);
+ assert.equal(legacyGatherAdmissionBlocked({...full,PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"false"}),true);
+ assert.equal(legacyGatherAdmissionBlocked({...full,PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"false"}),false);
+ for(const ENVIRONMENT of ["beta","preview"])assert.equal(legacyGatherAdmissionBlocked({...full,ENVIRONMENT}),false);
+ const worker=readFileSync(new URL("../worker.js",import.meta.url),"utf8");
+ const guard=worker.indexOf('if(marchType==="gather"&&legacyGatherAdmissionBlocked(env))');
+ const debit=worker.indexOf("const marchDebitSql=",guard);
+ assert.ok(guard>=0&&debit>guard);
+ assert.ok(worker.slice(guard,debit).includes("LEGACY_GATHER_DISABLED"));
+ });

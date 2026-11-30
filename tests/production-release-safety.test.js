@@ -33,7 +33,12 @@ test("full production deploy binds exact Git SHA and requires same live release 
   const checkout=workflow.indexOf('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"',migration);
   const deploy=workflow.indexOf('deploy --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA" 2>&1',checkout);
   const health=workflow.indexOf('EXPECTED_ELDORIA_SHA="$GITHUB_SHA" node scripts/check-android-release-server.mjs',deploy);
-  assert.ok(dry>=0&&migration>dry&&checkout>migration&&deploy>checkout&&health>deploy);
+  const firstCheckout=workflow.indexOf('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
+  const migrationStep=workflow.indexOf("      - name: Apply D1 migrations remotely");
+  const migrationCheckout=workflow.indexOf('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"',migrationStep);
+  const credentials=workflow.indexOf("      - name: Normalize Cloudflare API token");
+  assert.ok(firstCheckout>=0&&firstCheckout<dry&&dry<credentials&&credentials<migrationStep&&migrationStep<migrationCheckout&&migrationCheckout<migration&&checkout>migration&&deploy>checkout&&health>deploy);
+  assert.ok(workflow.slice(0,dry).includes('[[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]'));
 });
 
 

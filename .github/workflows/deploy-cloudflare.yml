@@ -34,6 +34,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Verify approved checkout before any remote write
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -245,7 +252,11 @@ jobs:
           retention-days: 30
 
       - name: Apply D1 migrations remotely
-        run: npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --remote
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --remote
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 

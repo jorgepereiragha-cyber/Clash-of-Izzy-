@@ -60,3 +60,9 @@ export function expeditionOverflowSettlementEnabled(env){
  (env.ENVIRONMENT==="preview"&&env.PREVIEW_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED==="true") ||
  (env.ENVIRONMENT==="production"&&env.PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED==="true");
 }
+
+// In the official expedition profile, legacy gather admission must not bypass protected settlement.
+// Existing legacy marches still settle under their original contract.
+export function legacyGatherAdmissionBlocked(env){
+ return env?.ENVIRONMENT==="production"&&expeditionAccountingEnabled(env);
+}
