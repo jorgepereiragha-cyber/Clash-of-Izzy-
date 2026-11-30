@@ -114,11 +114,39 @@ test("marca Eldoria consistente no portal e aplicativo sem alterar identificador
   const [portal,publicPortal,index,manifest,android,activity,logo]=await Promise.all(["portal.html","public-portal/portal.html","index.html","manifest.json","android-sideload/app/src/main/AndroidManifest.xml","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java","logo.svg"].map(read));
   assert.equal(portal,publicPortal);
   assert.match(portal,/<h1>CLASH OF <span class="golden">ELDORIA<\/span><\/h1>/);
-  assert.match(portal,/Baixar aplicativo<\/a>/);
+  assert.match(portal,/Baixar APK Android<\/a>/);
   assert.match(portal,/clash-of-izzy-android\.apk/);
   assert.match(index,/CLASH OF ELDORIA/);
   assert.equal(JSON.parse(manifest).name,"Clash of Eldoria");
   assert.match(android,/android:label="Clash of Eldoria"/);
   assert.match(activity,/loadingTitle\.setText\("CLASH OF ELDORIA"\)/);
   assert.match(logo,/>ELDORIA<\/text>/);
+});
+
+
+test("portal HTML is never stored; HEAD, status, body and static art policy stay intact",async()=>{
+  const env={ASSETS:{async fetch(request){
+    const path=new URL(request.url).pathname;
+    const html=path==="/portal"||path==="/portal.html"||path==="/apoie"||path==="/apoie.html";
+    const headers={"cache-control":"public, max-age=3600","content-type":html?"text/html; charset=utf-8":"image/webp","etag":"\"asset-v2\""};
+    return new Response(request.method==="HEAD"?null:html?"<h1>Clash of Eldoria</h1>":"art",{status:200,headers});
+  }}};
+  for(const path of ["/portal","/portal.html","/apoie","/apoie.html"]){
+    for(const method of ["GET","HEAD"]){
+      const response=await portalWorker.fetch(req(path,method),env);
+      assert.equal(response.status,200);
+      assert.equal(response.headers.get("cache-control"),"no-store");
+      assert.equal(response.headers.get("x-content-type-options"),"nosniff");
+      assert.equal(response.headers.get("content-type"),"text/html; charset=utf-8");
+      assert.equal(response.headers.get("etag"),'\"asset-v2\"');
+      assert.equal(await response.text(),method==="HEAD"?"":"<h1>Clash of Eldoria</h1>");
+    }
+  }
+  const image=await portalWorker.fetch(req("/assets/brand/eldoria-keep.webp"),env);
+  assert.equal(image.headers.get("cache-control"),"public, max-age=3600");
+  assert.equal(await image.text(),"art");
+  const missing=await portalWorker.fetch(req("/portal"),{ASSETS:{fetch:async()=>new Response("missing",{status:404})}});
+  assert.equal(missing.status,404);
+  assert.equal(await missing.text(),"missing");
+  assert.equal(missing.headers.get("cache-control"),"no-store");
 });

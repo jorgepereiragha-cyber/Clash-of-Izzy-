@@ -5,6 +5,9 @@ import { TARGETS, verifyDeployedAssets } from "../scripts/verify-deployed-assets
 
 const fixture = new Map([
   ["public-portal/portal.html", Buffer.from("<html>portal atualizado</html>")],
+  ["public-portal/apoie.html", Buffer.from("<html>apoio</html>")],
+  ["public-portal/favicon.svg", Buffer.from("<svg>favicon</svg>")],
+  ["public-portal/assets/brand/hero-emblem.svg", Buffer.from("<svg>emblem</svg>")],
   ["public-portal/styles/coi-theme.css", Buffer.from("body{color:gold}")],
   ["public-portal/assets/brand/royal-king.webp", Buffer.from([0x52,0x49,0x46,0x46])],
   ["public-portal/assets/brand/eldoria-keep.webp", Buffer.from("original Eldoria art")],
@@ -27,7 +30,7 @@ function createFetch({replace, status = 200} = {}) {
     requests.push({ url: String(url), ...options });
     const pathname = decodeURIComponent(url.pathname);
     let localPath;
-    if (url.origin === TARGETS.portal.origin) localPath = "public-portal" + pathname;
+    if (url.origin === TARGETS.portal.origin) localPath = "public-portal" + (["/portal","/apoie"].includes(pathname) ? pathname+".html" : pathname);
     if (url.origin === TARGETS.worker.origin) localPath = pathname.slice(1);
     const actual = replace?.(pathname, fixture.get(localPath)) ?? fixture.get(localPath);
     return new Response(actual ?? "not found", { status: actual ? status : 404 });
@@ -38,8 +41,9 @@ function createFetch({replace, status = 200} = {}) {
 test("portal: verifies exact HTML, CSS and brand image with read-only GET", async () => {
   const { fetchImpl, requests } = createFetch();
   const report = await verifyDeployedAssets({ target: "portal", readLocal, fetchImpl, revision: "abcdef123" });
-  assert.deepEqual(report, { target: "portal", checked: 4, exactBytes: true });
-  assert.equal(requests.length, 4);
+  assert.deepEqual(report, { target: "portal", checked: 9, exactBytes: true });
+  assert.equal(requests.length, 9);
+  assert(requests.every(x => x.redirect === "manual" && x.cache === "no-store"));
   assert(requests.every(x => x.method === "GET" && x.url.includes("coi_revision=abcdef123")));
   assert(requests.every(x => x.url.startsWith(TARGETS.portal.origin)));
 });
@@ -100,3 +104,42 @@ test("release workflows retry briefly, but fail closed if Cloudflare never serve
  }}),/HTTP 307/);
  assert.equal(calls,1);
  });
+
+
+test("portal rejects stale canonical URL and unverified promotional assets", async()=>{
+  for(const path of ["/portal","/apoie","/favicon.svg","/assets/brand/hero-emblem.svg"]){
+    const {fetchImpl}=createFetch({replace:p=>p===path?Buffer.from("stale"):undefined});
+    await assert.rejects(verifyDeployedAssets({target:"portal",readLocal,fetchImpl}),/asset divergente/);
+  }
+});
+
+test("portal allows only expected same-origin HTML canonicalization",async()=>{
+  const mock=createFetch();
+  const calls=[];
+  const fetchImpl=async(url,options)=>{
+    calls.push(String(url));
+    assert.equal(options.redirect,"manual");
+    if(["/portal.html","/apoie.html"].includes(url.pathname)){
+      return new Response(null,{status:308,headers:{Location:url.pathname.slice(0,-5)}});
+    }
+    return mock.fetchImpl(url,options);
+  };
+  const result=await verifyDeployedAssets({target:"portal",readLocal,fetchImpl,revision:"abc"});
+  assert.equal(result.checked,9);
+  assert.equal(calls.length,11);
+  assert(calls.every(url=>url.includes("coi_revision=abc")));
+});
+
+test("portal does not follow redirects to foreign origins or unexpected paths",async()=>{
+  for(const location of ["https://elsewhere.example/portal","/kingdom.html","/apoie"]){
+    const mock=createFetch();
+    const calls=[];
+    const fetchImpl=async(url,options)=>{
+      calls.push(url.pathname);
+      if(url.pathname==="/portal.html")return new Response(null,{status:302,headers:{Location:location}});
+      return mock.fetchImpl(url,options);
+    };
+    await assert.rejects(verifyDeployedAssets({target:"portal",readLocal,fetchImpl}),/Redirecionamento inesperado/);
+    assert.deepEqual(calls,["/portal","/portal.html"]);
+  }
+});
