@@ -36,6 +36,7 @@ jobs:
       ANDROID_VERSION_NAME: ${{ inputs.versao }}
       ANDROID_VERSION_CODE: ${{ inputs.codigo_versao }}
       RELEASE_CONFIRMATION: ${{ inputs.confirmacao }}
+      EXPECTED_ELDORIA_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
