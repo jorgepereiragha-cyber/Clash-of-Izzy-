@@ -14,6 +14,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const wrangler = path.join(root, "node_modules", "wrangler", "bin", "wrangler.js");
 const testUuid = "0ef0ef0e-0000-4000-8000-000000000001"; // synthetic, local only
+const testReleaseSha = "a".repeat(40); // synthetic release identity, local only
 const testInvite = "IZZY-" + "A".repeat(20);
 const concurrentInvite = "IZZY-" + "B".repeat(20);
 
@@ -140,6 +141,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
       "--ip", "127.0.0.1", "--port", String(port),
       "--inspector-port", String(inspectorPort),
       "--var", "SESSION_SECRET:beta-runtime-local-testing-secret-not-for-release",
+      "--var", "ELDORIA_RELEASE_SHA:"+testReleaseSha,
       "--log-level", "error"
     ], { cwd: root, env: { ...process.env, CI: "1",
       WRANGLER_SEND_METRICS: "false", NO_COLOR: "1" },
@@ -148,6 +150,8 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     processWorker.stdout.on("data", append);
     processWorker.stderr.on("data", append);
     const health = await ready(base, processWorker, () => output);
+    assert.equal(health.releaseSha, testReleaseSha, "actual Worker must expose the release binding");
+    assert.equal(health.androidApiContract, "eldoria-android-v1");
     assert.equal(health.checks.database, true);
     assert.equal(health.checks.session, true);
     assert.equal(health.checks.schema, true);
@@ -167,8 +171,10 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     const initial = await http(base, "/kingdom.html");
     assert.equal(initial.status, 302, "kingdom page requires invite");
     assert.equal(new URL(initial.headers.get("location")).pathname, "/beta-access.html");
-    const login = await http(base, "/beta-access.html");
+    const login = await fetch(base+"/beta-access.html",{redirect:"manual",signal:AbortSignal.timeout(15000)});
     assert.equal(login.status, 200, "invitation page is served");
+    assert.match(login.headers.get("cache-control")||"",/no-store/);
+    assert.equal(await login.text(),await readFile(path.join(root,"beta-access.html"),"utf8"),"actual Worker must serve the exact approved invitation HTML");
 
     const joined = await http(base, "/api/beta/invite/redeem", {
       method: "POST", body: {code:testInvite}, origin:base
