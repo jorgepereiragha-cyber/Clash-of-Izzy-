@@ -29,6 +29,17 @@ export default {
         headers: { ...publicHeaders, "Content-Type": "text/plain; charset=utf-8" }
       });
     }
-    return env.ASSETS.fetch(request);
+    const response = await env.ASSETS.fetch(request);
+    // Revalidate the installer landing document on every visit; keep immutable
+    // artwork and stylesheet caching under the static assets policy.
+    if (["/portal", "/portal.html", "/apoie", "/apoie.html"].includes(url.pathname)) {
+      const headers = new Headers(response.headers);
+      headers.set("Cache-Control", "no-store");
+      headers.set("X-Content-Type-Options", "nosniff");
+      return new Response(response.body, {
+        status: response.status, statusText: response.statusText, headers
+      });
+    }
+    return response;
   }
 };
