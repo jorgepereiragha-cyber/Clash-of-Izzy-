@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {canonicalWorldEnabled} from "../shared-world-coordinates.js";
+import {worldMonstersEnabled,monsterHuntAccountingEnabled} from "../world-monsters.js";
 import {expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestEnabled,expeditionOverflowAccessEnabled,expeditionOverflowSettlementEnabled} from "../resource-expedition-accounting.js";
 
 const keys=["PRODUCTION_CANONICAL_WORLD_ENABLED","PRODUCTION_WORLD_COORDINATES_VERIFIED","PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","PRODUCTION_GATHERING_5M_ENABLED","PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED","PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"];
@@ -32,4 +33,23 @@ test("pausing new dispatch preserves settlement, claims and returning troops",()
  const claimsOnly={...paused,PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED:"false"};
  assert.equal(expeditionOverflowAccessEnabled(claimsOnly),true);
  assert.equal(expeditionOverflowSettlementEnabled(claimsOnly),false);
+});
+
+test("production hunts need audited world and independent settlement; pause keeps marches readable",()=>{
+ const config=JSON.parse(readFileSync(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
+ for(const key of ["PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED","PRODUCTION_MONSTER_HUNTS_ENABLED"])assert.equal(config.vars[key],"false");
+ assert.equal(monsterHuntAccountingEnabled(config.vars),false);
+ assert.equal(worldMonstersEnabled(config.vars),false);
+ const active={...full,PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED:"true",PRODUCTION_MONSTER_HUNTS_ENABLED:"true"};
+ assert.equal(worldMonstersEnabled(active),true);
+ for(const key of ["PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED","PRODUCTION_MONSTER_HUNTS_ENABLED","PRODUCTION_WORLD_COORDINATES_VERIFIED","PRODUCTION_CANONICAL_WORLD_ENABLED","GAME_4X_SYSTEMS_ENABLED"]){
+  for(const invalid of [undefined,false,"false",true,"TRUE"])assert.equal(worldMonstersEnabled({...active,[key]:invalid}),false,key);
+ }
+ const paused={...active,PRODUCTION_MONSTER_HUNTS_ENABLED:"false"};
+ assert.equal(worldMonstersEnabled(paused),false);
+ assert.equal(monsterHuntAccountingEnabled(paused),true);
+ assert.equal(monsterHuntAccountingEnabled({...active,ENVIRONMENT:"preview"}),false);
+ assert.equal(worldMonstersEnabled({...active,ENVIRONMENT:"preview"}),false);
+ assert.equal(monsterHuntAccountingEnabled({ENVIRONMENT:"beta"}),true);
+ assert.equal(worldMonstersEnabled({ENVIRONMENT:"beta",GAME_4X_SYSTEMS_ENABLED:"true"}),true);
 });
