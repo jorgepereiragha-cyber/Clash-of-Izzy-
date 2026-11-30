@@ -2,16 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
-  assertAndroidReleaseServer,
+  assertAndroidReleaseServer, assertInfrastructureOnlyServer,
   checkAndroidReleaseServer,
   LIVE_API_URL, REQUIRED_ANDROID_CONTRACT
 } from "../scripts/check-android-release-server.mjs";
 
 const ready = () => ({
   ok: true, status: "ready", androidApiContract: REQUIRED_ANDROID_CONTRACT,
-  checks: { database: true, session: true, schema: true },
+  checks: { database: true, session: true, schema: true, expeditionSchema: true, overflowSchema: true },
   missingTables: [],
-  gameplayReadiness: {advanced4x:true,canonicalWorld:true,specialCity:true,expeditionAccounting:true,expeditionDispatch:true,worldInvalidation:true}
+  gameplayReadiness: {advanced4x:true,canonicalWorld:true,specialCity:true,expeditionAccounting:true,expeditionDispatch:true,expeditionOverflow:true,monsterHunts:true,worldInvalidation:true}
 });
 
 test("release só aprova servidor Android com contrato atual e esquema D1 completo",()=>{
@@ -47,6 +47,8 @@ test("verificador lê exclusivamente health HTTPS do Worker real e rejeita JSON 
   assert.equal(captured.options.method,"GET");
   assert.equal(captured.options.redirect,"error");
   assert.equal(captured.options.headers.Accept,"application/json");
+  assert.equal(captured.options.cache,"no-store");
+  assert.equal(captured.options.headers["Cache-Control"],"no-cache");
   await assert.rejects(checkAndroidReleaseServer(async()=>new Response("<html>fail</html>",{
     status:200, headers:{"Content-Type":"text/html"}
   })),/API de produção indisponível/);
@@ -88,3 +90,46 @@ test("release revalidates live backend and commercial gates after downloaded dra
   assert.ok(download >= 0 && checksum > download && backend > checksum && commercial > backend);
   assert.match(workflow.slice(end), /--draft=false/);
 });
+
+test("official release requires verified expedition schema, not merely gameplay flags",()=>{
+ for(const value of [undefined,false,1,"true",null]){
+  const h=ready();h.checks.expeditionSchema=value;
+  assert.throws(()=>assertAndroidReleaseServer(h,200),/schema D1 de expedições não confirmado/);
+ }
+});
+
+test("official APK rejects unverified protected storage even with all gameplay flags",()=>{
+ for(const value of [undefined,false,1,"true",null]){
+  const h=ready();h.checks.overflowSchema=value;
+  assert.throws(()=>assertAndroidReleaseServer(h,200),/schema D1 do depósito protegido não confirmado/);
+ }
+});
+
+test("infrastructure-only success cannot authorize an APK",async()=>{
+ const disabled=ready();
+ disabled.gameplayReadiness=Object.fromEntries(Object.keys(disabled.gameplayReadiness).map(key=>[key,false]));
+ const fetchMock=async()=>Response.json(disabled);
+ assert.deepEqual(assertInfrastructureOnlyServer(disabled,200),{infrastructureReady:true,compatible:false,contract:REQUIRED_ANDROID_CONTRACT});
+ assert.throws(()=>assertAndroidReleaseServer(disabled,200),/funcionalidades/);
+ assert.equal((await checkAndroidReleaseServer(fetchMock,{infrastructureOnly:true})).compatible,false);
+ await assert.rejects(checkAndroidReleaseServer(fetchMock),/funcionalidades/);
+ for(const key of Object.keys(disabled.gameplayReadiness)){
+  assert.throws(()=>assertInfrastructureOnlyServer({...disabled,gameplayReadiness:{...disabled.gameplayReadiness,[key]:true}},200),/desligadas/);
+ }
+ assert.throws(()=>assertInfrastructureOnlyServer({...disabled,checks:{...disabled.checks,schema:false}},200),/não está pronto/);
+ const worker=await readFile(new URL("../.github/workflows/deploy-worker-only.yml",import.meta.url),"utf8");
+ const commercial=await readFile(new URL("../.github/workflows/publicar-apk-android.yml",import.meta.url),"utf8");
+ assert.match(worker,/check-android-release-server\.mjs --infrastructure-only/);
+ assert.doesNotMatch(commercial,/--infrastructure-only/);
+});
+
+ test("Worker-only release requires exact deployed commit, independently of health",async()=>{
+  const sha="a".repeat(40),other="b".repeat(40);
+  const disabled=ready();disabled.gameplayReadiness=Object.fromEntries(Object.keys(disabled.gameplayReadiness).map(key=>[key,false]));
+  const check=(releaseSha,expectedSha=sha)=>checkAndroidReleaseServer(async()=>Response.json({...disabled,releaseSha}),{infrastructureOnly:true,expectedSha});
+  assert.equal((await check(sha)).compatible,false);
+  for(const value of [undefined,null,other,sha.toUpperCase()])await assert.rejects(check(value),/SHA publicado/);
+  await assert.rejects(check(sha,"not-a-sha"),/SHA esperado inválido/);
+  const worker=await readFile(new URL("../worker.js",import.meta.url),"utf8");
+  assert.match(worker,/releaseSha:env\.ELDORIA_RELEASE_SHA/);
+ });

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {checkPreviewGameplay} from "../scripts/check-preview-gameplay-readiness.mjs";
 const targetUrl="https://clash-of-izzy-preview.jorgepereiragha.workers.dev/";
-const health={ok:true,status:"ready",checks:{database:true,session:true,schema:true},missingTables:[],androidApiContract:"eldoria-android-v1",gameplayReadiness:{advanced4x:true,canonicalWorld:true,specialCity:true,expeditionAccounting:true,expeditionDispatch:true,worldInvalidation:true}};
+const health={ok:true,status:"ready",checks:{database:true,session:true,schema:true,expeditionSchema:true,overflowSchema:true},missingTables:[],androidApiContract:"eldoria-android-v1",gameplayReadiness:{advanced4x:true,canonicalWorld:true,specialCity:true,expeditionAccounting:true,expeditionDispatch:true,expeditionOverflow:true,monsterHunts:true,worldInvalidation:true}};
 test("preview readiness uses one read-only uncached GET",async()=>{
  let count=0;
  const result=await checkPreviewGameplay({targetUrl,fetchImpl:async(url,options)=>{
