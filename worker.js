@@ -1,5 +1,5 @@
 import {huntProgressView,huntCombatForKingdom} from "./monster-hunt-state.js";
-import {worldMonsterPreview, worldMonstersEnabled} from "./world-monsters.js";
+import {worldMonsterPreview, worldMonstersEnabled, monsterHuntAccountingEnabled} from "./world-monsters.js";
 import {parseWorldSector, readWorldSector} from "./world-map-sector.js";
 import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
 import {dispatchMonsterHunt, monsterHuntSettlement} from "./monster-hunt-marches.js";
@@ -617,7 +617,7 @@ async function seedWorld(env,region=1){
 }
 async function processMarches(env,kingdomId,batchSize=50){
  const now=new Date().toISOString();
- const beta=env.ENVIRONMENT==="beta";
+ const beta=monsterHuntAccountingEnabled(env);
  const due=await env.DB.prepare("SELECT m.id,m.units_json,m.march_type,m.target_territory_id"+
    (beta?",h.monster_id,h.level AS hunt_level FROM marches m LEFT JOIN monster_hunt_marches h ON h.march_id=m.id":" FROM marches m")+
    " WHERE m.kingdom_id=? AND m.status='marching' AND m.arrives_at<=? ORDER BY m.arrives_at,m.id LIMIT ?")
@@ -949,7 +949,7 @@ async function gameState(env,playerId){
     ).bind(canonicalWorldEnabled(env)?0:(Number(kingdom.map_x)||0),canonicalWorldEnabled(env)?0:(Number(kingdom.map_z)||0),Number(kingdom.map_region)||1,kingdom.id,
       (Number(kingdom.map_x)||0)-55,(Number(kingdom.map_x)||0)+55,
       (Number(kingdom.map_z)||0)-45,(Number(kingdom.map_z)||0)+45),
-    env.DB.prepare(env.ENVIRONMENT==="beta"?
+    env.DB.prepare(monsterHuntAccountingEnabled(env)?
       "SELECT m.id,CASE WHEN h.march_id IS NULL THEN m.march_type ELSE 'hunt' END AS march_type,m.status,m.started_at,m.arrives_at,"+
       "m.target_territory_id,m.units_json,h.monster_id,w.name AS monster_name,w.x AS monster_x,w.z AS monster_z,"+
       "h.outcome AS hunt_outcome,h.damage_dealt AS hunt_damage FROM marches m LEFT JOIN monster_hunt_marches h ON h.march_id=m.id "+
@@ -2376,8 +2376,9 @@ export default {
     const requiredTables=["players","player_accounts","google_account_links","google_auth_challenges","mercadopago_orders","kingdoms","kingdom_buildings","army_units","heroes","dragons","kingdom_dragons","kingdom_mailbox","master_bonus_claims","resource_ledger","world_territories","marches","research","battle_reports","inventory_items","kingdom_events","alliances","alliance_members","alliance_invites","alliance_chat","alliance_wars","kingdom_equipment","api_rate_limits","purchase_requests","game_search_documents","game_search_fts","game_search_substring_fts","player_nicknames","game_player_search_fts","game_player_substring_fts","world_events","world_event_participants","world_event_attacks","world_event_rewards","realm_openings","realm_thrones","throne_assaults","kingdom_queues","email_templates","player_email_contacts","email_queue","email_history","analytics_events","feedback","beta_signups","daily_reward_claims","onboarding_bonus_claims","support_orders","referral_tracking","game_config","valhalla_troop_catalog","valhalla_hero_catalog","valhalla_catalog","valhalla_troops","valhalla_rune_ledger","valhalla_purchases","valhalla_buffs","valhalla_daily_rewards","valhalla_wild_hunt","valhalla_wild_hunt_attacks","valhalla_leaderboard","valhalla_rewards_claimed","resource_nodes","rallies","rally_reinforcements","kingdom_tech","tech_catalog","pet_catalog","kingdom_pets","kingdom_pet_feed_requests"];
     requiredTables.push("equipment_fragments");
     if(specialCityEnabled(env))requiredTables.push("city_special_buildings");
-    if(env.ENVIRONMENT==="beta")requiredTables.push("beta_invites","beta_access_sessions","beta_redeem_attempts","world_monsters","monster_hunt_progress","monster_hunt_marches");
-    if(env.ENVIRONMENT==="preview"&&canonicalWorldEnabled(env))requiredTables.push("world_monsters");
+    if(env.ENVIRONMENT==="beta")requiredTables.push("beta_invites","beta_access_sessions","beta_redeem_attempts");
+    if(monsterHuntAccountingEnabled(env))requiredTables.push("world_monsters","monster_hunt_progress","monster_hunt_marches");
+    else if(canonicalWorldEnabled(env))requiredTables.push("world_monsters");
     if(requireExpeditionSchema)requiredTables.push("resource_expeditions");
     if(requireOverflowSchema)requiredTables.push("resource_expedition_overflow","resource_expedition_overflow_claims");
     // Every enabled 4X environment must fail readiness until migration 0041 exists.
@@ -3034,7 +3035,7 @@ export default {
         return json({alliance,chat:messages});
       }
       if(url.pathname==="/api/game/monster-hunt/progress"&&request.method==="GET"){
-        if(env.ENVIRONMENT!=="beta"||env.GAME_4X_SYSTEMS_ENABLED!=="true")return json({error:"Caça indisponível."},404);
+        if(!worldMonstersEnabled(env))return json({error:"Caça indisponível."},404);
         const limited=await rateLimitDecision(env,"monster-hunt-progress-player",playerId,30,60);
         if(limited)return limited;
         const kingdom=await env.DB.prepare("SELECT k.id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
