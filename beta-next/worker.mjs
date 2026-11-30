@@ -18,7 +18,9 @@ export default {async fetch(req,env){
  const url=new URL(req.url);
  if(url.pathname.startsWith("/api/")){
   if(req.method==="POST"&&req.headers.get("Origin")!==url.origin)return json({error:"Origem inválida"},403);
-  return env.WORLD.getByName("eldoria-next-world-v1").fetch(req);
+  const response=await env.WORLD.getByName("eldoria-next-world-v1").fetch(req);
+  if(url.pathname==="/api/health"){const headers=new Headers(response.headers);headers.set("X-Eldoria-Worker-SHA",env.RELEASE_SHA||"local");headers.set("Cache-Control","no-store, max-age=0");return new Response(response.body,{status:response.status,headers});}
+  return response;
  }
  if(url.pathname==="/download-android"){const asset="https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases/download/eldoria-next-beta/eldoria-beta.apk";try{const r=await fetch(asset,{method:"HEAD",redirect:"manual",signal:AbortSignal.timeout(5000)});if([200,301,302,303,307,308].includes(r.status))return Response.redirect(asset,302);}catch{}return new Response("APK beta ainda não disponibilizado.",{status:503,headers:{"Cache-Control":"no-store","Content-Type":"text/plain; charset=utf-8"}});}
  const response=await env.ASSETS.fetch(req);

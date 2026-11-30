@@ -65,7 +65,7 @@ jobs:
           if(c.name!=="eldoria-beta-next"||c.main!=="worker.mjs"||c.workers_dev!==true||c.d1_databases||c.routes||c.triggers||c.env||c.durable_objects?.bindings?.length!==1||c.durable_objects.bindings[0].class_name!=="BetaWorld"||c.durable_objects.bindings[0].script_name)throw Error("Unexpected deployment target; no remote changes");
           if(!/^[a-f0-9]{32}$/i.test(process.env.CLOUDFLARE_ACCOUNT_ID||"")||!process.env.CLOUDFLARE_API_TOKEN)throw Error("Existing beta credentials unavailable; configure protected environment");
           JS
-          args=(--var "RELEASE_SHA:$GITHUB_SHA" --keep-vars)
+          args=(--var "RELEASE_SHA:$GITHUB_SHA" --keep-vars --durable-objects-code-update-mode immediate)
           if [ -n "$NEXT_INVITE" ]; then
             umask 077
             secretfile="$(mktemp "$RUNNER_TEMP/eldoria-next-invite.XXXXXX.json")"
@@ -80,11 +80,12 @@ jobs:
           node --input-type=module - <<'JS'
           import assert from "node:assert/strict";
           const origin="https://eldoria-beta-next.jorgepereiragha.workers.dev";
-          let h;
-          for(let i=0;i<30;i++){try{const r=await fetch(origin+"/api/health",{cache:"no-store",signal:AbortSignal.timeout(10000)});if(r.ok){h=await r.json();if(h.releaseSha===process.env.GITHUB_SHA)break;}}catch{}await new Promise(r=>setTimeout(r,2000));}
-          assert.equal(h?.releaseSha,process.env.GITHUB_SHA);assert.equal(h.database,true);assert.equal(h.service,"eldoria-beta-next");
+          let h,edgeSha;
+          for(let i=0;i<45;i++){try{const r=await fetch(origin+"/api/health?probe="+process.env.GITHUB_SHA+"-"+i,{cache:"no-store",headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(10000)});if(r.ok){h=await r.json();edgeSha=r.headers.get("X-Eldoria-Worker-SHA");if(h.releaseSha===process.env.GITHUB_SHA&&edgeSha===process.env.GITHUB_SHA)break;}}catch{}await new Promise(r=>setTimeout(r,2000));}
+          console.log("Release verification: Worker",edgeSha,"Durable Object",h?.releaseSha,"expected",process.env.GITHUB_SHA);assert.equal(edgeSha,process.env.GITHUB_SHA);assert.equal(h?.releaseSha,process.env.GITHUB_SHA);assert.equal(h.database,true);assert.equal(h.service,"eldoria-beta-next");
           assert.equal((await fetch(origin+"/api/state")).status,401);
           const page=await fetch(origin+"/");assert.equal(page.status,200);assert.match(await page.text(),/Clash of Eldoria/);
+          const {readFileSync}=await import("node:fs");const {createHash}=await import("node:crypto");const digest=b=>createHash("sha256").update(b).digest("hex");for(const asset of ["app.js","style.css"]){const remote=await fetch(origin+"/"+asset+"?release="+process.env.GITHUB_SHA,{cache:"no-store"});assert.equal(remote.status,200);assert.equal(digest(Buffer.from(await remote.arrayBuffer())),digest(readFileSync("dist/"+asset)),asset+" remote bytes");}
           console.log("Verified live Worker:",origin,"registration configured:",h.registrationConfigured);
           if(!h.registrationConfigured)throw Error("Worker online but registration closed: configure ELDORIA_NEXT_INVITE in protected environment or BETA_INVITE in Cloudflare");
           JS
