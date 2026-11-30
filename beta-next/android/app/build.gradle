@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'com.eldoria.next'
+ compileSdk 35
+ defaultConfig {
+  applicationId 'com.eldoria.next'
+  minSdk 24
+  targetSdk 35
+  versionCode (System.getenv('ANDROID_VERSION_CODE') ?: '1').toInteger()
+  versionName '0.2.0-beta'
+ }
+ signingConfigs {
+  release {
+   if(System.getenv('ANDROID_BETA_KEYSTORE_PATH')) {
+    storeFile file(System.getenv('ANDROID_BETA_KEYSTORE_PATH'))
+    storePassword System.getenv('ANDROID_BETA_KEYSTORE_PASSWORD')
+    keyAlias System.getenv('ANDROID_BETA_KEY_ALIAS')
+    keyPassword System.getenv('ANDROID_BETA_KEY_PASSWORD')
+   }
+  }
+ }
+ buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
