@@ -1669,13 +1669,14 @@ for(const environment of ["beta","preview"]) for(const overflowEnabled of [false
   const append=chunk=>{output=(output+String(chunk)).slice(-30000);};
   child.stdout.on("data",append);child.stderr.on("data",append);
   const health=await ready(base,child,()=>output);
-  if(environment==="preview"){
-   for(const key of ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","worldInvalidation"])assert.equal(health.gameplayReadiness[key],true,key);
-   assert.equal(health.gameplayReadiness.expeditionOverflow,overflowEnabled);
-   assert.equal(health.gameplayReadiness.monsterHunts,false,"preview hunt accounting is not enabled");
-   assert.equal(health.checks.expeditionSchema,true);
-   if(overflowEnabled)assert.equal(health.checks.overflowSchema,true);
+  // Report actual capability, not merely a healthy Worker or an available schema.
+  for(const key of ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","worldInvalidation"]){
+   assert.equal(health.gameplayReadiness[key],true,key);
   }
+  assert.equal(health.gameplayReadiness.expeditionOverflow,overflowEnabled);
+  assert.equal(health.gameplayReadiness.monsterHunts,environment==="beta");
+  assert.equal(health.checks.expeditionSchema,true);
+  if(overflowEnabled)assert.equal(health.checks.overflowSchema,true);
   const endpoint="/api/game/resource-expeditions/";
   assert.equal((await http(base,endpoint+"list")).status,environment==="beta"?403:401);
   const player=async code=>{

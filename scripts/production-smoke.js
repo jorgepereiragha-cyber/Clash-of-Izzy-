@@ -53,6 +53,8 @@ export async function runProductionSmokeTests({
   baseUrl,
   fetchImpl = fetch,
   timeoutMs = 12_000,
+  networkRetries = 2,
+  networkRetryDelayMs = 200,
 } = {}) {
   assert(typeof baseUrl === "string" && baseUrl.trim(), "WORKER_BASE_URL não foi informado.");
   const base = new URL(baseUrl);
@@ -61,6 +63,10 @@ export async function runProductionSmokeTests({
   base.pathname = "/";
   base.search = "";
   base.hash = "";
+  assert(Number.isInteger(networkRetries) && networkRetries >= 0 && networkRetries <= 2,
+    "Limite de tentativas de rede inválido para o smoke.");
+  assert(Number.isInteger(networkRetryDelayMs) && networkRetryDelayMs >= 0 && networkRetryDelayMs <= 1000,
+    "Intervalo de nova tentativa inválido para o smoke.");
 
   const get = async path => {
     const url = new URL(path.replace(/^\//, ""), base);
@@ -69,27 +75,39 @@ export async function runProductionSmokeTests({
       redirect: "manual",
       headers: { "User-Agent": "Clash-of-Izzy-production-smoke/1.0" },
     };
+    const isRedirect = response => response?.type === "opaqueredirect" ||
+      (response?.status >= 300 && response.status < 400);
     const request = async target => {
-      try {
-        return await fetchImpl(target, { ...options, signal: AbortSignal.timeout(timeoutMs) });
-      } catch (error) {
-        const code = error?.cause?.code;
-        const detail = typeof code === "string" && /^[A-Z0-9_]+$/.test(code) ? " (" + code + ")" : "";
-        throw new Error(target.pathname + ": falha na requisição HTTP" + detail + ".", { cause: error });
+      // Three attempts maximum per URL, only for rejected GET transport.
+      for (let attempt=1; attempt<=networkRetries+1; attempt++) {
+        try {
+          return await fetchImpl(target, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+        } catch (error) {
+          const code = error?.cause?.code;
+          const detail = typeof code === "string" && /^[A-Z][A-Z0-9_]{1,39}$/.test(code) ? " ["+code+"]" : "";
+          const safeLabel = "smoke GET "+target.pathname+": "+(error?.name==="TimeoutError"?"timeout":"fetch failed")+detail;
+          if(attempt>networkRetries)throw new Error("Falha de rede no "+safeLabel+" após "+attempt+" tentativas");
+          console.warn("Falha temporária no "+safeLabel+" (tentativa "+attempt+"/"+(networkRetries+1)+"); repetindo GET somente leitura.");
+          if(networkRetryDelayMs>0)await new Promise(resolve=>setTimeout(resolve,networkRetryDelayMs*attempt));
+        }
       }
     };
     const response = await request(url);
-    if (!REDIRECT_STATUSES.includes(response.status)) return response;
+    if (!isRedirect(response)) return response;
+    if(response.type==="opaqueredirect")throw new Error("Redirecionamento inesperado no smoke GET "+path+" (HTTP opaqueredirect).");
 
-    // Workers Static Assets can redirect root-level HTML pages to their canonical paths.
+    // Only the exact, same-origin canonical HTML URL may be requested once.
+    // Never retry an HTTP status, follow arbitrary locations, or log Location.
     const canonical = new URL(path === "/index.html" ? "/" : path.slice(0, -5), base);
-    const location = response.headers.get("location");
-    assert([307, 308].includes(response.status) && /^\/[a-z-]+\.html$/.test(path) && location &&
-      new URL(location, url).href === canonical.href,
+    const location = response.headers?.get?.("location");
+    let destination=null;
+    try{if(location)destination=new URL(location,url).href;}catch{}
+    assert(REDIRECT_STATUSES.includes(response.status) && [307, 308].includes(response.status) &&
+      /^\/[a-z-]+\.html$/.test(path) && destination===canonical.href,
       path + ": redirecionamento inesperado (HTTP " + response.status + ").");
     const canonicalResponse = await request(canonical);
-    assert(!REDIRECT_STATUSES.includes(canonicalResponse.status),
-      canonical.pathname + ": redirecionamento adicional inesperado (HTTP " + canonicalResponse.status + ").");
+    assert(!isRedirect(canonicalResponse),
+      canonical.pathname + ": redirecionamento adicional inesperado (HTTP " + (canonicalResponse.status||"opaqueredirect") + ").");
     return canonicalResponse;
   };
 

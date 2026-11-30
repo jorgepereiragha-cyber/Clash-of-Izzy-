@@ -189,7 +189,7 @@ test("503 Retry-After HTTP-date also terminates the probe without retries", asyn
   assert.equal(result.passed, false);
 });
 
-const fullHealth = {...JSON.parse(readyHealth),androidApiContract:"eldoria-android-v1",gameplayReadiness:Object.fromEntries(["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","worldInvalidation"].map(key=>[key,true]))};
+const fullHealth = {...JSON.parse(readyHealth),checks:{...JSON.parse(readyHealth).checks,expeditionSchema:true,overflowSchema:true},androidApiContract:"eldoria-android-v1",gameplayReadiness:Object.fromEntries(["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow","monsterHunts","worldInvalidation"].map(key=>[key,true]))};
 
 test("full gameplay load stops when a capability disappears after initial success",async()=>{
   let calls=0;

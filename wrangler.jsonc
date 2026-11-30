@@ -49,7 +49,9 @@
     "WORLD_REALTIME_INVALIDATION_ENABLED": "false",
     "LEVEL_PACKS_ENABLED": "false",
     "LEVEL_PACKS_PUBLIC_ENABLED": "false",
-    "LEVEL_PACKS_PROPOSED_PRICES_APPROVED": "false"
+    "LEVEL_PACKS_PROPOSED_PRICES_APPROVED": "false",
+    "NUBANK_PIX_ENABLED": "false",
+    "NUBANK_PIX_RECEIVER_VERIFIED": "false"
   },
   "previews": {
     "vars": {
