@@ -1740,6 +1740,15 @@ for(const environment of ["beta","preview"]) for(const overflowEnabled of [false
   const small=await storage();
   assert.ok(small.capacity-small.balance<5000000,"starter warehouse cannot fit the shipment");
   if(overflowEnabled){
+   // Fifty real HTTP reads of the authenticated expedition endpoint trigger
+   // reconciliation of the same due return. Keep the existing 120/min read
+   // quota and 20/min write quota intact; this is not a claim-rate bypass.
+   const burst=await Promise.all(Array.from({length:50},()=>call(a,"list")));
+   assert.equal(burst.length,50);
+   assert.ok(burst.every(r=>r.status===200),JSON.stringify(burst.map(r=>r.status)));
+   assert.deepEqual(await sql("SELECT phase,cargo_amount FROM resource_expeditions WHERE id='"+id+"'"),[{phase:"completed",cargo_amount:5000000}]);
+   assert.deepEqual(await sql("SELECT COUNT(*) AS n,COALESCE(SUM(remaining),0) AS total FROM resource_expedition_overflow WHERE kingdom_id="+a.kingdomId+" AND expedition_id='"+id+"'"),[{n:1,total:5000000}]);
+   assert.equal((await storage()).balance,small.balance,"protected return must not credit ordinary resources");
    const done=await state(a);
    assert.equal(army(done),army(before),"protected return must release troops");
    assert.ok(!done.resourceExpeditions.some(e=>e.id===id));
