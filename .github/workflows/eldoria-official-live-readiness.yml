@@ -9,6 +9,10 @@ on:
         description: Approved production deployment commit (40 lowercase hex characters)
         required: true
         type: string
+      expected_portal_sha256:
+        description: SHA-256 of approved public-portal/portal.html artifact (64 lowercase hex characters)
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -20,9 +24,11 @@ jobs:
         shell: bash
         env:
           EXPECTED_RELEASE_SHA: ${{ inputs.expected_release_sha }}
+          EXPECTED_PORTAL_SHA256: ${{ inputs.expected_portal_sha256 }}
         run: |
           node --input-type=module <<'JS'
           import {appendFileSync} from "node:fs";
+          import {createHash} from "node:crypto";
           const game="https://clash-of-izzy.jorgepereiragha.workers.dev";
           const portal="https://clash-of-izzy-portal.jorgepereiragha.workers.dev";
           const report=[];
@@ -32,6 +38,9 @@ jobs:
           };
           const get=(origin,path)=>fetch(origin+path,{method:"GET",redirect:"manual",cache:"no-store",headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(12000)});
           const expectedSha=process.env.EXPECTED_RELEASE_SHA||"";
+          const expectedPortal=process.env.EXPECTED_PORTAL_SHA256||"";
+          const manual=process.env.GITHUB_EVENT_NAME==="workflow_dispatch";
+          if(manual&&!/^[a-f0-9]{64}$/.test(expectedPortal))record("Approved portal hash input",false,"Expected a lowercase SHA-256 digest");
           if(process.env.GITHUB_EVENT_NAME==="workflow_dispatch"&&!/^[a-f0-9]{40}$/.test(expectedSha)){
             record("Approved SHA input",false,"Expected a full lowercase Git SHA");
           }
@@ -53,13 +62,22 @@ jobs:
           }
           try{
             const r=await get(portal,"/portal");
-            const html=await r.text();
+            const bytes=Buffer.from(await r.arrayBuffer());
+            const html=bytes.toString("utf8");
+            const digest=createHash("sha256").update(bytes).digest("hex");
+            record("Portal HTML fingerprint",r.status===200,digest);
+            if(expectedPortal)record("Approved portal artifact match",/^[a-f0-9]{64}$/.test(expectedPortal)&&r.status===200&&digest===expectedPortal,"Observed SHA-256 "+digest);
+            record("Portal HTML cache policy",/(?:^|,)\s*no-store\s*(?:,|$)/i.test(r.headers.get("cache-control")||""),"Expected no-store");
             record("Portal HTTP and HTML",r.status===200&&Boolean(r.headers.get("content-type")?.includes("text/html")),"HTTP "+r.status);
-            record("Portal Eldoria brand",/CLASH OF\s*(?:<[^>]+>\s*)*ELDORIA/i.test(html),"Expected Eldoria title");
+            const brand=part=>/\bCLASH\s+OF\s+ELDORIA\b/i.test(part.replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;|&#xA0;/gi," "));
+            const title=html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]||"";
+            const heading=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]||"";
+            record("Portal Eldoria title",brand(title),"Expected Eldoria in document title");
+            record("Portal Eldoria heading",brand(heading),"Expected Eldoria in main heading");
             record("Portal APK control",html.includes("download-apk"),"Expected download-apk marker");
             record("Portal checksum reference",html.includes(".sha256"),"Expected .sha256 reference");
           }catch(e){record("Eldoria portal",false,String(e?.name||"Error"));}
-          const lines=["### Official public contract — read-only", "", "| Check | Result | Detail |","|---|---|---|",...report.map(x=>"| "+x.name+" | "+(x.ok?"PASS":"BLOCKED")+" | "+x.detail+" |"),"","This probe does not certify authenticated gameplay, load, remote D1 integrity/restore, APK bytes/signature or physical Android. The approved deployment SHA is matched only when a valid expected SHA is provided. No POST, secrets, migrations, deployments or payments."];
+          const lines=["### Official public contract — read-only", "", "| Check | Result | Detail |","|---|---|---|",...report.map(x=>"| "+x.name+" | "+(x.ok?"PASS":"BLOCKED")+" | "+x.detail+" |"),"","This probe does not certify authenticated gameplay, load, remote D1 integrity/restore, APK bytes/signature or physical Android. The approved deployment SHA and portal HTML bytes are matched only when valid expected values are provided; release assets themselves remain unverified. No POST, secrets, migrations, deployments or payments."];
           appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join("\n")+"\n");
           if(report.some(x=>!x.ok))process.exitCode=1;
           JS
