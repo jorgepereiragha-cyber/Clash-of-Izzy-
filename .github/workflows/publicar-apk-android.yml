@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$RELEASE_CONFIRMATION" == "PUBLICAR_APK_OFICIAL" ]] || { echo "::error::Confirmacao obrigatoria"; exit 1; }
-          [[ "$ANDROID_VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Versao semver invalida"; exit 1; }
+          [[ "$ANDROID_VERSION_NAME" =~ ^([2-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::Versao oficial deve ser Eldoria 2.0.0 ou superior (semver canonica)"; exit 1; }
           [[ "$ANDROID_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "::error::VersionCode invalido"; exit 1; }
           (( ANDROID_VERSION_CODE > 3 )) || { echo "::error::VersionCode deve ser >= 4 para atualizar o APK candidato interno (versionCode 3)"; exit 1; }
           tag="v$ANDROID_VERSION_NAME"
