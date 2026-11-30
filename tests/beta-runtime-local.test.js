@@ -1626,7 +1626,7 @@ test("construction preview reports only missing resources and special materials"
  assert.equal(shortages(null,{},[]).length,0);
 });
 
-for(const environment of ["beta","preview"]) for(const overflowEnabled of [false,true]) test("actual local "+environment+" Worker and D1 settle individual expeditions with feature flags enabled"+(overflowEnabled?" and protected overflow":""), {timeout:180_000}, async()=>{
+for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["preview",false],["preview",true],["production",true]]) test("actual local "+environment+" Worker and D1 settle individual expeditions with feature flags enabled"+(overflowEnabled?" and protected overflow":""), {timeout:180_000}, async()=>{
  const persist=await mkdtemp(path.join(os.tmpdir(),"coi-expedition-runtime-"));
  // Use the same ignored local config name as the preceding serial test.
  const cfgFile=path.join(root,"wrangler.beta.local-smoke.jsonc");
@@ -1647,8 +1647,12 @@ for(const environment of ["beta","preview"]) for(const overflowEnabled of [false
   if(environment==="preview"){
    config.vars={ENVIRONMENT:"preview",GAME_4X_SYSTEMS_ENABLED:"true",PREVIEW_CANONICAL_WORLD_ENABLED:"true",PREVIEW_CITY_SPECIAL_BUILDINGS_ENABLED:"true",PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true",PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"true",PREVIEW_GATHERING_5M_ENABLED:"true",PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED:"true",PAYMENTS_LIVE_ENABLED:"false",MP_PAYMENTS_ENABLED:"false",LEVEL_PACKS_ENABLED:"false"};
   }
+  if(environment==="production"){
+   // Production semantics only: disposable UUID, local loopback, no live credentials or remote commands.
+   config.vars={ENVIRONMENT:"production",GAME_4X_SYSTEMS_ENABLED:"true",CITY_SPECIAL_BUILDINGS_ENABLED:"true",PRODUCTION_CANONICAL_WORLD_ENABLED:"true",PRODUCTION_WORLD_COORDINATES_VERIFIED:"true",PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED:"true",PRODUCTION_MONSTER_HUNTS_ENABLED:"true",PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true",PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"true",PRODUCTION_GATHERING_5M_ENABLED:"true",WORLD_REALTIME_INVALIDATION_ENABLED:"true",ELDORIA_RELEASE_SHA:"a".repeat(40),PAYMENTS_LIVE_ENABLED:"false",MP_PAYMENTS_ENABLED:"false",LEVEL_PACKS_ENABLED:"false",COMMERCIAL_SALES_ENABLED:"false",NUBANK_PIX_ENABLED:"false"};
+  }
   if(overflowEnabled){
-   const prefix=environment==="beta"?"BETA":"PREVIEW";
+   const prefix=environment.toUpperCase();
    config.vars[prefix+"_EXPEDITION_OVERFLOW_ACCESS_ENABLED"]="true";
    config.vars[prefix+"_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"]="true";
   }
@@ -1674,7 +1678,8 @@ for(const environment of ["beta","preview"]) for(const overflowEnabled of [false
    assert.equal(health.gameplayReadiness[key],true,key);
   }
   assert.equal(health.gameplayReadiness.expeditionOverflow,overflowEnabled);
-  assert.equal(health.gameplayReadiness.monsterHunts,environment==="beta");
+  assert.equal(health.gameplayReadiness.monsterHunts,environment!=="preview");
+  if(environment==="production")assert.equal(health.releaseSha,"a".repeat(40));
   assert.equal(health.checks.expeditionSchema,true);
   if(overflowEnabled)assert.equal(health.checks.overflowSchema,true);
   const endpoint="/api/game/resource-expeditions/";
