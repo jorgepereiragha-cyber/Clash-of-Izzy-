@@ -4,6 +4,11 @@ on:
     paths:
       - '.github/workflows/eldoria-official-live-readiness.yml'
   workflow_dispatch:
+    inputs:
+      expected_release_sha:
+        description: Approved production deployment commit (40 lowercase hex characters)
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -13,6 +18,8 @@ jobs:
     steps:
       - name: Verify official public endpoints without writes or credentials
         shell: bash
+        env:
+          EXPECTED_RELEASE_SHA: ${{ inputs.expected_release_sha }}
         run: |
           node --input-type=module <<'JS'
           import {appendFileSync} from "node:fs";
@@ -24,6 +31,10 @@ jobs:
             console.log((ok?"PASS ":"BLOCKED ")+name+": "+detail);
           };
           const get=(origin,path)=>fetch(origin+path,{method:"GET",redirect:"manual",cache:"no-store",headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(12000)});
+          const expectedSha=process.env.EXPECTED_RELEASE_SHA||"";
+          if(process.env.GITHUB_EVENT_NAME==="workflow_dispatch"&&!/^[a-f0-9]{40}$/.test(expectedSha)){
+            record("Approved SHA input",false,"Expected a full lowercase Git SHA");
+          }
           try{
             const r=await get(game,"/api/health");
             const h=await r.json();
@@ -33,7 +44,8 @@ jobs:
             for(const key of capabilities)record(key,h.gameplayReadiness?.[key]===true,h.gameplayReadiness?.[key]===true?"enabled":h.gameplayReadiness?.[key]===false?"disabled":"not declared");
             for(const key of ["expeditionSchema","overflowSchema"])record(key,h.checks?.[key]===true,"Requires verified schema");
             const sha=typeof h.releaseSha==="string"&&/^[a-f0-9]{40}$/.test(h.releaseSha)?h.releaseSha:null;
-            record("Release identity",Boolean(sha),sha||"No commit identity reported; cannot match approved deployment");
+            record("Release identity format",Boolean(sha),sha||"No commit identity reported; cannot match approved deployment");
+            if(expectedSha)record("Approved SHA match",/^[a-f0-9]{40}$/.test(expectedSha)&&sha===expectedSha,"Expected "+expectedSha.replace(/[^a-f0-9]/g,"?").slice(0,40)+"; observed "+(sha||"missing"));
           }catch(e){record("Worker health request",false,String(e?.name||"Error"));}
           for(const path of ["/api/admin/health","/api/game/state","/api/game/resource-expeditions/list"]){
             try{const r=await get(game,path);record("Anonymous "+path,r.status===401,"HTTP "+r.status+"; expected 401");}
@@ -42,9 +54,12 @@ jobs:
           try{
             const r=await get(portal,"/portal");
             const html=await r.text();
-            record("Eldoria portal",r.status===200&&r.headers.get("content-type")?.includes("text/html")&&/CLASH OF\s*(?:<[^>]+>\s*)*ELDORIA/i.test(html)&&html.includes("download-apk")&&html.includes(".sha256"),"HTTP "+r.status+"; brand and download metadata");
+            record("Portal HTTP and HTML",r.status===200&&Boolean(r.headers.get("content-type")?.includes("text/html")),"HTTP "+r.status);
+            record("Portal Eldoria brand",/CLASH OF\s*(?:<[^>]+>\s*)*ELDORIA/i.test(html),"Expected Eldoria title");
+            record("Portal APK control",html.includes("download-apk"),"Expected download-apk marker");
+            record("Portal checksum reference",html.includes(".sha256"),"Expected .sha256 reference");
           }catch(e){record("Eldoria portal",false,String(e?.name||"Error"));}
-          const lines=["### Official public contract — read-only", "", "| Check | Result | Detail |","|---|---|---|",...report.map(x=>"| "+x.name+" | "+(x.ok?"PASS":"BLOCKED")+" | "+x.detail+" |"),"","This probe does not certify authenticated gameplay, load, remote D1 integrity/restore, exact approved deployment SHA, APK bytes/signature or physical Android. No POST, secrets, migrations, deployments or payments."];
+          const lines=["### Official public contract — read-only", "", "| Check | Result | Detail |","|---|---|---|",...report.map(x=>"| "+x.name+" | "+(x.ok?"PASS":"BLOCKED")+" | "+x.detail+" |"),"","This probe does not certify authenticated gameplay, load, remote D1 integrity/restore, APK bytes/signature or physical Android. The approved deployment SHA is matched only when a valid expected SHA is provided. No POST, secrets, migrations, deployments or payments."];
           appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join("\n")+"\n");
           if(report.some(x=>!x.ok))process.exitCode=1;
           JS
