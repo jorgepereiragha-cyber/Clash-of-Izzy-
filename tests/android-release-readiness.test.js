@@ -9,9 +9,9 @@ import {
 
 const ready = () => ({
   ok: true, status: "ready", androidApiContract: REQUIRED_ANDROID_CONTRACT,
-  checks: { database: true, session: true, schema: true, expeditionSchema: true },
+  checks: { database: true, session: true, schema: true, expeditionSchema: true, overflowSchema: true },
   missingTables: [],
-  gameplayReadiness: {advanced4x:true,canonicalWorld:true,specialCity:true,expeditionAccounting:true,expeditionDispatch:true,worldInvalidation:true}
+  gameplayReadiness: {advanced4x:true,canonicalWorld:true,specialCity:true,expeditionAccounting:true,expeditionDispatch:true,expeditionOverflow:true,monsterHunts:true,worldInvalidation:true}
 });
 
 test("release só aprova servidor Android com contrato atual e esquema D1 completo",()=>{
@@ -95,5 +95,12 @@ test("official release requires verified expedition schema, not merely gameplay 
  for(const value of [undefined,false,1,"true",null]){
   const h=ready();h.checks.expeditionSchema=value;
   assert.throws(()=>assertAndroidReleaseServer(h,200),/schema D1 de expedições não confirmado/);
+ }
+});
+
+test("official APK rejects unverified protected storage even with all gameplay flags",()=>{
+ for(const value of [undefined,false,1,"true",null]){
+  const h=ready();h.checks.overflowSchema=value;
+  assert.throws(()=>assertAndroidReleaseServer(h,200),/schema D1 do depósito protegido não confirmado/);
  }
 });
