@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {checkAccessServer,HEALTH_URL} from "../scripts/check-android-access-server.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-const health={ok:true,status:"ready",androidApiContract:"eldoria-android-v1",checks:{database:true,session:true,schema:true},missingTables:[],missingTriggers:[]};
+const health={ok:true,status:"ready",androidApiContract:"eldoria-android-v1",checks:{database:true,session:true,schema:true,expeditionSchema:true},missingTables:[],missingTriggers:[]};
 function mock(body=health,location="/beta-access.html",status=200,gateStatus=403,pageStatus=200){
  return async url=>{
   if(url===HEALTH_URL)return Response.json(body,{status});
@@ -14,6 +14,9 @@ function mock(body=health,location="/beta-access.html",status=200,gateStatus=403
 }
 test("access distribution requires real readiness and closed invitation gate",async()=>{
  await checkAccessServer(mock());
+ for(const expeditionSchema of [undefined,false,1,"true"]){
+  await assert.rejects(checkAccessServer(mock({...health,checks:{...health.checks,expeditionSchema}})),/distribuição bloqueada/);
+ }
  await assert.rejects(checkAccessServer(mock({...health,missingTriggers:["trigger"]})));
  await assert.rejects(checkAccessServer(mock({...health,missingTriggers:undefined})));
  await assert.rejects(checkAccessServer(mock(health,"/kingdom.html")));
