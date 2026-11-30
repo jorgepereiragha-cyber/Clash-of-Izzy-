@@ -96,10 +96,11 @@ jobs:
             gradle.includes("appLabel: 'Clash of Izzy'"))
             throw Error("Identidade publica legada; nada aplicado");
           for(const key of ["BETA_GATHERING_5M_ENABLED","BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED",
-            "BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED"]){
+            "BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED",
+            "BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"]){
             if(b.vars?.[key]!=="true")throw Error("Funcionalidade Eldoria nao habilitada: "+key);
           }
-          console.log("Configuracao beta isolada, identidade e flags verificadas, ainda sem escrita remota");
+          console.log("Configuracao beta isolada, identidade, expedições e depósito protegido verificados, ainda sem escrita remota");
           JS
           test "$(git -C beta-source rev-parse HEAD)" = "$EXPECTED_SHA"
           test "$(git -C beta-source ls-remote origin refs/heads/beta | cut -f1)" = "$EXPECTED_SHA"
@@ -216,6 +217,8 @@ jobs:
           import {readFileSync} from "node:fs";
           const config=JSON.parse(readFileSync("beta-source/wrangler.beta.jsonc","utf8"));
           const expectExpeditionSchema=config.vars?.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED==="true";
+          const expectOverflow=config.vars?.BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED==="true"&&config.vars?.BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED==="true";
+          if(!expectExpeditionSchema||!expectOverflow)throw Error("Depósito protegido obrigatório para coleta 5M");
           const origin="https://clash-of-izzy-beta.jorgepereiragha.workers.dev";
           const get=path=>fetch(origin+path,{redirect:"manual",cache:"no-store",headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(12000)});
           let healthy=false;
@@ -227,7 +230,9 @@ jobs:
                 body.checks?.session===true&&Array.isArray(body.missingTables)&&
                 body.missingTables.length===0&&Array.isArray(body.missingTriggers)&&
                 body.missingTriggers.length===0&&
-                (!expectExpeditionSchema||body.checks?.expeditionSchema===true)){healthy=true;break;}
+                (!expectExpeditionSchema||body.checks?.expeditionSchema===true)&&
+                body.checks?.overflowSchema===true&&body.gameplayReadiness?.expeditionOverflow===true&&
+                body.gameplayReadiness?.expeditionDispatch===true){healthy=true;break;}
             }catch{}
             await new Promise(resolve=>setTimeout(resolve,5000));
           }
@@ -247,6 +252,9 @@ jobs:
             const expeditions=await get("/api/game/resource-expeditions/list");
             if(expeditions.status!==403||(await expeditions.json()).code!=="BETA_INVITE_REQUIRED")
               throw Error("Expedicoes nao protegidas por convite; NAO distribuir convites");
+            const overflow=await get("/api/game/resource-expeditions/overflow-list");
+            if(overflow.status!==403||(await overflow.json()).code!=="BETA_INVITE_REQUIRED")
+              throw Error("Depósito protegido não isolado; NAO distribuir convites");
             console.log("Schema remoto das expedicoes e bloqueio anonimo comprovados; teste autenticado ainda necessario");
           }
           console.log("Beta online: health pronto, HTML identico ao checkout aprovado, mundo privado para anonimos");
