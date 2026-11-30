@@ -57,6 +57,30 @@ jobs:
       - name: Test D1 migrations locally
         run: npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --local
 
+      - name: Require full gameplay configuration before any remote write
+        run: |
+          node --input-type=module - <<'JS'
+          import {readFileSync} from "node:fs";
+          import {advanced4xEnabled} from "./intermediate-production.js";
+          import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
+          import {specialCityEnabled} from "./city-layout-rules.js";
+          import {worldMonstersEnabled} from "./world-monsters.js";
+          import {worldInvalidationEnabled} from "./scripts/eldoria-realtime-routing.js";
+          import {expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionOverflowAccessEnabled,expeditionOverflowSettlementEnabled} from "./resource-expedition-accounting.js";
+          const config=JSON.parse(readFileSync("wrangler.jsonc","utf8"));
+          const env=config.vars;
+          if(env?.ENVIRONMENT!=="production")throw Error("Production environment required");
+          const readiness={advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),
+            specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),
+            expeditionDispatch:expeditionDispatchEnabled(env),
+            expeditionOverflow:expeditionOverflowAccessEnabled(env)&&expeditionOverflowSettlementEnabled(env),
+            monsterHunts:worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&
+              config.durable_objects?.bindings?.some(b=>b.name==="ELDORIA_ROOM"&&b.class_name==="EldoriaRoom")===true};
+          const missing=Object.keys(readiness).filter(key=>readiness[key]!==true);
+          if(missing.length)throw Error("Full deploy refused before remote writes: "+missing.join(", "));
+          console.log("Gameplay configuration verified; remote schema and approvals remain mandatory.");
+          JS
+
       - name: Normalize Cloudflare API token
         shell: bash
         env:

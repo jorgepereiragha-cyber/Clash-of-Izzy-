@@ -35,3 +35,19 @@ test("full production deploy binds exact Git SHA and requires same live release 
   const health=workflow.indexOf('EXPECTED_ELDORIA_SHA="$GITHUB_SHA" node scripts/check-android-release-server.mjs',deploy);
   assert.ok(dry>=0&&migration>dry&&checkout>migration&&deploy>checkout&&health>deploy);
 });
+
+
+test("full deploy refuses disabled gameplay before credentials or remote writes", async () => {
+  const workflow=await read(".github/workflows/deploy-cloudflare.yml");
+  const start=workflow.indexOf("      - name: Require full gameplay configuration before any remote write");
+  const end=workflow.indexOf("      - name: Normalize Cloudflare API token",start);
+  assert.ok(start>=0&&end>start);
+  assert.ok(end<workflow.indexOf("d1 migrations apply clash-of-izzy-db --remote"));
+  const gate=workflow.slice(start,end);
+  for(const key of ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow","monsterHunts","worldInvalidation"]){
+    assert.ok(gate.includes(key+":"),key);
+  }
+  assert.match(gate,/if\(missing.length\)throw Error/);
+  assert.match(gate,/env\?\.ENVIRONMENT!=="production"/);
+  assert.match(gate,/ELDORIA_ROOM/);
+});
