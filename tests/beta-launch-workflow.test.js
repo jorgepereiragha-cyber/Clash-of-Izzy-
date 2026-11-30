@@ -43,3 +43,31 @@ test("deployment with expedition accounting enabled requires live migration read
   assert.ok(workflow.includes('expeditions.status!==403'));
   assert.ok(workflow.includes('teste autenticado ainda necessario'));
 });
+
+test("remote deployment requires latest successful push CI in all three suites on the exact beta SHA",async()=>{
+ const section=workflow.split("      - name: Require approved beta isolation, gameplay and visual CI for the exact SHA")[1].split("      - name: Dry-run")[0];
+ const code=section.split("<<'JS'\n")[1].split("\n          JS")[0];
+ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+ const execute=new AsyncFunction("fetch","process","console",code);
+ const sha="a".repeat(40);
+ const names=["Beta isolation checks (no deploy)","Beta gameplay and economy checks (offline)","Beta troop visuals (offline)"];
+ const good=names.map(name=>({name,head_sha:sha,head_branch:"beta",event:"push",run_number:10,status:"completed",conclusion:"success"}));
+ const run=runs=>execute(async url=>{
+  assert.match(url,/event=push&branch=beta/);
+  return {ok:true,json:async()=>({workflow_runs:runs})};
+ },{env:{EXPECTED_SHA:sha,GITHUB_REPOSITORY:"example/game",GITHUB_TOKEN:"test"}},{log(){}});
+ await run(good);
+ for(const name of names){
+  const remaining=good.filter(r=>r.name!==name);
+  await assert.rejects(run(remaining),/CI beta nao aprovada/);
+  for(const changes of [{event:"pull_request"},{head_sha:"b".repeat(40)},{head_branch:"main"},{status:"in_progress"},{conclusion:"failure"}]){
+   await assert.rejects(run([...remaining,{...good.find(r=>r.name===name),...changes}]),/CI beta nao aprovada/);
+  }
+  await assert.rejects(run([...good,{...good.find(r=>r.name===name),run_number:11,conclusion:"failure"}]),/CI beta nao aprovada/);
+ }
+});
+test("deployment rejects off-origin or modified invitation redirects and rechecks beta head before deploy",()=>{
+ assert.ok(workflow.includes('new URL(kingdom.headers.get("location")||"/",origin).href!==origin+"/beta-access.html"'));
+ const deploy=workflow.split("      - name: Deploy beta Worker")[1].split("      - name: Require live beta")[0];
+ assert.ok(deploy.includes('git ls-remote origin refs/heads/beta'));
+});
