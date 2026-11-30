@@ -19,13 +19,16 @@ export function assertAndroidReleaseServer(health, httpStatus) {
     throw new Error("Há tabelas D1 ausentes no backend de produção.");
   }
   // A healthy legacy server can still have the actual 2.0 gameplay disabled.
-  const required = ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","worldInvalidation"];
+  const required = ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow","monsterHunts","worldInvalidation"];
   const disabled = required.filter(key => health.gameplayReadiness?.[key] !== true);
   if (disabled.length) {
     throw new Error("APK oficial bloqueado: funcionalidades de jogo não confirmadas: " + disabled.join(", "));
   }
   if (checks.expeditionSchema !== true) {
     throw new Error("APK oficial bloqueado: schema D1 de expedições não confirmado.");
+  }
+  if (checks.overflowSchema !== true) {
+    throw new Error("APK oficial bloqueado: schema D1 do depósito protegido não confirmado.");
   }
   return { compatible: true, contract: REQUIRED_ANDROID_CONTRACT };
 }
