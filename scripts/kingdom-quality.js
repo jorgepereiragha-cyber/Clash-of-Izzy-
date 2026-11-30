@@ -158,9 +158,10 @@ export function createAdaptivePixelScaleController({
 // continuous visible animation. No frame is synthesized for static scenes.
 // Partial windows are discarded on suspension; completed worst/max persist.
 export function createFrameSessionSampler() {
-  const windowMs = 10000, limit = 4096;
+  const windowMs = 10000, limit = 4096, targetFps = 30;
   let samples = [], elapsed = 0, overflow = false;
   let windows = 0, invalidWindows = 0, frames = 0, totalMs = 0, maxMs = 0, worstP95Ms = null;
+  let worstWindowFps = null, belowTargetWindows = 0;
   const round = n => Number(n.toFixed(2));
   function breakWindow() { samples = []; elapsed = 0; overflow = false; }
   return Object.freeze({
@@ -176,6 +177,10 @@ export function createFrameSessionSampler() {
           samples.sort((a,b) => a-b);
           const p95 = samples[Math.ceil(samples.length * 0.95) - 1];
           worstP95Ms = Math.max(worstP95Ms ?? 0, p95);
+          const fps = samples.length * 1000 / elapsed;
+          worstWindowFps = worstWindowFps === null ? fps : Math.min(worstWindowFps, fps);
+          // Compare unrounded throughput; tolerate only floating-point noise.
+          if (fps < targetFps - 1e-9) belowTargetWindows++;
           windows++;
         }
         breakWindow();
@@ -183,11 +188,20 @@ export function createFrameSessionSampler() {
     },
     breakWindow,
     snapshot() {
-      return { windowMs, completedWindows: windows, invalidWindows,
+      return { windowMs, targetFps, completedWindows: windows, invalidWindows,
+        belowTargetWindows, worstWindowFps: worstWindowFps === null ? null : round(worstWindowFps),
         frames, activeDurationMs: round(totalMs),
         averageFps: totalMs ? round(frames * 1000 / totalMs) : null,
         maxFrameMs: frames ? round(maxMs) : null,
         worstWindowP95Ms: worstP95Ms === null ? null : round(worstP95Ms) };
     }
   });
+}
+
+
+// Independent Draco and Basis worker pools share the same mobile CPU budget.
+// Unknown hardware stays conservative; the graphics tier cannot override core limits.
+export function selectAssetDecoderWorkerLimit(profile, hardwareConcurrency){
+ const cores=Number(hardwareConcurrency);
+ return profile?.tier==="high" && Number.isFinite(cores) && cores>=8 ? 2 : 1;
 }

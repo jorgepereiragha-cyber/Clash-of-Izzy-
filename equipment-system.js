@@ -327,7 +327,13 @@
     if(!root)return;
     const roster=Array.isArray(state?.heroInventory)?state.heroInventory:[];
     const owned=Array.isArray(state?.heroes)?state.heroes:[];
-    if(count)count.textContent=roster.length+" herói(s) no inventário";
+    const normalizeSearch=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").trim();
+    const query=normalizeSearch($("hero-roster-search")?.value);
+    const filter=$("hero-roster-rarity")?.value||"all";
+    const visible=roster.filter(hero=>(filter==="all"||(hero.rarity_key||hero.rarity)===filter)&&
+      (!query||[hero.name,hero.title,hero.identity_faction,hero.type].some(value=>normalizeSearch(value).includes(query))));
+    const ownedByKey=new Map(owned.map(hero=>[hero.hero_key,hero]));
+    if(count)count.textContent=visible.length+" de "+roster.length+" herói(s) no inventário";
     root.replaceChildren();
     if(!roster.length){
       const empty=document.createElement("p");
@@ -335,9 +341,14 @@
       root.append(empty);
       return;
     }
+    if(!visible.length){
+      const empty=document.createElement("p");
+      empty.textContent="Nenhum herói corresponde aos filtros. Limpe a busca ou selecione todas as raridades.";
+      root.append(empty);return;
+    }
     const statLabels={hp:"Vida",attack:"Ataque",defense:"Defesa",speed:"Velocidade"};
-    for(const hero of roster){
-      const boundHero=owned.find(row=>row.hero_key===hero.hero_key);
+    for(const hero of visible){
+      const boundHero=ownedByKey.get(hero.hero_key);
       const heroId=Number(boundHero?.id)||null;
       const selected=Boolean(heroId&&heroId===selectedHeroId);
       const card=document.createElement("article");
@@ -408,6 +419,14 @@
       fragments.textContent="Fragmentos: "+Number(hero.fragments||0).toLocaleString("pt-BR")+
         (hero.fragments_to_next?" · Próxima estrela: "+hero.fragments_to_next:Number(hero.stars)>=Number(hero.max_stars)?" · Estrelas máximas":" · Evolução indisponível");
       copy.append(name,title,origin,aura,meta,stats,combat,skill,fragments);
+      const fragmentTarget=Number(hero.fragments_to_next),fragmentValue=Number(hero.fragments);
+      if(Number.isFinite(fragmentTarget)&&fragmentTarget>0&&Number.isFinite(fragmentValue)&&fragmentValue>=0){
+        const progress=document.createElement("progress");
+        progress.className="hero-fragment-progress";progress.max=fragmentTarget;
+        progress.value=Math.min(fragmentValue,fragmentTarget);
+        progress.setAttribute("aria-label","Fragmentos para a próxima estrela de "+(hero.name||"herói"));
+        copy.append(progress);
+      }
       if(hero.talent){
         const talent=hero.talent,line=document.createElement("p");line.className="hero-roster-skill";
         const effects=[["Ataque",talent.attackPercent],["Defesa",talent.defensePercent],["Vida",talent.healthPercent],["Crítico",talent.criticalChancePercent]].filter(([,value])=>Number(value)>0).map(([label,value])=>label+" +"+Number(value).toFixed(2)+"%");
@@ -626,6 +645,8 @@
   window.claimNorseCollection=()=>perform({type:"cosmetic_claim",collection:"col_norse"},"Recompensa do Panteão de Asgard resgatada.");
   document.addEventListener("DOMContentLoaded",()=>{
     $("hero-select").addEventListener("change",event=>{selectedHeroId=Number(event.target.value)||null;render();});
+    $("hero-roster-search")?.addEventListener("input",renderHeroGallery);
+    $("hero-roster-rarity")?.addEventListener("change",renderHeroGallery);
     $("upgrade-btn").addEventListener("click",()=>window.upgradeEquipment());
     $("enhance-btn").addEventListener("click",()=>{const item=state?.equipment?.find(x=>x.id===selected);if(item)perform({type:"equipment_enhance",itemId:item.id,expectedEnhancement:item.enhancement},"Reforço aplicado e salvo.");});
     $("fragment-forge-btn").addEventListener("click",()=>{const item=state?.equipment?.find(x=>x.id===selected);if(item)perform({type:"equipment_fragment_forge",rarity:item.rarity},"Fragmentos forjados.");});

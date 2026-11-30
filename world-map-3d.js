@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { readGraphicsChoice } from "./scripts/kingdom-visual-preferences.js";
 import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
 import { createAdaptivePixelScaleController, createFrameTimingSampler, createFrameSessionSampler } from "./scripts/kingdom-quality.js";
-import { marchTimestamp, marchVisualProgress, marchVisualPoint, planMarchFormation, planMarchRepresentatives } from "./scripts/march-visual-path.js";
+import { marchTimestamp, marchVisualProgress, marchVisualPoint, planMarchFormation, planMarchRepresentatives, applyMarchShadowBudget } from "./scripts/march-visual-path.js";
 import {worldSceneBounds,worldSceneFrame,clipWorldRoute,worldPointVisible} from "./world-map-viewport.js";
 import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
 
@@ -546,25 +546,28 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     const soldier = new THREE.Group();
     soldier.position.set(x, .1, z);
     soldier.userData.marchLegs=[];
+    const primaryCasters=[];
     const siege=["catapult","ram","trebuchet"].includes(type);
     if(siege){
-      box(soldier,.62,.23,.78,shared.wood,0,.22,0);
+      primaryCasters.push(box(soldier,.62,.23,.78,shared.wood,0,.22,0));
       for(const sx of [-.35,.35])for(const sz of [-.25,.25]){
         const wheel=makeMesh(geo("CylinderGeometry",.15,.15,.09,6),shared.leather,soldier,sx,.15,sz);
         wheel.rotation.z=Math.PI/2;
       }
       if(type==="ram")box(soldier,.24,.24,1.0,shared.spear,0,.48,.12);
       else {const arm=box(soldier,.12,.86,.12,shared.wood,0,.65,0);arm.rotation.x=-.6;box(soldier,.29,.17,.22,shared.spear,0,1,.28);}
+      applyMarchShadowBudget(soldier,quality,primaryCasters);
       parent.add(soldier);return soldier;
     }
     const mounted=type==="cavalry"||type==="knight";
     if(mounted){
-      box(soldier,.4,.36,.72,shared.leather,0,.31,0);
+      primaryCasters.push(box(soldier,.4,.36,.72,shared.leather,0,.31,0));
       box(soldier,.22,.3,.24,shared.leather,0,.55,.34);
       for(const sx of [-.13,.13])for(const sz of [-.24,.24])box(soldier,.09,.25,.09,shared.leather,sx,.13,sz);
     }
     const body = makeMesh(geo("CylinderGeometry",.22, .27, .78, 6), material, soldier, 0, .57, 0);
     body.castShadow = quality !== "low";
+    primaryCasters.push(body);
     makeMesh(geo("SphereGeometry",.19, 7, 6), shared.skin, soldier, 0, 1.12, 0);
     cone(soldier, .25, .32, shared.gold, 0, 1.34, 0, 5);
     box(soldier, .38, .43, .12, shared.leather, variant % 2 ? -.28 : .28, .6, .04);
@@ -592,6 +595,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       legs.push(leg);
     }
     soldier.userData.marchLegs=legs;
+    applyMarchShadowBudget(soldier,quality,primaryCasters);
     parent.add(soldier);
     return soldier;
   }

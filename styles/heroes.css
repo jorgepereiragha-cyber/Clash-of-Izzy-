@@ -99,3 +99,10 @@
   box-shadow:0 0 0 1px var(--hero-rarity-color,#b58b4c),0 0 12px var(--hero-rarity-glow,#b58b4c55)
 }
 .hero-roster-card.is-selected{outline:2px solid #ffe5a3;outline-offset:2px}
+
+/* Coleção: controles acessíveis em WebView e progresso nativo, sem animação adicional. */
+.hero-roster-filters{display:grid;grid-template-columns:1fr;gap:5px;margin:0 0 14px;min-width:0}
+.hero-roster-filters label{font-size:12px;font-weight:700;color:#e9d8ad}
+.hero-roster-filters input,.hero-roster-filters select{box-sizing:border-box;width:100%;min-height:44px;min-width:0;padding:8px 10px;border:1px solid #657c93;border-radius:8px;background:#101e2e;color:#f4ead6;font:inherit;font-size:16px}
+.hero-roster-filters input:focus-visible,.hero-roster-filters select:focus-visible{outline:2px solid #efcb83;outline-offset:2px}
+.hero-fragment-progress{width:100%;height:8px;accent-color:#e4b95f}

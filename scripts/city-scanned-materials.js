@@ -19,3 +19,12 @@ export function neutralizeScanColor(data){
  for(let i=0;i<data.length;i+=4){const y=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];const v=Math.max(35,Math.min(255,Math.round(206+(y-mean)*.82)));data[i]=data[i+1]=data[i+2]=v;}
  return data;
 }
+
+
+// Bound both axes, avoid upscaling, and preserve the source aspect ratio.
+export function fitScannedMaterialSize(width,height,maxDimension){
+ if(![width,height,maxDimension].every(n=>Number.isFinite(n)&&n>=1))throw new RangeError("Dimensões de textura inválidas");
+ const cap=Math.floor(maxDimension);
+ const scale=Math.min(1,cap/Math.max(width,height));
+ return {width:Math.max(1,Math.min(cap,Math.round(width*scale))),height:Math.max(1,Math.min(cap,Math.round(height*scale)))};
+}

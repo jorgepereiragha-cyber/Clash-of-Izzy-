@@ -35,6 +35,12 @@
         <h2 id="hero-roster-title">Heróis do Reino</h2>
         <span id="hero-roster-count" class="hero-roster-count">Sincronizando coleção…</span>
       </header>
+      <div class="hero-roster-filters">
+        <label for="hero-roster-search">Buscar herói</label>
+        <input id="hero-roster-search" type="search" placeholder="Nome, título ou classe" maxlength="80" autocomplete="off">
+        <label for="hero-roster-rarity">Raridade</label>
+        <select id="hero-roster-rarity"><option value="all">Todas</option><option value="white">Branco · Comum</option><option value="blue">Azul · Raro</option><option value="purple">Roxo · Épico</option><option value="gold">Dourado · Lendário</option></select>
+      </div>
       <div id="hero-roster-grid" class="hero-roster-grid" aria-live="polite">
         <p>Carregando heróis e atributos do servidor…</p>
       </div>
