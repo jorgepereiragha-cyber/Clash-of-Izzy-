@@ -27,7 +27,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Conferir contrato beta
-        run: node --test tests/beta-isolation.test.js tests/android-access-gameplay-gate.test.mjs
+        run: node --test tests/beta-isolation.test.js tests/android-access-gameplay-gate.test.mjs tests/android-access-distribution.test.mjs
       - name: Validar servidor remoto e acesso por convite
         run: node scripts/check-android-access-server.mjs
       - name: Java 17
