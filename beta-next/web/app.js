@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id);
 let data=null,busy=false,recoveryPending=false;
+let zoom=1,focus=null,pins=[];
 const names={food:"Comida",wood:"Madeira",stone:"Pedra",iron:"Ferro",gold:"Ouro",farm:"Fazenda",sawmill:"Serraria",quarry:"Pedreira",mine:"Mina",mint:"Casa da moeda",barracks:"Quartel"};
 async function api(path,payload){const r=await fetch("/api/"+path,payload===undefined?{cache:"no-store"}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Falha no servidor");e.status=r.status;throw e;}return j;}
 function status(t){$("status").textContent=t;}
@@ -18,10 +19,7 @@ function render(){
  fill("dragons",data.dragons.map(d=>[d.key,d.name+" · "+d.rarity]),s.dragon);
  fill("nodes",data.nodes.map(n=>[n.id,n.name+" · "+names[n.res]]));
  $("march").textContent=s.march?((s.march.arrives&&Date.now()<s.march.arrives)?"Indo ao destino":(s.march.leaves&&Date.now()<s.march.leaves)?"Coletando":"Retornando")+" · Carga "+s.march.yield+" · retorno em "+Math.max(0,Math.ceil((s.march.ends-Date.now())/1000))+" s":"Nenhuma marcha ativa";
- const c=$("map").getContext("2d");c.clearRect(0,0,640,400);c.fillStyle="#304939";c.fillRect(0,0,640,400);
- const pts=[...data.players.map(p=>({x:p.mapX,z:p.mapZ,label:p.name,own:p.id===data.id,castle:true})),...data.nodes.map(n=>({...n,label:n.name}))];
- const minX=Math.min(-55,...pts.map(p=>p.x))-5,maxX=Math.max(55,...pts.map(p=>p.x))+5,minZ=Math.min(-55,...pts.map(p=>p.z))-5,maxZ=Math.max(55,...pts.map(p=>p.z))+5;
- c.font="12px system-ui";for(const p of pts){const x=20+(p.x-minX)/(maxX-minX)*600,y=20+(p.z-minZ)/(maxZ-minZ)*350;c.fillStyle=p.own?"#f5cd6d":p.castle?"#d3b69a":"#91c9a1";c.fillRect(x-4,y-4,8,8);if(p.own||!p.castle){c.fillStyle="#fff";c.fillText(p.label,x+6,y);}}
+ drawMap(); updateDestination();
 }
 async function refresh(){try{data=await api("state");if(!recoveryPending)render();}catch(e){if(e.status===401)showAccess();else status(e.message);}}
 async function run(fn){if(busy)return;busy=true;try{await fn();}catch(e){status(e.message);}finally{busy=false;}}
@@ -37,3 +35,32 @@ setInterval(()=>{if(!document.hidden&&!busy&&!recoveryPending&&data)run(refresh)
 refresh();
 
 fetch("/api/health",{cache:"no-store"}).then(r=>r.json()).then(h=>{$("invite-label").hidden=!h.inviteRequired;$("invite-label").querySelector("input").required=!!h.inviteRequired;}).catch(()=>{});
+
+const resourceColors={food:"#d6bd6f",wood:"#9cc283",stone:"#c5bcae",iron:"#9db9c9",gold:"#efc35d"};
+function updateDestination(){if(!data)return;const n=data.nodes.find(n=>n.id===$("nodes").value);const s=data.state;const own=data.players.find(p=>p.id===data.id);const count=Number($("gather").elements.count.value)||0;if(!n||!own)return;const tier=n.tier||1,required=(tier-1)*5+1;const travel=Math.max(5,Math.min(60,Math.ceil(Math.hypot(own.mapX-n.x,own.mapZ-n.z)/4)));const amount=Math.min(5000000,count*10*tier*s.castle);$("destination").textContent=n.name+" · Castelo "+required+"+ · Carga estimada "+amount.toLocaleString("pt-BR")+" · Duração "+(travel*2+tier*10)+" s";}
+function drawMap(){
+ if(!data||$("game").hidden)return;
+ const canvas=$("map"),c=canvas.getContext("2d");const W=canvas.width,H=canvas.height;
+ const own=data.players.find(p=>p.id===data.id);
+ if(!focus)focus=own?{x:own.mapX,z:own.mapZ}:{x:0,z:0};
+ const scale=3.1*zoom,point=(x,z)=>[W/2+(x-focus.x)*scale,H/2+(z-focus.z)*scale];
+ const bg=c.createLinearGradient(0,0,W,H);bg.addColorStop(0,"#243d32");bg.addColorStop(1,"#506047");c.fillStyle=bg;c.fillRect(0,0,W,H);
+ c.strokeStyle="#869e7b28";c.lineWidth=1;for(let x=Math.floor((focus.x-W/scale/2)/5)*5;x<focus.x+W/scale/2;x+=5){let [px]=point(x,0);c.beginPath();c.moveTo(px,0);c.lineTo(px,H);c.stroke();}for(let z=Math.floor((focus.z-H/scale/2)/5)*5;z<focus.z+H/scale/2;z+=5){let [,py]=point(0,z);c.beginPath();c.moveTo(0,py);c.lineTo(W,py);c.stroke();}
+ pins=[];c.font="12px system-ui";c.textBaseline="middle";
+ for(const n of data.nodes){const [x,y]=point(n.x,n.z);if(x<0||x>W||y<0||y>H)continue;const selected=n.id===$("nodes").value;c.beginPath();c.arc(x,y,selected?10:6,0,Math.PI*2);c.fillStyle=resourceColors[n.res]||"#b9cead";c.fill();c.strokeStyle=selected?"#fff4c8":"#15251c";c.lineWidth=selected?3:1;c.stroke();pins.push({x,y,node:n.id});if(selected){c.fillStyle="#101a14";c.fillRect(Math.max(0,Math.min(W-150,x+12)),Math.max(0,y-13),150,24);c.fillStyle="#fff4d4";c.fillText(n.name.slice(0,24),Math.max(4,Math.min(W-146,x+16)),y);}}
+ for(const p of data.players){const [x,y]=point(p.mapX,p.mapZ);if(x<0||x>W||y<0||y>H)continue;c.fillStyle=p.id===data.id?"#f5cd6d":"#c3ad92";c.beginPath();c.moveTo(x-7,y+5);c.lineTo(x-7,y-3);c.lineTo(x-4,y-3);c.lineTo(x-4,y-9);c.lineTo(x+4,y-9);c.lineTo(x+4,y-3);c.lineTo(x+7,y-3);c.lineTo(x+7,y+5);c.closePath();c.fill();if(p.id===data.id){c.fillStyle="#fff4d4";c.fillText("Seu castelo",x+11,y);}}
+ const m=data.state.march,n=data.nodes.find(n=>n.id===m?.node);
+ if(m&&n&&own){const [x1,y1]=point(own.mapX,own.mapZ),[x2,y2]=point(n.x,n.z);c.setLineDash([5,5]);c.strokeStyle="#e9bf68";c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();c.setLineDash([]);const now=Date.now();let p=m.arrives?now<m.arrives?(now-m.started)/(m.arrives-m.started):now<m.leaves?1:1-(now-m.leaves)/(m.ends-m.leaves):.5;p=Math.max(0,Math.min(1,p));c.beginPath();c.arc(x1+(x2-x1)*p,y1+(y2-y1)*p,5,0,Math.PI*2);c.fillStyle="#fff4d4";c.fill();}
+ $("mapzoom").textContent=Math.round(zoom*100)+"%";
+}
+$("zoomin").onclick=()=>{zoom=Math.min(4,zoom*1.25);drawMap();};
+$("zoomout").onclick=()=>{zoom=Math.max(.5,zoom/1.25);drawMap();};
+$("centerMap").onclick=()=>{focus=null;zoom=1;drawMap();};
+$("nodes").onchange=()=>{const n=data?.nodes.find(n=>n.id===$("nodes").value);if(n)focus={x:n.x,z:n.z};drawMap();updateDestination();};
+$("gather").elements.count.oninput=updateDestination;
+let pointer=null;
+$("map").addEventListener("pointerdown",e=>{if(!focus)return;pointer={x:e.clientX,y:e.clientY,fx:focus.x,fz:focus.z};e.currentTarget.setPointerCapture(e.pointerId);});
+$("map").addEventListener("pointermove",e=>{if(!pointer)return;const rect=e.currentTarget.getBoundingClientRect();focus={x:pointer.fx-(e.clientX-pointer.x)*640/rect.width/(3.1*zoom),z:pointer.fz-(e.clientY-pointer.y)*400/rect.height/(3.1*zoom)};drawMap();});
+$("map").addEventListener("pointerup",e=>{if(!pointer)return;const rect=e.currentTarget.getBoundingClientRect(),moved=Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y);pointer=null;if(moved>8)return;const x=(e.clientX-rect.left)*640/rect.width,y=(e.clientY-rect.top)*400/rect.height;const pin=pins.find(p=>Math.hypot(p.x-x,p.y-y)<14);if(pin){$("nodes").value=pin.node;drawMap();updateDestination();}});
+$("map").addEventListener("pointercancel",()=>{pointer=null;});
+setInterval(()=>{if(!document.hidden&&data?.state?.march)drawMap();},250);

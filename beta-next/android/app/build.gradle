@@ -1,4 +1,5 @@
 plugins { id 'com.android.application' }
+def nextVersionCode = (System.getenv('ANDROID_VERSION_CODE') ?: '1').toInteger()
 android {
  namespace 'com.eldoria.next'
  compileSdk 35
@@ -6,8 +7,8 @@ android {
   applicationId 'com.eldoria.next'
   minSdk 24
   targetSdk 35
-  versionCode (System.getenv('ANDROID_VERSION_CODE') ?: '1').toInteger()
-  versionName '0.2.0-beta'
+  versionCode = nextVersionCode
+  versionName = '0.2.1-beta'
  }
  signingConfigs {
   release {

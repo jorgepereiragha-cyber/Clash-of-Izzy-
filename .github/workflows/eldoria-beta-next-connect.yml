@@ -73,6 +73,7 @@ jobs:
             node --input-type=module -e 'import{writeFileSync}from"node:fs";if(process.env.NEXT_INVITE.length<16)throw Error("Invite too short");writeFileSync(process.argv[1],JSON.stringify({BETA_INVITE:process.env.NEXT_INVITE}));' "$secretfile"
             args+=(--secrets-file "$secretfile")
           fi
+          test "$(git ls-remote origin refs/heads/eldoria-beta-rebuild | cut -f1)" = "$GITHUB_SHA"
           npx wrangler deploy "${args[@]}"
       - name: Confirm live release and public security boundary
         run: |
@@ -80,7 +81,7 @@ jobs:
           import assert from "node:assert/strict";
           const origin="https://eldoria-beta-next.jorgepereiragha.workers.dev";
           let h;
-          for(let i=0;i<15;i++){try{const r=await fetch(origin+"/api/health",{cache:"no-store",signal:AbortSignal.timeout(10000)});if(r.ok){h=await r.json();if(h.releaseSha===process.env.GITHUB_SHA)break;}}catch{}await new Promise(r=>setTimeout(r,2000));}
+          for(let i=0;i<30;i++){try{const r=await fetch(origin+"/api/health",{cache:"no-store",signal:AbortSignal.timeout(10000)});if(r.ok){h=await r.json();if(h.releaseSha===process.env.GITHUB_SHA)break;}}catch{}await new Promise(r=>setTimeout(r,2000));}
           assert.equal(h?.releaseSha,process.env.GITHUB_SHA);assert.equal(h.database,true);assert.equal(h.service,"eldoria-beta-next");
           assert.equal((await fetch(origin+"/api/state")).status,401);
           const page=await fetch(origin+"/");assert.equal(page.status,200);assert.match(await page.text(),/Clash of Eldoria/);
