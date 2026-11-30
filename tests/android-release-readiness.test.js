@@ -122,3 +122,14 @@ test("infrastructure-only success cannot authorize an APK",async()=>{
  assert.match(worker,/check-android-release-server\.mjs --infrastructure-only/);
  assert.doesNotMatch(commercial,/--infrastructure-only/);
 });
+
+ test("Worker-only release requires exact deployed commit, independently of health",async()=>{
+  const sha="a".repeat(40),other="b".repeat(40);
+  const disabled=ready();disabled.gameplayReadiness=Object.fromEntries(Object.keys(disabled.gameplayReadiness).map(key=>[key,false]));
+  const check=(releaseSha,expectedSha=sha)=>checkAndroidReleaseServer(async()=>Response.json({...disabled,releaseSha}),{infrastructureOnly:true,expectedSha});
+  assert.equal((await check(sha)).compatible,false);
+  for(const value of [undefined,null,other,sha.toUpperCase()])await assert.rejects(check(value),/SHA publicado/);
+  await assert.rejects(check(sha,"not-a-sha"),/SHA esperado inválido/);
+  const worker=await readFile(new URL("../worker.js",import.meta.url),"utf8");
+  assert.match(worker,/releaseSha:env\.ELDORIA_RELEASE_SHA/);
+ });

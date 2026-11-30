@@ -49,7 +49,8 @@ export function assertAndroidReleaseServer(health, httpStatus) {
   return { compatible: true, contract: REQUIRED_ANDROID_CONTRACT };
 }
 
-export async function checkAndroidReleaseServer(fetchImpl = fetch, {infrastructureOnly=false}={}) {
+export async function checkAndroidReleaseServer(fetchImpl = fetch, {infrastructureOnly=false,expectedSha=undefined}={}) {
+  if(expectedSha!==undefined&&(typeof expectedSha!=="string"||!/^[a-f0-9]{40}$/.test(expectedSha)))throw new Error("SHA esperado inválido.");
   const response = await fetchImpl(LIVE_API_URL, {
     method: "GET",
     redirect: "error",
@@ -61,7 +62,9 @@ export async function checkAndroidReleaseServer(fetchImpl = fetch, {infrastructu
     throw new Error("Resposta HTTP ausente da API de produção.");
   }
   const health = await response.json().catch(() => null);
-  return infrastructureOnly===true ? assertInfrastructureOnlyServer(health,response.status) : assertAndroidReleaseServer(health, response.status);
+  const result=infrastructureOnly===true ? assertInfrastructureOnlyServer(health,response.status) : assertAndroidReleaseServer(health, response.status);
+  if(expectedSha!==undefined&&health.releaseSha!==expectedSha)throw new Error("SHA publicado não corresponde ao checkout aprovado.");
+  return result;
 }
 
 async function main() {
@@ -69,7 +72,9 @@ async function main() {
     const args=process.argv.slice(2);
     if(args.length>1||(args.length===1&&args[0]!=="--infrastructure-only"))throw new Error("Argumento desconhecido.");
     const infrastructureOnly=args.length===1;
-    const result = await checkAndroidReleaseServer(fetch,{infrastructureOnly});
+    const expectedSha=process.env.EXPECTED_ELDORIA_SHA;
+    if(infrastructureOnly&&expectedSha===undefined)throw new Error("SHA aprovado obrigatório na publicação de infraestrutura.");
+    const result = await checkAndroidReleaseServer(fetch,{infrastructureOnly,expectedSha});
     console.log(infrastructureOnly ? "Infraestrutura verificada; APK oficial NÃO autorizado." : "Backend Android pronto: " + result.contract + " / schema D1 validado.");
   } catch (error) {
     console.error("APK oficial não publicado: " + String(error?.message || error));
