@@ -45,4 +45,7 @@ test("public name is clean; technical identity remains distinct",()=>{
  assert.match(workflow,/inputs\.publish_invite_installer == true/);
  assert.match(workflow,/--prerelease --draft --latest=false/);
  assert.match(workflow,/node scripts\/check-android-access-server\.mjs/);
+ assert.ok(workflow.includes("versionCode='${GITHUB_RUN_NUMBER}'"),"signed APK must match workflow run number");
+ assert.ok(workflow.includes("versionName='2.0.${GITHUB_RUN_NUMBER}-acesso'"),"signed APK must be the Eldoria 2.0 access generation");
+ assert.ok(workflow.indexOf("APK de acesso nao corresponde") < workflow.indexOf("Publicar somente artefato temporario"),"metadata check precedes distribution");
 });
