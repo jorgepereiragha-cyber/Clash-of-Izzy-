@@ -8,7 +8,7 @@ const root="https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases/dow
 const name="clash-of-izzy-access.apk";
 function release(n,changes={}){
  const tag="android-access-v"+n;
- return {draft:false,prerelease:true,tag_name:tag,assets:[name,name+".sha256"].map(name=>({name,state:"uploaded",size:100,browser_download_url:root+tag+"/"+name})),...changes};
+ return {draft:false,prerelease:true,tag_name:tag,name:"Clash of Eldoria 2.0 — acesso por convite",assets:[name,name+".sha256"].map(name=>({name,state:"uploaded",size:100,digest:"sha256:"+"a".repeat(64),browser_download_url:root+tag+"/"+name})),...changes};
 }
 async function render(releases,commercial=null){
  const nodes=new Map();
@@ -43,13 +43,13 @@ test("portal fails closed on missing, ambiguous or untrusted files",async()=>{
 
 const commercialName="clash-of-izzy-android.apk";
 function commercialRelease(){
- const tag="v1.2.3";
+ const tag="v2.0.0";
  return {draft:false,prerelease:false,tag_name:tag,assets:[commercialName,commercialName+".sha256"].map(name=>({name,state:"uploaded",size:100,digest:"sha256:"+"a".repeat(64),browser_download_url:root+tag+"/"+name}))};
 }
 test("portal runtime: official APK and checksum must be an exact unique pair",async()=>{
  const valid=commercialRelease();
  const r=await render([release(11)],valid);
- assert.equal(r.official.href,root+"v1.2.3/"+commercialName);
+ assert.equal(r.official.href,root+"v2.0.0/"+commercialName);
  assert.equal(r.officialHash.href,r.official.href+".sha256");
  assert.equal(r.officialHash.hidden,false);
  assert.equal(r.official.getAttribute("aria-disabled"),undefined);
@@ -61,9 +61,9 @@ test("portal runtime: commercial download fails closed on invalid release metada
   x=>{x.draft=true},x=>{x.prerelease=true},x=>{delete x.draft},x=>{x.assets.pop()},
   x=>{x.assets.push({...x.assets[0]})},x=>{x.assets[0].size=0},x=>{x.assets[0].size=1.5},
   x=>{x.assets[0].state="new"},x=>{x.assets[0].browser_download_url+="?redirect=1"},
-  x=>{delete x.assets[0].digest},x=>{x.assets[1].digest="sha256:missing"},x=>{x.tag_name=["v1.2.3"]},
+  x=>{delete x.assets[0].digest},x=>{x.assets[1].digest="sha256:missing"},x=>{x.tag_name=["v2.0.0"]},
   x=>{x.assets[0].browser_download_url+="/extra"},x=>{x.assets[0].browser_download_url=x.assets[0].browser_download_url.replace("github.com","evil.example")},
-  x=>{x.assets[1].browser_download_url=x.assets[1].browser_download_url.replace("v1.2.3","v9.9.9")}
+  x=>{x.assets[1].browser_download_url=x.assets[1].browser_download_url.replace("v2.0.0","v9.9.9")}
  ]){const x=commercialRelease();change(x);cases.push(x)}
  for(const x of cases){
   const r=await render([release(11)],x);
@@ -93,4 +93,15 @@ test("portal bloqueia APK ou checksum homônimo mesmo quando só um arquivo é v
    assert.ok(officialOnly.button.href);
   }
  }
+});
+
+
+test("portal rejects legacy APKs and does not fall back to older access releases",async()=>{
+ const old=commercialRelease();old.tag_name="v1.9.9";for(const asset of old.assets)asset.browser_download_url=asset.browser_download_url.replace("v2.0.0","v1.9.9");
+ const legacy=release(12,{name:"Clash of Izzy — acesso por convite"});
+ const r=await render([release(11),legacy],old);
+ assert.equal(r.button.href,undefined);assert.equal(r.official.href,undefined);
+ assert.equal(r.hash.hidden,true);assert.equal(r.officialHash.hidden,true);
+ const noDigest=release(13);delete noDigest.assets[0].digest;
+ const bad=await render([release(11),noDigest]);assert.equal(bad.button.href,undefined);
 });
