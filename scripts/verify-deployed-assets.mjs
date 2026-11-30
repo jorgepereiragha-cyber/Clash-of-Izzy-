@@ -8,7 +8,12 @@ export const TARGETS = Object.freeze({
   portal: {
     origin: "https://clash-of-izzy-portal.jorgepereiragha.workers.dev",
     assets: [
+      ["public-portal/portal.html", "/portal"],
       ["public-portal/portal.html", "/portal.html"],
+      ["public-portal/apoie.html", "/apoie"],
+      ["public-portal/apoie.html", "/apoie.html"],
+      ["public-portal/favicon.svg", "/favicon.svg"],
+      ["public-portal/assets/brand/hero-emblem.svg", "/assets/brand/hero-emblem.svg"],
       ["public-portal/styles/coi-theme.css", "/styles/coi-theme.css"],
       ["public-portal/assets/brand/royal-king.webp", "/assets/brand/royal-king.webp"],
       ["public-portal/assets/brand/eldoria-keep.webp", "/assets/brand/eldoria-keep.webp"],
@@ -55,13 +60,28 @@ export async function verifyDeployedAssets({
     const expectedBytes = await readLocal(localPath);
     const url = new URL(remotePath, config.origin);
     url.searchParams.set("coi_revision", String(revision).slice(0, 40));
-    const response = await fetchImpl(url, {
+    const options = {
       method: "GET",
-      redirect: target === "worker" ? "manual" : target === "portal" && remotePath === "/portal.html" ? "follow" : "error",
+      redirect: "manual",
+      cache: "no-store",
       signal: AbortSignal.timeout(20000),
       headers: { Accept: "*/*", "Cache-Control": "no-cache" },
-    });
-    if (!response || response.status !== 200 || response.redirected && remotePath !== "/portal.html") {
+    };
+    let response = await fetchImpl(url, options);
+    const alias = target === "portal" && ["/portal.html", "/apoie.html"].includes(remotePath);
+    // Follow only a single known HTML canonicalization, on the same origin.
+    // Reject all other redirects before contacting their destination.
+    if (alias && [301,302,303,307,308].includes(response?.status)) {
+      const location = response.headers.get("location");
+      if (!location) throw new Error("Redirecionamento sem destino: " + remotePath);
+      const next = new URL(location, url);
+      if (next.origin !== config.origin || next.pathname !== remotePath.slice(0,-5) || next.username || next.password) {
+        throw new Error("Redirecionamento inesperado: " + remotePath);
+      }
+      next.searchParams.set("coi_revision", String(revision).slice(0,40));
+      response = await fetchImpl(next, options);
+    }
+    if (!response || response.status !== 200 || response.redirected) {
       throw new Error("Deploy incompleto: " + remotePath + " HTTP " + (response?.status ?? "sem resposta"));
     }
     if (response.url && new URL(response.url).origin !== config.origin) {
