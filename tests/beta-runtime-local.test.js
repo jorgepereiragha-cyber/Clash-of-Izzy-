@@ -1728,6 +1728,17 @@ test("actual local Worker and D1 settle individual expeditions with feature flag
   assert.equal(army(returning),army(before)-1);
   assert.ok(returning.resourceExpeditions.some(e=>e.id===id&&e.phase==="returning"));
   await sql("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id='"+id+"' AND phase='returning'");
+  // The starter warehouse cannot absorb 5M. Prove the real Worker keeps
+  // the due return, troops and cargo intact instead of crediting a truncated balance.
+  const blocked=await state(a);
+  assert.equal(army(blocked),army(before)-1);
+  assert.ok(blocked.resourceExpeditions.some(e=>e.id===id&&e.phase==="returning"));
+  assert.deepEqual(await ledger(),{n:0,total:0});
+  assert.deepEqual(await sql("SELECT phase,cargo_amount FROM resource_expeditions WHERE id='"+id+"'"),[{phase:"returning",cargo_amount:5000000}]);
+  // Synthetic capacity only in the disposable local DB: exercise the direct
+  // settlement path independently of the still-pending protected-deposit feature.
+  await sql("UPDATE kingdoms SET food_capacity=food+5000000,wood_capacity=wood+5000000,stone_capacity=stone+5000000,iron_capacity=iron+5000000 WHERE id="+a.kingdomId);
+  assert.equal((await call(a,"list")).status,200);
   const done=await state(a);
   assert.equal(army(done),army(before));
   assert.ok(!done.resourceExpeditions.some(e=>e.id===id));
