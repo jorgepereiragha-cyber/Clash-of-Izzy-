@@ -146,3 +146,6 @@ resource-expedition-overflow.js
 # Keep maintenance scripts and server-only invalidation code out of browser uploads.
 scripts/*.sh
 scripts/eldoria-world-notify.js
+
+# Server-only nickname availability module.
+eldoria-nickname-availability.js
