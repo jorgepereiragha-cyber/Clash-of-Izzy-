@@ -37,8 +37,6 @@ h1 .golden{color:var(--gold);text-shadow:0 1px 0 #ffe7a8,0 5px 24px #050a16}
 .download[href]:hover{filter:brightness(1.1)}
 .download:focus-visible{outline:3px solid #fff4dd;outline-offset:4px}
 .download[aria-disabled="true"]{background:#162238;color:#e0e6ee;border-color:#8491a2;box-shadow:none;cursor:not-allowed}
-#download-invite[aria-disabled="true"],.actions:has(#download-apk[href]) #download-invite{display:none}
-.actions:has(#download-invite[href]) #download-apk[aria-disabled="true"],.actions:has(#download-invite[href]) #download-apk[aria-disabled="true"] + .status{display:none}
 .status{font-size:12px;color:#e5d8c2;margin:0;max-width:340px;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 @media(max-width:800px){
@@ -80,13 +78,10 @@ h1 .golden{color:inherit;text-shadow:inherit}
     <div class="actions">
       <a class="download" id="download-apk" aria-disabled="true" aria-label="Baixar APK Android" tabindex="-1">Baixar aplicativo</a>
       <p class="status" id="download-status" role="status" aria-live="polite">Verificando disponibilidade…</p>
-      <a class="download" id="download-invite" aria-disabled="true" tabindex="-1">Baixar APK Android · por convite</a>
     </div>
   </section>
   <div hidden aria-hidden="true">
-    <p id="invite-download-status"></p>
     <a id="checksum-link" hidden>SHA-256 do APK oficial</a>
-    <a id="invite-checksum" hidden>SHA-256 do APK por convite</a>
   </div>
 </main>
 <script>
@@ -131,6 +126,7 @@ h1 .golden{color:inherit;text-shadow:inherit}
     try {
       const release = await fetchReleaseJson("/releases/latest");
       if (!release || release.draft !== false || release.prerelease !== false || !Array.isArray(release.assets) || typeof release.tag_name !== "string" || !/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(release.tag_name)) throw new Error("release não oficial");
+      if (Number(release.tag_name.split(".")[0].slice(1)) < 2) throw new Error("release anterior à versão 2");
       const exactAsset = expected => uniqueReleaseAsset(release, expected);
       const apk = exactAsset(filename), hash = exactAsset(filename + ".sha256");
       if (!apk || !hash || ![apk, hash].every(asset => typeof asset.digest === "string" && /^sha256:[a-f0-9]{64}$/.test(asset.digest))) {
@@ -159,41 +155,7 @@ h1 .golden{color:inherit;text-shadow:inherit}
     }
   }
 
-  async function findInviteApk() {
-    const button = document.getElementById("download-invite");
-    const status = document.getElementById("invite-download-status");
-    const checksum = document.getElementById("invite-checksum");
-    const name = "clash-of-izzy-access.apk";
-    try {
-      const releases = await fetchReleaseJson("/releases?per_page=100");
-      if (!Array.isArray(releases)) throw new Error("resposta inválida");
-      const release = releases.filter(r => r && r.draft === false && r.prerelease === true &&
-        /^android-access-v[1-9][0-9]{0,8}$/.test(r.tag_name))
-        .sort((a,b) => Number(b.tag_name.slice(16)) - Number(a.tag_name.slice(16)))[0];
-      if (!release || !Array.isArray(release.assets)) throw new Error("sem instalador");
-      const asset = expected => uniqueReleaseAsset(release, expected);
-      const apk = asset(name), hash = asset(name + ".sha256");
-      if (!apk || !hash) throw new Error("arquivos ausentes");
-      button.href = apk.browser_download_url;
-      button.setAttribute("download", name);
-      button.removeAttribute("aria-disabled");
-      button.removeAttribute("tabindex");
-      checksum.href = hash.browser_download_url;
-      checksum.rel = "noopener noreferrer";
-      checksum.hidden = false;
-      status.textContent = "Instalador por convite disponível. Código obrigatório.";
-    } catch {
-      button.removeAttribute("href");
-      button.setAttribute("aria-disabled", "true");
-      button.setAttribute("tabindex", "-1");
-      checksum.removeAttribute("href");
-      checksum.hidden = true;
-      status.textContent = "Instalador por convite ainda indisponível. Nenhum download foi liberado.";
-    }
-  }
-
   void findOfficialApk();
-  void findInviteApk();
 })();
 </script>
 </body>
