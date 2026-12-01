@@ -71,3 +71,30 @@ test("deployment rejects off-origin or modified invitation redirects and recheck
  const deploy=workflow.split("      - name: Deploy beta Worker")[1].split("      - name: Require live beta")[0];
  assert.ok(deploy.includes('git ls-remote origin refs/heads/beta'));
 });
+
+test("5M beta launch requires protected overflow before remote writes and verifies live contract",()=>{
+ const preflight=workflow.split("      - name: Validate exact branch head")[1].split("      - name: Require approved beta")[0];
+ for(const key of ["BETA_GATHERING_5M_ENABLED","BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED","BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"]){
+  assert.ok(preflight.includes('"'+key+'"'),key);
+ }
+ assert.ok(preflight.includes('b.vars?.[key]!=="true"'));
+ assert.ok(workflow.indexOf(preflight)<workflow.indexOf("      - name: Apply migrations only"));
+ const health=workflow.split("      - name: Require live beta health")[1].split("      - name: Publish verified status")[0];
+ assert.ok(health.includes('body.checks?.overflowSchema===true'));
+ assert.ok(health.includes('body.gameplayReadiness?.expeditionOverflow===true'));
+ assert.ok(health.includes('body.gameplayReadiness?.expeditionDispatch===true'));
+ assert.ok(health.includes('get("/api/game/resource-expeditions/overflow-list")'));
+ assert.ok(health.includes('overflow.status!==403'));
+ assert.ok(health.includes('body.releaseSha===process.env.EXPECTED_SHA'));
+});
+
+test("reconciled candidate preserves nickname asset isolation and SHA for beta",()=>{
+ const worker=readFileSync(new URL("../worker.js",import.meta.url),"utf8");
+ for(const path of ["../.assetsignore","../.assetsignore.beta"]){
+  const ignore=readFileSync(new URL(path,import.meta.url),"utf8");
+  assert.ok(ignore.split(/\r?\n/).includes("eldoria-nickname-availability.js"));
+ }
+ assert.ok(worker.includes('if(url.pathname==="/api/game/nickname/availability")'));
+ assert.ok(worker.includes('releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"'));
+ assert.ok(workflow.includes("'beta/**' eldoria-nickname-availability.js; do"));
+});
