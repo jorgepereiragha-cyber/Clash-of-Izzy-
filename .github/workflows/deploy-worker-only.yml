@@ -64,6 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
           npm test
           npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --local
           npx wrangler --config wrangler.jsonc deploy --dry-run --outdir=dist
@@ -72,7 +73,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx playwright install --with-deps chromium
           npm run test:e2e
 
       - name: Verificar backend publico pronto antes de publicar (somente GET)
