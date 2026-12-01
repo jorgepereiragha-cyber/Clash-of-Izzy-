@@ -28,3 +28,18 @@ test("package scripts expose local and explicit remote Preview migrations", asyn
   assert.match(pkg.scripts["db:migrate:preview:remote"], /wrangler\.preview-migrations\.jsonc.*PREVIEW_DB.*--remote/);
   assert.doesNotMatch(pkg.scripts.deploy, /preview-migrations/);
 });
+
+test("preview expedition switches are explicit, default-off and absent in production", async () => {
+  const config=JSON.parse(await read("wrangler.jsonc"));
+  const {expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestEnabled}=await import("../resource-expedition-accounting.js");
+  const preview=config.previews.vars;
+  for(const key of ["GAME_4X_SYSTEMS_ENABLED","PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","PREVIEW_GATHERING_5M_ENABLED"]){
+    assert.equal(preview[key],"false",key);
+    if(key.startsWith("PREVIEW_"))assert.equal(Object.hasOwn(config.vars,key),false,key);
+  }
+  for(const env of [preview,config.vars]){
+    assert.equal(expeditionAccountingEnabled(env),false);
+    assert.equal(expeditionDispatchEnabled(env),false);
+    assert.equal(expeditionHarvestEnabled(env),false);
+  }
+});

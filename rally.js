@@ -1,5 +1,8 @@
+import {notifyWorldChanged} from "./scripts/eldoria-world-notify.js";
+import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
 import { getPetBonuses } from "./pets.js";
 import {marchCapacityForKingdom,countTroops} from "./march-capacity.js";
+import {expeditionTroopSuffix,expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestEnabled} from "./resource-expedition-accounting.js";
 
 const UNIT_POWER=Object.freeze({
  militia:2,swordsman:5,spearman:4,archer:5,cavalry:9,knight:14,
@@ -7,6 +10,10 @@ const UNIT_POWER=Object.freeze({
 });
 const NODE_RESOURCE=Object.freeze({mine:"iron",forest:"wood",farm:"food",quarry:"stone"});
 const MAX_TOTAL_TROOPS=200000;
+// A rally has its own capacity, independent of each participant's march.
+// Only internal SQL expressions are passed to these builders.
+const rallyCapacitySql=leader=>`MIN(${MAX_TOTAL_TROOPS},10000+10000*MAX(1,MIN(30,COALESCE((SELECT level FROM kingdom_buildings WHERE kingdom_id=${leader} AND building_type='embassy'),1))))`;
+const rallyTroopsSql=rally=>`(SELECT COALESCE(SUM(CAST(t.value AS INTEGER)),0) FROM rally_reinforcements rr,json_each(rr.troop_data) t WHERE rr.rally_id=${rally})`;
 
 function reply(data,status=200){
  return Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -37,6 +44,17 @@ function troopPower(troops){
  return Object.entries(troops).reduce((sum,[type,count])=>sum+UNIT_POWER[type]*count,0);
 }
 function resourceForNode(type){return NODE_RESOURCE[type]||null;}
+function betaFiveMillion(env){return env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true";}
+// The original seed starts at 80% of physical capacity. In accelerated beta,
+// that seed stock is one full 5M harvest; the remaining raw headroom is not a second harvest.
+function betaHarvestThreshold(node){return Math.max(1,Math.floor(Number(node.max_resources)*0.8));}
+function nodeReadyAt(node,now,required){
+ const capacity=Number(node.max_resources),rate=Number(node.regen_rate),stock=Number(node.current_resources);
+ if(!Number.isFinite(required)||required>capacity||!Number.isFinite(stock))return null;
+ if(nodeRegeneration(node,now)>=required)return now;
+ if(!Number.isFinite(rate)||rate<=0)return null;
+ return Math.max(now,Number(node.last_regen||now)+Math.ceil(Math.max(0,required-stock)*3600/rate));
+}
 function nodeRegeneration(node,now){
  const elapsed=Math.max(0,now-Number(node.last_regen||now));
  return Math.min(Number(node.max_resources),Number(node.current_resources)+Math.floor(elapsed*Number(node.regen_rate)/3600));
@@ -68,10 +86,17 @@ async function loadNodes(env,kingdomId){
   "SELECT id,node_type,map_x,map_y,level,current_resources,max_resources,regen_rate,occupied_by,occupation_start,reserved_by_rally,last_regen FROM resource_nodes ORDER BY level DESC,id"
  ).all();
  const now=Math.floor(Date.now()/1000);
- return (rows.results||[]).map(row=>({
-  ...row,current_resources:nodeRegeneration(row,now),
-  resource_type:resourceForNode(row.node_type),is_mine:Number(row.occupied_by||0)===kingdomId
- }));
+ return (rows.results||[]).map(row=>{
+  const available=nodeRegeneration(row,now), capacity=Number(row.max_resources);
+  const accelerated=expeditionHarvestEnabled(env)&&capacity>0;
+  const threshold=accelerated?betaHarvestThreshold(row):capacity;
+  const scale=accelerated?5000000/threshold:1;
+  return {...row,current_resources:accelerated&&available>=threshold?5000000:Math.floor(available*scale),max_resources:accelerated?5000000:capacity,
+   regen_rate:Math.floor(Number(row.regen_rate)*scale),
+   collection_amount:accelerated?(available>=threshold?5000000:0):Math.floor(available*0.5),
+   collection_ready_at:nodeReadyAt(row,now,accelerated?threshold:2),server_time:now,
+   resource_type:resourceForNode(row.node_type),is_mine:Number(row.occupied_by||0)===kingdomId};
+ });
 }
 async function listRallies(env,kingdomId){
  const membership=await env.DB.prepare("SELECT alliance_id FROM alliance_members WHERE kingdom_id=?").bind(kingdomId).first();
@@ -80,6 +105,8 @@ async function listRallies(env,kingdomId){
   SELECT r.id,r.leader_kingdom_id,r.target_id,r.status,r.total_power,r.departure_time,r.arrival_time,
    r.rally_duration,k.kingdom_name AS leader_name,n.node_type,n.level AS node_level,
    (SELECT COUNT(*) FROM rally_reinforcements rr WHERE rr.rally_id=r.id) AS member_count,
+   ${rallyTroopsSql("r.id")} AS total_troops,
+   ${rallyCapacitySql("r.leader_kingdom_id")} AS troop_capacity,
    EXISTS(SELECT 1 FROM rally_reinforcements mine WHERE mine.rally_id=r.id AND mine.kingdom_id=?) AS joined
   FROM rallies r
   JOIN kingdoms k ON k.id=r.leader_kingdom_id
@@ -88,6 +115,14 @@ async function listRallies(env,kingdomId){
   ORDER BY r.created_at DESC LIMIT 30
  `).bind(kingdomId,membership.alliance_id).all();
  return {rallies:rows.results||[],in_alliance:true};
+}
+// Beta uses the same absolute map coordinates as the castle and tactical map.
+export function rallyTravelSeconds(origin,target,marchSpeedPercent=0){
+ if(![origin?.x,origin?.z,target?.x,target?.z].every(Number.isFinite))return null;
+ const bonus=Number.isFinite(marchSpeedPercent)?Math.max(0,marchSpeedPercent):0;
+ const distance=Math.hypot(target.x-origin.x,target.z-origin.z);
+ const seconds=Math.max(60,Math.ceil((distance/10)/(1+bonus/100)));
+ return Number.isSafeInteger(seconds)?seconds:null;
 }
 async function createRally(env,kingdomId,body){
  const membership=await env.DB.prepare("SELECT alliance_id FROM alliance_members WHERE kingdom_id=?").bind(kingdomId).first();
@@ -103,14 +138,20 @@ async function createRally(env,kingdomId,body){
  if(marchError)return marchError;
  const troopJson=JSON.stringify(troops),count=Object.keys(troops).length;
  const rallyId=crypto.randomUUID(),now=Math.floor(Date.now()/1000),duration=300;
- const distance=Math.hypot(Number(node.map_x),Number(node.map_y));
+ let origin={x:0,z:0};
+ if(canonicalWorldEnabled(env)){
+  const home=await env.DB.prepare("SELECT map_x,map_z FROM kingdoms WHERE id=?").bind(kingdomId).first();
+  if(!home||!Number.isFinite(home.map_x)||!Number.isFinite(home.map_z))return reply({error:"Coordenadas do castelo indisponíveis. Atualize o mapa."},409);
+  origin={x:home.map_x,z:home.map_z};
+ }
  const petBonuses=await getPetBonuses(env,kingdomId);
- const travelSeconds=Math.max(60,Math.ceil((distance/10)/(1+petBonuses.marchSpeedPercent/100)));
+ const travelSeconds=rallyTravelSeconds(origin,{x:node.map_x,z:node.map_y},petBonuses.marchSpeedPercent);
+ if(travelSeconds===null)return reply({error:"Coordenadas do destino indisponíveis."},409);
  const arrival=now+duration+travelSeconds;
  const withdrawal=withdrawalStatement(
   troopJson,kingdomId,
-  "EXISTS(SELECT 1 FROM alliance_members WHERE kingdom_id=? AND alliance_id=?) AND EXISTS(SELECT 1 FROM resource_nodes WHERE id=? AND occupied_by IS NULL AND reserved_by_rally IS NULL)",
-  [kingdomId,membership.alliance_id,targetId]
+  `EXISTS(SELECT 1 FROM alliance_members WHERE kingdom_id=? AND alliance_id=?) AND EXISTS(SELECT 1 FROM resource_nodes WHERE id=? AND occupied_by IS NULL AND reserved_by_rally IS NULL) AND ?<=${rallyCapacitySql("?")}`,
+  [kingdomId,membership.alliance_id,targetId,countTroops(troops),kingdomId]
  );
  const result=await env.DB.batch([
   env.DB.prepare(withdrawal.sql).bind(...withdrawal.bindings),
@@ -125,7 +166,7 @@ async function createRally(env,kingdomId,body){
    .bind(troopPower(troops),rallyId)
  ]);
  if(Number(result[1]?.meta?.changes||0)!==1){
-  return reply({error:"Tropas insuficientes, nó reservado ou rally não pôde ser criado."},409);
+  return reply({error:"Tropas insuficientes, capacidade do rally excedida ou nó reservado."},409);
  }
  return reply({success:true,rally_id:rallyId,departure_time:now+duration,arrival_time:arrival,power:troopPower(troops)},201);
 }
@@ -145,8 +186,8 @@ async function joinRally(env,kingdomId,body){
  const troopJson=JSON.stringify(troops),count=Object.keys(troops).length,power=troopPower(troops);
  const withdrawal=withdrawalStatement(
   troopJson,kingdomId,
-  "EXISTS(SELECT 1 FROM alliance_members WHERE kingdom_id=? AND alliance_id=?) AND EXISTS(SELECT 1 FROM rallies WHERE id=? AND status='gathering' AND departure_time>?) AND NOT EXISTS(SELECT 1 FROM rally_reinforcements WHERE rally_id=? AND kingdom_id=?)",
-  [kingdomId,membership.alliance_id,rallyId,Math.floor(Date.now()/1000),rallyId,kingdomId]
+  `EXISTS(SELECT 1 FROM alliance_members WHERE kingdom_id=? AND alliance_id=?) AND EXISTS(SELECT 1 FROM rallies r WHERE r.id=? AND r.alliance_id=? AND r.status='gathering' AND r.departure_time>? AND ${rallyTroopsSql("r.id")}+?<=${rallyCapacitySql("r.leader_kingdom_id")}) AND NOT EXISTS(SELECT 1 FROM rally_reinforcements WHERE rally_id=? AND kingdom_id=?)`,
+  [kingdomId,membership.alliance_id,rallyId,membership.alliance_id,Math.floor(Date.now()/1000),countTroops(troops),rallyId,kingdomId]
  );
  const result=await env.DB.batch([
   env.DB.prepare(withdrawal.sql).bind(...withdrawal.bindings),
@@ -156,7 +197,7 @@ async function joinRally(env,kingdomId,body){
    .bind(power,rallyId)
  ]);
  if(Number(result[1]?.meta?.changes||0)!==1)
-  return reply({error:"Tropas insuficientes ou você já participa deste rally."},409);
+  return reply({error:"Tropas insuficientes, rally lotado ou participação já registrada."},409);
  return reply({success:true,power_added:power});
 }
 async function occupyNode(env,kingdomId,body){
@@ -175,26 +216,44 @@ async function occupyNode(env,kingdomId,body){
   [nodeId]);
  const result=await env.DB.batch([
   env.DB.prepare(withdrawal.sql).bind(...withdrawal.bindings),
-  env.DB.prepare("UPDATE resource_nodes SET occupied_by=?,occupation_start=?,garrison_json=?,last_regen=? WHERE id=? AND occupied_by IS NULL AND reserved_by_rally IS NULL AND changes()=?")
-   .bind(kingdomId,now,troopJson,now,nodeId,count),
+  env.DB.prepare("UPDATE resource_nodes SET occupied_by=?,occupation_start=?,garrison_json=?,current_resources=MIN(max_resources,current_resources+CAST(MAX(0,?-last_regen)*regen_rate/3600 AS INTEGER)),last_regen=MAX(last_regen,?) WHERE id=? AND occupied_by IS NULL AND reserved_by_rally IS NULL AND changes()=?")
+   .bind(kingdomId,now,JSON.stringify({owners:{[kingdomId]:troops}}),now,now,nodeId,count),
   env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,'resource_node_occupied',? WHERE changes()=1")
    .bind(kingdomId,JSON.stringify({nodeId})),
  ]);
  if(Number(result[1]?.meta?.changes||0)!==1)return reply({error:"Tropas insuficientes ou nó reservado por outro reino."},409);
  return reply({success:true,node_id:nodeId});
 }
-async function collectResources(env,kingdomId,body){
+async function collectResources(env,kingdomId,body,returnTroops=false){
+ if(returnTroops&&!betaFiveMillion(env))return reply({error:"Retorno com coleta indisponível."},404);
  const nodeId=String(body.node_id||"").trim();
  const node=await env.DB.prepare("SELECT * FROM resource_nodes WHERE id=?").bind(nodeId).first();
  if(!node||Number(node.occupied_by)!==kingdomId)return reply({error:"Seu reino não ocupa este nó."},403);
  const resource=resourceForNode(node.node_type);
  if(!resource)return reply({error:"Tipo de recurso inválido."},409);
- const now=Math.floor(Date.now()/1000),available=nodeRegeneration(node,now),amount=Math.floor(available*0.5);
+ const now=Math.floor(Date.now()/1000),available=nodeRegeneration(node,now);
+ const accelerated=betaFiveMillion(env)&&Number(node.max_resources)>0;
+ const amount=accelerated?(available>=betaHarvestThreshold(node)?5000000:0):Math.floor(available*0.5);
  if(amount<1)return reply({error:"O nó ainda não acumulou recursos suficientes."},409);
- const next=available-amount;
+ const next=accelerated?0:available-amount;
+ const stockClock=Math.max(now,Number(node.last_regen)||0);
+ if(returnTroops){
+  const owners=parseOwnedGarrison(node.garrison_json);
+  if(!owners||node.reserved_by_rally)return reply({error:"Guarnição indisponível para retorno seguro."},409);
+  // Release, grant, ledger and troop restoration commit together. The node snapshot
+  // prevents concurrent collect, recall or collect-return from duplicating credit.
+  const result=await env.DB.batch([
+   env.DB.prepare("UPDATE resource_nodes SET occupied_by=NULL,occupation_start=NULL,garrison_json='{}',current_resources=?,last_regen=? WHERE id=? AND occupied_by=? AND reserved_by_rally IS NULL AND garrison_json=? AND occupation_start IS ? AND last_regen=? AND current_resources=?").bind(next,stockClock,nodeId,kingdomId,node.garrison_json,node.occupation_start,node.last_regen,node.current_resources),
+   env.DB.prepare(`UPDATE kingdoms SET ${resource}=${resource}+?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND changes()=1`).bind(amount,kingdomId),
+   env.DB.prepare("INSERT INTO resource_ledger(kingdom_id,resource,amount,reason) SELECT ?,?,?,? WHERE changes()=1").bind(kingdomId,resource,amount,"coleta e retorno: "+nodeId),
+   env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT CAST(o.key AS INTEGER),j.key,1,CAST(j.value AS INTEGER) FROM json_each(?,'$.owners') o,json_each(o.value) j WHERE changes()=1 ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity").bind(node.garrison_json)
+  ]);
+  if(Number(result[0]?.meta?.changes||0)!==1)return reply({error:"O estado do nó mudou; atualize e tente novamente."},409);
+  return reply({success:true,collected:amount,resource_type:resource,returned:countTroops(owners.find(([id])=>Number(id)===kingdomId)?.[1]||{}),returned_allies:owners.filter(([id])=>Number(id)!==kingdomId).reduce((sum,[,troops])=>sum+countTroops(troops),0)});
+ }
  const result=await env.DB.batch([
-  env.DB.prepare("UPDATE resource_nodes SET current_resources=?,last_regen=? WHERE id=? AND occupied_by=? AND last_regen=? AND current_resources=?")
-   .bind(next,now,nodeId,kingdomId,node.last_regen,node.current_resources),
+  env.DB.prepare("UPDATE resource_nodes SET current_resources=?,last_regen=? WHERE id=? AND occupied_by=? AND garrison_json=? AND occupation_start IS ? AND last_regen=? AND current_resources=?")
+   .bind(next,stockClock,nodeId,kingdomId,node.garrison_json,node.occupation_start,node.last_regen,node.current_resources),
   env.DB.prepare(`UPDATE kingdoms SET ${resource}=${resource}+?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND changes()=1`)
    .bind(amount,kingdomId),
   env.DB.prepare("INSERT INTO resource_ledger(kingdom_id,resource,amount,reason) SELECT ?,?,?,? WHERE changes()=1")
@@ -203,52 +262,105 @@ async function collectResources(env,kingdomId,body){
  if(Number(result[0]?.meta?.changes||0)!==1)return reply({error:"A coleta foi disputada por outra ação. Atualize e tente novamente."},409);
  return reply({success:true,collected:amount,resource_type:resource});
 }
+// New garrisons retain troop owners independently of alliance/rally deletion.
+function parseOwnedGarrison(raw){
+ let parsed;try{parsed=JSON.parse(raw)}catch{return null}
+ if(!parsed||!parsed.owners||typeof parsed.owners!=="object"||Array.isArray(parsed.owners))return null;
+ const owners=Object.entries(parsed.owners);
+ if(!owners.length)return null;
+ for(const [id,troops] of owners){
+  if(!/^[1-9][0-9]*$/.test(id)||!Number.isSafeInteger(Number(id))||!parseTroops(troops))return null;
+ }
+ return owners;
+}
+export const DETACHED_TROOPS_SQL =
+ "(SELECT COALESCE(SUM(CAST(j.value AS INTEGER)),0) FROM rally_reinforcements rr JOIN rallies r ON r.id=rr.rally_id,json_each(rr.troop_data) j WHERE rr.kingdom_id=? AND r.status IN ('gathering','marching'))"+
+ "+(SELECT COALESCE(SUM(CAST(j.value AS INTEGER)),0) FROM resource_nodes n,json_each(n.garrison_json,'$.owners') o,json_each(o.value) j WHERE n.occupied_by IS NOT NULL AND o.key=CAST(CAST(? AS INTEGER) AS TEXT))"+
+ "+(SELECT COALESCE(SUM(CAST(j.value AS INTEGER)),0) FROM resource_nodes n,json_each(n.garrison_json) j WHERE n.occupied_by=? AND json_type(n.garrison_json,'$.owners') IS NULL AND j.type='integer')";
+export async function detachedTroops(env,kingdomId){
+ const suffix=expeditionTroopSuffix(env,"?");
+ const ids=suffix?[kingdomId,kingdomId,kingdomId,kingdomId]:[kingdomId,kingdomId,kingdomId];
+ const row=await env.DB.prepare("SELECT "+DETACHED_TROOPS_SQL+suffix+" AS total").bind(...ids).first();
+ return Number(row?.total||0);
+}
 async function recallNode(env,kingdomId,body){
  const nodeId=String(body.node_id||"").trim();
  const node=await env.DB.prepare("SELECT garrison_json FROM resource_nodes WHERE id=? AND occupied_by=? AND reserved_by_rally IS NULL").bind(nodeId,kingdomId).first();
  if(!node)return reply({error:"Este nó não está ocupado pelo seu reino ou pertence a um rally."},404);
- let garrison={};try{garrison=JSON.parse(node.garrison_json||"{}")}catch{}
- const entries=Object.entries(garrison).filter(([type,count])=>Object.hasOwn(UNIT_POWER,type)&&Number.isSafeInteger(count)&&count>0);
+ const owners=parseOwnedGarrison(node.garrison_json);
+ const now=Math.floor(Date.now()/1000);
+ if(!owners)return reply({error:"Guarnição antiga sem origem comprovada. A devolução exige reconciliação administrativa.",code:"GARRISON_RECONCILIATION_REQUIRED"},409);
+ // One set-based credit, guarded by the exact garrison snapshot released above.
+ // JSON owner IDs, not the leader's ID, determine the recipients.
  const result=await env.DB.batch([
-  env.DB.prepare("UPDATE resource_nodes SET occupied_by=NULL,occupation_start=NULL,garrison_json='{}',last_regen=? WHERE id=? AND occupied_by=? AND reserved_by_rally IS NULL AND garrison_json=?")
-   .bind(Math.floor(Date.now()/1000),nodeId,kingdomId,node.garrison_json),
-  ...entries.map(([type,count])=>env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT ?,?,1,? WHERE changes()=1 ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity").bind(kingdomId,type,count))
+  env.DB.prepare("UPDATE resource_nodes SET occupied_by=NULL,occupation_start=NULL,garrison_json='{}',current_resources=MIN(max_resources,current_resources+CAST(MAX(0,?-last_regen)*regen_rate/3600 AS INTEGER)),last_regen=MAX(last_regen,?) WHERE id=? AND occupied_by=? AND reserved_by_rally IS NULL AND garrison_json=?")
+   .bind(now,now,nodeId,kingdomId,node.garrison_json),
+  env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT CAST(o.key AS INTEGER),j.key,1,CAST(j.value AS INTEGER) FROM json_each(?,'$.owners') o,json_each(o.value) j WHERE changes()=1 ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity").bind(node.garrison_json)
  ]);
  if(Number(result[0]?.meta?.changes||0)!==1)return reply({error:"O estado do nó mudou; atualize e tente novamente."},409);
- return reply({success:true,returned:entries.reduce((sum,[,count])=>sum+count,0)});
+ const returned=owners.find(([id])=>Number(id)===kingdomId)?.[1]||{};
+ return reply({success:true,returned:countTroops(returned),returned_allies:owners.filter(([id])=>Number(id)!==kingdomId).reduce((sum,[,troops])=>sum+countTroops(troops),0)});
 }
 export async function processDueRallies(env,batchSize=1){
- if(!env?.DB)return;
+ if(!env?.DB)return false;
  const now=Math.floor(Date.now()/1000);
  const limit=Math.max(1,Math.min(10,Math.floor(Number(batchSize)||1)));
- await env.DB.prepare("UPDATE rallies SET status='marching' WHERE id IN (SELECT id FROM rallies WHERE status='gathering' AND departure_time<=? ORDER BY departure_time,id LIMIT ?)").bind(now,limit).run();
+ const departures=await env.DB.prepare("UPDATE rallies SET status='marching' WHERE id IN (SELECT id FROM rallies WHERE status='gathering' AND departure_time<=? ORDER BY departure_time,id LIMIT ?)").bind(now,limit).run();
+ let changed=Number(departures?.meta?.changes||0)>0;
  const due=await env.DB.prepare("SELECT id,leader_kingdom_id,target_id FROM rallies WHERE status='marching' AND arrival_time<=? ORDER BY arrival_time,id LIMIT ?").bind(now,limit).all();
  for(const rally of due.results||[]){
-  const rows=await env.DB.prepare("SELECT troop_data FROM rally_reinforcements WHERE rally_id=? ORDER BY id").bind(rally.id).all();
-  const garrison={};
-  for(const row of rows.results||[]){
-   let troops={};try{troops=JSON.parse(row.troop_data||"{}")}catch{}
-   for(const [type,count] of Object.entries(troops)){
-    if(Object.hasOwn(UNIT_POWER,type))garrison[type]=(garrison[type]||0)+Number(count||0);
+  try{
+   const rows=await env.DB.prepare("SELECT kingdom_id,troop_data FROM rally_reinforcements WHERE rally_id=? ORDER BY id").bind(rally.id).all();
+   const owners={};
+   for(const row of rows.results||[]){
+    if(!Number.isSafeInteger(Number(row.kingdom_id))||Number(row.kingdom_id)<1)throw Error("Invalid rally owner");
+    let troops;try{troops=parseTroops(JSON.parse(row.troop_data))}catch{}
+    if(!troops)throw Error("Invalid rally reinforcement");
+    owners[String(row.kingdom_id)]=troops;
    }
-  }
-  const occupied=await env.DB.prepare("UPDATE resource_nodes SET occupied_by=?,occupation_start=?,garrison_json=?,reserved_by_rally=NULL,last_regen=? WHERE id=? AND reserved_by_rally=? AND occupied_by IS NULL")
-   .bind(rally.leader_kingdom_id,now,JSON.stringify(garrison),now,rally.target_id,rally.id).run();
-  await env.DB.prepare("UPDATE rallies SET status=? WHERE id=? AND status='marching'")
-   .bind(Number(occupied.meta?.changes||0)===1?"completed":"cancelled",rally.id).run();
+   if(!Object.hasOwn(owners,String(rally.leader_kingdom_id)))throw Error("Missing rally leader troops");
+   // The same D1 transaction changes node and rally state. A stale invocation
+   // cannot overwrite a successful settlement or subsequently cancel it.
+   const result=await env.DB.batch([
+    env.DB.prepare("UPDATE resource_nodes SET occupied_by=?,occupation_start=?,garrison_json=?,reserved_by_rally=NULL,current_resources=MIN(max_resources,current_resources+CAST(MAX(0,?-last_regen)*regen_rate/3600 AS INTEGER)),last_regen=MAX(last_regen,?) WHERE id=? AND reserved_by_rally=? AND occupied_by IS NULL AND EXISTS(SELECT 1 FROM rallies WHERE id=? AND status='marching' AND arrival_time<=?)")
+     .bind(rally.leader_kingdom_id,now,JSON.stringify({owners}),now,now,rally.target_id,rally.id,rally.id,now),
+    env.DB.prepare("UPDATE rallies SET status='completed' WHERE id=? AND status='marching' AND changes()=1").bind(rally.id)
+   ]);
+   if(Number(result[0]?.meta?.changes||0)===1){changed=true;continue;}
+   // Only a still-owned reservation proves the older settlement never consumed
+   // it. Missing reservations can be legacy partial settlements: quarantine.
+   const cancelled=await env.DB.batch([
+    env.DB.prepare("UPDATE rallies SET status='cancelled' WHERE id=? AND status='marching' AND EXISTS(SELECT 1 FROM resource_nodes WHERE id=? AND reserved_by_rally=? AND occupied_by IS NOT NULL)").bind(rally.id,rally.target_id,rally.id),
+    env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT CAST(o.key AS INTEGER),j.key,1,CAST(j.value AS INTEGER) FROM json_each(?,'$.owners') o,json_each(o.value) j WHERE changes()=1 ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity").bind(JSON.stringify({owners})),
+    env.DB.prepare("UPDATE resource_nodes SET reserved_by_rally=NULL WHERE id=? AND reserved_by_rally=? AND changes()>0").bind(rally.target_id,rally.id)
+   ]);
+   if(cancelled[0]?.meta?.changes)changed=true;
+   else console.warn("rally_settlement_deferred",rally.id);
+  }catch(error){console.error("rally_settlement_failed",rally.id,String(error?.message||error));}
  }
+ return changed;
 }
 export async function handleRally(request,env,publicPlayerId,path,body={}){
  try{
   const kingdomId=await kingdomForPlayer(env,publicPlayerId);
   if(!kingdomId)return reply({error:"Reino não encontrado."},404);
+  if(request.method==="GET"&&path==="world"){
+   // Beta has no cron. Settle a bounded batch before exposing nodes and rallies together.
+   if(env.ENVIRONMENT==="beta"&&await processDueRallies(env,5))await notifyWorldChanged(env);
+   const [nodes,rallies]=await Promise.all([loadNodes(env,kingdomId),listRallies(env,kingdomId)]);
+   return reply({nodes,...rallies,collect_return_enabled:betaFiveMillion(env),individual_expeditions:expeditionAccountingEnabled(env),expedition_dispatch_enabled:expeditionDispatchEnabled(env)});
+  }
   if(request.method==="GET"&&path==="nodes")return reply({nodes:await loadNodes(env,kingdomId)});
   if(request.method==="GET"&&path==="active")return reply(await listRallies(env,kingdomId));
   if(request.method!=="POST")return reply({error:"Método não permitido."},405);
   if(path==="create")return await createRally(env,kingdomId,body);
   if(path==="join")return await joinRally(env,kingdomId,body);
-  if(path==="occupy")return await occupyNode(env,kingdomId,body);
+  if(path==="occupy"){
+   if(expeditionAccountingEnabled(env))return reply({error:"Use a marcha individual para novas ocupações."},409);
+   return await occupyNode(env,kingdomId,body);
+  }
   if(path==="collect")return await collectResources(env,kingdomId,body);
+  if(path==="collect-return")return await collectResources(env,kingdomId,body,true);
   if(path==="recall")return await recallNode(env,kingdomId,body);
   return reply({error:"Rota de guerra inválida."},404);
  }catch(error){

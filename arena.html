@@ -4,6 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="/styles/coi-theme.css">
 <link rel="stylesheet" href="/styles/visual-polish.css">
+<link rel="stylesheet" href="/styles/skin-art.css">
+<script src="/scripts/skin-art.js"></script>
 <meta name="theme-color" content="#142b44"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><title>Clash of Izzy: Arena</title>
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <style>
@@ -80,7 +82,7 @@
 <button id="openChat" type="button">🌐 Chat da aliança</button>
 <section id="allianceChat" aria-label="Chat da aliança">
  <div id="chatHead"><span>💬 Chat da aliança</span><button id="closeChat" type="button">✕</button></div>
- <div id="chatTools"><label for="chatLanguage">Traduzir para</label><select id="chatLanguage"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="ru">Русский</option><option value="zh-CN">中文</option></select><label><input id="chatAutoTranslate" type="checkbox" checked> Auto</label></div>
+ <div id="chatTools"><label for="chatLanguage">Traduzir para</label><select id="chatLanguage"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="ru">Русский</option><option value="zh-CN">中文</option></select><label><input id="chatAutoTranslate" type="checkbox" aria-label="Autorizar envio das mensagens ao serviço externo Google Tradutor"> Traduzir via Google</label></div>
  <div id="chatMessages" aria-live="polite"><div id="chatHint">Conecte seu reino e entre em uma aliança para conversar.</div></div>
  <form id="chatComposer"><input id="chatInput" maxlength="300" autocomplete="off" placeholder="Escreva para sua aliança…"><button id="chatSend" type="submit">Enviar</button></form>
 </section>
@@ -99,6 +101,7 @@
 <div id="shop"><div class="inside"><h2>🛒 Loja de Eldoria</h2><p>Melhore seu herói durante a partida ou consulte os pacotes e skins oficiais.</p><button id="buyDamage">Espada solar (+25 dano) · 300 ouro</button><button id="buyHealth">Armadura (+150 vida) · 250 ouro</button><button id="buySpeed">Botas (+velocidade) · 200 ouro</button><hr><p><b>Pacotes VIP e skins oficiais</b><br>Escolha seu pacote e conclua a compra pelo checkout seguro do Mercado Pago. A liberação ocorre após a confirmação do pagamento.</p><div id="catalog">Carregando catálogo oficial…</div><div class="purchase-meta" style="display:grid;gap:8px;margin:12px 0"><label>Forma de pagamento<select id="purchaseMethod" aria-label="Forma de pagamento"><option value="mercadopago_link" selected>Mercado Pago · checkout oficial</option><option value="pix" disabled>Nubank Pix · aguardando configuração</option></select></label><p>Os pagamentos são liberados apenas quando o recebedor e a integração estiverem configurados. Mercado Pago: confirmação pelo provedor. Nubank Pix: conciliação manual no extrato antes da entrega. Não envie senhas ou códigos de acesso.</p></div><p id="purchaseNotice" role="status" aria-live="polite">Pedidos vinculados ao seu reino.</p><button id="pixSupportButton" type="button" hidden>Solicitar cobrança Nubank Pix</button><div id="pixPaymentDetails" hidden><label>Chave Pix Nubank do pedido:<input type="text" id="pixKeyValue" readonly autocomplete="off" aria-label="Chave Pix para pagar o pedido" style="width:100%;padding:10px;margin:8px 0;background:#17283c;color:#fff5de;border:1px solid #d8ad5f;border-radius:8px"></label><button id="pixCopyKey" type="button">Copiar chave Pix</button><p id="pixPaymentSummary">Confira o nome do recebedor no seu banco antes de transferir. A entrega é manual após crédito confirmado.</p></div><hr><section id="kingdomStore" aria-live="polite"><h3>🏰 Loja e Coleções do Reino</h3><p>Conecte seu reino para carregar suas moedas, itens, skins e recompensas.</p></section><button id="whatsapp">Falar sobre outros pacotes no WhatsApp</button><button id="closeShop">Fechar</button></div></div>
 <script type="module">
 import * as THREE from 'three';
+import { arenaMarchAvailability } from './scripts/arena-march-policy.js';
 import { initAssetLoader, addModel, updateAssetAnimations, disposeAssetLoader } from './engine/asset-loader.js';
 import { initTextureManager, loadTexture, preloadTextures, getTexture, disposeTextures } from './engine/texture-manager.js';
 const API_BASE='/api';
@@ -148,7 +151,7 @@ async function connectKingdom(){
   kingdomSession=data.state;
   if(!kingdomSession)throw new Error('O servidor não retornou os dados do reino.');
   const k=kingdomSession.kingdom||{},p=kingdomSession.player||{};
-  status.textContent='🏰 '+(k.kingdom_name||'Reino')+' · 🪙 '+Number(k.gold||0).toLocaleString('pt-BR')+' ouro · 💎 '+Number(p.gems||0).toLocaleString('pt-BR')+' gemas · ⚔ '+Number(kingdomSession.totalTroops||0).toLocaleString('pt-BR')+' tropas'+(persisted?'':' · Atenção: esta sessão não foi salva neste aparelho.');
+  status.textContent='🏰 '+(k.kingdom_name||'Reino')+' · 🪙 '+Number(k.gold||0).toLocaleString('pt-BR')+' ouro · 💎 '+Number(p.gems||0).toLocaleString('pt-BR')+' diamantes · ⚔ '+Number(kingdomSession.totalTroops||0).toLocaleString('pt-BR')+' tropas'+(persisted?'':' · Atenção: esta sessão não foi salva neste aparelho.');
   document.getElementById('heroName').textContent=(p.name||'Lorde de Eldoria')+' · Reino conectado';
   document.getElementById('gold').textContent=Number(k.gold||0).toLocaleString('pt-BR');
   renderKingdomStore();
@@ -204,11 +207,12 @@ connectKingdom();
 
 const materialsPanel=document.getElementById('materialsPanel');
 const materialCatalog={royal_blueprint:{icon:'📜',fallback:'Projeto Real'},imperial_seal:{icon:'🏅',fallback:'Brasão Imperial'},power_crystal:{icon:'💎',fallback:'Cristal de Poder'},imperial_crest:{icon:'👑',fallback:'Brasão de Prestígio'},svip_medal:{icon:'🎖️',fallback:'Medalha SVIP'}};
-function renderMaterials(){const list=document.getElementById('materialsList');if(!kingdomSession){list.innerHTML='<div class="materialItem">Conecte seu reino para consultar os materiais.</div>';return}const inventory=kingdomSession.inventoryItems||[];const catalog=kingdomSession.castleMaterials||{};list.replaceChildren();for(const [key,meta] of Object.entries(materialCatalog)){const definition=catalog[key]||{};const item=inventory.find(x=>x.item_key===key);const card=document.createElement('article');card.className='materialItem';const title=document.createElement('strong');title.textContent=meta.icon+' '+(definition.name||meta.fallback);const description=document.createElement('small');description.textContent=definition.description||'Material especial para a progressão do reino.';const quantity=document.createElement('div');quantity.className='materialQty';quantity.textContent=' x '+Number(item?.quantity||0).toLocaleString('pt-BR');card.append(title,description,quantity);list.append(card)}const level=Number(kingdomSession.kingdom?.castle_level||1);const requirements=level>=25?{imperial_crest:2,power_crystal:2}:level>=20?{imperial_crest:1,power_crystal:2}:level>=15?{power_crystal:2,imperial_seal:1}:level>=10?{imperial_seal:2,royal_blueprint:1}:level>=5?{royal_blueprint:2}:{};const names=Object.fromEntries(Object.entries(materialCatalog).map(([key,value])=>[key,(catalog[key]?.name||value.fallback)]));const have=Object.fromEntries(inventory.map(item=>[item.item_key,Number(item.quantity||0)]));const req=document.getElementById('castleNextUpgrade');if(level>=30){const vip=kingdomSession.castleVip;req.replaceChildren();const heading=document.createElement('strong');heading.textContent=vip?.completed?'🏆 Castelo VIP 7 · Evolução máxima':('👑 Castelo 30 · VIP '+Number(vip?.level||0));const info=document.createElement('small');info.textContent=vip?.next?'Próxima evolução VIP '+Number(vip.next.level)+' por '+Number(vip.next.gemCost).toLocaleString('pt-BR')+' gemas. Acesse o Castelo para evoluir sem reiniciar o nível 30.':'Todos os sete níveis VIP foram concluídos.';req.append(heading,info)}else{const rows=Object.entries(requirements);const missing=rows.filter(([key,qty])=>(have[key]||0)<qty);req.replaceChildren();const heading=document.createElement('strong');heading.textContent='🏰 Próxima evolução: Castelo '+(level+1);req.append(heading);const detail=document.createElement('small');detail.textContent=rows.length?rows.map(([key,qty])=>names[key]+': '+(have[key]||0)+'/'+qty).join(' · '):'Sem materiais especiais exigidos nesta faixa.';req.append(detail);const status=document.createElement('small');status.textContent=missing.length?'Faltam materiais especiais para esta evolução.':'Materiais especiais suficientes; confira também madeira, pedra, comida e ferro.';status.style.color=missing.length?'#f3a6a6':'#9ee6b0';req.append(status)}document.getElementById('materialsNote').textContent='Castelo nível '+level+'. Materiais obtidos em batalhas, marchas, melhorias, treinamento e pesquisas. A Medalha SVIP é especial e não bloqueia a progressão normal.'}
+function renderMaterials(){const list=document.getElementById('materialsList');if(!kingdomSession){list.innerHTML='<div class="materialItem">Conecte seu reino para consultar os materiais.</div>';return}const inventory=kingdomSession.inventoryItems||[];const catalog=kingdomSession.castleMaterials||{};list.replaceChildren();for(const [key,meta] of Object.entries(materialCatalog)){const definition=catalog[key]||{};const item=inventory.find(x=>x.item_key===key);const card=document.createElement('article');card.className='materialItem';const title=document.createElement('strong');title.textContent=meta.icon+' '+(definition.name||meta.fallback);const description=document.createElement('small');description.textContent=definition.description||'Material especial para a progressão do reino.';const quantity=document.createElement('div');quantity.className='materialQty';quantity.textContent=' x '+Number(item?.quantity||0).toLocaleString('pt-BR');card.append(title,description,quantity);list.append(card)}const level=Number(kingdomSession.kingdom?.castle_level||1);const requirements=level>=25?{imperial_crest:2,power_crystal:2}:level>=20?{imperial_crest:1,power_crystal:2}:level>=15?{power_crystal:2,imperial_seal:1}:level>=10?{imperial_seal:2,royal_blueprint:1}:level>=5?{royal_blueprint:2}:{};const names=Object.fromEntries(Object.entries(materialCatalog).map(([key,value])=>[key,(catalog[key]?.name||value.fallback)]));const have=Object.fromEntries(inventory.map(item=>[item.item_key,Number(item.quantity||0)]));const req=document.getElementById('castleNextUpgrade');if(level>=30){const vip=kingdomSession.castleVip;req.replaceChildren();const heading=document.createElement('strong');heading.textContent=vip?.completed?'🏆 Castelo VIP 7 · Evolução máxima':('👑 Castelo 30 · VIP '+Number(vip?.level||0));const info=document.createElement('small');info.textContent=vip?.next?'Próxima evolução VIP '+Number(vip.next.level)+' por '+Number(vip.next.gemCost).toLocaleString('pt-BR')+' diamantes. Acesse o Castelo para evoluir sem reiniciar o nível 30.':'Todos os sete níveis VIP foram concluídos.';req.append(heading,info)}else{const rows=Object.entries(requirements);const missing=rows.filter(([key,qty])=>(have[key]||0)<qty);req.replaceChildren();const heading=document.createElement('strong');heading.textContent='🏰 Próxima evolução: Castelo '+(level+1);req.append(heading);const detail=document.createElement('small');detail.textContent=rows.length?rows.map(([key,qty])=>names[key]+': '+(have[key]||0)+'/'+qty).join(' · '):'Sem materiais especiais exigidos nesta faixa.';req.append(detail);const status=document.createElement('small');status.textContent=missing.length?'Faltam materiais especiais para esta evolução.':'Materiais especiais suficientes; confira também madeira, pedra, comida e ferro.';status.style.color=missing.length?'#f3a6a6':'#9ee6b0';req.append(status)}document.getElementById('materialsNote').textContent='Castelo nível '+level+'. Materiais obtidos em batalhas, marchas, melhorias, treinamento e pesquisas. A Medalha SVIP é especial e não bloqueia a progressão normal.'}
 document.getElementById('openMaterials').addEventListener('click',()=>{renderMaterials();materialsPanel.classList.add('open')});document.getElementById('materialsClose').addEventListener('click',()=>materialsPanel.classList.remove('open'));
 
 const territoryPanel=document.getElementById('territoryPanel'),territoryList=document.getElementById('territoryList'),territoryTroops=document.getElementById('territoryTroops'),territoryNotice=document.getElementById('territoryNotice');
 const unitLabels={militia:'Milícia',swordsman:'Espadachim',spearman:'Lanceiro',archer:'Arqueiro',cavalry:'Cavalaria',knight:'Cavaleiro',crossbowman:'Besteiro',catapult:'Catapulta',ram:'Aríete',trebuchet:'Trabuquete'};
+let territoryBusy=false;
 function selectedTerritoryUnits(){const result={};territoryTroops.querySelectorAll('input[data-unit]').forEach(input=>{const qty=Math.max(0,Math.floor(Number(input.value)||0));if(qty>0)result[input.dataset.unit]=qty});return result}
 function renderTerritories(){
  if(!kingdomSession){territoryList.textContent='Conecte seu reino para consultar o mapa.';return}
@@ -226,41 +230,45 @@ function renderTerritories(){
   head.append(title,state);
   const meta=document.createElement('div');meta.className='territoryMeta';meta.textContent='Terreno: '+(territory.terrain||'desconhecido')+' · Nível '+Number(territory.level||1)+' · Recurso: '+(territory.resource_type||'nenhum')+' · Taxa: '+Number(territory.resource_rate||0);
   const buttons=document.createElement('div');buttons.className='territoryButtons';
-  const own=Number(territory.owner_kingdom_id)===Number(kingdomSession.kingdom?.id);
-  const neutral=!territory.owner_kingdom_id;
-  const addAction=(label,type,disabled)=>{const button=document.createElement('button');button.className='territoryAction';button.type='button';button.textContent=label;button.disabled=disabled;button.addEventListener('click',()=>sendTerritoryMarch(territory.id,type,button));buttons.append(button)};
-  addAction('⚔ Atacar', 'attack',!neutral||!available.length);
-  addAction('🌾 Coletar','gather',(!neutral&&!own)||!available.length);
-  addAction('👁 Explorar','scout',(!neutral&&!own)||!available.length);
+  const eligibility=arenaMarchAvailability(territory,kingdomSession.kingdom?.id);
+  const addAction=(label,type,disabled)=>{const button=document.createElement('button');button.className='territoryAction';button.type='button';button.textContent=label;button.disabled=disabled||territoryBusy;button.addEventListener('click',()=>sendTerritoryMarch(territory.id,type,button));buttons.append(button)};
+  addAction('⚔ Atacar', 'attack',!eligibility.attack||!available.length);
+  addAction('🌾 Coletar','gather',!eligibility.gather||!available.length);
+  addAction('👁 Explorar','scout',!eligibility.scout||!available.length);
   card.append(head,meta,buttons);territoryList.append(card);
  }
  if(!territories.length){territoryList.textContent='Nenhum território disponível.'}
 }
 async function sendTerritoryMarch(targetId,marchType,button){
+ if(territoryBusy)return;
+ const target=kingdomSession?.territories?.find(t=>Number(t.id)===Number(targetId));
+ if(!arenaMarchAvailability(target,kingdomSession?.kingdom?.id)[marchType])return;
  const units=selectedTerritoryUnits();if(!Object.keys(units).length){territoryNotice.textContent='Selecione a quantidade de pelo menos uma tropa.';return}
- button.disabled=true;territoryNotice.textContent='Enviando marcha ao servidor…';
+ territoryBusy=true;button.disabled=true;territoryNotice.textContent='Enviando marcha ao servidor…';
  try{
-  await chatApi('/game/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'march',targetId,marchType,units})});
-  const data=await chatApi('/game/state');kingdomSession=data.state;renderTerritories();
-  territoryNotice.textContent=marchType==='attack'?'Ataque enviado! A marcha chega em aproximadamente 2 minutos.':'Marcha enviada! Consulte o painel para acompanhar.';
- }catch(error){territoryNotice.textContent=error.message;button.disabled=false}
+  const data=await chatApi('/game/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'march',targetId,marchType,units})});
+  if(data.state?.kingdom)kingdomSession=data.state;
+  territoryNotice.textContent='Marcha registrada. Consulte o mapa para acompanhar o horário de chegada.';
+ }catch(error){territoryNotice.textContent=error.message}
+ finally{territoryBusy=false;renderTerritories()}
 }
-async function refreshTerritoryState(){try{const data=await chatApi('/game/state');kingdomSession=data.state;renderTerritories();territoryNotice.textContent='Mapa atualizado.'}catch(error){territoryNotice.textContent=error.message}}
+async function refreshTerritoryState(){if(territoryBusy)return;territoryBusy=true;try{const data=await chatApi('/game/state');kingdomSession=data.state;territoryNotice.textContent='Mapa atualizado.'}catch(error){territoryNotice.textContent=error.message}finally{territoryBusy=false;renderTerritories()}}
 document.getElementById('openTerritories').addEventListener('click',()=>{renderTerritories();territoryPanel.classList.add('open');refreshTerritoryState()});
 document.getElementById('closeTerritories').addEventListener('click',()=>territoryPanel.classList.remove('open'));
 document.getElementById('refreshTerritories').addEventListener('click',refreshTerritoryState);
 
 // Chat persistente da aliança + tradução automática das mensagens recebidas.
 const chatPanel=document.getElementById('allianceChat'),chatList=document.getElementById('chatMessages'),chatLanguage=document.getElementById('chatLanguage'),chatAuto=document.getElementById('chatAutoTranslate');
-const translatedCache=new Map();let chatBusy=false,chatLastId=0;
+const translatedCache=new Map();let chatBusy=false,chatLastId=0,chatAllianceId=null;
+function clearAllianceChat(message){chatLastId=0;chatAllianceId=null;translatedCache.clear();chatList.replaceChildren();if(message){const hint=document.createElement('div');hint.id='chatHint';hint.textContent=message;chatList.append(hint)}}
 function chatToken(){try{return readArenaGameToken()}catch{return ''}}
 async function chatApi(path,options={}){const token=chatToken();if(!token)throw new Error('Conecte seu reino primeiro.');const response=await fetch(API_BASE+path,{...options,headers:{...(options.headers||{}),Authorization:'Bearer '+token}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Falha na comunicação com o servidor.');return data}
-async function translateChatText(text,target){const key=target+'|'+text;if(translatedCache.has(key))return translatedCache.get(key);const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+encodeURIComponent(target)+'&dt=t&q='+encodeURIComponent(text);const response=await fetch(url);if(!response.ok)throw new Error('Serviço de tradução indisponível.');const data=await response.json();const translated=(data[0]||[]).map(part=>part[0]||'').join('');if(!translated)throw new Error('Não foi possível traduzir esta mensagem.');translatedCache.set(key,translated);return translated}
-async function renderAllianceChat(state){const alliance=state?.alliance;if(!alliance){chatList.replaceChildren();const hint=document.createElement('div');hint.id='chatHint';hint.textContent='Você ainda não pertence a uma aliança. Entre ou crie uma para usar o chat.';chatList.append(hint);return}const messages=alliance.chat||[];if(!messages.length){chatList.replaceChildren();const hint=document.createElement('div');hint.id='chatHint';hint.textContent='Aliança '+alliance.name+' · Seja o primeiro a conversar!';chatList.append(hint);return}if(messages[messages.length-1]?.id===chatLastId&&chatList.children.length)return;chatLastId=messages[messages.length-1]?.id||0;chatList.replaceChildren();for(const msg of messages){const card=document.createElement('article');card.className='chatMsg';const author=document.createElement('b');author.textContent=msg.kingdom_name||'Jogador';const original=document.createElement('div');original.className='chatOriginal';original.textContent=msg.message;const translated=document.createElement('div');translated.className='chatTranslation';const meta=document.createElement('div');meta.className='chatMeta';meta.textContent=new Date(String(msg.created_at||'').replace(' ','T')+'Z').toLocaleString();card.append(author,original,translated,meta);chatList.append(card);if(chatAuto.checked){translated.textContent='Traduzindo…';translateChatText(msg.message,chatLanguage.value).then(value=>{translated.textContent='🌐 '+value}).catch(()=>{translated.textContent='Tradução indisponível · mensagem original preservada'})}}chatList.scrollTop=chatList.scrollHeight}
-async function refreshAllianceChat(){if(chatBusy||!chatPanel.classList.contains('open'))return;chatBusy=true;try{const data=await chatApi('/game/alliance/chat');await renderAllianceChat({alliance:data.alliance?{...data.alliance,chat:data.chat||[]}:null})}catch(error){if(!chatList.children.length){const hint=document.createElement('div');hint.id='chatHint';hint.textContent=error.message;chatList.append(hint)}}finally{chatBusy=false}}
-document.getElementById('openChat').addEventListener('click',()=>{chatPanel.classList.add('open');refreshAllianceChat()});document.getElementById('closeChat').addEventListener('click',()=>chatPanel.classList.remove('open'));
+async function translateChatText(text,target){const key=target+'|'+text;if(translatedCache.has(key))return translatedCache.get(key);const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+encodeURIComponent(target)+'&dt=t&q='+encodeURIComponent(text);const response=await fetch(url);if(!response.ok)throw new Error('Serviço de tradução indisponível.');const data=await response.json();const translated=(data[0]||[]).map(part=>part[0]||'').join('');if(!translated)throw new Error('Não foi possível traduzir esta mensagem.');if(chatAuto.checked&&chatPanel.classList.contains('open')){if(translatedCache.size>=100)translatedCache.clear();translatedCache.set(key,translated)}return translated}
+async function renderAllianceChat(state){const alliance=state?.alliance;if(!alliance){clearAllianceChat();const hint=document.createElement('div');hint.id='chatHint';hint.textContent='Você ainda não pertence a uma aliança. Entre ou crie uma para usar o chat.';chatList.append(hint);return}if(chatAllianceId!==alliance.id){clearAllianceChat();chatAllianceId=alliance.id}const messages=alliance.chat||[];if(!messages.length){chatList.replaceChildren();const hint=document.createElement('div');hint.id='chatHint';hint.textContent='Aliança '+alliance.name+' · Seja o primeiro a conversar!';chatList.append(hint);return}if(messages[messages.length-1]?.id===chatLastId&&chatList.children.length)return;chatLastId=messages[messages.length-1]?.id||0;chatList.replaceChildren();for(const msg of messages){const card=document.createElement('article');card.className='chatMsg';const author=document.createElement('b');author.textContent=msg.kingdom_name||'Jogador';const original=document.createElement('div');original.className='chatOriginal';original.textContent=msg.message;const translated=document.createElement('div');translated.className='chatTranslation';const meta=document.createElement('div');meta.className='chatMeta';meta.textContent=new Date(String(msg.created_at||'').replace(' ','T')+'Z').toLocaleString();card.append(author,original,translated,meta);chatList.append(card);if(chatAuto.checked){translated.textContent='Traduzindo…';translateChatText(msg.message,chatLanguage.value).then(value=>{if(chatAuto.checked&&translated.isConnected)translated.textContent='🌐 '+value}).catch(()=>{if(chatAuto.checked&&translated.isConnected)translated.textContent='Tradução indisponível · mensagem original preservada'})}}chatList.scrollTop=chatList.scrollHeight}
+async function refreshAllianceChat(){if(chatBusy||!chatPanel.classList.contains('open'))return;chatBusy=true;try{const token=chatToken();const data=await chatApi('/game/alliance/chat');if(token!==chatToken()||!chatPanel.classList.contains('open')){clearAllianceChat();return}await renderAllianceChat({alliance:data.alliance?{...data.alliance,chat:data.chat||[]}:null})}catch(error){clearAllianceChat(error.message)}finally{chatBusy=false}}
+document.getElementById('openChat').addEventListener('click',()=>{chatPanel.classList.add('open');refreshAllianceChat()});document.getElementById('closeChat').addEventListener('click',()=>{chatPanel.classList.remove('open');clearAllianceChat();chatAuto.checked=false});
 document.getElementById('chatComposer').addEventListener('submit',async event=>{event.preventDefault();const input=document.getElementById('chatInput'),message=input.value.trim();if(!message)return;const send=document.getElementById('chatSend');send.disabled=true;try{const data=await chatApi('/game/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'alliance_chat',message})});input.value='';kingdomSession=data.state;chatLastId=0;await refreshAllianceChat()}catch(error){const hint=document.createElement('div');hint.className='chatMeta';hint.textContent=error.message;chatList.append(hint)}finally{send.disabled=false;input.focus()}});
-chatLanguage.addEventListener('change',()=>{translatedCache.clear();chatLastId=0;refreshAllianceChat()});chatAuto.addEventListener('change',()=>{chatLastId=0;refreshAllianceChat()});setInterval(refreshAllianceChat,15000);
+chatLanguage.addEventListener('change',()=>{translatedCache.clear();chatLastId=0;refreshAllianceChat()});chatAuto.addEventListener('change',()=>{translatedCache.clear();chatLastId=0;if(!chatAuto.checked)for(const item of chatList.querySelectorAll('.chatTranslation'))item.textContent='';refreshAllianceChat()});setInterval(refreshAllianceChat,15000);
 
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x92a8b4);scene.fog=new THREE.Fog(0x92a8b4,65,125);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,220);
@@ -360,13 +368,6 @@ for(let i=0;i<18;i++){
  }
 }
 
-// Árvores instanciadas: mesma variedade visual com apenas duas chamadas de desenho.
-const treeCount=34,treeTrunkGeometry=new THREE.CylinderGeometry(.25,.4,2,6),treeCrownGeometry=new THREE.ConeGeometry(1.8,4,7);
-const treeTrunks=new THREE.InstancedMesh(treeTrunkGeometry,mats.wood,treeCount),treeCrowns=new THREE.InstancedMesh(treeCrownGeometry,mats.leaf,treeCount);
-treeTrunks.castShadow=true;treeTrunks.receiveShadow=true;treeCrowns.castShadow=true;treeCrowns.receiveShadow=true;
-const treeDummy=new THREE.Object3D();let treeIndex=0;
-for(let i=0;i<treeCount*3&&treeIndex<treeCount;i++){const x=(Math.random()-.5)*100,z=(Math.random()-.5)*70;if(Math.abs(z)<25)continue;treeDummy.position.set(x,1,z);treeDummy.rotation.set(0,Math.random()*Math.PI*2,0);treeDummy.scale.setScalar(.82+Math.random()*.38);treeDummy.updateMatrix();treeTrunks.setMatrixAt(treeIndex,treeDummy.matrix);treeDummy.position.y=3.5;treeDummy.scale.setScalar(.85+Math.random()*.3);treeDummy.updateMatrix();treeCrowns.setMatrixAt(treeIndex,treeDummy.matrix);treeIndex++}
-treeTrunks.count=treeIndex;treeCrowns.count=treeIndex;treeTrunks.instanceMatrix.needsUpdate=true;treeCrowns.instanceMatrix.needsUpdate=true;scene.add(treeTrunks,treeCrowns);
  // Touceiras instanciadas nas margens, longe das três rotas e dos riachos.
 const grassTuftGeometry=new THREE.ConeGeometry(.16,.9,4),grassTufts=new THREE.InstancedMesh(grassTuftGeometry,mats.leaf,84),grassDummy=new THREE.Object3D();
 let tuftIndex=0;
@@ -524,12 +525,13 @@ function toggleShop(show){document.getElementById('shop').style.display=show?'fl
 document.getElementById('attack').onclick=attack;document.querySelectorAll('[data-skill]').forEach(b=>b.onclick=()=>skill(b.dataset.skill));document.getElementById('openShop').onclick=()=>toggleShop(true);document.getElementById('closeShop').onclick=()=>toggleShop(false);
 document.getElementById('buyDamage').onclick=()=>{if(gold<300)return;gold-=300;damageBonus+=25;updateHud()};document.getElementById('buyHealth').onclick=()=>{if(gold<250)return;gold-=250;healthBonus+=150;player.max+=150;player.hp=Math.min(player.max,player.hp+150);updateHud()};document.getElementById('buySpeed').onclick=()=>{if(gold<200)return;gold-=200;speedBonus+=2;updateHud()};
 document.getElementById('whatsapp').onclick=()=>window.open('https://wa.me/5547996531437?text='+encodeURIComponent('Olá! Quero consultar os pacotes e skins do Clash of Izzy.'),'_blank','noopener');
-function storeCard(title,description,buttonLabel,onClick,disabled=false){
+function storeCard(title,description,buttonLabel,onClick,disabled=false,artId=null){
  const card=document.createElement('article');card.className='storeCard';
  const heading=document.createElement('strong');heading.textContent=title;
  const detail=document.createElement('small');detail.textContent=description;
  const button=document.createElement('button');button.type='button';button.textContent=buttonLabel;button.disabled=disabled;
  if(onClick)button.addEventListener('click',onClick);
+ const art=window.COI_SKIN_ART?.create(artId,title);if(art)card.append(art);
  card.append(heading,detail,button);return card;
 }
 async function runStoreAction(payload,button){
@@ -550,7 +552,7 @@ function renderKingdomStore(){
  const status=document.createElement('p');status.id='storeStatus';status.className='storeMuted';
  if(!kingdomSession){status.textContent='Conecte seu reino para acessar a loja interna.';root.append(status);return}
  const cosmetics=kingdomSession.cosmetics||{},shop=kingdomSession.shop||{},player=kingdomSession.player||{},kingdom=kingdomSession.kingdom||{};
- status.textContent='💎 '+Number(player.gems||0).toLocaleString('pt-BR')+' gemas · 🪙 '+Number(kingdom.gold||0).toLocaleString('pt-BR')+' ouro · ✨ '+Number(cosmetics.shards||0).toLocaleString('pt-BR')+' fragmentos';
+ status.textContent='💎 '+Number(player.gems||0).toLocaleString('pt-BR')+' diamantes · 🪙 '+Number(kingdom.gold||0).toLocaleString('pt-BR')+' ouro · ✨ '+Number(cosmetics.shards||0).toLocaleString('pt-BR')+' fragmentos';
  root.append(status);
  const castleSkins=Array.isArray(kingdomSession.castleSkins)?kingdomSession.castleSkins:[];
  const equippedCastleSkinId=Number(kingdom.equipped_skin_id||0);
@@ -559,11 +561,20 @@ function renderKingdomStore(){
  if(!castleSkins.length){const empty=document.createElement('p');empty.className='storeMuted';empty.textContent='As skins adquiridas aparecem aqui. Somente o proprietário pode equipá-las.';castleSkinGrid.append(empty);}
  for(const skin of castleSkins){
   const equipped=Number(skin.id)===equippedCastleSkinId;
-  castleSkinGrid.append(storeCard(skin.name,'Skin de castelo · Aparência visual no reino compartilhado',equipped?'✓ Equipada':'Equipar',()=>runStoreAction({type:'castle_skin_equip',skinId:Number(skin.id)}),equipped));
+  castleSkinGrid.append(storeCard(skin.name,'Skin de castelo · Aparência visual no reino compartilhado',equipped?'✓ Equipada':'Equipar',()=>runStoreAction({type:'castle_skin_equip',skinId:Number(skin.id)}),equipped,'castle-'+Number(skin.id)));
  }
  root.append(castleSkinGrid);
  if(equippedCastleSkinId)root.append(storeCard('Aparência original','Retira a skin e restaura o castelo padrão','Restaurar',()=>runStoreAction({type:'castle_skin_equip',skinId:null}),false));
  const owned=new Set((cosmetics.owned||[]).map(x=>x.item_id));
+ const cosmeticTitle=document.createElement('h3');cosmeticTitle.textContent='Coleção de aparências';root.append(cosmeticTitle);
+ const cosmeticGrid=document.createElement('div');cosmeticGrid.className='storeGrid';
+ for(const [id,skin] of Object.entries(cosmetics.skins||{})){
+  if(!/^(?:c[1-8]|r[1-5]|e[1-4]|l[1-3]|n[1-6])$/.test(id))continue;
+  const has=owned.has(id);
+  cosmeticGrid.append(storeCard(skin.name,(skin.visual||'Cosmético de coleção')+' · '+Number(skin.price||0).toLocaleString('pt-BR')+' diamantes',has?'Adquirida':'Adquirir',()=>runStoreAction({type:'cosmetic_buy',skin:id}),has||Number(player.gems||0)<Number(skin.price||0),id));
+ }
+ root.append(cosmeticGrid);
+ if(window.COI_SKIN_ART)root.append(window.COI_SKIN_ART.credit());
  const collections=cosmetics.collections||[];
  const collectionTitle=document.createElement('h3');collectionTitle.textContent='🎖️ Recompensas de coleção';root.append(collectionTitle);
  const collectionGrid=document.createElement('div');collectionGrid.className='storeGrid';
@@ -572,7 +583,7 @@ function renderKingdomStore(){
   const uniqueRequired=[...new Set(required)],progress=uniqueRequired.filter(id=>owned.has(id)).length;
   const complete=progress===uniqueRequired.length,claimed=(cosmetics.claimed||[]).includes(collection.id);
   const description=collection.special?'Complete todas as coleções anteriores.':collection.desc+' · '+progress+'/'+uniqueRequired.length+' skins';
-  const buttonLabel=claimed?'Recompensa resgatada':complete?'Resgatar '+Number(collection.gems||0).toLocaleString('pt-BR')+' gemas + '+Number(collection.shards||0)+' fragmentos':'Coleção em andamento';
+  const buttonLabel=claimed?'Recompensa resgatada':complete?'Resgatar '+Number(collection.gems||0).toLocaleString('pt-BR')+' diamantes + '+Number(collection.shards||0)+' fragmentos':'Coleção em andamento';
   collectionGrid.append(storeCard(collection.icon+' '+collection.name,description,buttonLabel,()=>runStoreAction({type:'cosmetic_claim',collection:collection.id}),!complete||claimed));
  }
  root.append(collectionGrid);
@@ -594,7 +605,7 @@ function renderKingdomStore(){
   const pieces=document.createElement('div');pieces.className='pantheon-piece-grid';
   for(const item of set.items||[]){
    const piece=document.createElement('article');piece.className='pantheon-piece'+(item.equipped?' is-equipped':'')+(!item.owned?' is-locked':'');
-   const icon=document.createElement('span');icon.className='pantheon-piece-icon';icon.textContent=item.icon||'✦';
+   const icon=window.COI_SKIN_ART?.create(item.id,item.name)||document.createElement('span');icon.classList.add('pantheon-piece-icon');if(icon.namespaceURI!=='http://www.w3.org/2000/svg')icon.textContent=item.icon||'✦';
    const copy=document.createElement('div');copy.className='pantheon-piece-copy';
    const slot=document.createElement('small');slot.textContent=item.slotLabel||item.slot;
    const name=document.createElement('strong');name.textContent=item.name;
@@ -602,7 +613,7 @@ function renderKingdomStore(){
    copy.append(slot,name,stateText);
    const button=document.createElement('button');button.type='button';
    if(!item.owned){
-    button.textContent='Adquirir · '+Number(item.price||0).toLocaleString('pt-BR')+' gemas';
+    button.textContent='Adquirir · '+Number(item.price||0).toLocaleString('pt-BR')+' diamantes';
     button.disabled=Number(player.gems||0)<Number(item.price||0);
     button.addEventListener('click',()=>runStoreAction({type:'cosmetic_buy',skin:item.id}));
    }else if(item.equipped){
@@ -641,8 +652,8 @@ function renderKingdomStore(){
  const seasonGrid=document.createElement('div');seasonGrid.className='storeGrid';
  for(const skin of cosmetics.seasonal||[]){
   const has=owned.has(skin.id),active=Boolean(cosmetics.seasonActive);
-  const desc=(skin.theme||'Skin especial')+' · Aparência visual temática'+(skin.legendary?' · Lendária':'')+' · '+Number(skin.price||0).toLocaleString('pt-BR')+' gemas';
-  seasonGrid.append(storeCard(skin.icon+' '+skin.name,desc,has?'Já adquirida':active?'Adquirir skin':'Temporada encerrada',()=>runStoreAction({type:'seasonal_buy',skin:skin.id}),has||!active));
+  const desc=(skin.theme||'Skin especial')+' · Aparência visual temática'+(skin.legendary?' · Lendária':'')+' · '+Number(skin.price||0).toLocaleString('pt-BR')+' diamantes';
+  seasonGrid.append(storeCard(skin.icon+' '+skin.name,desc,has?'Já adquirida':active?'Adquirir skin':'Temporada encerrada',()=>runStoreAction({type:'seasonal_buy',skin:skin.id}),has||!active,skin.id));
  }
  if(!seasonGrid.children.length){const note=document.createElement('p');note.className='storeMuted';note.textContent='Nenhuma skin sazonal disponível.';seasonGrid.append(note)}
  root.append(seasonGrid);
@@ -651,14 +662,14 @@ function renderKingdomStore(){
  for(const recipe of cosmetics.fusions||[]){
   const output=recipe.output||{},ready=(recipe.inputs||[]).every(id=>owned.has(id)),already=owned.has(output.id);
   const description='Receita: '+(recipe.inputs||[]).join(' + ')+' · Custo: 50 fragmentos';
-  fusionGrid.append(storeCard((output.icon||'✨')+' '+(output.name||'Skin fundida'),description,already?'Já possui':ready?'Fundir skins':'Faltam skins ou fragmentos',()=>runStoreAction({type:'skin_fuse',inputs:recipe.inputs}),!ready||already||Number(cosmetics.shards||0)<50));
+  fusionGrid.append(storeCard((output.icon||'✨')+' '+(output.name||'Skin fundida'),description,already?'Já possui':ready?'Fundir skins':'Faltam skins ou fragmentos',()=>runStoreAction({type:'skin_fuse',inputs:recipe.inputs}),!ready||already||Number(cosmetics.shards||0)<50,output.id));
  }
  root.append(fusionGrid);
  const items=shop.items||{},offers=shop.offers||[];
  const itemTitle=document.createElement('h3');itemTitle.textContent='🛒 Mercado de recursos';root.append(itemTitle);
  const itemGrid=document.createElement('div');itemGrid.className='storeGrid';
  for(const [id,item] of Object.entries(items)){
-  const currency=item.currency==='gems'?'gemas':'ouro';
+  const currency=item.currency==='gems'?'diamantes':'ouro';
   itemGrid.append(storeCard((item.icon||'📦')+' '+item.name,item.desc+' · '+Number(item.price||0).toLocaleString('pt-BR')+' '+currency,'Comprar',()=>runStoreAction({type:'shop_buy',item:id,source:'shop'})));
  }
  root.append(itemGrid);
@@ -666,7 +677,7 @@ function renderKingdomStore(){
   const merchantTitle=document.createElement('h3');merchantTitle.textContent='🧳 Mercador itinerante';root.append(merchantTitle);
   const merchantGrid=document.createElement('div');merchantGrid.className='storeGrid';
   for(const offer of offers){
-   const currency=offer.currency==='gems'?'gemas':'ouro',stock=Number(offer.stock||0);
+   const currency=offer.currency==='gems'?'diamantes':'ouro',stock=Number(offer.stock||0);
    merchantGrid.append(storeCard((offer.icon||'🧳')+' '+offer.name,offer.desc+' · '+Number(offer.price||0).toLocaleString('pt-BR')+' '+currency+' · Estoque: '+stock,stock>0?'Comprar oferta':'Esgotado',()=>runStoreAction({type:'shop_buy',item:offer.id,source:'merchant'}),stock<=0));
   }
   root.append(merchantGrid);
@@ -754,6 +765,25 @@ async function loadCatalog(){
  try{
   const token=chatToken();const res=await fetch('/api/store/catalog',{cache:'no-store',headers:token?{Authorization:'Bearer '+token}:{}});if(!res.ok)throw new Error('Catálogo indisponível');
   const data=await res.json();box.replaceChildren();
+  if(data.skin_edition==="beta"){
+   const preview=await fetch('/api/beta/progression-preview',{cache:'no-store',credentials:'same-origin'});
+   if(!preview.ok)throw new Error('Prévia indisponível');
+   const info=await preview.json();
+   if(info.previewOnly!==true||info.purchaseEnabled!==false)throw new Error('Prévia inválida');
+   const note=document.createElement('p');note.className='muted';note.textContent='Prévia de homologação: compras e recompensas reais desativadas.';
+   box.append(note);
+   for(const pack of info.packages||[]){
+    const card=document.createElement('article');card.className='storeCard';
+    const title=document.createElement('strong');title.textContent=pack.name;
+    const detail=document.createElement('p');detail.className='muted';
+    const resources=pack.levelPack?.resources||pack.bonus?.resources||{};
+    const names={food:'comida',wood:'madeira',stone:'pedra',iron:'ferro',gold:'ouro'};
+    const rewards=Object.entries(resources).filter(([,qty])=>Number(qty)>0).map(([key,qty])=>Number(qty).toLocaleString('pt-BR')+' '+(names[key]||key)).join(' · ');
+    detail.textContent=(pack.levelPack?'Nível '+pack.levelPack.requiredLevel+'+ · ':'Master · ')+Number(pack.gems).toLocaleString('pt-BR')+' diamantes · '+rewards+(pack.bonus?.dragons?.length?' · '+pack.bonus.dragons.length+' dragões dourados':'')+' · R$ '+Number(pack.price_brl).toFixed(2).replace('.',',')+(pack.levelPack?.priceProvisional?' (preço proposto)':'');
+    card.append(title,detail);box.append(card);
+   }
+   return;
+  }
   if(data.skin_edition==="initial"&&Number(data.skin_limit)>0){
    const note=document.createElement('p');note.className='muted';
    note.textContent='Edição inicial: '+Number(data.skin_limit)+' skins de castelo disponíveis. Novas coleções serão liberadas em futuras atualizações.';
@@ -769,8 +799,8 @@ async function loadCatalog(){
    const resourceText=Object.entries(resources).filter(([,qty])=>Number(qty)>0)
      .map(([key,qty])=>Number(qty).toLocaleString('pt-BR')+' '+(resourceNames[key]||key)).join(' · ');
    detail.textContent=item.levelPack
-     ? 'Nível '+Number(item.levelPack.requiredLevel)+'+ · '+Number(item.gems||0).toLocaleString('pt-BR')+' gemas · '+resourceText+' · compra única por reino'+(item.levelPack.priceProvisional?' · PREÇO PROPOSTO':'')
-     :item.productKind==='vip_package'?(item.oneTime?'MASTER · '+Number(item.gems||0).toLocaleString('pt-BR')+' gemas + 3 dragões dourados + 175 mil recursos (uma vez por reino)':' '+Number(item.gems||0).toLocaleString('pt-BR')+' gemas após confirmação'):'Skin de castelo · Ataque +'+Number(item.attack_bonus_percent||0).toFixed(2)+'% · Defesa +'+Number(item.defense_bonus_percent||0).toFixed(2)+'%';
+     ? 'Nível '+Number(item.levelPack.requiredLevel)+'+ · '+Number(item.gems||0).toLocaleString('pt-BR')+' diamantes · '+resourceText+' · compra única por reino'+(item.levelPack.priceProvisional?' · PREÇO PROPOSTO':'')
+     :item.productKind==='vip_package'?(item.oneTime?'MASTER · '+Number(item.gems||0).toLocaleString('pt-BR')+' diamantes + 3 dragões dourados + 175 mil recursos (uma vez por reino)':' '+Number(item.gems||0).toLocaleString('pt-BR')+' diamantes após confirmação'):'Skin de castelo · Ataque +'+Number(item.attack_bonus_percent||0).toFixed(2)+'% · Defesa +'+Number(item.defense_bonus_percent||0).toFixed(2)+'%';
    if(item.dailyLimitHours===24)detail.textContent+=' · limite: 1 compra a cada 24 horas';
    price.textContent='R$ '+Number(item.price_brl).toFixed(2).replace('.',',');
    b.disabled=Boolean(item.levelPack?.priceProvisional);

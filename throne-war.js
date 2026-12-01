@@ -8,12 +8,19 @@ export const THRONE_CYCLE_DAYS=7;
 export const THRONE_HOLD_MINUTES=150;
 const DAY=86400000;
 const HOUR=3600000;
+// D1 timestamps without a zone are UTC. Explicit ISO offsets are preserved.
+function throneTimestamp(value){
+  if(typeof value!=="string")return NaN;
+  const input=value.trim().replace(" ","T");
+  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/i.test(input))return NaN;
+  return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(input)?input:input+"Z");
+}
 export const THRONE_UNIT_POWER=Object.freeze({
   militia:1,swordsman:3,spearman:3,archer:3,cavalry:5,
   knight:8,crossbowman:5,catapult:9,ram:8,trebuchet:12
 });
 export function throneTimeline(openedAt,at=new Date()){
-  const opened=Date.parse(String(openedAt).replace(" ","T")+(String(openedAt).includes("Z")?"":"Z"));
+  const opened=throneTimestamp(openedAt);
   const now=at instanceof Date?at.getTime():new Date(at).getTime();
   if(!Number.isFinite(opened)||!Number.isFinite(now))throw Error("Tempo do trono inválido");
   const shieldEnd=opened+THRONE_SHIELD_DAYS*DAY;
@@ -57,27 +64,28 @@ export function throneCombat(attackerPower,defenderPower){
 }
 export function mayCoronate(throne,openedAt,now=new Date()){
   const cycle=Number(throne?.occupation_cycle);
-  const since=Date.parse(String(throne?.occupied_since||""));
-  if(!Number.isSafeInteger(cycle)||cycle<0||!Number.isFinite(since)||
+  const since=throneTimestamp(throne?.occupied_since);
+  if(throne?.occupation_cycle==null||!Number.isSafeInteger(cycle)||cycle<0||!Number.isFinite(since)||
      !Number.isSafeInteger(Number(throne?.occupying_alliance_id))||
      Number(throne.occupying_alliance_id)<1) return false;
-  const opened=Date.parse(String(openedAt).replace(" ","T")+(String(openedAt).includes("Z")?"":"Z"));
-  const contestEnd=opened+THRONE_SHIELD_DAYS*DAY+cycle*THRONE_CYCLE_DAYS*DAY+THRONE_CONTEST_HOURS*HOUR;
+  const opened=throneTimestamp(openedAt);
+  const contestStart=opened+THRONE_SHIELD_DAYS*DAY+cycle*THRONE_CYCLE_DAYS*DAY;
+  const contestEnd=contestStart+THRONE_CONTEST_HOURS*HOUR;
   const finish=since+THRONE_HOLD_MINUTES*60000;
-  return Number.isFinite(opened)&&finish<=contestEnd&&
+  return Number.isFinite(opened)&&since>=contestStart&&finish<=contestEnd&&
     new Date(now).getTime()>=finish&&!(throne.crowned_cycle!=null&&Number(throne.crowned_cycle)===cycle);
 }
 export function thronePublicView(opening,throne,at=new Date()){
   const timeline=throneTimeline(opening.unlocked_at,at);
   const occupancyCycle=Number(throne?.occupation_cycle);
-  const holding=occupancyCycle===timeline.cycle&&Number(throne?.occupying_alliance_id)>0;
+  const holding=throne?.occupation_cycle!=null&&occupancyCycle===timeline.cycle&&Number(throne?.occupying_alliance_id)>0;
   const winCycle=Number(throne?.crowned_cycle);
   return {...timeline,realmId:Number(opening.realm_id),
     throneTerritoryId:Number(throne?.territory_id||0),
     occupantAllianceId:holding?Number(throne.occupying_alliance_id):null,
     occupantAllianceTag:holding?(throne.occupant_alliance_tag||""):null,
     holderSince:holding?throne.occupied_since:null,
-    kingAllianceId:winCycle===timeline.cycle?Number(throne.crowned_alliance_id)||null:null,
+    kingAllianceId:throne?.crowned_cycle!=null&&winCycle===timeline.cycle?Number(throne.crowned_alliance_id)||null:null,
     reigningAllianceTag:throne?.king_alliance_tag||null,
     reigningKingdom:throne?.kingdom_name||null,
     holdRequiredMinutes:THRONE_HOLD_MINUTES,

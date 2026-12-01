@@ -1,7 +1,7 @@
 name: Android emulator launch smoke (staging only)
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'release/integracao-oficial-20261128']
     paths:
       - 'android-sideload/**'
       - '.github/workflows/android-emulator-smoke.yml'

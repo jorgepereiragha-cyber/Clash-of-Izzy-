@@ -8,6 +8,7 @@ export function selectKingdomQualityProfile({
   saveData = false,
   prefersReducedMotion = false,
   preferredTier = "auto",
+  mobilePerformanceMode = false,
 } = {}) {
   const memory = Number.isFinite(Number(deviceMemory)) ? Number(deviceMemory) : 0;
   const cores = Number.isFinite(Number(hardwareConcurrency)) ? Number(hardwareConcurrency) : 4;
@@ -29,9 +30,12 @@ export function selectKingdomQualityProfile({
   const highUnsafe = (memory > 0 && memory < 6)
     || (cores > 0 && cores < 6)
     || (textureLimit > 0 && textureLimit < 8192);
+  // On touch-first devices, automatic mode starts one tier lighter; explicit
+  // choices and hard hardware safety limits retain their original semantics.
+  const autoTier = mobilePerformanceMode === true ? (high ? "balanced" : "low") : (low ? "low" : high ? "high" : "balanced");
   const tier = dataSaver || severeLimits ? "low"
     : requested === "high" && highUnsafe ? "balanced"
-    : requested || (low ? "low" : high ? "high" : "balanced");
+    : requested || autoTier;
 
   return Object.freeze({
     tier,
@@ -123,8 +127,11 @@ export function createAdaptivePixelScaleController({
       const sorted = samples.sort((a, b) => a - b);
       const percentile = p => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)];
       const p50 = percentile(0.5), p95 = percentile(0.95);
+      const averageMs = sorted.reduce((sum, ms) => sum + ms, 0) / sorted.length;
       samples.length = 0;
-      if (p50 > 21 && p95 > 28) {
+      // A fast median can hide a substantial minority of slow frames.
+      // Preserve the existing hysteresis; also act when sustained throughput falls below 30 FPS.
+      if (p95 > 28 && (p50 > 21 || averageMs > 1000 / 30)) {
         quickWindows = 0;
         const next = Math.max(floor, Number((scale - down).toFixed(2)));
         if (next === scale) return false;
@@ -142,6 +149,45 @@ export function createAdaptivePixelScaleController({
       }
       quickWindows = 0;
       return false;
+    }
+  });
+}
+
+
+// Session diagnostics: bounded, non-overlapping windows of >=10 seconds of
+// continuous visible animation. No frame is synthesized for static scenes.
+// Partial windows are discarded on suspension; completed worst/max persist.
+export function createFrameSessionSampler() {
+  const windowMs = 10000, limit = 4096;
+  let samples = [], elapsed = 0, overflow = false;
+  let windows = 0, invalidWindows = 0, frames = 0, totalMs = 0, maxMs = 0, worstP95Ms = null;
+  const round = n => Number(n.toFixed(2));
+  function breakWindow() { samples = []; elapsed = 0; overflow = false; }
+  return Object.freeze({
+    record(intervalMs) {
+      if (!Number.isFinite(intervalMs) || intervalMs <= 0) return;
+      frames++; totalMs += intervalMs; maxMs = Math.max(maxMs, intervalMs);
+      elapsed += intervalMs;
+      if (samples.length < limit) samples.push(intervalMs);
+      else overflow = true;
+      if (elapsed >= windowMs) {
+        if (overflow) invalidWindows++;
+        else {
+          samples.sort((a,b) => a-b);
+          const p95 = samples[Math.ceil(samples.length * 0.95) - 1];
+          worstP95Ms = Math.max(worstP95Ms ?? 0, p95);
+          windows++;
+        }
+        breakWindow();
+      }
+    },
+    breakWindow,
+    snapshot() {
+      return { windowMs, completedWindows: windows, invalidWindows,
+        frames, activeDurationMs: round(totalMs),
+        averageFps: totalMs ? round(frames * 1000 / totalMs) : null,
+        maxFrameMs: frames ? round(maxMs) : null,
+        worstWindowP95Ms: worstP95Ms === null ? null : round(worstP95Ms) };
     }
   });
 }

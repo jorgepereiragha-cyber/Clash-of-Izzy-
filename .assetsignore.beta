@@ -1,0 +1,160 @@
+worker.js
+wrangler.jsonc
+wrangler.beta.jsonc
+wrangler.preview-migrations.jsonc
+.assetsignore
+.assetsignore.beta
+wrangler.portal.jsonc
+README.md
+.git/**
+.github/**
+migrations/**
+beta/**
+node_modules/**
+dist/**
+game-adapter.js
+hero-catalog.js
+skin-sets.js
+package.json
+
+# In this beta-only branch, retire old public-facing pages from the beta asset bundle.
+# The files stay in Git for the official portal and later production integrations.
+index.html
+portal.html
+apoie.html
+admin.html
+offline.html
+# Exclude only the root PWA manifest; preserve nested gameplay manifests.
+manifest.json
+!assets/3d/manifest.json
+public-portal/**
+
+# Worker-only modules are bundled by worker.js and must not be published as browser assets.
+portal-worker.js
+angel-death-event.js
+api-rate-limit.js
+beta-access.js
+battle-replay.js
+email-system.js
+kingdom-queue-rules.js
+mercadopago-orders.js
+level-packs.js
+pets.js
+player-accounts.js
+rally.js
+search-ranking.js
+shared-world-coordinates.js
+realm-progression.js
+throne-war.js
+march-capacity.js
+march-slots.js
+march-scheduler-policy.js
+valhalla-admin.js
+valhalla-config.js
+valhalla-rewards.js
+valhalla-shop.js
+scripts/vendor-three.mjs
+docs/**
+
+# Build/runtime artifacts must never be published as public game assets.
+.wrangler/
+tests/
+playwright.config.js
+playwright-report/
+test-results/
+coverage/
+.gitignore
+.dev.vars*
+.env*
+*.sqlite
+*.sqlite-*
+*.db
+*.log
+*.map
+
+# Art pipeline documentation is kept in Git, not served as a game asset.
+assets/art/README.md
+
+# Model documentation is not a public game asset.
+assets/models/README.md
+
+# Keep asset provenance and licence texts in Git, not in the public static asset directory.
+assets/3d/README.md
+assets/3d/licenses/
+
+# Node/CLI diagnostics and validation scripts are CI/build tooling, never browser assets.
+scripts/diagnose-production-endpoint.js
+scripts/production-smoke.js
+scripts/check-android-release-server.mjs
+scripts/check-commercial-store.mjs
+scripts/check-worker-only-payment-state.mjs
+scripts/audit-cloudflare-commerce.mjs
+scripts/validate-3d-assets.js
+scripts/validate-core-loop.sh
+
+# Durable Object server implementation must not be a public static asset.
+eldoria-room.js
+
+scripts/staging-load-smoke.mjs
+scripts/cloudflare-remote-audit.mjs
+scripts/verify-d1-core-repair-readonly.mjs
+android-sideload/**
+# Do not serve local package lockfile as a public asset.
+package-lock.json
+
+# Server-only presence shard selection must not be publicly served.
+scripts/eldoria-realtime-routing.js
+# Exclude additional Worker-only modules from the public static asset root.
+city-layout-rules.js
+intermediate-production.js
+city-defense-rules.js
+player-progression-4x.js
+hero-assignments-4x.js
+pix-reconciliation.js
+dragon-catalog.js
+master-pack.js
+daily-package-offers.js
+castle-vip.js
+daily-rewards.js
+onboarding-bonus.js
+support-orders.js
+
+# All D1 audits and local build CLIs are server-side tooling.
+scripts/*.mjs
+
+# Temporary local-only beta runtime smoke config, never a public asset.
+wrangler.beta.local-smoke.jsonc
+
+# Server-only production clock.
+production-clock.js
+
+# Server-only castle shield policy.
+castle-shield.js
+territory-attack-settlement.js
+hospital-policy.js
+castle-science.js
+city-special-buildings.js
+equipment-enhancement.js
+
+# Server-only monster preview policy.
+world-monsters.js
+world-map-sector.js
+
+# Server-only hunt progression policy.
+monster-hunt-policy.js
+monster-hunt-state.js
+monster-hunt-marches.js
+
+# Server-only resource expedition modules.
+resource-expeditions.js
+resource-expedition-accounting.js
+resource-expedition-api.js
+expedition-schema-health.js
+resource-expedition-overflow.js
+
+# Keep maintenance scripts and server-only invalidation code out of browser uploads.
+scripts/*.sh
+scripts/eldoria-world-notify.js
+
+# Server-only nickname availability module.
+eldoria-nickname-availability.js

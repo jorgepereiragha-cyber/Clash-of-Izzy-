@@ -1,3 +1,5 @@
+import { marchTimestamp } from "./march-visual-path.js";
+
 // Safe, deterministic command HUD projection from server-owned kingdom state.
 // No gameplay mutations, inferred rewards, or client-side resource calculations.
 function finiteNonNegativeInteger(value) {
@@ -17,19 +19,24 @@ const TARGET_LABELS = Object.freeze({
   siege_workshop:"Oficina de cerco",market:"Mercado",warehouse:"Armazém",
   militia:"Milícia",swordsman:"Espadachim",spearman:"Lanceiro",
   archer:"Arqueiro",crossbowman:"Besteiro",cavalry:"Cavalaria",
-  knight:"Cavaleiro",mage:"Mago",catapult:"Catapulta",
+  knight:"Cavaleiro",mage:"Mago",catapult:"Catapulta",ram:"Aríete",trebuchet:"Trabuquete",
   economy:"Economia",military:"Doutrina militar",defense:"Defesa"
 });
 export function summarizeKingdomCommand(detail = {}) {
   const kingdom = detail.kingdom || {};
-  const orders = (Array.isArray(detail.queues) ? detail.queues : [])
-    .filter(order => order && order.status === "running" && Object.hasOwn(ORDER_LABELS, order.queue_type))
-    .slice(0, 40);
-  const nextOrder = orders.slice().sort((a, b) => {
-    const at = Date.parse(a.completes_at || "");
-    const bt = Date.parse(b.completes_at || "");
-    return (Number.isFinite(at) ? at : Infinity) - (Number.isFinite(bt) ? bt : Infinity);
-  })[0] || null;
+  let activeOrderCount = 0;
+  let nextOrder = null;
+  let nextDeadline = Infinity;
+  for (const order of Array.isArray(detail.queues) ? detail.queues : []) {
+    if (!order || order.status !== "running" || !Object.hasOwn(ORDER_LABELS, order.queue_type)) continue;
+    activeOrderCount++;
+    const parsed = marchTimestamp(order.completes_at);
+    const deadline = Number.isFinite(parsed) ? parsed : Infinity;
+    if (!nextOrder || deadline < nextDeadline) {
+      nextOrder = order;
+      nextDeadline = deadline;
+    }
+  }
   const activeMarches = (Array.isArray(detail.marches) ? detail.marches : [])
     .filter(march => march && (march.status === "marching" || march.status === "traveling")).length;
   return {
@@ -38,9 +45,9 @@ export function summarizeKingdomCommand(detail = {}) {
     armyCount:finiteNonNegativeInteger(detail.armyCount),
     troopCapacity:finiteNonNegativeInteger(detail.troopCapacity),
     activeMarches,
-    activeOrderCount:orders.length,
+    activeOrderCount,
     nextOrderLabel:nextOrder
-      ? ORDER_LABELS[nextOrder.queue_type] + " · " + (TARGET_LABELS[nextOrder.target_key] || "Ordem em andamento")
+      ? ORDER_LABELS[nextOrder.queue_type] + " · " + (Object.hasOwn(TARGET_LABELS, nextOrder.target_key) ? TARGET_LABELS[nextOrder.target_key] : "Ordem em andamento")
       : "",
   };
 }

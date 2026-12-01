@@ -147,7 +147,9 @@ test("modelo 3D e mapa exibem Trono sem liberar marcha comum ou captura de terri
  assert.match(worker,/realm_thrones","throne_assaults/);
  assert.match(worker,/Trono Imperial exige Guerra do Trono/);
  assert.match(worker,/não pode ser reivindicado fora da Guerra do Trono/);
- assert.match(worker,/territory_key NOT LIKE 'royal_throne_%'/);
+ // Exact literal prefix avoids LIKE's underscore wildcard and still excludes the throne.
+ assert.match(worker,/territory_kind NOT IN \('castle','throne'\) AND substr\(territory_key,1,13\)<>'royal_throne_'/);
+ assert.match(worker,/UPDATE alliances SET shared_food=shared_food-1000[^\n]+territory_kind NOT IN \('castle','throne'\) AND substr\(territory_key,1,13\)<>'royal_throne_'/);
  assert.match(worker,/CASE WHEN wt\.territory_key LIKE 'royal_throne_%' THEN 'throne'/);
  assert.match(ui,/id/); // Presence of module is checked below with meaningful patterns.
  assert.match(ui,/request\("\/throne\/status\?realm="/);
@@ -177,4 +179,37 @@ test("replay de cerco não autoriza efeitos a partir de tentativa histórica", a
  assert.match(statements[2],/WHERE changes\(\)=1 AND EXISTS/);
  const source=await read("throne-war.js");
  assert.match(source,/env\.DB\.batch\(\[debit,attempt,record,capture\]\)/);
+});
+
+
+test("coronation requires a real cycle and occupancy inside that contest",()=>{
+ const row={occupation_cycle:0,occupying_alliance_id:7,occupied_since:at(35).toISOString(),crowned_cycle:null};
+ assert.equal(mayCoronate(row,origin,at(35,2.5)),true);
+ assert.equal(mayCoronate({...row,occupation_cycle:null},origin,at(35,3)),false);
+ assert.equal(mayCoronate({...row,occupied_since:at(34,23).toISOString()},origin,at(35,3)),false);
+ assert.equal(mayCoronate({...row,occupation_cycle:1},origin,at(42,3)),false);
+ const last={...row,occupied_since:at(35,5.5).toISOString()};
+ assert.equal(mayCoronate(last,origin,at(35,8)),true);
+ assert.equal(mayCoronate({...last,occupied_since:new Date(at(35,5.5).getTime()+1).toISOString()},origin,at(35,9)),false);
+});
+test("map displays the authoritative duration rather than obsolete fixed text",async()=>{
+ const ui=await read("world-map.js");
+ assert.doesNotMatch(ui,/30 minutos/);
+ assert.match(ui,/throneHoldLabel\(throne\.holdRequiredMinutes\)/);
+ assert.match(ui,/throneHoldLabel\(outcome\.battle\.holdMinutes\?\?state\?\.throne\?\.holdRequiredMinutes\)/);
+});
+
+
+test("throne dates interpret D1 UTC and explicit offsets as the same instant",()=>{
+ const formats=[origin,"2026-11-01 00:00:00","2026-10-31T21:00:00-03:00","2026-11-01T00:00:00.000"];
+ for(const format of formats){
+  assert.deepEqual(throneTimeline(format,at(35,1)),throneTimeline(origin,at(35,1)));
+  assert.equal(mayCoronate({occupation_cycle:0,occupying_alliance_id:7,occupied_since:"2026-12-06 01:00:00",crowned_cycle:null},format,at(35,3.5)),true);
+ }
+ for(const malformed of [null,"","2026-11-01","not-a-date"])assert.throws(()=>throneTimeline(malformed,at(35)));
+});
+test("public throne state never treats null cycle as the first contest",()=>{
+ const view=thronePublicView({realm_id:1,unlocked_at:origin},{occupation_cycle:null,occupying_alliance_id:7,crowned_cycle:null,crowned_alliance_id:7},at(35));
+ assert.equal(view.occupantAllianceId,null);
+ assert.equal(view.kingAllianceId,null);
 });

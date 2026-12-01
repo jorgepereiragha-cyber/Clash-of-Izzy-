@@ -282,7 +282,7 @@ export async function runProductionSmokeTests({
     }
   }
 
-  // PR #326: verify the deployed castle and forest GLBs, not only the Three.js bundle.
+  // Verify deployed fortifications and the approved tree-free scene configuration.
   // Missing optional models must fail the protected visual-release smoke gate.
   const sceneManifestResponse = await get("/assets/3d/manifest.json");
   assert(sceneManifestResponse.status === 200, "Manifesto de modelos 3D não foi publicado.");
@@ -291,12 +291,10 @@ export async function runProductionSmokeTests({
     "Manifesto 3D publicado é anterior à atualização visual da PR #326.");
   const watchtower = sceneManifest.models?.find(asset => asset.type === "watchtower" && asset.enabled === true);
   const castleWall = sceneManifest.models?.find(asset => asset.type === "wall" && asset.enabled === true);
-  const forestTree = sceneManifest.props?.find(asset => asset.id === "kenney-tree-high" && asset.enabled === true);
-  assert(watchtower && castleWall && forestTree,
-    "Manifesto 3D não contém torre, muralha e árvore Kenney habilitados.");
-  assert(Array.isArray(forestTree.positions) && forestTree.positions.length >= 6,
-    "Manifesto 3D não contém as seis posições da floresta balanced/high.");
-  for (const asset of [watchtower, castleWall, forestTree]) {
+  assert(watchtower && castleWall, "Manifesto 3D não contém torre e muralha habilitadas.");
+  assert(!sceneManifest.props?.some(asset => asset.id === "kenney-tree-high" && asset.enabled === true),
+    "Manifesto 3D contém árvores decorativas habilitadas.");
+  for (const asset of [watchtower, castleWall]) {
     const path = asset.src;
     assert(typeof path === "string" && path.startsWith("/assets/3d/kenney/") &&
       path.endsWith(".glb") && !path.includes("..") && !/[?#%\\\\]/.test(path), "Caminho de modelo GLB inválido no manifesto.");
@@ -356,7 +354,7 @@ export async function runProductionSmokeTests({
       worldMapNavigation: true,
       worldMap3D: true,
       threeVendorRuntime: true,
-      castleForestGlbAssets: true,
+      castleGlbAssets: true,
       trailerRecorderRemovedFromGameplay: true,
     },
   };

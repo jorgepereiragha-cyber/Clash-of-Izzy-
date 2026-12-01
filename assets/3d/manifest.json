@@ -5,7 +5,7 @@
       "id": "kenney-castle-watchtower",
       "type": "watchtower",
       "src": "/assets/3d/kenney/castle-kit/Models/GLB format/tower-square.glb",
-      "enabled": true,
+      "enabled": false,
       "targetFootprint": 1.55,
       "targetHeight": 2.35,
       "source": "Kenney Castle Kit",
@@ -16,11 +16,143 @@
       "id": "kenney-castle-wall",
       "type": "wall",
       "src": "/assets/3d/kenney/castle-kit/Models/GLB format/wall.glb",
-      "enabled": true,
+      "enabled": false,
       "targetFootprint": 1.75,
       "targetHeight": 1.8,
       "source": "Kenney Castle Kit",
       "sourceUrl": "https://kenney.nl/assets/castle-kit",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "kaykit-blue-barracks",
+      "type": "barracks",
+      "src": "/assets/3d/kaykit/medieval-blue/barracks.glb",
+      "enabled": true,
+      "targetFootprint": 1.55,
+      "targetHeight": 1.85,
+      "source": "KayKit Medieval Hexagon Pack (Kay Lousberg)",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "kaykit-blue-market",
+      "type": "market",
+      "src": "/assets/3d/kaykit/medieval-blue/market.glb",
+      "enabled": true,
+      "targetFootprint": 1.55,
+      "targetHeight": 1.65,
+      "source": "KayKit Medieval Hexagon Pack (Kay Lousberg)",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "kaykit-blue-iron-mine",
+      "type": "iron_mine",
+      "src": "/assets/3d/kaykit/medieval-blue/iron_mine.glb",
+      "enabled": false,
+      "targetFootprint": 1.45,
+      "targetHeight": 1.5,
+      "source": "KayKit Medieval Hexagon Pack (Kay Lousberg)",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "quaternius-archery-range",
+      "type": "archery_range",
+      "src": "/assets/3d/quaternius/archery_range.glb",
+      "enabled": true,
+      "targetFootprint": 1.55,
+      "targetHeight": 1.85,
+      "source": "Quaternius Ultimate Fantasy RTS",
+      "sourceUrl": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "quaternius-academy",
+      "type": "academy",
+      "src": "/assets/3d/quaternius/academy.glb",
+      "enabled": true,
+      "targetFootprint": 1.55,
+      "targetHeight": 2.25,
+      "source": "Quaternius Ultimate Fantasy RTS",
+      "sourceUrl": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "quaternius-warehouse",
+      "type": "warehouse",
+      "src": "/assets/3d/quaternius/warehouse.glb",
+      "enabled": true,
+      "targetFootprint": 1.55,
+      "targetHeight": 1.8,
+      "source": "Quaternius Ultimate Fantasy RTS",
+      "sourceUrl": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "quaternius-embassy",
+      "type": "embassy",
+      "src": "/assets/3d/quaternius/embassy.glb",
+      "enabled": true,
+      "targetFootprint": 1.55,
+      "targetHeight": 2.2,
+      "source": "Quaternius Ultimate Fantasy RTS",
+      "sourceUrl": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "quaternius-farm",
+      "type": "farm",
+      "src": "/assets/3d/quaternius/farm.glb",
+      "enabled": true,
+      "targetFootprint": 1.55,
+      "targetHeight": 0.8,
+      "source": "Quaternius Ultimate Fantasy RTS",
+      "sourceUrl": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "quaternius-lumber-mill",
+      "type": "lumber_mill",
+      "src": "/assets/3d/quaternius/lumber_mill.glb",
+      "enabled": true,
+      "targetFootprint": 1.55,
+      "targetHeight": 1.35,
+      "source": "Quaternius Medieval Village Pack",
+      "sourceUrl": "https://quaternius.com/packs/medievalvillage.html",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "quaternius-stable",
+      "type": "stable",
+      "src": "/assets/3d/quaternius/stable.glb",
+      "enabled": true,
+      "targetFootprint": 1.55,
+      "targetHeight": 1.65,
+      "source": "Quaternius Medieval Village Pack",
+      "sourceUrl": "https://quaternius.com/packs/medievalvillage.html",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "quaternius-castle-gate",
+      "type": "castle_gate",
+      "src": "/assets/3d/quaternius/castle-gate.glb",
+      "enabled": true,
+      "targetFootprint": 1.45,
+      "targetHeight": 0.62,
+      "source": "Quaternius Ultimate Fantasy RTS",
+      "sourceUrl": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "quaternius-siege-workshop",
+      "type": "siege_workshop",
+      "src": "/assets/3d/quaternius/siege_workshop.glb",
+      "enabled": true,
+      "targetFootprint": 1.55,
+      "targetHeight": 1.8,
+      "source": "Quaternius Medieval Village Pack",
+      "sourceUrl": "https://quaternius.com/packs/medievalvillage.html",
       "license": "CC0-1.0"
     }
   ],
@@ -45,7 +177,7 @@
     {
       "id": "kenney-tree-high",
       "src": "/assets/3d/kenney/mini-forest/Models/GLB format/tree-high.glb",
-      "enabled": true,
+      "enabled": false,
       "positions": [
         [
           -6,
@@ -97,6 +229,1678 @@
       "source": "Kenney Mini Forest",
       "sourceUrl": "https://kenney.nl/assets/mini-forest",
       "license": "CC0-1.0"
+    },
+    {
+      "id": "quaternius-swordsman",
+      "unit_type": "swordsman",
+      "src": "/assets/3d/quaternius/swordsman.glb",
+      "enabled": true,
+      "targetFootprint": 0.85,
+      "targetHeight": 1.6,
+      "source": "Quaternius Animated Knight Pack",
+      "sourceUrl": "https://quaternius.com/packs/knightcharacter.html",
+      "license": "CC0-1.0",
+      "animation": "HumanArmature|Idle",
+      "maxInstances": 3
+    },
+    {
+      "id": "quaternius-equipped-dragon",
+      "unit_type": "equipped_dragon",
+      "src": "/assets/3d/quaternius/dragon-evolved.glb",
+      "enabled": true,
+      "targetFootprint": 3.15,
+      "targetHeight": 1.65,
+      "animation": "Flying_Idle",
+      "maxInstances": 1,
+      "source": "Quaternius Ultimate Monsters — Dragon Evolved",
+      "sourceUrl": "https://poly.pizza/m/LlwD0QNUPj",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "kaykit-adventurers-mage",
+      "unit_type": "mage",
+      "src": "/assets/3d/kaykit/adventurers/mage.glb",
+      "enabled": true,
+      "targetFootprint": 0.85,
+      "targetHeight": 1.6,
+      "source": "KayKit Character Pack: Adventurers (Kay Lousberg)",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47",
+      "license": "CC0-1.0",
+      "animation": "Idle",
+      "maxInstances": 2
+    },
+    {
+      "id": "kaykit-adventurers-militia",
+      "unit_type": "militia",
+      "src": "/assets/3d/kaykit/adventurers/militia.glb",
+      "enabled": true,
+      "targetFootprint": 0.85,
+      "targetHeight": 1.6,
+      "source": "KayKit Character Pack: Adventurers (Kay Lousberg)",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47",
+      "license": "CC0-1.0",
+      "animation": "Idle",
+      "maxInstances": 2
+    },
+    {
+      "id": "kenney-siege-catapult",
+      "unit_type": "catapult",
+      "src": "/assets/3d/kenney/castle-kit/Models/GLB format/siege-catapult.glb",
+      "enabled": true,
+      "targetFootprint": 0.8,
+      "targetHeight": 1.35,
+      "source": "Kenney Castle Kit",
+      "sourceUrl": "https://kenney.nl/assets/castle-kit",
+      "license": "CC0-1.0",
+      "maxInstances": 2
+    },
+    {
+      "id": "kenney-siege-ram",
+      "unit_type": "ram",
+      "src": "/assets/3d/kenney/castle-kit/Models/GLB format/siege-ram.glb",
+      "enabled": true,
+      "targetFootprint": 0.8,
+      "targetHeight": 1.35,
+      "source": "Kenney Castle Kit",
+      "sourceUrl": "https://kenney.nl/assets/castle-kit",
+      "license": "CC0-1.0",
+      "maxInstances": 2
     }
-  ]
+  ],
+  "files": {
+    "/assets/3d/kaykit/medieval-blue/barracks.glb": {
+      "source": "KayKit Medieval Hexagon Pack (Kay Lousberg)",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+      "license": "CC0-1.0",
+      "attribution": "KayKit Medieval Hexagon Pack (Kay Lousberg)",
+      "sha256": "1d6a698c1d8e04bc5fb5a511fbc21fb9207ad99101a439eaa83e953e5964cf00",
+      "bytes": 231048,
+      "licenseFile": "licenses/KayKit-Medieval-Hexagon.txt"
+    },
+    "/assets/3d/kaykit/medieval-blue/hexagons_medieval.png": {
+      "source": "KayKit Medieval Hexagon Pack (Kay Lousberg)",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+      "license": "CC0-1.0",
+      "attribution": "KayKit Medieval Hexagon Pack (Kay Lousberg)",
+      "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e",
+      "bytes": 15783,
+      "licenseFile": "licenses/KayKit-Medieval-Hexagon.txt"
+    },
+    "/assets/3d/kaykit/medieval-blue/iron_mine.glb": {
+      "source": "KayKit Medieval Hexagon Pack (Kay Lousberg)",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+      "license": "CC0-1.0",
+      "attribution": "KayKit Medieval Hexagon Pack (Kay Lousberg)",
+      "sha256": "b6281eb2a508066618482cacd6829671b66cb38c21f50b1fc40196b6430dbac4",
+      "bytes": 67400,
+      "licenseFile": "licenses/KayKit-Medieval-Hexagon.txt"
+    },
+    "/assets/3d/kaykit/medieval-blue/market.glb": {
+      "source": "KayKit Medieval Hexagon Pack (Kay Lousberg)",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+      "license": "CC0-1.0",
+      "attribution": "KayKit Medieval Hexagon Pack (Kay Lousberg)",
+      "sha256": "4c0c1c3214809ef2d325e2785fabfaa777293e041f974e9a5ae2d89b6e2fbafb",
+      "bytes": 153544,
+      "licenseFile": "licenses/KayKit-Medieval-Hexagon.txt"
+    },
+    "/assets/3d/kenney/castle-kit/Models/GLB format/Textures/colormap.png": {
+      "source": "Kenney Castle Kit",
+      "sourceUrl": "https://kenney.nl/assets/castle-kit",
+      "license": "CC0-1.0",
+      "attribution": "Kenney Castle Kit",
+      "sha256": "66fd49be148f32e88f6c8cace67120250d1943a7856601158ad0ff24651db0b0",
+      "bytes": 7529,
+      "licenseFile": "licenses/Kenney-Castle-Kit.txt"
+    },
+    "/assets/3d/kenney/castle-kit/Models/GLB format/siege-trebuchet.glb": {
+      "source": "Kenney Castle Kit",
+      "sourceUrl": "https://kenney.nl/assets/castle-kit",
+      "license": "CC0-1.0",
+      "attribution": "Kenney Castle Kit",
+      "sha256": "123711fd475e35d061738f648d9bf46c7f463d57681325c369977cee8954679a",
+      "bytes": 139848,
+      "licenseFile": "licenses/Kenney-Castle-Kit.txt"
+    },
+    "/assets/3d/kenney/castle-kit/Models/GLB format/tower-square.glb": {
+      "source": "Kenney Castle Kit",
+      "sourceUrl": "https://kenney.nl/assets/castle-kit",
+      "license": "CC0-1.0",
+      "attribution": "Kenney Castle Kit",
+      "sha256": "ae2e4f11247fef4e8e550011c20bc1862839cd4cfd21590aec9781ae0fbbbc7f",
+      "bytes": 16564,
+      "licenseFile": "licenses/Kenney-Castle-Kit.txt"
+    },
+    "/assets/3d/kenney/castle-kit/Models/GLB format/wall.glb": {
+      "source": "Kenney Castle Kit",
+      "sourceUrl": "https://kenney.nl/assets/castle-kit",
+      "license": "CC0-1.0",
+      "attribution": "Kenney Castle Kit",
+      "sha256": "b2ea00acbf4ba91ff0d4b8b942edf9fa12d821abd0b2c945c57a2b9b3153cfe3",
+      "bytes": 16552,
+      "licenseFile": "licenses/Kenney-Castle-Kit.txt"
+    },
+    "/assets/3d/kenney/mini-forest/Models/GLB format/Textures/colormap.png": {
+      "source": "Kenney Mini Forest",
+      "sourceUrl": "https://kenney.nl/assets/mini-forest",
+      "license": "CC0-1.0",
+      "attribution": "Kenney Mini Forest",
+      "sha256": "319f1087d8ed50a8794f9a8179f64671d5595f2365fdf3e47ec2d4eb74dba20f",
+      "bytes": 10659,
+      "licenseFile": "licenses/Kenney-Mini-Forest.txt"
+    },
+    "/assets/3d/kenney/mini-forest/Models/GLB format/character-archer.glb": {
+      "source": "Kenney Mini Forest",
+      "sourceUrl": "https://kenney.nl/assets/mini-forest",
+      "license": "CC0-1.0",
+      "attribution": "Kenney Mini Forest",
+      "sha256": "0fd0f92e452ffab13529e51037cc804edf6ff3134f6bdd614b7aaea9ae6feb3b",
+      "bytes": 239124,
+      "licenseFile": "licenses/Kenney-Mini-Forest.txt"
+    },
+    "/assets/3d/kenney/mini-forest/Models/GLB format/tree-high.glb": {
+      "source": "Kenney Mini Forest",
+      "sourceUrl": "https://kenney.nl/assets/mini-forest",
+      "license": "CC0-1.0",
+      "attribution": "Kenney Mini Forest",
+      "sha256": "c86332ac085c2a7f0f926ea9f51907bbd9354561f5717cf95dc2cfcaaff873b1",
+      "bytes": 31176,
+      "licenseFile": "licenses/Kenney-Mini-Forest.txt"
+    },
+    "/assets/3d/quaternius/archery_range.glb": {
+      "source": "Quaternius Ultimate Fantasy RTS",
+      "sourceUrl": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "license": "CC0-1.0",
+      "attribution": "Quaternius Ultimate Fantasy RTS — Quaternius",
+      "sha256": "19c16547d4918a3a38e70ef2712db1c44878ea45334c9b1489eee539e84c6ff0",
+      "bytes": 251348,
+      "licenseFile": "licenses/Quaternius-CC0.txt",
+      "mirror": "https://github.com/trebeljahr/quaternius-showcase/blob/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/real_time_strategy_pack/Archery_FirstAge_Level1.glb"
+    },
+    "/assets/3d/quaternius/academy.glb": {
+      "source": "Quaternius Ultimate Fantasy RTS",
+      "sourceUrl": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "license": "CC0-1.0",
+      "attribution": "Quaternius Ultimate Fantasy RTS — Quaternius",
+      "sha256": "8939e4c47c2b37f0d1bed2df7025b66a4cf71057ae01ecaafa04b234ebeaa560",
+      "bytes": 26700,
+      "licenseFile": "licenses/Quaternius-CC0.txt",
+      "mirror": "https://github.com/trebeljahr/quaternius-showcase/blob/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/real_time_strategy_pack/Temple_SecondAge_Level1.glb"
+    },
+    "/assets/3d/quaternius/warehouse.glb": {
+      "source": "Quaternius Ultimate Fantasy RTS",
+      "sourceUrl": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "license": "CC0-1.0",
+      "attribution": "Quaternius Ultimate Fantasy RTS — Quaternius",
+      "sha256": "7d9530a17dbafb82a3a5e485f75ed056eb26e71da7bee0de8d52dab3f99aee8d",
+      "bytes": 200212,
+      "licenseFile": "licenses/Quaternius-CC0.txt",
+      "mirror": "https://github.com/trebeljahr/quaternius-showcase/blob/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/real_time_strategy_pack/Storage_FirstAge_Level1.glb"
+    },
+    "/assets/3d/quaternius/embassy.glb": {
+      "source": "Quaternius Ultimate Fantasy RTS",
+      "sourceUrl": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "license": "CC0-1.0",
+      "attribution": "Quaternius Ultimate Fantasy RTS — Quaternius",
+      "sha256": "3b2320b491dae5a25c65bf63dd269758a08bbd0a5e02c894af53d089ca654f5b",
+      "bytes": 175228,
+      "licenseFile": "licenses/Quaternius-CC0.txt",
+      "mirror": "https://github.com/trebeljahr/quaternius-showcase/blob/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/real_time_strategy_pack/TownCenter_SecondAge_Level1.glb"
+    },
+    "/assets/3d/quaternius/swordsman.glb": {
+      "source": "Quaternius Animated Knight Pack",
+      "sourceUrl": "https://quaternius.com/packs/knightcharacter.html",
+      "license": "CC0-1.0",
+      "attribution": "Quaternius Animated Knight Pack — Quaternius",
+      "sha256": "b5da53738f593def15014a1c070d05b517e2145b494147c1d5b10eabcb9ad9c9",
+      "bytes": 393060,
+      "licenseFile": "licenses/Quaternius-CC0.txt",
+      "mirror": "https://github.com/trebeljahr/quaternius-showcase/blob/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/single_knight_pack/KnightCharacter.glb"
+    },
+    "/assets/3d/quaternius/farm.glb": {
+      "source": "Quaternius Ultimate Fantasy RTS",
+      "sourceUrl": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "license": "CC0-1.0",
+      "attribution": "Quaternius Ultimate Fantasy RTS — Quaternius",
+      "sha256": "2bbcb19a1077ef7fab5bf70c521e83d0052cf543d03abf1efef6575df29d6511",
+      "bytes": 274124,
+      "licenseFile": "licenses/Quaternius-CC0.txt",
+      "mirror": "https://github.com/trebeljahr/quaternius-showcase/blob/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/real_time_strategy_pack/Farm_SecondAge_Level1_Wheat.glb"
+    },
+    "/assets/3d/quaternius/lumber_mill.glb": {
+      "source": "Quaternius Medieval Village Pack",
+      "sourceUrl": "https://quaternius.com/packs/medievalvillage.html",
+      "license": "CC0-1.0",
+      "attribution": "Quaternius Medieval Village Pack — Quaternius",
+      "sha256": "45b86787f29746003eb6b3eb889555b5d4cd99983f77011cb7d0d461cd6e547e",
+      "bytes": 309568,
+      "licenseFile": "licenses/Quaternius-CC0.txt",
+      "mirror": "https://github.com/trebeljahr/quaternius-showcase/blob/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/medieval_village_pack/Sawmill.glb"
+    },
+    "/assets/3d/quaternius/stable.glb": {
+      "source": "Quaternius Medieval Village Pack",
+      "sourceUrl": "https://quaternius.com/packs/medievalvillage.html",
+      "license": "CC0-1.0",
+      "attribution": "Quaternius Medieval Village Pack — Quaternius",
+      "sha256": "c5ed9626d931c52b5a2b48d805bccd4232239da5ba677ca169730c036eb5b8c8",
+      "bytes": 444596,
+      "licenseFile": "licenses/Quaternius-CC0.txt",
+      "mirror": "https://github.com/trebeljahr/quaternius-showcase/blob/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/medieval_village_pack/Stable.glb"
+    },
+    "/assets/3d/quaternius/dragon-evolved.glb": {
+      "source": "Quaternius Ultimate Monsters — Dragon Evolved",
+      "sourceUrl": "https://poly.pizza/m/LlwD0QNUPj",
+      "license": "CC0-1.0",
+      "attribution": "Dragon Evolved — Quaternius",
+      "sha256": "31b1bf500739adc996e095b5db4f9bf26581803b1b23a8aa75e92a2509253fbe",
+      "bytes": 86432,
+      "licenseFile": "licenses/Quaternius-CC0.txt",
+      "mirror": "https://github.com/crisleyhguimaraes/space-ship/blob/c53b865c698d201fae129640f0a14f98f37e081b/public/models/creatures/dragon-evolved.glb"
+    },
+    "/assets/3d/kaykit/adventurers/mage.glb": {
+      "source": "KayKit Character Pack: Adventurers (Kay Lousberg)",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47",
+      "license": "CC0-1.0",
+      "attribution": "KayKit Character Pack: Adventurers (Kay Lousberg)",
+      "sha256": "a123c287f8519853e03c36259309a0fadf1b8197a9bf775db7687d70a601acbb",
+      "bytes": 199176,
+      "licenseFile": "licenses/KayKit-Adventurers.txt",
+      "mirror": "https://github.com/crisleyhguimaraes/space-ship/blob/c53b865c698d201fae129640f0a14f98f37e081b/public/models/adventurers/mage.glb"
+    },
+    "/assets/3d/kaykit/adventurers/militia.glb": {
+      "source": "KayKit Character Pack: Adventurers (Kay Lousberg)",
+      "sourceUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47",
+      "license": "CC0-1.0",
+      "attribution": "KayKit Character Pack: Adventurers (Kay Lousberg)",
+      "sha256": "bcdb12755bc20b169ad28ea7b0623907dcdd0e7db1d21541b9c4adb8c05ab2c0",
+      "bytes": 208748,
+      "licenseFile": "licenses/KayKit-Adventurers.txt",
+      "mirror": "https://github.com/crisleyhguimaraes/space-ship/blob/c53b865c698d201fae129640f0a14f98f37e081b/public/models/adventurers/barbarian.glb"
+    },
+    "/assets/3d/quaternius/castle-gate.glb": {
+      "source": "Quaternius Ultimate Fantasy RTS",
+      "sourceUrl": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "license": "CC0-1.0",
+      "attribution": "Quaternius Ultimate Fantasy RTS — Quaternius",
+      "sha256": "c73f5cb19153b70d5e6491678529e871934858b37cf87e94ec7d9ba17da52a8e",
+      "bytes": 147652,
+      "licenseFile": "licenses/Quaternius-CC0.txt",
+      "mirror": "https://github.com/trebeljahr/quaternius-showcase/blob/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/real_time_strategy_pack/WallTowers_DoorClosed_SecondAge.glb"
+    },
+    "/assets/3d/kenney/castle-kit/Models/GLB format/siege-catapult.glb": {
+      "source": "Kenney Castle Kit",
+      "sourceUrl": "https://kenney.nl/assets/castle-kit",
+      "license": "CC0-1.0",
+      "attribution": "Kenney Castle Kit",
+      "sha256": "35a7484ff74630228e474fae885bdc9176c30e0af0d94def80307bdbc87b7583",
+      "bytes": 86164,
+      "licenseFile": "licenses/Kenney-Castle-Kit.txt",
+      "mirror": "https://github.com/GeorgeQLe/assets-3d-medieval/blob/ce28cabc1229b4c0a9ac24a6d2e7704c70fc486a/assets/kenney/castle-kit/Models/GLB format/siege-catapult.glb"
+    },
+    "/assets/3d/kenney/castle-kit/Models/GLB format/siege-ram.glb": {
+      "source": "Kenney Castle Kit",
+      "sourceUrl": "https://kenney.nl/assets/castle-kit",
+      "license": "CC0-1.0",
+      "attribution": "Kenney Castle Kit",
+      "sha256": "6473c77747b1d0a2c273d5a013454a0c85e5fc33b831150dced46d89b8ff9a5e",
+      "bytes": 103620,
+      "licenseFile": "licenses/Kenney-Castle-Kit.txt",
+      "mirror": "https://github.com/GeorgeQLe/assets-3d-medieval/blob/ce28cabc1229b4c0a9ac24a6d2e7704c70fc486a/assets/kenney/castle-kit/Models/GLB format/siege-ram.glb"
+    },
+    "/assets/3d/materials/stone-color.jpg": {
+      "source": "ambientCG Bricks 100",
+      "sourceUrl": "https://ambientcg.com/view?id=Bricks100",
+      "license": "CC0-1.0",
+      "attribution": "ambientCG Bricks 100",
+      "sha256": "e5596ce79d9a63d6b9a9e9ac15a0bb60d8a5c39b684999a872467641bc91d30d",
+      "bytes": 727003,
+      "licenseFile": "licenses/ambientCG-CC0.txt",
+      "mirror": "https://github.com/OmniTender-Systems/game-visual-assets/blob/8d5e1881b519d2f1f7573cebf9a86798067d149a/vendor/ambientcg/Bricks100/Bricks100_1K-JPG_Color.jpg"
+    },
+    "/assets/3d/materials/stone-normal.jpg": {
+      "source": "ambientCG Bricks 100",
+      "sourceUrl": "https://ambientcg.com/view?id=Bricks100",
+      "license": "CC0-1.0",
+      "attribution": "ambientCG Bricks 100",
+      "sha256": "3fd468809d149512cbbb7a0ee298bdb1d7c2213da05e5453e6612b8006bd3708",
+      "bytes": 830327,
+      "licenseFile": "licenses/ambientCG-CC0.txt",
+      "mirror": "https://github.com/OmniTender-Systems/game-visual-assets/blob/8d5e1881b519d2f1f7573cebf9a86798067d149a/vendor/ambientcg/Bricks100/Bricks100_1K-JPG_NormalGL.jpg"
+    },
+    "/assets/3d/materials/wood-color.jpg": {
+      "source": "Poly Haven — Weathered Brown Planks",
+      "sourceUrl": "https://polyhaven.com/a/weathered_brown_planks",
+      "license": "CC0-1.0",
+      "attribution": "Poly Haven — Weathered Brown Planks",
+      "sha256": "94833feda44e025a9139f7b5723ea84e4f0258d3b54939a79e1013c133085e29",
+      "bytes": 226049,
+      "licenseFile": "licenses/Poly-Haven-CC0.txt",
+      "mirror": "https://github.com/OmniTender-Systems/game-visual-assets/blob/8d5e1881b519d2f1f7573cebf9a86798067d149a/vendor/polyhaven/weathered_brown_planks/weathered_brown_planks_diffuse_1k.jpg"
+    },
+    "/assets/3d/materials/wood-normal.jpg": {
+      "source": "Poly Haven — Weathered Brown Planks",
+      "sourceUrl": "https://polyhaven.com/a/weathered_brown_planks",
+      "license": "CC0-1.0",
+      "attribution": "Poly Haven — Weathered Brown Planks",
+      "sha256": "8d38f02f121c0e58eaedc19cd668faea21381ae3ff4d5332cd90de75e6683393",
+      "bytes": 223250,
+      "licenseFile": "licenses/Poly-Haven-CC0.txt",
+      "mirror": "https://github.com/OmniTender-Systems/game-visual-assets/blob/8d5e1881b519d2f1f7573cebf9a86798067d149a/vendor/polyhaven/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg"
+    },
+    "/assets/3d/quaternius/siege_workshop.glb": {
+      "source": "Quaternius Medieval Village Pack",
+      "sourceUrl": "https://quaternius.com/packs/medievalvillage.html",
+      "license": "CC0-1.0",
+      "attribution": "Quaternius Medieval Village Pack — Quaternius",
+      "sha256": "f469580f07c0a907694869dccfea9f2416081be895f5d3aa07783de82ecfe74d",
+      "bytes": 463796,
+      "licenseFile": "licenses/Quaternius-CC0.txt",
+      "mirror": "https://github.com/trebeljahr/quaternius-showcase/blob/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/medieval_village_pack/Blacksmith.glb"
+    }
+  },
+  "scannedMaterials": {
+    "stone": {
+      "color": "/assets/3d/materials/stone-color.jpg",
+      "normal": "/assets/3d/materials/stone-normal.jpg"
+    },
+    "wood": {
+      "color": "/assets/3d/materials/wood-color.jpg",
+      "normal": "/assets/3d/materials/wood-normal.jpg"
+    }
+  },
+  "entityArt": {
+    "schema": 1,
+    "world": "eldoria",
+    "qualityTiers": [
+      "low",
+      "balanced",
+      "high"
+    ],
+    "qualityAliases": {
+      "medium": "balanced"
+    },
+    "buildings": {
+      "castle": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "castle",
+          "viewBox": "0 0 100 90"
+        },
+        "tiers": {
+          "10": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-2",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "11": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-2",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "12": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-2",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "13": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-2",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "14": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-2",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "15": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-2",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "16": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-2",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "17": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-2",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "18": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-2",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "19": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-2",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "20": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-3",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "21": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-3",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "22": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-3",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "23": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-3",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "24": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-3",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "25": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-3",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "26": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-3",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "27": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-3",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "28": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-3",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "29": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-3",
+              "viewBox": "0 0 100 90"
+            }
+          },
+          "30": {
+            "canvas2d": {
+              "atlas": "art/buildings/icons.svg",
+              "symbol": "castle-stage-4",
+              "viewBox": "0 0 100 90"
+            }
+          }
+        }
+      },
+      "barracks": {
+        "webgl": {
+          "modelIds": [
+            "kaykit-blue-barracks"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "barracks",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "farm": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-farm"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "farm",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "quarry": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "quarry",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "lumber_mill": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-lumber-mill"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "lumber_mill",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "iron_mine": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "iron_mine",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "market": {
+        "webgl": {
+          "modelIds": [
+            "kaykit-blue-market"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "market",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "academy": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-academy"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "academy",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "wall": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "wall",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "hospital": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "hospital",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "watchtower": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "watchtower",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "stable": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-stable"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "stable",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "archery_range": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-archery-range"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "archery_range",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "siege_workshop": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-siege-workshop"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "siege_workshop",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "embassy": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-embassy"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "embassy",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "warehouse": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-warehouse"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "warehouse",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "castle_gate": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-castle-gate"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": null
+      },
+      "dragon_nest": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "dragon_nest",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "summon_altar": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/icons.svg",
+          "symbol": "summon_altar",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "mill": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/industry-defense.svg",
+          "symbol": "mill",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "bakery": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/industry-defense.svg",
+          "symbol": "bakery",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "defense_tower": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/industry-defense.svg",
+          "symbol": "defense_tower",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "defense_trap": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/industry-defense.svg",
+          "symbol": "defense_trap",
+          "viewBox": "0 0 100 90"
+        }
+      },
+      "defense_gate": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/buildings/industry-defense.svg",
+          "symbol": "defense_gate",
+          "viewBox": "0 0 100 90"
+        }
+      }
+    },
+    "dragons": {
+      "ember_wyrm": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-equipped-dragon"
+          ],
+          "sharedModel": true,
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "dragon-ember_wyrm",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "mist_talon": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-equipped-dragon"
+          ],
+          "sharedModel": true,
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "dragon-mist_talon",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "frost_glimmer": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-equipped-dragon"
+          ],
+          "sharedModel": true,
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "dragon-frost_glimmer",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "storm_rune": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-equipped-dragon"
+          ],
+          "sharedModel": true,
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "dragon-storm_rune",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "jade_guardian": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-equipped-dragon"
+          ],
+          "sharedModel": true,
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "dragon-jade_guardian",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "abyss_wing": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-equipped-dragon"
+          ],
+          "sharedModel": true,
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "dragon-abyss_wing",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "sun_ascendant": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-equipped-dragon"
+          ],
+          "sharedModel": true,
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "dragon-sun_ascendant",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "astral_aegis": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-equipped-dragon"
+          ],
+          "sharedModel": true,
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "dragon-astral_aegis",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "imperial_drake": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-equipped-dragon"
+          ],
+          "sharedModel": true,
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "dragon-imperial_drake",
+          "viewBox": "0 0 100 100"
+        }
+      }
+    },
+    "troops": {
+      "militia": {
+        "webgl": {
+          "modelIds": [
+            "kaykit-adventurers-militia"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "troop-militia",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "swordsman": {
+        "webgl": {
+          "modelIds": [
+            "quaternius-swordsman"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "troop-swordsman",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "spearman": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "troop-spearman",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "archer": {
+        "webgl": {
+          "modelIds": [
+            "kenney-archer"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "troop-archer",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "crossbowman": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "troop-crossbowman",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "cavalry": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "troop-cavalry",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "knight": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "troop-knight",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "mage": {
+        "webgl": {
+          "modelIds": [
+            "kaykit-adventurers-mage"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "troop-mage",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "catapult": {
+        "webgl": {
+          "modelIds": [
+            "kenney-siege-catapult"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "troop-catapult",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "ram": {
+        "webgl": {
+          "modelIds": [
+            "kenney-siege-ram"
+          ],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "troop-ram",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "trebuchet": {
+        "webgl": {
+          "modelIds": [],
+          "fallback": "procedural"
+        },
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "troop-trebuchet",
+          "viewBox": "0 0 100 100"
+        }
+      }
+    },
+    "heroes": {
+      "soldado_basico": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "guard",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "arqueiro_comum": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "archer",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "cavaleiro_iniciante": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "knight",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "curandeiro_aldeia": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "healer",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "capitao_espada": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "commander",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "mestre_arco": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "master-archer",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "cavaleiro_dragao": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "dragon-knight",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "sacerdotisa_luar": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "moon-priestess",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "rei_artur": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "arthur",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "merlin_arquimago": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "mage",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "joana_darc": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "valkyrie",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "genghis_khan": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "raider",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "kael_sunwarden": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "kael",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "amun_ra_solar": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "amun-ra",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "anubis_duat": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "anubis",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "isis_eternal_wings": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "isis",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "horus_eternal_eye": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "horus",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "sekhmet_crimson_lioness": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "sekhmet",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_01": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-01",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_02": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-02",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_03": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-03",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_04": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-04",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_05": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-05",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_06": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-06",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_07": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-07",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_08": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-08",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_09": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-09",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_10": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-10",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_11": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-11",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_12": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-12",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_13": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-13",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_white_14": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-white-14",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_15": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-15",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_16": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-16",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_17": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-17",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_18": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-18",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_19": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-19",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_20": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-20",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_21": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-21",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_22": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-22",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_23": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-23",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_24": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-24",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_25": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-25",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_26": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-26",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_blue_27": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-blue-27",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_purple_28": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-purple-28",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_purple_29": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-purple-29",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_purple_30": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-purple-30",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_purple_31": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-purple-31",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_purple_32": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-purple-32",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_purple_33": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-purple-33",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_purple_34": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-purple-34",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_purple_35": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-purple-35",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_purple_36": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-purple-36",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_gold_37": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-gold-37",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_gold_38": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-gold-38",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_gold_39": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-gold-39",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_gold_40": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-gold-40",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_gold_41": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-gold-41",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_gold_42": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-gold-42",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_gold_43": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-gold-43",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_gold_44": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-gold-44",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_gold_45": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-gold-45",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_gold_46": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-gold-46",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "eldoria_gold_47": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "eldoria-gold-47",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "odin_awakened": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "odin",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "thor_ragnarok": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "thor",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "freya_vanir": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "freya",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "loki_chaos": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "loki",
+          "viewBox": "0 0 320 480"
+        }
+      },
+      "valhalla_king": {
+        "canvas2d": {
+          "atlas": "art/heroes/portraits.svg",
+          "symbol": "valhalla-king",
+          "viewBox": "0 0 320 480"
+        }
+      }
+    },
+    "resources": {
+      "food": {
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "resource-food",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "wood": {
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "resource-wood",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "stone": {
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "resource-stone",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "iron": {
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "resource-iron",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "gold": {
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "resource-gold",
+          "viewBox": "0 0 100 100"
+        }
+      },
+      "gems": {
+        "canvas2d": {
+          "atlas": "art/eldoria/hud.svg",
+          "symbol": "resource-gems",
+          "viewBox": "0 0 100 100"
+        }
+      }
+    },
+    "science": {
+      "scholarship": {
+        "canvas2d": {
+          "atlas": "art/science/icons.svg",
+          "symbol": "scholarship",
+          "viewBox": "0 0 512 512"
+        }
+      },
+      "conscription": {
+        "canvas2d": {
+          "atlas": "art/science/icons.svg",
+          "symbol": "conscription",
+          "viewBox": "0 0 512 512"
+        }
+      },
+      "field_logistics": {
+        "canvas2d": {
+          "atlas": "art/science/icons.svg",
+          "symbol": "field_logistics",
+          "viewBox": "0 0 512 512"
+        }
+      },
+      "military_medicine": {
+        "canvas2d": {
+          "atlas": "art/science/icons.svg",
+          "symbol": "military_medicine",
+          "viewBox": "0 0 512 512"
+        }
+      },
+      "imperial_attack": {
+        "canvas2d": {
+          "atlas": "art/science/icons.svg",
+          "symbol": "imperial_attack",
+          "viewBox": "0 0 512 512"
+        }
+      },
+      "imperial_defense": {
+        "canvas2d": {
+          "atlas": "art/science/icons.svg",
+          "symbol": "imperial_defense",
+          "viewBox": "0 0 512 512"
+        }
+      },
+      "imperial_health": {
+        "canvas2d": {
+          "atlas": "art/science/icons.svg",
+          "symbol": "imperial_health",
+          "viewBox": "0 0 512 512"
+        }
+      }
+    }
+  }
 }

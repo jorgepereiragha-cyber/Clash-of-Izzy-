@@ -1,6 +1,23 @@
 // Cliente de presença: não altera estado de jogo e não expõe o token Bearer ao WebSocket.
 const TICKET_PATTERN = /^[a-f0-9-]{72}$/i;
 const MAX_RETRIES = 5;
+const RECOVERY_COOLDOWN_MS = 60000;
+
+// Equal jitter spreads reconnects while preserving a nonzero delay.
+export function realtimeRetryDelay(attempt, random = Math.random) {
+  const n = Number.isSafeInteger(attempt) ? Math.max(1, Math.min(6, attempt)) : 1;
+  const cap = Math.min(30000, 1000 * (2 ** (n - 1)));
+  const sample = random();
+  const fraction = Number.isFinite(sample) ? Math.max(0, Math.min(1, sample)) : 0.5;
+  return Math.floor(cap / 2 + fraction * cap / 2);
+}
+
+// Spread periodic heartbeats across clients after synchronized login/reconnect.
+export function realtimeHeartbeatDelay(random = Math.random) {
+  const sample = random();
+  const fraction = Number.isFinite(sample) ? Math.max(0, Math.min(1, sample)) : 0.5;
+  return Math.floor(27000 + fraction * 6000);
+}
 
 export function readGameToken(storageA, storageB) {
   for (const storage of [storageA, storageB]) {
@@ -22,8 +39,18 @@ export function readRealtimePacket(raw) {
     }
     if (packet?.type === "connected") return { type: "connected" };
     if (packet?.type === "pong") return { type: "pong" };
+    if (packet?.type === "world_changed") return { type: "world_changed" };
   } catch {}
   return null;
+}
+
+// The Worker sends delta-seconds on 429. Also accept HTTP-date for 503.
+export function realtimeRetryAfterMs(value, now = Date.now()) {
+  if (typeof value !== "string" || !value.trim()) return 0;
+  const raw = value.trim();
+  const delay = /^\d+$/.test(raw) ? Number(raw) * 1000 :
+    /^[A-Za-z]{3}, /.test(raw) ? Date.parse(raw) - now : NaN;
+  return Number.isFinite(delay) && delay > 0 ? Math.min(delay, 86400000) : 0;
 }
 
 export async function requestRealtimeTicket({ token, fetchImpl = fetch, signal } = {}) {
@@ -40,7 +67,14 @@ export async function requestRealtimeTicket({ token, fetchImpl = fetch, signal }
     },
     signal
   });
-  if (response.status !== 201) throw new Error("ticket-unavailable");
+  if (response.status === 401 || response.status === 403) throw new Error("session-rejected");
+  if (response.status !== 201) {
+    const error = new Error("ticket-unavailable");
+    if (response.status === 429 || response.status === 503) {
+      error.retryAfter = response.headers.get("Retry-After");
+    }
+    throw error;
+  }
   const data = await response.json();
   if (!TICKET_PATTERN.test(String(data.ticket || ""))) throw new Error("invalid-ticket");
   const room = data.room === undefined ? null : data.room;
@@ -55,6 +89,9 @@ export function startRealtimePresence({
   windowRef = window,
   fetchImpl = fetch,
   WebSocketImpl = WebSocket,
+  onWorldChanged = () => {},
+  timers = globalThis,
+  now = Date.now,
 } = {}) {
   const status = documentRef.getElementById("eldoriaPresence");
   if (!status) return () => {};
@@ -64,13 +101,29 @@ export function startRealtimePresence({
   let heartbeatTimer = null;
   let attempts = 0;
   let pendingTicketController = null;
+  let deadlineTimer = null;
+  let awaitingPong = false;
+  let retryNotBefore = 0;
   const update = message => { status.textContent = message; };
 
   function clearTimers() {
-    if (reconnectTimer !== null) clearTimeout(reconnectTimer);
-    if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
+    if (reconnectTimer !== null) timers.clearTimeout(reconnectTimer);
+    if (heartbeatTimer !== null) timers.clearInterval(heartbeatTimer);
+    clearDeadline();
+    awaitingPong = false;
     reconnectTimer = null;
     heartbeatTimer = null;
+  }
+
+  function clearDeadline() {
+    if (deadlineTimer !== null) timers.clearTimeout(deadlineTimer);
+    deadlineTimer = null;
+  }
+
+  function connectionFailed(message) {
+    disconnect();
+    update(message);
+    retry();
   }
 
   function disconnect() {
@@ -87,22 +140,44 @@ export function startRealtimePresence({
   }
 
   function retry() {
-    if (!active || documentRef.hidden || !windowRef.navigator.onLine || attempts >= MAX_RETRIES) {
-      if (attempts >= MAX_RETRIES) update("Tempo real indisponível; atualize para tentar novamente.");
+    if (!active || documentRef.hidden || !windowRef.navigator.onLine) return;
+    if (reconnectTimer !== null) return;
+    // A prolonged outage must not require a page reload; stagger recovery across clients.
+    if (attempts >= MAX_RETRIES) {
+      update("Tempo real indisponível; nova tentativa automática em breve.");
+      const cooldown = Math.max(RECOVERY_COOLDOWN_MS + realtimeRetryDelay(6), retryNotBefore - now());
+      reconnectTimer = timers.setTimeout(() => {
+        reconnectTimer = null;
+        attempts = 0;
+        connect();
+      }, cooldown);
       return;
     }
     attempts++;
-    const delay = Math.min(30000, 1000 * (2 ** (attempts - 1)));
-    reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, delay);
+    const delay = Math.max(realtimeRetryDelay(attempts), retryNotBefore - now());
+    reconnectTimer = timers.setTimeout(() => { reconnectTimer = null; connect(); }, delay);
   }
 
   async function connect() {
-    if (!active || documentRef.hidden || !windowRef.navigator.onLine || socket || pendingTicketController) return;
+    if (!active || documentRef.hidden || !windowRef.navigator.onLine || socket || pendingTicketController || reconnectTimer !== null) return;
+    if (retryNotBefore > now()) {
+      // Resume/online events must not bypass server-directed backpressure.
+      reconnectTimer = timers.setTimeout(() => { reconnectTimer = null; connect(); }, retryNotBefore - now());
+      return;
+    }
     if (windowRef.location.protocol !== "https:") {
       update("Tempo real requer HTTPS.");
       return;
     }
-    const token = readGameToken(windowRef.localStorage, windowRef.sessionStorage);
+    // Storage properties themselves can throw SecurityError in restricted WebViews.
+    // Read lazily so an unavailable localStorage never blocks sessionStorage.
+    let token = "";
+    for (const key of ["localStorage", "sessionStorage"]) {
+      try {
+        token = readGameToken(windowRef[key], null);
+        if (token) break;
+      } catch {}
+    }
     if (!token) {
       update("Entre na conta para usar o tempo real.");
       return;
@@ -110,26 +185,43 @@ export function startRealtimePresence({
     update("Conectando ao tempo real…");
     const controller = new AbortController();
     pendingTicketController = controller;
+    deadlineTimer = timers.setTimeout(() => {
+      if (pendingTicketController === controller) connectionFailed("Tempo real: solicitação expirou; reconectando.");
+    }, 15000);
     try {
       const { ticket, room } = await requestRealtimeTicket({ token, fetchImpl, signal: controller.signal });
       if (pendingTicketController !== controller || !active || documentRef.hidden || !windowRef.navigator.onLine) return;
+      clearDeadline();
       const address = "wss://" + windowRef.location.host + "/api/realtime/eldoria" +
         (room === null ? "" : "?room=" + room);
       const client = new WebSocketImpl(address, ["coi-eldoria", "coi-ticket." + ticket]);
       socket = client;
+      deadlineTimer = timers.setTimeout(() => {
+        if (socket === client) connectionFailed("Tempo real: conexão expirou; reconectando.");
+      }, 15000);
       client.addEventListener("open", () => {
         if (!active || socket !== client) return;
-        attempts = 0;
+        clearDeadline();
+        awaitingPong = false;
         update("Tempo real conectado; aguardando presença.");
-        heartbeatTimer = setInterval(() => {
-          if (client.readyState === WebSocketImpl.OPEN) {
-            client.send(JSON.stringify({ type: "ping" }));
+        heartbeatTimer = timers.setInterval(() => {
+          if (socket !== client) return;
+          if (awaitingPong || client.readyState !== WebSocketImpl.OPEN) {
+            connectionFailed("Tempo real sem resposta; reconectando.");
+            return;
           }
-        }, 30000);
+          awaitingPong = true;
+          try { client.send(JSON.stringify({ type: "ping" })); }
+          catch { connectionFailed("Falha no sinal de atividade; reconectando."); }
+        }, realtimeHeartbeatDelay());
+        // Invalidations may have been missed during the disconnect.
+        onWorldChanged();
       });
       client.addEventListener("message", event => {
         if (socket !== client) return;
         const packet = readRealtimePacket(event.data);
+        if (packet?.type === "pong") { awaitingPong = false; attempts = 0; return; }
+        if (packet?.type === "world_changed") { onWorldChanged(); return; }
         if (packet?.type === "presence") {
           update("Presença na sala: " + packet.online + " conexões");
         }
@@ -137,19 +229,36 @@ export function startRealtimePresence({
       client.addEventListener("close", () => {
         if (socket !== client) return;
         socket = null;
-        if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
-        heartbeatTimer = null;
+        clearTimers();
         update("Tempo real desconectado.");
         retry();
       });
-      client.addEventListener("error", () => { update("Falha na conexão em tempo real."); });
-    } catch {
-      if (pendingTicketController === controller && active && !controller.signal.aborted) {
-        update("Tempo real temporariamente indisponível.");
+      client.addEventListener("error", () => {
+        // A delayed error from a replaced socket must not change the new session.
+        if (!active || socket !== client) return;
+        disconnect();
+        update("Falha na conexão em tempo real; tentando reconectar.");
         retry();
+      });
+    } catch (error) {
+      if (pendingTicketController === controller && active && !controller.signal.aborted) {
+        if (error?.message === "session-rejected") {
+          update("Sessão não autorizada para o tempo real; entre na conta novamente.");
+        } else {
+          const retryAfter = realtimeRetryAfterMs(error?.retryAfter, now());
+          if (retryAfter > 0) {
+            // Add a small jitter so clients receiving the same deadline do not retry together.
+            retryNotBefore = Math.max(retryNotBefore, now() + retryAfter + realtimeRetryDelay(1));
+          }
+          update("Tempo real temporariamente indisponível.");
+          retry();
+        }
       }
     } finally {
-      if (pendingTicketController === controller) pendingTicketController = null;
+      if (pendingTicketController === controller) {
+        pendingTicketController = null;
+        if (!socket) clearDeadline();
+      }
     }
   }
 

@@ -33,7 +33,8 @@ test("Worker-only publication never migrates production D1 and checks live Worke
   assert.doesNotMatch(workflow,/d1 execute[^\n]*--remote/);
   assert.doesNotMatch(workflow,/time-travel restore/);
   assert.match(workflow,/deploy --dry-run/);
-  assert.match(workflow,/run: npx wrangler --config wrangler\.jsonc deploy/);
+  assert.match(workflow,/^\s*npx wrangler --config wrangler\.jsonc deploy --var "ELDORIA_RELEASE_SHA:\$GITHUB_SHA"\s*$/m);
+  assert.ok(workflow.includes('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"'));
   assert.match(workflow,/node scripts\/check-android-release-server\.mjs/);
   assert.match(workflow,/node scripts\/production-smoke\.js/);
 });

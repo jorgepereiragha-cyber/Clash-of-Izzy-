@@ -50,6 +50,20 @@ function makeKingdomState() {
     troops: [{ unit_type: "militia", tier: 1, quantity: 15 }],
     armyCount: 15,
     troopCapacity: 1000,
+    // Match the authoritative Worker training catalog; absence must fail closed.
+    trainingOptions: {
+      militia: {building:"barracks",cost:{food:12,wood:2,iron:0}},
+      swordsman: {building:"barracks",cost:{food:22,wood:4,iron:3}},
+      spearman: {building:"barracks",cost:{food:18,wood:5,iron:2}},
+      archer: {building:"archery_range",cost:{food:20,wood:7,iron:1}},
+      crossbowman: {building:"archery_range",cost:{food:28,wood:9,iron:5}},
+      cavalry: {building:"stable",cost:{food:35,wood:8,iron:8}},
+      knight: {building:"stable",cost:{food:50,wood:10,iron:15}},
+      mage: {building:"academy",cost:{food:42,wood:18,iron:10}},
+      catapult: {building:"siege_workshop",cost:{food:70,wood:45,iron:20}},
+      ram: {building:"siege_workshop",cost:{food:60,wood:55,iron:18}},
+      trebuchet: {building:"siege_workshop",cost:{food:90,wood:75,iron:30}},
+    },
     research: [],
     marches: [],
     territories: [],
@@ -62,10 +76,10 @@ function makeKingdomState() {
   };
 }
 
-async function installApiFixtures(page) {
+async function installApiFixtures(page, overrides = {}) {
   const actions = [];
   const stateRequests = [];
-  const state = makeKingdomState();
+  const state = { ...makeKingdomState(), ...overrides };
 
   await page.addInitScript(token => {
     window.localStorage.setItem("coi_game_token", token);
@@ -135,7 +149,7 @@ test.describe("Mobile kingdom rendering", () => {
       .toHaveText("2.100");
     await expect(page.locator("#resources .resource").filter({ hasText: "Ouro" }).locator("b"))
       .toHaveText("3.000");
-    await expect(page.locator("#resources .resource").filter({ hasText: "Gemas" }).locator("b"))
+    await expect(page.locator("#resources .resource").filter({ hasText: "Diamantes" }).locator("b"))
       .toHaveText("150");
 
     const displayedResources = await page.locator("#resources .resource b").allTextContents();
@@ -217,7 +231,9 @@ test.describe("Mobile kingdom rendering", () => {
   });
 
   test("upgrade and training controls submit the expected game actions", async ({ page }) => {
-    const { actions } = await installApiFixtures(page);
+    const { actions } = await installApiFixtures(page, {
+      buildings: [...makeKingdomState().buildings, {building_type:"archery_range",level:1}],
+    });
     await page.goto("/kingdom.html");
     await expect(page.locator("#game")).toBeVisible();
 
@@ -234,6 +250,132 @@ test.describe("Mobile kingdom rendering", () => {
     await expect(page.locator("#coiActionNotice")).toContainText("Treinamento iniciado");
     await expect(page.locator("#status")).toContainText("Reino sincronizado");
 
+  });
+
+
+  test("training refuses absent facilities and unaffordable quantities", async ({ page }) => {
+    const { actions } = await installApiFixtures(page);
+    await page.goto("/kingdom.html");
+    await expect(page.locator("#trainButton")).toBeEnabled();
+    await page.locator("#unitType").selectOption("archer");
+    await expect(page.locator("#trainingQuote")).toContainText("Edifício necessário");
+    await expect(page.locator("#trainButton")).toBeDisabled();
+    expect(actions).toHaveLength(0);
+    await page.locator("#unitType").selectOption("militia");
+    await page.locator("#unitQuantity").fill("101");
+    await expect(page.locator("#trainButton")).toBeDisabled();
+    expect(actions).toHaveLength(0);
+  });
+
+  test("training blocks missing catalog and insufficient resources", async ({ page }) => {
+    const state=makeKingdomState();
+    await installApiFixtures(page,{kingdom:{...state.kingdom,food:0},trainingOptions:{militia:state.trainingOptions.militia}});
+    await page.goto("/kingdom.html");
+    await expect(page.locator("#trainingQuote")).toContainText("Recursos insuficientes");
+    await expect(page.locator("#trainButton")).toBeDisabled();
+    await page.locator("#unitType").selectOption("archer");
+    await expect(page.locator("#trainingQuote")).toContainText("Tropa indisponível");
+    await expect(page.locator("#trainButton")).toBeDisabled();
+  });
+
+  test("selecting a city building shows details without submitting an upgrade", async ({ page }) => {
+    const { actions } = await installApiFixtures(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/kingdom.html");
+    await expect(page.locator("#coiCitySelection")).toBeHidden();
+
+    const farm = page.locator('#city .building[data-building="farm"]');
+    await farm.click();
+    await expect(farm).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#coiCitySelection")).toBeVisible();
+    await expect(page.locator("#coiCitySelectionName")).toHaveText("Fazenda");
+    await expect(page.locator("#coiCitySelectionLevel")).toContainText("Nível 2");
+    expect(actions).toHaveLength(0);
+
+    await page.locator("#coiCitySelectionDetails").click();
+    await expect(page.locator('#buildings [data-upgrade="farm"]')).toBeFocused();
+    expect(actions).toHaveLength(0);
+
+    await page.locator("#coiCitySelectionClose").focus();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#coiCitySelection")).toBeHidden();
+    await expect(farm).toHaveAttribute("aria-pressed", "false");
+    await expect(farm).toBeFocused();
+  });
+
+  test("high-capability Android previews all 16 buildings and retains nine safe 2D controls", async ({ page }) => {
+    const types = [
+      "castle", "barracks", "farm", "quarry",
+      "lumber_mill", "iron_mine", "market", "academy",
+      "wall", "hospital", "watchtower", "stable",
+      "archery_range", "siege_workshop", "embassy", "warehouse"
+    ];
+    const buildings = types.map((building_type, index) => ({
+      building_type, level: index === 0 ? 8 : (index % 4) + 1
+    }));
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "deviceMemory", { configurable: true, value: 12 });
+      Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, value: 12 });
+      localStorage.setItem("coi_graphics_preference", "high");
+      window.__coiObservedProjections = [];
+      window.addEventListener("coi:kingdom-projection", event => {
+        window.__coiObservedProjections.push(event.detail?.positions || []);
+      });
+    });
+    await installApiFixtures(page, { buildings });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/kingdom.html");
+    await expect(page.locator("#game")).toBeVisible();
+    await expect(page.locator("#city .building")).toHaveCount(16);
+    await expect(page.locator("#city #kingdom3d")).toBeAttached();
+    await expect.poll(() => page.evaluate(() => window.__coiObservedProjections.at(-1)?.length)).toBe(16);
+    const metrics = await page.evaluate(() => {
+      const buttons = [...document.querySelectorAll("#city .building")];
+      const stage = document.getElementById("city").getBoundingClientRect();
+      return {
+        tier: window.__coiKingdomQuality?.tier,
+        visible: buttons.filter(button => !button.hidden).length,
+        width: document.documentElement.scrollWidth,
+        viewport: window.innerWidth,
+        targetCenters: buttons.filter(button => !button.hidden).map(button => {
+          const rect = button.getBoundingClientRect();
+          return {
+            name: button.dataset.building,
+            centerX: Math.round(rect.x + rect.width / 2 - stage.x),
+            centerY: Math.round(rect.y + rect.height / 2 - stage.y)
+          };
+        })
+      };
+    });
+    expect(metrics.tier).toBe("high");
+    expect(metrics.visible).toBe(16);
+    expect(metrics.width).toBeLessThanOrEqual(metrics.viewport + 1);
+    expect(new Set(metrics.targetCenters.map(target => target.centerX + ":" + target.centerY)).size).toBe(16);
+    // Dense 3D retains full accessible names while showing short captions.
+    const archers = page.locator('#city .building[data-building="archery_range"]');
+    await expect(archers).toHaveAttribute("aria-label", /Campo de arqueiros, nível/);
+    await expect(archers.locator("strong")).toHaveAttribute("data-compact", "Arqueiros");
+    // Even a sixteenth building can be selected without placing a game order.
+    await page.locator('#city .building[data-building="warehouse"]').click();
+    await expect(page.locator("#coiCitySelectionName")).toHaveText("Armazém");
+    await expect(page.locator("#coiCitySelectionLevel")).toContainText("Nível 4");
+    await page.locator("#coiCitySelectionClose").click();
+    await mkdir("test-results/visual-preview", { recursive: true });
+    await page.locator(".coi-city-stage").screenshot({
+      path: "test-results/visual-preview/cidade-16-edificios-390px.png"
+    });
+
+    // Trigger the actual canvas WebGL loss handler. Dispatching only the
+    // fallback notice would leave the WebGL renderer alive, which can emit a
+    // late projection and incorrectly reveal all sixteen buttons again.
+    await page.evaluate(() => {
+      const canvas = document.getElementById("kingdom3d");
+      canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
+    });
+    await expect(page.locator("#city #kingdom3d")).toHaveCount(0);
+    await expect(page.locator("#coiCityCameraControls")).toBeHidden();
+    await expect.poll(() => page.locator("#city .building:visible").count()).toBe(9);
+    await expect(page.locator('#city .building[data-building="castle"]')).toBeVisible();
   });
 
   test("graphics preferences persist and 2D mode keeps mobile controls usable", async ({ page }) => {
@@ -275,3 +417,37 @@ test.describe("Mobile kingdom rendering", () => {
   });
 
 });
+
+test("2D city paints local atlas art and troop preview follows selection",async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem("coi_graphics_preference","2d"));
+ await installApiFixtures(page);
+ await page.goto("/kingdom.html");
+ await expect(page.locator("#status")).toContainText("Reino sincronizado");
+ await expect(page.locator("#city .building.canvas-art-ready")).toHaveCount(9);
+ await expect(page.locator("#city canvas#kingdom3d")).toHaveCount(0);
+ await expect(page.locator("#resources .coi-entity-art")).toHaveCount(6);
+ await page.locator("#unitType").selectOption("archer");
+ await expect(page.locator("#coiTroopArtPreview use")).toHaveAttribute("href","/assets/art/eldoria/hud.svg#troop-archer");
+ await expect(page.locator('#city [data-building="castle"]')).toBeVisible();
+ await mkdir("test-results/beta-visual",{recursive:true});
+ await page.locator("#city").screenshot({path:"test-results/beta-visual/eldoria-canvas-atlas.png",animations:"disabled"});
+});
+
+ test("2D city paints local atlas art for saved dragon nest and summon altar",async({page})=>{
+ const {CITY_FOOTPRINTS}=await import("../../city-layout-rules.js");
+ await page.addInitScript(()=>localStorage.setItem("coi_graphics_preference","2d"));
+ await installApiFixtures(page,{
+   cityLayout:{min:-25,max:25,footprints:CITY_FOOTPRINTS},
+   specialCityCatalog:{dragon_nest:{name:"Ninho de Dragões",width:3,height:3},summon_altar:{name:"Altar de Convocação",width:3,height:3}},
+   specialCityBuildings:[{building_type:"dragon_nest",grid_x:8,grid_z:8,width:3,height:3},{building_type:"summon_altar",grid_x:14,grid_z:8,width:3,height:3}],
+   buildings:makeKingdomState().buildings.map((b,i)=>({...b,position_x:-20+i*5,position_z:-18}))
+ });
+ await page.goto("/kingdom.html");
+ await expect(page.locator("#status")).toContainText("Reino sincronizado");
+ await page.locator("#coiCityLayout summary").click();
+ await expect(page.locator("#coiCityGrid")).toHaveAttribute("data-special-art-count","2");
+ await page.locator("#coiCityBuilding").selectOption("dragon_nest");
+ await expect(page.locator("#coiCityX")).toHaveValue("8");
+ await mkdir("test-results/beta-visual",{recursive:true});
+ await page.locator("#coiCityGrid").screenshot({path:"test-results/beta-visual/special-landmarks-layout.png"});
+ });

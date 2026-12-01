@@ -87,3 +87,14 @@ test("5M beta launch requires protected overflow before remote writes and verifi
  assert.ok(health.includes('overflow.status!==403'));
  assert.ok(health.includes('body.releaseSha===process.env.EXPECTED_SHA'));
 });
+
+test("reconciled candidate preserves nickname asset isolation and SHA for beta",()=>{
+ const worker=readFileSync(new URL("../worker.js",import.meta.url),"utf8");
+ for(const path of ["../.assetsignore","../.assetsignore.beta"]){
+  const ignore=readFileSync(new URL(path,import.meta.url),"utf8");
+  assert.ok(ignore.split(/\r?\n/).includes("eldoria-nickname-availability.js"));
+ }
+ assert.ok(worker.includes('if(url.pathname==="/api/game/nickname/availability")'));
+ assert.ok(worker.includes('releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"'));
+ assert.ok(workflow.includes("'beta/**' eldoria-nickname-availability.js; do"));
+});
