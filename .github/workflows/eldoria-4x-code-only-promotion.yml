@@ -41,6 +41,11 @@ jobs:
           assert len(blocks)>=4
           for block in blocks:ast.parse("\n".join(line[10:] for line in block.splitlines()))
           assert not re.search(r"^\s*npx.*d1 migrations apply.*--remote",s,re.M)
+          # Preflight checks prior infrastructure; only post-deploy may require the target SHA.
+          pre=s.split("- name: Registrar versao anterior",1)[1].split("- name: Publicar apenas Worker",1)[0]
+          assert "assertInfrastructureOnlyServer(health,response.status)" in pre and "EXPECTED_ELDORIA_SHA" not in pre
+          post=s.split("- name: Verificar 4X, SHA, pagamentos e assets publicados",1)[1]
+          assert 'EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs' in post
           # GITHUB_ENV only becomes available in subsequent runner steps.
           assert re.search(r"^          PY\n      - name: Validar auditoria Cloudflare e pagamentos com ambiente normalizado\n        run: \|\n          set -euo pipefail\n          node scripts/cloudflare-remote-audit\.mjs\n",s,re.M)
           db=sqlite3.connect(":memory:")
@@ -195,7 +200,16 @@ jobs:
         if: ${{ inputs.audit_only == false }}
         run: |
           set -euo pipefail
-          EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs --infrastructure-only
+          # Before deployment, validate the existing infrastructure, not the future release SHA.
+          # The exact approved SHA remains mandatory after deployment.
+          node --input-type=module - <<'JS'
+          import { LIVE_API_URL, assertInfrastructureOnlyServer } from "./scripts/check-android-release-server.mjs";
+          const response=await fetch(LIVE_API_URL,{redirect:"error",cache:"no-store",headers:{Accept:"application/json","Cache-Control":"no-cache"},signal:AbortSignal.timeout(12000)});
+          const health=await response.json();
+          assertInfrastructureOnlyServer(health,response.status);
+          const previousSha=typeof health.releaseSha==="string" && /^[a-f0-9]{40}$/.test(health.releaseSha) ? health.releaseSha : "not-reported";
+          console.log("Previous public release SHA: "+previousSha+"; infrastructure ready, gameplay closed; APK not authorized");
+          JS
           python3 - <<'PY'
           import datetime,json,os,re,urllib.request
           url="https://api.cloudflare.com/client/v4/accounts/"+os.environ["CLOUDFLARE_ACCOUNT_ID"]+"/workers/scripts/clash-of-izzy/deployments"
