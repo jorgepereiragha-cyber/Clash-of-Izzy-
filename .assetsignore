@@ -105,3 +105,6 @@ scripts/*.mjs
 
 # Server-only production clock.
 production-clock.js
+
+# Server-only nickname availability module.
+eldoria-nickname-availability.js
