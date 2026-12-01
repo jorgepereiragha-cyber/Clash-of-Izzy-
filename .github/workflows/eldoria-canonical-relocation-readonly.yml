@@ -1,13 +1,37 @@
-name: Provar realocacao canonica Eldoria (somente leitura)
+name: Provar e aplicar realocacao canonica Eldoria (protegida)
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "proof = leitura; apply = escrita protegida"
+        type: choice
+        options: [proof, apply]
+        default: proof
+        required: true
+      confirm_quiescent:
+        description: "Confirmo manutencao sem escritas de jogadores nem deploys concorrentes"
+        type: boolean
+        default: false
+      proof_run_id:
+        description: "ID da prova remota aprovada no mesmo SHA (apply)"
+        type: string
+        required: false
+      snapshot_sha256:
+        description: "snapshotSha256 da prova (apply)"
+        type: string
+        required: false
+      plan_sha256:
+        description: "planSha256 da prova (apply)"
+        type: string
+        required: false
 permissions:
   contents: read
+  actions: read
 jobs:
   prove:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     environment: production
     concurrency:
       group: clash-of-izzy-cloudflare-production
@@ -16,13 +40,45 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Provar planejador em SQLite isolado
-        run: node --test tests/canonical-world-snapshot.test.mjs tests/canonical-world-relocation.test.mjs
-      - name: Consultar D1 sem escrita e simular realocacao em memoria
+      - name: Provar planejador, lote atomico e identidade em SQLite isolado
+        run: node --test tests/canonical-world-snapshot.test.mjs tests/canonical-world-relocation.test.mjs tests/canonical-relocation-batch.test.mjs tests/canonical-relocation-production-gate.test.mjs
+      - name: Validar evidencias e janela antes de qualquer escrita
+        if: ${{ inputs.mode == 'apply' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROOF_RUN_ID: ${{ inputs.proof_run_id }}
+          CONFIRM_QUIESCENT: ${{ inputs.confirm_quiescent }}
+        run: |
+          set -euo pipefail
+          test "$CONFIRM_QUIESCENT" = true
+          git diff --exit-code f61669ea49f36cf6eb7305c9e56bbc567204c307 HEAD -- scripts/prove-d1-preview-atomicity.mjs .github/workflows/eldoria-d1-preview-atomicity.yml
+          python3 - <<'PY'
+          import json,os,re,urllib.request
+          base="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/runs"
+          def get(path):
+              req=urllib.request.Request(base+path,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+              with urllib.request.urlopen(req,timeout=25) as r:return json.load(r)
+          rid=os.environ["PROOF_RUN_ID"]
+          assert re.fullmatch(r"[1-9][0-9]*",rid),"Proof run ID required"
+          def passed(run,path,sha):
+              return run["status"]=="completed" and run["conclusion"]=="success" and run["head_sha"]==sha and run["head_branch"]=="main" and run["path"].split("@")[0]==".github/workflows/"+path
+          p=get("/"+rid)
+          assert passed(p,"eldoria-canonical-relocation-readonly.yml",os.environ["GITHUB_SHA"]) and p["event"]=="workflow_dispatch","Approved proof at current SHA required"
+          assert passed(get("/46747146867"),"eldoria-d1-preview-atomicity.yml","f61669ea49f36cf6eb7305c9e56bbc567204c307"),"Preview atomicity proof missing"
+          runs=get("?head_sha="+os.environ["GITHUB_SHA"]+"&per_page=100")["workflow_runs"]
+          assert any(passed(r,"ci.yml",os.environ["GITHUB_SHA"]) for r in runs),"CI approval at current SHA required"
+          PY
+          node scripts/check-worker-only-payment-state.mjs
+      - name: Auditar identidades, simular e aplicar somente quando autorizado
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node scripts/prove-canonical-relocation-readonly.mjs
+          RELOCATION_MODE: ${{ inputs.mode }}
+          CONFIRM_QUIESCENT: ${{ inputs.confirm_quiescent }}
+          SNAPSHOT_SHA256: ${{ inputs.snapshot_sha256 }}
+          PLAN_SHA256: ${{ inputs.plan_sha256 }}
+        run: node scripts/apply-canonical-world-relocation.mjs
