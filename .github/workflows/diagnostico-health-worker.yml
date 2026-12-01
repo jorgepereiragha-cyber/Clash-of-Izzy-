@@ -15,14 +15,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Consultar apenas endpoint publico de saude
         shell: bash
         run: |
           set -euo pipefail
           url="https://clash-of-izzy.jorgepereiragha.workers.dev/api/health"
-          status="$(curl --silent --show-error --max-time 20 --location-trusted --max-redirs 0 -o "$RUNNER_TEMP/coi-health.json" -w '%{http_code}' "$url")"
+          status="$(curl --silent --show-error --max-time 20 --max-redirs 0 -H 'Cache-Control: no-cache' -H 'Accept: application/json' -o "$RUNNER_TEMP/coi-health.json" -w '%{http_code}' "$url")"
           HTTP_STATUS="$status" python3 - <<'PY'
-          import json, os, re
+          import json, os, re, pathlib
           path = os.path.join(os.environ["RUNNER_TEMP"], "coi-health.json")
           try:
               with open(path, encoding="utf-8") as f:
@@ -34,15 +37,27 @@ jobs:
           checks = data.get("checks") if isinstance(data.get("checks"), dict) else {}
           safe_checks = {key: checks.get(key) is True for key in ("database", "session", "schema")}
           tables = data.get("missingTables")
-          safe_tables = [
-              table for table in tables[:50]
-              if isinstance(table, str) and re.fullmatch(r"[A-Za-z0-9_]{1,64}", table)
-          ] if isinstance(tables, list) else None
+          # Only disclose identifiers present in the checked-out migration catalog.
+          catalog = {}
+          for migration in sorted(pathlib.Path("migrations").glob("*.sql")):
+              if not re.fullmatch(r"[0-9]{4}_[A-Za-z0-9_]+\.sql", migration.name):
+                  continue
+              sql = migration.read_text(encoding="utf-8")
+              for match in re.finditer(r'\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`\[]?([A-Za-z_][A-Za-z0-9_]{0,63})', sql, re.IGNORECASE):
+                  catalog.setdefault(match.group(1), []).append(migration.name)
+          safe_tables = sorted(set(table for table in tables[:50]
+              if isinstance(table, str) and table in catalog)) if isinstance(tables, list) else None
+          missing_count = len(tables) if isinstance(tables, list) else None
+          unresolved_count = missing_count - len(safe_tables) if missing_count is not None else None
+          candidates = {table: catalog[table] for table in (safe_tables or [])}
+          triggers = data.get("missingTriggers")
+          missing_trigger_count = len(triggers) if isinstance(triggers, list) else None
           ready = (
               os.environ["HTTP_STATUS"] == "200" and data.get("ok") is True
               and data.get("status") == "ready"
               and data.get("androidApiContract") == "eldoria-android-v1"
-              and all(safe_checks.values()) and safe_tables == []
+              and all(safe_checks.values()) and missing_count == 0
+              and ("missingTriggers" not in data or missing_trigger_count == 0)
           )
           print(json.dumps({
               "httpStatus": os.environ["HTTP_STATUS"],
@@ -50,8 +65,13 @@ jobs:
               "readyForAndroid": ready,
               "androidContractValid": data.get("androidApiContract") == "eldoria-android-v1",
               "checks": safe_checks,
-              "missingTables": safe_tables
+              "missingTables": safe_tables,
+              "missingTablesCount": missing_count,
+              "unresolvedTableCount": unresolved_count,
+              "candidateMigrationFiles": candidates,
+              "missingTriggersCount": missing_trigger_count,
+              "checkedOutSha": os.environ.get("GITHUB_SHA", "")
           }, sort_keys=True))
           if not ready:
-              print("::warning::Backend ainda nao atende aos requisitos do APK oficial. Nenhuma migracao/deploy executado.")
+              print("::warning::Backend ainda nao atende aos requisitos do APK oficial. Nenhuma migracao/deploy executado. Candidatos do catalogo nao comprovam historico D1 nem SHA publicado.")
           PY
