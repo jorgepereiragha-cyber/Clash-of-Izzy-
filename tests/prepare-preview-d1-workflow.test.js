@@ -33,6 +33,10 @@ test("Preview preparation uses canonical main and verifies actual remote history
   assert.match(workflow, /github.ref == 'refs\/heads\/main'/);
   assert.match(workflow, /\bmain\) ;;/);
   assert.doesNotMatch(workflow, /release\/one-shared-realm-early-access/);
+  assert.match(workflow, /ref: \$\{\{ github\.sha \}\}/);
+  assert.doesNotMatch(workflow, /ref: \$\{\{ inputs\.target_branch \}\}/);
+  const pin = workflow.indexOf('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
+  assert.ok(pin >= 0 && pin < workflow.indexOf("npm test"));
   const browser = workflow.indexOf("npx playwright install --with-deps chromium");
   const tests = workflow.indexOf("npm test");
   const apply = workflow.indexOf("d1 migrations apply PREVIEW_DB --remote");
