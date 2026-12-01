@@ -1,5 +1,6 @@
 import {DatabaseSync} from "node:sqlite";
 import {createHash} from "node:crypto";
+import {pathToFileURL} from "node:url";
 import {inspectCanonicalSnapshot} from "./audit-canonical-world-snapshot.mjs";
 import {planCanonicalRelocation} from "./plan-canonical-world-relocation.mjs";
 
@@ -18,14 +19,14 @@ const fields=Object.entries(tables).flatMap(([name,[cols]])=>[
  "(SELECT CASE WHEN COUNT(*)<="+cap+" THEN json_group_array(json_array("+cols+")) END FROM (SELECT * FROM "+name+" LIMIT "+(cap+1)+")) AS "+name
 ]);
 for(const [table,where] of Object.entries(states))fields.push("(SELECT COUNT(*) FROM "+table+" WHERE "+where+") AS "+table+"_active");
-const sql="SELECT "+fields.join(",");
-function simulate(row){
+export const snapshotSql="SELECT "+fields.join(",");
+export function simulate(row){
  const db=new DatabaseSync(":memory:");
  try{
   for(const [name,[,schema]] of Object.entries(tables)){
    const count=row[name+"_count"];
    if(!Number.isSafeInteger(count)||count<0||count>cap||typeof row[name]!=="string")throw Error("Snapshot limit/schema: "+name);
-   const entries=JSON.parse(row[name]);
+   let entries;try{entries=JSON.parse(row[name]);}catch{throw Error("Invalid snapshot JSON: "+name);}
    if(!Array.isArray(entries)||entries.length!==count)throw Error("Snapshot count mismatch: "+name);
    db.exec("CREATE TABLE "+name+"("+schema+")");
    const width=schema.split(",").length;
@@ -69,11 +70,13 @@ async function main(){
  if(!metadata.ok)throw Error("D1 metadata HTTP "+metadata.status);
  const m=await metadata.json();
  if(m.success!==true||m.result?.uuid!==uuid)throw Error("D1 identity mismatch");
- const response=await fetch(base+"/query",{method:"POST",headers,body:JSON.stringify({sql}),redirect:"error",signal:AbortSignal.timeout(30000)});
+ const response=await fetch(base+"/query",{method:"POST",headers,body:JSON.stringify({sql:snapshotSql}),redirect:"error",signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error("D1 SELECT HTTP "+response.status);
  const data=await response.json();
  if(data.success!==true||data.result?.length!==1||data.result[0].success!==true||data.result[0].results?.length!==1)throw Error("D1 SELECT result invalid");
  const result=simulate(data.result[0].results[0]);
  console.log(JSON.stringify(result,null,2));
 }
-main().catch(e=>{console.error("Read-only relocation proof failed:",e.message);process.exitCode=1;});
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ main().catch(()=>{console.error("Read-only relocation proof failed; inspect the gate without exposing snapshot rows.");process.exitCode=1;});
+}
