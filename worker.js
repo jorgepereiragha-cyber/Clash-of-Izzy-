@@ -1,3 +1,4 @@
+import { checkNicknameAvailability } from "./eldoria-nickname-availability.js";
 export { EldoriaRoom } from "./eldoria-room.js";
 import { shardForPlayerId, roomNameForShard, parseRealtimeShard } from "./scripts/eldoria-realtime-routing.js";
 import { simulateBattle, calculateMarchDuration, applyUnitLosses } from "./game-adapter.js";
@@ -2486,6 +2487,17 @@ export default {
         const body=await readBody(request,8192);
         if(body.__bodyError)return json({error:"Solicitação de ataque inválida."},body.__bodyError==="payload_too_large"?413:400);
         return await angelDeathEventAttack(env,playerId,body);
+      }
+      if(url.pathname==="/api/game/nickname/availability"){
+        if(request.method!=="POST")return json({errorCode:"ELDORIA_METHOD_NOT_ALLOWED"},405);
+        const limited=await rateLimitDecision(env,"nickname-availability-player",playerId,15,60);
+        if(limited)return limited;
+        const networkLimit=await rateLimitDecision(env,"nickname-availability-network",request.headers.get("CF-Connecting-IP")||"unknown",90,60);
+        if(networkLimit)return networkLimit;
+        const body=await readBody(request,1024);
+        if(body.__bodyError)return json({errorCode:"ELDORIA_INVALID_REQUEST"},body.__bodyError==="payload_too_large"?413:400);
+        const result=await checkNicknameAvailability(env.DB,playerId,body.nickName);
+        return json({cmd:"user.check.nickName",params:result.body},result.status);
       }
       if(url.pathname==="/api/game/players/search"&&request.method==="GET"){
         const limited=await rateLimitDecision(env,"player-search-player",playerId,20,60);
