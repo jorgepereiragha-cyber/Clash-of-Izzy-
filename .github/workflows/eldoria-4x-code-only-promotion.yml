@@ -42,9 +42,9 @@ jobs:
           for block in blocks:ast.parse("\n".join(line[10:] for line in block.splitlines()))
           assert not re.search(r"^\s*npx.*d1 migrations apply.*--remote",s,re.M)
           # Preflight checks prior infrastructure; only post-deploy may require the target SHA.
-          pre=s.split("- name: Registrar versao anterior",1)[1].split("- name: Publicar apenas Worker",1)[0]
+          pre=s.rsplit("- name: Registrar versao anterior",1)[1].split("- name: Publicar apenas Worker",1)[0]
           assert "assertInfrastructureOnlyServer(health,response.status)" in pre and "EXPECTED_ELDORIA_SHA" not in pre
-          post=s.split("- name: Verificar 4X, SHA, pagamentos e assets publicados",1)[1]
+          post=s.rsplit("- name: Verificar 4X, SHA, pagamentos e assets publicados",1)[1]
           assert 'EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs' in post
           # GITHUB_ENV only becomes available in subsequent runner steps.
           assert re.search(r"^          PY\n      - name: Validar auditoria Cloudflare e pagamentos com ambiente normalizado\n        run: \|\n          set -euo pipefail\n          node scripts/cloudflare-remote-audit\.mjs\n",s,re.M)
