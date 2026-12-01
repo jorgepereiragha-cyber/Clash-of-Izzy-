@@ -50,3 +50,22 @@ test("clean legal castle positions and mirror remain unchanged",()=>{
   assert.deepEqual(planCanonicalRelocation(db),{scope:"offline-plan-only",castles:2,unchanged:2,moves:[]});
  }finally{db.close();}
 });
+
+test("remote proof query builds a consistent minimized snapshot and never writes to source",async()=>{
+ const {snapshotSql,simulate}=await import("../scripts/prove-canonical-relocation-readonly.mjs");
+ const db=fixture();try{
+  db.exec("INSERT INTO kingdoms VALUES(1,1,0,-50,-50,12345),(2,1,1,-45,-50,12345); INSERT INTO resource_nodes VALUES(-50,-50,NULL,NULL)");
+  const row=db.prepare(snapshotSql).get();
+  const result=simulate(row);
+  assert.equal(result.before.castlePairsTooClose,1);
+  assert.equal(result.before.castleNodeOverlaps,1);
+  assert.equal(result.after.castlePairsTooClose,0);
+  assert.equal(result.after.castleNodeOverlaps,0);
+  assert.equal(result.after.castles,2);
+  assert.match(result.planSha256,/^[a-f0-9]{64}$/);
+  assert.deepEqual(result,simulate(row));
+  assert.equal(inspectCanonicalSnapshot(db).counts.castlePairsTooClose,1);
+  db.exec("INSERT INTO rallies VALUES('gathering')");
+  assert.throws(()=>simulate(db.prepare(snapshotSql).get()),/Active gameplay/);
+ }finally{db.close();}
+});
