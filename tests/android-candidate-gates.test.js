@@ -58,3 +58,10 @@ test("Candidato 0.9.2 incrementa versionCode sem alterar identidade nem certific
   assert.match(candidate, /versionCode maior que 3/);
   assert.match(candidate, /ANDROID_RELEASE_CERT_SHA256/);
 });
+
+test("Candidato instala Chromium com dependencias antes dos testes de integracao", () => {
+  const install = candidate.indexOf("npm install --ignore-scripts --no-audit --no-fund");
+  const browser = candidate.indexOf("npx playwright install --with-deps chromium");
+  const gate = candidate.indexOf("npm test");
+  assert.ok(install >= 0 && browser > install && gate > browser, "Chromium deve estar disponivel antes de npm test");
+});
