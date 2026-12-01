@@ -1,5 +1,8 @@
 name: Aplicar D1 0040-0041 (producao protegida, sem deploy)
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/d1-0041-production.yml'
   workflow_dispatch:
     inputs:
       confirm_production:
@@ -19,12 +22,89 @@ on:
 permissions:
   contents: read
   actions: read
-concurrency:
-  group: clash-of-izzy-cloudflare-production
-  cancel-in-progress: false
 jobs:
+  rehearsal:
+    name: Ensaio incremental D1 sem credenciais e sem escrita remota
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      DB_ID: 7e63af59-d9ff-4159-a9cf-b02e35b92605
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Testar e preparar diretorios locais e remotos estritamente limitados
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund
+          npm test
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {readFileSync,readdirSync,mkdirSync,copyFileSync,writeFileSync} from "node:fs";
+          import {canonicalBaseline,CORE_MIGRATIONS,PRODUCTION_D1_ID} from "./scripts/verify-d1-core-repair-readonly.mjs";
+          const config=JSON.parse(readFileSync("wrangler.jsonc","utf8"));
+          const db=config.d1_databases.find(x=>x.binding==="DB");
+          assert.equal(db.database_id,PRODUCTION_D1_ID);
+          assert.equal(db.database_id,process.env.DB_ID);
+          assert.notEqual(config.previews.d1_databases.find(x=>x.binding==="DB").database_id,db.database_id);
+          assert.equal(config.vars.ENVIRONMENT,"production");
+          for(const name of ["GAME_4X_SYSTEMS_ENABLED","COMMERCIAL_SALES_ENABLED","MP_PAYMENTS_ENABLED","LEVEL_PACKS_ENABLED","LEVEL_PACKS_PUBLIC_ENABLED","LEVEL_PACKS_PROPOSED_PRICES_APPROVED","NUBANK_PIX_ENABLED","NUBANK_PIX_RECEIVER_VERIFIED"]) assert.equal(config.vars[name],"false",name);
+          const planned=["0040_support_packages.sql","0041_4x_industries_defenses_progression.sql"];
+          const files=readdirSync("migrations");
+          assert.deepEqual(files.filter(n=>/^004[01]_.*\.sql$/.test(n)).sort(),planned);
+          const all=[...canonicalBaseline(files),...CORE_MIGRATIONS,...planned];
+          assert.equal(new Set(all).size,44);
+          for(const [kind,selected] of [["local",all],["baseline",all.slice(0,-2)],["remote",planned]]) {
+            const dir=".coi-d1-0041-"+kind;
+            mkdirSync(dir);
+            for(const name of selected) copyFileSync("migrations/"+name,dir+"/"+name);
+            assert.deepEqual(readdirSync(dir).sort(),[...selected].sort());
+            db.migrations_dir=dir;
+            delete db.migrations_pattern;
+            writeFileSync("wrangler.0041-"+kind+".generated.jsonc",JSON.stringify(config));
+          }
+          JS
+          npx wrangler --config wrangler.0041-local.generated.jsonc d1 migrations apply clash-of-izzy-db --local --persist-to "$RUNNER_TEMP/d1-0041-local"
+      - name: Ensaiar aplicacao incremental 0040-0041 sobre baseline 0039 (somente local)
+        run: |
+          set -euo pipefail
+          persist="$RUNNER_TEMP/d1-0041-incremental"
+          npx wrangler --config wrangler.0041-baseline.generated.jsonc d1 migrations apply clash-of-izzy-db --local --persist-to "$persist"
+          npx wrangler --config wrangler.0041-remote.generated.jsonc d1 migrations list clash-of-izzy-db --local --persist-to "$persist"
+          npx wrangler --config wrangler.0041-remote.generated.jsonc d1 migrations apply clash-of-izzy-db --local --persist-to "$persist"
+          npx wrangler --config wrangler.0041-remote.generated.jsonc d1 execute clash-of-izzy-db --local --persist-to "$persist" --command "SELECT name FROM d1_migrations ORDER BY id" --json > "$RUNNER_TEMP/history-0041.json"
+          npx wrangler --config wrangler.0041-remote.generated.jsonc d1 execute clash-of-izzy-db --local --persist-to "$persist" --command "SELECT name,price_brl,gems FROM vip_packages WHERE name IN ('Apoio Escudeiro','Apoio Cavaleiro','Apoio Senhor Feudal') ORDER BY name" --json > "$RUNNER_TEMP/catalog-0041.json"
+          npx wrangler --config wrangler.0041-remote.generated.jsonc d1 execute clash-of-izzy-db --local --persist-to "$persist" --command "PRAGMA foreign_key_check" --json > "$RUNNER_TEMP/fk-0041.json"
+          npx wrangler --config wrangler.0041-remote.generated.jsonc d1 execute clash-of-izzy-db --local --persist-to "$persist" --command "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('intermediate_resources','city_defenses','kingdom_progression','progression_xp_ledger')" --json > "$RUNNER_TEMP/tables-0041.json"
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {readFileSync,readdirSync} from "node:fs";
+          import {canonicalBaseline,CORE_MIGRATIONS} from "./scripts/verify-d1-core-repair-readonly.mjs";
+          function rows(name) {
+            const data=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/"+name+"-0041.json","utf8"));
+            assert.equal(data.length,1);
+            assert.equal(data[0].success,true);
+            assert.ok(Array.isArray(data[0].results));
+            return data[0].results;
+          }
+          const names=rows("history").map(x=>x.name);
+          assert.equal(names.length,44);
+          assert.deepEqual(names.slice(0,39).sort(),canonicalBaseline(readdirSync("migrations")));
+          assert.deepEqual(names.slice(39),[...CORE_MIGRATIONS,"0040_support_packages.sql","0041_4x_industries_defenses_progression.sql"]);
+          assert.deepEqual(rows("catalog").map(x=>[x.name,x.price_brl,x.gems]),[["Apoio Cavaleiro",50,3000],["Apoio Escudeiro",10,500],["Apoio Senhor Feudal",200,15000]]);
+          assert.deepEqual(rows("tables").map(x=>x.name).sort(),["city_defenses","intermediate_resources","kingdom_progression","progression_xp_ledger"]);
+          assert.deepEqual(rows("fk"),[]);
+          console.log("Local incremental rehearsal passed; no remote write.");
+          JS
   migrate:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_production && inputs.confirm_catalog && inputs.confirm_database_id == '7e63af59-d9ff-4159-a9cf-b02e35b92605' }}
+    needs: rehearsal
+    concurrency:
+      group: clash-of-izzy-cloudflare-production
+      cancel-in-progress: false
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production && inputs.confirm_catalog && inputs.confirm_database_id == '7e63af59-d9ff-4159-a9cf-b02e35b92605' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: production
