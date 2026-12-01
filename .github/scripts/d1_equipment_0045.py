@@ -87,6 +87,48 @@ def local_proof():
     print("0045 local SQLite proof passed: gaps, partial state, preservation, constraints, foreign keys")
 
 
+
+def baseline_proof():
+    """Replay actual checked-in baseline through 0041; do not apply 0042-0044."""
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    db.execute("CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)")
+    baseline = [p for p in CATALOG if int(p[:4]) <= 41]
+    commercial = {"0042_level_packs_p1_p8.sql", "0043_fix_vip_catalog.sql", "0044_reconcile_level_packs.sql"}
+    assert PRIOR - set(baseline) == commercial
+    for name in baseline:
+        db.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
+        db.execute("INSERT INTO d1_migrations(name) VALUES(?)", (name,))
+    def query(sql):
+        if sql not in ALLOWED:
+            raise RuntimeError("query not allowlisted")
+        return [dict(r) for r in db.execute(sql)]
+    before = inspect(query)
+    assert before["state"] == "history_gap_review_required", before
+    assert set(before["missingPriorMigrations"]) == commercial
+    assert not before["equipmentFragmentsPresent"] and not before["enhancementColumnPresent"]
+    assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+    def commercial_snapshot():
+        return {
+            name: sorted(tuple(row) for row in db.execute("SELECT * FROM " + name))
+            for name in ("vip_packages", "purchase_requests", "mercadopago_orders")
+        }
+    snapshot = commercial_snapshot()
+    old_schema = {tuple(row) for row in db.execute("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
+    db.executescript(SQL)
+    db.execute("INSERT INTO d1_migrations(name) VALUES(?)", (MIG,))
+    after = inspect(query)
+    assert after["state"] == "0045_present_review_history", after
+    assert after["enhancementDefinitionMatches"] and after["fragmentDefinitionMatches"]
+    assert set(after["missingPriorMigrations"]) == commercial
+    assert commercial_snapshot() == snapshot
+    new_schema = {tuple(row) for row in db.execute("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
+    assert {row[1] for row in old_schema - new_schema} == {"kingdom_equipment"}
+    assert {row[1] for row in new_schema - old_schema} == {"kingdom_equipment", "equipment_fragments"}
+    assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+    print("0045 actual baseline proof passed: commercial 0042-0044 omitted, commercial catalog unchanged, schema changes restricted, foreign keys valid")
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -172,6 +214,7 @@ if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["--self-test"]:
             local_proof()
+            baseline_proof()
         elif sys.argv[1:] == ["--remote"] and os.environ.get("GITHUB_REF") == "refs/heads/main":
             remote()
         else:
