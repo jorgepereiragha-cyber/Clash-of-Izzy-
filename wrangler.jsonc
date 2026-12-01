@@ -36,6 +36,8 @@
   "vars": {
     "ENVIRONMENT": "production",
     "GAME_4X_SYSTEMS_ENABLED": "false",
+    "COMMERCIAL_SALES_ENABLED": "false",
+    "MP_PAYMENTS_ENABLED": "false",
     "LEVEL_PACKS_ENABLED": "false",
     "LEVEL_PACKS_PUBLIC_ENABLED": "false",
     "LEVEL_PACKS_PROPOSED_PRICES_APPROVED": "false",
@@ -44,7 +46,9 @@
   },
   "previews": {
     "vars": {
-      "ENVIRONMENT": "preview"
+      "ENVIRONMENT": "preview",
+      "COMMERCIAL_SALES_ENABLED": "false",
+      "MP_PAYMENTS_ENABLED": "false"
     },
     "d1_databases": [
       {
