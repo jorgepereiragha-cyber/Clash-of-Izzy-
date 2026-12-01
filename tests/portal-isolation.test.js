@@ -98,7 +98,7 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
   assert.ok(hero.length < 250_000, "manter a capa abaixo de 250 kB");
   assert.match(publicHtml,/id="download-apk" aria-disabled="true"/);
   assert.doesNotMatch(publicHtml,/id="play-browser"|kingdom\.html/);
-  assert.match(publicHtml,/id="download-invite" aria-disabled="true"/);
+  assert.doesNotMatch(publicHtml,/id="download-invite"|findInviteApk|invite-checksum/);
   assert.doesNotMatch(publicHtml,/shot-placeholder|feature-card|gallery-grid/);
   assert.doesNotMatch(publicHtml,/<details|share-row|id="share-portal"|href="\/apoie\.html"/);
   assert.ok(publicHtml.indexOf("<h1>") < publicHtml.indexOf('class="crest"'));
