@@ -2078,7 +2078,8 @@ export default {
     const ready=checks.database&&checks.session&&checks.schema;
     // Contrato de lançamento: o APK só pode ser publicado após esta versão de Eldoria estar ativa.
     // O Worker antigo não expõe o marcador e não deve passar no gate de release.
-    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,androidApiContract:"eldoria-android-v1"},ready?200:503);
+    const releaseSha=typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?env.ELDORIA_RELEASE_SHA:null;
+    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,androidApiContract:"eldoria-android-v1",releaseSha},ready?200:503);
   }
   // Contadores publicos verificaveis nao devem depender de tabelas comerciais opcionais.
   // As consultas de contadores são SELECTs; o limitador de taxa existente pode persistir seu estado.

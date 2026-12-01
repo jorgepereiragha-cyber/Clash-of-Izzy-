@@ -32,6 +32,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Set up Node.js
@@ -41,6 +42,8 @@ jobs:
 
       - name: Verify required files
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
           test -f worker.js || (echo "worker.js not found" && exit 1)
           test -f wrangler.jsonc || (echo "wrangler.jsonc not found" && exit 1)
           test -d migrations || (echo "migrations directory not found" && exit 1)
@@ -52,7 +55,7 @@ jobs:
         run: npm test
 
       - name: Validate Worker bundle
-        run: npx wrangler --config wrangler.jsonc deploy --dry-run --outdir=dist
+        run: npx wrangler --config wrangler.jsonc deploy --dry-run --outdir=dist --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA"
 
       - name: Test D1 migrations locally
         run: npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --local
@@ -230,7 +233,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx wrangler --config wrangler.jsonc deploy 2>&1 | tee "$RUNNER_TEMP/clash-of-izzy-deploy.log"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npx wrangler --config wrangler.jsonc deploy --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/clash-of-izzy-deploy.log"
           WORKER_BASE_URL="$(grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/clash-of-izzy-deploy.log" | tail -n 1 || true)"
           if [[ -z "$WORKER_BASE_URL" ]]; then
             echo "::error::Wrangler não informou a URL workers.dev; confira workers_dev no wrangler.jsonc e os domínios do Worker."
@@ -245,7 +249,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           node scripts/cloudflare-remote-audit.mjs
-          node scripts/check-android-release-server.mjs
+          EXPECTED_RELEASE_SHA="$GITHUB_SHA" node scripts/check-android-release-server.mjs
 
       - name: Smoke test production Worker
         run: node scripts/production-smoke.js

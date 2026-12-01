@@ -62,3 +62,21 @@ test("Worker anuncia o contrato e APK oficial exige o health antes e depois do b
   assert.ok(workflow.includes("Validar assinatura privada de release"));
   assert.ok(workflow.includes("ANDROID_RELEASE_CERT_SHA256"));
 });
+
+
+test("deploy exige SHA integral autorizado e rejeita identidade ausente ou antiga",async()=>{
+  const sha="a".repeat(40);
+  const old="b".repeat(40);
+  assert.equal(assertAndroidReleaseServer({...ready(),releaseSha:sha},200,sha).compatible,true);
+  for(const releaseSha of [undefined,null,old,"a".repeat(7)]){
+    assert.throws(()=>assertAndroidReleaseServer({...ready(),releaseSha},200,sha),/não corresponde/);
+  }
+  for(const invalid of ["", "a".repeat(7), "A".repeat(40), null]){
+    assert.throws(()=>assertAndroidReleaseServer({...ready(),releaseSha:sha},200,invalid),/inválido/);
+  }
+  await assert.rejects(checkAndroidReleaseServer(async()=>new Response(JSON.stringify({...ready(),releaseSha:old})),sha),/não corresponde/);
+  const workflow=await readFile(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
+  assert.ok(workflow.includes('ref: ${{ github.sha }}'));
+  assert.ok(workflow.includes('ELDORIA_RELEASE_SHA:$GITHUB_SHA'));
+  assert.ok(workflow.includes('EXPECTED_RELEASE_SHA="$GITHUB_SHA"'));
+});
