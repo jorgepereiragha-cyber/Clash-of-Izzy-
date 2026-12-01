@@ -1,0 +1,88 @@
+name: Preflight D1 0040-0041 (sem escrita remota)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clash-of-izzy-cloudflare-production
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instalar dependencias e testar contratos
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm test
+      - name: Preparar somente schema local ate 0041
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync, readdirSync, mkdirSync, copyFileSync, writeFileSync } from "node:fs";
+          import { canonicalBaseline, CORE_MIGRATIONS, PRODUCTION_D1_ID } from "./scripts/verify-d1-core-repair-readonly.mjs";
+          const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
+          const binding = config.d1_databases.find(x => x.binding === "DB");
+          assert.equal(binding.database_id, PRODUCTION_D1_ID);
+          const preview = config.previews.d1_databases.find(x => x.binding === "DB");
+          assert.notEqual(preview.database_id, binding.database_id);
+          for (const key of ["GAME_4X_SYSTEMS_ENABLED", "LEVEL_PACKS_ENABLED", "LEVEL_PACKS_PUBLIC_ENABLED", "LEVEL_PACKS_PROPOSED_PRICES_APPROVED", "NUBANK_PIX_ENABLED", "NUBANK_PIX_RECEIVER_VERIFIED"]) {
+            assert.equal(config.vars[key], "false", key);
+          }
+          const all = readdirSync("migrations");
+          const planned = ["0040_support_packages.sql", "0041_4x_industries_defenses_progression.sql"];
+          const selected = [...canonicalBaseline(all), ...CORE_MIGRATIONS, ...planned].sort();
+          assert.equal(selected.length, 44);
+          assert.equal(new Set(selected).size, 44);
+          assert.deepEqual(all.filter(n => /^004[01]_.*\.sql$/.test(n)).sort(), planned);
+          const dir = ".coi-preflight-0041-local";
+          mkdirSync(dir);
+          for (const file of selected) copyFileSync("migrations/" + file, dir + "/" + file);
+          assert.deepEqual(readdirSync(dir).sort(), selected);
+          binding.migrations_dir = dir;
+          delete binding.migrations_pattern;
+          writeFileSync("wrangler.preflight-0041.generated.jsonc", JSON.stringify(config, null, 2));
+          JS
+      - name: Aplicar somente em D1 local descartavel
+        run: npx wrangler --config wrangler.preflight-0041.generated.jsonc d1 migrations apply clash-of-izzy-db --local --persist-to "$RUNNER_TEMP/eldoria-preflight-d1"
+      - name: Verificar ledger e quatro tabelas 4X no D1 local
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx wrangler --config wrangler.preflight-0041.generated.jsonc d1 execute clash-of-izzy-db --local --persist-to "$RUNNER_TEMP/eldoria-preflight-d1" --command "SELECT name FROM d1_migrations ORDER BY id" --json > "$RUNNER_TEMP/eldoria-history.json"
+          npx wrangler --config wrangler.preflight-0041.generated.jsonc d1 execute clash-of-izzy-db --local --persist-to "$RUNNER_TEMP/eldoria-preflight-d1" --command "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('intermediate_resources','city_defenses','kingdom_progression','progression_xp_ledger')" --json > "$RUNNER_TEMP/eldoria-tables.json"
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync, readdirSync } from "node:fs";
+          const rows = name => {
+            const result = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/" + name, "utf8"));
+            assert.equal(result.length, 1);
+            assert.equal(result[0].success, true);
+            return result[0].results.map(row => row.name).sort();
+          };
+          assert.deepEqual(rows("eldoria-history.json"), readdirSync(".coi-preflight-0041-local").sort());
+          assert.deepEqual(rows("eldoria-tables.json"), ["city_defenses","intermediate_resources","kingdom_progression","progression_xp_ledger"].sort());
+          JS
+      - name: Revalidar D1 producao apos reparo 0039 (somente leitura)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/verify-d1-core-repair-readonly.mjs
+      - name: Exigir backend pronto e recebimentos fechados (somente GET)
+        run: |
+          node scripts/check-android-release-server.mjs
+          node scripts/check-worker-only-payment-state.mjs
+          echo "Preflight concluido: nenhuma escrita remota, deploy, mudanca de flags ou liberacao comercial." >> "$GITHUB_STEP_SUMMARY"
