@@ -16,7 +16,30 @@ SQL = (ROOT / "migrations" / MIG).read_text(encoding="utf-8")
 HISTORY = "SELECT name FROM d1_migrations ORDER BY id"
 SCHEMA = "SELECT name, sql FROM sqlite_master WHERE type='table' AND name IN ('kingdoms','kingdom_equipment','equipment_fragments')"
 COLUMN = 'PRAGMA table_info("kingdom_equipment")'
-ALLOWED = {HISTORY, SCHEMA, COLUMN}
+DRAGON_MIG = "0046_individual_dragon_progression.sql"
+DRAGON_SQL = (ROOT / "migrations" / DRAGON_MIG).read_text(encoding="utf-8")
+COMMERCIAL_GAPS = {"0042_level_packs_p1_p8.sql", "0043_fix_vip_catalog.sql", "0044_reconcile_level_packs.sql"}
+BASELINE = [p for p in CATALOG if int(p[:4]) <= 41]
+DRAGON_TABLES = "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('dragons','kingdom_dragons')"
+DRAGON_COLUMNS = 'PRAGMA table_info("kingdom_dragons")'
+LEGACY_COLUMNS = 'PRAGMA table_info("dragons")'
+DRAGON_COUNTS = """SELECT COUNT(*) AS matched,
+ COALESCE(SUM(CASE WHEN typeof(d.level)!='integer' OR d.level NOT BETWEEN 1 AND 100 THEN 1 ELSE 0 END),0) AS invalid_level,
+ COALESCE(SUM(CASE WHEN d.experience IS NULL OR d.bond IS NULL THEN 1 ELSE 0 END),0) AS null_progress,
+ COALESCE(SUM(CASE WHEN d.experience<0 OR d.bond<1 OR d.bond>100 THEN 1 ELSE 0 END),0) AS needs_normalization
+ FROM kingdom_dragons k JOIN dragons d ON d.kingdom_id=k.kingdom_id AND d.dragon_key=k.dragon_key"""
+DRAGON_ALL_COUNTS = """WITH legacy AS (
+ SELECT d.experience, d.bond, EXISTS(SELECT 1 FROM kingdom_dragons k
+ WHERE k.kingdom_id=d.kingdom_id AND k.dragon_key=d.dragon_key) AS owned FROM dragons d)
+ SELECT COUNT(*) AS total,
+ COALESCE(SUM(CASE WHEN NOT owned THEN 1 ELSE 0 END),0) AS unmatched,
+ COALESCE(SUM(CASE WHEN experience IS NULL OR bond IS NULL THEN 1 ELSE 0 END),0) AS null_progress,
+ COALESCE(SUM(CASE WHEN typeof(experience)!='integer' OR typeof(bond)!='integer' THEN 1 ELSE 0 END),0) AS non_integer_progress,
+ COALESCE(SUM(CASE WHEN experience<0 OR bond<1 OR bond>100 THEN 1 ELSE 0 END),0) AS needs_normalization,
+ COALESCE(SUM(CASE WHEN NOT owned AND (experience<0 OR bond<1 OR bond>100) THEN 1 ELSE 0 END),0) AS unmatched_needs_normalization
+ FROM legacy"""
+DRAGON_DUPLICATES = """SELECT COUNT(*) AS duplicate_groups FROM (SELECT kingdom_id,dragon_key FROM dragons GROUP BY kingdom_id,dragon_key HAVING COUNT(*)>1)"""
+ALLOWED = {HISTORY, SCHEMA, COLUMN, DRAGON_TABLES, DRAGON_COLUMNS, LEGACY_COLUMNS, DRAGON_COUNTS, DRAGON_ALL_COUNTS, DRAGON_DUPLICATES}
 PUBLIC = "https://clash-of-izzy.jorgepereiragha.workers.dev/api/health"
 
 
@@ -52,6 +75,93 @@ def inspect(query):
             "fragmentDefinitionMatches": table_matches, "enhancementDefinitionMatches": column_matches,
             "missingPriorMigrations": prior_missing, "laterMigrationsRecorded": later,
             "duplicateHistory": duplicate, "unknownHistory": unknown, "baseTablesPresent": base}
+
+
+def inspect_dragons(query):
+    history = [r["name"] for r in query(HISTORY)]
+    tables = {r["name"] for r in query(DRAGON_TABLES)}
+    report = {
+        "baselineExactOrderedPrefix": history[:len(BASELINE)] == BASELINE,
+        "historyExactlyBaseline": history == BASELINE,
+        "commercialGapsOnly": PRIOR - set(history) == COMMERCIAL_GAPS,
+        "migrationRecorded": DRAGON_MIG in history,
+        "baseTablesPresent": tables == {"dragons", "kingdom_dragons"},
+        "progressColumnsPresent": [],
+        "legacyCounts": None,
+        "allLegacyCounts": None,
+        "duplicateLegacyGroups": None,
+        "state": "base_schema_missing",
+        "activationAuthorized": False,
+    }
+    if not report["baseTablesPresent"]:
+        return report
+    owned = {r["name"] for r in query(DRAGON_COLUMNS)}
+    legacy = {r["name"] for r in query(LEGACY_COLUMNS)}
+    progress = {"level", "experience", "bond"}
+    report["progressColumnsPresent"] = sorted(owned & progress)
+    if not {"kingdom_id", "dragon_key"}.issubset(owned) or not (progress | {"kingdom_id", "dragon_key"}).issubset(legacy):
+        return report
+    report["legacyCounts"] = query(DRAGON_COUNTS)[0]
+    report["allLegacyCounts"] = query(DRAGON_ALL_COUNTS)[0]
+    report["duplicateLegacyGroups"] = query(DRAGON_DUPLICATES)[0]["duplicate_groups"]
+    counts = report["legacyCounts"]
+    all_counts = report["allLegacyCounts"]
+    if report["migrationRecorded"] or report["progressColumnsPresent"]:
+        report["state"] = "present_or_partial_review_do_not_reapply"
+    elif (counts["invalid_level"] or all_counts["null_progress"] or all_counts["non_integer_progress"]
+          or all_counts["unmatched_needs_normalization"] or report["duplicateLegacyGroups"]):
+        report["state"] = "legacy_data_review_required"
+    elif not report["historyExactlyBaseline"]:
+        report["state"] = "history_review_required"
+    else:
+        report["state"] = "unapplied_candidate_review_required"
+    return report
+
+
+def dragon_proof():
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.executescript("""
+      CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY, name TEXT UNIQUE);
+      CREATE TABLE dragons(kingdom_id INTEGER, dragon_key TEXT, level INTEGER, experience INTEGER, bond INTEGER);
+      CREATE TABLE kingdom_dragons(kingdom_id INTEGER, dragon_key TEXT, PRIMARY KEY(kingdom_id,dragon_key));
+      INSERT INTO kingdom_dragons VALUES(1,'a'),(1,'b'),(2,'c');
+      INSERT INTO dragons VALUES(1,'a',37,12345,18),(2,'c',5,-1,120);
+    """)
+    db.executemany("INSERT INTO d1_migrations(name) VALUES(?)", [(p,) for p in BASELINE])
+    def query(sql):
+        assert sql in ALLOWED
+        return [dict(r) for r in db.execute(sql)]
+    before = inspect_dragons(query)
+    assert before["state"] == "unapplied_candidate_review_required", before
+    assert before["legacyCounts"] == {"matched":2,"invalid_level":0,"null_progress":0,"needs_normalization":1}
+    assert before["allLegacyCounts"] == {"total":2,"unmatched":0,"null_progress":0,"non_integer_progress":0,"needs_normalization":1,"unmatched_needs_normalization":0}
+    # The original migration's final UPDATE also touches unmatched legacy rows.
+    db.execute("INSERT INTO dragons VALUES(3,'orphan',5,-8,130)")
+    orphan = inspect_dragons(query)
+    assert orphan["allLegacyCounts"]["unmatched_needs_normalization"] == 1
+    assert orphan["state"] == "legacy_data_review_required"
+    db.execute("UPDATE dragons SET experience=1.5,bond=18 WHERE kingdom_id=3")
+    assert inspect_dragons(query)["allLegacyCounts"]["non_integer_progress"] == 1
+    assert inspect_dragons(query)["state"] == "legacy_data_review_required"
+    db.execute("UPDATE dragons SET experience=NULL WHERE kingdom_id=3")
+    assert inspect_dragons(query)["allLegacyCounts"]["null_progress"] == 1
+    assert inspect_dragons(query)["state"] == "legacy_data_review_required"
+    db.execute("DELETE FROM dragons WHERE kingdom_id=3")
+    db.execute("UPDATE dragons SET level=101 WHERE kingdom_id=2")
+    assert inspect_dragons(query)["state"] == "legacy_data_review_required"
+    db.execute("UPDATE dragons SET level=5 WHERE kingdom_id=2")
+    db.execute("UPDATE dragons SET experience=NULL WHERE kingdom_id=2")
+    assert inspect_dragons(query)["state"] == "legacy_data_review_required"
+    db.execute("UPDATE dragons SET experience=-1 WHERE kingdom_id=2")
+    db.execute("INSERT INTO dragons VALUES(1,'a',37,12345,18)")
+    assert inspect_dragons(query)["duplicateLegacyGroups"] == 1
+    db.execute("DELETE FROM dragons WHERE rowid=(SELECT MAX(rowid) FROM dragons)")
+    db.executescript(DRAGON_SQL)
+    assert [tuple(r) for r in db.execute("SELECT * FROM kingdom_dragons ORDER BY kingdom_id,dragon_key")] == [(1,"a",37,12345,18),(1,"b",1,0,1),(2,"c",5,0,100)]
+    assert [tuple(r) for r in db.execute("SELECT level,experience,bond FROM dragons ORDER BY kingdom_id")] == [(37,12345,18),(5,0,100)]
+    assert inspect_dragons(query)["state"] == "present_or_partial_review_do_not_reapply"
+    print("0046 synthetic proof passed: legacy validation, duplicate detection, preservation and normalization")
 
 
 def local_proof():
@@ -127,6 +237,12 @@ def baseline_proof():
     assert {row[1] for row in old_schema - new_schema} == {"kingdom_equipment"}
     assert {row[1] for row in new_schema - old_schema} == {"kingdom_equipment", "equipment_fragments"}
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+    db.executescript(DRAGON_SQL)
+    db.execute("INSERT INTO d1_migrations(name) VALUES(?)", (DRAGON_MIG,))
+    assert commercial_snapshot() == snapshot
+    assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert inspect_dragons(query)["state"] == "present_or_partial_review_do_not_reapply"
+    print("0046 actual baseline proof passed: original migration replayed after 0045 without commercial migrations")
     print("0045 actual baseline proof passed: commercial 0042-0044 omitted, commercial catalog unchanged, schema changes restricted, foreign keys valid")
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -229,7 +345,10 @@ def remote():
         raise RuntimeError("Time Travel unavailable")
     def for_db(label, x):
         def query(sql):
-            names = {HISTORY:"migration-history", SCHEMA:"table-definitions", COLUMN:"equipment-column"}
+            names = {HISTORY:"migration-history", SCHEMA:"table-definitions", COLUMN:"equipment-column",
+                     DRAGON_TABLES:"dragon-tables", DRAGON_COLUMNS:"dragon-owned-columns",
+                     LEGACY_COLUMNS:"dragon-legacy-columns", DRAGON_COUNTS:"dragon-legacy-counts",
+                     DRAGON_ALL_COUNTS:"dragon-all-legacy-counts", DRAGON_DUPLICATES:"dragon-duplicate-count"}
             if sql not in names:
                 raise RuntimeError("query not allowlisted")
             stage(label + "-" + names[sql])
@@ -240,10 +359,10 @@ def remote():
             if meta.get("changes",0) != 0:
                 raise RuntimeError("unexpected metadata mutation")
             return rows[0]["results"]
-        return inspect(query)
+        return inspect(query), inspect_dragons(query)
     # A public-edge denial must not suppress the independent read-only D1 evidence.
-    production = for_db("production", p)
-    preview = for_db("preview", t)
+    production, production_dragons = for_db("production", p)
+    preview, preview_dragons = for_db("preview", t)
     stage("public-health")
     health_diagnostics = {}
     health_failure = None
@@ -258,6 +377,7 @@ def remote():
         status = health_diagnostics.get("status")
     sha = health.get("releaseSha")
     report = {"mode":"read-only", "production":production, "preview":preview,
+              "productionDragons":production_dragons, "previewDragons":preview_dragons,
               "httpStatus":status, "healthTransport":health_diagnostics,
               "healthProbeError":safe_error(health_failure) if health_failure is not None else None, "publishedSha":sha if isinstance(sha,str) and re.fullmatch(r"[a-f0-9]{40}",sha) else None,
               "checkoutSha":os.environ.get("GITHUB_SHA"),
@@ -279,6 +399,7 @@ if __name__ == "__main__":
         if sys.argv[1:] == ["--self-test"]:
             local_proof()
             baseline_proof()
+            dragon_proof()
             assert health_headers(403, {"cf-ray":"0123456789abcdef-GRU", "cf-mitigated":"challenge",
                                         "content-type":"text/html; charset=UTF-8", "set-cookie":"private"}) == {
                 "status":403, "cfRay":"0123456789abcdef-GRU", "cfChallenge":True, "contentKind":"text/html"}
