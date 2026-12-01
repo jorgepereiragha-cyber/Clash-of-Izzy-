@@ -136,6 +136,9 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
     ]);
 
     const port = await freePort();
+    // Isolate the inspector from concurrent Wrangler dev processes in node --test.
+    let inspectorPort = await freePort();
+    while (inspectorPort === port) inspectorPort = await freePort();
     const baseUrl = "http://127.0.0.1:" + port;
     workerProcess = spawn(process.execPath, [
       wrangler,
@@ -146,6 +149,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       "--persist-to", persistDir,
       "--ip", "127.0.0.1",
       "--port", String(port),
+      "--inspector-port", String(inspectorPort),
       "--var",
       "SESSION_SECRET:" + SESSION_SECRET,
       "COMMERCIAL_SALES_ENABLED:true",
