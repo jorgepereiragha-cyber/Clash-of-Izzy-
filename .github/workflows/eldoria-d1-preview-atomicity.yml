@@ -1,0 +1,31 @@
+name: Provar atomicidade REST D1 Preview Eldoria
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/eldoria-d1-preview-atomicity-20261201]
+    paths:
+      - '.github/workflows/eldoria-d1-preview-atomicity.yml'
+      - 'scripts/prove-d1-preview-atomicity.mjs'
+permissions:
+  contents: read
+jobs:
+  prove:
+    if: github.ref == 'refs/heads/fix/eldoria-d1-preview-atomicity-20261201' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: preview
+    concurrency:
+      group: eldoria-d1-preview-atomicity
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Provar commit e rollback em tabela efemera exclusiva no Preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/prove-d1-preview-atomicity.mjs
