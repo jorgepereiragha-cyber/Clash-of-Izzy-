@@ -269,13 +269,19 @@ export async function reconcileKingdomResourceExpeditions(db,{kingdomId,now=Math
 // keys, reservation tokens or troop composition through a public world snapshot.
 export async function listKingdomResourceExpeditions(db,{kingdomId,limit=10}={}){
  if(!Number.isSafeInteger(kingdomId)||kingdomId<1||!Number.isSafeInteger(limit)||limit<1||limit>20)throw new RangeError("Invalid expedition list");
- const rows=await db.prepare(`SELECT id,node_id,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount,revision
+ const rows=await db.prepare(`SELECT id,node_id,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount,revision,units_json
   FROM resource_expeditions WHERE kingdom_id=? AND phase IN ('outbound','gathering','returning')
   ORDER BY phase_started_at,id LIMIT ?`).bind(kingdomId,limit).all();
  return (rows.results||[]).map(r=>{
   const home={x:r.origin_x,z:r.origin_z},node={x:r.target_x,z:r.target_z};
   const returning=r.phase==="returning",gathering=r.phase==="gathering";
-  return {id:r.id,nodeId:r.node_id,phase:r.phase,origin:returning||gathering?node:home,destination:returning?home:node,
+  // Private owner-only read model: reuse validated authoritative formation.
+  // Never copy raw JSON or include this field in a public territory snapshot.
+  let units=null;
+  if(typeof r.units_json==="string"&&r.units_json.length<=4096){
+   try{const formation=canonicalExpeditionUnits(JSON.parse(r.units_json),MAX_MARCH_CAPACITY);if(formation)units=JSON.parse(formation.json);}catch{}
+  }
+  return {units,id:r.id,nodeId:r.node_id,phase:r.phase,origin:returning||gathering?node:home,destination:returning?home:node,
    startedAt:r.phase_started_at,dueAt:r.phase_due_at,cargoResource:r.cargo_resource,cargoAmount:r.cargo_amount,revision:r.revision};
  });
 }
