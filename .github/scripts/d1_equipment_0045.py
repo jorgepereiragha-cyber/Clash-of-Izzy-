@@ -156,7 +156,20 @@ def safe_error(exc):
     return type(exc).__name__
 
 
-def request(url, token=None, sql=None, allow_503=False):
+def health_headers(status, headers):
+    # Only bounded operational metadata; never log bodies, cookies or redirects.
+    headers = headers or {}
+    ray = headers.get("cf-ray", "")
+    kind = headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    return {"status": status,
+            "cfRay": ray if re.fullmatch(r"[0-9a-fA-F]{16,32}-[A-Z]{3}", ray) else None,
+            "cfChallenge": headers.get("cf-mitigated", "").lower() == "challenge",
+            "contentKind": kind if kind in {"application/json", "text/html"} else "other"}
+
+
+def request(url, token=None, sql=None, allow_503=False, health_diagnostics=None):
+    if health_diagnostics is not None and (url != PUBLIC or token or sql is not None):
+        raise RuntimeError("query not allowlisted")
     headers = {"Accept": "application/json", "Cache-Control": "no-cache"}
     if token:
         headers["Authorization"] = "Bearer " + token
@@ -169,10 +182,15 @@ def request(url, token=None, sql=None, allow_503=False):
     try:
         response = OPENER.open(req, timeout=25)
     except urllib.error.HTTPError as exc:
+        if health_diagnostics is not None:
+            health_diagnostics.update(health_headers(exc.code, exc.headers))
         if not allow_503 or exc.code != 503:
+            exc.close()
             raise RuntimeError("HTTP " + str(exc.code)) from None
         response = exc
     with response:
+        if health_diagnostics is not None:
+            health_diagnostics.update(health_headers(response.code, response.headers))
         return response.code, json.load(response)
 
 
@@ -223,11 +241,25 @@ def remote():
                 raise RuntimeError("unexpected metadata mutation")
             return rows[0]["results"]
         return inspect(query)
+    # A public-edge denial must not suppress the independent read-only D1 evidence.
+    production = for_db("production", p)
+    preview = for_db("preview", t)
     stage("public-health")
-    status, health = request(PUBLIC, allow_503=True)
+    health_diagnostics = {}
+    health_failure = None
+    status, health = None, {}
+    try:
+        status, payload = request(PUBLIC, allow_503=True, health_diagnostics=health_diagnostics)
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid health response")
+        health = payload
+    except Exception as exc:
+        health_failure = exc
+        status = health_diagnostics.get("status")
     sha = health.get("releaseSha")
-    report = {"mode":"read-only", "production":for_db("production",p), "preview":for_db("preview",t),
-              "httpStatus":status, "publishedSha":sha if isinstance(sha,str) and re.fullmatch(r"[a-f0-9]{40}",sha) else None,
+    report = {"mode":"read-only", "production":production, "preview":preview,
+              "httpStatus":status, "healthTransport":health_diagnostics,
+              "healthProbeError":safe_error(health_failure) if health_failure is not None else None, "publishedSha":sha if isinstance(sha,str) and re.fullmatch(r"[a-f0-9]{40}",sha) else None,
               "checkoutSha":os.environ.get("GITHUB_SHA"),
               "healthMissingExactlyEquipmentFragments":health.get("missingTables")==["equipment_fragments"],
               "androidContractValid":health.get("androidApiContract")=="eldoria-android-v1",
@@ -237,6 +269,9 @@ def remote():
     print("D1_0045_PREFLIGHT="+json.dumps(report,sort_keys=True))
     with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf8") as out:
         out.write("## Equipment schema 0045 — read only\n\n" + "    " + json.dumps(report,sort_keys=True) + "\n\nNo migration, deploy or activation authorized.\n")
+    if health_failure is not None:
+        stage("public-health")
+        raise health_failure
 
 
 if __name__ == "__main__":
@@ -244,6 +279,11 @@ if __name__ == "__main__":
         if sys.argv[1:] == ["--self-test"]:
             local_proof()
             baseline_proof()
+            assert health_headers(403, {"cf-ray":"0123456789abcdef-GRU", "cf-mitigated":"challenge",
+                                        "content-type":"text/html; charset=UTF-8", "set-cookie":"private"}) == {
+                "status":403, "cfRay":"0123456789abcdef-GRU", "cfChallenge":True, "contentKind":"text/html"}
+            assert health_headers(403, {"cf-ray":"private", "content-type":"private"}) == {
+                "status":403, "cfRay":None, "cfChallenge":False, "contentKind":"other"}
             assert safe_error(RuntimeError("HTTP 403")) == "HTTP 403"
             assert safe_error(RuntimeError("Cloudflare credentials unavailable")) == "Cloudflare credentials unavailable"
             assert safe_error(RuntimeError("private response or token")) == "RuntimeError"
