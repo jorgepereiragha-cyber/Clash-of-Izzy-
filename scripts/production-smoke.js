@@ -112,7 +112,25 @@ export async function runProductionSmokeTests({
   };
 
   const healthResponse = await get("/api/health");
-  assert(healthResponse.status === 200, "API de saúde respondeu HTTP " + healthResponse.status + ".");
+  if (healthResponse.status !== 200) {
+    // A 503 is a real release blocker. Report only known health booleans
+    // and counts, never the response body, credentials or arbitrary strings.
+    let detail = "";
+    if (healthResponse.status === 503) {
+      try {
+        const health = await readJson(healthResponse, "API de saúde");
+        const checks = {};
+        for (const key of ["database", "session", "schema", "expeditionSchema", "overflowSchema"]) {
+          if (typeof health?.checks?.[key] === "boolean") checks[key] = health.checks[key];
+        }
+        for (const key of ["missingTables", "missingTriggers"]) {
+          if (Array.isArray(health?.[key])) checks[key + "Count"] = health[key].length;
+        }
+        detail = " Diagnóstico seguro: " + JSON.stringify(checks) + ".";
+      } catch { /* Preserve HTTP failure even for HTML or unreadable body. */ }
+    }
+    throw new Error("API de saúde respondeu HTTP " + healthResponse.status + "." + detail);
+  }
   const health = await readJson(healthResponse, "API de saúde");
   assert(health.ok === true && health.status === "ready", "Worker não está pronto: " + JSON.stringify(health.checks || {}));
   assert(health.checks?.database === true, "Banco D1 não está conectado.");
