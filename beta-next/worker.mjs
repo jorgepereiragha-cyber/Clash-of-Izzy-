@@ -25,7 +25,8 @@ export default {async fetch(req,env){
  if(url.pathname==="/download-android"){const asset="https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases/download/eldoria-next-beta/eldoria-beta.apk";try{const r=await fetch(asset,{method:"HEAD",redirect:"manual",signal:AbortSignal.timeout(5000)});if([200,301,302,303,307,308].includes(r.status))return Response.redirect(asset,302);}catch{}return new Response("APK beta ainda não disponibilizado.",{status:503,headers:{"Cache-Control":"no-store","Content-Type":"text/plain; charset=utf-8"}});}
  const response=await env.ASSETS.fetch(req);
  const headers=new Headers(response.headers);headers.set("X-Content-Type-Options","nosniff");headers.set("Referrer-Policy","no-referrer");headers.set("Content-Security-Policy","default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
- if(response.headers.get("Content-Type")?.includes("text/html"))headers.set("Cache-Control","no-store");
+ if(response.headers.get("Content-Type")?.includes("text/html")||!/^\/(app|style)\.[a-f0-9]{20}\.(js|css)$/.test(url.pathname)||response.status!==200)headers.set("Cache-Control","no-store, max-age=0, no-transform");
+ else headers.set("Cache-Control","public, max-age=31536000, immutable, no-transform");
  return new Response(response.body,{status:response.status,headers});
 }};
 export class BetaWorld extends DurableObject{

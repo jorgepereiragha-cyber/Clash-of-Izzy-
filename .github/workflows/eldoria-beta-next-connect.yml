@@ -86,13 +86,28 @@ jobs:
           for(let i=0;i<45;i++){try{const r=await fetch(origin+"/api/health?probe="+process.env.GITHUB_SHA+"-"+i,{cache:"no-store",headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(10000)});if(r.ok){h=await r.json();edgeSha=r.headers.get("X-Eldoria-Worker-SHA");if(h.releaseSha===process.env.GITHUB_SHA&&edgeSha===process.env.GITHUB_SHA)break;}}catch{}await new Promise(r=>setTimeout(r,2000));}
           console.log("Release verification: Worker",edgeSha,"Durable Object",h?.releaseSha,"expected",process.env.GITHUB_SHA);assert.equal(edgeSha,process.env.GITHUB_SHA);assert.equal(h?.releaseSha,process.env.GITHUB_SHA);assert.equal(h.database,true);assert.equal(h.service,"eldoria-beta-next");
           assert.equal((await fetch(origin+"/api/state")).status,401);
-          const page=await fetch(origin+"/");assert.equal(page.status,200);assert.match(await page.text(),/Clash of Eldoria/);
-          const {readFileSync}=await import("node:fs");const {createHash}=await import("node:crypto");const digest=b=>createHash("sha256").update(b).digest("hex");for(const asset of ["app.js","style.css"]){const remote=await fetch(origin+"/"+asset+"?release="+process.env.GITHUB_SHA,{cache:"no-store"});assert.equal(remote.status,200);assert.equal(digest(Buffer.from(await remote.arrayBuffer())),digest(readFileSync("dist/"+asset)),asset+" remote bytes");}
+          const {readFileSync}=await import("node:fs");const {createHash}=await import("node:crypto");const digest=b=>createHash("sha256").update(b).digest("hex");
+          const manifest=JSON.parse(readFileSync("release-assets.json","utf8"));
+          const retry=async(fn)=>{let error;for(let i=0;i<15;i++){try{return await fn(i);}catch(e){error=e;await new Promise(r=>setTimeout(r,2000));}}throw error;};
+          await retry(async i=>{const page=await fetch(origin+"/?release="+process.env.GITHUB_SHA+"-"+i,{cache:"no-store",signal:AbortSignal.timeout(10000)});assert.equal(page.status,200);assert.match(page.headers.get("cache-control")||"",/no-store/);const html=await page.text();assert.match(html,/Clash of Eldoria/);for(const a of Object.values(manifest))assert.ok(html.includes('"/'+a.path+'"'),"HTML refers to current asset "+a.path);});
+          for(const [name,a] of Object.entries(manifest)){assert.equal(digest(readFileSync("dist/"+a.path)),a.sha256);await retry(async i=>{const remote=await fetch(origin+"/"+a.path+"?probe="+i,{cache:"no-store",signal:AbortSignal.timeout(10000)});assert.equal(remote.status,200);assert.equal(digest(Buffer.from(await remote.arrayBuffer())),a.sha256,name+" remote bytes");});console.log("Remote exact asset:",name,a.path,a.sha256);}
+          for(const key of ["ember_wyrm","mist_talon","frost_glimmer","storm_rune","jade_guardian","abyss_wing","sun_ascendant","astral_aegis","imperial_drake"]){const p="art/dragon-"+key+".svg";await retry(async i=>{const r=await fetch(origin+"/"+p+"?release="+process.env.GITHUB_SHA+"-"+i,{cache:"no-store",signal:AbortSignal.timeout(10000)});assert.equal(r.status,200);assert.equal(digest(Buffer.from(await r.arrayBuffer())),digest(readFileSync("dist/"+p)),p);});}
+          console.log("Remote dragon art: all nine checksums verified");
           console.log("Verified live Worker:",origin,"registration configured:",h.registrationConfigured);
           if(!h.registrationConfigured)throw Error("Worker online but registration closed: configure ELDORIA_NEXT_INVITE in protected environment or BETA_INVITE in Cloudflare");
           JS
       - name: Play real beta on deployed Worker
         run: node live-smoke.mjs
+      - name: Verify mobile browser on the deployed Worker
+        run: |
+          npx playwright install chromium
+          TEST_ORIGIN=https://eldoria-beta-next.jorgepereiragha.workers.dev node browser-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eldoria-mobile-visual-evidence
+          path: beta-next/mobile-evidence/
+          if-no-files-found: ignore
   android:
     needs: connect
     runs-on: ubuntu-latest
