@@ -16,7 +16,7 @@ const tables={
 const states={marches:"status='marching'",rallies:"status IN ('gathering','marching')",resource_expeditions:"phase IN ('outbound','gathering','returning')"};
 const cap=10000;
 export const snapshotSql=orderedSnapshotSql;
-export function simulate(row){
+export function prepareRelocation(row){
  const db=new DatabaseSync(":memory:");
  try{
   for(const [name,[,schema]] of Object.entries(tables)){
@@ -50,9 +50,11 @@ export function simulate(row){
   const after=inspectCanonicalSnapshot(db);
   if(!after.preflightClear||after.counts.castles!==before.counts.castles||planCanonicalRelocation(db).moves.length!==0)throw Error("Simulated result failed re-audit");
   db.exec("ROLLBACK");
-  return {scope:"remote-read-only-local-simulation",before:before.counts,after:after.counts,moved:plan.moves.length,unchanged:plan.unchanged,planSha256:createHash("sha256").update(JSON.stringify(plan)).digest("hex")};
+  const report={scope:"remote-read-only-local-simulation",before:before.counts,after:after.counts,moved:plan.moves.length,unchanged:plan.unchanged,planSha256:createHash("sha256").update(JSON.stringify(plan)).digest("hex"),snapshotSha256:createHash("sha256").update(JSON.stringify(Object.entries(row).sort(([a],[b])=>a.localeCompare(b)))).digest("hex")};
+  return {report,batch};
  }finally{db.close();}
 }
+export function simulate(row){return prepareRelocation(row).report;}
 async function main(){
  let token=(process.env.CLOUDFLARE_API_TOKEN||"").trim().replace(/^Bearer\s+/i,"").replace(/^(['"])(.*)\1$/,"$2").trim();
  const account=(process.env.CLOUDFLARE_ACCOUNT_ID||"").trim();
