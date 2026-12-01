@@ -147,3 +147,35 @@ test("commercial APK rejects a healthy server deployed from a different commit",
  assert.ok(env.includes('EXPECTED_ELDORIA_SHA: ${{ github.sha }}'));
  assert.equal(workflow.split("node scripts/check-android-release-server.mjs").length-1,3);
 });
+
+test("reconciliação preserva o contrato SHA da main e da candidata",async()=>{
+  const sha="a".repeat(40),old="b".repeat(40);
+  const health={...ready(),releaseSha:sha};
+  assert.equal(assertAndroidReleaseServer(health,200,sha).compatible,true);
+  for(const releaseSha of [undefined,null,old,sha.slice(0,7),sha.toUpperCase()]){
+    assert.throws(()=>assertAndroidReleaseServer({...health,releaseSha},200,sha),/SHA publicado/);
+  }
+  for(const invalid of ["",sha.slice(0,7),sha.toUpperCase(),null]){
+    assert.throws(()=>assertAndroidReleaseServer(health,200,invalid),/SHA esperado inválido/);
+    await assert.rejects(checkAndroidReleaseServer(async()=>{throw new Error("rede não deve ser chamada")},{expectedSha:invalid}),/SHA esperado inválido/);
+  }
+  assert.equal((await checkAndroidReleaseServer(async()=>Response.json(health),sha)).compatible,true);
+  await assert.rejects(checkAndroidReleaseServer(async()=>Response.json({...health,releaseSha:old}),sha),/SHA publicado/);
+  const workflow=await readFile(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
+  assert.ok(workflow.includes('ref: ${{ github.sha }}'));
+  assert.ok(workflow.includes('ELDORIA_RELEASE_SHA:$GITHUB_SHA'));
+  assert.ok(workflow.includes('EXPECTED_ELDORIA_SHA="$GITHUB_SHA"'));
+});
+
+test("CLI de publicação falha antes de acessar rede sem SHA aprovado",async()=>{
+  const {spawnSync}=await import("node:child_process");
+  const {fileURLToPath}=await import("node:url");
+  const env={...process.env};
+  delete env.EXPECTED_ELDORIA_SHA;
+  const script=fileURLToPath(new URL("../scripts/check-android-release-server.mjs",import.meta.url));
+  for(const args of [[],["--infrastructure-only"]]){
+    const result=spawnSync(process.execPath,[script,...args],{env,encoding:"utf8",timeout:5000});
+    assert.equal(result.status,1);
+    assert.match(result.stderr,/SHA aprovado obrigatório/);
+  }
+});

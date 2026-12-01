@@ -31,7 +31,16 @@ export function assertInfrastructureOnlyServer(health, httpStatus) {
   return {infrastructureReady:true,compatible:false,contract:REQUIRED_ANDROID_CONTRACT};
 }
 
-export function assertAndroidReleaseServer(health, httpStatus) {
+function assertExpectedShaFormat(expectedSha) {
+  if(expectedSha!==undefined&&(typeof expectedSha!=="string"||!/^[a-f0-9]{40}$/.test(expectedSha)))throw new Error("SHA esperado inválido.");
+}
+
+function assertPublishedSha(health, expectedSha) {
+  assertExpectedShaFormat(expectedSha);
+  if(expectedSha!==undefined&&health.releaseSha!==expectedSha)throw new Error("SHA publicado não corresponde ao checkout aprovado.");
+}
+
+export function assertAndroidReleaseServer(health, httpStatus, expectedSha) {
   assertBaseReadiness(health,httpStatus);
   const checks=health.checks;
   // A healthy legacy server can still have the actual 2.0 gameplay disabled.
@@ -46,11 +55,16 @@ export function assertAndroidReleaseServer(health, httpStatus) {
   if (checks.overflowSchema !== true) {
     throw new Error("APK oficial bloqueado: schema D1 do depósito protegido não confirmado.");
   }
+  assertPublishedSha(health, expectedSha);
   return { compatible: true, contract: REQUIRED_ANDROID_CONTRACT };
 }
 
-export async function checkAndroidReleaseServer(fetchImpl = fetch, {infrastructureOnly=false,expectedSha=undefined}={}) {
-  if(expectedSha!==undefined&&(typeof expectedSha!=="string"||!/^[a-f0-9]{40}$/.test(expectedSha)))throw new Error("SHA esperado inválido.");
+export async function checkAndroidReleaseServer(fetchImpl = fetch, options = {}) {
+  // Preserve the original main SHA argument and the candidate's options contract.
+  if(typeof options==="string")options={expectedSha:options};
+  if(!options||typeof options!=="object"||Array.isArray(options))throw new Error("SHA esperado inválido.");
+  const {infrastructureOnly=false,expectedSha=undefined}=options;
+  assertExpectedShaFormat(expectedSha);
   const response = await fetchImpl(LIVE_API_URL, {
     method: "GET",
     redirect: "error",
@@ -62,9 +76,12 @@ export async function checkAndroidReleaseServer(fetchImpl = fetch, {infrastructu
     throw new Error("Resposta HTTP ausente da API de produção.");
   }
   const health = await response.json().catch(() => null);
-  const result=infrastructureOnly===true ? assertInfrastructureOnlyServer(health,response.status) : assertAndroidReleaseServer(health, response.status);
-  if(expectedSha!==undefined&&health.releaseSha!==expectedSha)throw new Error("SHA publicado não corresponde ao checkout aprovado.");
-  return result;
+  if(infrastructureOnly===true){
+    const result=assertInfrastructureOnlyServer(health,response.status);
+    assertPublishedSha(health,expectedSha);
+    return result;
+  }
+  return assertAndroidReleaseServer(health,response.status,expectedSha);
 }
 
 async function main() {
@@ -73,7 +90,7 @@ async function main() {
     if(args.length>1||(args.length===1&&args[0]!=="--infrastructure-only"))throw new Error("Argumento desconhecido.");
     const infrastructureOnly=args.length===1;
     const expectedSha=process.env.EXPECTED_ELDORIA_SHA;
-    if(infrastructureOnly&&expectedSha===undefined)throw new Error("SHA aprovado obrigatório na publicação de infraestrutura.");
+    if(expectedSha===undefined)throw new Error("SHA aprovado obrigatório na publicação.");
     const result = await checkAndroidReleaseServer(fetch,{infrastructureOnly,expectedSha});
     console.log(infrastructureOnly ? "Infraestrutura verificada; APK oficial NÃO autorizado." : "Backend Android pronto: " + result.contract + " / schema D1 validado.");
   } catch (error) {
