@@ -16,7 +16,7 @@ test("minimal portal preserves sharing metadata without visible social menus or 
  const portal=read("public-portal/portal.html");
  assert.doesNotMatch(portal,/id="(?:share-portal|share-whatsapp|share-facebook|copy-portal)"|<details|id="play-browser"|kingdom\.html/);
  assert.match(portal,/id="download-apk" aria-disabled="true"/);
- assert.match(portal,/id="download-invite" aria-disabled="true"/);
+ assert.doesNotMatch(portal,/id="download-invite"|findInviteApk|invite-checksum/);
  assert.doesNotMatch(portal,/NUBANK_PIX_KEY|MP_ACCESS_TOKEN|paymentReference/);
  assert.match(portal,/og:image/);
 });
