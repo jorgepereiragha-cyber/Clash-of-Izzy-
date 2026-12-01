@@ -1,7 +1,16 @@
 name: Ativar Eldoria 4X sem migracoes D1 (SHA fixo)
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/eldoria-4x-code-only-promotion.yml'
+      - '.github/workflows/deploy-worker-only.yml'
   workflow_dispatch:
     inputs:
+      audit_only:
+        description: "Somente auditar producao, sem publicar"
+        required: true
+        type: boolean
+        default: false
       confirm_quiescent:
         description: "Confirmo janela sem escritas de jogadores e cancelamento de deploys concorrentes"
         required: true
@@ -14,8 +23,40 @@ concurrency:
   group: clash-of-izzy-cloudflare-production
   cancel-in-progress: false
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validar auditor e sintaxe dos scripts de promocao sem credenciais
+        run: |
+          node --test tests/canonical-world-snapshot.test.mjs
+          python3 - <<'PY'
+          import ast,json,pathlib,re,sqlite3
+          p=pathlib.Path(".github/workflows/eldoria-4x-code-only-promotion.yml")
+          s=p.read_text()
+          blocks=re.findall(r"^          python3 - <<'PY'\n(.*?)^          PY$",s,re.M|re.S)
+          assert len(blocks)>=4
+          for block in blocks:ast.parse("\n".join(line[10:] for line in block.splitlines()))
+          assert not re.search(r"^\s*npx.*d1 migrations apply.*--remote",s,re.M)
+          db=sqlite3.connect(":memory:")
+          db.executescript(pathlib.Path("migrations/0041_4x_industries_defenses_progression.sql").read_text())
+          assert db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type IN ('table','index') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%'").fetchone()[0]==7
+          source=pathlib.Path("scripts/audit-canonical-world-snapshot.mjs").read_text()
+          block=source.split("const QUERIES=Object.freeze({",1)[1].split("});",1)[0]
+          pairs=re.findall(r'^\s*(\w+):("SELECT .*")\s*,?$',block,re.M)
+          assert len(pairs)==16 and len(dict(pairs))==16
+          assert all(json.loads(q).startswith("SELECT ") for _,q in pairs)
+          print("DDL 0041, auditor canonico e sintaxe local comprovados")
+          PY
   promote:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_quiescent == true }}
+    needs: validate
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.audit_only == true || inputs.confirm_quiescent == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
@@ -24,7 +65,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4f7c5eba6ef9e75369bef974770477e26bbfaa6b
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -45,8 +87,11 @@ jobs:
           for id in (46719873977,46720070041):
               assert get(id)["status"]=="completed", "Deploy anterior ainda ativo"
           PY
+          git diff --exit-code "$TARGET_SHA" HEAD -- . ':!.github/workflows/eldoria-4x-code-only-promotion.yml' ':!.github/workflows/deploy-worker-only.yml'
+          git checkout --detach "$TARGET_SHA"
           test "$(git rev-parse HEAD)" = "$TARGET_SHA"
       - name: Preparar exclusivamente as flags autorizadas e o bundle
+        if: ${{ inputs.audit_only == false }}
         run: |
           set -euo pipefail
           npm install --ignore-scripts --no-audit --no-fund
@@ -111,11 +156,22 @@ jobs:
           block=source.split("const QUERIES=Object.freeze({",1)[1].split("});",1)[0]
           pairs=re.findall(r'^\s*(\w+):("SELECT .*")\s*,?$',block,re.M)
           assert len(pairs)==16 and len(dict(pairs))==16
-          blockers=[]
-          for name,encoded in pairs:
-              n=query(json.loads(encoded))[0]["n"]
-              assert type(n) is int and n>=0
-              if name!="castles" and n: blockers.append(name)
+          checks={name:json.loads(encoded) for name,encoded in pairs}
+          checks["invalidCastleSlot"]="SELECT COUNT(*) FROM kingdoms WHERE map_slot IS NULL OR typeof(map_slot)!='integer' OR map_slot NOT BETWEEN 0 AND 9007199254740991"
+          checks["duplicateCastleSlot"]="SELECT COUNT(*) FROM (SELECT map_region,map_slot FROM kingdoms GROUP BY map_region,map_slot HAVING COUNT(*)>1)"
+          checks["unsafeCastleCoordinate"]="SELECT COUNT(*) FROM kingdoms WHERE map_x NOT BETWEEN -9007199254740991 AND 9007199254740991 OR map_z NOT BETWEEN -9007199254740991 AND 9007199254740991"
+          worker=pathlib.Path("worker.js").read_text()
+          sites=json.loads("["+worker.split("const WORLD_RESOURCE_SITES=[",1)[1].split("];",1)[0]+"]")
+          assert len(sites)==8 and all(type(site[3]) is int and type(site[4]) is int for site in sites)
+          reserved=" OR ".join(f"(ABS(map_x-({site[3]}))<5 AND ABS(map_z-({site[4]}))<5)" for site in sites)
+          checks["castleStaticResourceOverlaps"]="SELECT COUNT(*) FROM kingdoms WHERE "+reserved
+          sql="SELECT "+",".join("("+q+") AS "+name for name,q in checks.items())
+          rows=query(sql)
+          assert len(rows)==1 and set(rows[0])==set(checks)
+          counts=rows[0]
+          assert all(type(n) is int and n>=0 for n in counts.values())
+          blockers=[name for name,n in counts.items() if name!="castles" and n]
+          print("WORLD_COORDINATE_AUDIT="+json.dumps(counts,sort_keys=True))
           assert not blockers,"Coordenadas/estado bloqueiam ativacao: "+",".join(blockers)
           assert request("/time_travel/bookmark").get("bookmark"),"Time Travel indisponivel"
           with open(os.environ["GITHUB_ENV"],"a") as f:
@@ -124,14 +180,49 @@ jobs:
           PY
           node scripts/cloudflare-remote-audit.mjs
           node scripts/check-worker-only-payment-state.mjs
+      - name: Registrar versao anterior e confirmar flags publicas fechadas
+        if: ${{ inputs.audit_only == false }}
+        run: |
+          set -euo pipefail
+          EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs --infrastructure-only
+          python3 - <<'PY'
+          import datetime,json,os,re,urllib.request
+          url="https://api.cloudflare.com/client/v4/accounts/"+os.environ["CLOUDFLARE_ACCOUNT_ID"]+"/workers/scripts/clash-of-izzy/deployments"
+          req=urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["CLOUDFLARE_API_TOKEN"],"Accept":"application/json"})
+          with urllib.request.urlopen(req,timeout=25) as r: data=json.load(r)
+          assert data["success"] is True
+          previous=max(data["result"]["deployments"],key=lambda d:d["created_on"])
+          versions=previous["versions"]
+          assert len(versions)==1 and versions[0]["percentage"]==100
+          version=versions[0]["version_id"]
+          assert re.fullmatch(r"[a-f0-9-]{36}",version)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write("Previous Worker version: "+version+"\nCheckpoint UTC: "+datetime.datetime.now(datetime.timezone.utc).isoformat()+"\nNo automatic database restore is authorized.\n")
+          print("Previous Worker version recorded; no rollback performed")
+          PY
       - name: Publicar apenas Worker e assets no SHA aprovado
+        if: ${{ inputs.audit_only == false }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$TARGET_SHA"
           npx --no-install wrangler --config wrangler.jsonc deploy
       - name: Verificar 4X, SHA, pagamentos e assets publicados
+        if: ${{ inputs.audit_only == false }}
+        env:
+          WORKER_BASE_URL: https://clash-of-izzy.jorgepereiragha.workers.dev
         run: |
           set -euo pipefail
-          EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs
-          node scripts/check-worker-only-payment-state.mjs
-          node scripts/verify-deployed-assets.mjs worker
+          for attempt in 1 2 3 4 5; do
+            if EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs && node scripts/check-worker-only-payment-state.mjs && GITHUB_SHA="$TARGET_SHA" node scripts/verify-deployed-assets.mjs worker; then
+              node scripts/production-smoke.js
+              node --input-type=module - <<'JS'
+          const res=await fetch(process.env.WORKER_BASE_URL+"/api/health",{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
+          const h=await res.json();
+          if(!res.ok||h.releaseSha!==process.env.TARGET_SHA||["salesDisabled","mercadoPagoDisabled","nubankPixDisabled"].some(k=>h.commercialReadiness?.[k]!==true))throw Error("Commercial gates or release SHA not confirmed");
+          JS
+              exit 0
+            fi
+            if [[ "$attempt" -lt 5 ]]; then sleep 6; fi
+          done
+          echo "::error::Publicacao nao homologada. Consultar versao anterior e avaliar estado D1 antes de qualquer rollback."
+          exit 1

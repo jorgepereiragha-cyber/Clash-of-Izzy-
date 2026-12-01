@@ -123,6 +123,13 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          # Refuse to replace a functioning 4X release with the infrastructure-only configuration.
+          node --input-type=module - <<'JS'
+          const res=await fetch("https://clash-of-izzy.jorgepereiragha.workers.dev/api/health",{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
+          const h=await res.json();
+          const keys=["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow","monsterHunts","worldInvalidation"];
+          if(!res.ok||h.ok!==true||keys.some(k=>h.gameplayReadiness?.[k]!==false))throw Error("Infrastructure-only deploy refused: gameplay is enabled or its state cannot be verified.");
+          JS
           npx wrangler --config wrangler.jsonc deploy --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA"
 
       - name: Exigir health, sessao e contratos pos-publicacao (somente GET)
