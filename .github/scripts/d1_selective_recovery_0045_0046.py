@@ -4,6 +4,7 @@ import os
 import pathlib
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -141,7 +142,7 @@ def stage_config(folder, db):
     return config
 
 
-def apply():
+def recover(prepare):
     target = os.environ.get("RECOVERY_TARGET")
     require(os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
             and os.environ.get("GITHUB_REF") == "refs/heads/main" and target in TARGETS,
@@ -160,15 +161,22 @@ def apply():
     db, cf, query = remote_binding(target, token, account)
     before = inspect_state(query, False)
     print("D1_RECOVERY_BEFORE=" + json.dumps(before), flush=True)
-    bookmark = cf("/time_travel/bookmark").get("bookmark")
-    require(isinstance(bookmark, str) and bool(bookmark.strip()), "Missing Time Travel bookmark")
-    # Archive the rollback metadata, not player data or credentials.
+    # The workflow uploads this artifact in a separate successful step before apply.
     evidence = pathlib.Path(os.environ["RUNNER_TEMP"]) / "eldoria-d1-recovery"
-    evidence.mkdir(exist_ok=False)
-    (evidence / "before.json").write_text(json.dumps({
-        "target": target, "database_id": db["database_id"], "sha": os.environ["GITHUB_SHA"],
-        "bookmark": bookmark, "before": before}, indent=2))
-    print("Time Travel bookmark saved for " + target, flush=True)
+    if prepare:
+        bookmark = cf("/time_travel/bookmark").get("bookmark")
+        require(isinstance(bookmark, str) and bool(bookmark.strip()), "Missing Time Travel bookmark")
+        evidence.mkdir(exist_ok=False)
+        (evidence / "before.json").write_text(json.dumps({
+            "target": target, "database_id": db["database_id"], "sha": os.environ["GITHUB_SHA"],
+            "bookmark": bookmark, "before": before}, indent=2))
+        print("Time Travel bookmark saved for " + target, flush=True)
+        return
+    saved = json.loads((evidence / "before.json").read_text())
+    require(saved["target"] == target and saved["database_id"] == db["database_id"]
+            and saved["sha"] == os.environ["GITHUB_SHA"] and saved["before"] == before
+            and isinstance(saved["bookmark"], str) and bool(saved["bookmark"].strip()),
+            "Prepared checkpoint does not match current target or state")
     with tempfile.TemporaryDirectory(prefix="eldoria-recovery-", dir=ROOT) as tmp:
         config = stage_config(pathlib.Path(tmp), db)
         cmd = ["npx", "--no-install", "wrangler", "--config", str(config),
@@ -201,6 +209,33 @@ def self_test():
     assert not history_valid(baseline + sorted(pre.COMMERCIAL_GAPS), False)
     assert history_valid(shuffled + list(FILES), True)
     assert not history_valid(shuffled + list(reversed(FILES)), True)
+    # Exercise the actual gate and final verifier on the complete original baseline.
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    db.execute("CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)")
+    for name in baseline:
+        db.executescript((ROOT / "migrations" / name).read_text())
+    db.executemany("INSERT INTO d1_migrations(name) VALUES(?)", [(n,) for n in shuffled])
+    def query(sql):
+        assert sql in pre.ALLOWED
+        return [dict(row) for row in db.execute(sql)]
+    before = inspect_state(query, False)
+    assert before["history"] == shuffled
+    db.executescript(pre.SQL)
+    try:
+        inspect_state(query, False)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("partial 0045 accepted")
+    db.execute("INSERT INTO d1_migrations(name) VALUES(?)", (pre.MIG,))
+    db.executescript(pre.DRAGON_SQL)
+    db.execute("INSERT INTO d1_migrations(name) VALUES(?)", (pre.DRAGON_MIG,))
+    after = inspect_state(query, True, fresh=True)
+    assert after["history"] == shuffled + list(FILES)
+    assert all(after[k] == before[k] for k in ("legacy", "matched", "owned", "equipment"))
+    db.close()
     for target, (cfg, binding, uuid) in TARGETS.items():
         db = next(d for d in json.loads((ROOT / cfg).read_text())["d1_databases"] if d["binding"] == binding)
         assert db["database_id"] == uuid
@@ -218,8 +253,8 @@ if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["--self-test"]:
             self_test()
-        elif sys.argv[1:] == ["--apply"]:
-            apply()
+        elif sys.argv[1:] in (["--prepare"], ["--apply"]):
+            recover(sys.argv[1:] == ["--prepare"])
         else:
             raise RuntimeError("Explicit mode required")
     except Exception as exc:
