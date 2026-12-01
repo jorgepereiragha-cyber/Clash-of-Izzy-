@@ -84,10 +84,16 @@ jobs:
           for id,path in [(46717865385,"ci.yml"),(46717945704,"4x-preview-http-smoke.yml"),(46718722756,"d1-free-production-0047-0053.yml")]:
               r=get(id)
               assert r["status"]=="completed" and r["conclusion"]=="success" and r["head_sha"]==os.environ["TARGET_SHA"] and r["path"].split("@")[0].endswith("/"+path)
+          for id,path in [(46756522860,"ci.yml"),(46758303510,"eldoria-canonical-relocation-readonly.yml")]:
+              r=get(id)
+              assert r["status"]=="completed" and r["conclusion"]=="success" and r["head_sha"]=="12b4d768c102261a0f0b825495d25a15a221ef8f" and r["head_branch"]=="main" and r["path"].split("@")[0].endswith("/"+path), "Relocation evidence missing"
           for id in (46719873977,46720070041):
               assert get(id)["status"]=="completed", "Deploy anterior ainda ativo"
           PY
-          git diff --exit-code "$TARGET_SHA" HEAD -- . ':!.github/workflows/eldoria-4x-code-only-promotion.yml' ':!.github/workflows/deploy-worker-only.yml'
+          # Freeze the verified post-relocation tree; only this promotion workflow may differ.
+          git diff --exit-code 12b4d768c102261a0f0b825495d25a15a221ef8f HEAD -- . ':!.github/workflows/eldoria-4x-code-only-promotion.yml'
+          # Only the enumerated operational files may differ from the validated gameplay SHA.
+          git diff --exit-code "$TARGET_SHA" 12b4d768c102261a0f0b825495d25a15a221ef8f -- . ':!.github/workflows/deploy-worker-only.yml' ':!.github/workflows/eldoria-4x-code-only-promotion.yml' ':!.github/workflows/eldoria-canonical-relocation-readonly.yml' ':!.github/workflows/eldoria-d1-preview-atomicity.yml' ':!scripts/apply-canonical-world-relocation.mjs' ':!scripts/canonical-relocation-batch.mjs' ':!scripts/plan-canonical-world-relocation.mjs' ':!scripts/prove-canonical-relocation-readonly.mjs' ':!scripts/prove-d1-preview-atomicity.mjs' ':!tests/canonical-relocation-batch.test.mjs' ':!tests/canonical-relocation-production-gate.test.mjs' ':!tests/canonical-world-relocation.test.mjs'
           git checkout --detach "$TARGET_SHA"
           test "$(git rev-parse HEAD)" = "$TARGET_SHA"
       - name: Preparar exclusivamente as flags autorizadas e o bundle
