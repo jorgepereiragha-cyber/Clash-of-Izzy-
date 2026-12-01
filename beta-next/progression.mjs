@@ -1,0 +1,17 @@
+import {DRAGON_CATALOG,getDragonCombatBonuses} from "../dragon-catalog.js";
+import {HERO_TEMPLATES,HERO_RARITY,getHeroCombatBonuses} from "../hero-catalog.js";
+import {getCastleVipState,getCastleVipBonuses} from "../castle-vip.js";
+export const EXTRA=["academy","wall","dragon_nest","summon_altar","warehouse"];
+export const RESEARCH=["attack","defense","production"];
+export const PACKS=[{key:"welcome",name:"Fundação do reino",castle:1,amount:100000,diamonds:1000},{key:"daily",name:"Abastecimento diário",castle:1,amount:50000,diamonds:250,daily:true},...[5,10,15,20,25,30].map(c=>({key:"castle"+c,name:"Castelo nível "+c,castle:c,amount:c*25000,diamonds:c*500}))];
+export const day=now=>Math.floor(now/86400000);
+export function normalize(s){for(const k of EXTRA)s.buildings[k]??=1;s.research??={};for(const k of RESEARCH)s.research[k]??=0;s.dragonProgress??={};s.heroProgress??={};s.claimedPacks??={};s.diamonds??=0;s.vip??=0;return s;}
+export function packViews(s,now){return PACKS.map(p=>({...p,claimed:p.daily?s.claimedPacks[p.key]===day(now):s.claimedPacks[p.key]===true,unlocked:s.castle>=p.castle}));}
+export function dragonInfo(s,key=s.dragon){const d=DRAGON_CATALOG.find(x=>x.key===key);if(!d)return null;const p=s.dragonProgress[key]||{level:1,bond:1};return {...d,...p,...getDragonCombatBonuses({dragon_key:key,...p}),levelCap:Math.min(100,s.buildings.dragon_nest*4),upgradeCost:{food:100*p.level,gold:50*p.level},bondCost:{food:60*p.bond,gold:30*p.bond}};}
+export function heroInfo(s,key=s.hero){if(!Object.hasOwn(HERO_TEMPLATES,key))return null;const h=HERO_TEMPLATES[key],p=s.heroProgress[key]||{level:1,stars:1};return {key,name:h.name,rarity:h.rarity,portrait:h.portrait,...p,...getHeroCombatBonuses({hero_key:key,...p}),levelCap:Math.min(HERO_RARITY[h.rarity]?.maxLevel||30,s.buildings.summon_altar*4),upgradeCost:{food:80*p.level,gold:40*p.level}};}
+export const vipInfo=s=>getCastleVipState({prestige:s.vip,castle_level:s.castle});
+const round=n=>Math.round(n*100)/100;
+export function bonuses(s){normalize(s);const d=dragonInfo(s),h=heroInfo(s),v=getCastleVipBonuses(s.vip);return {dragon:d,hero:h,attackPercent:round((d?.attackPercent||0)+(h?.attackPercent||0)+s.research.attack*.5+v.attackPercent),defensePercent:round((d?.defensePercent||0)+(h?.defensePercent||0)+s.research.defense*.5+(s.buildings.wall-1)*.25+v.defensePercent),productionPercent:s.research.production*2+v.productionPercent};}
+export const UNIT_STATS=Object.freeze({militia:[12,10],swordsman:[20,22],spearman:[23,26],archer:[26,12],crossbowman:[33,15],cavalry:[36,24],knight:[40,38],mage:[46,15],catapult:[55,12],ram:[32,42],trebuchet:[65,14]});
+export const MONSTERS=Array.from({length:5},(_,i)=>({id:"monster-"+(i+1),name:["Lobos do Vale","Guardião da Floresta","Ogro das Ruínas","Wyvern Selvagem","Sentinela Abissal"][i],x:-24+i*15,z:12+i*9,tier:i+1,castle:1+i*5,attack:80*(i+1)**2,defense:90*(i+1)**2,reward:10000*(i+1)**2,res:"gold"}));
+export function battle(s,unit,count,m){const b=bonuses(s),u=UNIT_STATS[unit],attack=Math.floor(u[0]*count*(1+b.attackPercent/100)),defense=Math.floor(u[1]*count*(1+b.defensePercent/100)),win=attack>=m.defense;const losses=Math.min(count,Math.max(1,Math.ceil(count*Math.min(win?.25:.75,m.attack/Math.max(1,defense)*(win?.12:.35)))));return {name:m.name,win,attack,defense,enemyAttack:m.attack,enemyDefense:m.defense,losses,unit,count,reward:win?m.reward:0,hero:s.hero,dragon:s.dragon,attackPercent:b.attackPercent,defensePercent:b.defensePercent};}

@@ -1,5 +1,5 @@
 import {DurableObject} from "cloudflare:workers";
-import {HEROES,DRAGONS,TROOPS,NODES,BUILDINGS,coords,initial,accrue,apply} from "./core.mjs";
+import {HEROES,DRAGONS,TROOPS,NODES,BUILDINGS,RESEARCH,MONSTERS,UNIT_STATS,packViews,dragonInfo,heroInfo,vipInfo,bonuses,capacity,coords,initial,accrue,apply} from "./core.mjs";
 const cookieName="__Host-eldoria_next";
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,"0")).join("");
@@ -72,7 +72,7 @@ export class BetaWorld extends DurableObject{
  const deleted=this.ctx.storage.transactionSync(()=>{const current=this.one("SELECT account FROM sessions WHERE hash=? AND expires>?",sessionHash,Date.now());if(!current)return false;this.sql.exec("DELETE FROM sessions WHERE account=?",current.account);this.sql.exec("DELETE FROM accounts WHERE id=?",current.account);return true;});return deleted?json({ok:true},200,{"Set-Cookie":clearCookie}):json({error:"Sessão expirada"},401);}
  if(method==="GET"&&path==="/api/state"){
  const players=this.sql.exec("SELECT id,name FROM accounts ORDER BY id LIMIT 300").toArray().map(p=>({...p,...coords(p.id)}));
- return json({id:row.id,name:row.name,state:accrue(JSON.parse(row.state),now),players,nodes:NODES,heroes:HEROES,dragons:DRAGONS,troops:TROOPS,buildings:BUILDINGS});
+ const state=accrue(JSON.parse(row.state),now);return json({id:row.id,name:row.name,state,players,nodes:NODES,monsters:MONSTERS,heroes:HEROES,dragons:DRAGONS,troops:TROOPS,unitStats:UNIT_STATS,buildings:BUILDINGS,research:RESEARCH,bonuses:bonuses(state),dragonDetails:DRAGONS.map(d=>dragonInfo(state,d.key)),heroDetails:HEROES.map(h=>heroInfo(state,h.key)),packs:packViews(state,now),vip:vipInfo(state),warehouseCapacity:capacity(state),payments:{pixEnabled:false,commercialEnabled:false}});
  }
  if(method==="POST"&&path==="/api/action"){
  const a=await body(req);
