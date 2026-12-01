@@ -34,3 +34,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/cloudflare-remote-audit.mjs
+
+      - name: Verify exact published Worker renderer, manifest and enabled GLB bytes (read-only)
+        run: node scripts/verify-deployed-assets.mjs worker
+      - name: Verify public gameplay and current graphical contract (read-only)
+        env:
+          WORKER_BASE_URL: https://clash-of-izzy.jorgepereiragha.workers.dev
+        run: node scripts/production-smoke.js
