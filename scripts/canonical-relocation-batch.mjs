@@ -1,5 +1,8 @@
 // Offline SQL batch preparation. No network, credentials, or D1 writes.
-const tables={kingdoms:'id,map_region,map_slot,map_x,map_z',resource_nodes:'map_x,map_y,reserved_by_rally IS NOT NULL,occupied_by IS NOT NULL',world_territories:'map_region,x,z,territory_kind,owner_kingdom_id,territory_key',world_monsters:'map_region,x,z'};
+// Normalize numeric storage representation without changing coordinate values: REAL 5.0 and INTEGER 5 serialize identically.
+// Non-integral and invalid values remain visible to the spatial audit.
+const coord=c=>`CASE WHEN typeof(${c}) IN ('integer','real') AND ${c}=CAST(${c} AS INTEGER) THEN CAST(${c} AS INTEGER) ELSE ${c} END`;
+const tables={kingdoms:`id,map_region,map_slot,${coord('map_x')},${coord('map_z')}`,resource_nodes:`${coord('map_x')},${coord('map_y')},reserved_by_rally IS NOT NULL,occupied_by IS NOT NULL`,world_territories:`map_region,${coord('x')},${coord('z')},territory_kind,owner_kingdom_id,territory_key`,world_monsters:`map_region,${coord('x')},${coord('z')}`};
 const active={marches:"status='marching'",rallies:"status IN ('gathering','marching')",resource_expeditions:"phase IN ('outbound','gathering','returning')"};
 const cap=10000;
 const fields=Object.entries(tables).flatMap(([name,cols])=>[
