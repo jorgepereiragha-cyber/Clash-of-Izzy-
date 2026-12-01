@@ -456,7 +456,7 @@ test("unified release preserves the official PWA and keeps invitation entry priv
 test("official and isolated asset bundles exclude identity internals and legacy data artifacts", () => {
   const required = ["google-identity.js","scripts/*.py","*.apk","*.aab","*.zip","*.7z","*.rar","*.tar","*.tar.gz","*.tgz","*.bak","*.dump","*.sql","*.csv","*.jks","*.keystore","*.p12","*.pfx","*.pem","*.key"];
   for (const file of [".assetsignore", ".assetsignore.beta"]) {
-    if (!existsSync(new URL("../" + file, import.meta.url))) continue;
+    assert.ok(existsSync(new URL("../" + file, import.meta.url)), file + " must exist for private asset isolation");
     const entries = new Set(read(file).split(/\r?\n/).map(line => line.trim()));
     for (const entry of required) assert.ok(entries.has(entry), file + " missing private asset exclusion: " + entry);
   }
