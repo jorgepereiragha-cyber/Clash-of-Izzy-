@@ -41,6 +41,8 @@ jobs:
           assert len(blocks)>=4
           for block in blocks:ast.parse("\n".join(line[10:] for line in block.splitlines()))
           assert not re.search(r"^\s*npx.*d1 migrations apply.*--remote",s,re.M)
+          # GITHUB_ENV only becomes available in subsequent runner steps.
+          assert re.search(r"^          PY\n      - name: Validar auditoria Cloudflare e pagamentos com ambiente normalizado\n        run: \|\n          set -euo pipefail\n          node scripts/cloudflare-remote-audit\.mjs\n",s,re.M)
           db=sqlite3.connect(":memory:")
           db.executescript(pathlib.Path("migrations/0041_4x_industries_defenses_progression.sql").read_text())
           assert db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type IN ('table','index') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%'").fetchone()[0]==7
@@ -184,6 +186,9 @@ jobs:
               f.write("CLOUDFLARE_API_TOKEN="+token+"\nCLOUDFLARE_ACCOUNT_ID="+account+"\n")
           print("Historico, schema 0041, auditoria agregada de coordenadas e Time Travel aprovados; nenhuma escrita D1")
           PY
+      - name: Validar auditoria Cloudflare e pagamentos com ambiente normalizado
+        run: |
+          set -euo pipefail
           node scripts/cloudflare-remote-audit.mjs
           node scripts/check-worker-only-payment-state.mjs
       - name: Registrar versao anterior e confirmar flags publicas fechadas
