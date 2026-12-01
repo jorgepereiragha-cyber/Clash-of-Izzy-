@@ -18,7 +18,7 @@ test("CI keeps running main validations while cancelling superseded PR revisions
   // Only explicitly audited isolated candidates may opt into push CI.
   // Never allow wildcard branches; this workflow performs local validation only.
   const audited = new Set(["main", "release/integracao-oficial-20261128",
-    "feat/eldoria-expedition-overflow-20261129", "feat/eldoria-production-promotion-draft-20261130", "perf/eldoria-mobile-light-profile-20261129"]);
+    "feat/eldoria-expedition-overflow-20261129", "feat/eldoria-production-promotion-draft-20261130", "perf/eldoria-mobile-light-profile-20261129", "fix/eldoria-free-apk-release-20261201", "fix/eldoria-reconcile-official-distribution-20261130"]);
   assert.ok(pushBranches.every(branch => audited.has(branch)),
     "only explicitly audited branches may trigger push CI");
   assert.ok(pushBranches.includes("release/integracao-oficial-20261128"));
