@@ -5,12 +5,14 @@ on:
       - '.github/workflows/d1-equipment-0045-preflight.yml'
       - '.github/scripts/d1_equipment_0045.py'
       - 'migrations/0045_equipment_enhancement.sql'
+      - 'migrations/0046_individual_dragon_progression.sql'
   push:
     branches: [main]
     paths:
       - '.github/workflows/d1-equipment-0045-preflight.yml'
       - '.github/scripts/d1_equipment_0045.py'
       - 'migrations/0045_equipment_enhancement.sql'
+      - 'migrations/0046_individual_dragon_progression.sql'
   workflow_dispatch:
 permissions:
   contents: read
