@@ -1,0 +1,185 @@
+name: Aplicar D1 0040-0041 (producao protegida, sem deploy)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Autorizo somente as migracoes remotas 0040 e 0041"
+        type: boolean
+        required: true
+        default: false
+      confirm_catalog:
+        description: "Aprovo cadastro 0040: R$10/500, R$50/3000, R$200/15000; vendas continuam desligadas"
+        type: boolean
+        required: true
+        default: false
+      confirm_database_id:
+        description: "UUID do D1 de producao"
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: clash-of-izzy-cloudflare-production
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_production && inputs.confirm_catalog && inputs.confirm_database_id == '7e63af59-d9ff-4159-a9cf-b02e35b92605' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    env:
+      VALIDATED_SHA: 8e37ec1e2e13078b27d9dcedf93574e42ff93ce4
+      DB_ID: 7e63af59-d9ff-4159-a9cf-b02e35b92605
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verificar evidencias e limitar diferenca ao workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git diff --exit-code "$VALIDATED_SHA" HEAD -- . ':!.github/workflows/d1-0041-production.yml'
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          for (const [id,path] of [[46573211235,".github/workflows/ci.yml"],[46573910375,".github/workflows/d1-0041-preflight.yml"],[46574226500,".github/workflows/deploy-worker-only.yml"]]) {
+            const res=await fetch("https://api.github.com/repos/"+process.env.GITHUB_REPOSITORY+"/actions/runs/"+id,{headers:{Authorization:"Bearer "+process.env.GH_TOKEN,Accept:"application/vnd.github+json"},redirect:"error"});
+            assert.equal(res.status,200);
+            const run=await res.json();
+            assert.equal(run.status,"completed");
+            assert.equal(run.conclusion,"success");
+            assert.equal(run.path?.split("@")[0],path);
+            if(id!==46573211235) assert.equal(run.head_sha,process.env.VALIDATED_SHA);
+            else assert.equal(run.head_sha,"c82d65487b14a8044539b6fc648841181d63a22d");
+          }
+          JS
+      - name: Testar e preparar diretorios locais e remotos estritamente limitados
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund
+          npm test
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {readFileSync,readdirSync,mkdirSync,copyFileSync,writeFileSync} from "node:fs";
+          import {canonicalBaseline,CORE_MIGRATIONS,PRODUCTION_D1_ID} from "./scripts/verify-d1-core-repair-readonly.mjs";
+          const config=JSON.parse(readFileSync("wrangler.jsonc","utf8"));
+          const db=config.d1_databases.find(x=>x.binding==="DB");
+          assert.equal(db.database_id,PRODUCTION_D1_ID);
+          assert.equal(db.database_id,process.env.DB_ID);
+          assert.notEqual(config.previews.d1_databases.find(x=>x.binding==="DB").database_id,db.database_id);
+          assert.equal(config.vars.ENVIRONMENT,"production");
+          for(const name of ["GAME_4X_SYSTEMS_ENABLED","COMMERCIAL_SALES_ENABLED","MP_PAYMENTS_ENABLED","LEVEL_PACKS_ENABLED","LEVEL_PACKS_PUBLIC_ENABLED","LEVEL_PACKS_PROPOSED_PRICES_APPROVED","NUBANK_PIX_ENABLED","NUBANK_PIX_RECEIVER_VERIFIED"]) assert.equal(config.vars[name],"false",name);
+          const planned=["0040_support_packages.sql","0041_4x_industries_defenses_progression.sql"];
+          const files=readdirSync("migrations");
+          assert.deepEqual(files.filter(n=>/^004[01]_.*\.sql$/.test(n)).sort(),planned);
+          const all=[...canonicalBaseline(files),...CORE_MIGRATIONS,...planned];
+          assert.equal(new Set(all).size,44);
+          for(const [kind,selected] of [["local",all],["remote",planned]]) {
+            const dir=".coi-d1-0041-"+kind;
+            mkdirSync(dir);
+            for(const name of selected) copyFileSync("migrations/"+name,dir+"/"+name);
+            assert.deepEqual(readdirSync(dir).sort(),[...selected].sort());
+            db.migrations_dir=dir;
+            delete db.migrations_pattern;
+            writeFileSync("wrangler.0041-"+kind+".generated.jsonc",JSON.stringify(config));
+          }
+          JS
+          npx wrangler --config wrangler.0041-local.generated.jsonc d1 migrations apply clash-of-izzy-db --local --persist-to "$RUNNER_TEMP/d1-0041-local"
+      - name: Revalidar backend, pagamentos e historico antes de escrita
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node scripts/check-android-release-server.mjs
+          node scripts/check-worker-only-payment-state.mjs
+          node scripts/verify-d1-core-repair-readonly.mjs
+          node scripts/verify-deployed-assets.mjs worker
+      - name: Verificar ausencia de colisoes e capturar ponto de recuperacao
+        env:
+          RAW_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {appendFileSync,writeFileSync} from "node:fs";
+          const token=(process.env.RAW_TOKEN||"").trim().replace(/^Bearer\s+/i,"").replace(/^(['"])(.*)\1$/,"$2").trim();
+          const account=(process.env.ACCOUNT_ID||"").trim();
+          assert.ok(token&&!/\s/.test(token)&&/^[a-f0-9]{32}$/i.test(account),"Invalid Cloudflare credentials");
+          console.log("::add-mask::"+token);
+          const base="https://api.cloudflare.com/client/v4/accounts/"+account+"/d1/database/"+process.env.DB_ID;
+          async function request(path,sql) {
+            const res=await fetch(base+path,{method:sql?"POST":"GET",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:sql?JSON.stringify({sql}):undefined,redirect:"error",signal:AbortSignal.timeout(20000)});
+            assert.equal(res.status,200);
+            const data=await res.json();
+            assert.equal(data.success,true);
+            return data.result;
+          }
+          const sql="SELECT name FROM vip_packages WHERE name IN ('Apoio Escudeiro','Apoio Cavaleiro','Apoio Senhor Feudal')";
+          const tableSql="SELECT name FROM sqlite_master WHERE type='table' AND name IN ('intermediate_resources','city_defenses','kingdom_progression','progression_xp_ledger')";
+          for(const q of [sql,tableSql]) {
+            const rows=await request("/query",q);
+            assert.equal(rows.length,1);
+            assert.equal(rows[0].success,true);
+            assert.deepEqual(rows[0].results,[]);
+          }
+          const point=await request("/time_travel/bookmark");
+          assert.ok(typeof point.bookmark==="string"&&point.bookmark.length>0);
+          console.log("::add-mask::"+point.bookmark);
+          writeFileSync(process.env.RUNNER_TEMP+"/d1-0041-bookmark.json",JSON.stringify({database_id:process.env.DB_ID,bookmark:point.bookmark,captured_at:new Date().toISOString(),warning:"Restore overwrites subsequent writes; never restore automatically."}));
+          appendFileSync(process.env.GITHUB_ENV,"CLOUDFLARE_API_TOKEN="+token+"\nCLOUDFLARE_ACCOUNT_ID="+account+"\n");
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: d1-0041-pre-write-${{ github.run_id }}
+          path: ${{ runner.temp }}/d1-0041-bookmark.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Listar e aplicar exclusivamente 0040-0041
+        run: |
+          set -euo pipefail
+          node scripts/verify-d1-core-repair-readonly.mjs
+          node scripts/check-worker-only-payment-state.mjs
+          npx wrangler --config wrangler.0041-remote.generated.jsonc d1 migrations list clash-of-izzy-db --remote
+          npx wrangler --config wrangler.0041-remote.generated.jsonc d1 migrations apply clash-of-izzy-db --remote
+      - name: Verificar ledger, catalogo, schema, indices e integridade apos escrita
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {readdirSync} from "node:fs";
+          import {canonicalBaseline,CORE_MIGRATIONS} from "./scripts/verify-d1-core-repair-readonly.mjs";
+          const endpoint="https://api.cloudflare.com/client/v4/accounts/"+process.env.CLOUDFLARE_ACCOUNT_ID+"/d1/database/"+process.env.DB_ID+"/query";
+          async function query(sql) {
+            const res=await fetch(endpoint,{method:"POST",headers:{Authorization:"Bearer "+process.env.CLOUDFLARE_API_TOKEN,"Content-Type":"application/json"},body:JSON.stringify({sql}),redirect:"error",signal:AbortSignal.timeout(20000)});
+            assert.equal(res.status,200);
+            const data=await res.json();
+            assert.equal(data.success,true);
+            assert.equal(data.result.length,1);
+            assert.equal(data.result[0].success,true);
+            assert.ok(Array.isArray(data.result[0].results));
+            return data.result[0].results;
+          }
+          const history=(await query("SELECT name FROM d1_migrations ORDER BY id")).map(x=>x.name);
+          const baseline=canonicalBaseline(readdirSync("migrations"));
+          assert.equal(history.length,44);
+          assert.deepEqual(history.slice(0,39).sort(),baseline);
+          assert.deepEqual(history.slice(39),[...CORE_MIGRATIONS,"0040_support_packages.sql","0041_4x_industries_defenses_progression.sql"]);
+          const tables=await query("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('intermediate_resources','city_defenses','kingdom_progression','progression_xp_ledger')");
+          assert.deepEqual(tables.map(x=>x.name).sort(),["city_defenses","intermediate_resources","kingdom_progression","progression_xp_ledger"]);
+          const indexes=await query("SELECT name FROM sqlite_master WHERE type='index' AND name IN ('idx_city_defenses_grid','idx_city_defenses_kind','idx_progression_xp_ledger_recent')");
+          assert.deepEqual(indexes.map(x=>x.name).sort(),["idx_city_defenses_grid","idx_city_defenses_kind","idx_progression_xp_ledger_recent"]);
+          const catalog=await query("SELECT name,price_brl,gems FROM vip_packages WHERE name IN ('Apoio Escudeiro','Apoio Cavaleiro','Apoio Senhor Feudal') ORDER BY name");
+          assert.deepEqual(catalog.map(x=>[x.name,x.price_brl,x.gems]),[["Apoio Cavaleiro",50,3000],["Apoio Escudeiro",10,500],["Apoio Senhor Feudal",200,15000]]);
+          assert.deepEqual(await query("PRAGMA foreign_key_check"),[]);
+          console.log("44/44 migration names; 4 tables; 3 indexes; 3 catalog records; 0 FK violations.");
+          JS
+          node scripts/check-android-release-server.mjs
+          node scripts/check-worker-only-payment-state.mjs
+          echo "D1 0040-0041 aplicado; nenhuma ativacao 4X, comercial ou publicacao Worker." >> "$GITHUB_STEP_SUMMARY"
