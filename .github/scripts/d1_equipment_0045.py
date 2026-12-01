@@ -28,8 +28,18 @@ DRAGON_COUNTS = """SELECT COUNT(*) AS matched,
  COALESCE(SUM(CASE WHEN d.experience IS NULL OR d.bond IS NULL THEN 1 ELSE 0 END),0) AS null_progress,
  COALESCE(SUM(CASE WHEN d.experience<0 OR d.bond<1 OR d.bond>100 THEN 1 ELSE 0 END),0) AS needs_normalization
  FROM kingdom_dragons k JOIN dragons d ON d.kingdom_id=k.kingdom_id AND d.dragon_key=k.dragon_key"""
+DRAGON_ALL_COUNTS = """WITH legacy AS (
+ SELECT d.experience, d.bond, EXISTS(SELECT 1 FROM kingdom_dragons k
+ WHERE k.kingdom_id=d.kingdom_id AND k.dragon_key=d.dragon_key) AS owned FROM dragons d)
+ SELECT COUNT(*) AS total,
+ COALESCE(SUM(CASE WHEN NOT owned THEN 1 ELSE 0 END),0) AS unmatched,
+ COALESCE(SUM(CASE WHEN experience IS NULL OR bond IS NULL THEN 1 ELSE 0 END),0) AS null_progress,
+ COALESCE(SUM(CASE WHEN typeof(experience)!='integer' OR typeof(bond)!='integer' THEN 1 ELSE 0 END),0) AS non_integer_progress,
+ COALESCE(SUM(CASE WHEN experience<0 OR bond<1 OR bond>100 THEN 1 ELSE 0 END),0) AS needs_normalization,
+ COALESCE(SUM(CASE WHEN NOT owned AND (experience<0 OR bond<1 OR bond>100) THEN 1 ELSE 0 END),0) AS unmatched_needs_normalization
+ FROM legacy"""
 DRAGON_DUPLICATES = """SELECT COUNT(*) AS duplicate_groups FROM (SELECT kingdom_id,dragon_key FROM dragons GROUP BY kingdom_id,dragon_key HAVING COUNT(*)>1)"""
-ALLOWED = {HISTORY, SCHEMA, COLUMN, DRAGON_TABLES, DRAGON_COLUMNS, LEGACY_COLUMNS, DRAGON_COUNTS, DRAGON_DUPLICATES}
+ALLOWED = {HISTORY, SCHEMA, COLUMN, DRAGON_TABLES, DRAGON_COLUMNS, LEGACY_COLUMNS, DRAGON_COUNTS, DRAGON_ALL_COUNTS, DRAGON_DUPLICATES}
 PUBLIC = "https://clash-of-izzy.jorgepereiragha.workers.dev/api/health"
 
 
@@ -78,6 +88,7 @@ def inspect_dragons(query):
         "baseTablesPresent": tables == {"dragons", "kingdom_dragons"},
         "progressColumnsPresent": [],
         "legacyCounts": None,
+        "allLegacyCounts": None,
         "duplicateLegacyGroups": None,
         "state": "base_schema_missing",
         "activationAuthorized": False,
@@ -91,11 +102,14 @@ def inspect_dragons(query):
     if not {"kingdom_id", "dragon_key"}.issubset(owned) or not (progress | {"kingdom_id", "dragon_key"}).issubset(legacy):
         return report
     report["legacyCounts"] = query(DRAGON_COUNTS)[0]
+    report["allLegacyCounts"] = query(DRAGON_ALL_COUNTS)[0]
     report["duplicateLegacyGroups"] = query(DRAGON_DUPLICATES)[0]["duplicate_groups"]
     counts = report["legacyCounts"]
+    all_counts = report["allLegacyCounts"]
     if report["migrationRecorded"] or report["progressColumnsPresent"]:
         report["state"] = "present_or_partial_review_do_not_reapply"
-    elif counts["invalid_level"] or counts["null_progress"] or report["duplicateLegacyGroups"]:
+    elif (counts["invalid_level"] or all_counts["null_progress"] or all_counts["non_integer_progress"]
+          or all_counts["unmatched_needs_normalization"] or report["duplicateLegacyGroups"]):
         report["state"] = "legacy_data_review_required"
     elif not report["historyExactlyBaseline"]:
         report["state"] = "history_review_required"
@@ -121,6 +135,19 @@ def dragon_proof():
     before = inspect_dragons(query)
     assert before["state"] == "unapplied_candidate_review_required", before
     assert before["legacyCounts"] == {"matched":2,"invalid_level":0,"null_progress":0,"needs_normalization":1}
+    assert before["allLegacyCounts"] == {"total":2,"unmatched":0,"null_progress":0,"non_integer_progress":0,"needs_normalization":1,"unmatched_needs_normalization":0}
+    # The original migration's final UPDATE also touches unmatched legacy rows.
+    db.execute("INSERT INTO dragons VALUES(3,'orphan',5,-8,130)")
+    orphan = inspect_dragons(query)
+    assert orphan["allLegacyCounts"]["unmatched_needs_normalization"] == 1
+    assert orphan["state"] == "legacy_data_review_required"
+    db.execute("UPDATE dragons SET experience=1.5,bond=18 WHERE kingdom_id=3")
+    assert inspect_dragons(query)["allLegacyCounts"]["non_integer_progress"] == 1
+    assert inspect_dragons(query)["state"] == "legacy_data_review_required"
+    db.execute("UPDATE dragons SET experience=NULL WHERE kingdom_id=3")
+    assert inspect_dragons(query)["allLegacyCounts"]["null_progress"] == 1
+    assert inspect_dragons(query)["state"] == "legacy_data_review_required"
+    db.execute("DELETE FROM dragons WHERE kingdom_id=3")
     db.execute("UPDATE dragons SET level=101 WHERE kingdom_id=2")
     assert inspect_dragons(query)["state"] == "legacy_data_review_required"
     db.execute("UPDATE dragons SET level=5 WHERE kingdom_id=2")
@@ -321,7 +348,7 @@ def remote():
             names = {HISTORY:"migration-history", SCHEMA:"table-definitions", COLUMN:"equipment-column",
                      DRAGON_TABLES:"dragon-tables", DRAGON_COLUMNS:"dragon-owned-columns",
                      LEGACY_COLUMNS:"dragon-legacy-columns", DRAGON_COUNTS:"dragon-legacy-counts",
-                     DRAGON_DUPLICATES:"dragon-duplicate-count"}
+                     DRAGON_ALL_COUNTS:"dragon-all-legacy-counts", DRAGON_DUPLICATES:"dragon-duplicate-count"}
             if sql not in names:
                 raise RuntimeError("query not allowlisted")
             stage(label + "-" + names[sql])
