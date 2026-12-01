@@ -122,3 +122,26 @@ test("password registration carries forward Google session version and issues th
     assert.equal(payload.av, oldVersion + 1);
   }
 });
+
+test("Google config fails closed unless the OAuth client and both D1 tables are available", async () => {
+  const {handlePlayerAccountRoute}=await import("../player-accounts.js");
+  const request=new Request("https://example.test/api/account/google/config");
+  const ctx={json:(body,status=200)=>new Response(JSON.stringify(body),{status})};
+  const clientId="123456789012-test-example.apps.googleusercontent.com";
+  let reads=0;
+  const db=available=>({prepare(sql){
+    reads++;
+    assert.equal(sql,"SELECT 1 FROM google_account_links CROSS JOIN google_auth_challenges LIMIT 0");
+    return {async first(){if(!available)throw new Error("no such table");return null;}};
+  }});
+  for(const value of [undefined,"invalid-client"]) {
+    const response=await handlePlayerAccountRoute(request,{DB:db(true),SESSION_SECRET:"test-only",GOOGLE_WEB_CLIENT_ID:value},ctx);
+    assert.deepEqual(await response.json(),{enabled:false,clientId:null,reason:"GOOGLE_CLIENT_NOT_CONFIGURED"});
+  }
+  assert.equal(reads,0);
+  const missing=await handlePlayerAccountRoute(request,{DB:db(false),SESSION_SECRET:"test-only",GOOGLE_WEB_CLIENT_ID:clientId},ctx);
+  assert.deepEqual(await missing.json(),{enabled:false,clientId:null,reason:"GOOGLE_SCHEMA_UNAVAILABLE"});
+  const ready=await handlePlayerAccountRoute(request,{DB:db(true),SESSION_SECRET:"test-only",GOOGLE_WEB_CLIENT_ID:clientId},ctx);
+  assert.deepEqual(await ready.json(),{enabled:true,clientId});
+  assert.equal(reads,2);
+});
