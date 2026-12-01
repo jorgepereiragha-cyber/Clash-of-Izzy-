@@ -131,7 +131,9 @@ test("infrastructure-only success cannot authorize an APK",async()=>{
   for(const value of [undefined,null,other,sha.toUpperCase()])await assert.rejects(check(value),/SHA publicado/);
   await assert.rejects(check(sha,"not-a-sha"),/SHA esperado inválido/);
   const worker=await readFile(new URL("../worker.js",import.meta.url),"utf8");
-  assert.match(worker,/releaseSha:env\.ELDORIA_RELEASE_SHA/);
+  // Both beta and production must expose only a validated release SHA.
+  assert.ok(worker.includes('releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?env.ELDORIA_RELEASE_SHA:null'));
+  assert.doesNotMatch(worker,/env\.ENVIRONMENT==="production"&&typeof env\.ELDORIA_RELEASE_SHA/);
  });
 
 
