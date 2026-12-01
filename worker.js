@@ -1,3 +1,4 @@
+import { checkNicknameAvailability } from "./eldoria-nickname-availability.js";
 import {huntProgressView,huntCombatForKingdom} from "./monster-hunt-state.js";
 import {worldMonsterPreview, worldMonstersEnabled, monsterHuntAccountingEnabled} from "./world-monsters.js";
 import {parseWorldSector, readWorldSector} from "./world-map-sector.js";
@@ -2415,7 +2416,7 @@ export default {
     const ready=checks.database&&checks.session&&checks.schema;
     // Contrato de lançamento: o APK só pode ser publicado após esta versão de Eldoria estar ativa.
     // O Worker antigo não expõe o marcador e não deve passar no gate de release.
-    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers}:{}),androidApiContract:"eldoria-android-v1",...(env.ENVIRONMENT==="production"&&typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?{releaseSha:env.ELDORIA_RELEASE_SHA}:{}),commercialReadiness:{salesDisabled:env.COMMERCIAL_SALES_ENABLED==="false",mercadoPagoDisabled:env.MP_PAYMENTS_ENABLED==="false",nubankPixDisabled:env.NUBANK_PIX_ENABLED==="false"},gameplayReadiness:{advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),expeditionDispatch:expeditionDispatchEnabled(env),expeditionOverflow:ready&&expeditionOverflowAccessEnabled(env)&&expeditionOverflowSettlementEnabled(env)&&checks.overflowSchema===true,monsterHunts:ready&&worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&Boolean(env.ELDORIA_ROOM)}},ready?200:503);
+    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers}:{}),androidApiContract:"eldoria-android-v1",releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?env.ELDORIA_RELEASE_SHA:null,commercialReadiness:{salesDisabled:env.COMMERCIAL_SALES_ENABLED==="false",mercadoPagoDisabled:env.MP_PAYMENTS_ENABLED==="false",nubankPixDisabled:env.NUBANK_PIX_ENABLED==="false"},gameplayReadiness:{advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),expeditionDispatch:expeditionDispatchEnabled(env),expeditionOverflow:ready&&expeditionOverflowAccessEnabled(env)&&expeditionOverflowSettlementEnabled(env)&&checks.overflowSchema===true,monsterHunts:ready&&worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&Boolean(env.ELDORIA_ROOM)}},ready?200:503);
   }
   // Contadores publicos verificaveis nao devem depender de tabelas comerciais opcionais.
   // As consultas de contadores são SELECTs; o limitador de taxa existente pode persistir seu estado.
@@ -2833,6 +2834,17 @@ export default {
         const body=await readBody(request,8192);
         if(body.__bodyError)return json({error:"Solicitação de ataque inválida."},body.__bodyError==="payload_too_large"?413:400);
         return await angelDeathEventAttack(env,playerId,body);
+      }
+      if(url.pathname==="/api/game/nickname/availability"){
+        if(request.method!=="POST")return json({errorCode:"ELDORIA_METHOD_NOT_ALLOWED"},405);
+        const limited=await rateLimitDecision(env,"nickname-availability-player",playerId,15,60);
+        if(limited)return limited;
+        const networkLimit=await rateLimitDecision(env,"nickname-availability-network",request.headers.get("CF-Connecting-IP")||"unknown",90,60);
+        if(networkLimit)return networkLimit;
+        const body=await readBody(request,1024);
+        if(body.__bodyError)return json({errorCode:"ELDORIA_INVALID_REQUEST"},body.__bodyError==="payload_too_large"?413:400);
+        const result=await checkNicknameAvailability(env.DB,playerId,body.nickName);
+        return json({cmd:"user.check.nickName",params:result.body},result.status);
       }
       if(url.pathname==="/api/game/players/search"&&request.method==="GET"){
         const limited=await rateLimitDecision(env,"player-search-player",playerId,20,60);
