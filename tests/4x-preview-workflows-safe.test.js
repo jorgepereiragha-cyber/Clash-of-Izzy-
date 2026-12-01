@@ -26,3 +26,14 @@ test("remote 4X preview smoke requires explicit disposable-DB and UUID opt-in", 
   assert.match(yaml,/wrangler\.4x-smoke\.generated\.jsonc dev --remote/);
   assert.doesNotMatch(yaml,/wrangler --config wrangler\.jsonc dev --remote/);
 });
+
+test("remote HTTP smoke validates exact free 0053 schema and no player or payment records", async () => {
+  const yaml=await read(".github/workflows/4x-preview-http-smoke.yml");
+  assert.match(yaml,/recovery\.remote_binding\("preview", token, account\)/);
+  assert.match(yaml,/free\.local_reference\(\)/);
+  assert.match(yaml,/free\.read_state\(query, True, expected, seeds\)/);
+  for (const key of ["players","kingdoms","purchase_requests","mercadopago_orders"]) {
+    assert.ok(yaml.includes('state["counts"]["'+key+'"] == 0'), key);
+  }
+  assert.doesNotMatch(yaml,/0041_4x_industries_defenses_progression\.sql/);
+});
