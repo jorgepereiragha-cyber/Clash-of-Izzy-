@@ -26,3 +26,18 @@ test("Preview D1 migration workflow cannot migrate or deploy production", async 
   assert.doesNotMatch(workflow, /wrangler[^\n]* deploy(?! --dry-run)/);
   assert.doesNotMatch(workflow, /d1 (?:create|delete|execute|export)\b/);
 });
+
+test("Preview preparation uses canonical main and verifies actual remote history after apply", async () => {
+  const workflow = await read(".github/workflows/prepare-preview-d1.yml");
+  assert.match(workflow, /default: main/);
+  assert.match(workflow, /github.ref == 'refs\/heads\/main'/);
+  assert.match(workflow, /\bmain\) ;;/);
+  assert.doesNotMatch(workflow, /release\/one-shared-realm-early-access/);
+  const browser = workflow.indexOf("npx playwright install --with-deps chromium");
+  const tests = workflow.indexOf("npm test");
+  const apply = workflow.indexOf("d1 migrations apply PREVIEW_DB --remote");
+  const audit = workflow.indexOf("node scripts/check-d1-preview-readonly.mjs");
+  assert.ok(browser >= 0 && browser < tests);
+  assert.ok(apply >= 0 && audit > apply);
+  assert.doesNotMatch(workflow, /continue-on-error:\s*true/);
+});
