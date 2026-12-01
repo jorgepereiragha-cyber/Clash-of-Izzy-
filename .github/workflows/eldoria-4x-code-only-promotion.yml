@@ -1,0 +1,137 @@
+name: Ativar Eldoria 4X sem migracoes D1 (SHA fixo)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_quiescent:
+        description: "Confirmo janela sem escritas de jogadores e cancelamento de deploys concorrentes"
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: clash-of-izzy-cloudflare-production
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_quiescent == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      TARGET_SHA: 4f7c5eba6ef9e75369bef974770477e26bbfaa6b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4f7c5eba6ef9e75369bef974770477e26bbfaa6b
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Exigir provas aprovadas e ausencia de publicacoes anteriores pendentes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json,os,urllib.request
+          base="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/runs/"
+          def get(id):
+              req=urllib.request.Request(base+str(id),headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+              with urllib.request.urlopen(req,timeout=25) as r:return json.load(r)
+          for id,path in [(46717865385,"ci.yml"),(46717945704,"4x-preview-http-smoke.yml"),(46718722756,"d1-free-production-0047-0053.yml")]:
+              r=get(id)
+              assert r["status"]=="completed" and r["conclusion"]=="success" and r["head_sha"]==os.environ["TARGET_SHA"] and r["path"].split("@")[0].endswith("/"+path)
+          for id in (46719873977,46720070041):
+              assert get(id)["status"]=="completed", "Deploy anterior ainda ativo"
+          PY
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+      - name: Preparar exclusivamente as flags autorizadas e o bundle
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund
+          python3 - <<'PY'
+          import json,os
+          p="wrangler.jsonc"
+          c=json.load(open(p))
+          assert c["name"]=="clash-of-izzy" and c["vars"]["ENVIRONMENT"]=="production"
+          assert c["d1_databases"][0]["database_id"]=="7e63af59-d9ff-4159-a9cf-b02e35b92605"
+          keys="""GAME_4X_SYSTEMS_ENABLED CITY_SPECIAL_BUILDINGS_ENABLED PRODUCTION_CANONICAL_WORLD_ENABLED PRODUCTION_WORLD_COORDINATES_VERIFIED PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED PRODUCTION_MONSTER_HUNTS_ENABLED PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED PRODUCTION_GATHERING_5M_ENABLED PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED WORLD_REALTIME_INVALIDATION_ENABLED""".split()
+          for k in keys:
+              assert c["vars"][k]=="false"
+              c["vars"][k]="true"
+          for k in """COMMERCIAL_SALES_ENABLED MP_PAYMENTS_ENABLED LEVEL_PACKS_ENABLED LEVEL_PACKS_PUBLIC_ENABLED LEVEL_PACKS_PROPOSED_PRICES_APPROVED NUBANK_PIX_ENABLED NUBANK_PIX_RECEIVER_VERIFIED""".split():
+              assert c["vars"][k]=="false"
+          c["vars"]["ELDORIA_RELEASE_SHA"]=os.environ["TARGET_SHA"]
+          with open(p,"w") as f:json.dump(c,f,indent=2)
+          PY
+          npx --no-install wrangler --config wrangler.jsonc deploy --dry-run --outdir="$RUNNER_TEMP/eldoria-bundle"
+      - name: Auditar schema 0041, historico exato e coordenadas reais antes de publicar
+        env:
+          RAW_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os,pathlib,re,sqlite3,urllib.request
+          token=os.environ["RAW_TOKEN"].strip()
+          if token.lower().startswith("bearer "):token=token[7:].strip()
+          if len(token)>1 and token[0]==token[-1] and token[0] in ("'",'"'):token=token[1:-1].strip()
+          account=os.environ["ACCOUNT_ID"].strip()
+          assert token and not any(c.isspace() for c in token) and re.fullmatch(r"[a-fA-F0-9]{32}",account)
+          print("::add-mask::"+token)
+          uuid="7e63af59-d9ff-4159-a9cf-b02e35b92605"
+          base=f"https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{uuid}"
+          def request(path,sql=None):
+              req=urllib.request.Request(base+path,data=None if sql is None else json.dumps({"sql":sql}).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+              with urllib.request.urlopen(req,timeout=30) as response:r=json.load(response)
+              assert r["success"] is True
+              return r["result"]
+          def query(sql):
+              assert sql.startswith("SELECT ")
+              rows=request("/query",sql)
+              assert len(rows)==1 and rows[0]["success"] is True
+              return rows[0]["results"]
+          assert request("")["uuid"]==uuid
+          expected={p.name for p in pathlib.Path("migrations").glob("*.sql") if int(p.name[:4])<=53 and int(p.name[:4]) not in (42,43,44)}
+          history=[r["name"] for r in query("SELECT name FROM d1_migrations ORDER BY id")]
+          assert len(history)==len(expected) and set(history)==expected,"Historico divergente"
+          local=sqlite3.connect(":memory:")
+          local.executescript(pathlib.Path("migrations/0041_4x_industries_defenses_progression.sql").read_text())
+          names=("intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger")
+          wanted=",".join("'"+x+"'" for x in names)
+          sql="SELECT type,name,sql FROM sqlite_master WHERE tbl_name IN ("+wanted+") AND sql IS NOT NULL ORDER BY type,name"
+          def norm(s):
+              tokens=re.findall(r"'(?:''|[^'])*'|[A-Za-z_][A-Za-z0-9_]*|[^\s]",s)
+              return re.sub(r"^create (unique )?(table|index) if not exists ",lambda m:"create "+(m[1] or "")+m[2]+" "," ".join(t if t.startswith("'") else t.lower() for t in tokens)).removesuffix(" ;")
+          reference={(t,n):norm(s) for t,n,s in local.execute(sql)}
+          actual={(x["type"],x["name"]):norm(x["sql"]) for x in query(sql)}
+          assert reference==actual and len(reference)==7,"Schema 0041 divergente"
+          source=pathlib.Path("scripts/audit-canonical-world-snapshot.mjs").read_text()
+          block=source.split("const QUERIES=Object.freeze({",1)[1].split("});",1)[0]
+          pairs=re.findall(r'^\s*(\w+):("SELECT .*")\s*,?$',block,re.M)
+          assert len(pairs)==16 and len(dict(pairs))==16
+          blockers=[]
+          for name,encoded in pairs:
+              n=query(json.loads(encoded))[0]["n"]
+              assert type(n) is int and n>=0
+              if name!="castles" and n: blockers.append(name)
+          assert not blockers,"Coordenadas/estado bloqueiam ativacao: "+",".join(blockers)
+          assert request("/time_travel/bookmark").get("bookmark"),"Time Travel indisponivel"
+          with open(os.environ["GITHUB_ENV"],"a") as f:
+              f.write("CLOUDFLARE_API_TOKEN="+token+"\nCLOUDFLARE_ACCOUNT_ID="+account+"\n")
+          print("Historico, schema 0041, auditoria agregada de coordenadas e Time Travel aprovados; nenhuma escrita D1")
+          PY
+          node scripts/cloudflare-remote-audit.mjs
+          node scripts/check-worker-only-payment-state.mjs
+      - name: Publicar apenas Worker e assets no SHA aprovado
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          npx --no-install wrangler --config wrangler.jsonc deploy
+      - name: Verificar 4X, SHA, pagamentos e assets publicados
+        run: |
+          set -euo pipefail
+          EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs
+          node scripts/check-worker-only-payment-state.mjs
+          node scripts/verify-deployed-assets.mjs worker
