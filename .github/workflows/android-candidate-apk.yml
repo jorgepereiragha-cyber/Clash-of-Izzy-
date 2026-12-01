@@ -47,6 +47,7 @@ jobs:
       - name: Testar todas as regras e contratos antes da compilacao
         run: |
           npm install --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
           npm test
       - uses: actions/setup-java@v4
         with:
