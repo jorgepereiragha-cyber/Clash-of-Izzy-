@@ -69,10 +69,18 @@ jobs:
               ;;
           esac
 
-      - name: Checkout selected release branch
+      - name: Checkout immutable dispatch commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.target_branch }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify canonical checkout SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Canonical checkout SHA: $GITHUB_SHA"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
