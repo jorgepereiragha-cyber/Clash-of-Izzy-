@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import {pathToFileURL} from "node:url";
 import {inspectCanonicalSnapshot} from "./audit-canonical-world-snapshot.mjs";
 import {planCanonicalRelocation} from "./plan-canonical-world-relocation.mjs";
+import {orderedSnapshotSql,buildGuardedRelocationBatch} from "./canonical-relocation-batch.mjs";
 
 // One read statement ensures the spatial inputs come from the same SQLite snapshot.
 // Only aggregate results are printed; no account data or coordinate plan is persisted.
@@ -14,12 +15,7 @@ const tables={
 };
 const states={marches:"status='marching'",rallies:"status IN ('gathering','marching')",resource_expeditions:"phase IN ('outbound','gathering','returning')"};
 const cap=10000;
-const fields=Object.entries(tables).flatMap(([name,[cols]])=>[
- "(SELECT COUNT(*) FROM "+name+") AS "+name+"_count",
- "(SELECT CASE WHEN COUNT(*)<="+cap+" THEN json_group_array(json_array("+cols+")) END FROM (SELECT * FROM "+name+" LIMIT "+(cap+1)+")) AS "+name
-]);
-for(const [table,where] of Object.entries(states))fields.push("(SELECT COUNT(*) FROM "+table+" WHERE "+where+") AS "+table+"_active");
-export const snapshotSql="SELECT "+fields.join(",");
+export const snapshotSql=orderedSnapshotSql;
 export function simulate(row){
  const db=new DatabaseSync(":memory:");
  try{
@@ -47,12 +43,10 @@ export function simulate(row){
   }
   const before=inspectCanonicalSnapshot(db);
   const plan=planCanonicalRelocation(db);
+  const localBefore=db.prepare(snapshotSql).get();
+  const batch=buildGuardedRelocationBatch(localBefore,plan);
   db.exec("BEGIN");
-  for(const m of plan.moves){
-   const k=db.prepare("UPDATE kingdoms SET map_slot=?,map_x=?,map_z=? WHERE id=? AND map_slot=? AND map_x=? AND map_z=?").run(m.to.slot,m.to.x,m.to.z,m.kingdomId,m.from.slot,m.from.x,m.from.z);
-   if(k.changes!==1)throw Error("Simulated castle update mismatch");
-   if(m.mirrorKey&&db.prepare("UPDATE world_territories SET x=?,z=? WHERE territory_key=? AND owner_kingdom_id=? AND x=? AND z=?").run(m.to.x,m.to.z,m.mirrorKey,m.kingdomId,m.from.x,m.from.z).changes!==1)throw Error("Simulated mirror update mismatch");
-  }
+  for(const statement of batch)db.prepare(statement.sql).all(...statement.params);
   const after=inspectCanonicalSnapshot(db);
   if(!after.preflightClear||after.counts.castles!==before.counts.castles||planCanonicalRelocation(db).moves.length!==0)throw Error("Simulated result failed re-audit");
   db.exec("ROLLBACK");
