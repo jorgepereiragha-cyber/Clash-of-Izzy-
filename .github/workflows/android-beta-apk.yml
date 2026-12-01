@@ -112,7 +112,7 @@ jobs:
         working-directory: android-sideload
         env:
           ANDROID_VERSION_CODE: ${{ github.run_number }}
-          ANDROID_VERSION_NAME: '1.0.${{ github.run_number }}'
+          ANDROID_VERSION_NAME: '2.0.${{ github.run_number }}'
           ANDROID_BETA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_BETA_STORE_PASSWORD }}
           ANDROID_BETA_KEY_ALIAS: ${{ secrets.ANDROID_BETA_KEY_ALIAS }}
           ANDROID_BETA_KEY_PASSWORD: ${{ secrets.ANDROID_BETA_KEY_PASSWORD }}
@@ -177,7 +177,7 @@ jobs:
           TAG: android-access-v${{ github.run_number }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "Clash of Izzy — acesso por convite" --notes "Instalador Android assinado para acesso por convite. Não é a versão comercial. Verifique SHA-256." --prerelease --draft --latest=false verified-apk/clash-of-izzy-access.apk verified-apk/clash-of-izzy-access.apk.sha256
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Clash of Eldoria 2.0 — acesso por convite" --notes "Instalador Android assinado para acesso por convite. Não é a versão comercial. Verifique SHA-256." --prerelease --draft --latest=false verified-apk/clash-of-izzy-access.apk verified-apk/clash-of-izzy-access.apk.sha256
           verified="$(mktemp -d "$RUNNER_TEMP/izzy-access-verified.XXXXXX")"
           trap 'rm -rf "$verified"' EXIT
           gh release download "$TAG" --dir "$verified" --pattern 'clash-of-izzy-access.apk' --pattern 'clash-of-izzy-access.apk.sha256'

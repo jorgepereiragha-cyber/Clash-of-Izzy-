@@ -92,3 +92,11 @@ test("release workflows retry briefly, but fail closed if Cloudflare never serve
     assert.match(workflow, /environment:\s*\n\s+name: production/);
   }
 });
+
+ test("worker asset verification exposes unexpected HTTP redirects without following Location",async()=>{
+ let calls=0;
+ await assert.rejects(verifyDeployedAssets({target:"worker",readLocal,fetchImpl:async(_url,options)=>{
+  calls++;assert.equal(options.redirect,"manual");return new Response(null,{status:307,headers:{Location:"https://elsewhere.example/private"}});
+ }}),/HTTP 307/);
+ assert.equal(calls,1);
+ });

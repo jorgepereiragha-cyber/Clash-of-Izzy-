@@ -60,7 +60,18 @@ export async function claimExpeditionOverflow(db,{kingdomId,id,requestId,amount}
   db.prepare("INSERT INTO resource_ledger(kingdom_id,resource,amount,reason) SELECT ?,?,?,? WHERE changes()=1").bind(kingdomId,resource,amount,"expedition-overflow:"+id+":"+requestId)
  ]);
  if(changes(result[0])===1)return {ok:true,replayed:false,amount};
- return await replay()||{ok:false,code:"CLAIM_BLOCKED"};
+ // Resolve the terminal refusal and idempotent replay in one database snapshot.
+ // Remaining cargo only decreases, so an insufficient deposit cannot later
+ // satisfy this exact amount. Never clear the client operation on a temporary
+ // capacity refusal or on an ambiguous transport error.
+ const final=await db.prepare(`SELECT c.expedition_id AS claimed_id,c.amount AS claimed_amount,o.remaining
+  FROM (SELECT 1) AS anchor
+  LEFT JOIN resource_expedition_overflow_claims c ON c.kingdom_id=? AND c.request_id=?
+  LEFT JOIN resource_expedition_overflow o ON o.kingdom_id=? AND o.expedition_id=?`)
+  .bind(kingdomId,requestId,kingdomId,id).first();
+ if(final?.claimed_id!=null)return final.claimed_id===id&&final.claimed_amount===amount?{ok:true,replayed:true,amount}:{ok:false,code:"REQUEST_CONFLICT"};
+ if(Number.isSafeInteger(final?.remaining)&&final.remaining<amount)return {ok:false,code:"CLAIM_EXHAUSTED"};
+ return {ok:false,code:"CLAIM_BLOCKED"};
 }
 
 // Private, bounded keyset pagination. Fully claimed rows remain for replay but

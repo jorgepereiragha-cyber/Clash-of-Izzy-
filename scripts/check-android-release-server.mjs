@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 export const LIVE_API_URL = "https://clash-of-izzy.jorgepereiragha.workers.dev/api/health";
 export const REQUIRED_ANDROID_CONTRACT = "eldoria-android-v1";
 
-export function assertAndroidReleaseServer(health, httpStatus) {
+function assertBaseReadiness(health, httpStatus) {
   if (httpStatus !== 200 || !health || typeof health !== "object") {
     throw new Error("API de produção indisponível ou resposta inválida: release Android bloqueada.");
   }
@@ -18,33 +18,64 @@ export function assertAndroidReleaseServer(health, httpStatus) {
   if (!Array.isArray(health.missingTables) || health.missingTables.length !== 0) {
     throw new Error("Há tabelas D1 ausentes no backend de produção.");
   }
+}
+
+// This result cannot authorize APK publication. Only use for the explicitly disabled Worker-only rollout.
+export function assertInfrastructureOnlyServer(health, httpStatus) {
+  assertBaseReadiness(health,httpStatus);
+  const disabledKeys = ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","worldInvalidation"];
+  if(disabledKeys.some(key=>health.gameplayReadiness?.[key]!==false) ||
+     ["expeditionOverflow","monsterHunts"].some(key=>Object.hasOwn(health.gameplayReadiness||{},key)&&health.gameplayReadiness[key]!==false)) {
+    throw new Error("Publicação de infraestrutura bloqueada: funcionalidades não comprovadamente desligadas.");
+  }
+  return {infrastructureReady:true,compatible:false,contract:REQUIRED_ANDROID_CONTRACT};
+}
+
+export function assertAndroidReleaseServer(health, httpStatus) {
+  assertBaseReadiness(health,httpStatus);
+  const checks=health.checks;
   // A healthy legacy server can still have the actual 2.0 gameplay disabled.
-  const required = ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","worldInvalidation"];
+  const required = ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow","monsterHunts","worldInvalidation"];
   const disabled = required.filter(key => health.gameplayReadiness?.[key] !== true);
   if (disabled.length) {
     throw new Error("APK oficial bloqueado: funcionalidades de jogo não confirmadas: " + disabled.join(", "));
   }
+  if (checks.expeditionSchema !== true) {
+    throw new Error("APK oficial bloqueado: schema D1 de expedições não confirmado.");
+  }
+  if (checks.overflowSchema !== true) {
+    throw new Error("APK oficial bloqueado: schema D1 do depósito protegido não confirmado.");
+  }
   return { compatible: true, contract: REQUIRED_ANDROID_CONTRACT };
 }
 
-export async function checkAndroidReleaseServer(fetchImpl = fetch) {
+export async function checkAndroidReleaseServer(fetchImpl = fetch, {infrastructureOnly=false,expectedSha=undefined}={}) {
+  if(expectedSha!==undefined&&(typeof expectedSha!=="string"||!/^[a-f0-9]{40}$/.test(expectedSha)))throw new Error("SHA esperado inválido.");
   const response = await fetchImpl(LIVE_API_URL, {
     method: "GET",
     redirect: "error",
-    headers: { Accept: "application/json" },
+    cache: "no-store",
+    headers: { Accept: "application/json", "Cache-Control": "no-cache" },
     signal: AbortSignal.timeout(12000)
   });
   if (!response || typeof response.status !== "number") {
     throw new Error("Resposta HTTP ausente da API de produção.");
   }
   const health = await response.json().catch(() => null);
-  return assertAndroidReleaseServer(health, response.status);
+  const result=infrastructureOnly===true ? assertInfrastructureOnlyServer(health,response.status) : assertAndroidReleaseServer(health, response.status);
+  if(expectedSha!==undefined&&health.releaseSha!==expectedSha)throw new Error("SHA publicado não corresponde ao checkout aprovado.");
+  return result;
 }
 
 async function main() {
   try {
-    const result = await checkAndroidReleaseServer();
-    console.log("Backend Android pronto: " + result.contract + " / schema D1 validado.");
+    const args=process.argv.slice(2);
+    if(args.length>1||(args.length===1&&args[0]!=="--infrastructure-only"))throw new Error("Argumento desconhecido.");
+    const infrastructureOnly=args.length===1;
+    const expectedSha=process.env.EXPECTED_ELDORIA_SHA;
+    if(infrastructureOnly&&expectedSha===undefined)throw new Error("SHA aprovado obrigatório na publicação de infraestrutura.");
+    const result = await checkAndroidReleaseServer(fetch,{infrastructureOnly,expectedSha});
+    console.log(infrastructureOnly ? "Infraestrutura verificada; APK oficial NÃO autorizado." : "Backend Android pronto: " + result.contract + " / schema D1 validado.");
   } catch (error) {
     console.error("APK oficial não publicado: " + String(error?.message || error));
     process.exitCode = 1;

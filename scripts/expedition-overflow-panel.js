@@ -113,6 +113,14 @@ export function createOverflowPanel({document,storage,request,session,locks=()=>
      if(!same(s))return;
      // Even a refusal may race an earlier request with an uncertain outcome.
      // Retain the ID until a successful replay; no speculative cancellation.
+     if(e.status===409&&e.code==="CLAIM_EXHAUSTED"){
+      // The server proved in one snapshot that this request never credited
+      // the balance and that its requested amount can no longer be fulfilled.
+      finishOverflowClaim(storage(),s.kingdomId,value);pending=null;
+      $("overflowEntries").replaceChildren();cursor=null;
+      status("A carga restante não comporta este resgate. Consulte o depósito e selecione outra quantidade.");
+      return;
+     }
      status(e.code==="CLAIM_BLOCKED"?"Resgate pendente. Libere espaço no armazém e repita a mesma operação.":"Resgate não confirmado. Repita a mesma operação; nenhum novo pedido será criado.");
     }
    });
