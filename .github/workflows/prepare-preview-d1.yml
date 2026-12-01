@@ -6,7 +6,7 @@ on:
       target_branch:
         description: "Branch cujo schema será aplicado no D1 descartável"
         required: true
-        default: release/one-shared-realm-early-access
+        default: main
         type: string
       confirm_preview_id:
         description: "Digite exatamente o UUID do D1 Preview"
@@ -33,6 +33,7 @@ concurrency:
 
 jobs:
   migrate-preview:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -61,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$SELECTED_BRANCH" in
-            main|release/one-shared-realm-early-access) ;;
+            main) ;;
             *)
               echo "::error::Branch não autorizada para executar código com credenciais Cloudflare."
               exit 1
@@ -80,6 +81,9 @@ jobs:
 
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
 
       - name: Run automated tests
         run: npm test
@@ -160,6 +164,11 @@ jobs:
 
       - name: Verify Preview migration status after apply
         run: npx wrangler --config wrangler.preview-migrations.jsonc d1 migrations list PREVIEW_DB --remote
+
+      - name: Verify canonical Preview schema through read-only API
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/check-d1-preview-readonly.mjs
 
       - name: Confirm no production deploy was performed
         run: |
