@@ -14,6 +14,7 @@ public class MainActivity extends Activity {
  private LinearLayout root;
  private TextView message;
  private Button retry;
+ private boolean failed=false;
  private boolean safe(Uri u){return "https".equalsIgnoreCase(u.getScheme())&&HOST.equalsIgnoreCase(u.getHost())&&(u.getPort()==-1||u.getPort()==443)&&u.getUserInfo()==null;}
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
@@ -25,13 +26,20 @@ public class MainActivity extends Activity {
   CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();if(safe(u)&&!"/download-android".equals(u.getPath()))return false;if(r.isForMainFrame()&&safe(u)&&"/download-android".equals(u.getPath())){try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){} }return true;}
+   @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){failed=false;message.setVisibility(View.GONE);}
+   @Override public void onPageFinished(WebView v,String url){
+    if(failed||!safe(Uri.parse(url)))return;
+    v.evaluateJavascript("(function(){return document.title.includes('Clash of Eldoria') && !!document.getElementById('register') && !!document.getElementById('game') && !!document.getElementById('map');})()", value->{
+     if(!failed&&"true".equals(value)){message.setText("Clash of Eldoria • conectado");message.setContentDescription("Clash of Eldoria conectado");message.setTextSize(12);message.setPadding(12,6,12,6);message.setVisibility(View.VISIBLE);}
+    });
+   }
    @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame())error();}
    @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){if(r.isForMainFrame())error();}
   });
   retry.setOnClickListener(v->{message.setVisibility(View.GONE);retry.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);web.loadUrl(HOME);});
   web.loadUrl(HOME);
  }
- private void error(){web.setVisibility(View.GONE);message.setText("Servidor indisponível. Verifique a conexão.");message.setVisibility(View.VISIBLE);retry.setVisibility(View.VISIBLE);}
+ private void error(){failed=true;web.setVisibility(View.GONE);message.setText("Servidor indisponível. Verifique a conexão.");message.setVisibility(View.VISIBLE);retry.setVisibility(View.VISIBLE);}
  @Override protected void onPause(){CookieManager.getInstance().flush();super.onPause();}
  @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 }

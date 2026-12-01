@@ -163,12 +163,7 @@ jobs:
           script: |
             adb install "$RUNNER_TEMP/eldoria-apk/eldoria-beta.apk"
             adb shell am start -W -n com.eldoria.next/.MainActivity
-            sleep 15
-            adb shell pidof com.eldoria.next
-            adb shell uiautomator dump /sdcard/eldoria-window.xml
-            adb pull /sdcard/eldoria-window.xml "$RUNNER_TEMP/eldoria-window.xml"
-            grep -F "Clash of Eldoria" "$RUNNER_TEMP/eldoria-window.xml"
-            if grep -F "Servidor indisponível" "$RUNNER_TEMP/eldoria-window.xml"; then exit 1; fi
+            bash -euo pipefail -c 'for i in $(seq 1 18); do adb shell pidof com.eldoria.next; adb shell uiautomator dump /sdcard/eldoria-window.xml >/dev/null || true; adb pull /sdcard/eldoria-window.xml "$RUNNER_TEMP/eldoria-window.xml" >/dev/null || true; if grep -Fq "Clash of Eldoria conectado" "$RUNNER_TEMP/eldoria-window.xml"; then exit 0; fi; if grep -Fq "Servidor indisponível" "$RUNNER_TEMP/eldoria-window.xml"; then break; fi; sleep 5; done; cat "$RUNNER_TEMP/eldoria-window.xml" || true; adb logcat -d -t 300 | grep -Ei "chromium|AndroidRuntime|eldoria" | tail -80 || true; exit 1'
       - name: Publish verified beta download
         env:
           GH_TOKEN: ${{ github.token }}

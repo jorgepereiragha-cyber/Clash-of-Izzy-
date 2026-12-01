@@ -21,7 +21,7 @@ function render(){
  $("march").textContent=s.march?((s.march.arrives&&Date.now()<s.march.arrives)?"Indo ao destino":(s.march.leaves&&Date.now()<s.march.leaves)?"Coletando":"Retornando")+" · Carga "+s.march.yield+" · retorno em "+Math.max(0,Math.ceil((s.march.ends-Date.now())/1000))+" s":"Nenhuma marcha ativa";
  renderAdvanced();drawMap(); updateDestination();
 }
-async function refresh(){try{data=await api("state");if(!recoveryPending)render();}catch(e){if(e.status===401)showAccess();else status(e.message);}}
+async function refresh(){try{data=await api("state");if(!recoveryPending)render();}catch(e){if(e.status===401){data=null;focus=null;showAccess();}else status(e.message);}}
 async function run(fn){if(busy)return;busy=true;try{await fn();}catch(e){status(e.message);}finally{busy=false;}}
 function act(a){return run(async()=>{try{await api("action",{...a,revision:data.state.revision});status("Ação concluída");}finally{await refresh();}});}
 $("register").onsubmit=e=>{e.preventDefault();run(async()=>{const a=Object.fromEntries(new FormData(e.target));const r=await api("register",a);recoveryPending=true;$("access").hidden=true;$("recovery").hidden=false;$("code").value=r.recovery;e.target.reset();});};
