@@ -32,9 +32,10 @@ import {marchCapacity,marchCapacityForKingdom,withinMarchCapacity} from "./march
 import {marchSlots} from "./march-slots.js";
 import {handleResourceExpedition,expeditionDispatchEnabled} from "./resource-expedition-api.js";
 import {reconcileKingdomResourceExpeditions,reconcileDueResourceExpeditions,listKingdomResourceExpeditions} from "./resource-expeditions.js";
-import {expeditionAccountingEnabled,expeditionSlotSuffix,expeditionTroopSuffix,withExpeditionSlotGuard} from "./resource-expedition-accounting.js";
+import {loadedSettlementForEnvironment} from "./resource-expedition-overflow.js";
+import {expeditionAccountingEnabled,expeditionSlotSuffix,expeditionTroopSuffix,withExpeditionSlotGuard,expeditionOverflowAccessEnabled,expeditionOverflowSettlementEnabled} from "./resource-expedition-accounting.js";
 import { resolveDueMarchKingdoms } from "./march-scheduler-policy.js";
-import { inspectExpeditionSchema } from "./expedition-schema-health.js";
+import { inspectExpeditionSchema, inspectExpeditionOverflowSchema } from "./expedition-schema-health.js";
 import { ENHANCEMENT_COSTS, FRAGMENT_RECIPES, enhancementLevel, enhancementCost, enhancedStats, reinforcementSetBonus, pveFragmentReward } from "./equipment-enhancement.js";
 import {realmStatusView} from "./realm-progression.js";
 import {getThroneStatus,assaultThrone} from "./throne-war.js";
@@ -914,7 +915,7 @@ async function gameState(env,playerId){
   await seedWorld(env,Number(kingdom.map_region)||1);
   await processMarches(env,kingdom.id);
   if(expeditionAccountingEnabled(env)){
-    const progress=await reconcileKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id,limit:5});
+    const progress=await reconcileKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id,limit:5,settleLoaded:loadedSettlementForEnvironment(env)});
     if(progress.arrivals||progress.completed||progress.recovered)await notifyWorldChanged(env);
   }
   await processDueKingdomQueues(env,kingdom.id);
@@ -1043,7 +1044,7 @@ async function gameState(env,playerId){
   ]):null;
   const specialCityBuildings=specialCityEnabled(env)?(await env.DB.prepare("SELECT building_type,grid_x,grid_z,width,height FROM city_special_buildings WHERE kingdom_id=? ORDER BY building_type").bind(kingdom.id).all()).results||[]:[];
   const resourceExpeditions=expeditionAccountingEnabled(env)?await listKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id}):[];
-  return {resourceExpeditions,resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:canonicalWorldEnabled(env)?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
+  return {resourceExpeditions,resourceExpeditionOverflowEnabled:expeditionOverflowAccessEnabled(env),resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:canonicalWorldEnabled(env)?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
     cityDefenses:advancedState?.[1]?.results||[],playerProgression:advancedState?.[2]||null,
     defenseCatalog:advancedState?DEFENSE_CATALOG:null,castleVip:getCastleVipState(fresh),equipmentFragments,dragonCollection,mailbox:mailRows.results||[],equipment,heroEquipment,equipmentCatalog,equipmentResearch,equipmentProgression,equipmentBonuses:activeGear,activeCastleSkin,cosmetics,castleSkins:castleSkins.results||[],heroShop,player:{player_id:p.player_id,name:p.name,nickname:p.nickname||null,gems:p.gems},pets:petState.pets,petBonuses:petState.bonuses,petGold:petState.gold,kingdom:fresh,shop,castleMaterials:CASTLE_MATERIALS,recentEvents:recentEvents.results||[],inventoryItems:inventoryItems.results||[],cityLayout:cityLayoutConfig(),buildings:buildings.results||[],troops:troops.results||[],heroes:heroes.results||[],heroInventory:(heroInventory.results||[]).map(heroView),heroSummonOdds:getHeroSummonOdds(),heroSummonHistory:heroHistory.results||[],dragon,research:research.results||[],researchBonuses:{troopDefensePercent:Math.min(30,Math.max(0,Number((research.results||[]).find(x=>x.research_key==="defense")?.level||0)))},combatBonuses:{castlePowerPercent:Math.min(30,Math.max(0,Number(fresh?.castle_level||1))),castleSkinAttackPercent:activeCastleSkin.attackPercent,castleSkinDefensePercent:activeCastleSkin.defensePercent,legendarySetActive:activeGear.legendarySetActive===true},territories:territories.results||[],marches:marches.results||[],battleReports:reports.results||[],alliance:allianceDetails,pendingInvites:pendingInvites.results||[],queues:queues.results||[],totalTroops,fieldTroops,rallyTroops,queuedTraining,armyCount,troopCapacity,marchCapacity:marchLimit,marchSlots:marchQueues};
 }
@@ -2288,7 +2289,7 @@ export default {
   catch(error){console.error("scheduled_rally_resolution_failed",String(error?.message||error));}
   if(expeditionAccountingEnabled(env)){
     try{
-      const progress=await reconcileDueResourceExpeditions(env.DB);
+      const progress=await reconcileDueResourceExpeditions(env.DB,{settleLoaded:loadedSettlementForEnvironment(env)});
       if(progress.arrivals||progress.completed||progress.recovered)await notifyWorldChanged(env);
       if(progress.errors||progress.deferred)console.warn("scheduled_expedition_deferred",progress.errors,progress.deferred);
     }catch(error){console.error("scheduled_expedition_resolution_failed",String(error?.message||error));}
@@ -2369,6 +2370,8 @@ export default {
   if(url.pathname==="/api/health"&&request.method==="GET"){
     const checks={database:false,session:Boolean(env.SESSION_SECRET),schema:false};
     const requireExpeditionSchema=expeditionAccountingEnabled(env);
+    const requireOverflowSchema=expeditionOverflowAccessEnabled(env);
+    if(requireOverflowSchema)checks.overflowSchema=false;
     if(env.ENVIRONMENT==="beta"||requireExpeditionSchema)checks.expeditionSchema=false;
     const requiredTables=["players","player_accounts","google_account_links","google_auth_challenges","mercadopago_orders","kingdoms","kingdom_buildings","army_units","heroes","dragons","kingdom_dragons","kingdom_mailbox","master_bonus_claims","resource_ledger","world_territories","marches","research","battle_reports","inventory_items","kingdom_events","alliances","alliance_members","alliance_invites","alliance_chat","alliance_wars","kingdom_equipment","api_rate_limits","purchase_requests","game_search_documents","game_search_fts","game_search_substring_fts","player_nicknames","game_player_search_fts","game_player_substring_fts","world_events","world_event_participants","world_event_attacks","world_event_rewards","realm_openings","realm_thrones","throne_assaults","kingdom_queues","email_templates","player_email_contacts","email_queue","email_history","analytics_events","feedback","beta_signups","daily_reward_claims","onboarding_bonus_claims","support_orders","referral_tracking","game_config","valhalla_troop_catalog","valhalla_hero_catalog","valhalla_catalog","valhalla_troops","valhalla_rune_ledger","valhalla_purchases","valhalla_buffs","valhalla_daily_rewards","valhalla_wild_hunt","valhalla_wild_hunt_attacks","valhalla_leaderboard","valhalla_rewards_claimed","resource_nodes","rallies","rally_reinforcements","kingdom_tech","tech_catalog","pet_catalog","kingdom_pets","kingdom_pet_feed_requests"];
     requiredTables.push("equipment_fragments");
@@ -2376,6 +2379,7 @@ export default {
     if(env.ENVIRONMENT==="beta")requiredTables.push("beta_invites","beta_access_sessions","beta_redeem_attempts","world_monsters","monster_hunt_progress","monster_hunt_marches");
     if(env.ENVIRONMENT==="preview"&&canonicalWorldEnabled(env))requiredTables.push("world_monsters");
     if(requireExpeditionSchema)requiredTables.push("resource_expeditions");
+    if(requireOverflowSchema)requiredTables.push("resource_expedition_overflow","resource_expedition_overflow_claims");
     // Every enabled 4X environment must fail readiness until migration 0041 exists.
     if(advanced4xEnabled(env))requiredTables.push("intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger");
     let missingTables=[...requiredTables];
@@ -2396,9 +2400,12 @@ export default {
         if((env.ENVIRONMENT==="beta"||requireExpeditionSchema)&&existing.has("resource_expeditions")){
           checks.expeditionSchema=await inspectExpeditionSchema(env.DB);
         }
+        if(requireOverflowSchema){
+          checks.overflowSchema=await inspectExpeditionOverflowSchema(env.DB);
+        }
         // 0046 must be present before individual dragon queries are accepted.
         await env.DB.prepare("SELECT level,experience,bond FROM kingdom_dragons LIMIT 0").all();
-        checks.schema=missingTables.length===0&&missingTriggers.length===0&&(!requireExpeditionSchema||checks.expeditionSchema===true);
+        checks.schema=missingTables.length===0&&missingTriggers.length===0&&(!requireExpeditionSchema||checks.expeditionSchema===true)&&(!requireOverflowSchema||checks.overflowSchema===true);
       }catch(error){
         console.error("health_check_failed",String(error?.message||error));
       }
@@ -2406,7 +2413,7 @@ export default {
     const ready=checks.database&&checks.session&&checks.schema;
     // Contrato de lançamento: o APK só pode ser publicado após esta versão de Eldoria estar ativa.
     // O Worker antigo não expõe o marcador e não deve passar no gate de release.
-    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers}:{}),androidApiContract:"eldoria-android-v1",...(env.ENVIRONMENT==="production"&&typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?{releaseSha:env.ELDORIA_RELEASE_SHA}:{}),gameplayReadiness:{advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),expeditionDispatch:expeditionDispatchEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&Boolean(env.ELDORIA_ROOM)}},ready?200:503);
+    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers}:{}),androidApiContract:"eldoria-android-v1",...(env.ENVIRONMENT==="production"&&typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?{releaseSha:env.ELDORIA_RELEASE_SHA}:{}),gameplayReadiness:{advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),expeditionDispatch:expeditionDispatchEnabled(env),expeditionOverflow:ready&&checks.overflowSchema===true&&expeditionOverflowSettlementEnabled(env),monsterHunts:ready&&worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&Boolean(env.ELDORIA_ROOM)}},ready?200:503);
   }
   // Contadores publicos verificaveis nao devem depender de tabelas comerciais opcionais.
   // As consultas de contadores são SELECTs; o limitador de taxa existente pode persistir seu estado.
@@ -3053,9 +3060,10 @@ export default {
       if(url.pathname.startsWith("/api/game/resource-expeditions/")){
         if(!expeditionAccountingEnabled(env))return json({error:"Expedições indisponíveis."},404);
         const path=url.pathname.slice("/api/game/resource-expeditions/".length);
-        if(!["list","dispatch","harvest","recall"].includes(path))return json({error:"Rota inválida."},404);
+        if(!["list","dispatch","harvest","recall","overflow-list","overflow-claim"].includes(path))return json({error:"Rota inválida."},404);
+        if((path==="overflow-list"||path==="overflow-claim")&&!expeditionOverflowAccessEnabled(env))return json({error:"Depósito protegido indisponível."},404);
         const isWrite=request.method==="POST";
-        if(request.method!==(path==="list"?"GET":"POST"))return json({error:"Método não permitido."},405);
+        if(request.method!==((path==="list"||path==="overflow-list")?"GET":"POST"))return json({error:"Método não permitido."},405);
         // Reuse rally limits to prevent a new route from multiplying military action quotas.
         const playerLimit=await rateLimitDecision(env,isWrite?"rally-write-player":"rally-read-player",playerId,isWrite?20:120,60);
         if(playerLimit)return playerLimit;

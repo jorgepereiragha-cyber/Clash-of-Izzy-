@@ -1626,7 +1626,7 @@ test("construction preview reports only missing resources and special materials"
  assert.equal(shortages(null,{},[]).length,0);
 });
 
-for(const environment of ["beta","preview"]) test("actual local "+environment+" Worker and D1 settle individual expeditions with feature flags enabled", {timeout:180_000}, async()=>{
+for(const environment of ["beta","preview"]) for(const overflowEnabled of [false,true]) test("actual local "+environment+" Worker and D1 settle individual expeditions with feature flags enabled"+(overflowEnabled?" and protected overflow":""), {timeout:180_000}, async()=>{
  const persist=await mkdtemp(path.join(os.tmpdir(),"coi-expedition-runtime-"));
  // Use the same ignored local config name as the preceding serial test.
  const cfgFile=path.join(root,"wrangler.beta.local-smoke.jsonc");
@@ -1647,6 +1647,11 @@ for(const environment of ["beta","preview"]) test("actual local "+environment+" 
   if(environment==="preview"){
    config.vars={ENVIRONMENT:"preview",GAME_4X_SYSTEMS_ENABLED:"true",PREVIEW_CANONICAL_WORLD_ENABLED:"true",PREVIEW_CITY_SPECIAL_BUILDINGS_ENABLED:"true",PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true",PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"true",PREVIEW_GATHERING_5M_ENABLED:"true",PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED:"true",PAYMENTS_LIVE_ENABLED:"false",MP_PAYMENTS_ENABLED:"false",LEVEL_PACKS_ENABLED:"false"};
   }
+  if(overflowEnabled){
+   const prefix=environment==="beta"?"BETA":"PREVIEW";
+   config.vars[prefix+"_EXPEDITION_OVERFLOW_ACCESS_ENABLED"]="true";
+   config.vars[prefix+"_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"]="true";
+  }
   await writeFile(cfgFile,JSON.stringify(config));
   const common=["--config",path.basename(cfgFile),"d1"];
   await command([...common,"migrations","apply","clash-of-izzy-beta-db","--local","--persist-to",persist]);
@@ -1664,7 +1669,13 @@ for(const environment of ["beta","preview"]) test("actual local "+environment+" 
   const append=chunk=>{output=(output+String(chunk)).slice(-30000);};
   child.stdout.on("data",append);child.stderr.on("data",append);
   const health=await ready(base,child,()=>output);
-  if(environment==="preview")assert.ok(Object.values(health.gameplayReadiness).every(value=>value===true));
+  // Report actual capability, not merely a healthy Worker or an available schema.
+  for(const key of ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","worldInvalidation"]){
+   assert.equal(health.gameplayReadiness[key],true,key);
+  }
+  assert.equal(health.gameplayReadiness.expeditionOverflow,overflowEnabled);
+  assert.equal(health.gameplayReadiness.monsterHunts,environment==="beta");
+  if(overflowEnabled)assert.equal(health.checks.overflowSchema,true);
   const endpoint="/api/game/resource-expeditions/";
   assert.equal((await http(base,endpoint+"list")).status,environment==="beta"?403:401);
   const player=async code=>{
@@ -1692,6 +1703,8 @@ for(const environment of ["beta","preview"]) test("actual local "+environment+" 
   const army=s=>Number(s.troops.find(t=>t.unit_type==="militia"&&t.tier===1)?.quantity||0);
   const before=await state(a);assert.ok(army(before)>0);
   assert.equal(before.resourceExpeditionDispatchEnabled,true);
+  assert.equal(before.resourceExpeditionOverflowEnabled,overflowEnabled);
+  assert.equal((await call(a,"overflow-list")).status,overflowEnabled?200:404);
   assert.equal((await call(a,"list")).data.dispatchEnabled,true);
   assert.equal((await http(base,endpoint+"list",{cookie:a.auth.cookie})).status,401);
   const world=await http(base,"/api/game/rally/world",a.auth);
@@ -1732,18 +1745,58 @@ for(const environment of ["beta","preview"]) test("actual local "+environment+" 
   const storage=async()=> (await sql("SELECT "+resource+" AS balance,"+resource+"_capacity AS capacity FROM kingdoms WHERE id="+a.kingdomId))[0];
   const small=await storage();
   assert.ok(small.capacity-small.balance<5000000,"starter warehouse cannot fit the shipment");
-  const blocked=await state(a);
-  assert.equal(army(blocked),army(before)-1);
-  assert.ok(blocked.resourceExpeditions.some(e=>e.id===id&&e.phase==="returning"&&e.cargoAmount===5000000));
-  assert.deepEqual(await ledger(),{n:0,total:0});
-  // Increase capacity in the disposable local DB only. Never change live economy
-  // defaults or remove the warehouse protection to make this test pass.
-  await sql("UPDATE kingdoms SET "+resource+"_capacity="+resource+"+5010000 WHERE id="+a.kingdomId);
-  const done=await state(a);
-  assert.equal(army(done),army(before));
-  assert.ok(!done.resourceExpeditions.some(e=>e.id===id));
-  assert.deepEqual(await ledger(),{n:1,total:5000000});
-  await state(a);assert.deepEqual(await ledger(),{n:1,total:5000000});
+  if(overflowEnabled){
+   // Fifty real HTTP reads of the authenticated expedition endpoint trigger
+   // reconciliation of the same due return. Keep the existing 120/min read
+   // quota and 20/min write quota intact; this is not a claim-rate bypass.
+   const burst=await Promise.all(Array.from({length:50},()=>call(a,"list")));
+   assert.equal(burst.length,50);
+   assert.ok(burst.every(r=>r.status===200),JSON.stringify(burst.map(r=>r.status)));
+   assert.deepEqual(await sql("SELECT phase,cargo_amount FROM resource_expeditions WHERE id='"+id+"'"),[{phase:"completed",cargo_amount:5000000}]);
+   assert.deepEqual(await sql("SELECT COUNT(*) AS n,COALESCE(SUM(remaining),0) AS total FROM resource_expedition_overflow WHERE kingdom_id="+a.kingdomId+" AND expedition_id='"+id+"'"),[{n:1,total:5000000}]);
+   assert.equal((await storage()).balance,small.balance,"protected return must not credit ordinary resources");
+   const done=await state(a);
+   assert.equal(army(done),army(before),"protected return must release troops");
+   assert.ok(!done.resourceExpeditions.some(e=>e.id===id));
+   assert.deepEqual(await ledger(),{n:0,total:0},"protected cargo is not ordinary credit");
+   const listing=await call(a,"overflow-list");
+   assert.equal(listing.status,200);
+   assert.deepEqual(listing.data,{entries:[{id,resource,amount:5000000,remaining:5000000}],nextCursor:null});
+   assert.deepEqual((await call(b,"overflow-list")).data,{entries:[],nextCursor:null});
+   const claimId=randomUUID();
+   const claim={id,requestId:claimId,amount:500};
+   assert.equal((await call(b,"overflow-claim",claim)).status,404);
+   // Prepare an exact free-space boundary only in the disposable test database.
+   await sql("UPDATE kingdoms SET "+resource+"="+resource+"_capacity-1000 WHERE id="+a.kingdomId);
+   const available=await storage();
+   assert.equal(available.capacity-available.balance,1000);
+   assert.equal((await call(a,"overflow-claim",{...claim,amount:1001})).status,409);
+   const concurrent=await Promise.all([call(a,"overflow-claim",claim),call(a,"overflow-claim",claim)]);
+   assert.ok(concurrent.every(r=>r.status===200),JSON.stringify(concurrent.map(r=>r.data)));
+   assert.equal(concurrent.filter(r=>r.data.replayed===false).length,1);
+   assert.equal(concurrent.filter(r=>r.data.replayed===true).length,1);
+   assert.equal((await call(a,"overflow-claim",{...claim,amount:1})).status,409);
+   assert.equal((await storage()).balance,available.balance+500);
+   const remaining=(await call(a,"overflow-list")).data.entries[0];
+   assert.equal(remaining.remaining,4999500);
+   const claimLedger=(await sql("SELECT COUNT(*) AS n,COALESCE(SUM(amount),0) AS total FROM resource_ledger WHERE kingdom_id="+a.kingdomId+" AND reason='expedition-overflow:"+id+":"+claimId+"'"))[0];
+   assert.deepEqual(claimLedger,{n:1,total:500});
+   assert.deepEqual(await ledger(),{n:0,total:0});
+   assert.equal(army(await state(a)),army(before));
+  }else{
+   const blocked=await state(a);
+   assert.equal(army(blocked),army(before)-1);
+   assert.ok(blocked.resourceExpeditions.some(e=>e.id===id&&e.phase==="returning"&&e.cargoAmount===5000000));
+   assert.deepEqual(await ledger(),{n:0,total:0});
+   // Increase capacity in the disposable local DB only. Never change live economy
+   // defaults or remove the warehouse protection to make this test pass.
+   await sql("UPDATE kingdoms SET "+resource+"_capacity="+resource+"+5010000 WHERE id="+a.kingdomId);
+   const done=await state(a);
+   assert.equal(army(done),army(before));
+   assert.ok(!done.resourceExpeditions.some(e=>e.id===id));
+   assert.deepEqual(await ledger(),{n:1,total:5000000});
+   await state(a);assert.deepEqual(await ledger(),{n:1,total:5000000});
+  }
   console.log("Local Worker/D1 expedition: authenticated dispatch, competing reservation, private state, exactly-once harvest and return.");
  }finally{
   if(child){

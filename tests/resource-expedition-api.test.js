@@ -50,11 +50,11 @@ test("game state and scheduled recovery share the disabled accounting guard",asy
  const worker=await readFile(new URL("../worker.js",import.meta.url),"utf8");
  const state=worker.slice(worker.indexOf("async function gameState(env,playerId)"),worker.indexOf("async function gameAction(env,playerId,body)"));
  assert.ok(state.includes("if(expeditionAccountingEnabled(env)){"));
- assert.ok(state.includes("reconcileKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id,limit:5})"));
+ assert.ok(state.includes("reconcileKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id,limit:5,settleLoaded:loadedSettlementForEnvironment(env)})"));
  assert.ok(state.includes("expeditionAccountingEnabled(env)?await listKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id}):[]"));
  const scheduled=worker.slice(worker.indexOf("async scheduled(controller,env)"),worker.indexOf("async fetch(request,env)"));
  assert.ok(scheduled.includes("if(expeditionAccountingEnabled(env)){"));
- assert.ok(scheduled.includes("await reconcileDueResourceExpeditions(env.DB)"));
+ assert.ok(scheduled.includes("await reconcileDueResourceExpeditions(env.DB,{settleLoaded:loadedSettlementForEnvironment(env)})"));
  const config=JSON.parse(await readFile(new URL("../wrangler.beta.jsonc",import.meta.url),"utf8"));
  assert.equal(config.triggers,undefined);
 });
@@ -71,4 +71,31 @@ test("individual node control replaces instant occupation when accounting is act
  assert.ok(map.includes('sendExpeditionAction("harvest",march.expeditionId)'));
  assert.ok(map.includes('sendExpeditionAction("recall",march.expeditionId)'));
  assert.ok(map.includes("Recursos serão entregues na chegada ao castelo"));
+});
+
+
+test("overflow routes are opt-in, isolated and fail closed before database access",async()=>{
+ const DB={prepare(){throw Error("unexpected database access")}};
+ for(const env of [flags,{...flags,ENVIRONMENT:"production",BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED:"true"},{...flags,BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED:true}]){
+  assert.equal((await handleResourceExpedition(request(),{...env,DB},"player","overflow-list")).status,404);
+  assert.equal((await handleResourceExpedition(request("POST"),{...env,DB},"player","overflow-claim",{})).status,404);
+ }
+ const enabled={...flags,DB,BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED:"true"};
+ assert.equal((await handleResourceExpedition(request("POST"),enabled,"player","overflow-list")).status,405);
+ assert.equal((await handleResourceExpedition(request(),enabled,"","overflow-list")).status,401);
+});
+test("overflow read derives kingdom from session; wrong-owner claims never query cargo",async()=>{
+ const calls=[];
+ const DB={prepare(sql){return {bind(...args){calls.push({sql,args});return {first:async()=>({id:7,castle_level:1}),all:async()=>({results:[{expedition_id:"7:e1",resource:"wood",original_amount:5000000,remaining:5000000}]})}}}}};
+ const enabled={...flags,DB,BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED:"true",BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"false"};
+ const response=await handleResourceExpedition(request(),enabled,"player-7","overflow-list");
+ assert.equal(response.status,200);assert.equal(response.headers.get("cache-control"),"no-store");
+ assert.deepEqual(await response.json(),{entries:[{id:"7:e1",resource:"wood",amount:5000000,remaining:5000000}],nextCursor:null});
+ assert.deepEqual(calls[0].args,["player-7"]);assert.deepEqual(calls[1].args,[7,"",21]);
+ const before=calls.length;
+ assert.equal((await handleResourceExpedition(request("POST"),enabled,"player-7","overflow-claim",{id:"8:e1",amount:1})).status,404);
+ assert.equal(calls.length,before+1);
+});
+test("protected storage code is excluded from both public asset bundles",async()=>{
+ for(const p of [".assetsignore",".assetsignore.beta"])assert.ok((await readFile(new URL("../"+p,import.meta.url),"utf8")).split(/\r?\n/).includes("resource-expedition-overflow.js"));
 });
