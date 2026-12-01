@@ -98,7 +98,7 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
   assert.ok(hero.length < 250_000, "manter a capa abaixo de 250 kB");
   assert.match(publicHtml,/id="download-apk" aria-disabled="true"/);
   assert.doesNotMatch(publicHtml,/id="play-browser"|kingdom\.html/);
-  assert.match(publicHtml,/id="download-invite" aria-disabled="true"/);
+  assert.doesNotMatch(publicHtml,/id="download-invite"|findInviteApk|invite-checksum/);
   assert.doesNotMatch(publicHtml,/shot-placeholder|feature-card|gallery-grid/);
   assert.doesNotMatch(publicHtml,/<details|share-row|id="share-portal"|href="\/apoie\.html"/);
   assert.ok(publicHtml.indexOf("<h1>") < publicHtml.indexOf('class="crest"'));
@@ -109,12 +109,13 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
 });
 
 
-test("Eldoria 2.0 preserves mirrored portals and candidate installer validation",async()=>{
+test("Eldoria 2.0 preserves mirrored portals and official installer validation",async()=>{
  const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
  const [a,b,manifest,gradle,android,index,activity,logo]=await Promise.all(["portal.html","public-portal/portal.html","manifest.json","android-sideload/app/build.gradle","android-sideload/app/src/main/AndroidManifest.xml","index.html","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java","logo.svg"].map(read));
  assert.equal(a,b);
  assert.match(a,/<h1>CLASH OF <span class="golden">ELDORIA<\/span><\/h1>/);
- assert.match(a,/typeof r\.tag_name === "string"/);
+ assert.match(a,/typeof release\.tag_name !== "string"/);
+ assert.doesNotMatch(a,/id="download-invite"|findInviteApk|invite-checksum/);
  assert.match(a,/clash-of-izzy-android\.apk/);
  assert.match(a,/aria-disabled="true"/);
  assert.equal(JSON.parse(manifest).name,"Clash of Eldoria");
