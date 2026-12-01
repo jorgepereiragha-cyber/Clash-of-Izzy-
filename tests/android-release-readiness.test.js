@@ -133,3 +133,15 @@ test("infrastructure-only success cannot authorize an APK",async()=>{
   const worker=await readFile(new URL("../worker.js",import.meta.url),"utf8");
   assert.match(worker,/releaseSha:env\.ELDORIA_RELEASE_SHA/);
  });
+
+
+test("commercial APK rejects a healthy server deployed from a different commit",async()=>{
+ const sha="a".repeat(40),other="b".repeat(40);
+ const check=releaseSha=>checkAndroidReleaseServer(async()=>Response.json({...ready(),releaseSha}),{expectedSha:sha});
+ assert.equal((await check(sha)).compatible,true);
+ for(const value of [undefined,null,other,sha.toUpperCase()])await assert.rejects(check(value),/SHA publicado/);
+ const workflow=await readFile(new URL("../.github/workflows/publicar-apk-android.yml",import.meta.url),"utf8");
+ const env=workflow.slice(workflow.indexOf("    env:"),workflow.indexOf("    steps:"));
+ assert.ok(env.includes('EXPECTED_ELDORIA_SHA: ${{ github.sha }}'));
+ assert.equal(workflow.split("node scripts/check-android-release-server.mjs").length-1,3);
+});

@@ -1,7 +1,13 @@
 // The beta bestiary and hunt dispatch share the same realm-scoped spawns.
 import { huntProgressView } from "./monster-hunt-state.js";
+import { canonicalWorldEnabled } from "./shared-world-coordinates.js";
 
-export const worldMonstersEnabled=env=>env?.ENVIRONMENT==="beta"&&env?.GAME_4X_SYSTEMS_ENABLED==="true";
+// Settlement stays enabled independently of admission to new hunts.
+export const monsterHuntAccountingEnabled=env=>env?.ENVIRONMENT==="beta"||
+ (env?.ENVIRONMENT==="production"&&env.PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED==="true");
+export const worldMonstersEnabled=env=>env?.GAME_4X_SYSTEMS_ENABLED==="true"&&
+ (env?.ENVIRONMENT==="beta"||(env?.ENVIRONMENT==="production"&&monsterHuntAccountingEnabled(env)&&
+ env.PRODUCTION_MONSTER_HUNTS_ENABLED==="true"&&canonicalWorldEnabled(env)));
 // Lazy, server-authoritative respawn; no rewards or troop mutations.
 // Concurrent reads can only restore each generation once because hp=0 is
 // rechecked in the same SQL statement. A missing timer never respawns a spawn.
