@@ -36,6 +36,8 @@
   },
   "vars": {
     "ENVIRONMENT": "production",
+    "COMMERCIAL_SALES_ENABLED": "false",
+    "MP_PAYMENTS_ENABLED": "false",
     "GAME_4X_SYSTEMS_ENABLED": "false",
     "CITY_SPECIAL_BUILDINGS_ENABLED": "false",
     "PRODUCTION_CANONICAL_WORLD_ENABLED": "false",
@@ -57,6 +59,8 @@
   "previews": {
     "vars": {
       "ENVIRONMENT": "preview",
+      "COMMERCIAL_SALES_ENABLED": "false",
+      "MP_PAYMENTS_ENABLED": "false",
       "GAME_4X_SYSTEMS_ENABLED": "false",
       "PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED": "false",
       "PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED": "false",
