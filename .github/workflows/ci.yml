@@ -2,9 +2,9 @@ name: Clash of Izzy CI
 
 on:
   push:
-    branches: [main, release/integracao-oficial-20261128, feat/eldoria-expedition-overflow-20261129, perf/eldoria-mobile-light-profile-20261129]
+    branches: [main, release/integracao-oficial-20261128, feat/eldoria-expedition-overflow-20261129, feat/eldoria-production-promotion-draft-20261130, perf/eldoria-mobile-light-profile-20261129, fix/eldoria-free-apk-release-20261201, fix/eldoria-reconcile-official-distribution-20261130]
   pull_request:
-    branches: [main, release/one-shared-realm-early-access, release/integracao-oficial-20261128, fix/eldoria-reconcile-main-580-20261129]
+    branches: [main, release/one-shared-realm-early-access, release/integracao-oficial-20261128, fix/eldoria-reconcile-main-580-20261129, feat/eldoria-expedition-overflow-20261129, fix/eldoria-reconcile-official-distribution-20261130]
 
 concurrency:
   group: clash-of-izzy-ci-${{ github.ref }}

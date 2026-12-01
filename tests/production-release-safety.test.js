@@ -24,3 +24,35 @@ test("bookmark de recuperação D1 não é impresso nem propagado nos outputs", 
   assert.match(workflow, /steps\.capture_d1\.outputs\.captured == 'true'/);
   assert.match(workflow, /clash-of-izzy-d1-pre-migration-restore-point\.json/);
 });
+
+
+test("full production deploy binds exact Git SHA and requires same live release identity", async () => {
+  const workflow=await read(".github/workflows/deploy-cloudflare.yml");
+  const dry=workflow.indexOf('deploy --dry-run --outdir=dist --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA"');
+  const migration=workflow.indexOf("d1 migrations apply clash-of-izzy-db --remote");
+  const checkout=workflow.indexOf('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"',migration);
+  const deploy=workflow.indexOf('deploy --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA" 2>&1',checkout);
+  const health=workflow.indexOf('EXPECTED_ELDORIA_SHA="$GITHUB_SHA" node scripts/check-android-release-server.mjs',deploy);
+  const firstCheckout=workflow.indexOf('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
+  const migrationStep=workflow.indexOf("      - name: Apply D1 migrations remotely");
+  const migrationCheckout=workflow.indexOf('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"',migrationStep);
+  const credentials=workflow.indexOf("      - name: Normalize Cloudflare API token");
+  assert.ok(firstCheckout>=0&&firstCheckout<dry&&dry<credentials&&credentials<migrationStep&&migrationStep<migrationCheckout&&migrationCheckout<migration&&checkout>migration&&deploy>checkout&&health>deploy);
+  assert.ok(workflow.slice(0,dry).includes('[[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]'));
+});
+
+
+test("full deploy refuses disabled gameplay before credentials or remote writes", async () => {
+  const workflow=await read(".github/workflows/deploy-cloudflare.yml");
+  const start=workflow.indexOf("      - name: Require full gameplay configuration before any remote write");
+  const end=workflow.indexOf("      - name: Normalize Cloudflare API token",start);
+  assert.ok(start>=0&&end>start);
+  assert.ok(end<workflow.indexOf("d1 migrations apply clash-of-izzy-db --remote"));
+  const gate=workflow.slice(start,end);
+  for(const key of ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow","monsterHunts","worldInvalidation"]){
+    assert.ok(gate.includes(key+":"),key);
+  }
+  assert.match(gate,/if\(missing.length\)throw Error/);
+  assert.match(gate,/env\?\.ENVIRONMENT!=="production"/);
+  assert.match(gate,/ELDORIA_ROOM/);
+});

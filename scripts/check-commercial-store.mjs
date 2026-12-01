@@ -73,7 +73,7 @@ export function assertCommercialStore(catalog,methods){
 
 async function fetchJson(fetchImpl,path){
   const response=await fetchImpl(COMMERCIAL_STORE_ORIGIN+path,{
-    method:"GET",redirect:"error",headers:{Accept:"application/json"},
+    method:"GET",redirect:"error",cache:"no-store",headers:{Accept:"application/json","Cache-Control":"no-cache"},
     signal:AbortSignal.timeout(12000)
   });
   if(!response||response.status!==200){
@@ -94,8 +94,36 @@ export async function checkCommercialStore(fetchImpl=fetch){
   return assertCommercialStore(catalog,methods);
 }
 
+// Free distribution is a distinct business mode, not a skipped commercial check.
+export function assertFreeRelease(health,methods,expectedSha){
+  if(typeof expectedSha!=="string"||!/^[a-f0-9]{40}$/.test(expectedSha)||health?.releaseSha!==expectedSha){
+    throw new Error("APK gratuito bloqueado: SHA aprovado ausente ou divergente.");
+  }
+  const readiness=health?.commercialReadiness;
+  if(!["salesDisabled","mercadoPagoDisabled","nubankPixDisabled"].every(key=>readiness?.[key]===true)||
+    methods?.mercadoPago!==false||methods?.nubankPix!==false){
+    throw new Error("APK gratuito bloqueado: vendas e recebimentos não comprovadamente desativados.");
+  }
+  return {ready:true,mode:"free"};
+}
+
+export async function checkFreeRelease(fetchImpl=fetch,expectedSha){
+  const [health,methods]=await Promise.all([
+    fetchJson(fetchImpl,"/api/health"),
+    fetchJson(fetchImpl,"/api/store/payment-methods")
+  ]);
+  return assertFreeRelease(health,methods,expectedSha);
+}
+
 async function main(){
   try{
+    const args=process.argv.slice(2);
+    if(args.length>1||(args.length===1&&!["free","commercial"].includes(args[0])))throw new Error("Modo de distribuição inválido.");
+    if(args[0]==="free"){
+      await checkFreeRelease(fetch,process.env.EXPECTED_ELDORIA_SHA);
+      console.log("Distribuição gratuita: vendas e pagamentos desativados no SHA aprovado. Homologação física continua obrigatória.");
+      return;
+    }
     const result=await checkCommercialStore();
     console.log("Catálogo comercial publicado: "+result.packages+
       " pacotes / "+result.skins+" skins; Mercado Pago e Nubank Pix habilitados.");

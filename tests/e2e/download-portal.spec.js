@@ -6,9 +6,6 @@ const releases = "https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Iz
 const prefix = "https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases/download/v2.0.0/";
 const apk = "clash-of-izzy-android.apk";
 const digest = "sha256:" + "a".repeat(64);
-test.beforeEach(async ({page})=>{
-  await page.route("https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases?per_page=100",route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:"[]"}));
-});
 
 test("Android: marketing homepage promotes gated APK, not browser gameplay", async ({ page }) => {
   await page.route(releases, route => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }));
@@ -16,7 +13,7 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   await expect(page).toHaveURL(/\/portal(?:\.html)?$/);
   await expect(page.locator("h1")).toContainText("CLASH OF ELDORIA");
   await expect(page.locator(".tagline")).toHaveText("Construa seu reino. Reúna seus heróis. Conquiste Eldoria.");
-  for(const id of ["download-apk","download-invite"]) {
+  for(const id of ["download-apk"]) {
     const button = page.locator("#" + id);
     await expect(button).toHaveAttribute("aria-disabled", "true");
     await expect(button).not.toHaveAttribute("href", /./);
@@ -25,6 +22,7 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   await expect(page.locator(".feature-card,.gallery-grid,.shot-placeholder")).toHaveCount(0);
   await expect(page.locator("details, .share-row, a[href='/apoie.html']")).toHaveCount(0);
   await expect(page.getByText("O APK comercial ainda não está disponível")).toBeVisible();
+  await expect(page.locator("#checksum-link")).toBeHidden();
 });
 
 test("Android: only signed release names on official GitHub download host are offered", async ({ page }) => {
@@ -43,6 +41,7 @@ test("Android: only signed release names on official GitHub download host are of
   await expect(download).toHaveAttribute("href", prefix + apk);
   await expect(download).not.toHaveAttribute("aria-disabled", "true");
   await expect(page.locator("#checksum-link")).toHaveAttribute("href", prefix + apk + ".sha256");
+  await expect(page.locator("#checksum-link")).toBeVisible();
   await expect(page.getByText("Versão v2.0.0 disponível")).toBeVisible();
   await expect(page.locator("#download-status")).toContainText("Versão v2.0.0 disponível");
 });
@@ -88,7 +87,6 @@ test("Android: compact responsive hero with title above emblem and no secondary 
     await page.setViewportSize({width,height});
     await page.goto("/portal.html");
     await expect(page.locator("#download-status")).toContainText("O APK comercial ainda não está disponível");
-    await expect(page.locator("#invite-download-status")).toContainText("Instalador por convite ainda indisponível");
     await expect(page.locator("#download-apk")).toBeInViewport({ratio:0.9});
     await expect(page.locator("h1")).toBeInViewport({ratio:0.9});
     await expect.poll(()=>page.locator(".crest").evaluate(img=>img.complete && img.naturalWidth>0)).toBe(true);
@@ -103,42 +101,14 @@ test("Android: compact responsive hero with title above emblem and no secondary 
   }
 });
 
-test("Android: invite APK remains visible when commercial release is unavailable",async({page})=>{
+test("Android: sem release oficial, não oferecer instalador por convite",async({page})=>{
+ let inviteRequests=0;
+ await page.route("https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases?per_page=100",route=>{inviteRequests++;return route.fulfill({status:200,contentType:"application/json",body:"[]"});});
  await page.route(releases,route=>route.fulfill({status:404,headers:{"access-control-allow-origin":"*"},body:"{}"}));
- const inviteName="clash-of-izzy-access.apk", tag="android-access-v11";
- const base="https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases/download/"+tag+"/";
- await page.route("https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases?per_page=100",route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify([{draft:false,prerelease:true,tag_name:tag,name:"Clash of Eldoria 2.0 — acesso por convite",assets:[inviteName,inviteName+".sha256"].map(name=>({name,state:"uploaded",size:100,digest,browser_download_url:base+name}))}])}));
- await page.goto("/portal.html");
- await expect(page.locator("#download-invite")).toBeVisible();
- await expect(page.locator("#download-invite")).toHaveAttribute("href",base+inviteName);
- await expect(page.locator("#download-apk")).not.toBeVisible();
- await expect(page.locator(".download:visible")).toHaveCount(1);
- await expect(page.locator("#invite-checksum")).toHaveAttribute("href",base+inviteName+".sha256");
-});
-
-
-test("official release takes precedence when both Android installers exist",async({page})=>{
- const inviteTag="android-access-v11",invite="clash-of-izzy-access.apk";
- await page.route("https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases?per_page=100",route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify([{draft:false,prerelease:true,tag_name:inviteTag,name:"Clash of Eldoria 2.0 — acesso por convite",assets:[invite,invite+".sha256"].map(name=>({name,state:"uploaded",size:100,digest,browser_download_url:prefix.replace("v2.0.0",inviteTag)+name}))}])}));
- await page.route(releases,route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify({draft:false,prerelease:false,tag_name:"v2.0.0",assets:[apk,apk+".sha256"].map(name=>({name,state:"uploaded",size:100,digest,browser_download_url:prefix+name}))})}));
- await page.goto("/portal.html");
- await expect(page.locator("#download-apk")).toHaveAttribute("href",prefix+apk);
- await expect(page.locator("#download-invite")).toHaveAttribute("href",/android-access-v11/);
- await expect(page.locator("#download-invite")).toBeHidden();
- await expect(page.locator(".download:visible")).toHaveCount(1);
-});
-
-test("Android: legacy commercial and newer legacy invite APK remain blocked",async({page})=>{
- const oldTag="v1.9.9", oldBase=prefix.replace("v2.0.0",oldTag);
- const invite="clash-of-izzy-access.apk";
- const access=(tag,name)=>({draft:false,prerelease:true,tag_name:tag,name,assets:[invite,invite+".sha256"].map(name=>({name,state:"uploaded",size:100,digest,browser_download_url:prefix.replace("v2.0.0",tag)+name}))});
- await page.route(releases,route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify({draft:false,prerelease:false,tag_name:oldTag,assets:[apk,apk+".sha256"].map(name=>({name,state:"uploaded",size:100,digest,browser_download_url:oldBase+name}))})}));
- await page.route("https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases?per_page=100",route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify([access("android-access-v11","Clash of Eldoria 2.0 — acesso por convite"),access("android-access-v12","Clash of Izzy — acesso por convite")])}));
  await page.goto("/portal.html");
  await expect(page.locator("#download-status")).toContainText("O APK comercial ainda não está disponível");
- await expect(page.locator("#invite-download-status")).toContainText("Instalador por convite ainda indisponível");
- for(const id of ["download-apk","download-invite"]){
-   await expect(page.locator("#"+id)).toHaveAttribute("aria-disabled","true");
-   await expect(page.locator("#"+id)).not.toHaveAttribute("href",/./);
- }
+ await expect(page.locator("#download-invite")).toHaveCount(0);
+ await expect(page.locator(".download")).toHaveCount(1);
+ await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
+ expect(inviteRequests).toBe(0);
 });

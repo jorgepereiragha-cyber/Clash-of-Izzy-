@@ -1,9 +1,12 @@
-// The draft accounting switch is independent of new dispatch permission.
+import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
+
+// Accounting remains independent of new dispatch permission.
 // Once real expeditions exist, accounting must remain enabled until they settle.
 // Disabled environments never reference migration 0051, preserving legacy schemas.
 export function expeditionAccountingEnabled(env){
  return (env?.ENVIRONMENT==="beta"&&env.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED==="true") ||
-  (env?.ENVIRONMENT==="preview"&&env.PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED==="true");
+  (env?.ENVIRONMENT==="preview"&&env.PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED==="true") ||
+  (env?.ENVIRONMENT==="production"&&env.PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED==="true");
 }
 const ACTIVE="('outbound','gathering','returning')";
 function column(name){
@@ -30,26 +33,36 @@ export function withExpeditionSlotGuard(sql,env,kingdomColumn){
 // Harvesting existing departures must remain available during a dispatch pause.
 export function expeditionHarvestEnabled(env){
  return (env?.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true") ||
-  (env?.ENVIRONMENT==="preview"&&expeditionAccountingEnabled(env)&&env.PREVIEW_GATHERING_5M_ENABLED==="true");
+  (env?.ENVIRONMENT==="preview"&&expeditionAccountingEnabled(env)&&env.PREVIEW_GATHERING_5M_ENABLED==="true") ||
+  (env?.ENVIRONMENT==="production"&&expeditionAccountingEnabled(env)&&env.PRODUCTION_GATHERING_5M_ENABLED==="true");
 }
 export function expeditionDispatchEnabled(env){
  if(!expeditionAccountingEnabled(env)||env.GAME_4X_SYSTEMS_ENABLED!=="true"||!expeditionHarvestEnabled(env))return false;
  return (env.ENVIRONMENT==="beta"&&env.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true") ||
-  (env.ENVIRONMENT==="preview"&&env.PREVIEW_CANONICAL_WORLD_ENABLED==="true"&&env.PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true");
+  (env.ENVIRONMENT==="preview"&&env.PREVIEW_CANONICAL_WORLD_ENABLED==="true"&&env.PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true") ||
+  (env.ENVIRONMENT==="production"&&canonicalWorldEnabled(env)&&expeditionOverflowSettlementEnabled(env)&&env.PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true");
 }
 
-// Read/claim access is isolated and opt-in. Keep this enabled for any existing
+// Read/claim access is opt-in. Keep this enabled for any existing
 // protected deposits even if new expedition dispatch is paused.
 export function expeditionOverflowAccessEnabled(env){
  if(!expeditionAccountingEnabled(env))return false;
  return (env.ENVIRONMENT==="beta"&&env.BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED==="true") ||
- (env.ENVIRONMENT==="preview"&&env.PREVIEW_EXPEDITION_OVERFLOW_ACCESS_ENABLED==="true");
+ (env.ENVIRONMENT==="preview"&&env.PREVIEW_EXPEDITION_OVERFLOW_ACCESS_ENABLED==="true") ||
+ (env.ENVIRONMENT==="production"&&env.PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED==="true");
 }
 
 // New deposits are independently paused without disabling withdrawal access.
-// Never enable this in production or without the migration and claim access.
+// Requires the migration and claim access. Production activation is not authorized by this module.
 export function expeditionOverflowSettlementEnabled(env){
  if(!expeditionOverflowAccessEnabled(env))return false;
  return (env.ENVIRONMENT==="beta"&&env.BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED==="true") ||
- (env.ENVIRONMENT==="preview"&&env.PREVIEW_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED==="true");
+ (env.ENVIRONMENT==="preview"&&env.PREVIEW_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED==="true") ||
+ (env.ENVIRONMENT==="production"&&env.PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED==="true");
+}
+
+// In the official expedition profile, legacy gather admission must not bypass protected settlement.
+// Existing legacy marches still settle under their original contract.
+export function legacyGatherAdmissionBlocked(env){
+ return env?.ENVIRONMENT==="production"&&expeditionAccountingEnabled(env);
 }

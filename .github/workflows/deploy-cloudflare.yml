@@ -32,7 +32,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Verify approved checkout before any remote write
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -52,10 +60,34 @@ jobs:
         run: npm test
 
       - name: Validate Worker bundle
-        run: npx wrangler --config wrangler.jsonc deploy --dry-run --outdir=dist
+        run: npx wrangler --config wrangler.jsonc deploy --dry-run --outdir=dist --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA"
 
       - name: Test D1 migrations locally
         run: npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --local
+
+      - name: Require full gameplay configuration before any remote write
+        run: |
+          node --input-type=module - <<'JS'
+          import {readFileSync} from "node:fs";
+          import {advanced4xEnabled} from "./intermediate-production.js";
+          import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
+          import {specialCityEnabled} from "./city-layout-rules.js";
+          import {worldMonstersEnabled} from "./world-monsters.js";
+          import {worldInvalidationEnabled} from "./scripts/eldoria-realtime-routing.js";
+          import {expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionOverflowAccessEnabled,expeditionOverflowSettlementEnabled} from "./resource-expedition-accounting.js";
+          const config=JSON.parse(readFileSync("wrangler.jsonc","utf8"));
+          const env=config.vars;
+          if(env?.ENVIRONMENT!=="production")throw Error("Production environment required");
+          const readiness={advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),
+            specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),
+            expeditionDispatch:expeditionDispatchEnabled(env),
+            expeditionOverflow:expeditionOverflowAccessEnabled(env)&&expeditionOverflowSettlementEnabled(env),
+            monsterHunts:worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&
+              config.durable_objects?.bindings?.some(b=>b.name==="ELDORIA_ROOM"&&b.class_name==="EldoriaRoom")===true};
+          const missing=Object.keys(readiness).filter(key=>readiness[key]!==true);
+          if(missing.length)throw Error("Full deploy refused before remote writes: "+missing.join(", "));
+          console.log("Gameplay configuration verified; remote schema and approvals remain mandatory.");
+          JS
 
       - name: Normalize Cloudflare API token
         shell: bash
@@ -221,7 +253,11 @@ jobs:
           retention-days: 30
 
       - name: Apply D1 migrations remotely
-        run: npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --remote
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --remote
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
@@ -230,7 +266,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx wrangler --config wrangler.jsonc deploy 2>&1 | tee "$RUNNER_TEMP/clash-of-izzy-deploy.log"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npx wrangler --config wrangler.jsonc deploy --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/clash-of-izzy-deploy.log"
           WORKER_BASE_URL="$(grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/clash-of-izzy-deploy.log" | tail -n 1 || true)"
           if [[ -z "$WORKER_BASE_URL" ]]; then
             echo "::error::Wrangler não informou a URL workers.dev; confira workers_dev no wrangler.jsonc e os domínios do Worker."
@@ -245,7 +282,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           node scripts/cloudflare-remote-audit.mjs
-          node scripts/check-android-release-server.mjs
+          EXPECTED_ELDORIA_SHA="$GITHUB_SHA" node scripts/check-android-release-server.mjs
 
       - name: Smoke test production Worker
         run: node scripts/production-smoke.js

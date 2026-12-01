@@ -29,6 +29,16 @@ export default {
         headers: { ...publicHeaders, "Content-Type": "text/plain; charset=utf-8" }
       });
     }
-    return env.ASSETS.fetch(request);
+    const response = await env.ASSETS.fetch(request);
+    // HTML de distribuição deve ser consultado novamente, inclusive em HEAD
+    // e redirecionamentos canônicos. Preservar status e demais cabeçalhos.
+    if (["/portal", "/portal.html", "/apoie", "/apoie.html"].includes(url.pathname)) {
+      const headers = new Headers(response.headers);
+      for (const [name, value] of Object.entries(publicHeaders)) headers.set(name, value);
+      return new Response(request.method === "HEAD" ? null : response.body, {
+        status: response.status, statusText: response.statusText, headers
+      });
+    }
+    return response;
   }
 };

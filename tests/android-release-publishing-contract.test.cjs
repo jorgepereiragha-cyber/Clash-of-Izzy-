@@ -41,9 +41,12 @@ test('private keystore cleanup runs even on failure', () => {
 
 test('production backend and payment readiness are rechecked before official APK publication', () => {
   const backend = step('Revalidar backend imediatamente antes de disponibilizar APK');
-  const payments = step('Revalidar catalogo e pagamentos imediatamente antes de liberar APK');
+  const payments = step('Revalidar politica de distribuicao imediatamente antes de liberar APK');
   const publish = step('Publicar release oficial com APK e checksum');
   assert.ok(backend.index < payments.index && payments.index < publish.index);
+  assert.match(backend.body, /node scripts\/check-android-release-server\.mjs/);
+  assert.ok(payments.body.includes('node scripts/check-commercial-store.mjs "$RELEASE_MODE"'));
+  assert.ok(publish.body.includes('node scripts/check-commercial-store.mjs "$RELEASE_MODE"'));
   assert.match(workflow, /ANDROID_RELEASE_KEYSTORE_BASE64/);
   assert.match(workflow, /ANDROID_RELEASE_STORE_PASSWORD/);
   assert.match(workflow, /ANDROID_RELEASE_KEY_ALIAS/);
