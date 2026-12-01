@@ -8,10 +8,10 @@ import {orderedSnapshotSql,buildGuardedRelocationBatch} from "./canonical-reloca
 // One read statement ensures the spatial inputs come from the same SQLite snapshot.
 // Only aggregate results are printed; no account data or coordinate plan is persisted.
 const tables={
- kingdoms:["id,map_region,map_slot,map_x,map_z","id INTEGER PRIMARY KEY,map_region,map_slot UNIQUE,map_x,map_z"],
- resource_nodes:["map_x,map_y,reserved_by_rally IS NOT NULL,occupied_by IS NOT NULL","map_x,map_y,reserved_by_rally,occupied_by"],
- world_territories:["map_region,x,z,territory_kind,owner_kingdom_id,territory_key","map_region,x,z,territory_kind,owner_kingdom_id,territory_key"],
- world_monsters:["map_region,x,z","map_region,x,z"]
+ kingdoms:["id,map_region,map_slot,map_x,map_z","id INTEGER PRIMARY KEY,map_region INTEGER,map_slot INTEGER UNIQUE,map_x NUMERIC,map_z NUMERIC"],
+ resource_nodes:["map_x,map_y,reserved_by_rally IS NOT NULL,occupied_by IS NOT NULL","map_x NUMERIC,map_y NUMERIC,reserved_by_rally,occupied_by"],
+ world_territories:["map_region,x,z,territory_kind,owner_kingdom_id,territory_key","map_region INTEGER,x NUMERIC,z NUMERIC,territory_kind TEXT,owner_kingdom_id INTEGER,territory_key TEXT"],
+ world_monsters:["map_region,x,z","map_region INTEGER,x NUMERIC,z NUMERIC"]
 };
 const states={marches:"status='marching'",rallies:"status IN ('gathering','marching')",resource_expeditions:"phase IN ('outbound','gathering','returning')"};
 const cap=10000;
@@ -44,7 +44,8 @@ export function prepareRelocation(row){
   const before=inspectCanonicalSnapshot(db);
   const plan=planCanonicalRelocation(db);
   const localBefore=db.prepare(snapshotSql).get();
-  const batch=buildGuardedRelocationBatch(localBefore,plan);
+  if(Object.keys(row).some(k=>localBefore[k]!==row[k]))throw Error("Snapshot representation mismatch; no write authorized");
+  const batch=buildGuardedRelocationBatch(row,plan);
   db.exec("BEGIN");
   for(const statement of batch)db.prepare(statement.sql).all(...statement.params);
   const after=inspectCanonicalSnapshot(db);
