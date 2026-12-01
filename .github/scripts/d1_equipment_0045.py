@@ -135,6 +135,25 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 OPENER = urllib.request.build_opener(NoRedirect())
+STAGE = "startup"
+
+
+def stage(name):
+    global STAGE
+    STAGE = name
+    print("0045 preflight stage: " + name, flush=True)
+
+
+def safe_error(exc):
+    # Only locally authored messages and bounded HTTP status codes are emitted.
+    known = {"query not allowlisted", "Cloudflare credentials unavailable", "D1 isolation invalid",
+             "Cloudflare did not confirm success", "remote database identity mismatch",
+             "Time Travel unavailable", "D1 metadata query failed", "unexpected metadata mutation",
+             "only explicit self-test or trusted main read-only audit allowed"}
+    message = str(exc)
+    if isinstance(exc, RuntimeError) and (message in known or re.fullmatch(r"HTTP [1-5][0-9]{2}", message)):
+        return message
+    return type(exc).__name__
 
 
 def request(url, token=None, sql=None, allow_503=False):
@@ -158,6 +177,7 @@ def request(url, token=None, sql=None, allow_503=False):
 
 
 def remote():
+    stage("credentials")
     token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
     if token.lower().startswith("bearer "):
         token = token[7:].strip()
@@ -167,6 +187,7 @@ def remote():
     if not token or any(c.isspace() for c in token) or not re.fullmatch(r"[a-fA-F0-9]{32}", account):
         raise RuntimeError("Cloudflare credentials unavailable")
     print("::add-mask::" + token)
+    stage("local-binding-configuration")
     prod = json.loads((ROOT / "wrangler.jsonc").read_text())["d1_databases"]
     preview = json.loads((ROOT / "wrangler.preview-migrations.jsonc").read_text())["d1_databases"]
     p = next(x for x in prod if x["binding"] == "DB")
@@ -179,15 +200,21 @@ def remote():
         if payload.get("success") is not True:
             raise RuntimeError("Cloudflare did not confirm success")
         return payload["result"]
-    for x in (p,t):
+    for label, x in (("production",p),("preview",t)):
+        stage(label + "-database-identity")
         info = cf(base+x["database_id"])
         if (info.get("uuid") or info.get("id")) != x["database_id"] or info.get("name") != x["database_name"]:
             raise RuntimeError("remote database identity mismatch")
+    stage("production-time-travel")
     bookmark = cf(base+p["database_id"]+"/time_travel/bookmark")
     if not bookmark.get("bookmark"):
         raise RuntimeError("Time Travel unavailable")
-    def for_db(x):
+    def for_db(label, x):
         def query(sql):
+            names = {HISTORY:"migration-history", SCHEMA:"table-definitions", COLUMN:"equipment-column"}
+            if sql not in names:
+                raise RuntimeError("query not allowlisted")
+            stage(label + "-" + names[sql])
             rows = cf(base+x["database_id"]+"/query", sql)
             if not isinstance(rows,list) or len(rows)!=1 or rows[0].get("success") is not True:
                 raise RuntimeError("D1 metadata query failed")
@@ -196,15 +223,17 @@ def remote():
                 raise RuntimeError("unexpected metadata mutation")
             return rows[0]["results"]
         return inspect(query)
+    stage("public-health")
     status, health = request(PUBLIC, allow_503=True)
     sha = health.get("releaseSha")
-    report = {"mode":"read-only", "production":for_db(p), "preview":for_db(t),
+    report = {"mode":"read-only", "production":for_db("production",p), "preview":for_db("preview",t),
               "httpStatus":status, "publishedSha":sha if isinstance(sha,str) and re.fullmatch(r"[a-f0-9]{40}",sha) else None,
               "checkoutSha":os.environ.get("GITHUB_SHA"),
               "healthMissingExactlyEquipmentFragments":health.get("missingTables")==["equipment_fragments"],
               "androidContractValid":health.get("androidApiContract")=="eldoria-android-v1",
               "timeTravelAvailable":True,"databaseIsolationVerified":True,
               "writesPerformed":0,"activationAuthorized":False}
+    stage("report")
     print("D1_0045_PREFLIGHT="+json.dumps(report,sort_keys=True))
     with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf8") as out:
         out.write("## Equipment schema 0045 — read only\n\n" + "    " + json.dumps(report,sort_keys=True) + "\n\nNo migration, deploy or activation authorized.\n")
@@ -215,11 +244,15 @@ if __name__ == "__main__":
         if sys.argv[1:] == ["--self-test"]:
             local_proof()
             baseline_proof()
+            assert safe_error(RuntimeError("HTTP 403")) == "HTTP 403"
+            assert safe_error(RuntimeError("Cloudflare credentials unavailable")) == "Cloudflare credentials unavailable"
+            assert safe_error(RuntimeError("private response or token")) == "RuntimeError"
+            assert safe_error(ValueError("private response")) == "ValueError"
         elif sys.argv[1:] == ["--remote"] and os.environ.get("GITHUB_REF") == "refs/heads/main":
             remote()
         else:
             raise RuntimeError("only explicit self-test or trusted main read-only audit allowed")
     except Exception as exc:
         # Do not echo arbitrary remote response bodies, credentials or row data.
-        print("0045 preflight failed: " + type(exc).__name__, file=sys.stderr)
+        print("0045 preflight failed at " + STAGE + ": " + safe_error(exc), file=sys.stderr)
         sys.exit(1)
