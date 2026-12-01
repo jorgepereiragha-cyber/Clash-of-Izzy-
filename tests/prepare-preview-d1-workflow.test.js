@@ -45,3 +45,34 @@ test("Preview preparation uses canonical main and verifies actual remote history
   assert.ok(apply >= 0 && audit > apply);
   assert.doesNotMatch(workflow, /continue-on-error:\s*true/);
 });
+
+
+test("Preview preflight independently verifies empty database before any remote migration", async () => {
+  const workflow = await read(".github/workflows/prepare-preview-d1.yml");
+  const preflight = workflow.indexOf("node ./scripts/check-d1-preview-readonly.mjs --preflight");
+  const apply = workflow.indexOf("d1 migrations apply PREVIEW_DB --remote");
+  assert.ok(preflight >= 0 && preflight < apply);
+});
+
+test("Preview preflight accepts only an empty database with a canonical migration prefix", async () => {
+  const { auditPreview, canonicalHistory } = await import("../scripts/check-d1-preview-readonly.mjs");
+  const migrationFiles = [ "0002_seed_catalog.sql", "0002_world.sql", "0004_alliance_social.sql", "0004_castle_prestige.sql", "0004_mage_unit.sql", "0012_game_search.sql", "0012_mercadopago_payment_link.sql", "0041_4x_industries_defenses_progression.sql", "0051_resource_expeditions.sql" ];
+  const expected = canonicalHistory(migrationFiles);
+  async function audit(history, count, playersTable = true) {
+    return auditPreview({migrationFiles, accountId: "a".repeat(32), token: "test-token", fetchImpl: async (_, options) => {
+      const {sql} = JSON.parse(options.body);
+      assert.ok(sql.startsWith("SELECT "));
+      const results = sql.includes("d1_migrations") ? history.map(name => ({name})) : sql.includes("sqlite_master") ? (playersTable ? [{name:"players"}] : []) : [{n:count}];
+      return {ok:true, json: async () => ({success:true, result:[{results}]})};
+    }});
+  }
+  const partial = expected.slice(0, 7);
+  const valid = await audit(partial, 0);
+  assert.equal(valid.safeToApplyPreviewMigrations, true);
+  assert.equal(valid.safeToReview4XPreviewSmoke, false);
+  assert.equal((await audit(partial, 1)).safeToApplyPreviewMigrations, false);
+  assert.equal((await audit([partial[1], ...partial.slice(2)], 0)).safeToApplyPreviewMigrations, false);
+  assert.equal((await audit([...partial, partial[0]], 0)).safeToApplyPreviewMigrations, false);
+  assert.equal((await audit(partial, null)).safeToApplyPreviewMigrations, false);
+  assert.equal((await audit(partial, 0, false)).safeToApplyPreviewMigrations, false);
+});
