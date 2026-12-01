@@ -70,6 +70,7 @@ function button(label,action,disabled=false){const b=document.createElement("but
 function renderAdvanced(){const s=data.state,b=data.bonuses;if(!b)return;
  $("bonuses").textContent="Exército: Ataque +"+b.attackPercent+"% · Defesa +"+b.defensePercent+"% · Produção +"+b.productionPercent+"%";
  const h=b.hero,d=b.dragon;
+ if(d){const img=$("dragonPortrait");img.src="/art/dragon-"+d.key+".svg";img.alt="Ilustração 2D de "+d.name;}
  $("heroStats").textContent=h?h.name+" · Nível "+h.level+" · Ataque +"+h.attackPercent+"% · Defesa +"+h.defensePercent+"%":"";
  $("dragonStats").textContent=d?d.name+" · "+d.element+" · Nível "+d.level+" · Vínculo "+d.bond+" · Ataque +"+d.attackPercent+"% · Defesa +"+d.defensePercent+"%":"";
  $("heroLevel").disabled=!h||h.level>=h.levelCap;$("dragonLevel").disabled=!d||d.level>=d.levelCap;$("dragonBond").disabled=!d||d.bond>=d.levelCap;
