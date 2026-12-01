@@ -146,6 +146,11 @@ jobs:
           print("UUID do D1 Preview confirmado; produção não foi selecionada.")
           PY
 
+      - name: Verify empty Preview and canonical migration prefix before any write
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node ./scripts/check-d1-preview-readonly.mjs --preflight
+
       - name: Capture Preview D1 Time Travel bookmark
         shell: bash
         run: |
