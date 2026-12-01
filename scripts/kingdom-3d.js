@@ -672,7 +672,45 @@ if (host && "WebGLRenderingContext" in window) {
       seal.position.set(0,.25+keepHeight*.84,.323);group.add(seal);
       const sealCore=new THREE.Mesh(new THREE.CircleGeometry(.064,10),material(skin?.seal||"#24476B",.58));
       sealCore.position.set(0,.25+keepHeight*.84,.328);group.add(sealCore);
-      for(const x of [-.40,.40])box(group,.13,.34,.035,bannerMaterial,x,.99,.65);
+      // Original cloth standards mounted on the two front towers. Their cut
+      // and heraldic trim evolve with the castle, without affecting its plot.
+      const standardWidth=.18+(tier-1)*.018;
+      const standardHeight=.32+(tier-1)*.045;
+      const standardTop=.25+towerHeight*.39;
+      const standardZ=.46+.267;
+      const clothShape=new THREE.Shape();
+      const half=standardWidth/2;
+      clothShape.moveTo(-half,0);
+      clothShape.lineTo(half,0);
+      clothShape.lineTo(half,-standardHeight);
+      if(tier>=2){
+        clothShape.lineTo(0,-standardHeight+standardWidth*.43);
+        clothShape.lineTo(-half,-standardHeight);
+      }else{
+        clothShape.lineTo(0,-standardHeight-standardWidth*.16);
+        clothShape.lineTo(-half,-standardHeight);
+      }
+      clothShape.closePath();
+      for(const x of [-.62,.62]){
+        // Separate geometry per tower: the existing procedural teardown owns it.
+        const cloth=new THREE.Mesh(new THREE.ShapeGeometry(clothShape),bannerMaterial);
+        cloth.position.set(x,standardTop,standardZ);
+        cloth.name="eldoria-royal-standard-cloth";
+        group.add(cloth);
+        box(group,standardWidth+.06,.024,.045,accent,x,standardTop+.012,standardZ-.008);
+        const emblem=new THREE.Mesh(new THREE.PlaneGeometry(standardWidth*.36,standardWidth*.36),accent);
+        emblem.rotation.z=Math.PI/4;
+        emblem.position.set(x,standardTop-standardHeight*.36,standardZ+.003);
+        emblem.name="eldoria-royal-standard-emblem";
+        group.add(emblem);
+        if(tier>=3){
+          // Gold woven bands read at the city zoom; no additional textures.
+          for(const side of [-1,1]){
+            box(group,.012,standardHeight*.66,.006,accent,x+side*(half-.022),standardTop-standardHeight*.35,standardZ+.004);
+          }
+        }
+      }
+      group.userData.coIRoyalStandardTier=tier;
     }
   }
   // Resource plots have their own silhouette instead of the common civic house.
