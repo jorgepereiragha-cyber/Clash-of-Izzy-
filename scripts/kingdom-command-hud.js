@@ -29,6 +29,7 @@ function updateMeter(id, current, maximum) {
 function updateCommanderProfile(profile) {
   const panel = byId("coiCommanderProfile");
   if (!panel) return;
+  byId("coiOpenCommander").disabled = !profile;
   panel.hidden = !profile;
   if (!profile) return;
   const { level, phase, experience, stamina, power, equippedSlots, gearBonuses } = profile;
@@ -64,6 +65,7 @@ function updateCommandDeck(rawDetail) {
   const view = summarizeKingdomCommand(rawDetail);
   updateCommanderProfile(rawDetail?.playerProfile);
   setText("coiHudCastle", "Nível " + formatter.format(view.castleLevel || 1));
+  setText("coiHudVip", view.vipMaxLevel ? `${formatter.format(view.vipLevel)} / ${formatter.format(view.vipMaxLevel)}` : "—");
   setText("coiHudPower", formatter.format(view.power));
   setText("coiHudArmy", formatter.format(view.armyCount) + " / " + formatter.format(view.troopCapacity));
   if (view.activeOrderCount > 0) {
@@ -73,12 +75,19 @@ function updateCommandDeck(rawDetail) {
     const link = byId("coiHudOrderLink");
     if (link) link.href = "#queues";
   } else {
-    setText("coiHudOrderLabel", "Sem ordens em andamento. Planeje a próxima melhoria do reino.");
+    setText("coiHudOrderLabel", "Sem ordens em andamento");
     setText("coiHudOrderLink", "Ver construções");
     const link = byId("coiHudOrderLink");
     if (link) link.href = "#buildings";
   }
 }
+
+byId("coiOpenCommander")?.addEventListener("click", () => {
+  const profile = byId("coiCommanderProfile");
+  profile.open = true;
+  profile.querySelector("summary").focus({preventScroll:true});
+  profile.scrollIntoView({block:"start"});
+});
 
 window.addEventListener("coi:command-state", event => updateCommandDeck(event.detail));
 if (window.__coiCommandSnapshot) updateCommandDeck(window.__coiCommandSnapshot);

@@ -39,8 +39,11 @@ export function summarizeKingdomCommand(detail = {}) {
   }
   const activeMarches = (Array.isArray(detail.marches) ? detail.marches : [])
     .filter(march => march && (march.status === "marching" || march.status === "traveling")).length;
+  const vipMaxLevel = finiteNonNegativeInteger(detail.castleVip?.maxLevel);
   return {
     castleLevel:finiteNonNegativeInteger(kingdom.castle_level),
+    vipLevel:Math.min(vipMaxLevel, finiteNonNegativeInteger(detail.castleVip?.level)),
+    vipMaxLevel,
     power:finiteNonNegativeInteger(kingdom.power),
     armyCount:finiteNonNegativeInteger(detail.armyCount),
     troopCapacity:finiteNonNegativeInteger(detail.troopCapacity),
