@@ -148,6 +148,7 @@ jobs:
           require_proof("PREVIEW_PROOF_RUN_ID","4x-preview-http-smoke.yml","live-preview",[
               "Validar autorizacao explicita do Preview antes de carregar credenciais",
               "Confirmar schema gratuito 0053 e ausencia de jogadores antes de testar",
+              "Provar coleta e retorno com perfil de producao em D1 local isolado",
               "Iniciar Worker remotamente, testar API real e encerrar o runner"])
           require_proof("RELOCATION_PROOF_RUN_ID","eldoria-canonical-relocation-readonly.yml","prove",[
               "Provar planejador, lote atomico e identidade em SQLite isolado",
