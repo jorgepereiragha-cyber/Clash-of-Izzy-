@@ -264,3 +264,31 @@ export function simulateCastlePvp({ attackerArmy, defenderArmy, attackerBonuses=
   rounds,attacker:summarize(attackers),defender:summarize(defenders),log
  };
 }
+
+
+// Pure server-side settlement contract. It does not authorize T19 in live combat.
+// The caller must use the reserved, server-owned formation and exact battle result.
+export function planTierSettlement(sent, results, {hospitalCapacity=0}={}){
+ if(!Number.isSafeInteger(hospitalCapacity)||hospitalCapacity<0)throw Error("Capacidade hospitalar inválida.");
+ const formation=canonicalTroopFormation(sent,{maxTier:TROOP_TIER_CONTRACT_MAX});
+ if(!Array.isArray(results)||results.length!==formation.length)throw Error("Resultado de tropas incompleto.");
+ const byKey=new Map(formation.map(row=>[row.unit_type+":"+row.tier,row]));
+ const outcomes=new Map();
+ const count=n=>Number.isSafeInteger(n)&&n>=0;
+ let admitted=0;
+ for(const r of results){
+  if(!r||!Number.isSafeInteger(r.tier))throw Error("Resultado de tropas inválido.");
+  const key=r.unit_type+":"+r.tier;
+  const original=byKey.get(key);
+  if(!original||outcomes.has(key)||r.initialQuantity!==original.quantity||
+     !count(r.survivors)||!count(r.losses)||r.survivors>original.quantity||
+     r.losses!==original.quantity-r.survivors)throw Error("Resultado de tropas inconsistente.");
+  const wounded=r.wounded===undefined?0:r.wounded;
+  if(!count(wounded)||wounded>r.losses)throw Error("Feridos inconsistentes.");
+  admitted+=wounded;
+  if(admitted>hospitalCapacity)throw Error("Capacidade hospitalar excedida.");
+  outcomes.set(key,{unit_type:original.unit_type,tier:original.tier,
+    sent:original.quantity,returning:r.survivors,wounded,dead:r.losses-wounded});
+ }
+ return formation.map(row=>outcomes.get(row.unit_type+":"+row.tier));
+}
