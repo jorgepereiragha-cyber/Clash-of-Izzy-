@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
 import {DAILY_PACKAGES,DAILY_PACKAGE_COOLDOWN_HOURS,isDailyPackage} from "../daily-package-offers.js";
 const read=async path=>readFile(new URL("../"+path,import.meta.url),"utf8");
-test("Three paid tiers are 3.99, 9.99, 49.99 BRL with unique names and increasing gems",()=>{
-  assert.equal(DAILY_PACKAGES.length,3);
-  assert.deepEqual(DAILY_PACKAGES.map(item=>item.priceBRL),[3.99,9.99,49.99]);
-  assert.deepEqual(DAILY_PACKAGES.map(item=>item.gems),[35,100,600]);
-  assert.equal(new Set(DAILY_PACKAGES.map(item=>item.name)).size,3);
+test("Eight daily tiers preserve existing prices and offer increasing gems",()=>{
+  assert.equal(DAILY_PACKAGES.length,8);
+  assert.deepEqual(DAILY_PACKAGES.map(item=>item.priceBRL),[3.99,6.99,9.99,49.99,150,200,300,350]);
+  assert.deepEqual(DAILY_PACKAGES.map(item=>item.gems),[35,65,100,600,1950,2700,4200,5000]);
+  assert.equal(new Set(DAILY_PACKAGES.map(item=>item.name)).size,8);
   assert.equal(DAILY_PACKAGE_COOLDOWN_HOURS,24);
   for(const item of DAILY_PACKAGES)assert.equal(isDailyPackage(item.name),true);
   assert.equal(isDailyPackage("VIP Ouro"),false);
@@ -29,4 +30,19 @@ test("Daily purchase guard is atomic in D1 and checks only approved orders from 
   assert.match(worker,/DAILY_PACKAGE_LIMIT/);
   assert.match(worker,/dailyLimitHours:DAILY_PACKAGE_COOLDOWN_HOURS/);
   assert.match(arena,/limite: 1 compra a cada 24 horas/);
+});
+
+test("Expanded catalog seed is idempotent and leaves existing prices and IDs untouched",async()=>{
+  const db=new DatabaseSync(":memory:");
+  try {
+    db.exec("CREATE TABLE vip_packages(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,price_brl REAL NOT NULL CHECK(price_brl>0),gems INTEGER NOT NULL DEFAULT 0)");
+    const insert=db.prepare("INSERT INTO vip_packages(name,price_brl,gems) VALUES(?,?,?)");
+    for(const item of DAILY_PACKAGES.filter(item=>[3.99,9.99,49.99].includes(item.priceBRL)))insert.run(item.name,item.priceBRL,item.gems);
+    const original=db.prepare("SELECT * FROM vip_packages ORDER BY id").all();
+    const sql=await read("migrations/0056_daily_package_expansion.sql");
+    db.exec(sql);db.exec(sql);
+    const actual=db.prepare("SELECT name,price_brl,gems FROM vip_packages ORDER BY price_brl").all().map(r=>[r.name,r.price_brl,r.gems]);
+    assert.deepEqual(actual,DAILY_PACKAGES.map(item=>[item.name,item.priceBRL,item.gems]));
+    assert.deepEqual(db.prepare("SELECT * FROM vip_packages WHERE id<=3 ORDER BY id").all(),original);
+  } finally { db.close(); }
 });
