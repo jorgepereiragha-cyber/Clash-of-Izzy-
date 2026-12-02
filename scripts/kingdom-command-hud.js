@@ -2,13 +2,67 @@ import { summarizeKingdomCommand } from "./kingdom-command-state.js";
 
 const formatter = new Intl.NumberFormat("pt-BR");
 const byId = id => document.getElementById(id);
+const powerLabels = {
+  buildings:"Construções",troops:"Tropas",research:"Ciências",heroes:"Heróis",
+  dragons:"Dragão",prestige:"Prestígio",defenses:"Defesas da cidade"
+};
+const gearBonusLabels = {attack:"Ataque",defense:"Defesa",health:"Vida",march:"Velocidade de marcha",production:"Produção"};
 function setText(id, value) {
   const target = byId(id);
   if (target) target.textContent = value;
 }
 
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function updateMeter(id, current, maximum) {
+  const meter = byId(id);
+  meter.hidden = !Number.isFinite(maximum) || maximum <= 0;
+  if (meter.hidden) return;
+  meter.max = maximum;
+  meter.value = current;
+}
+
+function updateCommanderProfile(profile) {
+  const panel = byId("coiCommanderProfile");
+  if (!panel) return;
+  panel.hidden = !profile;
+  if (!profile) return;
+  const { level, phase, experience, stamina, power, equippedSlots, gearBonuses } = profile;
+  const fmt = value => formatter.format(value);
+  setText("coiProfileLevel", level === null ? "Progressão" : `Nível ${fmt(level)} · ${phase}`);
+  const xpText = experience?.required ? `${fmt(experience.current)} / ${fmt(experience.required)} XP`
+    : experience ? "Nível máximo" : "Progressão 4X indisponível";
+  setText("coiProfileXp", xpText);
+  updateMeter("coiProfileXpBar", experience?.current, experience?.required);
+  const recovery = stamina?.nextRecoveryAt
+    ? ` · +1 às ${new Date(stamina.nextRecoveryAt * 1000).toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"})}` : "";
+  setText("coiProfileStamina", stamina ? `Energia de caça · ${fmt(stamina.current)} / ${fmt(stamina.max)}${recovery}` : "Energia de caça indisponível");
+  updateMeter("coiProfileStaminaBar", stamina?.current, stamina?.max);
+  const powerRows = Object.entries(powerLabels).flatMap(([key, label]) => [
+    element("dt",label),element("dd",fmt(power.sources[key]))
+  ]);
+  byId("coiProfilePower").replaceChildren(...powerRows,element("dt","Total"),element("dd",fmt(power.total)));
+  byId("coiProfileGear").replaceChildren(...equippedSlots.map(slot => {
+    const row = document.createElement("li");
+    const description = slot.item ? `${slot.item.name} · Nv. ${fmt(slot.item.level)}` : slot.locked ? "Bloqueado" : "Vazio";
+    row.append(element("strong",slot.label),element("span",description));
+    return row;
+  }));
+  const modifiers = Object.entries(gearBonusLabels)
+    .filter(([key]) => gearBonuses?.[key] > 0)
+    .map(([key,label]) => `${label} +${fmt(gearBonuses[key])}%`);
+  const gearBonusLine = byId("coiProfileGearBonuses");
+  gearBonusLine.hidden = modifiers.length === 0;
+  gearBonusLine.textContent = modifiers.join(" · ");
+}
+
 function updateCommandDeck(rawDetail) {
   const view = summarizeKingdomCommand(rawDetail);
+  updateCommanderProfile(rawDetail?.playerProfile);
   setText("coiHudCastle", "Nível " + formatter.format(view.castleLevel || 1));
   setText("coiHudPower", formatter.format(view.power));
   setText("coiHudArmy", formatter.format(view.armyCount) + " / " + formatter.format(view.troopCapacity));

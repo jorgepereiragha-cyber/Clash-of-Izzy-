@@ -3,7 +3,7 @@
   "name": "clash-of-izzy",
   "main": "worker.js",
   "build": {
-    "command": "npm run vendor:three"
+    "command": "node scripts/check-workers-build-branch.mjs && npm run vendor:three"
   },
   "workers_dev": true,
   "compatibility_date": "2026-11-12",

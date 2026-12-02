@@ -141,3 +141,45 @@ test("beta opens a clear row when every candidate slot is occupied",async()=>{
   assert.equal(await ensureKingdom(env,"overflow_a"),ids[0]);
  }finally{sql.close()}
 });
+
+test("production with canonical disabled preserves realm routing and rejects too-close new castle positions",async()=>{
+ const {sql,env}=fixture();
+ try{
+  Object.assign(env,{ENVIRONMENT:"production",PRODUCTION_CANONICAL_WORLD_ENABLED:"false",PRODUCTION_WORLD_COORDINATES_VERIFIED:"false"});
+  const realmOne=await ensureKingdom(env,"original_realm");
+  sql.exec("INSERT INTO realm_openings(realm_id) VALUES(2),(3)");
+  const [a,b,c]=await Promise.all(["legacy_a","legacy_b","legacy_c"].map(player=>ensureKingdom(env,player)));
+  assert.equal(new Set([a,b,c]).size,3);
+  const coordinates=sql.prepare("SELECT map_region,map_x,map_z FROM kingdoms WHERE id=?");
+  const one=coordinates.get(realmOne), first=coordinates.get(a);
+  assert.deepEqual([one.map_region,one.map_x,one.map_z],[1,first.map_x,first.map_z]);
+  for(const id of [a,b,c]){
+   const p=coordinates.get(id);
+   assert.equal(p.map_region,3);
+   const t=sql.prepare("SELECT x,z,map_region FROM world_territories WHERE territory_key=?").get("kingdom_castle_"+id);
+   assert.deepEqual([t.x,t.z,t.map_region],[p.map_x,p.map_z,3]);
+  }
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM kingdoms a JOIN kingdoms b ON a.id<b.id AND a.map_region=b.map_region AND ABS(a.map_x-b.map_x)<8 AND ABS(a.map_z-b.map_z)<8").get().n,0);
+  assert.equal(await ensureKingdom(env,"legacy_a"),a);
+  assert.deepEqual(coordinates.get(realmOne),one);
+ }finally{sql.close()}
+});
+
+test("legacy placement falls back beyond the last row when all 128 candidates are blocked",async()=>{
+ const {sql,env}=fixture();
+ try{
+  // Simulate imported castles whose legacy slots do not describe their positions.
+  sql.exec(`
+   WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<127)
+   INSERT INTO kingdoms(id,map_region,map_slot,map_x,map_z)
+   SELECT i+1,1,i-128,((i%20)-10)*5,(i/20-10)*5 FROM n;
+  `);
+  const id=await ensureKingdom(env,"legacy_overflow");
+  const p=sql.prepare("SELECT map_region,map_slot,map_x,map_z FROM kingdoms WHERE id=?").get(id);
+  assert.equal(p.map_region,1);
+  assert.ok(p.map_slot>127);
+  const near=sql.prepare("SELECT COUNT(*) AS n FROM kingdoms WHERE id<>? AND map_region=? AND ABS(map_x-?)<8 AND ABS(map_z-?)<8").get(id,p.map_region,p.map_x,p.map_z);
+  assert.equal(near.n,0);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM kingdoms WHERE map_slot<0").get().n,128);
+ }finally{sql.close()}
+});

@@ -348,7 +348,7 @@ export async function handleRally(request,env,publicPlayerId,path,body={}){
    // Beta has no cron. Settle a bounded batch before exposing nodes and rallies together.
    if(env.ENVIRONMENT==="beta"&&await processDueRallies(env,5))await notifyWorldChanged(env);
    const [nodes,rallies]=await Promise.all([loadNodes(env,kingdomId),listRallies(env,kingdomId)]);
-   return reply({nodes,...rallies,collect_return_enabled:betaFiveMillion(env),individual_expeditions:expeditionAccountingEnabled(env),expedition_dispatch_enabled:expeditionDispatchEnabled(env)});
+   return reply({nodes,...rallies,serverTimeMs:Date.now(),collect_return_enabled:betaFiveMillion(env),individual_expeditions:expeditionAccountingEnabled(env),expedition_dispatch_enabled:expeditionDispatchEnabled(env)});
   }
   if(request.method==="GET"&&path==="nodes")return reply({nodes:await loadNodes(env,kingdomId)});
   if(request.method==="GET"&&path==="active")return reply(await listRallies(env,kingdomId));

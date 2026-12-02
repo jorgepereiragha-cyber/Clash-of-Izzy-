@@ -3,7 +3,7 @@ import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
 import { throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
 import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
-import { marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
+import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
 import { createOverflowPanel } from "./scripts/expedition-overflow-panel.js";
@@ -64,6 +64,7 @@ let busy = false;
 const worldRefreshGate=createWorldRefreshGate();
 const realmRefreshGate=createWorldRefreshGate();
 const sectorRefreshGate=createWorldRefreshGate();
+const worldClock=createServerClock();
 let mapSector=null;
 let mapViewport = { zoom: 1, panX: 0, panY: 0 };
 let tacticalBounds=tacticalWorldBounds(null);
@@ -184,6 +185,7 @@ function applyMapViewport(patch = {}) {
   });
   content.style.transform = mapViewportTransform(mapViewport);
   $("mapScale").textContent = Math.round(mapViewport.zoom * 100) + "%";
+  window.dispatchEvent(new Event("coi:map-viewport-changed"));
 }
 function mapGestureAnchor(x, y) {
   const map = $("worldMap");
@@ -215,7 +217,7 @@ export function pointInMapSector(x,z) {
   const bounds=mapSector?.bounds;
   return !bounds||(x>=bounds.minX&&x<=bounds.maxX&&z>=bounds.minZ&&z<=bounds.maxZ);
 }
-function tacticalMarches(now=Date.now()) {
+function tacticalMarches(now=worldClock.now()) {
   if (!$('worldMap').classList.contains('map-3d-fallback')) return;
   const home=tacticalHome();
   for (const marker of $('mapContent').querySelectorAll('.tactical-march')) {
@@ -253,6 +255,7 @@ function renderMap() {
     territories: mapTerritories(),
     sectorBounds:mapSector?.bounds,
     marches: state.marches || [],
+    marchNow: worldClock.now,
     resourceExpeditions:state.resourceExpeditions||[],
     kingdomId: state.kingdom?.id || 0,
     worldCoordinateSpace:state.worldCoordinateSpace,
@@ -358,7 +361,7 @@ function renderMap() {
   for (const [index,march] of worldRenderMarches(visualState).entries()) {
     if(march.status!=="marching"&&march.expeditionPhase!=="gathering")continue;
     const target=march.expeditionTarget||(march.march_type==="hunt"?{x:march.monster_x,z:march.monster_z}:
-      territoryById.get(Number(march.target_territory_id)));
+      canonicalMarchTarget(march,visualState.worldCoordinateSpace)||territoryById.get(Number(march.target_territory_id)));
     if(!target||target.x==null||target.z==null)continue;
     const cue=expeditionVisualCue(march);
     const baseId=JSON.stringify([march.expeditionId?"expedition":"legacy",march.id??null]);
@@ -636,7 +639,7 @@ function renderDetails() {
   renderTroops();
 }
 const marchCountdownRows = [];
-function updateMarchCountdowns(now = Date.now()){
+function updateMarchCountdowns(now = worldClock.now()){
   for(const {march,label,bar} of marchCountdownRows){
     const countdown=marchCountdown(march,now);
     if(!countdown)continue;
@@ -833,6 +836,7 @@ function applyWorldState(response){
   if (!nextState.kingdom) throw new Error("O servidor não retornou o reino.");
   const oldThrone=state?.throne||null;
   const previousRealm=Number(state?.kingdom?.map_region||1);
+  worldClock.sync(nextState.serverTimeMs);
   state = nextState;
   overflowPanel.configure({enabled:state.resourceExpeditionOverflowEnabled===true,kingdomId:Number(state.kingdom.id),token});
   if(previousRealm!==Number(state.kingdom.map_region||1)){

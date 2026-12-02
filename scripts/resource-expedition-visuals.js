@@ -2,7 +2,7 @@
 // The same absolute origin/destination feed 2D, WebGL and the march panel.
 const phases=new Set(["outbound","gathering","returning"]);
 function point(value){return value&&Number.isSafeInteger(value.x)&&Number.isSafeInteger(value.z)?{x:value.x,z:value.z}:null;}
-function iso(value){if(!Number.isSafeInteger(value)||value<0||value>8640000000000)return null;return new Date(value*1000).toISOString();}
+function iso(value){if(!Number.isSafeInteger(value)||value<=0||value>8640000000000)return null;return new Date(value*1000).toISOString();}
 export function expeditionVisualRows(state){
  if(state?.worldCoordinateSpace!=="absolute-v1"||!Array.isArray(state.resourceExpeditions))return [];
  const seen=new Set(),result=[];

@@ -1,4 +1,6 @@
 import {worldResourceArt} from "./scripts/kingdom-2d-art-atlas.js";
+import {createServerClock} from "./scripts/march-visual-path.js";
+import {visibleResourceMarkerIds} from "./world-map-viewport.js";
 import {clearMarchFormation, focusMapMarker, focusMarchFormation, getMarchFormation, setResourceExpedition, tacticalHome, projectTacticalPoint, pointInMapSector} from "./world-map.js";
 const $=id=>document.getElementById(id);
 function readRallySession() {
@@ -10,6 +12,7 @@ function readRallySession() {
 }
 const rallySession=readRallySession();
 const token=rallySession.token;
+const rallyClock=createServerClock();
 const NODE_TYPES={
  mine:{icon:"⛏️",name:"Mina",resource:"Ferro"},
  forest:{icon:"🪵",name:"Madeireira",resource:"Madeira"},
@@ -108,6 +111,7 @@ function selectNode(node){
   pin.classList.toggle("selected",selected);
   pin.setAttribute("aria-pressed",String(selected));
  });
+ scheduleResourceDensity();
  document.querySelectorAll(".resource-node-card").forEach(card=>
   card.classList.toggle("selected",card.dataset.nodeId===String(selectedNodeId)));
  const list=$("resource-node-list");
@@ -231,7 +235,7 @@ function renderNodeList(){
   Array.from(card?.querySelectorAll("button")||[]).find(button=>button.textContent===focusedAction)?.focus({preventScroll:true});
  }
 }
-function rallyTimingLabel(rally,now=Date.now()){
+function rallyTimingLabel(rally,now=rallyClock.now()){
  const deadline=rally.status==="gathering"?rally.departure_time:rally.status==="marching"?rally.arrival_time:null;
  if(!Number.isFinite(deadline)||deadline<=0||!Number.isFinite(now))return "Horário indisponível";
  const seconds=Math.max(0,Math.ceil(deadline-now/1000));
@@ -239,12 +243,12 @@ function rallyTimingLabel(rally,now=Date.now()){
  const label=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
  return (rally.status==="gathering"?"Partida prevista em ":"Chegada prevista em ")+label;
 }
-function rallyCanJoin(rally,now=Date.now()){
+function rallyCanJoin(rally,now=rallyClock.now()){
  const capacity=rally.troop_capacity,total=rally.total_troops;
  return rally.status==="gathering"&&!rally.joined&&Number.isFinite(now)&&Number.isFinite(rally.departure_time)&&rally.departure_time>now/1000&&Number.isSafeInteger(capacity)&&capacity>0&&Number.isSafeInteger(total)&&total>=0&&total<capacity;
 }
 const rallyTimerRows=[];
-function updateRallyTimers(now=Date.now()){
+function updateRallyTimers(now=rallyClock.now()){
  for(const {rally,label,joinButton} of rallyTimerRows){
   const message=rallyTimingLabel(rally,now);
   if(label.textContent!==message)label.textContent=message;
@@ -284,6 +288,29 @@ function renderRallies(){
  }
 }
 // Collection markers share the actual isometric projection used by castles and monsters.
+let resourceDensityFrame=0;
+function scheduleResourceDensity(){
+ if(resourceDensityFrame)return;
+ resourceDensityFrame=window.requestAnimationFrame(()=>{
+  resourceDensityFrame=0;
+  const host=$("worldMap"),map=$("mapContent");
+  if(!host||!map)return;
+  const box=host.getBoundingClientRect();
+  if(!box.width||!box.height)return;
+  const pins=[...map.querySelectorAll(".resource-node-pin")];
+  const projected=pins.filter(pin=>!pin.hasAttribute("data-outside-sector")).map(pin=>{
+   const rect=pin.getBoundingClientRect();
+   return {id:pin.dataset.nodeId,x:rect.left+rect.width/2-box.left,y:rect.top+rect.height/2-box.top,priority:pin.classList.contains("selected")||pin===document.activeElement};
+  });
+  const scale=map.getBoundingClientRect().width/Math.max(1,map.clientWidth);
+  const visible=visibleResourceMarkerIds(projected,{width:box.width,height:box.height,separation:Math.max(44,44*scale)});
+  for(const pin of pins)pin.toggleAttribute("data-density-hidden",!visible.has(pin.dataset.nodeId));
+  const count=$("resourceMapVisibleCount");
+  if(count)count.textContent=visible.size+" visíveis no mapa · todos os resultados na lista";
+ });
+}
+for(const event of ["coi:map-viewport-changed","coi:world-map-3d-ready","coi:world-map-projection-changed","coi:world-map-2d-fallback","coi:tactical-bounds-changed","resize"])window.addEventListener(event,scheduleResourceDensity);
+$("mapContent")?.addEventListener("transitionend",event=>{if(event.propertyName==="transform")scheduleResourceDensity();});
 function projectResourceNodes(){
  const map=$("mapContent"),host=$("worldMap");
  if(!map)return;
@@ -336,7 +363,9 @@ function locateNode(node){
  selectNode(node);
  const pin=Array.from($("mapContent").querySelectorAll(".resource-node-pin"))
   .find(marker=>marker.dataset.nodeId===String(node.id));
+ if(pin)pin.removeAttribute("data-density-hidden");
  focusMapMarker(pin);
+ scheduleResourceDensity();
 }
 function applyResourceFilters(){
  if(!filteredNodes().some(node=>node.id===selectedNodeId))selectNode(null);
@@ -396,7 +425,7 @@ function renderMapNodes(){
   if(button.dataset.nodeId===focusedId)replacementFocus=button;
   fragment.append(button);
  }
- map.append(fragment);projectResourceNodes();
+ map.append(fragment);projectResourceNodes();scheduleResourceDensity();
  replacementFocus?.focus({preventScroll:true});
 }
 // Coalesce invalidations arriving during a read into a trailing read.
@@ -419,6 +448,7 @@ async function loadRallyState(successMessage){
  try{
   const data=await api("world");
   if(readRallySession().token!==token)return;
+  rallyClock.sync(data.serverTimeMs);
   nodes=Array.isArray(data.nodes)?data.nodes:[];
   updateResourceLevels();
   rallies=Array.isArray(data.rallies)?data.rallies:[];
