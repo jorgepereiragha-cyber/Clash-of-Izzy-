@@ -1,0 +1,83 @@
+name: Eldoria official live readiness (read-only)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/eldoria-official-live-readiness.yml'
+  workflow_dispatch:
+    inputs:
+      expected_release_sha:
+        description: Approved production deployment commit (40 lowercase hex characters)
+        required: true
+        type: string
+      expected_portal_sha256:
+        description: SHA-256 of approved public-portal/portal.html artifact (64 lowercase hex characters)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  public-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify official public endpoints without writes or credentials
+        shell: bash
+        env:
+          EXPECTED_RELEASE_SHA: ${{ inputs.expected_release_sha }}
+          EXPECTED_PORTAL_SHA256: ${{ inputs.expected_portal_sha256 }}
+        run: |
+          node --input-type=module <<'JS'
+          import {appendFileSync} from "node:fs";
+          import {createHash} from "node:crypto";
+          const game="https://clash-of-izzy.jorgepereiragha.workers.dev";
+          const portal="https://clash-of-izzy-portal.jorgepereiragha.workers.dev";
+          const report=[];
+          const record=(name,ok,detail)=>{
+            report.push({name,ok,detail});
+            console.log((ok?"PASS ":"BLOCKED ")+name+": "+detail);
+          };
+          const get=(origin,path)=>fetch(origin+path,{method:"GET",redirect:"manual",cache:"no-store",headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(12000)});
+          const expectedSha=process.env.EXPECTED_RELEASE_SHA||"";
+          const expectedPortal=process.env.EXPECTED_PORTAL_SHA256||"";
+          const manual=process.env.GITHUB_EVENT_NAME==="workflow_dispatch";
+          if(manual&&!/^[a-f0-9]{64}$/.test(expectedPortal))record("Approved portal hash input",false,"Expected a lowercase SHA-256 digest");
+          if(process.env.GITHUB_EVENT_NAME==="workflow_dispatch"&&!/^[a-f0-9]{40}$/.test(expectedSha)){
+            record("Approved SHA input",false,"Expected a full lowercase Git SHA");
+          }
+          try{
+            const r=await get(game,"/api/health");
+            const h=await r.json();
+            record("Worker and D1",r.status===200&&h.ok===true&&h.status==="ready"&&["database","session","schema"].every(k=>h.checks?.[k]===true)&&Array.isArray(h.missingTables)&&h.missingTables.length===0,"HTTP "+r.status+"; health and schema contract");
+            record("Android API",h.androidApiContract==="eldoria-android-v1","Expected eldoria-android-v1");
+            const capabilities=["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow","monsterHunts","worldInvalidation"];
+            for(const key of capabilities)record(key,h.gameplayReadiness?.[key]===true,h.gameplayReadiness?.[key]===true?"enabled":h.gameplayReadiness?.[key]===false?"disabled":"not declared");
+            for(const key of ["expeditionSchema","overflowSchema"])record(key,h.checks?.[key]===true,"Requires verified schema");
+            const sha=typeof h.releaseSha==="string"&&/^[a-f0-9]{40}$/.test(h.releaseSha)?h.releaseSha:null;
+            record("Release identity format",Boolean(sha),sha||"No commit identity reported; cannot match approved deployment");
+            if(expectedSha)record("Approved SHA match",/^[a-f0-9]{40}$/.test(expectedSha)&&sha===expectedSha,"Expected "+expectedSha.replace(/[^a-f0-9]/g,"?").slice(0,40)+"; observed "+(sha||"missing"));
+          }catch(e){record("Worker health request",false,String(e?.name||"Error"));}
+          for(const path of ["/api/admin/health","/api/game/state","/api/game/resource-expeditions/list"]){
+            try{const r=await get(game,path);record("Anonymous "+path,r.status===401,"HTTP "+r.status+"; expected 401");}
+            catch(e){record("Anonymous "+path,false,String(e?.name||"Error"));}
+          }
+          try{
+            const r=await get(portal,"/portal");
+            const bytes=Buffer.from(await r.arrayBuffer());
+            const html=bytes.toString("utf8");
+            const digest=createHash("sha256").update(bytes).digest("hex");
+            record("Portal HTML fingerprint",r.status===200,digest);
+            if(expectedPortal)record("Approved portal artifact match",/^[a-f0-9]{64}$/.test(expectedPortal)&&r.status===200&&digest===expectedPortal,"Observed SHA-256 "+digest);
+            record("Portal HTML cache policy",/(?:^|,)\s*no-store\s*(?:,|$)/i.test(r.headers.get("cache-control")||""),"Expected no-store");
+            record("Portal HTTP and HTML",r.status===200&&Boolean(r.headers.get("content-type")?.includes("text/html")),"HTTP "+r.status);
+            const brand=part=>/\bCLASH\s+OF\s+ELDORIA\b/i.test(part.replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;|&#xA0;/gi," "));
+            const title=html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]||"";
+            const heading=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]||"";
+            record("Portal Eldoria title",brand(title),"Expected Eldoria in document title");
+            record("Portal Eldoria heading",brand(heading),"Expected Eldoria in main heading");
+            record("Portal APK control",html.includes("download-apk"),"Expected download-apk marker");
+            record("Portal checksum reference",html.includes(".sha256"),"Expected .sha256 reference");
+          }catch(e){record("Eldoria portal",false,String(e?.name||"Error"));}
+          const lines=["### Official public contract — read-only", "", "| Check | Result | Detail |","|---|---|---|",...report.map(x=>"| "+x.name+" | "+(x.ok?"PASS":"BLOCKED")+" | "+x.detail+" |"),"","This probe does not certify authenticated gameplay, load, remote D1 integrity/restore, APK bytes/signature or physical Android. The approved deployment SHA and portal HTML bytes are matched only when valid expected values are provided; release assets themselves remain unverified. No POST, secrets, migrations, deployments or payments."];
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join("\n")+"\n");
+          if(report.some(x=>!x.ok))process.exitCode=1;
+          JS
