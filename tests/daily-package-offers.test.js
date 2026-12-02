@@ -34,6 +34,39 @@ test("Daily purchase guard is atomic in D1 and checks only approved orders from 
   assert.match(arena,/1 compra a cada/);
 });
 
+test("Daily purchase SQL enforces 24h, independent products and pending uniqueness on the real schema",async()=>{
+  const db=new DatabaseSync(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys=ON; CREATE TABLE players(id INTEGER PRIMARY KEY); CREATE TABLE kingdoms(id INTEGER PRIMARY KEY); INSERT INTO players VALUES(1),(2); INSERT INTO kingdoms VALUES(10),(20);");
+    db.exec(await read("migrations/0011_purchase_requests.sql"));
+    const source=await read("worker.js");
+    const sqlStart=source.indexOf('"INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key) " +');
+    assert.ok(sqlStart>=0);
+    const chunk=source.slice(sqlStart,source.indexOf(").bind(",sqlStart));
+    // Extract the literal production query, including the configured cooldown,
+    // without evaluating JavaScript or maintaining a second SQL implementation.
+    const fragments=[...chunk.matchAll(/"([^"\n]*)"|`([^`\n]*)`/g)].map(m=>m[1]??m[2]);
+    assert.equal(fragments.length,4);
+    const sql=fragments.join("").replace("${DAILY_PACKAGE_COOLDOWN_HOURS}",String(DAILY_PACKAGE_COOLDOWN_HOURS));
+    const insert=db.prepare(sql);
+    let counter=0;
+    function purchase(player,product){
+      const offer=DAILY_PACKAGES[product-1];
+      return insert.run(player,player*10,"vip_package",product,offer.name,offer.priceBRL,offer.gems,"pix",null,"daily-regression-"+(++counter),player,product);
+    }
+    assert.equal(purchase(1,1).changes,1);
+    assert.throws(()=>purchase(1,1),/UNIQUE constraint failed/);
+    db.exec("UPDATE purchase_requests SET status='approved',reviewed_at=datetime('now','-23 hours') WHERE player_id=1 AND product_id=1");
+    assert.equal(purchase(1,1).changes,0);
+    assert.equal(purchase(1,2).changes,1);
+    assert.equal(purchase(2,1).changes,1);
+    db.exec("UPDATE purchase_requests SET reviewed_at=datetime('now','-24 hours','-1 second') WHERE player_id=1 AND product_id=1 AND status='approved'");
+    assert.equal(purchase(1,1).changes,1);
+    assert.throws(()=>purchase(1,1),/UNIQUE constraint failed/);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM purchase_requests WHERE player_id=1 AND product_id=1 AND status='pending'").get().n,1);
+  } finally {db.close();}
+});
+
 test("Expanded catalog seed is idempotent and leaves existing prices and IDs untouched",async()=>{
   const db=new DatabaseSync(":memory:");
   try {
