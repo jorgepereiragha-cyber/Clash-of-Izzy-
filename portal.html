@@ -36,6 +36,7 @@ h1 .golden{color:var(--gold);text-shadow:0 1px 0 #ffe7a8,0 5px 24px #050a16}
 .download[href]:hover{filter:brightness(1.1)}
 .download:focus-visible{outline:3px solid #fff4dd;outline-offset:4px}
 .download[aria-disabled="true"]{background:#162238;color:#e0e6ee;border-color:#8491a2;box-shadow:none;cursor:not-allowed}
+.retry{font:inherit;font-size:12px;color:#fff1d7;background:#162238;border:1px solid #8491a2;border-radius:6px;padding:5px 12px;min-height:32px;cursor:pointer}.retry:focus-visible{outline:2px solid #fff4dd;outline-offset:3px}
 .checksum{color:#fff1d7;font-size:12px;text-underline-offset:3px;overflow-wrap:anywhere}.checksum:focus-visible{outline:2px solid #fff4dd;outline-offset:3px}
 .status{font-size:12px;color:#e5d8c2;margin:0;max-width:340px;overflow-wrap:anywhere}
 [hidden]{display:none!important}
@@ -75,6 +76,7 @@ h1 .golden{color:inherit;text-shadow:inherit}
     <div class="actions">
       <a class="download" id="download-apk" aria-disabled="true" aria-label="Baixar APK Android" tabindex="-1">Baixar APK Android</a>
       <p class="status" id="download-status" role="status" aria-live="polite">Verificando disponibilidade…</p>
+      <button id="download-retry" type="button" class="retry" hidden>Verificar novamente</button>
       <a id="checksum-link" hidden class="checksum">Verificar SHA-256 do APK oficial</a>
     </div>
   </section>
@@ -87,6 +89,8 @@ h1 .golden{color:inherit;text-shadow:inherit}
   const buttons = [document.getElementById("download-apk")];
   const status = document.getElementById("download-status");
   const checksum = document.getElementById("checksum-link");
+  const retry = document.getElementById("download-retry");
+  let checking=false, unavailable=true;
   const prefix = "/" + repo + "/releases/download/";
   async function fetchReleaseJson(path) {
     const controller = new AbortController();
@@ -118,6 +122,10 @@ h1 .golden{color:inherit;text-shadow:inherit}
       ? asset : null;
   }
   async function findOfficialApk() {
+    if(checking)return;
+    checking=true;
+    retry.hidden=true;
+    status.textContent="Verificando disponibilidade…";
     try {
       const release = await fetchReleaseJson("/releases/latest");
       if (!release || release.draft !== false || release.prerelease !== false || !Array.isArray(release.assets) || typeof release.tag_name !== "string" || !/^v([2-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(release.tag_name)) throw new Error("release não oficial");
@@ -138,6 +146,7 @@ h1 .golden{color:inherit;text-shadow:inherit}
       checksum.href = hash.browser_download_url;
       checksum.rel = "noopener noreferrer";
       checksum.hidden = false;
+      unavailable=false;
     } catch {
       for (const button of buttons) {
         button.removeAttribute("href");
@@ -146,10 +155,14 @@ h1 .golden{color:inherit;text-shadow:inherit}
       }
       checksum.removeAttribute("href");
       checksum.hidden = true;
-      status.textContent = "O APK comercial ainda não está disponível.";
-    }
+      unavailable=true;
+      status.textContent = "O APK oficial ainda não está disponível.";
+      retry.hidden=false;
+    } finally { checking=false; }
   }
 
+  retry.addEventListener("click",()=>{if(unavailable)void findOfficialApk();});
+  window.addEventListener("online",()=>{if(unavailable)void findOfficialApk();});
   void findOfficialApk();
 })();
 </script>
