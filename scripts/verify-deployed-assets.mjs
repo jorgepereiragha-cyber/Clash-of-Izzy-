@@ -64,7 +64,7 @@ export async function verifyDeployedAssets({
           throw new Error("Manifesto de materiais fotográficos inválido.");
         }
         for (const src of [maps.color,maps.normal]) {
-          if (typeof src !== "string" || !/^\\/assets\\/3d\\/materials\\/[a-zA-Z0-9_-]+\\.jpg$/.test(src)) {
+          if (typeof src !== "string" || !new RegExp("^/assets/3d/materials/[a-zA-Z0-9_-]+[.]jpg$").test(src)) {
             throw new Error("Material fotográfico contém caminho inseguro.");
           }
           if (!seen.has(src)) {
