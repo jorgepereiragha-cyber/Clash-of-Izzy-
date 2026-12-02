@@ -160,7 +160,7 @@ function renderPurchaseRequests(requests){
   }else{
    const approve=document.createElement("button");approve.type="button";approve.className="approve";approve.textContent="✓ Liberar pacote";
    let bankStatementConfirmation=null;
-   let bankStatementReference=null;
+   let bankStatementReference=null,bankStatementAmount=null;
    if(request.payment_method==="pix"){
     const label=document.createElement("label");label.style.cssText="display:flex;gap:8px;align-items:flex-start;margin:12px 0;color:#eed19a";
     bankStatementConfirmation=document.createElement("input");bankStatementConfirmation.type="checkbox";
@@ -173,12 +173,15 @@ function renderPurchaseRequests(requests){
     bankStatementReference.autocomplete="off";bankStatementReference.spellcheck=false;
     bankStatementReference.placeholder="E + ISPB + identificador da transação";
     bankStatementReference.setAttribute("aria-label","EndToEndId confirmado no extrato Nubank");
-    referenceLabel.append(bankStatementReference);info.append(label,referenceLabel);approve.disabled=true;
-    const validatePix=()=>{approve.disabled=!bankStatementConfirmation.checked||!/^E[0-9]{8}[A-Za-z0-9]{23}$/i.test(bankStatementReference.value.trim());};
+    const amountLabel=document.createElement("label");amountLabel.textContent="Valor efetivamente creditado no extrato (R$):";amountLabel.style.cssText=referenceLabel.style.cssText;
+    bankStatementAmount=document.createElement("input");bankStatementAmount.type="text";bankStatementAmount.inputMode="decimal";bankStatementAmount.maxLength=16;bankStatementAmount.autocomplete="off";bankStatementAmount.placeholder="0,00";
+    amountLabel.append(bankStatementAmount);referenceLabel.append(bankStatementReference);info.append(label,referenceLabel,amountLabel);approve.disabled=true;
+    const validatePix=()=>{approve.disabled=!bankStatementConfirmation.checked||!/^E[0-9]{8}[A-Za-z0-9]{23}$/i.test(bankStatementReference.value.trim())||parsePixAmountCents(bankStatementAmount.value)!==Math.round(Number(request.price_brl)*100);};
     bankStatementConfirmation.addEventListener("change",validatePix);
     bankStatementReference.addEventListener("input",validatePix);
+    bankStatementAmount.addEventListener("input",validatePix);
    }
-   approve.addEventListener("click",()=>reviewPurchase(request.id,"approve",approve,Boolean(bankStatementConfirmation?.checked),bankStatementReference?.value||""));
+   approve.addEventListener("click",()=>reviewPurchase(request.id,"approve",approve,Boolean(bankStatementConfirmation?.checked),bankStatementReference?.value||"",parsePixAmountCents(bankStatementAmount?.value)));
    const reject=document.createElement("button");reject.type="button";reject.className="secondary";reject.textContent="Recusar";
    reject.addEventListener("click",()=>reviewPurchase(request.id,"reject",reject));
    actions.append(approve,reject);
@@ -190,11 +193,15 @@ async function refreshPurchaseRequests(){
  const data=await api("/admin/purchase-requests",{});
  renderPurchaseRequests(data.requests||[]);
 }
-async function reviewPurchase(id,decision,button,bankStatementConfirmed=false,bankStatementReference=""){
+function parsePixAmountCents(value){
+ const raw=String(value??"").trim();if(!/^\d+(?:[,.]\d{1,2})?$/.test(raw))return null;
+ const [whole,fraction=""]=raw.replace(",",".").split(".");const cents=Number(whole)*100+Number(fraction.padEnd(2,"0"));return Number.isSafeInteger(cents)&&cents>0?cents:null;
+}
+async function reviewPurchase(id,decision,button,bankStatementConfirmed=false,bankStatementReference="",bankStatementAmountCents=null){
  if(decision==="approve"&&!confirm("Confirma que o pagamento entrou na conta autorizada e deseja liberar este pacote agora?"))return;
  if(decision==="reject"&&!confirm("Deseja recusar este pedido?"))return;
  button.disabled=true;
- try{const result=await api("/admin/purchase-requests/review",{requestId:id,decision,bankStatementConfirmed,bankStatementReference});showNotice(result.message);await refreshPurchaseRequests()}
+ try{const result=await api("/admin/purchase-requests/review",{requestId:id,decision,bankStatementConfirmed,bankStatementReference,bankStatementAmountCents});showNotice(result.message);await refreshPurchaseRequests()}
  catch(error){showNotice(error.message);button.disabled=false}
 }
 function renderPlayers(players){

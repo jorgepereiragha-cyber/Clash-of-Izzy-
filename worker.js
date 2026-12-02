@@ -3177,19 +3177,21 @@ export default {
     if(url.pathname==="/api/admin/purchase-requests/review"){
       const id=Number(body.requestId),decision=String(body.decision||"");
       if(!Number.isSafeInteger(id)||id<1||!["approve","reject"].includes(decision))return json({error:"Pedido ou decisão inválidos."},400);
-      const pending=await env.DB.prepare("SELECT id,product_kind,product_id,product_name,player_id,gems_amount,payment_method,mp_order_id,mp_payment_status FROM purchase_requests WHERE id=? AND status='pending'").bind(id).first();
+      const pending=await env.DB.prepare("SELECT id,product_kind,product_id,product_name,player_id,gems_amount,price_brl,payment_method,mp_order_id,mp_payment_status FROM purchase_requests WHERE id=? AND status='pending'").bind(id).first();
       if(!pending)return json({error:"Pedido já processado ou não encontrado."},409);
       if(pending.payment_method==="mercadopago_link"||pending.mp_order_id){
         return json({error:"Pedido Mercado Pago: alterações manuais bloqueadas. O estado é controlado pela confirmação ou operação de estorno no provedor."},409);
       }
-      let pixReference=null;
+      let pixReference=null,pixReceivedCents=null;
       if(decision==="approve"&&pending.payment_method==="pix"){
         if(body.bankStatementConfirmed!==true)return json({error:"Confirme no extrato da conta autorizada o recebimento real do Pix antes de liberar."},400);
+        pixReceivedCents=body.bankStatementAmountCents;
+        if(!Number.isSafeInteger(pixReceivedCents)||pixReceivedCents<1||pixReceivedCents!==Math.round(Number(pending.price_brl)*100))return json({error:"O valor recebido no extrato precisa coincidir exatamente com o valor do pedido.",code:"PIX_AMOUNT_MISMATCH"},400);
         pixReference=normalizePixEndToEndId(body.bankStatementReference);
         if(!pixReference)return json({error:"Informe o EndToEndId (E2E) de 32 caracteres conferido no extrato Nubank."},400);
       }
       const approvalStatement=decision==="approve"?(pending.payment_method==="pix"
-        ?preparePixApproval(env.DB,id,pending.product_kind,pixReference)
+        ?preparePixApproval(env.DB,id,pending.product_kind,pixReference,pixReceivedCents)
         :env.DB.prepare("UPDATE purchase_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP,reviewed_by='admin' WHERE id=? AND status='pending' AND product_kind=?").bind(id,pending.product_kind)):null;
       let result;
       if(decision==="reject"){
