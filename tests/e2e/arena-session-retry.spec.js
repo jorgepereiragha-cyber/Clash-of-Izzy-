@@ -41,4 +41,5 @@ test("mobile store opens by touch and displays only daily cash packages", async 
   await expect(catalog.getByRole("button", { name: /1 compra a cada 24 horas/ })).toHaveCount(8);
   await expect(catalog.getByRole("button", { name: /Skin de castelo/ })).toHaveCount(6);
   await expect(catalog).not.toContainText(/VIP Bronze|Pacote Master|mensal/i);
+  await expect(page.getByRole("button", { name: "Suporte de pedidos no WhatsApp" })).toBeVisible();
 });
