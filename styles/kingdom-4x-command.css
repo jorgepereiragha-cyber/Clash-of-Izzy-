@@ -90,10 +90,10 @@
 }
 .coi-fourx .layout{grid-template-columns:minmax(0,1.65fr) minmax(265px,.85fr);align-items:start}
 .coi-city-panel{min-width:0}
-.coi-city-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.coi-city-heading{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px;margin-bottom:8px}
 .coi-fourx .coi-city-heading h2{margin:0}
 .coi-city-heading a{min-height:44px}
-.coi-city-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 10px}
+.coi-city-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .coi-city-shortcuts a{
   display:grid;place-items:center;min-height:44px;padding:4px;
   border:1px solid #9d7a4b;border-radius:7px;background:#102234;
@@ -158,7 +158,8 @@
   .coi-command-orders a{white-space:normal;text-align:center}
   .coi-fourx .coi-city-stage .city{min-height:clamp(330px,52vh,500px)}
   .coi-fourx .coi-city-panel{padding:10px}
-  .coi-fourx .coi-city-panel h2{margin:0 0 10px}
+  .coi-city-heading{grid-template-columns:minmax(0,1fr) auto}
+  .coi-city-shortcuts{grid-column:1/-1}
   .coi-fourx .building-row button,.coi-fourx #trainButton,
   .coi-fourx #researchButton{min-height:44px}
   .coi-mobile-dock{
@@ -328,7 +329,6 @@
 @media(max-width:760px){
  .coi-fourx #loading{min-height:176px;margin:9px auto;padding:15px 14px}
  .coi-fourx .coi-city-stage .city{min-height:clamp(310px,58svh,530px)}
- .coi-fourx .coi-city-panel h2{margin-bottom:6px}
 }
 
 /* Desktop city uses its own content height, not the operations sidebar height.
