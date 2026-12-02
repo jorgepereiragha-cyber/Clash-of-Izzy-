@@ -24,7 +24,14 @@ export async function handleOnboarding(request,env,playerId,json){
         AND EXISTS(SELECT 1 FROM kingdom_queues WHERE kingdom_id=k.id AND queue_type='construction' AND target_key='farm')
         AND EXISTS(SELECT 1 FROM kingdom_queues WHERE kingdom_id=k.id AND queue_type='training')`).bind(playerId),
     env.DB.prepare("UPDATE players SET gems=gems+500 WHERE player_id=? AND changes()=1").bind(playerId),
-    env.DB.prepare("UPDATE kingdoms SET food=food+?,wood=wood+?,stone=stone+?,iron=iron+? WHERE player_id=(SELECT id FROM players WHERE player_id=?) AND changes()=1").bind(WELCOME_BONUS.resources.food,WELCOME_BONUS.resources.wood,WELCOME_BONUS.resources.stone,WELCOME_BONUS.resources.iron,playerId),
+    // Match recalculateKingdomStats: preserve the complete credited stock even
+    // when a starter warehouse is full; future production uses the normal limits.
+    env.DB.prepare(`UPDATE kingdoms SET food=food+?,wood=wood+?,stone=stone+?,iron=iron+?,
+      food_capacity=MAX(food_capacity,food+?),wood_capacity=MAX(wood_capacity,wood+?),
+      stone_capacity=MAX(stone_capacity,stone+?),iron_capacity=MAX(iron_capacity,iron+?)
+      WHERE player_id=(SELECT id FROM players WHERE player_id=?) AND changes()=1`)
+      .bind(...["food","wood","stone","iron"].map(key=>WELCOME_BONUS.resources[key]),
+        ...["food","wood","stone","iron"].map(key=>WELCOME_BONUS.resources[key]),playerId),
     env.DB.prepare(`INSERT INTO shop_inventory(kingdom_id,item_id,quantity)
       SELECT k.id,j.key,CAST(j.value AS INTEGER) FROM kingdoms k JOIN players p ON p.id=k.player_id, json_each(?) j
       WHERE p.player_id=? AND changes()=1

@@ -9,12 +9,13 @@ test("welcome reward is earned once per player and survives a failed credit with
   try {
     db.exec(`PRAGMA foreign_keys=ON;
       CREATE TABLE players(id INTEGER PRIMARY KEY,player_id TEXT UNIQUE,gems INTEGER NOT NULL DEFAULT 0);
-      CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,player_id INTEGER UNIQUE REFERENCES players(id), food INTEGER NOT NULL DEFAULT 0, wood INTEGER NOT NULL DEFAULT 0, stone INTEGER NOT NULL DEFAULT 0, iron INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,player_id INTEGER UNIQUE REFERENCES players(id), food INTEGER NOT NULL DEFAULT 0, wood INTEGER NOT NULL DEFAULT 0, stone INTEGER NOT NULL DEFAULT 0, iron INTEGER NOT NULL DEFAULT 0, food_capacity INTEGER NOT NULL DEFAULT 50000, wood_capacity INTEGER NOT NULL DEFAULT 50000, stone_capacity INTEGER NOT NULL DEFAULT 30000, iron_capacity INTEGER NOT NULL DEFAULT 25000);
       CREATE TABLE shop_inventory(kingdom_id INTEGER REFERENCES kingdoms(id),item_id TEXT,quantity INTEGER NOT NULL,PRIMARY KEY(kingdom_id,item_id));
       CREATE TABLE player_nicknames(player_id INTEGER PRIMARY KEY REFERENCES players(id));
       CREATE TABLE kingdom_queues(kingdom_id INTEGER REFERENCES kingdoms(id),queue_type TEXT,target_key TEXT);
       INSERT INTO players VALUES(1,'a',0),(2,'b',0);
-      INSERT INTO kingdoms(id,player_id) VALUES(1,1),(2,2);`);
+      INSERT INTO kingdoms(id,player_id) VALUES(1,1),(2,2);
+      UPDATE kingdoms SET food=50000,wood=50000,stone=30000,iron=25000 WHERE id=1;`);
     db.exec(await readFile(new URL("../migrations/0038_onboarding_bonus.sql",import.meta.url),"utf8"));
     const D1 = {
       prepare(sql) { return {bind(...args){return {sql,args,async first(){return db.prepare(sql).get(...args)||null;}};}}; },
@@ -30,6 +31,7 @@ test("welcome reward is earned once per player and survives a failed credit with
     const call=(method,player="a")=>handleOnboarding({method},{DB:D1},player,json);
     const gems=id=>db.prepare("SELECT gems FROM players WHERE id=?").get(id).gems;
     const resources=id=>({...db.prepare("SELECT food,wood,stone,iron FROM kingdoms WHERE id=?").get(id)});
+    const capacities=id=>({...db.prepare("SELECT food_capacity,wood_capacity,stone_capacity,iron_capacity FROM kingdoms WHERE id=?").get(id)});
     const items=id=>Object.fromEntries(db.prepare("SELECT item_id,quantity FROM shop_inventory WHERE kingdom_id=?").all(id).map(x=>[x.item_id,x.quantity]));
     const claims=id=>db.prepare("SELECT COUNT(*) AS n FROM onboarding_bonus_claims WHERE player_id=?").get(id).n;
     assert.equal((await call("POST")).status,409);
@@ -39,7 +41,9 @@ test("welcome reward is earned once per player and survives a failed credit with
     assert.equal(responses.filter(r=>r.status===201).length,1);
     assert.equal(responses.filter(r=>r.status===409).length,19);
     assert.equal(gems(1),500);assert.equal(claims(1),1);
-    assert.deepEqual(resources(1),WELCOME_BONUS.resources);assert.deepEqual(items(1),WELCOME_BONUS.items);
+    assert.deepEqual(resources(1),{food:100000,wood:100000,stone:55000,iron:35000});
+    assert.deepEqual(capacities(1),{food_capacity:100000,wood_capacity:100000,stone_capacity:55000,iron_capacity:35000});
+    assert.deepEqual(items(1),WELCOME_BONUS.items);
     db.exec("CREATE TRIGGER fail_welcome BEFORE UPDATE OF gems ON players WHEN NEW.id=2 BEGIN SELECT RAISE(ABORT,'synthetic credit failure'); END");
     await assert.rejects(call("POST","b"),/synthetic credit failure/);
     assert.equal(gems(2),0);assert.equal(claims(2),0);
@@ -52,5 +56,6 @@ test("welcome reward is earned once per player and survives a failed credit with
     assert.equal((await call("POST","b")).status,409);
     assert.equal(gems(2),500);assert.equal(claims(2),1);
     assert.deepEqual(resources(2),WELCOME_BONUS.resources);assert.deepEqual(items(2),WELCOME_BONUS.items);
+    assert.deepEqual(capacities(2),{food_capacity:50000,wood_capacity:50000,stone_capacity:30000,iron_capacity:25000});
   } finally {db.close();}
 });
