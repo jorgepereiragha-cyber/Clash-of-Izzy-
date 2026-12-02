@@ -513,6 +513,7 @@ function renderTroops() {
   updateActionButtons();
   updateMarchCapacityLabel();
 }
+function legacyWorldGatherEnabled(){return state?.legacyWorldGatherEnabled!==false;}
 function updateActionButtons() {
   const territory = getSelectedTerritory();
   const total=Object.values(selectedUnits).reduce((sum,value)=>sum+Math.max(0,Math.floor(Number(value)||0)),0);
@@ -522,7 +523,7 @@ function updateActionButtons() {
   const isThrone = territory?.territory_kind === "throne";
   const canVisit = Boolean(territory && !isCastle && !isThrone && territoryOwner(territory) !== "Outro reino");
   const hunting=Boolean(selectedHunt);
-  for(const id of ["gather","scout","attack"])$(id).hidden=hunting||Boolean(selectedResourceNode);
+  for(const id of ["gather","scout","attack"])$(id).hidden=hunting||Boolean(selectedResourceNode)||(id==="gather"&&!legacyWorldGatherEnabled());
   $("hunt").hidden=!hunting;
   $("hunt").disabled=busy||!hasTroops||!marchAvailable||!hunting||Boolean(huntRestriction());
   if(hunting){
@@ -532,7 +533,7 @@ function updateActionButtons() {
     $("marchHint").textContent=huntRestriction()||
       (damage?"Dano previsto: "+fmt(Math.min(damage,selectedHunt.monster.hp))+" PV. ":"Escolha a formação. ")+"As tropas retornam após a expedição.";
   }
-  $("gather").disabled = busy || !canVisit || !["food","wood","stone","iron"].includes(territory?.resource_type) || !hasTroops || !marchAvailable;
+  $("gather").disabled = !legacyWorldGatherEnabled() || busy || !canVisit || !["food","wood","stone","iron"].includes(territory?.resource_type) || !hasTroops || !marchAvailable;
   $("scout").disabled = busy || !canVisit || !hasTroops || !marchAvailable;
   $("attack").disabled = busy || !territory || isCastle || isThrone || Boolean(territory.owner_kingdom_id) || !hasTroops || !marchAvailable;
   const siegeTotal=Object.values(selectedUnits).reduce((n,q)=>n+Number(q||0),0);
@@ -623,7 +624,7 @@ function renderDetails() {
     addStat(grid, "Terreno", terrain.label);
     addStat(grid, "Recurso", resource.label);
     addStat(grid, "Produção", fmt(territory.resource_rate) + " / hora");
-    if(["food","wood","stone","iron"].includes(territory.resource_type)&&territoryOwner(territory)!=="Outro reino")
+    if(legacyWorldGatherEnabled()&&["food","wood","stone","iron"].includes(territory.resource_type)&&territoryOwner(territory)!=="Outro reino")
       addStat(grid,"Coleta por marcha",fmt(state.worldGatherFixedAmount??Math.max(1,Number(territory.resource_rate)||90))+" "+resource.label.toLocaleLowerCase("pt-BR"));
     addStat(grid, "Nível", fmt(territory.level || 1));
     if (territory.alliance_id != null) addStat(grid, "Aliança controladora", territory.controlling_alliance_tag ? "[" + territory.controlling_alliance_tag + "]" : "Território reivindicado");
@@ -635,7 +636,9 @@ function renderDetails() {
     ? "Castelo de outro comandante detectado. Você pode consultar comandante, poder e aliança; o envio de ataques PvP será ativado na Fase 10."
     : territory.owner_kingdom_id && territoryOwner(territory) === "Outro reino"
       ? "Este território pertence a outro jogador e não está disponível para coleta."
-      : "Escolha as tropas e uma ação. O servidor confirma custos, disponibilidade e resultado.";
+      : !legacyWorldGatherEnabled() && state?.resourceExpeditionDispatchEnabled === true && ["food","wood","stone","iron"].includes(territory.resource_type)
+        ? "Para coletar, selecione um nó de recursos no mapa e escolha Enviar coleta."
+        : "Escolha as tropas e uma ação. O servidor confirma custos, disponibilidade e resultado.";
   renderTroops();
 }
 const marchCountdownRows = [];
@@ -907,7 +910,7 @@ async function sendMarch(marchType) {
   const target=hunting?selectedHunt?.monster:territory;
   const units = getMarchFormation();
   if (!target || !Object.keys(units).length || (hunting&&huntRestriction())) return;
-  if(marchType==="gather"&&!["food","wood","stone","iron"].includes(territory.resource_type))return;
+  if(marchType==="gather"&&(!legacyWorldGatherEnabled()||!["food","wood","stone","iron"].includes(territory.resource_type)))return;
   const total=Object.values(units).reduce((sum,value)=>sum+Number(value||0),0);
   const max=Number(state?.marchCapacity?.maximum||0);
   if(Number(state?.marchSlots?.available??1)<1){

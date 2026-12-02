@@ -138,3 +138,26 @@ test("mobile map frames remote coordinates and returns to the player's castle", 
   await expect(page.locator("#territoryDetails")).not.toContainText("Fortaleza do Norte");
   await expect(page.locator("#attack")).toBeDisabled();
 });
+
+for(const blocked of [false,true])test("legacy collection visibility: "+blocked,async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.setItem("coi_graphics_preference","2d");
+  localStorage.setItem("coi_game_token","legacy-gather-fixture");
+ });
+ await page.route("**/api/game/state",route=>route.fulfill({json:{state:{
+  ...(blocked?{legacyWorldGatherEnabled:false,resourceExpeditionDispatchEnabled:true}:{}),
+  kingdom:{id:1,kingdom_name:"Eldoria"},player:{name:"QA"},troops:[],marches:[],queues:[],
+  territories:[{id:1,name:"Bosque QA",x:1,z:1,terrain:"forest",resource_type:"wood",resource_rate:90}]
+ }}}));
+ await page.goto("/world.html");
+ await expect(page.locator("#territoryDetails")).toContainText("Bosque QA");
+ if(blocked){
+  await expect(page.locator("#gather")).toBeHidden();
+  await expect(page.locator("#gather")).toBeDisabled();
+  await expect(page.locator("#territoryDetails")).not.toContainText("Coleta por marcha");
+  await expect(page.locator("#marchHint")).toContainText("Enviar coleta");
+ }else{
+  await expect(page.locator("#gather")).toBeVisible();
+  await expect(page.locator("#territoryDetails")).toContainText("Coleta por marcha");
+ }
+});

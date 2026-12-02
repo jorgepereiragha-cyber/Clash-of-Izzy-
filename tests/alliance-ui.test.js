@@ -80,3 +80,54 @@ test("arena chat opts in to external translation and clears inaccessible history
   assert.ok(arena.includes("if(chatAuto.checked&&translated.isConnected)"));
   assert.ok(arena.includes("if(translatedCache.size>=100)translatedCache.clear()"));
 });
+
+test("chat da aliança preserva rascunhos e usa feed visível sem duplicar renderização",async()=>{
+ const {default:vm}=await import("node:vm");
+ const html=await readFile(new URL("../alliance.html",import.meta.url),"utf8");
+ const nodes=new Map(),requests=[];
+ function el(){
+  const handlers=new Map();
+  return {handlers,classList:{toggle(){},add(){},remove(){}},value:"",textContent:"",disabled:false,sets:0,
+   get innerHTML(){return this.markup||""},set innerHTML(x){this.markup=x;this.sets++},
+   addEventListener(k,f){handlers.set(k,f)},replaceChildren(){},append(){}}
+ }
+ function get(id){if(!nodes.has(id))nodes.set(id,el());return nodes.get(id)}
+ const document={getElementById:get,querySelectorAll:()=>[],hidden:false,createTextNode:x=>x,createElement:el};
+ const state={alliance:{id:1,name:"Aliados",tag:"QA",chat:[]},player:{name:"QA"},pendingInvites:[]};
+ let actionCode=429,stateCode=200,feedCode=200,ticks=0;
+ const response=(code,data)=>({ok:code<400,status:code,json:async()=>data});
+ const ctx=vm.createContext({URLSearchParams,AbortController,setTimeout,clearTimeout,
+  setInterval(fn,ms){assert.equal(typeof fn,"function");assert.ok(ms>=15000&&ms<17500);ticks++},
+  document,window:{addEventListener(){}},navigator:{onLine:true},location:{search:""},
+  localStorage:{getItem:()=>"demo-token"},sessionStorage:{getItem:()=>null},
+  fetch:async(path,opts)=>{
+   requests.push([path,opts]);
+   if(path==="/api/game/state")return response(stateCode,{state,error:"Sincronização indisponível"});
+   if(path==="/api/game/action")return response(actionCode,{error:"Limite temporário"});
+   assert.equal(path,"/api/game/alliance/chat");
+   return response(feedCode,{alliance:{id:1},chat:[{id:7,kingdom_name:"QA",message:"<aliado>",created_at:"hoje"}]});
+  }});
+ vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1]+"\nthis.refreshChat=refreshAllianceChat;",ctx);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(ticks,1);
+ const input=get("message"),send=get("chatForm").handlers.get("submit");
+ input.value="  Olá, aliados!  ";
+ await send({preventDefault(){}});
+ assert.equal(input.value,"  Olá, aliados!  ");
+ assert.equal(get("chatSend").disabled,false);
+ actionCode=200;stateCode=503;
+ await send({preventDefault(){}});
+ assert.equal(input.value,"","accepted POST clears the draft even if a subsequent refresh fails");
+ await ctx.refreshChat();
+ assert.match(get("chat").innerHTML,/&lt;aliado&gt;/);
+ assert.equal(requests.at(-1)[1].headers.Authorization,"Bearer demo-token");
+ const previous=get("chat").sets,reads=requests.length;
+ await ctx.refreshChat();
+ assert.equal(get("chat").sets,previous);
+ document.hidden=true;
+ await ctx.refreshChat();
+ assert.equal(requests.length,reads+1);
+ document.hidden=false;feedCode=403;
+ await ctx.refreshChat();
+ assert.doesNotMatch(get("chat").innerHTML,/&lt;aliado&gt;/);
+});

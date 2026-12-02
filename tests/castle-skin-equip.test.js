@@ -55,17 +55,18 @@ test("owner castle appearance is carried into the center castle on the shared ma
   assert.ok(renderer.includes("territory.castle_skin_id"));
 });
 
-test("all six equipped skins have matching city and map artwork",async()=>{
+test("all themed equipped skins have matching city and map artwork",async()=>{
   const {castleCityArtId,castleSkinPalettes}=await import("../scripts/castle-skin-visuals.js");
   const {KingdomEntityArtController}=await import("../scripts/kingdom-entity-art-boot.js");
   const controller=new KingdomEntityArtController();
   const atlas=await read("assets/art/buildings/icons.svg");
-  for(const [id,palette] of Object.entries(castleSkinPalettes)){
+  assert.deepEqual(Object.keys(castleSkinPalettes).map(Number),[1,2,3,4,5,6,7,8,9,12]);
+ for(const [id,palette] of Object.entries(castleSkinPalettes)){
     const artId=castleCityArtId(id);
     const symbol=atlas.split('<symbol id="'+artId+'"')[1]?.split("</symbol>")[0];
     assert.ok(symbol?.includes("--castle-roof:"+palette.roof));
     assert.ok(symbol?.includes("--castle-wall:"+palette.wall));
     assert.equal(controller.getBuildingAsset(artId).src,"/assets/art/buildings/icons.svg#"+artId);
   }
-  for(const value of [null,0,7,"__proto__"])assert.equal(castleCityArtId(value),"castle");
+  for(const value of [null,0,10,11,13,"__proto__"])assert.equal(castleCityArtId(value),"castle");
 });
