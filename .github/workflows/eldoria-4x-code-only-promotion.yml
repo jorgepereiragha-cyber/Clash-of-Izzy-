@@ -67,7 +67,7 @@ jobs:
           assert 'require_proof("RELOCATION_PROOF_RUN_ID","eldoria-canonical-relocation-readonly.yml","prove"' in s
           assert 'r["head_sha"]==target and r["head_branch"]=="main"' in s
           assert 'steps.get(name)=="success"' in s and 'steps.get(readonly_guard)=="skipped"' in s
-          proof=s.split("- name: Exigir provas aprovadas",1)[1].split("- name: Preparar exclusivamente",1)[0]
+          proof=s.rsplit("\n      - name: Exigir provas aprovadas",1)[1].split("\n      - name: Preparar exclusivamente",1)[0]
           assert ("inputs.audit_only == false") in proof and "GH_TOKEN" in proof
           post=s.rsplit("- name: Verificar 4X, SHA, pagamentos e assets publicados",1)[1]
           assert 'EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs' in post
