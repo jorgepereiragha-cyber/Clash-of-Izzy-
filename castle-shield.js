@@ -1,6 +1,8 @@
 // Server-owned castle peace shield. Separate from the imperial throne shield.
 // Never consume inventory while castle PvP remains unavailable.
 const DURATION=Object.freeze({shield_8h:28800,shield_3d:259200});
+// All catalogue grants, including bundles and merchant offers, obey the same shield gate.
+export function containsCastleShield(grants){return Object.keys(grants||{}).some(key=>Object.hasOwn(DURATION,key));}
 export const castleShieldsEnabled=env=>env?.ENVIRONMENT==="beta"&&env?.CASTLE_PVP_ENABLED==="true"&&env?.CASTLE_SHIELDS_ENABLED==="true";
 export function shieldActive(until,now=Date.now()){
  if(until==null)return false;

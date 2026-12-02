@@ -56,7 +56,7 @@ import { handleOnboarding } from "./onboarding-bonus.js";
 import { createSupportCheckout } from "./support-orders.js";
 import { betaAccessGuard } from "./beta-access.js";
 import { productionWindow } from "./production-clock.js";
-import {activateCastleShield,castleShieldState,castleShieldsEnabled} from "./castle-shield.js";
+import {activateCastleShield,castleShieldState,castleShieldsEnabled,containsCastleShield} from "./castle-shield.js";
 
 // Launch edition: keep the full catalog in D1, but expose only six paid skins.
 const INITIAL_PAID_SKIN_LIMIT = 6;
@@ -160,6 +160,12 @@ const SHOP_ITEMS={
  wood_small:{name:"Feixe de Madeira",icon:"🪵",desc:"+5.000 madeira",price:500,currency:"gold",gives:{wood:5000},category:"resources"},
  wood_medium:{name:"Carga de Madeira",icon:"🪵",desc:"+25.000 madeira",price:2000,currency:"gold",gives:{wood:25000},category:"resources"},
  wood_large:{name:"Estoque Real",icon:"🪵",desc:"+150.000 madeira",price:10000,currency:"gold",gives:{wood:150000},category:"resources"},
+ stone_small:{name:"Saco de Pedra",icon:"🪨",desc:"+5.000 pedra",price:500,currency:"gold",gives:{stone:5000},category:"resources"},
+ stone_medium:{name:"Carga de Pedra",icon:"🪨",desc:"+25.000 pedra",price:2000,currency:"gold",gives:{stone:25000},category:"resources"},
+ stone_large:{name:"Reserva de Pedra",icon:"🪨",desc:"+150.000 pedra",price:10000,currency:"gold",gives:{stone:150000},category:"resources"},
+ iron_small:{name:"Saco de Ferro",icon:"⛓️",desc:"+5.000 ferro",price:500,currency:"gold",gives:{iron:5000},category:"resources"},
+ iron_medium:{name:"Carga de Ferro",icon:"⛓️",desc:"+25.000 ferro",price:2000,currency:"gold",gives:{iron:25000},category:"resources"},
+ iron_large:{name:"Reserva de Ferro",icon:"⛓️",desc:"+150.000 ferro",price:10000,currency:"gold",gives:{iron:150000},category:"resources"},
  gold_small:{name:"Bolsa de Ouro",icon:"🪙",desc:"+10.000 ouro",price:100,currency:"gems",gives:{gold:10000},category:"resources"},
  gold_large:{name:"Baú de Ouro",icon:"🪙",desc:"+100.000 ouro",price:800,currency:"gems",gives:{gold:100000},category:"resources"},
  acc_5min:{name:"Acelerador 5 min",icon:"⚡",desc:"Item de aceleração de construção",price:20,currency:"gems",gives:{acc_5min:1},category:"accelerators"},
@@ -1212,7 +1218,7 @@ async function gameAction(env,playerId,body){
     if(result.meta?.changes)await env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) VALUES(?,?,?)").bind(k.id,"skin_set_piece_unequipped",JSON.stringify({slot})).run();
   }else if(type==="cosmetic_buy"){
     await ensureCosmeticDefaults(env,k.id);
-    const id=String(body.skin||""),skin=COSMETIC_SKINS[id];
+    const id=String(body.skin||""),skin=Object.hasOwn(COSMETIC_SKINS,id)?COSMETIC_SKINS[id]:null;
     if(!skin)return json({error:"Skin inválida."},400);
     const price=Math.max(1,Math.floor(Number(skin.price)||0));
     const result=await env.DB.batch([
@@ -1282,7 +1288,7 @@ async function gameAction(env,playerId,body){
       if(!offer)return json({error:"Esta oferta não pertence à rotação atual."},409);
       price=offer.price;
     }
-    if((itemId==="shield_8h"||itemId==="shield_3d")&&!castleShieldsEnabled(env))
+    if(containsCastleShield(item.gives)&&!castleShieldsEnabled(env))
       return json({error:"Escudos disponíveis quando a proteção PvP do castelo estiver ativa."},409);
     const actionId=crypto.randomUUID(),guard="EXISTS(SELECT 1 FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?)";
     const statements=[];
@@ -1783,12 +1789,15 @@ async function gameAction(env,playerId,body){
     ]);
     if(result.some(row=>row?.meta?.changes!==1))return json({error:"Feridos, hospital ou recursos alterados. Sincronize o reino."},409);
   }else if(type==="train"){
-    // Beta rejects malformed orders rather than silently training a different unit or quantity.
-    if(env.ENVIRONMENT==="beta"&&(typeof body.unit!=="string"||!Object.hasOwn(UNITS,body.unit)||
-      !Number.isSafeInteger(body.quantity)||body.quantity<1||body.quantity>100))
+    // A ordem deve ser idêntica à solicitada em qualquer ambiente.
+    if(typeof body.unit!=="string"||!Object.hasOwn(UNITS,body.unit)||
+      !Number.isSafeInteger(body.quantity)||body.quantity<1||body.quantity>100)
       return json({error:"Informe uma tropa válida e uma quantidade inteira de 1 a 100."},400);
-    const unit=String(body.unit||"militia"),quantity=Math.max(1,Math.min(100,Math.floor(Number(body.quantity)||10)));
-    const spec=Object.hasOwn(UNITS,unit)?UNITS[unit]:null;if(!spec)return json({error:"Tipo de tropa inválido."},400);
+    // Legacy orders omit tier; never silently downgrade a requested advanced tier.
+    if(Object.hasOwn(body,"tier")&&body.tier!==1)
+      return json({error:"Nível de tropa ainda não disponível para treinamento.",code:"TRAINING_TIER_UNAVAILABLE"},400);
+    const unit=body.unit,quantity=body.quantity;
+    const spec=UNITS[unit];
     const requiredBuilding=TRAINING_FACILITIES[unit];
     const trainingHall=await env.DB.prepare("SELECT level FROM kingdom_buildings WHERE kingdom_id=? AND building_type=?").bind(k.id,requiredBuilding).first();
     if(!trainingHall||trainingHall.level<1)return json({error:"Construa o edifício de treinamento exigido."},409);
@@ -1999,7 +2008,7 @@ async function gameAction(env,playerId,body){
       snapshot[unit.unit_type+"_"+unit.tier]={quantity:unit.quantity,loss:lost};
     }
     const snapshotJson=JSON.stringify(snapshot),expectedRows=armyRows.length;
-    const replayData={version:1,mode:"pve",seed:{criticalSeed,roll},participants:{attacker:{kingdom_id:k.id,army:armyRows.map(unit=>({...unit}))},defender:{type:"pve",castle_level:Number(k.castle_level||1)}},modifiers:{hero:heroCombat,imperialScience:imperial,equipment:{attack:gear.attackPercent,health:gear.healthPercent,defense:gear.defensePercent,critical:gear.criticalChancePercent,legendary_set:gear.legendarySetActive},castle_skin:skinBonus,skin_sets:cosmeticState.skinSetBonuses,valhalla:{attack_power:valhallaBuffs.attackPower},pet:{active_pet_id:petBonuses.activePetId,infantry_attack:petBonuses.infantryAttackPercent}},outcome:{won,rounds:simulation.rounds,attacker_power:attackerPower,defender_power:defenderPower,losses},frames:(simulation.log||[]).map((frame,index)=>({sequence:index+1,...frame}))};
+    const replayData={version:1,mode:"pve",seed:{criticalSeed,roll},participants:{attacker:{kingdom_id:k.id,army:armyRows.map(unit=>({...unit}))},defender:{type:"pve",castle_level:Number(k.castle_level||1)}},modifiers:{hero:heroCombat,imperialScience:imperial,equipment:{attack:gear.attackPercent,health:gear.healthPercent,defense:gear.defensePercent,critical:gear.criticalChancePercent,legendary_set:gear.legendarySetActive},castle_skin:skinBonus,skin_sets:cosmeticState.skinSetBonuses,valhalla:{attack_power:valhallaBuffs.attackPower},pet:{active_pet_id:petBonuses.activePetId,infantry_attack:petBonuses.infantryAttackPercent}},outcome:{won,rounds:simulation.rounds,attacker_power:attackerPower,defender_power:defenderPower,losses,simulatedTroopResults:simulation.troopResults},frames:(simulation.log||[]).map((frame,index)=>({sequence:index+1,...frame}))};
     const previousBattleToken=battleState?.battle_token??"",battleToken=crypto.randomUUID(),actionId=crypto.randomUUID();
     const guard="EXISTS(SELECT 1 FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?)";
     const battleLock=env.DB.prepare("UPDATE kingdoms SET battle_token=? WHERE id=? AND COALESCE(battle_token,'')=COALESCE(?, '')").bind(battleToken,k.id,previousBattleToken);
@@ -2033,7 +2042,7 @@ async function gameAction(env,playerId,body){
     statements.push(env.DB.prepare("DELETE FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?").bind(k.id,actionId));
     const result=await env.DB.batch(statements);
     if(!result[2]?.meta?.changes)return json({error:"O exército mudou ou outra batalha foi processada. Atualize o reino e tente novamente."},409);
-    battleOutcome={battle_id:Number(result[battleReportIndex]?.meta?.last_row_id||0)||null,won,attackerPower,defenderPower,losses,rewards,message:won?"Vitória! O reino recebeu recursos. As tropas foram preservadas.":"Derrota! As tropas foram preservadas; reorganize o exército e tente novamente."};
+    battleOutcome={battle_id:Number(result[battleReportIndex]?.meta?.last_row_id||0)||null,won,attackerPower,defenderPower,losses,rewards,simulatedTroopResults:simulation.troopResults,message:won?"Vitória! O reino recebeu recursos. As tropas foram preservadas.":"Derrota! As tropas foram preservadas; reorganize o exército e tente novamente."};
     if(heroProgress&&result[heroUpdateIndex]?.meta?.changes)battleOutcome.heroProgress=heroProgress;
    }else if(type==="rename"){
     const name=String(body.name||"").trim().slice(0,32);if(name.length<3)return json({error:"O nome deve ter de 3 a 32 caracteres."},400);
@@ -3168,19 +3177,21 @@ export default {
     if(url.pathname==="/api/admin/purchase-requests/review"){
       const id=Number(body.requestId),decision=String(body.decision||"");
       if(!Number.isSafeInteger(id)||id<1||!["approve","reject"].includes(decision))return json({error:"Pedido ou decisão inválidos."},400);
-      const pending=await env.DB.prepare("SELECT id,product_kind,product_id,product_name,player_id,gems_amount,payment_method,mp_order_id,mp_payment_status FROM purchase_requests WHERE id=? AND status='pending'").bind(id).first();
+      const pending=await env.DB.prepare("SELECT id,product_kind,product_id,product_name,player_id,gems_amount,price_brl,payment_method,mp_order_id,mp_payment_status FROM purchase_requests WHERE id=? AND status='pending'").bind(id).first();
       if(!pending)return json({error:"Pedido já processado ou não encontrado."},409);
       if(pending.payment_method==="mercadopago_link"||pending.mp_order_id){
         return json({error:"Pedido Mercado Pago: alterações manuais bloqueadas. O estado é controlado pela confirmação ou operação de estorno no provedor."},409);
       }
-      let pixReference=null;
+      let pixReference=null,pixReceivedCents=null;
       if(decision==="approve"&&pending.payment_method==="pix"){
         if(body.bankStatementConfirmed!==true)return json({error:"Confirme no extrato da conta autorizada o recebimento real do Pix antes de liberar."},400);
+        pixReceivedCents=body.bankStatementAmountCents;
+        if(!Number.isSafeInteger(pixReceivedCents)||pixReceivedCents<1||pixReceivedCents!==Math.round(Number(pending.price_brl)*100))return json({error:"O valor recebido no extrato precisa coincidir exatamente com o valor do pedido.",code:"PIX_AMOUNT_MISMATCH"},400);
         pixReference=normalizePixEndToEndId(body.bankStatementReference);
         if(!pixReference)return json({error:"Informe o EndToEndId (E2E) de 32 caracteres conferido no extrato Nubank."},400);
       }
       const approvalStatement=decision==="approve"?(pending.payment_method==="pix"
-        ?preparePixApproval(env.DB,id,pending.product_kind,pixReference)
+        ?preparePixApproval(env.DB,id,pending.product_kind,pixReference,pixReceivedCents)
         :env.DB.prepare("UPDATE purchase_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP,reviewed_by='admin' WHERE id=? AND status='pending' AND product_kind=?").bind(id,pending.product_kind)):null;
       let result;
       if(decision==="reject"){
