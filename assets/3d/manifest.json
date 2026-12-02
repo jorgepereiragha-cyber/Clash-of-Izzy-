@@ -1880,6 +1880,34 @@
           "viewBox": "0 0 512 512"
         }
       },
+      "forestry": {
+        "canvas2d": {
+          "atlas": "art/science/icons.svg",
+          "symbol": "forestry",
+          "viewBox": "0 0 512 512"
+        }
+      },
+      "masonry": {
+        "canvas2d": {
+          "atlas": "art/science/icons.svg",
+          "symbol": "masonry",
+          "viewBox": "0 0 512 512"
+        }
+      },
+      "metallurgy": {
+        "canvas2d": {
+          "atlas": "art/science/icons.svg",
+          "symbol": "metallurgy",
+          "viewBox": "0 0 512 512"
+        }
+      },
+      "fortification": {
+        "canvas2d": {
+          "atlas": "art/science/icons.svg",
+          "symbol": "fortification",
+          "viewBox": "0 0 512 512"
+        }
+      },
       "imperial_attack": {
         "canvas2d": {
           "atlas": "art/science/icons.svg",
