@@ -163,6 +163,14 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
   }
 }
 
+@media(max-width:600px){
+ header{position:relative;backdrop-filter:none}
+ header .top{gap:5px}
+ header .resources{flex-wrap:nowrap;overflow-x:auto;padding-block:4px}
+ header .resource{flex:none;white-space:nowrap;padding:4px 6px}
+ #eldoriaPresence{font-size:11px}
+ .world-map{scroll-margin-top:12px;height:clamp(320px,85vw,460px)}
+}
 </style>
   <link rel="stylesheet" href="/styles/navigation.css">
   <link rel="stylesheet" href="/styles/android-experience.css">
@@ -201,6 +209,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
     <select id="resourceMapLevel" aria-label="Nível do ponto de coleta"><option value="all">Todos os níveis</option></select>
     <button id="resourceMapLocate" class="secondary" type="button" disabled>Localizar nó</button>
     <output id="resourceMapCount" aria-live="polite"></output>
+    <span id="resourceMapVisibleCount" class="map-hint"></span>
    </div>
    <div id="worldHuntSearch" class="map-discovery" role="group" aria-label="Localizar criaturas" hidden>
     <label for="worldMonsterLevel">Caça</label>
