@@ -288,3 +288,24 @@ test("explicit HTTP 503 readiness loss cannot pass the full gameplay error budge
     if(requireFullGameplay) assert.equal(result.fetchErrors.InvalidGameplayContract,1);
   }
 });
+
+
+test("HTTP routing and access loss cannot pass the full gameplay error budget", async () => {
+  const targetUrl = "https://clash-of-izzy-beta.jorgepereiragha.workers.dev/";
+  const beta = {...fullHealth,checks:{...fullHealth.checks,expeditionSchema:true},missingTriggers:[]};
+  for (const status of [301,302,303,307,308,401,403,404,405,410]) {
+    for (const requireFullGameplay of [true,false]) {
+      let calls = 0;
+      const result = await runStagingLoad({targetUrl,requests:100,concurrency:1,requireFullGameplay,
+        fetchImpl:async(url,opts)=>{
+          assert.equal(opts.redirect,"manual");
+          return ++calls===2 ? new Response("not accessible",{status,headers:status<400?{Location:"https://example.invalid/"}:{}}) : Response.json(beta);
+        }});
+      assert.equal(calls,requireFullGameplay?2:100);
+      assert.equal(result.stopReason,requireFullGameplay?"GAMEPLAY_READINESS_LOST":null);
+      assert.equal(result.passed,!requireFullGameplay);
+      assert.equal(result.failures,1);
+      if(requireFullGameplay) assert.equal(result.fetchErrors.InvalidGameplayContract,1);
+    }
+  }
+});
