@@ -1,4 +1,4 @@
-name: Ativar Eldoria 4X sem migracoes D1 (SHA fixo)
+name: Ativar Eldoria 4X sem migracoes D1 (SHA homologado da main)
 on:
   pull_request:
     paths:
@@ -10,9 +10,9 @@ on:
         description: "Somente auditar producao, sem publicar"
         required: true
         type: boolean
-        default: false
+        default: true
       confirm_quiescent:
-        description: "Confirmo janela sem escritas de jogadores e cancelamento de deploys concorrentes"
+        description: "Confirmo janela sem escritas de jogadores, sem deploys concorrentes e Workers Builds automatico suspenso para o Worker de jogo"
         required: true
         type: boolean
         default: false
@@ -39,6 +39,9 @@ jobs:
           s=p.read_text()
           blocks=re.findall(r"^          python3 - <<'PY'\n(.*?)^          PY$",s,re.M|re.S)
           assert len(blocks)>=4
+          assert "TARGET_SHA: ${{ github.sha }}" in s and "GAMEPLAY_PROOF_SHA:" in s
+          assert "CI pos-merge do SHA exato ainda nao aprovada" in s
+          assert 'git checkout --detach "$TARGET_SHA"' not in s
           for block in blocks:ast.parse("\n".join(line[10:] for line in block.splitlines()))
           assert not re.search(r"^\s*npx.*d1 migrations apply.*--remote",s,re.M)
           # Preflight checks prior infrastructure; only post-deploy may require the target SHA.
@@ -68,7 +71,8 @@ jobs:
     timeout-minutes: 30
     environment: production
     env:
-      TARGET_SHA: 4f7c5eba6ef9e75369bef974770477e26bbfaa6b
+      TARGET_SHA: ${{ github.sha }}
+      GAMEPLAY_PROOF_SHA: 4f7c5eba6ef9e75369bef974770477e26bbfaa6b
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,24 +88,32 @@ jobs:
         run: |
           python3 - <<'PY'
           import json,os,urllib.request
-          base="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/runs/"
-          def get(id):
-              req=urllib.request.Request(base+str(id),headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+          import urllib.parse
+          base="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]
+          def api(path):
+              req=urllib.request.Request(base+path,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
               with urllib.request.urlopen(req,timeout=25) as r:return json.load(r)
+          def get(id):return api("/actions/runs/"+str(id))
+          target=os.environ["TARGET_SHA"]
+          assert api("/git/ref/heads/main")["object"]["sha"]==target,"Main avancou; revalidar SHA antes de publicar"
+          params=urllib.parse.urlencode({"branch":"main","event":"push","head_sha":target,"per_page":30})
+          runs=api("/actions/workflows/ci.yml/runs?"+params)["workflow_runs"]
+          assert runs and runs[0]["head_sha"]==target and runs[0]["status"]=="completed" and runs[0]["conclusion"]=="success","CI pos-merge do SHA exato ainda nao aprovada"
           for id,path in [(46717865385,"ci.yml"),(46717945704,"4x-preview-http-smoke.yml"),(46718722756,"d1-free-production-0047-0053.yml")]:
               r=get(id)
-              assert r["status"]=="completed" and r["conclusion"]=="success" and r["head_sha"]==os.environ["TARGET_SHA"] and r["path"].split("@")[0].endswith("/"+path)
+              assert r["status"]=="completed" and r["conclusion"]=="success" and r["head_sha"]==os.environ["GAMEPLAY_PROOF_SHA"] and r["path"].split("@")[0].endswith("/"+path)
           for id,path in [(46756522860,"ci.yml"),(46758303510,"eldoria-canonical-relocation-readonly.yml")]:
               r=get(id)
               assert r["status"]=="completed" and r["conclusion"]=="success" and r["head_sha"]=="12b4d768c102261a0f0b825495d25a15a221ef8f" and r["head_branch"]=="main" and r["path"].split("@")[0].endswith("/"+path), "Relocation evidence missing"
           for id in (46719873977,46720070041):
               assert get(id)["status"]=="completed", "Deploy anterior ainda ativo"
           PY
-          # Freeze the verified post-relocation tree; only this promotion workflow may differ.
-          git diff --exit-code 12b4d768c102261a0f0b825495d25a15a221ef8f HEAD -- . ':!.github/workflows/eldoria-4x-code-only-promotion.yml'
+          # Freeze the audited main tree; only this promotion workflow may differ.
+          git diff --exit-code ee871bd805650b3f38e1926a9c6e8c16634aa693 HEAD -- . ':!.github/workflows/eldoria-4x-code-only-promotion.yml'
+          # Preserve gameplay proof: allow only the independently inspected operational/test changes.
+          git diff --exit-code "$GAMEPLAY_PROOF_SHA" HEAD -- . ':!.github/workflows/ci.yml' ':!.github/workflows/deploy-worker-only.yml' ':!.github/workflows/diagnostico-health-worker.yml' ':!.github/workflows/eldoria-4x-code-only-promotion.yml' ':!.github/workflows/eldoria-canonical-relocation-readonly.yml' ':!.github/workflows/eldoria-d1-preview-atomicity.yml' ':!.github/workflows/publicar-apk-android.yml' ':!scripts/apply-canonical-world-relocation.mjs' ':!scripts/canonical-relocation-batch.mjs' ':!scripts/plan-canonical-world-relocation.mjs' ':!scripts/prove-canonical-relocation-readonly.mjs' ':!scripts/prove-d1-preview-atomicity.mjs' ':!scripts/validate_workflow_order.py' ':!tests/canonical-relocation-batch.test.mjs' ':!tests/canonical-relocation-production-gate.test.mjs' ':!tests/canonical-world-relocation.test.mjs'
           # Only the enumerated operational files may differ from the validated gameplay SHA.
-          git diff --exit-code "$TARGET_SHA" 12b4d768c102261a0f0b825495d25a15a221ef8f -- . ':!.github/workflows/deploy-worker-only.yml' ':!.github/workflows/eldoria-4x-code-only-promotion.yml' ':!.github/workflows/eldoria-canonical-relocation-readonly.yml' ':!.github/workflows/eldoria-d1-preview-atomicity.yml' ':!scripts/apply-canonical-world-relocation.mjs' ':!scripts/canonical-relocation-batch.mjs' ':!scripts/plan-canonical-world-relocation.mjs' ':!scripts/prove-canonical-relocation-readonly.mjs' ':!scripts/prove-d1-preview-atomicity.mjs' ':!tests/canonical-relocation-batch.test.mjs' ':!tests/canonical-relocation-production-gate.test.mjs' ':!tests/canonical-world-relocation.test.mjs'
-          git checkout --detach "$TARGET_SHA"
+          git diff --exit-code "$GAMEPLAY_PROOF_SHA" 12b4d768c102261a0f0b825495d25a15a221ef8f -- . ':!.github/workflows/deploy-worker-only.yml' ':!.github/workflows/eldoria-4x-code-only-promotion.yml' ':!.github/workflows/eldoria-canonical-relocation-readonly.yml' ':!.github/workflows/eldoria-d1-preview-atomicity.yml' ':!scripts/apply-canonical-world-relocation.mjs' ':!scripts/canonical-relocation-batch.mjs' ':!scripts/plan-canonical-world-relocation.mjs' ':!scripts/prove-canonical-relocation-readonly.mjs' ':!scripts/prove-d1-preview-atomicity.mjs' ':!tests/canonical-relocation-batch.test.mjs' ':!tests/canonical-relocation-production-gate.test.mjs' ':!tests/canonical-world-relocation.test.mjs'
           test "$(git rev-parse HEAD)" = "$TARGET_SHA"
       - name: Preparar exclusivamente as flags autorizadas e o bundle
         if: ${{ inputs.audit_only == false }}
