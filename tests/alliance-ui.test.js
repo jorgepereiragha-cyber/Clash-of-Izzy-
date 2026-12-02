@@ -94,14 +94,19 @@ test("chat da aliança preserva rascunhos e usa feed visível sem duplicar rende
  function get(id){if(!nodes.has(id))nodes.set(id,el());return nodes.get(id)}
  const document={getElementById:get,querySelectorAll:()=>[],hidden:false,createTextNode:x=>x,createElement:el};
  const state={alliance:{id:1,name:"Aliados",tag:"QA",chat:[]},player:{name:"QA"},pendingInvites:[]};
- let actionCode=429,stateCode=200,feedCode=200,ticks=0,holdAction=null;
+ let actionCode=429,stateCode=200,feedCode=200,ticks=0,holdAction=null,hangPath=null;
+ const deadlines=new Map(); let timerId=0;
+ function expireRequest(){assert.equal(deadlines.size,1);const callback=[...deadlines.values()][0];callback();}
  const response=(code,data)=>({ok:code<400,status:code,json:async()=>data});
- const ctx=vm.createContext({URLSearchParams,AbortController,setTimeout,clearTimeout,
+ const ctx=vm.createContext({URLSearchParams,AbortController,
+  setTimeout(fn,ms){if(ms!==12000)return setTimeout(fn,ms);const id=++timerId;deadlines.set(id,fn);return id;},
+  clearTimeout(id){if(typeof id==="number")deadlines.delete(id);else clearTimeout(id);},
   setInterval(fn,ms){assert.equal(typeof fn,"function");assert.ok(ms>=15000&&ms<17500);ticks++},
   document,window:{addEventListener(){}},navigator:{onLine:true},location:{search:""},
   localStorage:{getItem:()=>"demo-token"},sessionStorage:{getItem:()=>null},
   fetch:async(path,opts)=>{
    requests.push([path,opts]);
+   if(path===hangPath){assert.ok(opts.signal);await new Promise((_,reject)=>opts.signal.addEventListener("abort",()=>reject(new Error("aborted")),{once:true}));}
    if(path==="/api/game/state")return response(stateCode,{state,error:"Sincronização indisponível"});
    if(path==="/api/game/action"){
     if(holdAction)await holdAction;
@@ -157,4 +162,26 @@ test("chat da aliança preserva rascunhos e usa feed visível sem duplicar rende
  await pending;
  assert.equal(input.value,"Rascunho novo");
  assert.equal(requests.filter(([path])=>path==="/api/game/action").length,sent+1);
+ holdAction=null;
+ hangPath="/api/game/action";
+ input.value="Envio sem resposta";
+ const beforeTimeout=requests.filter(([path])=>path==="/api/game/action").length;
+ const timedOut=send({preventDefault(){}});
+ assert.equal(get("chatSend").disabled,true);
+ expireRequest();
+ await timedOut;
+ assert.equal(input.value,"Envio sem resposta");
+ assert.equal(get("chatSend").disabled,false);
+ assert.match(get("status").textContent,/Confira o histórico/);
+ assert.equal(requests.filter(([path])=>path==="/api/game/action").length,beforeTimeout+1);
+ assert.equal(deadlines.size,0);
+ hangPath="/api/game/state";
+ const accepted=send({preventDefault(){}});
+ await new Promise(resolve=>setImmediate(resolve));
+ expireRequest();
+ await accepted;
+ assert.equal(input.value,"","confirmed send survives a timed-out state refresh");
+ assert.equal(get("chatSend").disabled,false);
+ assert.equal(deadlines.size,0);
+ hangPath=null;
 });

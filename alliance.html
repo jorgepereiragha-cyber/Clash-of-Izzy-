@@ -56,7 +56,21 @@ const $=id=>document.getElementById(id);
 const queryEligible=value=>{const length=Array.from(String(value||"")).length;const cjk=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(String(value||""));return length>=(cjk?1:2);};
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function status(message,error=false){$("status").textContent=message;$("status").classList.toggle("error",error)}
-async function request(path,options={}){const res=await fetch(API+path,{...options,headers:{...(options.headers||{}),...(token?{Authorization:"Bearer "+token}:{})}});const data=await res.json().catch(()=>({}));if(!res.ok){const error=new Error(data.error||"Falha ao comunicar com o servidor.");error.status=res.status;throw error;}return data}
+async function request(path,options={}){
+ // Every foreground request is bounded; the compact chat poll supplies its own deadline.
+ // A timeout after POST is an uncertain outcome, not permission to retry a mutation.
+ const controller=options.signal?null:new AbortController();
+ const deadline=controller?setTimeout(()=>controller.abort(),12000):null;
+ try{
+  const res=await fetch(API+path,{...options,signal:options.signal||controller.signal,headers:{...(options.headers||{}),...(token?{Authorization:"Bearer "+token}:{})}});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok){const error=new Error(data.error||"Falha ao comunicar com o servidor.");error.status=res.status;throw error;}
+  return data;
+ }catch(error){
+  if(controller?.signal.aborted)throw new Error("Tempo de resposta excedido. Confira a conexão e o estado da ação antes de tentar novamente.");
+  throw error;
+ }finally{if(deadline!==null)clearTimeout(deadline);}
+}
 async function act(payload){
  if(busy)return false;
  busy=true;
