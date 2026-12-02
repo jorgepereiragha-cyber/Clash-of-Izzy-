@@ -247,6 +247,13 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(state.status, 200, "state responds after game start");
     assert.equal(state.data.state?.kingdom?.id, start.data.state.kingdom.id);
     assert.equal(state.data.state?.advanced4xEnabled, true);
+    const profile=state.data.state.playerProfile;
+    assert.equal(profile.level,state.data.state.playerProgression.level);
+    assert.equal(profile.power.total,state.data.state.kingdom.power);
+    assert.equal(profile.power.total,Object.values(profile.power.sources).reduce((sum,value)=>sum+value,0));
+    assert.deepEqual(profile.stamina,{current:120,max:120,nextRecoveryAt:null});
+    assert.equal(profile.equippedSlots.length,8);
+    assert.equal(profile.equippedSlots.at(-1).locked,true);
     const monsters = await http(base, "/api/game/world-monsters", {cookie,bearer:start.data.token});
     assert.equal(monsters.status,200,"D1-backed monster preview responds");
     assert.equal(monsters.data.enabled,true);
