@@ -44,7 +44,7 @@ test("commercial audit only performs two read-only GET requests",async()=>{
     return {status:200,json:async()=>url.endsWith("/catalog")?catalog():methods};
   };
   const result=await checkCommercialStore(fakeFetch);
-  assert.equal(result.packages,9);
+  assert.equal(result.packages,14);
   assert.equal(requests.length,2);
   assert.deepEqual(requests.map(r=>new URL(r.url).pathname).sort(),[
     "/api/store/catalog","/api/store/payment-methods"

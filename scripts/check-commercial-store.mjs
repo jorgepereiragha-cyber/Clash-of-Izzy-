@@ -1,11 +1,10 @@
 // Release-only public check. Never creates orders, reads secrets, or edits production.
 import {pathToFileURL} from "node:url";
+import {DAILY_PACKAGES} from "../daily-package-offers.js";
 
 export const COMMERCIAL_STORE_ORIGIN="https://clash-of-izzy.jorgepereiragha.workers.dev";
 export const REQUIRED_OFFERS=Object.freeze([
-  Object.freeze({name:"Pacote Inicial de Eldoria",priceCents:399,gems:35,daily:true}),
-  Object.freeze({name:"Pacote Diário de Eldoria",priceCents:999,gems:100,daily:true}),
-  Object.freeze({name:"Pacote Premium Diário de Eldoria",priceCents:4999,gems:600,daily:true}),
+  ...DAILY_PACKAGES.map(item=>Object.freeze({name:item.name,priceCents:Math.round(item.priceBRL*100),gems:item.gems,daily:true})),
   Object.freeze({name:"VIP Bronze",priceCents:5000,gems:500}),
   Object.freeze({name:"VIP Prata",priceCents:10000,gems:1200}),
   Object.freeze({name:"VIP Ouro",priceCents:25000,gems:3500}),

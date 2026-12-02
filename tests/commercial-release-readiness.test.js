@@ -17,9 +17,9 @@ const goodCatalog=()=>({
 });
 const methods={mercadoPago:true,nubankPix:true};
 
-test("publicação aprova nove pacotes com preço, gemas, cooldown e seis skins",()=>{
+test("publicação aprova quatorze pacotes com preço, gemas, cooldown e seis skins",()=>{
   const ready=assertCommercialStore(goodCatalog(),methods);
-  assert.deepEqual(ready,{ready:true,packages:9,skins:6,mercadoPago:true,nubankPix:true});
+  assert.deepEqual(ready,{ready:true,packages:14,skins:6,mercadoPago:true,nubankPix:true});
 });
 
 test("não considera banco informado como checkout/conciliacao concluídos",()=>{

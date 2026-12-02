@@ -689,8 +689,13 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       assert.equal(Number(entry.gems), 35, "o pacote inicial credita 35 gemas após a liquidação");
       for (const [name,price,gems] of [
         ["Pacote Inicial de Eldoria",3.99,35],
+        ["Pacote Reforço Diário de Eldoria",6.99,65],
         ["Pacote Diário de Eldoria",9.99,100],
-        ["Pacote Premium Diário de Eldoria",49.99,600]
+        ["Pacote Premium Diário de Eldoria",49.99,600],
+        ["Pacote Real Diário de Eldoria",150,1950],
+        ["Pacote Imperial Diário de Eldoria",200,2700],
+        ["Pacote Soberano Diário de Eldoria",300,4200],
+        ["Pacote Lendário Diário de Eldoria",350,5000]
       ]) {
         const pack=catalog.packages.find(item=>item.name===name);
         assert.ok(pack?.id, "Pacote diário presente no catálogo: "+name);
