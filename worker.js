@@ -1787,6 +1787,9 @@ async function gameAction(env,playerId,body){
     if(typeof body.unit!=="string"||!Object.hasOwn(UNITS,body.unit)||
       !Number.isSafeInteger(body.quantity)||body.quantity<1||body.quantity>100)
       return json({error:"Informe uma tropa válida e uma quantidade inteira de 1 a 100."},400);
+    // Legacy orders omit tier; never silently downgrade a requested advanced tier.
+    if(Object.hasOwn(body,"tier")&&body.tier!==1)
+      return json({error:"Nível de tropa ainda não disponível para treinamento.",code:"TRAINING_TIER_UNAVAILABLE"},400);
     const unit=body.unit,quantity=body.quantity;
     const spec=UNITS[unit];
     const requiredBuilding=TRAINING_FACILITIES[unit];
