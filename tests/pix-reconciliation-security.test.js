@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { normalizePixEndToEndId, preparePixApproval } from "../pix-reconciliation.js";
 
 const id = "E12345678" + "A".repeat(23);
@@ -54,4 +55,35 @@ test("unconfigured Mercado Pago and Nubank can never create player payment order
   assert.match(arena,/methods\.mercadoPago===true/);
   assert.match(arena,/methods\.nubankPix===true/);
   assert.match(arena,/select\.disabled=true/);
+});
+
+test("Pix rejects Unicode characters that case-fold to ASCII", () => {
+  for (const ref of ["E12345678"+"A".repeat(22)+"ſ", "E12345678"+"A".repeat(21)+"ß", "E12345678"+"A".repeat(22)+"ı"]) {
+    assert.equal(normalizePixEndToEndId(ref), null);
+  }
+});
+
+test("SQLite executes the Pix approval guard across products and repeated references", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("CREATE TABLE purchase_requests(id INTEGER PRIMARY KEY, product_kind TEXT, status TEXT, payment_method TEXT, currency TEXT, price_brl REAL, payment_reference TEXT, reviewed_at TEXT, reviewed_by TEXT)");
+    const insert=db.prepare("INSERT INTO purchase_requests(id,product_kind,status,payment_method,currency,price_brl,payment_reference) VALUES(?,?,?,?,?,?,?)");
+    insert.run(1,"vip_package","pending","pix","BRL",3.99,null);
+    insert.run(2,"skin","pending","pix","BRL",50,null);
+    insert.run(3,"skin","pending","pix","USD",50,null);
+    insert.run(4,"skin","pending","pix","BRL",0,null);
+    insert.run(5,"skin","pending","mercadopago_link","BRL",50,null);
+    const adapter={prepare(sql){return {bind(...args){return {run(){return db.prepare(sql).run(...args);}};}};}};
+    const approve=(request,kind,ref)=>Number(preparePixApproval(adapter,request,kind,ref).run().changes);
+    const other="E12345678"+"B".repeat(23);
+    assert.equal(approve(1,"skin",id),0);
+    assert.equal(approve(1,"vip_package",id),1);
+    assert.equal(approve(1,"vip_package",id),0);
+    assert.equal(approve(2,"skin",id.toLowerCase()),0);
+    assert.equal(approve(3,"skin",other),0);
+    assert.equal(approve(4,"skin",other),0);
+    assert.equal(approve(5,"skin",other),0);
+    assert.equal(approve(2,"skin",other),1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM purchase_requests WHERE status='approved'").get().n,2);
+  } finally { db.close(); }
 });
