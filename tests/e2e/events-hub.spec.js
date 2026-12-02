@@ -56,3 +56,24 @@ test("hub de sete eventos funciona em viewport Android estreito e identifica pr�
   expect(layout.cardCount).toBe(7);
   expect(missingImages).toBe(0);
 });
+
+test("calendário diário aparece apenas quando o servidor o fornece e não anuncia bônus ativo",async({page})=>{
+ await page.setViewportSize({width:360,height:780});
+ await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),SESSION_TOKEN);
+ await page.route("**/api/game/state",route=>route.fulfill({json:{state:{troops:[],inventoryItems:[]}}}));
+ await page.route("**/api/config/valhalla",route=>route.fulfill({json:{active:false}}));
+ const event={name:"Ascensão Militar",startsAt:"2026-12-28T00:00:00Z",endsAt:"2026-12-29T00:00:00Z",attackBonusPercent:3};
+ let enabled=true;
+ await page.route("**/api/game/event",route=>route.fulfill({json:{event:null,participant:null,leaderboard:[],...(enabled?{dailyCalendar:{current:event,upcoming:[],rewardsEnabled:false,combatBonusesEnabled:false}}:{})}}));
+ await page.goto("/events.html");
+ const calendar=page.locator("#dailyEventCalendar");
+ await expect(calendar).toBeVisible();
+ await expect(calendar).toContainText("Ascensão Militar");
+ await expect(calendar).toContainText("+3%");
+ await expect(calendar).toContainText("ainda não estão ativos");
+ await expect(page.locator("#worldEventGrid .world-event-card")).toHaveCount(7);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ enabled=false;
+ await page.locator("#refresh").click();
+ await expect(calendar).toBeHidden();
+});
