@@ -292,3 +292,10 @@ export function planTierSettlement(sent, results, {hospitalCapacity=0}={}){
  }
  return formation.map(row=>outcomes.get(row.unit_type+":"+row.tier));
 }
+
+
+// Used only with a server-owned settlement and a fresh guarded resolution token.
+export function prepareTierReturn(db,kingdomId,row,guard,guardArgs){
+ const [stack]=canonicalTroopFormation([{unit_type:row.unit_type,tier:row.tier,quantity:row.returning}],{maxTier:TROOP_TIER_CONTRACT_MAX});
+ return db.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT ?,?,?,? WHERE "+guard+" ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity").bind(kingdomId,stack.unit_type,stack.tier,stack.quantity,...guardArgs);
+}
