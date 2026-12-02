@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+test("0057 preserves old gear and enforces eight slots, unique occupancy and hero foreign keys",t=>{
+ const db=new DatabaseSync(":memory:");
+ t.after(()=>db.close());
+ db.exec("PRAGMA foreign_keys=ON; CREATE TABLE heroes(id INTEGER PRIMARY KEY); INSERT INTO heroes VALUES(1),(2);");
+ const old=read("migrations/0002_world.sql").match(/CREATE TABLE IF NOT EXISTS hero_equipment\s*\([\s\S]*?\);/)[0];
+ db.exec(old);
+ db.exec("INSERT INTO hero_equipment(id,hero_id,slot,item_key,level) VALUES(12,1,'weapon','iron_sword',7),(15,2,'accessory','copper_ring',4)");
+ const before=db.prepare("SELECT * FROM hero_equipment ORDER BY id").all();
+ db.exec(read("migrations/0057_hero_equipment_slots.sql"));
+ assert.deepEqual(db.prepare("SELECT * FROM hero_equipment ORDER BY id").all(),before);
+ const insert=db.prepare("INSERT INTO hero_equipment(hero_id,slot,item_key) VALUES(?,?,?)");
+ for(const slot of ["helmet","armor","boots","accessory","leggings","amulet","insignia"])insert.run(1,slot,slot);
+ assert.equal(db.prepare("SELECT COUNT(*) AS n FROM hero_equipment WHERE hero_id=1").get().n,8);
+ assert.throws(()=>insert.run(1,"amulet","another"));
+ assert.throws(()=>insert.run(1,"invalid","another"));
+ assert.throws(()=>insert.run(999,"amulet","another"));
+ assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);
+ db.exec("DELETE FROM heroes WHERE id=1");
+ assert.deepEqual(db.prepare("SELECT * FROM hero_equipment").all(),before.slice(1));
+});

@@ -5,14 +5,17 @@ import { simulateBattle } from "../game-adapter.js";
 
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 
-test("cinco espaços possuem progressão completa Comum, Raro, Épico e Lendário", async () => {
+test("oito espaços possuem progressão completa Comum, Raro, Épico e Lendário", async () => {
   const worker = await read("worker.js");
   const expectedPaths = [
     ["iron_sword","espada_guerreiro","rune_spear","mjolnir_fragment"],
     ["iron_helm","raven_helm","runic_helm","coroa_izzy"],
     ["leather_armor","warden_plate","manto_real","aegis_asgard"],
     ["scout_boots","wolf_boots","storm_boots","asgardian_greaves"],
-    ["copper_ring","frost_ring","moon_charm","valkyrie_charm"]
+    ["copper_ring","frost_ring","moon_charm","valkyrie_charm"],
+    ["eldoria_leather_leggings","eldoria_guard_leggings","eldoria_runic_leggings","eldoria_royal_leggings"],
+    ["eldoria_amber_amulet","eldoria_silver_amulet","eldoria_runic_amulet","eldoria_royal_amulet"],
+    ["eldoria_bronze_insignia","eldoria_guard_insignia","eldoria_runic_insignia","eldoria_royal_insignia"]
   ];
   assert.ok(worker.includes("const EQUIPMENT_PROGRESSION="));
   assert.ok(worker.includes('rarity:"comum",tierRank:1'));
@@ -40,7 +43,7 @@ test("forja exige peça anterior, desbloqueio, pesquisa e custo pelo Worker", as
   assert.ok(craft.includes("INSERT INTO kingdom_equipment"));
 });
 
-test("o estado do jogo entrega as cinco trilhas e estágios de cada reino", async () => {
+test("o estado do jogo entrega as oito trilhas e estágios de cada reino", async () => {
   const worker = await read("worker.js");
   assert.ok(worker.includes("function buildEquipmentProgression"));
   assert.ok(worker.includes("equipmentProgression,equipmentBonuses:activeGear"));

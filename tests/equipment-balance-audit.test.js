@@ -6,7 +6,7 @@ test("legendary primary attributes and all equipment levels are bounded and mono
  const w=await readFile(new URL("../worker.js",import.meta.url),"utf8");
  // The catalogue is a trusted static literal in the checked-out code, not user input.
  const data=new Function(w.slice(w.indexOf("const EQUIPMENT_CATALOG="),w.indexOf("const EQUIPMENT_PROGRESSION="))+";return EQUIPMENT_CATALOG;")();
- assert.equal(Object.keys(data).length,21);
+ assert.equal(Object.keys(data).length,33);
  const max=k=>enhancedStats(data[k],data[k].maxLevel,10);
  assert.ok(max("coroa_izzy").defense>=max("runic_helm").defense);
  assert.ok(max("aegis_asgard").defense>=max("warden_plate").defense);
