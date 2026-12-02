@@ -1,5 +1,9 @@
 name: Homologacao 4X HTTP Worker remoto com D1 Preview
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/4x-preview-http-smoke.yml'
+      - '.github/scripts/d1_preview_smoke_schema.py'
   workflow_dispatch:
     inputs:
       confirm_preview_disposable:
@@ -18,8 +22,19 @@ concurrency:
   group: coi-4x-preview-remote-live-smoke
   cancel-in-progress: false
 jobs:
+  preview-schema-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Provar localmente os dois schemas Preview autorizados
+        run: python3 .github/scripts/d1_preview_smoke_schema.py
   live-preview:
+    needs: preview-schema-proof
     if: >-
+      github.event_name == 'workflow_dispatch' &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/4x-industries-defenses-p1-p8') &&
       inputs.confirm_preview_disposable == true &&
       inputs.confirm_preview_uuid == '6674c0ac-3636-4e57-bff8-23cf60ab9637'
@@ -103,16 +118,17 @@ jobs:
           import sys
           sys.path.insert(0, ".github/scripts")
           import d1_free_preview_0047_0053 as free
+          import d1_preview_smoke_schema as smoke_schema
           import d1_selective_recovery_0045_0046 as recovery
           token, account = recovery.credentials()
           db, cf, query = recovery.remote_binding("preview", token, account)
           expected, seeds = free.local_reference()
-          state = free.read_state(query, True, expected, seeds)
+          state = smoke_schema.inspect(query, expected, seeds)
           free.require(state["counts"]["players"] == 0 and state["counts"]["kingdoms"] == 0,
                        "Preview must be empty of player and kingdom data")
           free.require(state["counts"]["purchase_requests"] == 0 and state["counts"]["mercadopago_orders"] == 0,
                        "Preview must be empty of payment records")
-          print("D1 Preview ready: exact free ledger through 0053, schema, FK, seeds and empty player/payment counts.")
+          print("D1 Preview ready: exact free ledger through 0053 or verified 0057 extension, schema, FK, seeds and empty player/payment counts.")
           PY
       - name: Provar coleta e retorno com perfil de producao em D1 local isolado
         shell: bash
