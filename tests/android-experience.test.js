@@ -152,7 +152,8 @@ test("kingdom state renders after it becomes visible and requests have a bounded
   const kingdom = await readFile(new URL("../kingdom.html", import.meta.url), "utf8");
   assert.match(kingdom, /game\.hidden=false;\s*render\(\);/);
   assert.match(kingdom, /new AbortController\(\)/);
-  assert.match(kingdom, /setTimeout\(\(\)=>controller\.abort\(\),15000\)/);
+  assert.match(kingdom, /Promise\.race\(\[operation,deadline\]\)/);
+  assert.match(kingdom, /controller\.abort\(\);\s*\},15000\)/);
   assert.match(kingdom, /window\.clearTimeout\(timeout\)/);
   assert.match(kingdom, /if\(kingdomConnectInFlight\)return/);
   assert.match(kingdom, /if\(!previouslyPlayable\)\{/);

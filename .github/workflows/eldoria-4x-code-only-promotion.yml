@@ -1,0 +1,339 @@
+name: Ativar Eldoria 4X sem migracoes D1 (SHA homologado da main)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/eldoria-4x-code-only-promotion.yml'
+      - '.github/workflows/deploy-worker-only.yml'
+  workflow_dispatch:
+    inputs:
+      audit_only:
+        description: "Somente auditar producao, sem publicar"
+        required: true
+        type: boolean
+        default: true
+      confirm_quiescent:
+        description: "Confirmo janela sem escritas de jogadores, sem deploys concorrentes e Workers Builds automatico suspenso para o Worker de jogo"
+        required: true
+        type: boolean
+        default: false
+      approved_target_sha:
+        description: "SHA completo da main revisado e autorizado para publicar (obrigatorio em deploy)"
+        type: string
+        required: false
+      approved_previous_sha:
+        description: "SHA completo da versao 4X anterior, confirmado antes do deploy (obrigatorio se 4X ja ativo)"
+        type: string
+        required: false
+      preview_proof_run_id:
+        description: "Run de homologacao HTTP 4X Preview aprovado no SHA atual (obrigatorio em deploy)"
+        type: string
+        required: false
+      relocation_proof_run_id:
+        description: "Run de prova canonica somente leitura aprovado no SHA atual (obrigatorio em deploy)"
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validar auditor e sintaxe dos scripts de promocao sem credenciais
+        run: |
+          node --test tests/canonical-world-snapshot.test.mjs
+          python3 - <<'PY'
+          import ast,json,pathlib,re,sqlite3
+          p=pathlib.Path(".github/workflows/eldoria-4x-code-only-promotion.yml")
+          s=p.read_text()
+          blocks=re.findall(r"^          python3 - <<'PY'\n(.*?)^          PY$",s,re.M|re.S)
+          assert len(blocks)>=4
+          assert ("TARGET_SHA: $"+"{{ github.sha }}") in s and "GAMEPLAY_PROOF_SHA:" in s
+          assert "CI pos-merge do SHA exato ainda nao aprovada" in s
+          assert ('git checkout --' + 'detach "$TARGET_SHA"') not in s
+          for block in blocks:ast.parse("\n".join(line[10:] for line in block.splitlines()))
+          assert not re.search(r"^\s*npx.*d1 migrations apply.*--remote",s,re.M)
+          # Preflight checks prior infrastructure; only post-deploy may require the target SHA.
+          pre=s.rsplit("- name: Registrar versao anterior",1)[1].split("- name: Publicar apenas Worker",1)[0]
+          assert "assertInfrastructureOnlyServer(health,response.status)" in pre and "EXPECTED_ELDORIA_SHA" not in pre
+          assert 'assertAndroidReleaseServer(health,response.status,approvedPreviousSha)' in pre
+          assert 'previousSha!==approvedPreviousSha' in pre and 'APPROVED_PREVIOUS_SHA' in pre
+          assert '^[a-f0-9]{40}$' in pre
+          assert 'previousSha===process.env.TARGET_SHA' in pre
+          assert 'health.commercialReadiness' in pre
+          assert 'assert os.environ["APPROVED_TARGET_SHA"]==target' in s
+          assert 'require_proof("PREVIEW_PROOF_RUN_ID","4x-preview-http-smoke.yml","live-preview"' in s
+          assert 'require_proof("RELOCATION_PROOF_RUN_ID","eldoria-canonical-relocation-readonly.yml","prove"' in s
+          assert 'r["head_sha"]==target and r["head_branch"]=="main"' in s
+          assert 'steps.get(name)=="success"' in s and 'steps.get(readonly_guard)=="skipped"' in s
+          proof=s.rsplit("\n      - name: Exigir provas aprovadas",1)[1].split("\n      - name: Preparar exclusivamente",1)[0]
+          assert ("inputs.audit_only == false") in proof and "GH_TOKEN" in proof
+          post=s.rsplit("- name: Verificar 4X, SHA, pagamentos e assets publicados",1)[1]
+          assert 'EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs' in post
+          # GITHUB_ENV only becomes available in subsequent runner steps.
+          assert re.search(r"^          PY\n      - name: Validar auditoria Cloudflare e pagamentos com ambiente normalizado\n        run: \|\n          set -euo pipefail\n          node scripts/cloudflare-remote-audit\.mjs\n",s,re.M)
+          db=sqlite3.connect(":memory:")
+          db.executescript(pathlib.Path("migrations/0041_4x_industries_defenses_progression.sql").read_text())
+          assert db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type IN ('table','index') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%'").fetchone()[0]==7
+          source=pathlib.Path("scripts/audit-canonical-world-snapshot.mjs").read_text()
+          block=source.split("const QUERIES=Object.freeze({",1)[1].split("});",1)[0]
+          pairs=re.findall(r'^\s*(\w+):("SELECT .*")\s*,?$',block,re.M)
+          assert len(pairs)==16 and len(dict(pairs))==16
+          assert all(json.loads(q).startswith("SELECT ") for _,q in pairs)
+          print("DDL 0041, auditor canonico e sintaxe local comprovados")
+          PY
+  promote:
+    needs: validate
+    concurrency:
+      group: clash-of-izzy-cloudflare-production
+      cancel-in-progress: false
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.audit_only == true || inputs.confirm_quiescent == true) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      TARGET_SHA: ${{ github.sha }}
+      GAMEPLAY_PROOF_SHA: 4f7c5eba6ef9e75369bef974770477e26bbfaa6b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Exigir provas aprovadas e ausencia de publicacoes anteriores pendentes
+        if: ${{ inputs.audit_only == false }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_TARGET_SHA: ${{ inputs.approved_target_sha }}
+          PREVIEW_PROOF_RUN_ID: ${{ inputs.preview_proof_run_id }}
+          RELOCATION_PROOF_RUN_ID: ${{ inputs.relocation_proof_run_id }}
+        run: |
+          python3 - <<'PY'
+          import json,os,re,urllib.request
+          import urllib.parse
+          base="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]
+          def api(path):
+              req=urllib.request.Request(base+path,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+              with urllib.request.urlopen(req,timeout=25) as r:return json.load(r)
+          def get(id):return api("/actions/runs/"+str(id))
+          target=os.environ["TARGET_SHA"]
+          assert re.fullmatch(r"[a-f0-9]{40}",target)
+          assert os.environ["APPROVED_TARGET_SHA"]==target,"SHA explicitamente aprovado deve corresponder a main atual"
+          assert api("/git/ref/heads/main")["object"]["sha"]==target,"Main avancou; revalidar SHA antes de publicar"
+          def require_proof(key,workflow,job_name,required_steps,readonly_guard=None):
+              rid=os.environ[key]
+              assert re.fullmatch(r"[1-9][0-9]*",rid),key+" obrigatorio"
+              r=get(rid)
+              assert r["status"]=="completed" and r["conclusion"]=="success",key+" nao aprovado"
+              assert r["head_sha"]==target and r["head_branch"]=="main",key+" SHA/branch divergente"
+              assert r["path"].split("@")[0]==".github/workflows/"+workflow and r["event"]=="workflow_dispatch",key+" workflow/evento incorreto"
+              jobs=api("/actions/runs/"+rid+"/attempts/"+str(r["run_attempt"])+"/jobs?per_page=100")["jobs"]
+              matches=[j for j in jobs if j["name"]==job_name]
+              assert len(matches)==1 and matches[0]["conclusion"]=="success",key+" job real nao comprovado"
+              steps={step["name"]:step["conclusion"] for step in matches[0]["steps"]}
+              assert all(steps.get(name)=="success" for name in required_steps),key+" etapa de prova ausente ou pulada"
+              if readonly_guard is not None:
+                  assert steps.get(readonly_guard)=="skipped",key+" nao corresponde ao modo somente leitura"
+              print(key+" aprovado no SHA "+target+" (run "+rid+")")
+          require_proof("PREVIEW_PROOF_RUN_ID","4x-preview-http-smoke.yml","live-preview",[
+              "Validar autorizacao explicita do Preview antes de carregar credenciais",
+              "Confirmar schema gratuito 0053 e ausencia de jogadores antes de testar",
+              "Provar coleta e retorno com perfil de producao em D1 local isolado",
+              "Iniciar Worker remotamente, testar API real e encerrar o runner"])
+          require_proof("RELOCATION_PROOF_RUN_ID","eldoria-canonical-relocation-readonly.yml","prove",[
+              "Provar planejador, lote atomico e identidade em SQLite isolado",
+              "Auditar identidades, simular e aplicar somente quando autorizado"],
+              readonly_guard="Validar evidencias e janela antes de qualquer escrita")
+          params=urllib.parse.urlencode({"branch":"main","event":"push","head_sha":target,"per_page":30})
+          runs=api("/actions/workflows/ci.yml/runs?"+params)["workflow_runs"]
+          assert runs and runs[0]["head_sha"]==target and runs[0]["status"]=="completed" and runs[0]["conclusion"]=="success","CI pos-merge do SHA exato ainda nao aprovada"
+          for id,path in [(46717865385,"ci.yml"),(46717945704,"4x-preview-http-smoke.yml"),(46718722756,"d1-free-production-0047-0053.yml")]:
+              r=get(id)
+              assert r["status"]=="completed" and r["conclusion"]=="success" and r["head_sha"]==os.environ["GAMEPLAY_PROOF_SHA"] and r["path"].split("@")[0].endswith("/"+path)
+          for id,path in [(46756522860,"ci.yml"),(46758303510,"eldoria-canonical-relocation-readonly.yml")]:
+              r=get(id)
+              assert r["status"]=="completed" and r["conclusion"]=="success" and r["head_sha"]=="12b4d768c102261a0f0b825495d25a15a221ef8f" and r["head_branch"]=="main" and r["path"].split("@")[0].endswith("/"+path), "Relocation evidence missing"
+          for id in (46719873977,46720070041):
+              assert get(id)["status"]=="completed", "Deploy anterior ainda ativo"
+          PY
+          # Historical runs are preserved as baseline; changed code must have fresh
+          # remote preview and relocation proof at the explicitly approved current SHA.
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+      - name: Preparar exclusivamente as flags autorizadas e o bundle
+        if: ${{ inputs.audit_only == false }}
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund
+          python3 - <<'PY'
+          import json,os
+          p="wrangler.jsonc"
+          c=json.load(open(p))
+          assert c["name"]=="clash-of-izzy" and c["vars"]["ENVIRONMENT"]=="production"
+          assert c["d1_databases"][0]["database_id"]=="7e63af59-d9ff-4159-a9cf-b02e35b92605"
+          keys="""GAME_4X_SYSTEMS_ENABLED CITY_SPECIAL_BUILDINGS_ENABLED PRODUCTION_CANONICAL_WORLD_ENABLED PRODUCTION_WORLD_COORDINATES_VERIFIED PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED PRODUCTION_MONSTER_HUNTS_ENABLED PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED PRODUCTION_GATHERING_5M_ENABLED PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED WORLD_REALTIME_INVALIDATION_ENABLED""".split()
+          for k in keys:
+              assert c["vars"][k]=="false"
+              c["vars"][k]="true"
+          for k in """COMMERCIAL_SALES_ENABLED MP_PAYMENTS_ENABLED LEVEL_PACKS_ENABLED LEVEL_PACKS_PUBLIC_ENABLED LEVEL_PACKS_PROPOSED_PRICES_APPROVED NUBANK_PIX_ENABLED NUBANK_PIX_RECEIVER_VERIFIED""".split():
+              assert c["vars"][k]=="false"
+          c["vars"]["ELDORIA_RELEASE_SHA"]=os.environ["TARGET_SHA"]
+          with open(p,"w") as f:json.dump(c,f,indent=2)
+          PY
+          npx --no-install wrangler --config wrangler.jsonc deploy --dry-run --outdir="$RUNNER_TEMP/eldoria-bundle"
+      - name: Auditar schema 0041, historico exato e coordenadas reais antes de publicar
+        env:
+          RAW_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os,pathlib,re,sqlite3,urllib.request
+          token=os.environ["RAW_TOKEN"].strip()
+          if token.lower().startswith("bearer "):token=token[7:].strip()
+          if len(token)>1 and token[0]==token[-1] and token[0] in ("'",'"'):token=token[1:-1].strip()
+          account=os.environ["ACCOUNT_ID"].strip()
+          assert token and not any(c.isspace() for c in token) and re.fullmatch(r"[a-fA-F0-9]{32}",account)
+          print("::add-mask::"+token)
+          uuid="7e63af59-d9ff-4159-a9cf-b02e35b92605"
+          base=f"https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{uuid}"
+          def request(path,sql=None):
+              req=urllib.request.Request(base+path,data=None if sql is None else json.dumps({"sql":sql}).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+              with urllib.request.urlopen(req,timeout=30) as response:r=json.load(response)
+              assert r["success"] is True
+              return r["result"]
+          def query(sql):
+              assert sql.startswith("SELECT ")
+              rows=request("/query",sql)
+              assert len(rows)==1 and rows[0]["success"] is True
+              return rows[0]["results"]
+          assert request("")["uuid"]==uuid
+          expected={p.name for p in pathlib.Path("migrations").glob("*.sql") if int(p.name[:4])<=53 and int(p.name[:4]) not in (42,43,44)}
+          history=[r["name"] for r in query("SELECT name FROM d1_migrations ORDER BY id")]
+          assert len(history)==len(expected) and set(history)==expected,"Historico divergente"
+          local=sqlite3.connect(":memory:")
+          local.executescript(pathlib.Path("migrations/0041_4x_industries_defenses_progression.sql").read_text())
+          names=("intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger")
+          wanted=",".join("'"+x+"'" for x in names)
+          sql="SELECT type,name,sql FROM sqlite_master WHERE tbl_name IN ("+wanted+") AND sql IS NOT NULL ORDER BY type,name"
+          def norm(s):
+              tokens=re.findall(r"'(?:''|[^'])*'|[A-Za-z_][A-Za-z0-9_]*|[^\s]",s)
+              return re.sub(r"^create (unique )?(table|index) if not exists ",lambda m:"create "+(m[1] or "")+m[2]+" "," ".join(t if t.startswith("'") else t.lower() for t in tokens)).removesuffix(" ;")
+          reference={(t,n):norm(s) for t,n,s in local.execute(sql)}
+          actual={(x["type"],x["name"]):norm(x["sql"]) for x in query(sql)}
+          assert reference==actual and len(reference)==7,"Schema 0041 divergente"
+          source=pathlib.Path("scripts/audit-canonical-world-snapshot.mjs").read_text()
+          block=source.split("const QUERIES=Object.freeze({",1)[1].split("});",1)[0]
+          pairs=re.findall(r'^\s*(\w+):("SELECT .*")\s*,?$',block,re.M)
+          assert len(pairs)==16 and len(dict(pairs))==16
+          checks={name:json.loads(encoded) for name,encoded in pairs}
+          checks["invalidCastleSlot"]="SELECT COUNT(*) FROM kingdoms WHERE map_slot IS NULL OR typeof(map_slot)!='integer' OR map_slot NOT BETWEEN 0 AND 9007199254740991"
+          checks["duplicateCastleSlot"]="SELECT COUNT(*) FROM (SELECT map_region,map_slot FROM kingdoms GROUP BY map_region,map_slot HAVING COUNT(*)>1)"
+          checks["unsafeCastleCoordinate"]="SELECT COUNT(*) FROM kingdoms WHERE map_x NOT BETWEEN -9007199254740991 AND 9007199254740991 OR map_z NOT BETWEEN -9007199254740991 AND 9007199254740991"
+          worker=pathlib.Path("worker.js").read_text()
+          sites=json.loads("["+worker.split("const WORLD_RESOURCE_SITES=[",1)[1].split("];",1)[0]+"]")
+          assert len(sites)==8 and all(type(site[3]) is int and type(site[4]) is int for site in sites)
+          reserved=" OR ".join(f"(ABS(map_x-({site[3]}))<5 AND ABS(map_z-({site[4]}))<5)" for site in sites)
+          checks["castleStaticResourceOverlaps"]="SELECT COUNT(*) FROM kingdoms WHERE "+reserved
+          sql="SELECT "+",".join("("+q+") AS "+name for name,q in checks.items())
+          rows=query(sql)
+          assert len(rows)==1 and set(rows[0])==set(checks)
+          counts=rows[0]
+          assert all(type(n) is int and n>=0 for n in counts.values())
+          blockers=[name for name,n in counts.items() if name!="castles" and n]
+          print("WORLD_COORDINATE_AUDIT="+json.dumps(counts,sort_keys=True))
+          assert not blockers,"Coordenadas/estado bloqueiam ativacao: "+",".join(blockers)
+          assert request("/time_travel/bookmark").get("bookmark"),"Time Travel indisponivel"
+          with open(os.environ["GITHUB_ENV"],"a") as f:
+              f.write("CLOUDFLARE_API_TOKEN="+token+"\nCLOUDFLARE_ACCOUNT_ID="+account+"\n")
+          print("Historico, schema 0041, auditoria agregada de coordenadas e Time Travel aprovados; nenhuma escrita D1")
+          PY
+      - name: Validar auditoria Cloudflare e pagamentos com ambiente normalizado
+        run: |
+          set -euo pipefail
+          node scripts/cloudflare-remote-audit.mjs
+          node scripts/check-worker-only-payment-state.mjs
+      - name: Registrar versao anterior e confirmar estado 4X e comercial
+        if: ${{ inputs.audit_only == false }}
+        env:
+          APPROVED_PREVIOUS_SHA: ${{ inputs.approved_previous_sha }}
+        run: |
+          set -euo pipefail
+          # Before deployment, validate the existing infrastructure, not the future release SHA.
+          # The exact approved SHA remains mandatory after deployment.
+          node --input-type=module - <<'JS'
+          import { LIVE_API_URL, assertInfrastructureOnlyServer, assertAndroidReleaseServer } from "./scripts/check-android-release-server.mjs";
+          const response=await fetch(LIVE_API_URL,{redirect:"error",cache:"no-store",headers:{Accept:"application/json","Cache-Control":"no-cache"},signal:AbortSignal.timeout(12000)});
+          const health=await response.json();
+          const previousSha=typeof health.releaseSha==="string" && /^[a-f0-9]{40}$/.test(health.releaseSha) ? health.releaseSha : "not-reported";
+          if(previousSha===process.env.TARGET_SHA)throw Error("SHA alvo ja publicado; auditar sem novo deploy");
+          if(health.gameplayReadiness?.advanced4x===true){
+            const approvedPreviousSha=process.env.APPROVED_PREVIOUS_SHA || "";
+            if(!/^[a-f0-9]{40}$/.test(approvedPreviousSha)||previousSha!==approvedPreviousSha)throw Error("SHA 4X anterior deve corresponder a versao explicitamente aprovada");
+            assertAndroidReleaseServer(health,response.status,approvedPreviousSha);
+            console.log("Previous public release SHA: "+previousSha+"; existing 4X release verified; preserve gameplay");
+          }else{
+            assertInfrastructureOnlyServer(health,response.status);
+            console.log("Previous public release SHA: "+previousSha+"; infrastructure ready, gameplay closed; APK not authorized");
+          }
+          if(["salesDisabled","mercadoPagoDisabled","nubankPixDisabled"].some(k=>health.commercialReadiness?.[k]!==true))throw Error("Commercial gates not confirmed before deploy");
+          JS
+          python3 - <<'PY'
+          import datetime,json,os,re,urllib.request
+          url="https://api.cloudflare.com/client/v4/accounts/"+os.environ["CLOUDFLARE_ACCOUNT_ID"]+"/workers/scripts/clash-of-izzy/deployments"
+          req=urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["CLOUDFLARE_API_TOKEN"],"Accept":"application/json"})
+          with urllib.request.urlopen(req,timeout=25) as r: data=json.load(r)
+          assert data["success"] is True
+          previous=max(data["result"]["deployments"],key=lambda d:d["created_on"])
+          versions=previous["versions"]
+          assert len(versions)==1 and versions[0]["percentage"]==100
+          version=versions[0]["version_id"]
+          assert re.fullmatch(r"[a-f0-9-]{36}",version)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write("Previous Worker version: "+version+"\nCheckpoint UTC: "+datetime.datetime.now(datetime.timezone.utc).isoformat()+"\nNo automatic database restore is authorized.\n")
+          print("Previous Worker version recorded; no rollback performed")
+          PY
+      - name: Publicar apenas Worker e assets no SHA aprovado
+        if: ${{ inputs.audit_only == false }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          python3 - <<'PY'
+          import json,os,urllib.request
+          url="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]+"/git/ref/heads/main"
+          req=urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+          with urllib.request.urlopen(req,timeout=25) as response: current=json.load(response)["object"]["sha"]
+          assert current==os.environ["TARGET_SHA"],"Main mudou durante preflight; nenhuma publicacao executada"
+          PY
+          npx --no-install wrangler --config wrangler.jsonc deploy
+      - name: Verificar 4X, SHA, pagamentos e assets publicados
+        if: ${{ inputs.audit_only == false }}
+        env:
+          WORKER_BASE_URL: https://clash-of-izzy.jorgepereiragha.workers.dev
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs && node scripts/check-worker-only-payment-state.mjs && GITHUB_SHA="$TARGET_SHA" node scripts/verify-deployed-assets.mjs worker; then
+              node scripts/production-smoke.js
+              node --input-type=module - <<'JS'
+          const res=await fetch(process.env.WORKER_BASE_URL+"/api/health",{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
+          const h=await res.json();
+          if(!res.ok||h.releaseSha!==process.env.TARGET_SHA||["salesDisabled","mercadoPagoDisabled","nubankPixDisabled"].some(k=>h.commercialReadiness?.[k]!==true))throw Error("Commercial gates or release SHA not confirmed");
+          JS
+              exit 0
+            fi
+            if [[ "$attempt" -lt 5 ]]; then sleep 6; fi
+          done
+          echo "::error::Publicacao nao homologada. Consultar versao anterior e avaliar estado D1 antes de qualquer rollback."
+          exit 1

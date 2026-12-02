@@ -68,6 +68,9 @@ jobs:
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
 
+      - name: Install Chromium for automated browser tests
+        run: npx playwright install --with-deps chromium
+
       - name: Run complete automated test suite
         run: npm test
 

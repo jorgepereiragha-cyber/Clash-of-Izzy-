@@ -145,8 +145,11 @@ test("local Worker + D1 + Durable Objects: 300 concurrent authenticated WebSocke
    await runCli(["--config","wrangler.jsonc","d1","execute","clash-of-izzy-db","--local","--persist-to",persistDir,"--command","INSERT INTO players(player_id,name,gems) VALUES "+values+";"]);
   }
   const port=await freePort();
+  // Isolate the inspector from concurrent Wrangler dev processes in node --test.
+  let inspectorPort = await freePort();
+  while (inspectorPort === port) inspectorPort = await freePort();
   const baseUrl="http://127.0.0.1:"+port;
-  child=spawn(process.execPath,[wrangler,"--config","wrangler.jsonc","dev","--local","--persist-to",persistDir,"--ip","127.0.0.1","--port",String(port),"--var","SESSION_SECRET:"+SESSION_SECRET,"--log-level","error"],{cwd:root,env:{...process.env,CI:"1",WRANGLER_SEND_METRICS:"false",NO_COLOR:"1"},stdio:["ignore","pipe","pipe"]});
+  child=spawn(process.execPath,[wrangler,"--config","wrangler.jsonc","dev","--local","--persist-to",persistDir,"--ip","127.0.0.1","--port",String(port),"--inspector-port",String(inspectorPort),"--var","SESSION_SECRET:"+SESSION_SECRET,"--log-level","error"],{cwd:root,env:{...process.env,CI:"1",WRANGLER_SEND_METRICS:"false",NO_COLOR:"1"},stdio:["ignore","pipe","pipe"]});
   const append=chunk=>{output=(output+chunk.toString()).slice(-20000);};
   child.stdout.on("data",append);child.stderr.on("data",append);
   await waitForWorker(baseUrl,child,()=>output);

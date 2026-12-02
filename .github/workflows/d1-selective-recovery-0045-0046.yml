@@ -1,0 +1,105 @@
+name: Recuperacao seletiva D1 0045 e 0046 (protegida)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/d1-selective-recovery-0045-0046.yml'
+      - '.github/scripts/d1_selective_recovery_0045_0046.py'
+      - '.github/scripts/d1_equipment_0045.py'
+      - 'migrations/0045_equipment_enhancement.sql'
+      - 'migrations/0046_individual_dragon_progression.sql'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Ambiente D1 (Preview primeiro)'
+        type: choice
+        options: [preview, production]
+        required: true
+      confirm_database_id:
+        description: 'UUID exato do D1 selecionado'
+        type: string
+        required: true
+      confirm_sha:
+        description: 'SHA atual da main, integral e aprovado'
+        type: string
+        required: true
+      confirm_apply:
+        description: 'Autorizo somente SQL original 0045 e 0046'
+        type: boolean
+        default: false
+        required: true
+      confirm_quiescent:
+        description: 'Confirmei ambiente sem escritas concorrentes e sem outra migracao/deploy'
+        type: boolean
+        default: false
+        required: true
+      confirm_preview:
+        description: 'Para producao: confirmei execucao e validacao do Preview neste SHA'
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  local-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/d1_selective_recovery_0045_0046.py --self-test
+
+  recover:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: local-proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.target }}
+    concurrency:
+      group: ${{ inputs.target == 'production' && 'clash-of-izzy-cloudflare-production' || 'clash-of-izzy-preview-d1-migrations' }}
+      cancel-in-progress: false
+    env:
+      RECOVERY_TARGET: ${{ inputs.target }}
+      CONFIRM_ID: ${{ inputs.confirm_database_id }}
+      CONFIRM_SHA: ${{ inputs.confirm_sha }}
+      CONFIRM_APPLY: ${{ inputs.confirm_apply }}
+      CONFIRM_QUIESCENT: ${{ inputs.confirm_quiescent }}
+      CONFIRM_PREVIEW: ${{ inputs.confirm_preview }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Wrangler dependency
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Read-only target verification and Time Travel checkpoint
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 .github/scripts/d1_selective_recovery_0045_0046.py --prepare
+      - name: Archive rollback checkpoint before writes
+        uses: actions/upload-artifact@v4
+        with:
+          name: eldoria-d1-checkpoint-${{ inputs.target }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/eldoria-d1-recovery/before.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Apply exclusively original 0045 and 0046 with native Wrangler ledger
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 .github/scripts/d1_selective_recovery_0045_0046.py --apply
+      - name: Archive verified post-migration metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eldoria-d1-after-${{ inputs.target }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/eldoria-d1-recovery/after.json
+          if-no-files-found: ignore
+          retention-days: 30

@@ -158,3 +158,25 @@ scripts/eldoria-world-notify.js
 
 # Server-only nickname availability module.
 eldoria-nickname-availability.js
+
+# Private authentication implementation, legacy imports, backups and signing material.
+google-identity.js
+scripts/*.py
+*.apk
+*.aab
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+*.bak
+*.dump
+*.sql
+*.csv
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key

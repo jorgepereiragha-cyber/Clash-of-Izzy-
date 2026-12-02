@@ -15,14 +15,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Consultar apenas endpoint publico de saude
         shell: bash
         run: |
           set -euo pipefail
           url="https://clash-of-izzy.jorgepereiragha.workers.dev/api/health"
-          status="$(curl --silent --show-error --max-time 20 --location-trusted --max-redirs 0 -o "$RUNNER_TEMP/coi-health.json" -w '%{http_code}' "$url")"
+          status="$(curl --silent --show-error --max-time 20 --max-redirs 0 -H 'Cache-Control: no-cache' -H 'Accept: application/json' -o "$RUNNER_TEMP/coi-health.json" -w '%{http_code}' "$url")"
           HTTP_STATUS="$status" python3 - <<'PY'
-          import json, os, re
+          import json, os, re, pathlib
           path = os.path.join(os.environ["RUNNER_TEMP"], "coi-health.json")
           try:
               with open(path, encoding="utf-8") as f:
@@ -33,25 +36,141 @@ jobs:
               raise SystemExit("Worker nao retornou objeto JSON; nenhum dado privado exibido.")
           checks = data.get("checks") if isinstance(data.get("checks"), dict) else {}
           safe_checks = {key: checks.get(key) is True for key in ("database", "session", "schema")}
+          # Mirror strict release semantics without exposing arbitrary response values.
+          def state(obj, key):
+              if key not in obj: return "absent"
+              value = obj[key]
+              if value is True: return "true"
+              if value is False: return "false"
+              if value is None: return "null"
+              return "invalid_type"
+          assert [state({}, "x"), state({"x":False}, "x"), state({"x":True}, "x"), state({"x":None}, "x"), state({"x":1}, "x")] == ["absent","false","true","null","invalid_type"]
+          gameplay = data.get("gameplayReadiness")
+          keys = ("advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow","monsterHunts","worldInvalidation")
+          gameplay_states = {key:state(gameplay if isinstance(gameplay,dict) else {}, key) for key in keys}
+          schema_states = {key:state(checks,key) for key in ("expeditionSchema","overflowSchema")}
+          commercial = data.get("commercialReadiness")
+          commercial_states = {key:state(commercial if isinstance(commercial,dict) else {},key) for key in ("salesDisabled","mercadoPagoDisabled","nubankPixDisabled")}
+          sha = data.get("releaseSha")
+          valid_sha = isinstance(sha,str) and re.fullmatch(r"[a-f0-9]{40}",sha) is not None
+          sha_state = "valid" if valid_sha else ("absent" if "releaseSha" not in data else "null" if sha is None else "invalid")
           tables = data.get("missingTables")
-          safe_tables = [
-              table for table in tables[:50]
-              if isinstance(table, str) and re.fullmatch(r"[A-Za-z0-9_]{1,64}", table)
-          ] if isinstance(tables, list) else None
+          # Only disclose identifiers present in the checked-out migration catalog.
+          catalog = {}
+          for migration in sorted(pathlib.Path("migrations").glob("*.sql")):
+              if not re.fullmatch(r"[0-9]{4}_[A-Za-z0-9_]+\.sql", migration.name):
+                  continue
+              sql = migration.read_text(encoding="utf-8")
+              for match in re.finditer(r'\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`\[]?([A-Za-z_][A-Za-z0-9_]{0,63})', sql, re.IGNORECASE):
+                  catalog.setdefault(match.group(1), []).append(migration.name)
+          safe_tables = sorted(set(table for table in tables[:50]
+              if isinstance(table, str) and table in catalog)) if isinstance(tables, list) else None
+          missing_count = len(tables) if isinstance(tables, list) else None
+          unresolved_count = missing_count - len(safe_tables) if missing_count is not None else None
+          candidates = {table: catalog[table] for table in (safe_tables or [])}
+          triggers = data.get("missingTriggers")
+          missing_trigger_count = len(triggers) if isinstance(triggers, list) else None
           ready = (
               os.environ["HTTP_STATUS"] == "200" and data.get("ok") is True
               and data.get("status") == "ready"
               and data.get("androidApiContract") == "eldoria-android-v1"
-              and all(safe_checks.values()) and safe_tables == []
+              and all(safe_checks.values()) and missing_count == 0
+              and ("missingTriggers" not in data or missing_trigger_count == 0)
           )
           print(json.dumps({
               "httpStatus": os.environ["HTTP_STATUS"],
               "ok": data.get("ok") is True,
-              "readyForAndroid": ready,
+              "baseReadyForAndroid": ready,
+              "readyForAndroid": ready and all(v=="true" for v in gameplay_states.values()) and all(v=="true" for v in schema_states.values()) and valid_sha and sha == os.environ.get("GITHUB_SHA"),
+              "gameplayReadinessContainer": "object" if isinstance(gameplay,dict) else state(data,"gameplayReadiness"),
+              "gameplayReadinessStates": gameplay_states,
+              "gameplaySchemaStates": schema_states,
+              "commercialReadinessStates": commercial_states,
+              "releaseSha": sha if valid_sha else None,
+              "releaseShaState": sha_state,
+              "releaseShaMatchesCheckout": valid_sha and sha == os.environ.get("GITHUB_SHA"),
+              "healthUrl": "https://clash-of-izzy.jorgepereiragha.workers.dev/api/health",
               "androidContractValid": data.get("androidApiContract") == "eldoria-android-v1",
               "checks": safe_checks,
-              "missingTables": safe_tables
+              "missingTables": safe_tables,
+              "missingTablesCount": missing_count,
+              "unresolvedTableCount": unresolved_count,
+              "candidateMigrationFiles": candidates,
+              "missingTriggersCount": missing_trigger_count,
+              "checkedOutSha": os.environ.get("GITHUB_SHA", "")
           }, sort_keys=True))
-          if not ready:
-              print("::warning::Backend ainda nao atende aos requisitos do APK oficial. Nenhuma migracao/deploy executado.")
+          if not ready or not all(v=="true" for v in gameplay_states.values()) or not all(v=="true" for v in schema_states.values()) or not valid_sha or sha != os.environ.get("GITHUB_SHA"):
+              print("::warning::Backend ainda nao atende aos requisitos do APK oficial. Nenhuma migracao/deploy executado. Candidatos do catalogo nao comprovam historico D1 nem SHA publicado.")
+          PY
+      - name: Inventariar deployments e versões do Worker sem alterações
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+        env:
+          RAW_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re, urllib.request, urllib.error
+          token = os.environ.get("RAW_TOKEN","").strip()
+          if token.lower().startswith("bearer "): token=token[7:].strip()
+          if len(token)>1 and token[0]==token[-1] and token[0] in ("'",'"'): token=token[1:-1].strip()
+          account=os.environ.get("ACCOUNT_ID","").strip()
+          if not token or any(c.isspace() for c in token) or not re.fullmatch(r"[a-fA-F0-9]{32}",account):
+              raise SystemExit("Credenciais de auditoria indisponiveis")
+          print("::add-mask::"+token)
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): raise RuntimeError("Redirect recusado")
+          opener=urllib.request.build_opener(NoRedirect())
+          base="https://api.cloudflare.com/client/v4/accounts/"+account+"/workers/scripts/clash-of-izzy"
+          def get(path):
+              req=urllib.request.Request(base+path,method="GET",headers={"Authorization":"Bearer "+token,"Accept":"application/json"})
+              with opener.open(req,timeout=20) as response: payload=json.load(response)
+              if payload.get("success") is not True: raise RuntimeError("Cloudflare nao confirmou consulta")
+              return payload["result"]
+          def uuid(value): return value if isinstance(value,str) and re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}",value) else None
+          def timestamp(value): return value if isinstance(value,str) and re.fullmatch(r"[0-9TZ:.+\-]{10,40}",value) else None
+          rows=get("/deployments").get("deployments",[])
+          if not isinstance(rows,list) or not rows: raise SystemExit("Historico de deployments indisponivel")
+          safe=[]
+          for row in rows:
+              if not isinstance(row,dict): continue
+              entries=[]
+              for version in row.get("versions",[]):
+                  if not isinstance(version,dict): continue
+                  pct=version.get("percentage")
+                  entries.append({"versionId":uuid(version.get("version_id")),"percentage":pct if type(pct) in (int,float) and 0<=pct<=100 else None})
+              safe.append({"deploymentId":uuid(row.get("id")),"createdOn":timestamp(row.get("created_on")),"versions":entries})
+          print("WORKER_DEPLOYMENT_HISTORY="+json.dumps(safe[:30],sort_keys=True))
+          # Report current metadata only when the latest timestamp is unambiguous.
+          dated=[row for row in safe if row["createdOn"] is not None]
+          if not dated: raise SystemExit("Nenhuma data de deployment verificavel")
+          latest=max(row["createdOn"] for row in dated)
+          newest=[row for row in dated if row["createdOn"]==latest]
+          if len(newest)!=1: raise SystemExit("Deployment mais recente ambiguo")
+          active=newest[0]
+          print("LATEST_WORKER_DEPLOYMENT="+json.dumps(active,sort_keys=True))
+          allowed=set("GAME_4X_SYSTEMS_ENABLED CITY_SPECIAL_BUILDINGS_ENABLED PRODUCTION_CANONICAL_WORLD_ENABLED PRODUCTION_WORLD_COORDINATES_VERIFIED PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED PRODUCTION_MONSTER_HUNTS_ENABLED PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED PRODUCTION_GATHERING_5M_ENABLED PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED WORLD_REALTIME_INVALIDATION_ENABLED COMMERCIAL_SALES_ENABLED MP_PAYMENTS_ENABLED LEVEL_PACKS_ENABLED LEVEL_PACKS_PUBLIC_ENABLED NUBANK_PIX_ENABLED ELDORIA_RELEASE_SHA".split())
+          for version in active["versions"]:
+              vid=version["versionId"]
+              if not vid: continue
+              detail=get("/versions/"+vid)
+              resources=detail.get("resources") if isinstance(detail,dict) else None
+              bindings=resources.get("bindings") if isinstance(resources,dict) else None
+              if not isinstance(bindings,list):
+                  print("VERSION_BINDINGS_UNAVAILABLE="+vid)
+                  continue
+              flags={k:"absent" for k in allowed}
+              seen=set()
+              for b in bindings:
+                  if not isinstance(b,dict) or b.get("name") not in allowed: continue
+                  name=b["name"]
+                  if name in seen: flags[name]="duplicate"; continue
+                  seen.add(name)
+                  value=b.get("text") if b.get("type")=="plain_text" else None
+                  if name=="ELDORIA_RELEASE_SHA":
+                      flags[name]=value if isinstance(value,str) and re.fullmatch(r"[a-f0-9]{40}",value) else "invalid_or_unavailable"
+                  else: flags[name]=value if value in ("true","false") else "invalid_or_unavailable"
+              print("WORKER_VERSION_FLAGS="+json.dumps({"versionId":vid,"flags":flags},sort_keys=True))
+          print("Auditoria GET concluida; nenhuma escrita ou deploy.")
           PY

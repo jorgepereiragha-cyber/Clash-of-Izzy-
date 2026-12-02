@@ -95,15 +95,19 @@ test("Android world map supports one-finger pan and two-finger pinch zoom", asyn
   await expect(page.locator("#worldMap .territory-pin")).toHaveCount(1);
 
   const map = page.locator("#worldMap");
-  const bounds = await map.boundingBox();
-  expect(bounds).not.toBeNull();
+  // Layout and browser scroll can change when the zoom toolbar is clicked.
+  // Measure after scrolling the actual map into the touch viewport.
   // At 100% the map exactly fills its viewport, so no pan range exists yet.
   await page.locator("#zoomIn").click();
   await page.locator("#zoomIn").click();
   await expect(page.locator("#mapScale")).toHaveText("150%");
 
+  await map.scrollIntoViewIfNeeded();
+  const bounds = await map.boundingBox();
+  expect(bounds).not.toBeNull();
   const gestureX = bounds.x + bounds.width * 0.2;
   const gestureY = bounds.y + bounds.height * 0.72;
+  expect(await page.evaluate(({x,y}) => Boolean(document.elementFromPoint(x,y)?.closest("#worldMap")), {x:gestureX,y:gestureY})).toBe(true);
   const client = await page.context().newCDPSession(page);
   const beforePan = await page.locator("#mapContent").evaluate(node => node.style.transform);
   await client.send("Input.dispatchTouchEvent", {
@@ -124,9 +128,12 @@ test("Android world map supports one-finger pan and two-finger pinch zoom", asyn
   await page.locator("#mapReset").click();
   await expect(page.locator("#mapScale")).toHaveText("100%");
 
-  const pinchY = bounds.y + bounds.height * 0.2;
-  const pinchX1 = bounds.x + bounds.width * 0.3;
-  const pinchX2 = bounds.x + bounds.width * 0.6;
+  await map.scrollIntoViewIfNeeded();
+  const pinchBounds = await map.boundingBox();
+  expect(pinchBounds).not.toBeNull();
+  const pinchY = pinchBounds.y + pinchBounds.height * 0.2;
+  const pinchX1 = pinchBounds.x + pinchBounds.width * 0.3;
+  const pinchX2 = pinchBounds.x + pinchBounds.width * 0.6;
   await client.send("Input.dispatchTouchEvent", {
     type: "touchStart",
     touchPoints: [
@@ -137,8 +144,8 @@ test("Android world map supports one-finger pan and two-finger pinch zoom", asyn
   await client.send("Input.dispatchTouchEvent", {
     type: "touchMove",
     touchPoints: [
-      { x: bounds.x + bounds.width * 0.225, y: pinchY, id: 21 },
-      { x: bounds.x + bounds.width * 0.675, y: pinchY, id: 22 },
+      { x: pinchBounds.x + pinchBounds.width * 0.225, y: pinchY, id: 21 },
+      { x: pinchBounds.x + pinchBounds.width * 0.675, y: pinchY, id: 22 },
     ],
   });
   await client.send("Input.dispatchTouchEvent", {
