@@ -197,3 +197,23 @@ test("relatório de tropas agrega stacks de mesmo tipo e nível sem duplicar bai
  assert.equal(result.troopResults[0].survivors,result.survivors);
  assert.equal(result.troopResults[0].losses,result.losses.militia);
 });
+
+
+test("contrato canônico representa T1 a T19 sem converter níveis ou duplicar stacks",async()=>{
+ const {canonicalTroopFormation,TROOP_TIER_CONTRACT_MAX}=await import("../game-adapter.js");
+ assert.equal(TROOP_TIER_CONTRACT_MAX,19);
+ const rows=[{unit_type:"militia",tier:19,quantity:7},{unit_type:"militia",tier:1,quantity:3},{unit_type:"militia",tier:19,quantity:5},{unit_type:"militia",tier:16,quantity:9},{unit_type:"archer",tier:10,quantity:4}];
+ const normalized=canonicalTroopFormation(rows,{maxTier:19});
+ assert.equal(normalized.length,4);
+ assert.equal(normalized.find(row=>row.unit_type==="militia"&&row.tier===19).quantity,12);
+ assert.deepEqual(canonicalTroopFormation([...rows].reverse(),{maxTier:19}),normalized);
+ assert.equal(normalized.reduce((n,row)=>n+row.quantity,0),28);
+ assert.throws(()=>canonicalTroopFormation(rows));
+ for(const tier of [0,20,1.5,"19",null])assert.throws(()=>canonicalTroopFormation([{unit_type:"militia",tier,quantity:1}],{maxTier:19}));
+ for(const quantity of [0,-1,1.5,"5",200001])assert.throws(()=>canonicalTroopFormation([{unit_type:"militia",tier:19,quantity}],{maxTier:19}));
+ assert.throws(()=>canonicalTroopFormation([{unit_type:"militia",tier:19,quantity:100001},{unit_type:"archer",tier:1,quantity:100000}],{maxTier:19}));
+ assert.throws(()=>canonicalTroopFormation([{unit_type:"__proto__",tier:19,quantity:1}],{maxTier:19}));
+ assert.throws(()=>canonicalTroopFormation([], {maxTier:20}));
+ assert.throws(()=>canonicalTroopFormation(null,{maxTier:19}));
+ assert.throws(()=>simulateBattle({army:[{unit_type:"militia",tier:19,quantity:1}],rulesVersion:2}));
+});

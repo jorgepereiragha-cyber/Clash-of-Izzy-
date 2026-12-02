@@ -32,10 +32,15 @@ export function tacticalActiveUnits(quantity){
   if(!Number.isSafeInteger(quantity)||quantity<1||quantity>200000)return 0;
   return quantity<=40?quantity:Math.floor(Math.sqrt(40*quantity));
 }
-function canonicalArmy(rows){
+// Data contract for multi-tier formations. Advanced tiers are accepted only by
+// explicit offline consumers; existing tactical callers retain their T10 limit.
+export const TROOP_TIER_CONTRACT_MAX=19;
+export function canonicalTroopFormation(rows,{maxTier=10}={}){
+  if(!Number.isSafeInteger(maxTier)||maxTier<1||maxTier>TROOP_TIER_CONTRACT_MAX)throw Error("Limite de nível inválido.");
+  if(!Array.isArray(rows))throw Error("Formação inválida.");
   const stacks=new Map();let total=0;
-  for(const row of rows||[]){
-    if(!Object.hasOwn(UNIT_RULES,row?.unit_type)||!Number.isSafeInteger(row.quantity)||row.quantity<1||!Number.isSafeInteger(row.tier)||row.tier<1||row.tier>10)throw Error("Formação inválida.");
+  for(const row of rows){
+    if(!Object.hasOwn(UNIT_RULES,row?.unit_type)||!Number.isSafeInteger(row.quantity)||row.quantity<1||!Number.isSafeInteger(row.tier)||row.tier<1||row.tier>maxTier)throw Error("Formação inválida.");
     total+=row.quantity;if(total>200000)throw Error("Capacidade tática excedida.");
     const key=row.unit_type+":"+row.tier;
     const current=stacks.get(key)||{unit_type:row.unit_type,tier:row.tier,quantity:0};
@@ -45,6 +50,8 @@ function canonicalArmy(rows){
   return [...stacks.values()].sort((a,b)=>laneOrder[UNIT_RULES[a.unit_type].lane]-laneOrder[UNIT_RULES[b.unit_type].lane]||a.unit_type.localeCompare(b.unit_type,"en")||a.tier-b.tier);
 }
 
+// Live combat keeps its existing T10 ceiling until the entire lifecycle is ready.
+function canonicalArmy(rows){return canonicalTroopFormation(rows||[]);}
 function makeStack(row, side, index, rulesVersion=1) {
   const rule = UNIT_RULES[row.unit_type] || UNIT_RULES.militia;
   const quantity = clamp(Math.floor(Number(row.quantity) || 0), 0, rulesVersion===2?200000:100000);
