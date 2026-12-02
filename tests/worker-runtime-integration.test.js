@@ -882,6 +882,16 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       await action(tokenA, { type: "skin_fuse", inputs: ["c1", "c2", "c3"] }, 200);
       await action(tokenA, { type: "skin_fuse", inputs: ["c1", "c1", "c2"] }, 400, "fusão com skins repetidas");
       await action(tokenA, { type: "shop_buy", item: "acc_5min", source: "shop" }, 200);
+      // Shield-containing offers cannot debit currency or grant inventory while PvP is unavailable.
+      const shieldBefore=(await api("/api/game/state",{token:tokenA})).data.state;
+      assert.equal(shieldBefore.shop.castleShield.available,false);
+      for(const item of ["shield_8h","shield_3d","pack_legend"]){
+        const denied=await action(tokenA,{type:"shop_buy",item,source:"shop"},409,"oferta com escudo indisponível");
+        assert.match(denied.error,/proteção PvP/);
+      }
+      const shieldAfter=(await api("/api/game/state",{token:tokenA})).data.state;
+      assert.equal(shieldAfter.player.gems,shieldBefore.player.gems);
+      assert.deepEqual(shieldAfter.shop.inventory,shieldBefore.shop.inventory);
       // End-to-end economy assertions use a disposable local D1 only.
       const baseline = (await api("/api/game/state", { token: tokenA })).data.state;
       const resources = ["food","wood","stone","iron","gold"];

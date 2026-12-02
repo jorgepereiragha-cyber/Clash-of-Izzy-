@@ -56,7 +56,7 @@ import { handleOnboarding } from "./onboarding-bonus.js";
 import { createSupportCheckout } from "./support-orders.js";
 import { betaAccessGuard } from "./beta-access.js";
 import { productionWindow } from "./production-clock.js";
-import {activateCastleShield,castleShieldState,castleShieldsEnabled} from "./castle-shield.js";
+import {activateCastleShield,castleShieldState,castleShieldsEnabled,containsCastleShield} from "./castle-shield.js";
 
 // Launch edition: keep the full catalog in D1, but expose only six paid skins.
 const INITIAL_PAID_SKIN_LIMIT = 6;
@@ -1288,7 +1288,7 @@ async function gameAction(env,playerId,body){
       if(!offer)return json({error:"Esta oferta não pertence à rotação atual."},409);
       price=offer.price;
     }
-    if((itemId==="shield_8h"||itemId==="shield_3d")&&!castleShieldsEnabled(env))
+    if(containsCastleShield(item.gives)&&!castleShieldsEnabled(env))
       return json({error:"Escudos disponíveis quando a proteção PvP do castelo estiver ativa."},409);
     const actionId=crypto.randomUUID(),guard="EXISTS(SELECT 1 FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?)";
     const statements=[];
