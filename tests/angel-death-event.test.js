@@ -86,7 +86,9 @@ test("permanent troop loss is isolated to Anjo da Morte attacks", async () => {
   assert.ok(eventAttack.includes("SET quantity=quantity-CAST"));
   assert.ok(!normalBattle.includes("SET quantity=quantity-CAST"));
   assert.ok(normalBattle.includes("SET quantity=quantity"));
-  assert.ok(worker.includes("survivors[u.unit_type]=u.quantity"));
+  // Cancelled territory attacks return every reserved troop at its original tier.
+  assert.ok(worker.includes("settlement=planTierSettlement(army,army.map(u=>({unit_type:u.unit_type,tier:u.tier,initialQuantity:u.quantity,survivors:u.quantity,losses:0})))"));
+  assert.ok(worker.includes("prepareTierReturn(env.DB,kingdomId,row,guard,[m.id,kingdomId,resolutionToken])"));
 });
 
 
