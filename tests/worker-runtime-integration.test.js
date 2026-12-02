@@ -769,7 +769,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       assert.equal(keyCollision.status,409,"reusing a key for another product is a conflict");
       assert.equal(keyCollision.data.code,"PURCHASE_KEY_PRODUCT_MISMATCH");
       const oversizedKey=await api("/api/store/purchase-request", {
-        method:"POST",token:tokenA,
+        method:"POST",token:tokenC,
         body:{kind:"vip_package",itemId:vip.id,requestKey:"x".repeat(65),paymentMethod:"manual_whatsapp"}
       });
       assert.equal(oversizedKey.status,400,"oversized idempotency keys are rejected, not truncated");
