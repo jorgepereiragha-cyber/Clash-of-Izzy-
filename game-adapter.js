@@ -167,11 +167,22 @@ export function simulateBattle({ army, castleLevel = 1, defenderLevel = castleLe
   const won = attackersAlive && (!defendersAlive || (rounds >= 30 && attackerPower * multiplier >= defenderPower * 1.35));
 
   const losses = {};
+  // Preserve the legacy aggregate while retaining exact effective troop tier
+  // for future multi-tier persistence. Do not change combat formulas or limits.
+  const tierResults = new Map();
   for (const unit of attackers) {
     const lost = clamp(unit.initialQuantity - unit.quantity, 0, unit.initialQuantity);
     losses[unit.key] = (losses[unit.key] || 0) + lost;
+    const key = unit.key + ":" + unit.tier;
+    const row = tierResults.get(key) || {unit_type:unit.key,tier:unit.tier,initialQuantity:0,losses:0,survivors:0};
+    row.initialQuantity += unit.initialQuantity;
+    row.losses += lost;
+    row.survivors += unit.quantity;
+    tierResults.set(key,row);
   }
+  const troopResults = [...tierResults.values()];
   return {
+    troopResults,
     won, rounds, attackerPower: Math.floor(attackerPower * multiplier), defenderPower,
     ...(rulesVersion===2?{rulesVersion:2,defenderLosses:Object.fromEntries(defenders.map(u=>[u.key,u.initialQuantity-u.quantity]))}:{}),
     losses, log, criticalHits: metrics.criticalHits, survivors: attackers.reduce((sum, unit) => sum + unit.quantity, 0)
