@@ -2664,7 +2664,7 @@ export default {
           "SELECT ?,?,?,?,?,?,'BRL',?,?,?,? WHERE NOT EXISTS (" +
           "SELECT 1 FROM purchase_requests WHERE player_id=? AND product_kind='vip_package' AND product_id=? " +
           "AND status='approved' AND COALESCE(reviewed_at,created_at)>=datetime('now','-24 hours'))"
-        ).bind(player.id,kingdom.id,kind,item.id,item.name,item.price_brl,Number(item.gems||0),paymentMethod,paymentReference,requestKey,player.id,item.id)
+        ).bind(player.id,kingdom.id,kind,item.id,item.name,item.price_brl,item.gems,paymentMethod,paymentReference,requestKey,player.id,item.id)
         :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?)")
           .bind(player.id,kingdom.id,kind,item.id,item.name,item.price_brl,0,paymentMethod,paymentReference,requestKey);
       const inserted=await statement.run();
