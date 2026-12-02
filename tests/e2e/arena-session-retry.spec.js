@@ -34,7 +34,14 @@ test("arena retries state for existing saved kingdom instead of founding another
 });
 
 test("mobile store opens by touch and displays only daily cash packages", async ({ page }) => {
-  await page.goto("/arena.html");
+  await page.route("**/api/game/start", route => route.fulfill({
+    status: 503, json: { error: "Conexão do reino indisponível nesta verificação da loja." }
+  }));
+  const [catalogResponse] = await Promise.all([
+    page.waitForResponse("**/api/store/catalog"),
+    page.goto("/arena.html", { waitUntil: "domcontentloaded" })
+  ]);
+  expect(catalogResponse.ok()).toBe(true);
   await page.locator("#openShop").tap();
 
   const catalog = page.locator("#catalog");
