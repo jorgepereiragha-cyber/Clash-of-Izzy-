@@ -184,6 +184,7 @@ function applyMapViewport(patch = {}) {
   });
   content.style.transform = mapViewportTransform(mapViewport);
   $("mapScale").textContent = Math.round(mapViewport.zoom * 100) + "%";
+  window.dispatchEvent(new Event("coi:map-viewport-changed"));
 }
 function mapGestureAnchor(x, y) {
   const map = $("worldMap");

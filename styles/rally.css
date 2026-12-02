@@ -48,3 +48,8 @@
 .resource-node-pin[data-condition="foreign"] .resource-node-condition{background:#6d302d;color:#ffdfd9}
 .resource-node-pin[data-condition="regenerating"]{border-style:dotted}
 .resource-node-pin[data-condition="reserved"] .resource-node-condition{background:#795d28;color:#fff1cb}
+
+/* Visibility (not display:none) retains the projected geometry for density recalculation. */
+.world-map .resource-node-pin[data-density-hidden]:not(.selected):not(:focus-visible){visibility:hidden;pointer-events:none}
+.world-map .resource-node-pin{z-index:3}
+.world-map .resource-node-pin.selected{z-index:8}

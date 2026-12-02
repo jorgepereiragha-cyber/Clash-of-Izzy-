@@ -106,3 +106,16 @@ export function worldPointVisible(point,bounds){
  if(!Number.isFinite(point?.x)||!Number.isFinite(point?.z))return false;
  return !bounds||(point.x>=bounds.minX&&point.x<=bounds.maxX&&point.z>=bounds.minZ&&point.z<=bounds.maxZ);
 }
+
+/** Keep selectable resource markers separated in screen space; never move world coordinates. */
+export function visibleResourceMarkerIds(markers, {width, height, separation=44}={}){
+  if(!(width>0&&height>0&&separation>0))return new Set();
+  const visible=new Set(), accepted=[];
+  const sorted=markers.slice().sort((a,b)=>Number(Boolean(b.priority))-Number(Boolean(a.priority)));
+  for(const m of sorted){
+    if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||m.x<0||m.y<0||m.x>width||m.y>height)continue;
+    if(!m.priority&&accepted.some(p=>Math.abs(p.x-m.x)<separation&&Math.abs(p.y-m.y)<separation))continue;
+    visible.add(m.id);accepted.push(m);
+  }
+  return visible;
+}
