@@ -5,19 +5,19 @@ import {runInNewContext} from "node:vm";
 const html=readFileSync(new URL("../public-portal/portal.html",import.meta.url),"utf8");
 const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
 const root="https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases/download/";
-async function render(commercial=null){
- const nodes=new Map();
+async function render(commercial=null,fetchRelease){
+ const nodes=new Map(), events=new Map();
  function node(id){
   if(!nodes.has(id)){
    const attrs=new Map([["aria-disabled","true"]]);
-   nodes.set(id,{hidden:true,textContent:"",addEventListener(){},setAttribute(k,v){attrs.set(k,v)},removeAttribute(k){attrs.delete(k);if(k==="href")delete this.href},getAttribute:k=>attrs.get(k)});
+   nodes.set(id,{hidden:true,textContent:"",addEventListener(event,handler){events.set(id+":"+event,handler)},setAttribute(k,v){attrs.set(k,v)},removeAttribute(k){attrs.delete(k);if(k==="href")delete this.href},getAttribute:k=>attrs.get(k)});
   }
   return nodes.get(id);
  }
- runInNewContext(script,{document:{getElementById:node},navigator:{},URL,AbortController,setTimeout,clearTimeout,
-  fetch:async url=>{assert.ok(url.endsWith("/latest"),"somente release oficial");return commercial===null?{ok:false}:{ok:true,json:async()=>commercial}}});
+ runInNewContext(script,{document:{getElementById:node},navigator:{},window:{addEventListener(event,handler){events.set(event,handler)}},URL,AbortController,setTimeout,clearTimeout,
+  fetch:async url=>{assert.ok(url.endsWith("/latest"),"somente release oficial");return fetchRelease?fetchRelease():commercial===null?{ok:false,status:404}:{ok:true,json:async()=>commercial}}});
  await new Promise(resolve=>setImmediate(resolve));
- return {official:node("download-apk"),officialHash:node("checksum-link"),status:node("download-status"),ids:[...nodes.keys()]};
+ return {official:node("download-apk"),officialHash:node("checksum-link"),status:node("download-status"),retry:node("retry-download"),events,ids:[...nodes.keys()]};
 }
 const commercialName="clash-of-izzy-android.apk";
 function commercialRelease(){
@@ -53,7 +53,7 @@ test("portal runtime: commercial download fails closed on invalid release metada
 test("portal rejeita versões antigas e não consulta instalador por convite",async()=>{
  const old=commercialRelease(); old.tag_name="v1.9.9";
  for(const asset of old.assets)asset.browser_download_url=asset.browser_download_url.replace("v2.0.0","v1.9.9");
- for(const payload of [null,old]){const r=await render(payload);assert.equal(r.official.href,undefined);assert.equal(r.officialHash.hidden,true);assert.deepEqual(r.ids.sort(),["checksum-link","download-apk","download-status"]);}
+ for(const payload of [null,old]){const r=await render(payload);assert.equal(r.official.href,undefined);assert.equal(r.officialHash.hidden,true);assert.deepEqual(r.ids.sort(),["checksum-link","download-apk","download-status","retry-download"]);assert.equal(r.retry.hidden,true);}
 });
 test("portal bloqueia APK ou checksum homônimo mesmo quando só um arquivo é válido",async()=>{
  for(const index of [0,1])for(const changes of [{state:"new"},{size:0},{browser_download_url:"https://example.invalid/file"}]){
@@ -69,3 +69,37 @@ test("portal bloqueia APK ou checksum homônimo mesmo quando só um arquivo é v
    const r=await render(x);assert.equal(Boolean(r.official.href),accepted,tag);assert.equal(r.officialHash.hidden,!accepted,tag);
   }
  });
+
+test("network or GitHub throttling never unlocks download and allows one concurrent retry",async()=>{
+ for (const first of [()=>{throw new TypeError("offline");},()=>({ok:false,status:429}),()=>({ok:false,status:503})]){
+  let calls=0, complete;
+  const pending=new Promise(resolve=>{complete=resolve;});
+  const r=await render(null,()=>++calls===1?first():pending);
+  assert.equal(r.retry.hidden,false);
+  assert.equal(r.official.href,undefined);
+  assert.match(r.status.textContent,/Não foi possível verificar/);
+  r.events.get("retry-download:click")();
+  r.events.get("retry-download:click")();
+  r.events.get("online")();
+  assert.equal(calls,2);
+  assert.equal(r.retry.disabled,true);
+  complete({ok:true,json:async()=>commercialRelease()});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(r.retry.hidden,true);
+  assert.equal(r.official.href,root+"v2.0.0/"+commercialName);
+  assert.equal(r.officialHash.href,r.official.href+".sha256");
+ }
+});
+
+test("returning online rechecks a failed verification without enabling a mismatched pair",async()=>{
+ let calls=0;
+ const malformed=commercialRelease();
+ malformed.assets.pop();
+ const r=await render(null,()=>++calls===1?{ok:false,status:503}:{ok:true,json:async()=>malformed});
+ r.events.get("online")();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls,2);
+ assert.equal(r.official.href,undefined);
+ assert.equal(r.officialHash.hidden,true);
+ assert.equal(r.retry.hidden,true);
+});
