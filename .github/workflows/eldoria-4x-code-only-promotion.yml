@@ -16,6 +16,22 @@ on:
         required: true
         type: boolean
         default: false
+      approved_target_sha:
+        description: "SHA completo da main revisado e autorizado para publicar (obrigatorio em deploy)"
+        type: string
+        required: false
+      approved_previous_sha:
+        description: "SHA completo da versao 4X anterior, confirmado antes do deploy (obrigatorio se 4X ja ativo)"
+        type: string
+        required: false
+      preview_proof_run_id:
+        description: "Run de homologacao HTTP 4X Preview aprovado no SHA atual (obrigatorio em deploy)"
+        type: string
+        required: false
+      relocation_proof_run_id:
+        description: "Run de prova canonica somente leitura aprovado no SHA atual (obrigatorio em deploy)"
+        type: string
+        required: false
 permissions:
   contents: read
   actions: read
@@ -47,11 +63,18 @@ jobs:
           # Preflight checks prior infrastructure; only post-deploy may require the target SHA.
           pre=s.rsplit("- name: Registrar versao anterior",1)[1].split("- name: Publicar apenas Worker",1)[0]
           assert "assertInfrastructureOnlyServer(health,response.status)" in pre and "EXPECTED_ELDORIA_SHA" not in pre
-          assert 'assertAndroidReleaseServer(health,response.status,"6c2561fc59cac916f18bda12130d009d6a868058")' in pre
+          assert 'assertAndroidReleaseServer(health,response.status,approvedPreviousSha)' in pre
+          assert 'previousSha!==approvedPreviousSha' in pre and 'APPROVED_PREVIOUS_SHA' in pre
+          assert '^[a-f0-9]{40}$' in pre
           assert 'previousSha===process.env.TARGET_SHA' in pre
           assert 'health.commercialReadiness' in pre
-          assert 'git diff --exit-code e929c3bea465f6422e2404de66dba15762762134 HEAD' in s
-          assert 'git diff --exit-code 6c2561fc59cac916f18bda12130d009d6a868058 e929c3bea465f6422e2404de66dba15762762134' in s
+          assert 'assert os.environ["APPROVED_TARGET_SHA"]==target' in s
+          assert 'require_proof("PREVIEW_PROOF_RUN_ID","4x-preview-http-smoke.yml","live-preview"' in s
+          assert 'require_proof("RELOCATION_PROOF_RUN_ID","eldoria-canonical-relocation-readonly.yml","prove"' in s
+          assert 'r["head_sha"]==target and r["head_branch"]=="main"' in s
+          assert 'steps.get(name)=="success"' in s and 'steps.get(readonly_guard)=="skipped"' in s
+          proof=s.rsplit("\n      - name: Exigir provas aprovadas",1)[1].split("\n      - name: Preparar exclusivamente",1)[0]
+          assert ("inputs.audit_only == false") in proof and "GH_TOKEN" in proof
           post=s.rsplit("- name: Verificar 4X, SHA, pagamentos e assets publicados",1)[1]
           assert 'EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs' in post
           # GITHUB_ENV only becomes available in subsequent runner steps.
@@ -88,11 +111,15 @@ jobs:
         with:
           node-version: "22"
       - name: Exigir provas aprovadas e ausencia de publicacoes anteriores pendentes
+        if: ${{ inputs.audit_only == false }}
         env:
           GH_TOKEN: ${{ github.token }}
+          APPROVED_TARGET_SHA: ${{ inputs.approved_target_sha }}
+          PREVIEW_PROOF_RUN_ID: ${{ inputs.preview_proof_run_id }}
+          RELOCATION_PROOF_RUN_ID: ${{ inputs.relocation_proof_run_id }}
         run: |
           python3 - <<'PY'
-          import json,os,urllib.request
+          import json,os,re,urllib.request
           import urllib.parse
           base="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]
           def api(path):
@@ -100,7 +127,33 @@ jobs:
               with urllib.request.urlopen(req,timeout=25) as r:return json.load(r)
           def get(id):return api("/actions/runs/"+str(id))
           target=os.environ["TARGET_SHA"]
+          assert re.fullmatch(r"[a-f0-9]{40}",target)
+          assert os.environ["APPROVED_TARGET_SHA"]==target,"SHA explicitamente aprovado deve corresponder a main atual"
           assert api("/git/ref/heads/main")["object"]["sha"]==target,"Main avancou; revalidar SHA antes de publicar"
+          def require_proof(key,workflow,job_name,required_steps,readonly_guard=None):
+              rid=os.environ[key]
+              assert re.fullmatch(r"[1-9][0-9]*",rid),key+" obrigatorio"
+              r=get(rid)
+              assert r["status"]=="completed" and r["conclusion"]=="success",key+" nao aprovado"
+              assert r["head_sha"]==target and r["head_branch"]=="main",key+" SHA/branch divergente"
+              assert r["path"].split("@")[0]==".github/workflows/"+workflow and r["event"]=="workflow_dispatch",key+" workflow/evento incorreto"
+              jobs=api("/actions/runs/"+rid+"/attempts/"+str(r["run_attempt"])+"/jobs?per_page=100")["jobs"]
+              matches=[j for j in jobs if j["name"]==job_name]
+              assert len(matches)==1 and matches[0]["conclusion"]=="success",key+" job real nao comprovado"
+              steps={step["name"]:step["conclusion"] for step in matches[0]["steps"]}
+              assert all(steps.get(name)=="success" for name in required_steps),key+" etapa de prova ausente ou pulada"
+              if readonly_guard is not None:
+                  assert steps.get(readonly_guard)=="skipped",key+" nao corresponde ao modo somente leitura"
+              print(key+" aprovado no SHA "+target+" (run "+rid+")")
+          require_proof("PREVIEW_PROOF_RUN_ID","4x-preview-http-smoke.yml","live-preview",[
+              "Validar autorizacao explicita do Preview antes de carregar credenciais",
+              "Confirmar schema gratuito 0053 e ausencia de jogadores antes de testar",
+              "Provar coleta e retorno com perfil de producao em D1 local isolado",
+              "Iniciar Worker remotamente, testar API real e encerrar o runner"])
+          require_proof("RELOCATION_PROOF_RUN_ID","eldoria-canonical-relocation-readonly.yml","prove",[
+              "Provar planejador, lote atomico e identidade em SQLite isolado",
+              "Auditar identidades, simular e aplicar somente quando autorizado"],
+              readonly_guard="Validar evidencias e janela antes de qualquer escrita")
           params=urllib.parse.urlencode({"branch":"main","event":"push","head_sha":target,"per_page":30})
           runs=api("/actions/workflows/ci.yml/runs?"+params)["workflow_runs"]
           assert runs and runs[0]["head_sha"]==target and runs[0]["status"]=="completed" and runs[0]["conclusion"]=="success","CI pos-merge do SHA exato ainda nao aprovada"
@@ -113,13 +166,8 @@ jobs:
           for id in (46719873977,46720070041):
               assert get(id)["status"]=="completed", "Deploy anterior ainda ativo"
           PY
-          # PR #745: exact reviewed UI timeout/cache correction; no other tree changes authorized.
-          git diff --exit-code 6c2561fc59cac916f18bda12130d009d6a868058 e929c3bea465f6422e2404de66dba15762762134 -- . ':!kingdom.html' ':!sw.js' ':!tests/android-experience.test.js' ':!tests/kingdom-storage-recovery.test.js'
-          git diff --exit-code e929c3bea465f6422e2404de66dba15762762134 HEAD -- . ':!.github/workflows/eldoria-4x-code-only-promotion.yml'
-          # Preserve gameplay proof: allow only the independently inspected operational/test changes.
-          git diff --exit-code "$GAMEPLAY_PROOF_SHA" HEAD -- . ':!.github/workflows/ci.yml' ':!.github/workflows/deploy-worker-only.yml' ':!.github/workflows/diagnostico-health-worker.yml' ':!.github/workflows/eldoria-4x-code-only-promotion.yml' ':!.github/workflows/eldoria-canonical-relocation-readonly.yml' ':!.github/workflows/eldoria-d1-preview-atomicity.yml' ':!.github/workflows/publicar-apk-android.yml' ':!scripts/apply-canonical-world-relocation.mjs' ':!scripts/canonical-relocation-batch.mjs' ':!scripts/plan-canonical-world-relocation.mjs' ':!scripts/prove-canonical-relocation-readonly.mjs' ':!scripts/prove-d1-preview-atomicity.mjs' ':!scripts/validate_workflow_order.py' ':!tests/canonical-relocation-batch.test.mjs' ':!tests/canonical-relocation-production-gate.test.mjs' ':!tests/canonical-world-relocation.test.mjs' ':!kingdom.html' ':!sw.js' ':!tests/android-experience.test.js' ':!tests/kingdom-storage-recovery.test.js'
-          # Only the enumerated operational files may differ from the validated gameplay SHA.
-          git diff --exit-code "$GAMEPLAY_PROOF_SHA" 12b4d768c102261a0f0b825495d25a15a221ef8f -- . ':!.github/workflows/deploy-worker-only.yml' ':!.github/workflows/eldoria-4x-code-only-promotion.yml' ':!.github/workflows/eldoria-canonical-relocation-readonly.yml' ':!.github/workflows/eldoria-d1-preview-atomicity.yml' ':!scripts/apply-canonical-world-relocation.mjs' ':!scripts/canonical-relocation-batch.mjs' ':!scripts/plan-canonical-world-relocation.mjs' ':!scripts/prove-canonical-relocation-readonly.mjs' ':!scripts/prove-d1-preview-atomicity.mjs' ':!tests/canonical-relocation-batch.test.mjs' ':!tests/canonical-relocation-production-gate.test.mjs' ':!tests/canonical-world-relocation.test.mjs'
+          # Historical runs are preserved as baseline; changed code must have fresh
+          # remote preview and relocation proof at the explicitly approved current SHA.
           test "$(git rev-parse HEAD)" = "$TARGET_SHA"
       - name: Preparar exclusivamente as flags autorizadas e o bundle
         if: ${{ inputs.audit_only == false }}
@@ -216,6 +264,8 @@ jobs:
           node scripts/check-worker-only-payment-state.mjs
       - name: Registrar versao anterior e confirmar estado 4X e comercial
         if: ${{ inputs.audit_only == false }}
+        env:
+          APPROVED_PREVIOUS_SHA: ${{ inputs.approved_previous_sha }}
         run: |
           set -euo pipefail
           # Before deployment, validate the existing infrastructure, not the future release SHA.
@@ -227,7 +277,9 @@ jobs:
           const previousSha=typeof health.releaseSha==="string" && /^[a-f0-9]{40}$/.test(health.releaseSha) ? health.releaseSha : "not-reported";
           if(previousSha===process.env.TARGET_SHA)throw Error("SHA alvo ja publicado; auditar sem novo deploy");
           if(health.gameplayReadiness?.advanced4x===true){
-            assertAndroidReleaseServer(health,response.status,"6c2561fc59cac916f18bda12130d009d6a868058");
+            const approvedPreviousSha=process.env.APPROVED_PREVIOUS_SHA || "";
+            if(!/^[a-f0-9]{40}$/.test(approvedPreviousSha)||previousSha!==approvedPreviousSha)throw Error("SHA 4X anterior deve corresponder a versao explicitamente aprovada");
+            assertAndroidReleaseServer(health,response.status,approvedPreviousSha);
             console.log("Previous public release SHA: "+previousSha+"; existing 4X release verified; preserve gameplay");
           }else{
             assertInfrastructureOnlyServer(health,response.status);

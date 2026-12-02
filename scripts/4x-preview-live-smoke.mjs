@@ -2,6 +2,7 @@
 // Somente utilizado no workflow de homologacao com Wrangler dev --remote.
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import {randomUUID} from "node:crypto";
 const config=JSON.parse(await readFile(process.env.STAGING_CONFIG_PATH||"wrangler.4x-smoke.generated.jsonc","utf8"));
 const PREVIEW_ID="6674c0ac-3636-4e57-bff8-23cf60ab9637";
 const PROD_ID="7e63af59-d9ff-4159-a9cf-b02e35b92605";
@@ -26,6 +27,7 @@ async function db(sql,params=[]){
 const gameUrl=process.env.GAME_SMOKE_BASE||"http://127.0.0.1:8787";
 assert.equal(new URL(gameUrl).hostname,"127.0.0.1");
 let playerId=null,kingdomId=null,gameToken=null;
+let expeditionFixture=null;
 const actions=[];
 async function game(path,method="GET",body=null){
   const headers={"accept":"application/json"};
@@ -170,10 +172,61 @@ try{
       console.log("PREVIEW_4X_MOBILE_UI=success; screenshots from synthetic Preview account");
     }finally{await browser.close();}
   }
+  // Real HTTP/D1 Preview expedition proof. Advance only the synthetic expedition clock.
+  const ep="/api/game/resource-expeditions/";
+  const beforeMarch=(await game("/api/game/state")).data.state;
+  const militia=state=>Number(state.troops.find(t=>t.unit_type==="militia"&&t.tier===1)?.quantity||0);
+  assert.ok(militia(beforeMarch)>0);
+  assert.equal(beforeMarch.resourceExpeditionDispatchEnabled,true);
+  assert.equal(beforeMarch.resourceExpeditionOverflowEnabled,true);
+  const map=await game("/api/game/rally/world");
+  assert.equal(map.status,200);
+  const node=map.data.nodes.find(n=>!n.occupied_by&&!n.reserved_by_rally&&n.collection_amount===5000000);
+  assert.match(node?.id||"",/^node_\d{3}$/);
+  const snapshot=(await db("SELECT id,current_resources,last_regen,occupied_by,reserved_by_rally FROM resource_nodes WHERE id=?",[node.id]))[0];
+  assert.equal(snapshot.occupied_by,null);assert.equal(snapshot.reserved_by_rally,null);
+  const requestId=randomUUID(),id=kingdomId+":"+requestId;
+  expeditionFixture={snapshot,id};
+  const payload={nodeId:node.id,requestId,units:{militia:1}};
+  const dispatch=await game(ep+"dispatch","POST",payload);
+  assert.equal(dispatch.status,201);assert.equal(dispatch.data.id,id);
+  const repeatedDispatch=await game(ep+"dispatch","POST",payload);
+  report("remote-expedition-dispatch-idempotent",repeatedDispatch.status===200&&repeatedDispatch.data.replayed===true);
+  const outbound=(await game("/api/game/state")).data.state;
+  report("remote-expedition-reserves-troop-once",militia(outbound)===militia(beforeMarch)-1&&outbound.resourceExpeditions.some(e=>e.id===id&&e.phase==="outbound"));
+  const early=await game(ep+"harvest","POST",{id});
+  report("remote-expedition-rejects-early-harvest",early.status===409);
+  await db("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id=? AND kingdom_id=? AND phase='outbound'",[id,kingdomId]);
+  const gathering=await game(ep+"list");
+  assert.equal(gathering.status,200);assert.ok(gathering.data.expeditions.some(e=>e.id===id&&e.phase==="gathering"));
+  const harvest=await game(ep+"harvest","POST",{id});
+  assert.equal(harvest.status,200);assert.equal(harvest.data.amount,5000000);
+  const replayHarvest=await game(ep+"harvest","POST",{id});
+  report("remote-expedition-harvest-5m-idempotent",replayHarvest.status===200&&replayHarvest.data.replayed===true&&replayHarvest.data.amount===5000000);
+  await db("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id=? AND kingdom_id=? AND phase='returning'",[id,kingdomId]);
+  const returns=await Promise.all(Array.from({length:4},()=>game(ep+"list")));
+  assert.ok(returns.every(r=>r.status===200));
+  const shipment=await db("SELECT phase,cargo_amount FROM resource_expeditions WHERE id=? AND kingdom_id=?",[id,kingdomId]);
+  assert.deepEqual(shipment,[{phase:"completed",cargo_amount:5000000}]);
+  const overflow=await db("SELECT COUNT(*) AS n,COALESCE(SUM(remaining),0) AS total FROM resource_expedition_overflow WHERE kingdom_id=? AND expedition_id=?",[kingdomId,id]);
+  const afterMarch=(await game("/api/game/state")).data.state;
+  report("remote-expedition-return-exactly-once",Number(overflow[0].n)===1&&Number(overflow[0].total)===5000000&&militia(afterMarch)===militia(beforeMarch));
+  const ledger=await db("SELECT COUNT(*) AS n FROM resource_ledger WHERE kingdom_id=? AND reason=?",[kingdomId,"expedition:"+id]);
+  report("remote-expedition-no-duplicate-ordinary-credit",Number(ledger[0].n)===0);
   console.log("PREVIEW_HTTP_SMOKE_RESULT=success; no production queries or writes");
 }finally{
   if(playerId&&/^izzy_[a-f0-9]{32}$/.test(playerId)){
     try{
+      if(expeditionFixture){
+        const {snapshot,id}=expeditionFixture;
+        const current=(await db("SELECT current_resources,last_regen,occupied_by,reserved_by_rally FROM resource_nodes WHERE id=?",[snapshot.id]))[0];
+        assert.equal(current.occupied_by,null,"Preview node occupied by unrelated player; cleanup refused");
+        assert.ok(current.reserved_by_rally===null||current.reserved_by_rally==="expedition:"+id,"Unrelated reservation; cleanup refused");
+        await db("UPDATE resource_nodes SET current_resources=?,last_regen=?,reserved_by_rally=NULL WHERE id=? AND occupied_by IS NULL AND (reserved_by_rally IS NULL OR reserved_by_rally=?) AND current_resources=? AND last_regen=?",[snapshot.current_resources,snapshot.last_regen,snapshot.id,"expedition:"+id,current.current_resources,current.last_regen]);
+        const restored=(await db("SELECT id,current_resources,last_regen,occupied_by,reserved_by_rally FROM resource_nodes WHERE id=?",[snapshot.id]))[0];
+        assert.deepEqual(restored,snapshot,"Preview node snapshot restoration failed");
+        console.log("PREVIEW_EXPEDITION_NODE_RESTORED=success");
+      }
       if(kingdomId){
         await db("DELETE FROM world_territories WHERE territory_key=? AND owner_kingdom_id=?",
           ["kingdom_castle_"+kingdomId,kingdomId]);
