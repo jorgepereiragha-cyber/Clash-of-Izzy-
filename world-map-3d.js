@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { readGraphicsChoice } from "./scripts/kingdom-visual-preferences.js";
 import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
 import { createAdaptivePixelScaleController, createFrameTimingSampler, createFrameSessionSampler } from "./scripts/kingdom-quality.js";
-import { marchTimestamp, marchVisualProgress, marchVisualPoint, planMarchFormation, planMarchRepresentatives } from "./scripts/march-visual-path.js";
+import { canonicalMarchTarget, marchTimestamp, marchVisualProgress, marchVisualPoint, planMarchFormation, planMarchRepresentatives } from "./scripts/march-visual-path.js";
 import {worldSceneBounds,worldSceneFrame,clipWorldRoute,worldPointVisible} from "./world-map-viewport.js";
 import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
 
@@ -54,6 +54,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   let contextLost = false;
   let sceneInViewport = true;
   let worldState = null;
+  const marchNow = () => worldState?.marchNow?.() ?? Date.now();
   let visualKeys = null;
   let territoryLookup = new Map();
   const visualRebuilds = { home:0, features:0, routes:0, marches:0 };
@@ -625,6 +626,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       startAt: marchTimestamp(march.started_at),
       endAt: marchTimestamp(march.arrives_at),
       targetId: Number(march.target_territory_id),
+      canonicalTarget: canonicalMarchTarget(march, worldState?.worldCoordinateSpace),
       monsterTarget: march.march_type==="hunt"?{x:march.monster_x,z:march.monster_z}:null,
       expeditionOrigin:march.expeditionOrigin||null,expeditionTarget:march.expeditionTarget||null
     };
@@ -637,13 +639,13 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       .filter(march => (march.status === "marching"||march.expeditionPhase==="gathering") && Number.isFinite(marchTimestamp(march.arrives_at)));
     const geometryCache = new Map();
     for (const march of rows.slice(0, 8)) activeMarches.push(createMarchFormation(march, geometryCache));
-    updateMarchPositions(Date.now());
+    updateMarchPositions(marchNow());
     animateMarches();
   }
 
   function updateMarchPositions(now) {
     for (const march of activeMarches) {
-      const target = march.expeditionTarget || march.monsterTarget || territoryLookup.get(march.targetId);
+      const target = march.expeditionTarget || march.monsterTarget || march.canonicalTarget || territoryLookup.get(march.targetId);
       if (!target || target.x==null || target.z==null || !Number.isFinite(Number(target.x)) || !Number.isFinite(Number(target.z))) {
         march.group.visible=false;
         continue;
@@ -753,7 +755,8 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   }
 
   function syncMarchAnimation() {
-    if (canAnimateMarches() && activeMarches.some(march => Date.now() < march.endAt)) animateMarches();
+    const now = marchNow();
+    if (canAnimateMarches() && activeMarches.some(march => now < march.endAt)) animateMarches();
     else stopMarchAnimation();
   }
 
@@ -761,7 +764,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   function resumeVisibleMarches() {
     if (disposed || contextLost) return;
     if (!document.hidden && sceneInViewport) {
-      updateMarchPositions(Date.now());
+      updateMarchPositions(marchNow());
       draw();
     }
     syncMarchAnimation();
@@ -790,7 +793,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       }
       lastFrameTime = timestamp;
       checkAndDowngradeQuality(timestamp);
-      const now = Date.now();
+      const now = marchNow();
       updateMarchPositions(now);
       renderer.render(scene, camera);
       renderCount++;
@@ -827,7 +830,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     if(keys.features!==previous?.features){rebuildTerritories();visualRebuilds.features++;}
     if(keys.routes!==previous?.routes){rebuildRoads();visualRebuilds.routes++;}
     if(keys.marches!==previous?.marches){rebuildMarches();visualRebuilds.marches++;}
-    else {updateMarchPositions(Date.now());syncMarchAnimation();}
+    else {updateMarchPositions(marchNow());syncMarchAnimation();}
     visualKeys=keys;
     const sceneChanged=!previous||homeVisibilityChanged||keys.home!==previous.home||keys.features!==previous.features||keys.routes!==previous.routes||keys.marches!==previous.marches;
     if(footprintChanged)resize();

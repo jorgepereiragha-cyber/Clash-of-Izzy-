@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {runInNewContext} from "node:vm";
 import {selectKingdomQualityProfile,calculateKingdomPixelRatio} from "../scripts/kingdom-quality.js";
+import {canonicalMarchTarget,createServerClock} from "../scripts/march-visual-path.js";
 const mid={deviceMemory:6,hardwareConcurrency:8,maxTextureSize:4096,viewportWidth:390};
 const strong={deviceMemory:8,hardwareConcurrency:8,maxTextureSize:8192,viewportWidth:390};
 test("automatic mobile starts lighter without changing desktop or manually selected safe tiers",()=>{
@@ -68,7 +69,7 @@ test("hidden world skips drawing and resumes with current state",async()=>{
  let renders=0,projections=0,positions=0,syncs=0;
  const ctx={disposed:false,contextLost:false,renderer:{render(){renders++;}},scene:{},camera:{},
   document:{hidden:true},sceneInViewport:true,hiddenFramesSkipped:0,renderCount:0,
-  projectTerritories(){projections++;},updateMarchPositions(){positions++;},syncMarchAnimation(){syncs++;}};
+  marchNow:()=>1234,projectTerritories(){projections++;},updateMarchPositions(now){assert.equal(now,1234);positions++;},syncMarchAnimation(){syncs++;}};
  runInNewContext(drawSource+resumeSource,ctx);
  ctx.draw();assert.equal(renders,0);
  ctx.document.hidden=false;ctx.sceneInViewport=false;ctx.draw();assert.equal(renders,0);
@@ -132,7 +133,7 @@ test("world map reuses markers, updates visible content, and evicts unloaded ent
   $:id=>id==="mapContent"?root:map,make:node,fmt:String,RESOURCE:{wood:{label:"Madeira",icon:"W"}},TERRAIN:{forest:{label:"Floresta"}},
   tacticalHome:()=>({x:0,z:0}),mapTerritories:()=>state.territories,tacticalWorldBounds:()=>({}),projectTacticalPoint:(x,z)=>({left:x,top:z}),pointInMapSector:()=>true,
   createEntityArtElement:()=>node("art"),castleCityArtId:String,worldResourceArt:()=>node("resource-art"),territoryOwner:t=>t.owner_kingdom_id?"Outro reino":"Território neutro",
-  throneVisualState:()=> "shield",worldRenderMarches:s=>s.marches,expeditionVisualCue:m=>m.cue||null,marchTimestamp:Number,
+  throneVisualState:()=> "shield",worldRenderMarches:s=>s.marches,expeditionVisualCue:m=>m.cue||null,marchTimestamp:Number,canonicalMarchTarget,worldClock:createServerClock(),
   tacticalMarches(){},applyMapViewport(){},renderDetails(){detailCalls++}};
  runInNewContext(render,ctx);
  const markers=()=>root.children.filter(n=>n.className.includes("tactical-march"));

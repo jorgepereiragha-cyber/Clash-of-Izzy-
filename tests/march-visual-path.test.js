@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {marchTimestamp,marchVisualProgress,marchVisualPoint,planMarchFormation,readMarchComposition,planMarchRepresentatives} from "../scripts/march-visual-path.js";
+import {canonicalMarchTarget,createServerClock,marchCountdown,marchTimestamp,marchVisualProgress,marchVisualPoint,planMarchFormation,readMarchComposition,planMarchRepresentatives} from "../scripts/march-visual-path.js";
 test("march uses server timing and clamps at endpoints",()=>{
  assert.equal(marchVisualProgress(50,100,200),0);
  assert.equal(marchVisualProgress(150,100,200),.5);
@@ -15,6 +15,33 @@ test("march follows rendered home rather than throne",()=>{
  assert.deepEqual(marchVisualPoint(home,target,0),{...home,heading:-Math.PI/4});
  assert.deepEqual(marchVisualPoint(home,target,.5),{x:4,z:-2,heading:-Math.PI/4});
  assert.deepEqual(marchVisualPoint(home,target,1),{...target,heading:-Math.PI/4});
+});
+test("server snapshots keep countdowns and interpolation in sync after a phone clock change",()=>{
+ const serverTime=Date.parse("2026-12-02T12:00:00Z");
+ const march={status:"marching",started_at:"2026-12-02T12:00:00Z",arrives_at:"2026-12-02T12:10:00Z"};
+ let elapsed=1_000,phoneTime=serverTime-86_400_000;
+ const clock=createServerClock(()=>elapsed,()=>phoneTime);
+ assert.equal(clock.now(),phoneTime);
+ clock.sync(serverTime);
+ elapsed+=300_000;
+ phoneTime+=365*86_400_000;
+ assert.deepEqual(marchCountdown(march,clock.now()),{seconds:300,label:"00:05:00",progress:.5});
+ clock.sync(0);
+ assert.equal(clock.now(),serverTime+300_000);
+ clock.sync(serverTime+600_000);
+ assert.equal(marchCountdown(march,clock.now()).seconds,0);
+ assert.equal(march.status,"marching");
+ assert.equal(marchCountdown({...march,arrives_at:"1970-01-01T00:00:00Z"},clock.now()),null);
+ assert.equal(marchCountdown({...march,arrives_at:"2026-12-02T11:59:59Z"},clock.now()),null);
+});
+test("canonical march targets remain available when the destination is outside the rendered sector",async()=>{
+ const march={id:1,status:"marching",arrives_at:"2026-12-02T12:10:00Z",target_x:75,target_z:0};
+ assert.deepEqual(canonicalMarchTarget(march,"absolute-v1"),{x:75,z:0});
+ assert.equal(canonicalMarchTarget(march,"legacy"),null);
+ assert.equal(canonicalMarchTarget({...march,target_x:null},"absolute-v1"),null);
+ const {worldVisualKeys}=await import("../scripts/world-map-visual-state.js");
+ const state={worldCoordinateSpace:"absolute-v1",homeX:0,homeZ:0,territories:[],marches:[march]};
+ assert.notEqual(worldVisualKeys(state).marches,worldVisualKeys({...state,marches:[{...march,target_x:76}]}).marches);
 });
 test("soldiers are attached, and road and march share visual path",async()=>{
  const src=await readFile(new URL("../world-map-3d.js",import.meta.url),"utf8");
@@ -66,7 +93,6 @@ test("active expeditions appear before history without mutating the server snaps
  assert.deepEqual(prioritizeMarches(null),[]);
 });
 test("countdown reflects the server deadline but cannot declare a completed march",async()=>{
- const {marchCountdown}=await import("../scripts/march-visual-path.js");
  const m={status:"marching",started_at:"2026-11-28 18:00:00",arrives_at:"2026-11-28 18:10:00"};
  assert.deepEqual(marchCountdown(m,Date.parse("2026-11-28T18:05:00Z")),{seconds:300,label:"00:05:00",progress:.5});
  assert.deepEqual(marchCountdown(m,Date.parse("2026-11-28T18:15:00Z")),{seconds:0,label:"00:00:00",progress:1});
@@ -94,7 +120,7 @@ test("map repaints authoritative march interpolation once after visibility and B
  const resume=src.split("function resumeVisibleMarches() {")[1]?.split("function animateMarches()")[0];
  assert.ok(resume);
  assert.match(resume,/if \(disposed \|\| contextLost\) return;/);
- assert.match(resume,/if \(!document\.hidden && sceneInViewport\) \{\s*updateMarchPositions\(Date\.now\(\)\);\s*draw\(\);\s*\}/);
+ assert.match(resume,/if \(!document\.hidden && sceneInViewport\) \{\s*updateMarchPositions\(marchNow\(\)\);\s*draw\(\);\s*\}/);
  assert.match(resume,/syncMarchAnimation\(\);/);
  assert.match(src,/visibilityChangeHandler = resumeVisibleMarches;/);
  assert.match(src,/if \(sceneInViewport !== wasVisible\) resumeVisibleMarches\(\);/);

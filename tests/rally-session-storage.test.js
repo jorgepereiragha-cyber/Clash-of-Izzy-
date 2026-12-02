@@ -1,5 +1,6 @@
 import vm from "node:vm";
 import { readFile } from "node:fs/promises";
+import { createServerClock } from "../scripts/march-visual-path.js";
 
 const src = (await readFile(new URL("../rally-ui.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
 
@@ -13,7 +14,7 @@ function runRallySession(storages, waitForResponse = () => {}) {
     await waitForResponse();
     return {ok:true,async json(){return {nodes:[],rallies:[],in_alliance:false}}};
   };
-  vm.runInNewContext(src,{window,document,fetch,console}, {filename:"rally-ui.js"});
+  vm.runInNewContext(src,{window,document,fetch,console,createServerClock}, {filename:"rally-ui.js"});
   return {status,captured,listeners};
 }
 

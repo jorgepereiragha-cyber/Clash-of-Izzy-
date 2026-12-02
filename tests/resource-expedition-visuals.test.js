@@ -20,7 +20,7 @@ test("visual adapter preserves both directions, gathering position and loaded re
 test("malformed, duplicate and legacy expedition projections are ignored",()=>{
  assert.equal(expeditionVisualRows(state(row,row)).length,1);
  assert.deepEqual(expeditionVisualRows({...state(row),worldCoordinateSpace:"legacy"}),[]);
- assert.deepEqual(expeditionVisualRows(state({...row,dueAt:99},{...row,origin:{x:"1000",z:20}},{...row,phase:"completed"})),[]);
+ assert.deepEqual(expeditionVisualRows(state({...row,dueAt:99},{...row,origin:{x:"1000",z:20}},{...row,phase:"completed"},{...row,startedAt:0})),[]);
 });
 test("visual keys invalidate march layer on phase and coordinate changes only",()=>{
  const a=worldVisualKeys(state(row)),b=worldVisualKeys(state({...row,phase:"returning",origin:node,destination:home,startedAt:200,dueAt:300}));
