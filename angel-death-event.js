@@ -78,12 +78,17 @@ export function sameAngelDeathAttackUnits(snapshot, units) {
 
 export function simulateAngelDeathAttack({ army, castleLevel = 1, heroLevel = 1, dragonLevel = 1, militaryLevel = 0, attackBonusPercent = 0, defenseBonusPercent = 0, seed = 1 }) {
   // This simulator preserves the exact tier; the Worker separately gates
-  // which tiers may participate in the live event.
+  // which tiers may participate in the live event. Assign random tie-breaks
+  // in a stable order, regardless of how the client serialized the formation.
   const stacks = (army || []).filter(row => row && Number(row.quantity) > 0 && Object.hasOwn(COMBAT_UNIT_RULES,row.unit_type)).map(row=>{
     const tier=Number(row.tier??1);
     if(!Number.isSafeInteger(tier)||tier<1||tier>19)throw new Error("Nível de tropa inválido.");
     return {unit_type:row.unit_type,tier,quantity:row.quantity};
-  });
+  }).sort((left, right) =>
+    left.unit_type === right.unit_type
+      ? left.tier - right.tier
+      : left.unit_type < right.unit_type ? -1 : 1
+  );
   if (!stacks.length) throw new Error("Selecione pelo menos uma tropa válida.");
   let totalPower = 0;
   let totalTroops = 0;

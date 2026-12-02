@@ -238,6 +238,22 @@ test("Anjo da Morte preserves T19 identity in simulation without changing the li
   for(const tier of [0,1.5,20,Number.NaN])assert.throws(()=>simulateAngelDeathAttack({army:[{unit_type:"militia",tier,quantity:100}]}),/Nível de tropa inválido/);
 });
 
+test("Anjo da Morte mantém as mesmas baixas por tipo e nível ao reordenar a formação", () => {
+  const army = [
+    {unit_type:"archer",tier:1,quantity:3},
+    {unit_type:"militia",tier:1,quantity:3},
+    {unit_type:"militia",tier:10,quantity:3},
+    {unit_type:"militia",tier:19,quantity:3}
+  ];
+  for (const seed of [1,15,410,98765]) {
+    const result = simulateAngelDeathAttack({army,castleLevel:12,seed});
+    const reversed = simulateAngelDeathAttack({army:[...army].reverse(),castleLevel:12,seed});
+    assert.deepEqual(reversed,result);
+    assert.equal(Object.values(result.losses).reduce((sum,loss)=>sum+loss,0),result.troopsLost);
+    assert.ok(army.every(({unit_type,tier,quantity})=>result.losses[unit_type+"_"+tier]<=quantity));
+  }
+});
+
 test("live Anjo da Morte validation still admits only T1 to T10",async()=>{
  const worker=await readFile(new URL("../worker.js",import.meta.url),"utf8");
  const handler=worker.slice(worker.indexOf("async function angelDeathEventAttack"),worker.indexOf("async function distributeAngelDeathRewards"));
