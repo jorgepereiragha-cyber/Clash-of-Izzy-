@@ -160,6 +160,12 @@ const SHOP_ITEMS={
  wood_small:{name:"Feixe de Madeira",icon:"🪵",desc:"+5.000 madeira",price:500,currency:"gold",gives:{wood:5000},category:"resources"},
  wood_medium:{name:"Carga de Madeira",icon:"🪵",desc:"+25.000 madeira",price:2000,currency:"gold",gives:{wood:25000},category:"resources"},
  wood_large:{name:"Estoque Real",icon:"🪵",desc:"+150.000 madeira",price:10000,currency:"gold",gives:{wood:150000},category:"resources"},
+ stone_small:{name:"Saco de Pedra",icon:"🪨",desc:"+5.000 pedra",price:500,currency:"gold",gives:{stone:5000},category:"resources"},
+ stone_medium:{name:"Carga de Pedra",icon:"🪨",desc:"+25.000 pedra",price:2000,currency:"gold",gives:{stone:25000},category:"resources"},
+ stone_large:{name:"Reserva de Pedra",icon:"🪨",desc:"+150.000 pedra",price:10000,currency:"gold",gives:{stone:150000},category:"resources"},
+ iron_small:{name:"Saco de Ferro",icon:"⛓️",desc:"+5.000 ferro",price:500,currency:"gold",gives:{iron:5000},category:"resources"},
+ iron_medium:{name:"Carga de Ferro",icon:"⛓️",desc:"+25.000 ferro",price:2000,currency:"gold",gives:{iron:25000},category:"resources"},
+ iron_large:{name:"Reserva de Ferro",icon:"⛓️",desc:"+150.000 ferro",price:10000,currency:"gold",gives:{iron:150000},category:"resources"},
  gold_small:{name:"Bolsa de Ouro",icon:"🪙",desc:"+10.000 ouro",price:100,currency:"gems",gives:{gold:10000},category:"resources"},
  gold_large:{name:"Baú de Ouro",icon:"🪙",desc:"+100.000 ouro",price:800,currency:"gems",gives:{gold:100000},category:"resources"},
  acc_5min:{name:"Acelerador 5 min",icon:"⚡",desc:"Item de aceleração de construção",price:20,currency:"gems",gives:{acc_5min:1},category:"accelerators"},
@@ -1212,7 +1218,7 @@ async function gameAction(env,playerId,body){
     if(result.meta?.changes)await env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) VALUES(?,?,?)").bind(k.id,"skin_set_piece_unequipped",JSON.stringify({slot})).run();
   }else if(type==="cosmetic_buy"){
     await ensureCosmeticDefaults(env,k.id);
-    const id=String(body.skin||""),skin=COSMETIC_SKINS[id];
+    const id=String(body.skin||""),skin=Object.hasOwn(COSMETIC_SKINS,id)?COSMETIC_SKINS[id]:null;
     if(!skin)return json({error:"Skin inválida."},400);
     const price=Math.max(1,Math.floor(Number(skin.price)||0));
     const result=await env.DB.batch([
