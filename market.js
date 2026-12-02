@@ -10,6 +10,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
   const nodeTypes = {food:"farm",wood:"forest",stone:"quarry",iron:"mine"};
   const rarityNames = {white:"Branco · Comum",blue:"Azul · Raro",purple:"Roxo · Épico",gold:"Dourado · Lendário"};
   const shieldItems = ["shield_8h","shield_3d"];
+  const requiresShieldAccess=(id,item)=>shieldItems.includes(id)||Object.keys(item?.gives||{}).some(key=>shieldItems.includes(key));
   const acceleratorSeconds = {
     acc_5min:300,acc_1h:3600,acc_8h:28800,acc_1d:86400,
     train_1h:3600,train_8h:28800,res_1h:3600,res_8h:28800
@@ -135,7 +136,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
         price.append(node("s","market-original",fmt(offer.originalPrice)),node("span","market-discount","−"+fmt(offer.discount)+"%"));
       }
       card.append(price);
-      const locked=shieldItems.includes(offer.id)&&!state.shop.castleShield?.available;
+      const locked=requiresShieldAccess(offer.id,offer)&&!state.shop.castleShield?.available;
       if(locked)card.append(node("p","market-note","Proteção PvP do castelo indisponível."));
       const unavailable=offerStatus(card,offer.stock,costs);
       card.append(button("COMPRAR OFERTA","buy",{item:offer.id,source:"merchant"},locked||unavailable||rotationExpired()));
@@ -279,7 +280,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
       const card=node("article","market-card");
       card.append(node("div","market-icon",item.icon||"🎁"),node("h3","",item.name),node("p","",item.desc||"Item do catálogo do reino."));
       card.append(costsLine({[item.currency]:item.price}));
-      const locked=shieldItems.includes(id)&&!state.shop.castleShield?.available;
+      const locked=requiresShieldAccess(id,item)&&!state.shop.castleShield?.available;
       if(locked)card.append(node("p","market-note","Proteção PvP do castelo indisponível."));
       card.append(button("COMPRAR","buy",{item:id,source:"shop"},locked||balance(item.currency)<item.price));
       root.append(card);
