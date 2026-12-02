@@ -308,6 +308,7 @@ function scheduleResourceDensity(){
  });
 }
 for(const event of ["coi:map-viewport-changed","coi:world-map-3d-ready","coi:world-map-projection-changed","coi:world-map-2d-fallback","coi:tactical-bounds-changed","resize"])window.addEventListener(event,scheduleResourceDensity);
+$("mapContent")?.addEventListener("transitionend",event=>{if(event.propertyName==="transform")scheduleResourceDensity();});
 function projectResourceNodes(){
  const map=$("mapContent"),host=$("worldMap");
  if(!map)return;

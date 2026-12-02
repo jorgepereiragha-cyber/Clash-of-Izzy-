@@ -84,3 +84,29 @@ test("mobile expedition actions retain comfortable touch targets without horizon
     expect(rect.x + rect.width).toBeLessThanOrEqual(361);
   }
 });
+
+test("dense 100-node resource map keeps all list entries and reveals selected hidden node", async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(()=>{
+    localStorage.setItem("coi_graphics_preference","2d");
+    localStorage.setItem("coi_game_token","dense-resource-fixture");
+  });
+  await fixtureWorldState(page);
+  const nodes=Array.from({length:100},(_,i)=>({
+    id:"node_"+String(i+1).padStart(3,"0"),node_type:"farm",level:1,
+    map_x:10+i%10,map_y:10+Math.floor(i/10),current_resources:5000000,max_resources:5000000,
+    collection_amount:5000000,regen_rate:100,last_regen:0,occupied_by:null,reserved_by_rally:null
+  }));
+  await page.route("**/api/game/rally/world",route=>route.fulfill({json:{nodes,rallies:[],in_alliance:false}}));
+  await page.goto("/world.html");
+  await expect(page.locator(".resource-node-pin")).toHaveCount(100);
+  await expect(page.locator(".resource-node-card")).toHaveCount(100);
+  await expect.poll(()=>page.locator(".resource-node-pin[data-density-hidden]").count()).toBeGreaterThan(0);
+  const hiddenId=await page.locator(".resource-node-pin[data-density-hidden]").first().getAttribute("data-node-id");
+  await page.locator('.resource-node-card[data-node-id="'+hiddenId+'"]').getByRole("button",{name:"Ver no mapa"}).click();
+  const chosen=page.locator('.resource-node-pin[data-node-id="'+hiddenId+'"]');
+  await expect(chosen).toHaveAttribute("aria-pressed","true");
+  await expect(chosen).toBeVisible();
+  await expect(page.locator(".resource-node-card")).toHaveCount(100);
+  await expect(page.locator("#resourceMapVisibleCount")).toContainText("visíveis no mapa");
+});
