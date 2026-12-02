@@ -2,6 +2,7 @@
 
 Status: proposta em homologação, sem comercialização ativa.
 
+O checkout de apoio foi encerrado. A página de metas consulta o histórico confirmado e indica a loja do APK. O webhook continua conciliando as cobranças de apoio já iniciadas.
 
 ## Boas-vindas e composição dos pacotes diários
 - Boas-vindas gratuito: reaproveitar `onboarding_bonus_claims` e o tutorial autenticado; preservar 500 diamantes, acrescentar 50.000 comida, 50.000 madeira, 25.000 pedra, 10.000 ferro, 10 aceleradores de construção de 1h, 10 de treino de 1h, 5 de ciência de 1h e 2 livros de EXP. Resgate único, sem duplicar o correio welcome_v1 nem recriar recompensas para jogadores que já resgataram. Valores propostos de balanceamento.

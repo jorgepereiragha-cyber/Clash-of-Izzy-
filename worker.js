@@ -52,7 +52,6 @@ import { matchesDailyPackage, dailyPackageSaleError, DAILY_PACKAGE_COOLDOWN_HOUR
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
 import { handleDailyReward } from "./daily-rewards.js";
 import { handleOnboarding } from "./onboarding-bonus.js";
-import { createSupportCheckout } from "./support-orders.js";
 import { betaAccessGuard } from "./beta-access.js";
 import { productionWindow } from "./production-clock.js";
 import {activateCastleShield,castleShieldState,castleShieldsEnabled,containsCastleShield} from "./castle-shield.js";
@@ -2472,20 +2471,22 @@ export default {
       return json({error:"Estatísticas temporariamente indisponíveis."},503);
     }
   }
+  if(url.pathname==="/api/support/checkout"){
+    return json({error:"O checkout de apoio foi encerrado. Os pacotes diários estão na loja do aplicativo.",code:"LEGACY_PACKAGE_DISABLED"},410);
+  }
   if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
   if(url.pathname.startsWith("/api/account/"))return await handlePlayerAccountRoute(request,env,{json,readBody,gameIdentity,rateLimitDecision});
   // Fail closed for NEW sales; existing signed provider webhooks still reconcile.
   if(env.COMMERCIAL_SALES_ENABLED!=="true"){
     if(url.pathname==="/api/store/payment-methods"&&request.method==="GET")
       return json({mercadoPago:false,nubankPix:false});
-    if(request.method==="POST"&&["/api/store/purchase-request","/api/store/checkout","/api/store/pix-instructions","/api/support/checkout"].includes(url.pathname))
+    if(request.method==="POST"&&["/api/store/purchase-request","/api/store/checkout","/api/store/pix-instructions"].includes(url.pathname))
       return json({error:"Vendas temporariamente desativadas.",code:"COMMERCIAL_SALES_DISABLED"},503);
   }
-  if(request.method==="POST"&&["/api/store/checkout","/api/support/checkout"].includes(url.pathname)&&env.MP_PAYMENTS_ENABLED!=="true")
+  if(request.method==="POST"&&url.pathname==="/api/store/checkout"&&env.MP_PAYMENTS_ENABLED!=="true")
     return json({error:"Mercado Pago ainda não habilitado.",code:"MP_NOT_CONFIGURED"},503);
   const mpRouteResponse=await handleMercadoPagoRoute(request,env,{json,readBody,gameIdentity,rateLimitDecision});
   if(mpRouteResponse)return mpRouteResponse;
-  if(url.pathname==="/api/support/checkout")return await createSupportCheckout(request,env,{json,readBody,gameIdentity,rateLimitDecision});
    if(url.pathname==="/api/config/valhalla"&&request.method==="GET")return await handleValhallaConfig(request,env);
   if(url.pathname==="/api/beta/signup"&&request.method==="POST"){
     const ip=request.headers.get("CF-Connecting-IP")||"unknown";

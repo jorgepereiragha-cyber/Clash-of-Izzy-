@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#0b1930">
 <meta name="description" content="Acompanhe as metas de desenvolvimento de Clash of Eldoria.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Apoie o Clash of Eldoria — Desenvolvimento medieval">
-<meta property="og:description" content="Ajude a expandir Eldoria e acompanhe as metas verificadas do projeto.">
+<meta property="og:title" content="Metas de desenvolvimento de Clash of Eldoria">
+<meta property="og:description" content="Acompanhe as metas verificadas de Clash of Eldoria.">
 <meta property="og:image" content="https://clash-of-izzy-portal.jorgepereiragha.workers.dev/assets/brand/royal-king.webp">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<title>Apoie o desenvolvimento — Clash of Eldoria</title>
+<title>Metas de desenvolvimento — Clash of Eldoria</title>
 <style>
 :root{color-scheme:dark;--gold:#f0c472;--ink:#f8f1df;--muted:#c9d3e5;--night:#08162b}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
@@ -26,14 +26,10 @@ p{margin:10px 0;color:var(--muted)}
 section{margin:30px 0;padding:24px;border:1px solid #aa8853;background:linear-gradient(145deg,#142f51,#0b1a31);border-radius:16px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
 .goal{padding:18px;border-radius:12px;background:#0b1b35;border:1px solid #697792}
-button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 18px;border-radius:10px;background:linear-gradient(#ffe1a6,#d6a151);color:#101827;border:1px solid #f4ca78;font:800 15px system-ui;text-decoration:none;cursor:pointer}
-button:disabled{opacity:.55;cursor:not-allowed}
-.button.secondary,button.secondary{background:#1b3556;color:var(--ink);border-color:#a58c5d}
-.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
 .goal small{display:block;margin-top:5px;color:#c2d0e4}
 .progress{height:14px;background:#23364c;border-radius:9px;overflow:hidden;margin-top:12px}
 .progress span{display:block;height:100%;width:0;background:#deb467}
-#voluntaryStatus,#statsStatus{font-size:14px;white-space:pre-wrap}
+#statsStatus{font-size:14px;white-space:pre-wrap}
 details{border:1px solid #6c7890;padding:15px;margin-top:10px;border-radius:10px}
 summary{cursor:pointer;color:#f7dca6;font-weight:700}
 footer{padding:15px 0 50px;color:#a4b8d2;font-size:13px;text-align:center}
@@ -44,7 +40,7 @@ footer{padding:15px 0 50px;color:#a4b8d2;font-size:13px;text-align:center}
 <body>
 <header><strong>CLASH OF ELDORIA</strong><a href="/portal.html">Voltar ao portal</a></header>
 <main>
-<div class="hero"><div class="eyebrow">Desenvolvimento independente</div><h1>Apoie a construção de Eldoria</h1><p>Acompanhe as metas de servidor, eventos e arte de Clash of Eldoria.</p></div>
+<div class="hero"><div class="eyebrow">Desenvolvimento independente</div><h1>A construção de Eldoria</h1><p>Acompanhe as metas de servidor, eventos e arte de Clash of Eldoria.</p></div>
 <section aria-labelledby="goals-title"><h2 id="goals-title">Metas verificáveis</h2><p>As metas somam as contribuições e compras históricas de apoio já confirmadas. Cada real é alocado à próxima meta na ordem indicada.</p>
 <div class="grid">
 <article class="goal"><h3>Servidor e estabilidade</h3><strong id="goal0amount">Aguardando dados…</strong><div class="progress" role="progressbar" aria-label="Meta servidor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="goal0bar"></span></div><small>Meta: R$ 2.000</small></article>
@@ -52,21 +48,10 @@ footer{padding:15px 0 50px;color:#a4b8d2;font-size:13px;text-align:center}
 <article class="goal"><h3>Arte 3D e texturas</h3><strong id="goal2amount">Aguardando dados…</strong><div class="progress" role="progressbar" aria-label="Meta arte" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="goal2bar"></span></div><small>Meta: R$ 3.000</small></article>
 </div><p id="statsStatus" role="status" aria-live="polite">Consultando contadores reais do banco do jogo…</p></section>
 <section aria-labelledby="daily-title"><h2 id="daily-title">Pacotes diários</h2><p>Consulte o catálogo diário na loja do aplicativo Android.</p></section>
-<section id="contribuicao" aria-labelledby="voluntary-title">
-<h2 id="voluntary-title">Contribuição voluntária, sem recompensas</h2>
-<p>Se preferir apoiar o projeto sem comprar diamantes, escolha um valor abaixo. Esta modalidade não dá acesso a heróis, skins, VIP, diamantes ou vantagens no jogo. Nenhuma vantagem pode ser desbloqueada pelo navegador.</p>
-<div class="actions" aria-label="Valores de contribuição voluntária">
-<button type="button" data-voluntary="escudeiro">Contribuir R$ 10</button>
-<button type="button" data-voluntary="cavaleiro">Contribuir R$ 50</button>
-<button type="button" data-voluntary="senhor">Contribuir R$ 200</button>
-</div>
-<p id="voluntaryStatus" role="status" aria-live="polite">Esta modalidade requer uma conta de jogador e checkout seguro do Mercado Pago.</p>
-</section>
 <section aria-labelledby="roadmap-title"><h2 id="roadmap-title">Roteiro de evolução</h2>
 <div class="grid"><div><strong>Validação</strong><p>Instalação Android, tutorial e primeiros jogadores reais.</p></div><div><strong>Comunidade</strong><p>Feedback, correção de problemas e eventos mundiais.</p></div><div><strong>Escala</strong><p>Melhorias visuais, balanceamento e novos mapas conforme a base de jogadores crescer.</p></div></div></section>
 <section><h2>Perguntas frequentes</h2>
 <details><summary>O jogo é gratuito?</summary><p>O acesso básico foi planejado como gratuito. Os pacotes são opcionais e não substituem a publicação do APK oficial assinado.</p></details>
-<details><summary>Posso pagar sem criar conta?</summary><p>Para contribuir, entre na sua conta no aplicativo.</p></details>
 <details><summary>As metas representam dinheiro já recebido?</summary><p>Sim. Apenas compras históricas de apoio e contribuições voluntárias aprovadas são contabilizadas. O indicador não inclui outras receitas do jogo.</p></details>
 </section>
 </main>
@@ -79,14 +64,6 @@ const portalOrigin="https://clash-of-izzy-portal.jorgepereiragha.workers.dev";
 const isPortal=location.origin===portalOrigin;
 const gameOrigin=isPortal?mainOrigin:location.origin;
 const currency=cents=>(Number(cents)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-function readSupportToken(){
-  // A browser can deny one storage while a linked game session exists in the other.
-  for(const getter of [()=>window.localStorage,()=>window.sessionStorage]){
-   try{const saved=getter().getItem("coi_game_token");if(saved)return saved;}catch{}
-  }
-  return "";
- }
- const token=readSupportToken;
 async function loadStats(){
  try{
   const response=await fetch(gameOrigin+"/api/public/stats",{cache:"no-store"});
@@ -110,36 +87,6 @@ async function loadStats(){
   document.getElementById("statsStatus").textContent="Os dados financeiros não puderam ser verificados. Nenhum valor estimado será exibido.";
  }
 }
-async function jsonPost(path,payload,authToken){
- const response=await fetch(gameOrigin+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+authToken},body:JSON.stringify(payload)});
- const result=await response.json().catch(()=>({}));
- if(!response.ok)throw Error(result.error||"Solicitação não concluída.");
- return result;
-}
-const voluntaryStatus=document.getElementById("voluntaryStatus");
-const contributionKeys=new Map();
-let voluntaryBusy=false;
-document.querySelectorAll("[data-voluntary]").forEach(button=>button.addEventListener("click",async()=>{
- if(isPortal){location.assign(mainOrigin+"/apoie.html#contribuicao");return;}
- const auth=token();
- if(!auth){voluntaryStatus.textContent="Entre na sua conta dentro do aplicativo para contribuir.";return;}
- if(voluntaryBusy)return;
- voluntaryBusy=true;
- for(const el of document.querySelectorAll("[data-voluntary]"))el.disabled=true;
- const tier=button.dataset.voluntary;
- const key=contributionKeys.get(tier)||crypto.randomUUID().replaceAll("-","");
- contributionKeys.set(tier,key);
- voluntaryStatus.textContent="Preparando contribuição pelo Mercado Pago…";
- try{
-  const data=await jsonPost("/api/support/checkout",{tier,requestKey:key},auth);
-  const url=new URL(String(data.checkoutUrl||""));
-  const host=url.hostname.toLowerCase();
-  if(url.protocol!=="https:"||!(host==="mercadopago.com.br"||host.endsWith(".mercadopago.com.br")||host==="mercadopago.com"||host.endsWith(".mercadopago.com")))throw Error("Destino de cobrança não autorizado.");
-  location.assign(url.href);
- }catch(error){voluntaryStatus.textContent=String(error?.message||"Falha ao criar contribuição.");}
- finally{voluntaryBusy=false;for(const el of document.querySelectorAll("[data-voluntary]"))el.disabled=false;}
-}));
-
 void loadStats();
 })();
 </script>
