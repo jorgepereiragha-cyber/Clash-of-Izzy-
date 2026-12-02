@@ -1,3 +1,4 @@
+import {civilizationSelectionEnabled,readCivilizationState,selectCivilization,inspectCivilizationSchema} from "./civilization-state.js";
 import {huntProgressView,huntCombatForKingdom} from "./monster-hunt-state.js";
 import {worldMonsterPreview, worldMonstersEnabled} from "./world-monsters.js";
 import {parseWorldSector, readWorldSector} from "./world-map-sector.js";
@@ -1043,7 +1044,8 @@ async function gameState(env,playerId){
   ]):null;
   const specialCityBuildings=specialCityEnabled(env)?(await env.DB.prepare("SELECT building_type,grid_x,grid_z,width,height FROM city_special_buildings WHERE kingdom_id=? ORDER BY building_type").bind(kingdom.id).all()).results||[]:[];
   const resourceExpeditions=expeditionAccountingEnabled(env)?await listKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id}):[];
-  return {resourceExpeditions,resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:canonicalWorldEnabled(env)?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
+  const civilizationState=civilizationSelectionEnabled(env)?await readCivilizationState(env.DB,kingdom.id):null;
+  return {civilizationState,resourceExpeditions,resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:canonicalWorldEnabled(env)?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
     cityDefenses:advancedState?.[1]?.results||[],playerProgression:advancedState?.[2]||null,
     defenseCatalog:advancedState?DEFENSE_CATALOG:null,castleVip:getCastleVipState(fresh),equipmentFragments,dragonCollection,mailbox:mailRows.results||[],equipment,heroEquipment,equipmentCatalog,equipmentResearch,equipmentProgression,equipmentBonuses:activeGear,activeCastleSkin,cosmetics,castleSkins:castleSkins.results||[],heroShop,player:{player_id:p.player_id,name:p.name,nickname:p.nickname||null,gems:p.gems},pets:petState.pets,petBonuses:petState.bonuses,petGold:petState.gold,kingdom:fresh,shop,castleMaterials:CASTLE_MATERIALS,recentEvents:recentEvents.results||[],inventoryItems:inventoryItems.results||[],cityLayout:cityLayoutConfig(),buildings:buildings.results||[],troops:troops.results||[],heroes:heroes.results||[],heroInventory:(heroInventory.results||[]).map(heroView),heroSummonOdds:getHeroSummonOdds(),heroSummonHistory:heroHistory.results||[],dragon,research:research.results||[],researchBonuses:{troopDefensePercent:Math.min(30,Math.max(0,Number((research.results||[]).find(x=>x.research_key==="defense")?.level||0)))},combatBonuses:{castlePowerPercent:Math.min(30,Math.max(0,Number(fresh?.castle_level||1))),castleSkinAttackPercent:activeCastleSkin.attackPercent,castleSkinDefensePercent:activeCastleSkin.defensePercent,legendarySetActive:activeGear.legendarySetActive===true},territories:territories.results||[],marches:marches.results||[],battleReports:reports.results||[],alliance:allianceDetails,pendingInvites:pendingInvites.results||[],queues:queues.results||[],totalTroops,fieldTroops,rallyTroops,queuedTraining,armyCount,troopCapacity,marchCapacity:marchLimit,marchSlots:marchQueues};
 }
@@ -1057,7 +1059,11 @@ async function gameAction(env,playerId,body){
   const type=String(body.type||"");
   let battleOutcome=null;
 
-  if(type==="set_nickname"){
+  if(type==="civilization_select"){
+    if(!civilizationSelectionEnabled(env))return json({error:"Seleção de civilização ainda não habilitada."},503);
+    const result=await selectCivilization(env.DB,k.id,body);
+    if(!result.ok)return json({error:result.error},result.status);
+  }else if(type==="set_nickname"){
     const nickname=String(body.nickname||"").normalize("NFKC").trim();
     if(!/^[\p{L}\p{N}_-]{3,20}$/u.test(nickname))return json({error:"Use um nickname de 3 a 20 caracteres: letras, números, _ ou -."},400);
     const nicknameKey=nickname.toLocaleLowerCase("en-US");
@@ -2376,6 +2382,11 @@ export default {
     if(env.ENVIRONMENT==="beta")requiredTables.push("beta_invites","beta_access_sessions","beta_redeem_attempts","world_monsters","monster_hunt_progress","monster_hunt_marches");
     if(env.ENVIRONMENT==="preview"&&canonicalWorldEnabled(env))requiredTables.push("world_monsters");
     if(requireExpeditionSchema)requiredTables.push("resource_expeditions");
+    if(civilizationSelectionEnabled(env)){
+      checks.civilizationSchema=false;
+      if(!requireExpeditionSchema)requiredTables.push("resource_expeditions");
+      requiredTables.push("kingdom_civilization","civilization_progress");
+    }
     // Every enabled 4X environment must fail readiness until migration 0041 exists.
     if(advanced4xEnabled(env))requiredTables.push("intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger");
     let missingTables=[...requiredTables];
@@ -2398,7 +2409,8 @@ export default {
         }
         // 0046 must be present before individual dragon queries are accepted.
         await env.DB.prepare("SELECT level,experience,bond FROM kingdom_dragons LIMIT 0").all();
-        checks.schema=missingTables.length===0&&missingTriggers.length===0&&(!requireExpeditionSchema||checks.expeditionSchema===true);
+        if(civilizationSelectionEnabled(env))checks.civilizationSchema=await inspectCivilizationSchema(env.DB);
+        checks.schema=missingTables.length===0&&missingTriggers.length===0&&(!requireExpeditionSchema||checks.expeditionSchema===true)&&(!civilizationSelectionEnabled(env)||checks.civilizationSchema===true);
       }catch(error){
         console.error("health_check_failed",String(error?.message||error));
       }
@@ -2796,7 +2808,7 @@ export default {
         if(!player)return json({error:"Jogador não encontrado."},404);
         await env.DB.prepare("INSERT INTO feedback(player_id,rating,text) VALUES(?,?,?)")
           .bind(player.id,rating,feedbackText||null).run();
-        return json({success:true,message:"Feedback recebido. Obrigado por ajudar a melhorar o Clash of Izzy."},201);
+        return json({success:true,message:"Feedback recebido. Obrigado por ajudar a melhorar o Clash of Eldoria."},201);
       }
       if(url.pathname==="/api/game/state"&&request.method==="GET"){
         const limited=await rateLimitDecision(env,"game-state-player",playerId,120,60);

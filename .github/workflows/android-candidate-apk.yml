@@ -112,6 +112,7 @@ jobs:
           [[ "$metadata" == *"name='com.clashofizzy.android'"* ]] || exit 1
           [[ "$metadata" == *"versionCode='$ANDROID_VERSION_CODE'"* ]] || exit 1
           [[ "$metadata" == *"versionName='$ANDROID_VERSION_NAME'"* ]] || exit 1
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$src" | grep -Fx "application-label:'Clash of Eldoria'" > /dev/null || { echo "::error::Nome oficial do APK incorreto."; exit 1; }
           cp "$src" "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk"
           (cd "$RUNNER_TEMP" && sha256sum clash-of-izzy-android-candidato-interno.apk > clash-of-izzy-android-candidato-interno.apk.sha256)
           (cd "$RUNNER_TEMP" && sha256sum -c clash-of-izzy-android-candidato-interno.apk.sha256)

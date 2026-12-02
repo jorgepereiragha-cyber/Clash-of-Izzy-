@@ -2,9 +2,9 @@ name: Clash of Izzy CI
 
 on:
   push:
-    branches: [main, release/integracao-oficial-20261128, perf/eldoria-mobile-light-profile-20261129, perf/eldoria-frame-window-evidence-20261129]
+    branches: [main, release/integracao-oficial-20261128, perf/eldoria-mobile-light-profile-20261129, perf/eldoria-frame-window-evidence-20261129, feat/eldoria-civilizations-lab-20261129]
   pull_request:
-    branches: [main, release/one-shared-realm-early-access, release/integracao-oficial-20261128, fix/eldoria-reconcile-main-580-20261129]
+    branches: [main, release/one-shared-realm-early-access, release/integracao-oficial-20261128, fix/eldoria-reconcile-main-580-20261129, perf/eldoria-frame-window-evidence-20261129]
 
 concurrency:
   group: clash-of-izzy-ci-${{ github.ref }}

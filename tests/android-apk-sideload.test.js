@@ -194,3 +194,12 @@ test('abertura nativa tem progresso real, visualização protegida e não libera
   assert.ok(finished.indexOf('postVisualStateCallback')<finished.indexOf('loadingPanel.setVisibility(View.GONE)'));
   assert.match(finished,/startupProgress\.setProgress\(100\);/);
 });
+
+
+test("Eldoria APK retains legacy install identity and pauses timers only when stopped",()=>{
+ assert.match(activity,/ClashOfIzzyAndroid\/1 ClashOfEldoriaAndroid\/1/);
+ assert.match(activity,/protected void onStop\(\)\s*\{\s*if \(webView != null\) webView\.pauseTimers\(\);\s*super\.onStop\(\)/);
+ assert.match(activity,/protected void onStart\(\)\s*\{\s*super\.onStart\(\);\s*if \(webView != null\) webView\.resumeTimers\(\)/);
+ assert.doesNotMatch(activity.slice(activity.indexOf("protected void onPause()"),activity.indexOf("protected void onStop()")),/pauseTimers\(/);
+ for(const path of [".github/workflows/android-apk.yml",".github/workflows/android-candidate-apk.yml",".github/workflows/publicar-apk-android.yml"]){assert.ok(read(path).includes("application-label:'Clash of Eldoria'"),path);}
+});

@@ -154,3 +154,6 @@ expedition-schema-health.js
 # Keep maintenance scripts and server-only invalidation code out of browser uploads.
 scripts/*.sh
 scripts/eldoria-world-notify.js
+
+# Civilization persistence and D1 writes remain server-only.
+civilization-state.js

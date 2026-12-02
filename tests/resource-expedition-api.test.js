@@ -41,6 +41,9 @@ test("worker route shares existing authenticated military quotas and checks migr
  assert.match(worker, /if\s*\(\s*requireExpeditionSchema\s*\)\s*requiredTables\.push\s*\(\s*["']resource_expeditions["']\s*\)/);
  assert.match(worker, /checks\.expeditionSchema\s*=\s*await\s+inspectExpeditionSchema\s*\(\s*env\.DB\s*\)/);
  assert.match(worker, /\(\s*!requireExpeditionSchema\s*\|\|\s*checks\.expeditionSchema\s*===\s*true\s*\)/);
+ assert.ok(worker.includes('requiredTables.push("kingdom_civilization","civilization_progress")'));
+ assert.ok(worker.includes("checks.civilizationSchema=await inspectCivilizationSchema(env.DB)"));
+ assert.ok(worker.includes("(!civilizationSelectionEnabled(env)||checks.civilizationSchema===true)"));
  for(const flag of ["BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED"])assert.equal(JSON.parse(config).vars[flag],"false");
  for(const file of ["resource-expeditions.js","resource-expedition-accounting.js","resource-expedition-api.js"])assert.ok(ignore.split(/\r?\n/).includes(file));
 });

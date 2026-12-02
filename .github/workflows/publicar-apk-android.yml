@@ -161,6 +161,7 @@ jobs:
           [[ "$actual_cert" == "$normalized_cert" ]] || { echo "::error::Certificado APK diferente do aprovado; release cancelada."; exit 1; }
           package_info="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$src" | sed -n '1p')"
           [[ "$package_info" == *"name='com.clashofizzy.android'"* && "$package_info" == *"versionCode='$ANDROID_VERSION_CODE'"* && "$package_info" == *"versionName='$ANDROID_VERSION_NAME'"* ]] || { echo "::error::Pacote ou versao Android nao corresponde ao esperado."; exit 1; }
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$src" | grep -Fx "application-label:'Clash of Eldoria'" > /dev/null || { echo "::error::Nome oficial do APK incorreto."; exit 1; }
           cp "$src" "$RUNNER_TEMP/clash-of-izzy-android.apk"
           test -s "$RUNNER_TEMP/clash-of-izzy-android.apk"
           (cd "$RUNNER_TEMP" && sha256sum clash-of-izzy-android.apk > clash-of-izzy-android.apk.sha256)

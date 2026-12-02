@@ -111,7 +111,8 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true); // O motor web do jogo requer JavaScript.
         // The trusted site detects the Android shell and requests Credential Manager,
         // never a Google OAuth redirect embedded in Android WebView.
-        settings.setUserAgentString(settings.getUserAgentString() + " ClashOfIzzyAndroid/1");
+        // Keep the existing detection token for backwards compatibility.
+        settings.setUserAgentString(settings.getUserAgentString() + " ClashOfIzzyAndroid/1 ClashOfEldoriaAndroid/1");
         settings.setDomStorageEnabled(true); // Sessão e preferências da conta.
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -675,6 +676,21 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (webView != null) webView.onResume();
+    }
+
+    // This single-activity shell owns both WebViews. Unlike onPause(), pauseTimers
+    // also suspends JS timers process-wide. Only stop them when fully backgrounded,
+    // not merely when the native account picker or a transient dialog is visible.
+    @Override
+    protected void onStop() {
+        if (webView != null) webView.pauseTimers();
+        super.onStop();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (webView != null) webView.resumeTimers();
     }
 
     @Override
