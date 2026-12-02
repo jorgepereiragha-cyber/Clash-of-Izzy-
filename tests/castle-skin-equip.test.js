@@ -70,3 +70,43 @@ test("all themed equipped skins have matching city and map artwork",async()=>{
   }
   for(const value of [null,0,10,11,13,"__proto__"])assert.equal(castleCityArtId(value),"castle");
 });
+
+test("city stays visually themed without WebGL or a decoded atlas", async () => {
+  const {castleSkinPalettes}=await import("../scripts/castle-skin-visuals.js");
+  const html=await read("kingdom.html");
+  const tableStart=html.indexOf("const cityCastleSkinPalettes=");
+  const canvasSource=html.slice(tableStart>=0?tableStart:html.indexOf("function drawKingdomScene("),html.indexOf('window.addEventListener("coi:entity-art-ready"'));
+  const svgSource=html.slice(html.indexOf("function cityBuildingArt("),html.indexOf("function render(){const k=state.kingdom"));
+  const fills=[];
+  const nothing=()=>{};
+  const bounds=()=>({width:360,height:360,left:0,top:0});
+  const ctx=new Proxy({createLinearGradient:()=>({addColorStop:nothing}),fill(){fills.push(this.fillStyle);}},{
+    get:(target,key)=>Reflect.has(target,key)?Reflect.get(target,key):nothing
+  });
+  const icon={getBoundingClientRect:bounds};
+  const button={classList:{add:nothing,remove:nothing},querySelector:()=>icon};
+  const canvas={getBoundingClientRect:bounds,getContext:()=>ctx};
+  const host={getBoundingClientRect:bounds,querySelectorAll:()=>[button],classList:{contains:()=>false}};
+  const document={getElementById:id=>id==="city"?host:canvas};
+  const window={devicePixelRatio:1};
+  const render=new Function("window","document","esc",canvasSource+svgSource+"\nreturn {drawKingdomScene,cityBuildingArt};")(window,document,String);
+  for(const [id,{wall,roof,banner}] of Object.entries(castleSkinPalettes)){
+    const themed="castle-"+id;
+    assert.ok(render.cityBuildingArt("castle","",id,30).includes("icons.svg#"+themed+'"'),themed+" missing from initial SVG");
+    fills.length=0;
+    render.drawKingdomScene([{building_type:"castle",level:30}],id);
+    for(const color of [wall,roof,banner])assert.ok(fills.includes(color),themed+" missing "+color+" before atlas");
+    let asset;
+    window.__coiDrawCityEntityArt=(_ctx,params)=>(asset=params,true);
+    render.drawKingdomScene([{building_type:"castle",level:30}],id);
+    assert.equal(asset.id,themed);
+    assert.equal(asset.tier,30);
+    delete window.__coiDrawCityEntityArt;
+  }
+  for(const id of [0,10,11,13,"__proto__"]){
+    assert.ok(render.cityBuildingArt("castle","",id,30).includes('icons.svg#castle-stage-4"'));
+    fills.length=0;
+    render.drawKingdomScene([{building_type:"castle",level:30}],id);
+    assert.ok(fills.includes("#9b805c"),"unknown skin must retain original art");
+  }
+});
