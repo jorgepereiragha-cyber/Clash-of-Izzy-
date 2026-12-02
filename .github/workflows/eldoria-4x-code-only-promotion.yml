@@ -20,6 +20,10 @@ on:
         description: "SHA completo da main revisado e autorizado para publicar (obrigatorio em deploy)"
         type: string
         required: false
+      approved_previous_sha:
+        description: "SHA completo da versao 4X anterior, confirmado antes do deploy (obrigatorio se 4X ja ativo)"
+        type: string
+        required: false
       preview_proof_run_id:
         description: "Run de homologacao HTTP 4X Preview aprovado no SHA atual (obrigatorio em deploy)"
         type: string
@@ -59,7 +63,9 @@ jobs:
           # Preflight checks prior infrastructure; only post-deploy may require the target SHA.
           pre=s.rsplit("- name: Registrar versao anterior",1)[1].split("- name: Publicar apenas Worker",1)[0]
           assert "assertInfrastructureOnlyServer(health,response.status)" in pre and "EXPECTED_ELDORIA_SHA" not in pre
-          assert 'assertAndroidReleaseServer(health,response.status,"6c2561fc59cac916f18bda12130d009d6a868058")' in pre
+          assert 'assertAndroidReleaseServer(health,response.status,approvedPreviousSha)' in pre
+          assert 'previousSha!==approvedPreviousSha' in pre and 'APPROVED_PREVIOUS_SHA' in pre
+          assert '^[a-f0-9]{40}$' in pre
           assert 'previousSha===process.env.TARGET_SHA' in pre
           assert 'health.commercialReadiness' in pre
           assert 'assert os.environ["APPROVED_TARGET_SHA"]==target' in s
@@ -257,6 +263,8 @@ jobs:
           node scripts/check-worker-only-payment-state.mjs
       - name: Registrar versao anterior e confirmar estado 4X e comercial
         if: ${{ inputs.audit_only == false }}
+        env:
+          APPROVED_PREVIOUS_SHA: ${{ inputs.approved_previous_sha }}
         run: |
           set -euo pipefail
           # Before deployment, validate the existing infrastructure, not the future release SHA.
@@ -268,7 +276,9 @@ jobs:
           const previousSha=typeof health.releaseSha==="string" && /^[a-f0-9]{40}$/.test(health.releaseSha) ? health.releaseSha : "not-reported";
           if(previousSha===process.env.TARGET_SHA)throw Error("SHA alvo ja publicado; auditar sem novo deploy");
           if(health.gameplayReadiness?.advanced4x===true){
-            assertAndroidReleaseServer(health,response.status,"6c2561fc59cac916f18bda12130d009d6a868058");
+            const approvedPreviousSha=process.env.APPROVED_PREVIOUS_SHA || "";
+            if(!/^[a-f0-9]{40}$/.test(approvedPreviousSha)||previousSha!==approvedPreviousSha)throw Error("SHA 4X anterior deve corresponder a versao explicitamente aprovada");
+            assertAndroidReleaseServer(health,response.status,approvedPreviousSha);
             console.log("Previous public release SHA: "+previousSha+"; existing 4X release verified; preserve gameplay");
           }else{
             assertInfrastructureOnlyServer(health,response.status);
