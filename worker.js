@@ -5,6 +5,7 @@ import {parseWorldSector, readWorldSector} from "./world-map-sector.js";
 import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
 import {dispatchMonsterHunt, monsterHuntSettlement} from "./monster-hunt-marches.js";
 import {calculateHuntDamage} from "./monster-hunt-policy.js";
+import {commanderProfile} from "./commander-profile.js";
 import { guardTerritoryAttackSettlement } from "./territory-attack-settlement.js";
 export { EldoriaRoom } from "./eldoria-room.js";
 import { notifyWorldChanged, notifyCommittedRallyMutation } from "./scripts/eldoria-world-notify.js";
@@ -522,20 +523,18 @@ async function recalculateKingdomPower(env,kingdomId){
   const dragon=reads[4]?.results?.[0]||null;
   const kingdom=reads[5]?.results?.[0]||null;
   const weights={castle:100,barracks:30,farm:10,quarry:15,lumber_mill:10,iron_mine:15,market:12,academy:20,wall:50,hospital:15,watchtower:25,stable:30,archery_range:25,siege_workshop:40,embassy:15,warehouse:12};
-  let power=0;
-  for(const row of buildings.results||[])power+=Math.pow(Number(row.level)||0,2)*(weights[row.building_type]||10);
-  for(const row of troops.results||[])power+=(Number(row.quantity)||0)*(Number(UNITS[row.unit_type]?.power)||1);
-  for(const row of research.results||[])power+=(Number(row.level)||0)*20;
-  for(const row of heroes.results||[])power+=(Number(row.level)||0)*25;
-  power+=(Number(dragon?.level)||0)*40;
-  power+=Math.max(0,Number(kingdom?.prestige)||0)*100;
+  const sources={buildings:0,troops:0,research:0,heroes:0,dragons:(Number(dragon?.level)||0)*40,prestige:Math.max(0,Number(kingdom?.prestige)||0)*100,defenses:0};
+  for(const row of buildings.results||[])sources.buildings+=Math.pow(Number(row.level)||0,2)*(weights[row.building_type]||10);
+  for(const row of troops.results||[])sources.troops+=(Number(row.quantity)||0)*(Number(UNITS[row.unit_type]?.power)||1);
+  for(const row of research.results||[])sources.research+=(Number(row.level)||0)*20;
+  for(const row of heroes.results||[])sources.heroes+=(Number(row.level)||0)*25;
   if(advanced4xEnabled(env)){
     const defenses=await env.DB.prepare("SELECT defense_type,level FROM city_defenses WHERE kingdom_id=?").bind(kingdomId).all();
-    power+=Math.floor(defensePowerFromRows(defenses.results||[])*towerHeroMultiplier(await assigned4xHeroLevel(env,kingdomId,"defense:tower")));
+    sources.defenses=Math.floor(defensePowerFromRows(defenses.results||[])*towerHeroMultiplier(await assigned4xHeroLevel(env,kingdomId,"defense:tower")));
   }
-  const total=Math.max(0,Math.floor(power));
+  const total=Math.max(0,Math.floor(Object.values(sources).reduce((sum,value)=>sum+value,0)));
   await env.DB.prepare("UPDATE kingdoms SET power=? WHERE id=?").bind(total,kingdomId).run();
-  return total;
+  return {total,sources};
 }
 async function logKingdomAction(env,kingdomId,playerDbId,actionType,details){
   try{
@@ -927,7 +926,7 @@ async function gameState(env,playerId){
   }
   await processDueKingdomQueues(env,kingdom.id);
   await recalculateKingdomStats(env,kingdom.id);
-  await recalculateKingdomPower(env,kingdom.id);
+  const power=await recalculateKingdomPower(env,kingdom.id);
   // One D1 batch keeps the state response under the Free-plan per-invocation
   // query ceiling. A batch counts as one query; each statement still consumes
   // its normal daily row-read quota.
@@ -1039,9 +1038,12 @@ async function gameState(env,playerId){
   const activeCastleSkinRow=(castleSkins.results||[]).find(row=>Number(row.id)===Number(fresh?.equipped_skin_id))||null;
   const activeCastleSkin=castleSkinCombatView(activeCastleSkinRow);
   const petState=await getPetsState(env,kingdom.id);
-  const [dragonOwnedRows,mailRows]=await env.DB.batch([
+  const [dragonOwnedRows,mailRows,huntRows]=await env.DB.batch([
     env.DB.prepare("SELECT dragon_key,level,experience,bond FROM kingdom_dragons WHERE kingdom_id=? ORDER BY dragon_key").bind(kingdom.id),
-    env.DB.prepare("SELECT id,source_key,title,body,reward_key,read_at,claimed_at,created_at FROM kingdom_mailbox WHERE kingdom_id=? ORDER BY id DESC LIMIT 50").bind(kingdom.id)
+    env.DB.prepare("SELECT id,source_key,title,body,reward_key,read_at,claimed_at,created_at FROM kingdom_mailbox WHERE kingdom_id=? ORDER BY id DESC LIMIT 50").bind(kingdom.id),
+    ...(monsterHuntAccountingEnabled(env)?[
+      env.DB.prepare("SELECT energy,updated_at FROM monster_hunt_progress WHERE kingdom_id=?").bind(kingdom.id)
+    ]:[])
   ]);
   const dragonCollection=getDragonCollectionView((dragonOwnedRows.results||[]).map(row=>row.dragon_key),dragon?.dragon_key,dragon?.level,dragon?.bond,dragonOwnedRows.results||[]);
   const advancedState=advanced4xEnabled(env)?await Promise.all([
@@ -1051,8 +1053,10 @@ async function gameState(env,playerId){
   ]):null;
   const specialCityBuildings=specialCityEnabled(env)?(await env.DB.prepare("SELECT building_type,grid_x,grid_z,width,height FROM city_special_buildings WHERE kingdom_id=? ORDER BY building_type").bind(kingdom.id).all()).results||[]:[];
   const resourceExpeditions=expeditionAccountingEnabled(env)?await listKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id}):[];
+  const playerProfile=commanderProfile({progression:advancedState?.[2],power,gear:equipment.filter(item=>item.equippedHeroId===activeHeroId),gearBonuses:activeGear,
+    energyRow:huntRows?(huntRows.results?.[0]??null):undefined,now:Math.floor(Date.now()/1000)});
   return {resourceExpeditions,resourceExpeditionOverflowEnabled:expeditionOverflowAccessEnabled(env),resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:canonicalWorldEnabled(env)?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
-    cityDefenses:advancedState?.[1]?.results||[],playerProgression:advancedState?.[2]||null,
+    cityDefenses:advancedState?.[1]?.results||[],playerProgression:advancedState?.[2]||null,playerProfile,
     defenseCatalog:advancedState?DEFENSE_CATALOG:null,castleVip:getCastleVipState(fresh),equipmentFragments,dragonCollection,mailbox:mailRows.results||[],equipment,heroEquipment,equipmentCatalog,equipmentResearch,equipmentProgression,equipmentBonuses:activeGear,activeCastleSkin,cosmetics,castleSkins:castleSkins.results||[],heroShop,player:{player_id:p.player_id,name:p.name,nickname:p.nickname||null,gems:p.gems},pets:petState.pets,petBonuses:petState.bonuses,petGold:petState.gold,kingdom:fresh,shop,castleMaterials:CASTLE_MATERIALS,recentEvents:recentEvents.results||[],inventoryItems:inventoryItems.results||[],cityLayout:cityLayoutConfig(),buildings:buildings.results||[],troops:troops.results||[],heroes:heroes.results||[],heroInventory:(heroInventory.results||[]).map(heroView),heroSummonOdds:getHeroSummonOdds(),heroSummonHistory:heroHistory.results||[],dragon,research:research.results||[],researchBonuses:{troopDefensePercent:Math.min(30,Math.max(0,Number((research.results||[]).find(x=>x.research_key==="defense")?.level||0)))},combatBonuses:{castlePowerPercent:Math.min(30,Math.max(0,Number(fresh?.castle_level||1))),castleSkinAttackPercent:activeCastleSkin.attackPercent,castleSkinDefensePercent:activeCastleSkin.defensePercent,legendarySetActive:activeGear.legendarySetActive===true},territories:territories.results||[],marches:marches.results||[],battleReports:reports.results||[],alliance:allianceDetails,pendingInvites:pendingInvites.results||[],queues:queues.results||[],totalTroops,fieldTroops,rallyTroops,queuedTraining,armyCount,troopCapacity,marchCapacity:marchLimit,marchSlots:marchQueues};
 }
 async function gameAction(env,playerId,body){
