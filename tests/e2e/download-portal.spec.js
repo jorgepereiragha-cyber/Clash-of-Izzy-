@@ -12,7 +12,8 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   await page.goto("/");
   await expect(page).toHaveURL(/\/portal(?:\.html)?$/);
   await expect(page.locator("h1")).toContainText("CLASH OF ELDORIA");
-  await expect(page.locator(".tagline")).toHaveText("Construa seu reino. Reúna seus heróis. Conquiste Eldoria.");
+  await expect(page.locator(".tagline")).toHaveCount(0);
+  await expect(page.locator("#download-apk")).toHaveText("Baixar APK Android");
   for(const id of ["download-apk"]) {
     const button = page.locator("#" + id);
     await expect(button).toHaveAttribute("aria-disabled", "true");

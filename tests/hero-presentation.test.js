@@ -255,3 +255,28 @@ test("commander selection uses consistent deterministic tie break",async()=>{
  assert.doesNotMatch(worker,/ORDER BY hi\.level DESC,hi\.stars DESC,h\.id LIMIT 1/);
  assert.match(worker,/activeCommanderHeroId:activeHeroId/);
 });
+
+
+test("cartões rejeitam chaves herdadas sem permitir evolução ou retrato inválido",()=>{
+ for(const hero_key of ["__proto__","constructor","toString","unknown"]){
+  const card=heroView({hero_key,level:1,stars:1,seasonal_rarity:"mythic"});
+  assert.equal(card.can_evolve,false,hero_key);
+  assert.equal(card.fragments_to_next,null,hero_key);
+  assert.equal(card.portrait_symbol,"commander",hero_key);
+  assert.equal(card.rarity_label,HERO_RARITY.white.label,hero_key);
+  assert.equal(card.talent,null,hero_key);
+  assert.deepEqual(card.combat_bonuses,{attackPercent:0,defensePercent:0,healthPercent:0,criticalChancePercent:0},hero_key);
+ }
+});
+test("estatísticas legadas negativas e não finitas não corrompem cartões",()=>{
+ const card=heroView({hero_key:"odin_awakened",rarity:"purple",level:70,stars:7,seasonal_stats_json:JSON.stringify({hp:-50,attack:1e308,defense:"NaN",speed:1e20})});
+ assert.equal(card.stats.hp,0);
+ assert.equal(card.stats.attack,0);
+ assert.equal(card.stats.defense,0);
+ assert.equal(card.stats.speed,Number.MAX_SAFE_INTEGER);
+ assert.ok(Object.values(card.stats).every(n=>Number.isSafeInteger(n)&&n>=0));
+});
+test("metadados sazonais não sobrescrevem a raridade do catálogo normal",()=>{
+ const card=heroView({hero_key:"kael_sunwarden",rarity:"blue",seasonal_rarity:"mythic"});
+ assert.equal(card.rarity_label,HERO_RARITY.blue.label);
+});

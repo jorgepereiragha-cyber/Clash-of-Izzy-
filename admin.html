@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/styles/coi-theme.css">
 <link rel="stylesheet" href="/styles/valhalla-admin.css">
-<meta name="theme-color" content="#101a2b"><title>Clash of Izzy · Administração</title>
+<meta name="theme-color" content="#101a2b"><title>Clash of Eldoria · Administração</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,Segoe UI,sans-serif;background:#0b1422;color:#f5edda}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#263d5b,#0b1422 65%);padding:0}
@@ -23,7 +23,7 @@ footer{color:#93a4b9;font-size:12px;text-align:center;margin-top:16px}
 </head>
 <body><main>
 <section class="panel">
-<h1>⚔ CLASH OF IZZY</h1><p class="sub">Painel administrativo do reino. Entre com as credenciais configuradas nos segredos do servidor.</p>
+<h1>⚔ CLASH OF ELDORIA</h1><p class="sub">Painel administrativo do reino. Entre com as credenciais configuradas nos segredos do servidor.</p>
 <form id="loginForm">
 <div class="form"><input id="email" type="email" autocomplete="username" placeholder="E-mail administrativo" required><input id="password" type="password" autocomplete="current-password" placeholder="Senha" required><button type="submit">Entrar</button></div>
 </form>
@@ -126,7 +126,7 @@ footer{color:#93a4b9;font-size:12px;text-align:center;margin-top:16px}
 <form id="searchForm" class="form"><input id="query" maxlength="64" placeholder="Digite nickname ou ID do jogador" required><button type="submit">Pesquisar</button></form>
 <div id="results" class="results"></div>
 </section>
-</section><footer>Clash of Izzy · Ações administrativas protegidas por sessão.</footer>
+</section><footer>Clash of Eldoria · Ações administrativas protegidas por sessão.</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -160,7 +160,7 @@ function renderPurchaseRequests(requests){
   }else{
    const approve=document.createElement("button");approve.type="button";approve.className="approve";approve.textContent="✓ Liberar pacote";
    let bankStatementConfirmation=null;
-   let bankStatementReference=null;
+   let bankStatementReference=null,bankStatementAmount=null;
    if(request.payment_method==="pix"){
     const label=document.createElement("label");label.style.cssText="display:flex;gap:8px;align-items:flex-start;margin:12px 0;color:#eed19a";
     bankStatementConfirmation=document.createElement("input");bankStatementConfirmation.type="checkbox";
@@ -173,12 +173,15 @@ function renderPurchaseRequests(requests){
     bankStatementReference.autocomplete="off";bankStatementReference.spellcheck=false;
     bankStatementReference.placeholder="E + ISPB + identificador da transação";
     bankStatementReference.setAttribute("aria-label","EndToEndId confirmado no extrato Nubank");
-    referenceLabel.append(bankStatementReference);info.append(label,referenceLabel);approve.disabled=true;
-    const validatePix=()=>{approve.disabled=!bankStatementConfirmation.checked||!/^E[0-9]{8}[A-Za-z0-9]{23}$/i.test(bankStatementReference.value.trim());};
+    const amountLabel=document.createElement("label");amountLabel.textContent="Valor efetivamente creditado no extrato (R$):";amountLabel.style.cssText=referenceLabel.style.cssText;
+    bankStatementAmount=document.createElement("input");bankStatementAmount.type="text";bankStatementAmount.inputMode="decimal";bankStatementAmount.maxLength=16;bankStatementAmount.autocomplete="off";bankStatementAmount.placeholder="0,00";
+    amountLabel.append(bankStatementAmount);referenceLabel.append(bankStatementReference);info.append(label,referenceLabel,amountLabel);approve.disabled=true;
+    const validatePix=()=>{approve.disabled=!bankStatementConfirmation.checked||!/^E[0-9]{8}[A-Za-z0-9]{23}$/i.test(bankStatementReference.value.trim())||parsePixAmountCents(bankStatementAmount.value)!==Math.round(Number(request.price_brl)*100);};
     bankStatementConfirmation.addEventListener("change",validatePix);
     bankStatementReference.addEventListener("input",validatePix);
+    bankStatementAmount.addEventListener("input",validatePix);
    }
-   approve.addEventListener("click",()=>reviewPurchase(request.id,"approve",approve,Boolean(bankStatementConfirmation?.checked),bankStatementReference?.value||""));
+   approve.addEventListener("click",()=>reviewPurchase(request.id,"approve",approve,Boolean(bankStatementConfirmation?.checked),bankStatementReference?.value||"",parsePixAmountCents(bankStatementAmount?.value)));
    const reject=document.createElement("button");reject.type="button";reject.className="secondary";reject.textContent="Recusar";
    reject.addEventListener("click",()=>reviewPurchase(request.id,"reject",reject));
    actions.append(approve,reject);
@@ -190,11 +193,15 @@ async function refreshPurchaseRequests(){
  const data=await api("/admin/purchase-requests",{});
  renderPurchaseRequests(data.requests||[]);
 }
-async function reviewPurchase(id,decision,button,bankStatementConfirmed=false,bankStatementReference=""){
+function parsePixAmountCents(value){
+ const raw=String(value??"").trim();if(!/^\d+(?:[,.]\d{1,2})?$/.test(raw))return null;
+ const [whole,fraction=""]=raw.replace(",",".").split(".");const cents=Number(whole)*100+Number(fraction.padEnd(2,"0"));return Number.isSafeInteger(cents)&&cents>0?cents:null;
+}
+async function reviewPurchase(id,decision,button,bankStatementConfirmed=false,bankStatementReference="",bankStatementAmountCents=null){
  if(decision==="approve"&&!confirm("Confirma que o pagamento entrou na conta autorizada e deseja liberar este pacote agora?"))return;
  if(decision==="reject"&&!confirm("Deseja recusar este pedido?"))return;
  button.disabled=true;
- try{const result=await api("/admin/purchase-requests/review",{requestId:id,decision,bankStatementConfirmed,bankStatementReference});showNotice(result.message);await refreshPurchaseRequests()}
+ try{const result=await api("/admin/purchase-requests/review",{requestId:id,decision,bankStatementConfirmed,bankStatementReference,bankStatementAmountCents});showNotice(result.message);await refreshPurchaseRequests()}
  catch(error){showNotice(error.message);button.disabled=false}
 }
 function renderPlayers(players){
