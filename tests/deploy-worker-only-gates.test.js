@@ -38,3 +38,12 @@ test("Worker-only publication never migrates production D1 and checks live Worke
   assert.match(workflow,/node scripts\/check-android-release-server\.mjs/);
   assert.match(workflow,/node scripts\/production-smoke\.js/);
 });
+
+test("Worker-only publication installs Chromium before integration tests and reuses it for mobile regression", () => {
+  const install = workflow.indexOf("npm install --ignore-scripts --no-audit --no-fund");
+  const browser = workflow.indexOf("npx playwright install --with-deps chromium");
+  const tests = workflow.indexOf("npm test");
+  const mobile = workflow.indexOf("npm run test:e2e");
+  assert.ok(install >= 0 && browser > install && tests > browser && mobile > tests);
+  assert.equal(workflow.match(/npx playwright install --with-deps chromium/g)?.length, 1);
+});

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import {createHash} from "node:crypto";
 const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 
 test("site oficial e portal de propaganda compartilham marca real sem rotas de jogo",async()=>{
@@ -45,6 +46,7 @@ test("arte real é embutida nos três ambientes em WebP leve e idêntico",async(
  const paths=["assets/brand/royal-king.webp","public-portal/assets/brand/royal-king.webp","android-sideload/app/src/main/res/drawable-nodpi/royal_king.webp"];
  const images=await Promise.all(paths.map(path=>fs.readFile(new URL("../"+path,import.meta.url))));
  assert.ok(images[0].length>7000&&images[0].length<20000);
+ assert.equal(createHash("sha256").update(images[0]).digest("hex"),"a174f5599f67dcbd88f3b0b2aa388e116e54b8f1df5b96d818226acd562e8b09","Arte aprovada de Eldoria; não restaurar a imagem com a marca Izzy.");
  assert.equal(images[0].toString("ascii",0,4),"RIFF");
  assert.equal(images[0].toString("ascii",8,12),"WEBP");
  for(const im of images.slice(1))assert.deepEqual(im,images[0]);
@@ -57,4 +59,12 @@ test("arte real é embutida nos três ambientes em WebP leve e idêntico",async(
  assert.match(kingdom,/class="brand-royal-seal"/);
  assert.match(java,/heroEmblem\.setImageResource\(R\.drawable\.royal_king\)/);
  assert.match(worker,/assets\/brand\/royal-king\.webp/);
+});
+
+test("telas internas exibem apenas a marca Eldoria", async () => {
+  for (const path of ["admin.html","events.html","market.html","apoie.html","public-portal/apoie.html"]) {
+    const html=await read(path);
+    assert.match(html,/Clash of Eldoria/i,path);
+    assert.doesNotMatch(html,/Clash of Izzy/i,path);
+  }
 });

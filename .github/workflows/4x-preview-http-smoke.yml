@@ -83,25 +83,24 @@ jobs:
               json.dump(config,out,indent=2)
           print("STAGING_REMOTE_CONFIG=Preview-only, 4X enabled, no Mercado Pago credentials.")
           PY
-      - name: Confirmar schema 0041 e ausencia de jogadores antes de testar
+      - name: Confirmar schema gratuito 0053 e ausencia de jogadores antes de testar
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import os,json,urllib.request
-          url="https://api.cloudflare.com/client/v4/accounts/"+os.environ["CLOUDFLARE_ACCOUNT_ID"]+"/d1/database/6674c0ac-3636-4e57-bff8-23cf60ab9637/query"
-          for sql,expected in [
-            ("SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1","0041_4x_industries_defenses_progression.sql"),
-            ("SELECT COUNT(*) AS n FROM players",0)
-          ]:
-              req=urllib.request.Request(url,method="POST",data=json.dumps({"sql":sql}).encode(),headers={
-                "Authorization":"Bearer "+os.environ["CLOUDFLARE_API_TOKEN"],"Content-Type":"application/json"})
-              with urllib.request.urlopen(req,timeout=30) as response:obj=json.load(response)
-              assert obj.get("success")
-              result=obj["result"][0]["results"][0]
-              value=result.get("name",result.get("n"))
-              assert value==expected,(sql,value)
-          print("D1 Preview ready: migration 0041 applied, no players before synthetic test.")
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          import d1_free_preview_0047_0053 as free
+          import d1_selective_recovery_0045_0046 as recovery
+          token, account = recovery.credentials()
+          db, cf, query = recovery.remote_binding("preview", token, account)
+          expected, seeds = free.local_reference()
+          state = free.read_state(query, True, expected, seeds)
+          free.require(state["counts"]["players"] == 0 and state["counts"]["kingdoms"] == 0,
+                       "Preview must be empty of player and kingdom data")
+          free.require(state["counts"]["purchase_requests"] == 0 and state["counts"]["mercadopago_orders"] == 0,
+                       "Preview must be empty of payment records")
+          print("D1 Preview ready: exact free ledger through 0053, schema, FK, seeds and empty player/payment counts.")
           PY
       - name: Instalar Chromium para a validacao visual mobile 4X
         run: npx playwright install --with-deps chromium

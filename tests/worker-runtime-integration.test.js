@@ -136,6 +136,9 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
     ]);
 
     const port = await freePort();
+    // Isolate the inspector from concurrent Wrangler dev processes in node --test.
+    let inspectorPort = await freePort();
+    while (inspectorPort === port) inspectorPort = await freePort();
     const baseUrl = "http://127.0.0.1:" + port;
     workerProcess = spawn(process.execPath, [
       wrangler,
@@ -146,6 +149,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       "--persist-to", persistDir,
       "--ip", "127.0.0.1",
       "--port", String(port),
+      "--inspector-port", String(inspectorPort),
       "--var",
       "SESSION_SECRET:" + SESSION_SECRET,
       "COMMERCIAL_SALES_ENABLED:true",
@@ -829,6 +833,10 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       await action(tokenA, { type: "cosmetic_claim", collection: "col_medieval" }, 200);
       await action(tokenA, { type: "cosmetic_claim", collection: "col_medieval" }, 409, "recompensa de coleção duplicada");
       await action(tokenA, { type: "cosmetic_buy", skin: "c7" }, 200);
+      await action(tokenA, { type: "cosmetic_buy", skin: "c7" }, 409, "skin já adquirida não pode ser cobrada novamente");
+      for (const skin of ["constructor","__proto__","toString"]) {
+        await action(tokenA, { type: "cosmetic_buy", skin }, 400, "somente IDs do catálogo de skins são aceitos");
+      }
 
       // Isolated local D1 fixture: fund the test account, then exercise the complete
       // five-piece Egypt set through the authenticated game-action contract.
@@ -874,6 +882,16 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       await action(tokenA, { type: "skin_fuse", inputs: ["c1", "c2", "c3"] }, 200);
       await action(tokenA, { type: "skin_fuse", inputs: ["c1", "c1", "c2"] }, 400, "fusão com skins repetidas");
       await action(tokenA, { type: "shop_buy", item: "acc_5min", source: "shop" }, 200);
+      // Shield-containing offers cannot debit currency or grant inventory while PvP is unavailable.
+      const shieldBefore=(await api("/api/game/state",{token:tokenA})).data.state;
+      assert.equal(shieldBefore.shop.castleShield.available,false);
+      for(const item of ["shield_8h","shield_3d","pack_legend"]){
+        const denied=await action(tokenA,{type:"shop_buy",item,source:"shop"},409,"oferta com escudo indisponível");
+        assert.match(denied.error,/proteção PvP/);
+      }
+      const shieldAfter=(await api("/api/game/state",{token:tokenA})).data.state;
+      assert.equal(shieldAfter.player.gems,shieldBefore.player.gems);
+      assert.deepEqual(shieldAfter.shop.inventory,shieldBefore.shop.inventory);
       // End-to-end economy assertions use a disposable local D1 only.
       const baseline = (await api("/api/game/state", { token: tokenA })).data.state;
       const resources = ["food","wood","stone","iron","gold"];
@@ -885,6 +903,14 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       ]);
       try {
         let marketState = (await api("/api/game/state", { token: tokenA })).data.state;
+        for (const resource of ["stone","iron"]) {
+          const offer = marketState.shop.items[resource+"_small"];
+          assert.equal(offer.price,500);
+          assert.equal(offer.currency,"gold");
+          assert.equal(offer.gives[resource],5000);
+          await action(tokenA,{type:"shop_buy",item:resource+"_small",source:"shop"},200,"compra de recurso pelo catálogo interno");
+          marketState=(await api("/api/game/state",{token:tokenA})).data.state;
+        }
         const exchange = marketState.shop.exchangeOffers[0];
         assert.ok(exchange?.id && exchange?.reward?.item, "servidor envia ofertas do mercador");
         const qtyBefore = Number(marketState.shop.inventory.find(x => x.item_id === exchange.reward.item)?.quantity || 0);
@@ -946,7 +972,20 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       await action(tokenA, { type: "hero_summon", quantity: 1 }, 200);
       await action(tokenA, { type: "hero_evolve", hero: "heroi_inexistente" }, 404);
       await action(tokenA, { type: "prestige" }, 409, "prestígio sem castelo nível 30");
-      await action(tokenA, { type: "battle" }, 200, "batalha PvE");
+      const battle=await action(tokenA, { type: "battle" }, 200, "batalha PvE");
+      const rows=battle.battle.simulatedTroopResults;
+      assert.ok(Array.isArray(rows)&&rows.length>0,"relatório conserva identidade de cada nível simulado");
+      assert.equal(new Set(rows.map(row=>row.unit_type+":"+row.tier)).size,rows.length);
+      for(const row of rows){
+        assert.ok(Number.isSafeInteger(row.tier)&&row.tier>=1&&row.tier<=10);
+        assert.ok(Number.isSafeInteger(row.losses)&&row.losses>=0);
+        assert.ok(Number.isSafeInteger(row.survivors)&&row.survivors>=0);
+        assert.equal(row.losses+row.survivors,row.initialQuantity);
+      }
+      for(const [unit,losses] of Object.entries(battle.battle.losses)){
+        assert.equal(rows.filter(row=>row.unit_type===unit).reduce((n,row)=>n+row.losses,0),losses);
+      }
+      assert.match(battle.battle.message,/tropas foram preservadas/i);
     });
 
     await t.test("duas filas simultâneas, capacidade de tropas e marchas", async () => {
@@ -976,7 +1015,19 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       await action(tokenA, { type: "upgrade", building: "quarry" }, 409, "terceira construção com as duas filas ocupadas");
 
       await action(tokenA, { type: "train", unit: "unit_invalid", quantity: 1 }, 400);
-      await action(tokenA, { type: "train", unit: "mage", quantity: 1 }, 200);
+      for (const invalid of [{unit:"militia",quantity:0},{unit:"militia",quantity:-1},{unit:"militia",quantity:1.5},{unit:"militia",quantity:101},{unit:"militia",quantity:"10"},{quantity:1},{unit:"militia"}]) {
+        await action(tokenA, { type: "train", ...invalid }, 400, "ordem inválida não pode ser convertida em treino");
+      }
+      const afterRejectedTraining = (await api("/api/game/state", { token: tokenA })).data.state;
+      assert.equal(afterRejectedTraining.queues.filter(q => q.queue_type === "training" && q.status === "running").length, 0, "ordens inválidas não ocupam as filas");
+      // Until all troop lifecycle contracts support multiple tiers, never convert T19 into T1.
+      for (const tier of [0,2,10,16,19,20,1.5,"1",null]) {
+        await action(tokenA, { type: "train", unit: "militia", quantity: 1, tier }, 400, "nível não implementado deve ser rejeitado");
+      }
+      const afterInvalidTiers=await api("/api/game/state",{token:tokenA});
+      expectStatus(afterInvalidTiers,200,"estado após níveis inválidos");
+      assert.equal((afterInvalidTiers.data.state.queues||[]).filter(q=>q.queue_type==="training"&&q.status==="running").length,0);
+      await action(tokenA, { type: "train", unit: "mage", quantity: 1, tier: 1 }, 200);
       await action(tokenA, { type: "train", unit: "archer", quantity: 1 }, 200, "segunda fila de treinamento simultânea");
       await action(tokenA, { type: "train", unit: "crossbowman", quantity: 1 }, 409, "terceiro treinamento com as duas filas ocupadas");
 

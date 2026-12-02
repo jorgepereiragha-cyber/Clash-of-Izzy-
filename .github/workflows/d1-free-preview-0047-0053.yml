@@ -1,0 +1,87 @@
+name: Migracao seletiva gratuita D1 0047-0053 Preview (protegida)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/d1-free-preview-0047-0053.yml'
+      - '.github/scripts/d1_free_preview_0047_0053.py'
+      - '.github/scripts/d1_selective_recovery_0045_0046.py'
+      - '.github/scripts/d1_equipment_0045.py'
+      - 'migrations/*.sql'
+  workflow_dispatch:
+    inputs:
+      confirm_database_id:
+        description: 'UUID exato do Preview isolado'
+        type: string
+        required: true
+      confirm_sha:
+        description: 'SHA atual da main com CI aprovada'
+        type: string
+        required: true
+      confirm_apply:
+        description: 'Autorizo exclusivamente as migracoes gratuitas 0047-0053 no Preview'
+        type: boolean
+        default: false
+        required: true
+      confirm_quiescent:
+        description: 'Confirmei ausencia de escritas concorrentes e outros deploys/migracoes'
+        type: boolean
+        default: false
+        required: true
+permissions:
+  contents: read
+jobs:
+  local-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/d1_free_preview_0047_0053.py --self-test
+  migrate-preview:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: local-proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: preview
+    concurrency:
+      group: clash-of-izzy-preview-d1-migrations
+      cancel-in-progress: false
+    env:
+      CONFIRM_ID: ${{ inputs.confirm_database_id }}
+      CONFIRM_SHA: ${{ inputs.confirm_sha }}
+      CONFIRM_APPLY: ${{ inputs.confirm_apply }}
+      CONFIRM_QUIESCENT: ${{ inputs.confirm_quiescent }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Validate Preview baseline and capture fresh rollback checkpoint
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 .github/scripts/d1_free_preview_0047_0053.py --prepare
+      - name: Archive checkpoint before any write
+        uses: actions/upload-artifact@v4
+        with:
+          name: eldoria-free-preview-checkpoint-${{ github.run_id }}
+          path: ${{ runner.temp }}/eldoria-d1-free-preview/before.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Apply original 0047-0053 and verify schema, history, seeds and foreign keys
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 .github/scripts/d1_free_preview_0047_0053.py --apply
+      - name: Archive verified Preview result
+        uses: actions/upload-artifact@v4
+        with:
+          name: eldoria-free-preview-verified-${{ github.run_id }}
+          path: ${{ runner.temp }}/eldoria-d1-free-preview/after.json
+          if-no-files-found: error
+          retention-days: 30

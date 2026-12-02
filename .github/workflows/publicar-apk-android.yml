@@ -105,6 +105,19 @@ jobs:
           node-version: "22"
       - name: Instalar dependencias
         run: npm install --ignore-scripts
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar ambiente Python do validador
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/eldoria-workflow-venv"
+          "$RUNNER_TEMP/eldoria-workflow-venv/bin/python" -m pip --disable-pip-version-check install "PyYAML==6.0.2"
+      - name: Validar estrutura do workflow
+        run: '"$RUNNER_TEMP/eldoria-workflow-venv/bin/python" scripts/validate_workflow_order.py'
       - name: Verificar migracoes D1 locais
         run: npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --local
       - name: Rodar testes de sistema, seguranca e distribuicao
@@ -114,9 +127,7 @@ jobs:
           npm run assets:validate
           npm run check
       - name: Validar interface no Chromium
-        run: |
-          npx playwright install --with-deps chromium
-          npm run test:e2e
+        run: npm run test:e2e
       - name: Exigir backend de Eldoria publicado e D1 completo antes de assinar
         run: node scripts/check-android-release-server.mjs
       - name: Validar politica de distribuicao antes de assinar
