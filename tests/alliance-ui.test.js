@@ -94,7 +94,7 @@ test("chat da aliança preserva rascunhos e usa feed visível sem duplicar rende
  function get(id){if(!nodes.has(id))nodes.set(id,el());return nodes.get(id)}
  const document={getElementById:get,querySelectorAll:()=>[],hidden:false,createTextNode:x=>x,createElement:el};
  const state={alliance:{id:1,name:"Aliados",tag:"QA",chat:[]},player:{name:"QA"},pendingInvites:[]};
- let actionCode=429,stateCode=200,feedCode=200,ticks=0;
+ let actionCode=429,stateCode=200,feedCode=200,ticks=0,holdAction=null;
  const response=(code,data)=>({ok:code<400,status:code,json:async()=>data});
  const ctx=vm.createContext({URLSearchParams,AbortController,setTimeout,clearTimeout,
   setInterval(fn,ms){assert.equal(typeof fn,"function");assert.ok(ms>=15000&&ms<17500);ticks++},
@@ -103,7 +103,11 @@ test("chat da aliança preserva rascunhos e usa feed visível sem duplicar rende
   fetch:async(path,opts)=>{
    requests.push([path,opts]);
    if(path==="/api/game/state")return response(stateCode,{state,error:"Sincronização indisponível"});
-   if(path==="/api/game/action")return response(actionCode,{error:"Limite temporário"});
+   if(path==="/api/game/action"){
+    if(holdAction)await holdAction;
+    if(actionCode===0)throw new Error("Conexão interrompida");
+    return response(actionCode,{error:"Limite temporário"});
+   }
    assert.equal(path,"/api/game/alliance/chat");
    return response(feedCode,{alliance:{id:1},chat:[{id:7,kingdom_name:"QA",message:"<aliado>",created_at:"hoje"}]});
   }});
@@ -115,6 +119,16 @@ test("chat da aliança preserva rascunhos e usa feed visível sem duplicar rende
  await send({preventDefault(){}});
  assert.equal(input.value,"  Olá, aliados!  ");
  assert.equal(get("chatSend").disabled,false);
+ assert.match(get("status").textContent,/Limite temporário/);
+ for(const uncertain of [0,503]){
+  actionCode=uncertain;
+  const sends=()=>requests.filter(([path])=>path==="/api/game/action").length;
+  const before=sends();
+  await send({preventDefault(){}});
+  assert.equal(input.value,"  Olá, aliados!  ");
+  assert.match(get("status").textContent,/Confira o histórico/);
+  assert.equal(sends(),before+1,"uncertain delivery must not be automatically retried");
+ }
  actionCode=200;stateCode=503;
  await send({preventDefault(){}});
  assert.equal(input.value,"","accepted POST clears the draft even if a subsequent refresh fails");
@@ -130,4 +144,17 @@ test("chat da aliança preserva rascunhos e usa feed visível sem duplicar rende
  document.hidden=false;feedCode=403;
  await ctx.refreshChat();
  assert.doesNotMatch(get("chat").innerHTML,/&lt;aliado&gt;/);
+ let complete;
+ holdAction=new Promise(resolve=>{complete=resolve});
+ actionCode=200;stateCode=200;
+ input.value="Mensagem original";
+ const sent=requests.filter(([path])=>path==="/api/game/action").length;
+ const pending=send({preventDefault(){}});
+ assert.equal(get("chatSend").disabled,true);
+ input.value="Rascunho novo";
+ await send({preventDefault(){}});
+ complete();
+ await pending;
+ assert.equal(input.value,"Rascunho novo");
+ assert.equal(requests.filter(([path])=>path==="/api/game/action").length,sent+1);
 });
