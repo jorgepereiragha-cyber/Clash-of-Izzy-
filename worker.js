@@ -52,7 +52,7 @@ import { MASTER_PACK_NAME, masterGrantStatements } from "./master-pack.js";
 import { matchesDailyPackage, dailyPackageSaleError, DAILY_PACKAGE_COOLDOWN_HOURS } from "./daily-package-offers.js";
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
 import { handleDailyReward } from "./daily-rewards.js";
-import { handleOnboarding } from "./onboarding-bonus.js";
+import { handleOnboarding, processAutomaticWelcome } from "./onboarding-bonus.js";
 import { betaAccessGuard } from "./beta-access.js";
 import { productionWindow } from "./production-clock.js";
 import {activateCastleShield,castleShieldState,castleShieldsEnabled,containsCastleShield} from "./castle-shield.js";
@@ -2307,6 +2307,8 @@ export default {
  async scheduled(controller,env){
   try{await processDueKingdomQueues(env);}
   catch(error){console.error("scheduled_kingdom_queue_resolution_failed",String(error?.message||error));}
+  try{const welcome=await processAutomaticWelcome(env);if(welcome.granted||welcome.errors)console.log("scheduled_welcome_summary",welcome.granted,welcome.errors);}
+  catch{console.error("scheduled_welcome_failed");}
   try{
     const scheduledAt=controller?.scheduledTime?new Date(controller.scheduledTime):new Date();
     const rewardResult=await distributeValhallaDailyRunes(env,scheduledAt);
