@@ -23,6 +23,16 @@ export function combatRulesVersion(env){
 }
 const CLASS=Object.freeze({militia:"infantry",swordsman:"infantry",spearman:"infantry",archer:"ranged",crossbowman:"ranged",mage:"ranged",cavalry:"cavalry",knight:"cavalry",catapult:"siege",ram:"siege",trebuchet:"siege"});
 const COUNTER=Object.freeze({infantry:"ranged",ranged:"cavalry",cavalry:"infantry"});
+// Experimental research profile, consumed only in offline tactical simulations
+// until Worker authority, research gates and live balance are homologated.
+export const SPECIALIZED_SCIENCE_KEYS=Object.freeze({infantry:"science_infantry",ranged:"science_archers",cavalry:"science_cavalry",siege:"science_siege"});
+// Same experimental per-class progression curve for each independent attribute.
+export function specializedScienceAttackPercent(levels,unitType){
+  if(!Object.hasOwn(CLASS,unitType)||!levels||typeof levels!=="object"||Array.isArray(levels))return 0;
+  const key=SPECIALIZED_SCIENCE_KEYS[CLASS[unitType]];
+  const level=Object.hasOwn(levels,key)?levels[key]:0;
+  return Number.isSafeInteger(level)&&level>=0&&level<=10?level*0.3:0;
+}
 export function tacticalMultiplier(attacker,defender){
   const a=Object.hasOwn(CLASS,attacker)?CLASS[attacker]:null;
   const d=Object.hasOwn(CLASS,defender)?CLASS[defender]:null;
@@ -125,7 +135,7 @@ function attackPhase(acting, opposing, round, log, bonus = 0, critical = {}, met
   }
 }
 
-export function simulateBattle({ army, castleLevel = 1, defenderLevel = castleLevel, heroLevel = 1, dragonLevel = 1, researchLevel = 0, defenseBonusPercent = 0, equipmentAttackBonusPercent = 0, equipmentHealthBonusPercent = 0, skinAttackBonusPercent = 0, skinDefenseBonusPercent = 0, skinSetAttackBonusPercent = 0, skinSetDefenseBonusPercent = 0, skinSetHealthBonusPercent = 0, skinSetCriticalChancePercent = 0, heroAttackBonusPercent = 0, heroDefenseBonusPercent = 0, dragonAttackBonusPercent = 0, dragonDefenseBonusPercent = 0, castleVipAttackBonusPercent = 0, castleVipDefenseBonusPercent = 0, imperialAttackBonusPercent = 0, imperialDefenseBonusPercent = 0, imperialHealthBonusPercent = 0, heroHealthBonusPercent = 0, heroCriticalChancePercent = 0, infantryAttackBonusPercent = 0, criticalChancePercent = 0, criticalDamageMultiplier = 1.5, criticalSeed = 1, castlePowerBonusPercent, roll = 1, rulesVersion=1 }) {
+export function simulateBattle({ army, castleLevel = 1, defenderLevel = castleLevel, heroLevel = 1, dragonLevel = 1, researchLevel = 0, defenseBonusPercent = 0, equipmentAttackBonusPercent = 0, equipmentHealthBonusPercent = 0, skinAttackBonusPercent = 0, skinDefenseBonusPercent = 0, skinSetAttackBonusPercent = 0, skinSetDefenseBonusPercent = 0, skinSetHealthBonusPercent = 0, skinSetCriticalChancePercent = 0, heroAttackBonusPercent = 0, heroDefenseBonusPercent = 0, dragonAttackBonusPercent = 0, dragonDefenseBonusPercent = 0, castleVipAttackBonusPercent = 0, castleVipDefenseBonusPercent = 0, imperialAttackBonusPercent = 0, imperialDefenseBonusPercent = 0, imperialHealthBonusPercent = 0, heroHealthBonusPercent = 0, heroCriticalChancePercent = 0, infantryAttackBonusPercent = 0, criticalChancePercent = 0, criticalDamageMultiplier = 1.5, criticalSeed = 1, castlePowerBonusPercent, roll = 1, rulesVersion=1, experimentalScienceLevels=null, experimentalDefenseScienceLevels=null, experimentalHealthScienceLevels=null }) {
   const attackers = (rulesVersion===2?canonicalArmy(army):(army || []).filter(row => Number(row.quantity) > 0))
     .map((row, index) => makeStack(row, "attacker", index, rulesVersion));
   const defenseBonus = clamp((Number(defenseBonusPercent) || 0) + clamp(Number(skinDefenseBonusPercent) || 0, 0, 2.5) + clamp(Number(skinSetDefenseBonusPercent) || 0, 0, 2.5) + clamp(Number(heroDefenseBonusPercent) || 0, 0, 20) + clamp(Number(dragonDefenseBonusPercent) || 0, 0, 5.5) + clamp(Number(castleVipDefenseBonusPercent) || 0, 0, 7) + clamp(Number(imperialDefenseBonusPercent) || 0, 0, 6), 0, 30);
@@ -134,10 +144,17 @@ export function simulateBattle({ army, castleLevel = 1, defenderLevel = castleLe
   const healthGearBonus = clamp((Number(equipmentHealthBonusPercent) || 0) + clamp(Number(skinSetHealthBonusPercent) || 0, 0, 2) + clamp(Number(heroHealthBonusPercent) || 0, 0, 3) + clamp(Number(imperialHealthBonusPercent) || 0, 0, 6), 0, 30) / 100;
   const castlePowerBonus = clamp(Number(castlePowerBonusPercent ?? castleLevel) || 0, 0, 30) / 100;
   for (const stack of attackers) {
-    stack.defenseBonusPercent = defenseBonus;
+    const scienceDefense=rulesVersion===2?specializedScienceAttackPercent(experimentalDefenseScienceLevels,stack.key):0;
+    const scienceHealth=rulesVersion===2?specializedScienceAttackPercent(experimentalHealthScienceLevels,stack.key)/100:0;
+    stack.defenseBonusPercent = Math.min(30,defenseBonus+scienceDefense);
     const isInfantry = ["militia", "swordsman", "spearman"].includes(stack.key);
-    stack.power = stack.power * (1 + castlePowerBonus) * (1 + attackGearBonus) * (isInfantry ? (1 + infantryAttackBonus) : 1);
-    stack.hpPerUnit = Math.floor(stack.hpPerUnit * (1 + castlePowerBonus) * (1 + healthGearBonus));
+    const scienceBonus=rulesVersion===2?specializedScienceAttackPercent(experimentalScienceLevels,stack.key)/100:0;
+    // Keep global gear/imperial/science attack within the existing 30% cap.
+    // The existing pet infantry modifier remains unchanged.
+    const effectiveAttackBonus=Math.min(0.30,attackGearBonus+scienceBonus);
+    stack.power = stack.power * (1 + castlePowerBonus) * (1 + effectiveAttackBonus) * (isInfantry ? (1 + infantryAttackBonus) : 1);
+    const effectiveHealthBonus=Math.min(.30,healthGearBonus+scienceHealth);
+    stack.hpPerUnit = Math.floor(stack.hpPerUnit * (1 + castlePowerBonus) * (1 + effectiveHealthBonus));
     stack.hp = stack.quantity * stack.hpPerUnit;
   }
   if (!attackers.length) throw new Error("Exército vazio.");
@@ -234,20 +251,21 @@ export function calculateMarchDuration(baseSeconds, speedBonusPercent = 0) {
 // Pure PvP simulation foundation. Caller must load both formations from D1;
 // no client-provided defender state and no persistence in this function.
 // Keep the existing PvE rules unchanged until PvP resolution is transactional.
-export function simulateCastlePvp({ attackerArmy, defenderArmy, attackerBonuses={}, defenderBonuses={} } = {}){
+export function simulateCastlePvp({ attackerArmy, defenderArmy, attackerBonuses={}, defenderBonuses={}, experimentalAttackerScience=null, experimentalDefenderScience=null } = {}){
  if(!Array.isArray(attackerArmy)||!Array.isArray(defenderArmy))throw new Error("Guarnições obrigatórias.");
  const a=canonicalArmy(attackerArmy),d=canonicalArmy(defenderArmy);
  if(!a.length)throw new Error("Exército atacante vazio.");
- const build=(rows,side,bonuses)=>rows.map((row,index)=>{
+ const build=(rows,side,bonuses,science)=>rows.map((row,index)=>{
   const stack=makeStack(row,side,index,2);
-  const percent=key=>clamp(Number(bonuses?.[key])||0,0,30)/100;
-  stack.power*=1+percent("attackPercent");
-  stack.hpPerUnit=Math.floor(stack.hpPerUnit*(1+percent("healthPercent")));
+  const percent=(key,attribute)=>clamp((Number(bonuses?.[key])||0),0,30)/100+specializedScienceAttackPercent(science?.[attribute],stack.key)/100;
+  const capped=(key,attribute)=>Math.min(.30,percent(key,attribute));
+  stack.power*=1+capped("attackPercent","attack");
+  stack.hpPerUnit=Math.floor(stack.hpPerUnit*(1+capped("healthPercent","health")));
   stack.hp=stack.quantity*stack.hpPerUnit;
-  stack.defenseBonusPercent=percent("defensePercent")*100;
+  stack.defenseBonusPercent=capped("defensePercent","defense")*100;
   return stack;
  });
- const attackers=build(a,"attacker",attackerBonuses),defenders=build(d,"defender",defenderBonuses);
+ const attackers=build(a,"attacker",attackerBonuses,experimentalAttackerScience),defenders=build(d,"defender",defenderBonuses,experimentalDefenderScience);
  const log=[],metrics={criticalHits:0};
  let rounds=0;
  // Alternate initiative so attackers do not receive first strike every round.
@@ -267,7 +285,6 @@ export function simulateCastlePvp({ attackerArmy, defenderArmy, attackerBonuses=
   rounds,attacker:summarize(attackers),defender:summarize(defenders),log
  };
 }
-
 
 // Pure server-side settlement contract. It does not authorize T19 in live combat.
 // The caller must use the reserved, server-owned formation and exact battle result.
