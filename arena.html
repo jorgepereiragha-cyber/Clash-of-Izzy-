@@ -791,13 +791,16 @@ async function loadCatalog(){
    ...(data.skins||[]).map(x=>({...x,productKind:'skin'}))
   ];
   if(!entries.length){box.textContent='Nenhum item cadastrado no catálogo neste momento.';return}
+  const purchaseNote=document.createElement('p');purchaseNote.className='muted';
+  purchaseNote.textContent='Compras opcionais e avulsas. Sem assinatura ou renovação automática. Cada pacote diário pode ser comprado novamente após 24 horas; jogar não gera cobrança.';
+  box.appendChild(purchaseNote);
   for(const item of entries){
    const b=document.createElement('button');const label=document.createElement('span');const detail=document.createElement('small');const price=document.createElement('b');
    label.textContent=item.name;
    detail.textContent=item.productKind==='vip_package'
     ? Number(item.gems).toLocaleString('pt-BR')+' diamantes após confirmação · 1 compra a cada '+item.dailyLimitHours+' horas'
     : 'Skin de castelo · Ataque +'+Number(item.attack_bonus_percent||0).toFixed(2)+'% · Defesa +'+Number(item.defense_bonus_percent||0).toFixed(2)+'%';
-   price.textContent='R$ '+Number(item.price_brl).toFixed(2).replace('.',',');
+   price.textContent='R$ '+Number(item.price_brl).toFixed(2).replace('.',',')+' por compra';
    b.append(label,detail,price);b.addEventListener('click',()=>requestOfficialPurchase(item,item.productKind,b));
    box.appendChild(b);
   }

@@ -169,3 +169,13 @@ test("New payment actions require an order matching the daily catalog", async()=
     }
   }
 });
+
+ test("Store clarifies optional one-time purchases and no automatic renewal", async()=>{
+  const arena=await read("arena.html");
+  const catalog=arena.slice(arena.indexOf("async function loadCatalog()"),arena.indexOf("async function loadPaymentMethods()"));
+  assert.match(catalog,/Compras opcionais e avulsas/);
+  assert.match(catalog,/Sem assinatura ou renovação automática/);
+  assert.match(catalog,/jogar não gera cobrança/);
+  assert.match(catalog,/por compra/);
+  assert.match(catalog,/1 compra a cada/);
+ });
