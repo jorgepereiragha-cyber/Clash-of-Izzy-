@@ -80,3 +80,44 @@ test("arena chat opts in to external translation and clears inaccessible history
   assert.ok(arena.includes("if(chatAuto.checked&&translated.isConnected)"));
   assert.ok(arena.includes("if(translatedCache.size>=100)translatedCache.clear()"));
 });
+
+test("chat preserves unsent drafts, clears acknowledged messages and does not erase new typing", async () => {
+  const {runInNewContext} = await import("node:vm");
+  const html = await readFile(new URL("../alliance.html", import.meta.url), "utf8");
+  const action = html.split("\n").find(line => line.startsWith("async function act(payload)"));
+  const handler = html.split("\n").find(line => line.startsWith('$("chatForm").addEventListener("submit"'));
+  assert.ok(action && handler);
+  let submit, sends=0, send, refresh, feedback;
+  const input={value:""};
+  runInNewContext("let busy=false;\n"+action+"\n"+handler, {
+    $:id=>id==="message"?input:{addEventListener:(_type,fn)=>{submit=fn}},
+    request:async()=>{sends++;return send()},
+    load:()=>refresh(),
+    status:(message)=>{feedback=message}
+  });
+  const event={preventDefault(){}};
+  refresh=async()=>true;
+  input.value="mensagem não enviada";
+  send=async()=>{throw Object.assign(new Error("rejeitada"),{status:429})};
+  await submit(event);
+  assert.equal(input.value,"mensagem não enviada");
+  send=async()=>{throw new Error("offline")};
+  await submit(event);
+  assert.equal(input.value,"mensagem não enviada");
+  assert.match(feedback,/Confira o histórico/);
+  send=async()=>({});
+  refresh=async()=>false;
+  await submit(event);
+  assert.equal(input.value,"");
+  assert.equal(sends,3);
+  let resolve;
+  send=()=>new Promise(r=>{resolve=r});
+  input.value="primeira";
+  const pending=submit(event);
+  await submit(event);
+  assert.equal(sends,4);
+  input.value="segunda";
+  resolve({});
+  await pending;
+  assert.equal(input.value,"segunda");
+});
