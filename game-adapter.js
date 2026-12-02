@@ -55,6 +55,9 @@ function canonicalArmy(rows){return canonicalTroopFormation(rows||[]);}
 function makeStack(row, side, index, rulesVersion=1) {
   const rule = UNIT_RULES[row.unit_type] || UNIT_RULES.militia;
   const quantity = clamp(Math.floor(Number(row.quantity) || 0), 0, rulesVersion===2?200000:100000);
+  // Never reinterpret an advanced troop as T10: settlement must retain its real tier.
+  // T11–T19 remain unavailable in live combat until all persistence consumers are ready.
+  if (Number(row.tier) > 10) throw new Error("Nível de tropa ainda não homologado para combate.");
   const tier = clamp(Math.floor(Number(row.tier) || 1), 1, 10);
   const hpPerUnit = rule.hp * tier;
   return {

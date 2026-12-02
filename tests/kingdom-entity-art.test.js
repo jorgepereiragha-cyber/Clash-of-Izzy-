@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {HERO_TEMPLATES} from "../hero-catalog.js";
 import {DRAGON_CATALOG} from "../dragon-catalog.js";
+import {SCIENCE_CATALOG} from "../castle-science.js";
 import {UNIT_STYLES} from "../scripts/kingdom-army-visual.js";
 import {KingdomEntityArtController,normalizeQualityProfile} from "../scripts/kingdom-entity-art-boot.js";
 import {resolveEntity2DAsset,resolveQualityFolder,loadCachedImage,loadEntityManifest} from "../scripts/kingdom-2d-art-atlas.js";
@@ -78,7 +79,9 @@ test("controller uses official keys and real local atlas symbols, never syntheti
  assert.equal(controller.drawCanvas2DEntity({drawImage(){throw Error("should not draw");}},{category:"buildings",id:"castle",x:0,y:0,w:20,h:20}),false);
 });
 test("science symbols and pure 2D integration stay tied to real UI",async()=>{
- assert.equal(Object.keys(art.science).length,7);
+ assert.deepEqual(Object.keys(art.science).sort(),Object.keys(SCIENCE_CATALOG).sort());
+ assert.equal(Object.keys(art.science).length,11);
+ for(const key of Object.keys(SCIENCE_CATALOG))assert.equal(resolveEntity2DAsset(manifest,"science",key).src,"/assets/art/science/icons.svg#"+key);
  const boot=await readFile(new URL("../scripts/kingdom-entity-art-boot.js",import.meta.url),"utf8");
  assert.doesNotMatch(boot,/from\s+["']three(?:\/|["'])/);
  const html=await readFile(new URL("../kingdom.html",import.meta.url),"utf8");

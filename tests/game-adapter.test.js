@@ -217,3 +217,15 @@ test("contrato canônico representa T1 a T19 sem converter níveis ou duplicar s
  assert.throws(()=>canonicalTroopFormation(null,{maxTier:19}));
  assert.throws(()=>simulateBattle({army:[{unit_type:"militia",tier:19,quantity:1}],rulesVersion:2}));
 });
+
+
+test("combate legado não converte tropas T11–T19 em T10 silenciosamente",()=>{
+ for(const tier of [11,16,19,20,"19"]){
+  assert.throws(()=>simulateBattle({army:[{unit_type:"militia",tier,quantity:2}],rulesVersion:1}),/Nível de tropa ainda não homologado/);
+ }
+ for(const tier of [1,10]){
+  const result=simulateBattle({army:[{unit_type:"militia",tier,quantity:2}],rulesVersion:1});
+  assert.equal(result.troopResults[0].tier,tier);
+  assert.equal(result.troopResults[0].losses+result.troopResults[0].survivors,2);
+ }
+});
