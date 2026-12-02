@@ -77,13 +77,19 @@ export function sameAngelDeathAttackUnits(snapshot, units) {
 }
 
 export function simulateAngelDeathAttack({ army, castleLevel = 1, heroLevel = 1, dragonLevel = 1, militaryLevel = 0, attackBonusPercent = 0, defenseBonusPercent = 0, seed = 1 }) {
-  const stacks = (army || []).filter(row => Number(row.quantity) > 0 && COMBAT_UNIT_RULES[row.unit_type]);
+  // This simulator preserves the exact tier; the Worker separately gates
+  // which tiers may participate in the live event.
+  const stacks = (army || []).filter(row => row && Number(row.quantity) > 0 && Object.hasOwn(COMBAT_UNIT_RULES,row.unit_type)).map(row=>{
+    const tier=Number(row.tier??1);
+    if(!Number.isSafeInteger(tier)||tier<1||tier>19)throw new Error("Nível de tropa inválido.");
+    return {unit_type:row.unit_type,tier,quantity:row.quantity};
+  });
   if (!stacks.length) throw new Error("Selecione pelo menos uma tropa válida.");
   let totalPower = 0;
   let totalTroops = 0;
   for (const row of stacks) {
     const quantity = clamp(Math.floor(Number(row.quantity) || 0), 0, 50000);
-    const tier = clamp(Math.floor(Number(row.tier) || 1), 1, 10);
+    const tier = row.tier;
     totalPower += quantity * COMBAT_UNIT_RULES[row.unit_type].power * tier;
     totalTroops += quantity;
   }
@@ -128,7 +134,7 @@ export function simulateAngelDeathAttack({ army, castleLevel = 1, heroLevel = 1,
 
   const losses = {};
   for (const entry of allocations) {
-    const key = entry.row.unit_type + "_" + clamp(Math.floor(Number(entry.row.tier) || 1), 1, 10);
+    const key = entry.row.unit_type + "_" + entry.row.tier;
     losses[key] = (losses[key] || 0) + entry.loss;
   }
   const troopsLost = Object.values(losses).reduce((sum, loss) => sum + loss, 0);
