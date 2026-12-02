@@ -1783,12 +1783,15 @@ async function gameAction(env,playerId,body){
     ]);
     if(result.some(row=>row?.meta?.changes!==1))return json({error:"Feridos, hospital ou recursos alterados. Sincronize o reino."},409);
   }else if(type==="train"){
-    // Beta rejects malformed orders rather than silently training a different unit or quantity.
-    if(env.ENVIRONMENT==="beta"&&(typeof body.unit!=="string"||!Object.hasOwn(UNITS,body.unit)||
-      !Number.isSafeInteger(body.quantity)||body.quantity<1||body.quantity>100))
+    // A ordem deve ser idêntica à solicitada em qualquer ambiente.
+    if(typeof body.unit!=="string"||!Object.hasOwn(UNITS,body.unit)||
+      !Number.isSafeInteger(body.quantity)||body.quantity<1||body.quantity>100)
       return json({error:"Informe uma tropa válida e uma quantidade inteira de 1 a 100."},400);
-    const unit=String(body.unit||"militia"),quantity=Math.max(1,Math.min(100,Math.floor(Number(body.quantity)||10)));
-    const spec=Object.hasOwn(UNITS,unit)?UNITS[unit]:null;if(!spec)return json({error:"Tipo de tropa inválido."},400);
+    // Legacy orders omit tier; never silently downgrade a requested advanced tier.
+    if(Object.hasOwn(body,"tier")&&body.tier!==1)
+      return json({error:"Nível de tropa ainda não disponível para treinamento.",code:"TRAINING_TIER_UNAVAILABLE"},400);
+    const unit=body.unit,quantity=body.quantity;
+    const spec=UNITS[unit];
     const requiredBuilding=TRAINING_FACILITIES[unit];
     const trainingHall=await env.DB.prepare("SELECT level FROM kingdom_buildings WHERE kingdom_id=? AND building_type=?").bind(k.id,requiredBuilding).first();
     if(!trainingHall||trainingHall.level<1)return json({error:"Construa o edifício de treinamento exigido."},409);
