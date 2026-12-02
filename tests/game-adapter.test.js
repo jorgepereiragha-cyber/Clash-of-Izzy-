@@ -171,3 +171,29 @@ test("bônus do VIP 7 do castelo se acumulam até o teto global sem duplicação
  const exact=simulateBattle({...base,castleVipAttackBonusPercent:3.5,castleVipDefenseBonusPercent:7});
  assert.deepEqual(extras,exact,"VIP vindo do cliente não poderia multiplicar bônus acima do limite");
 });
+
+test("relatório PvE conserva identidade e baixas de cada nível de tropa",()=>{
+ const army=[{unit_type:"militia",tier:1,quantity:35},{unit_type:"militia",tier:2,quantity:45},{unit_type:"archer",tier:10,quantity:10}];
+ for(const rulesVersion of [1,2]){
+  const result=simulateBattle({army,rulesVersion,defenderLevel:30,criticalSeed:123,roll:1});
+  assert.equal(result.troopResults.length,3);
+  for(const original of army){
+   const row=result.troopResults.find(x=>x.unit_type===original.unit_type&&x.tier===original.tier);
+   assert.ok(row);
+   assert.equal(row.initialQuantity,original.quantity);
+   assert.equal(row.losses+row.survivors,original.quantity);
+   assert.ok(row.losses>=0&&row.survivors>=0);
+  }
+  assert.equal(result.troopResults.reduce((n,x)=>n+x.survivors,0),result.survivors);
+  for(const [unit,losses] of Object.entries(result.losses)){
+   assert.equal(result.troopResults.filter(x=>x.unit_type===unit).reduce((n,x)=>n+x.losses,0),losses);
+  }
+ }
+});
+test("relatório de tropas agrega stacks de mesmo tipo e nível sem duplicar baixas",()=>{
+ const result=simulateBattle({army:[{unit_type:"militia",tier:2,quantity:15},{unit_type:"militia",tier:2,quantity:20}],defenderLevel:20});
+ assert.equal(result.troopResults.length,1);
+ assert.equal(result.troopResults[0].initialQuantity,35);
+ assert.equal(result.troopResults[0].survivors,result.survivors);
+ assert.equal(result.troopResults[0].losses,result.losses.militia);
+});
