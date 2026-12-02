@@ -950,7 +950,20 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       await action(tokenA, { type: "hero_summon", quantity: 1 }, 200);
       await action(tokenA, { type: "hero_evolve", hero: "heroi_inexistente" }, 404);
       await action(tokenA, { type: "prestige" }, 409, "prestígio sem castelo nível 30");
-      await action(tokenA, { type: "battle" }, 200, "batalha PvE");
+      const battle=await action(tokenA, { type: "battle" }, 200, "batalha PvE");
+      const rows=battle.battle.simulatedTroopResults;
+      assert.ok(Array.isArray(rows)&&rows.length>0,"relatório conserva identidade de cada nível simulado");
+      assert.equal(new Set(rows.map(row=>row.unit_type+":"+row.tier)).size,rows.length);
+      for(const row of rows){
+        assert.ok(Number.isSafeInteger(row.tier)&&row.tier>=1&&row.tier<=10);
+        assert.ok(Number.isSafeInteger(row.losses)&&row.losses>=0);
+        assert.ok(Number.isSafeInteger(row.survivors)&&row.survivors>=0);
+        assert.equal(row.losses+row.survivors,row.initialQuantity);
+      }
+      for(const [unit,losses] of Object.entries(battle.battle.losses)){
+        assert.equal(rows.filter(row=>row.unit_type===unit).reduce((n,row)=>n+row.losses,0),losses);
+      }
+      assert.match(battle.battle.message,/tropas foram preservadas/i);
     });
 
     await t.test("duas filas simultâneas, capacidade de tropas e marchas", async () => {
