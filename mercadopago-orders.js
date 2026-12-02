@@ -1,6 +1,6 @@
 import { finalizeSupportOrder } from "./support-orders.js";
 import {MASTER_PACK_NAME,masterGrantStatements} from "./master-pack.js";
-import {isRetiredPackage} from "./daily-package-offers.js";
+import {dailyPackageSaleError} from "./daily-package-offers.js";
 import {getLevelPackByName,levelPackMatchesOrder,levelPackGrantStatements} from "./level-packs.js";
 function toBase64Url(bytes) {
   let binary = "";
@@ -64,7 +64,7 @@ function isTrustedCheckoutUrl(value) {
 export const isTrustedMercadoPagoCheckoutUrl = isTrustedCheckoutUrl;
 
 async function createCheckout(request, env, ctx) {
-  if (!env.MP_ACCESS_TOKEN || !env.MP_WEBHOOK_SECRET) return ctx.json({ error: "Checkout automático ainda não configurado por completo; o link Mercado Pago atual continua disponível.", code: "MP_NOT_CONFIGURED" }, 503);
+  if (!env.MP_ACCESS_TOKEN || !env.MP_WEBHOOK_SECRET) return ctx.json({ error: "Checkout Mercado Pago ainda indisponível.", code: "MP_NOT_CONFIGURED" }, 503);
   const playerId = await ctx.gameIdentity(request, env);
   if (!playerId) return ctx.json({ error: "Sessão do jogador inválida." }, 401);
   const limited = await ctx.rateLimitDecision(env, "mercadopago-checkout-player", playerId, 5, 3600);
@@ -75,14 +75,13 @@ async function createCheckout(request, env, ctx) {
   if (!Number.isSafeInteger(requestId) || requestId < 1) return ctx.json({ error: "Pedido inválido." }, 400);
 
   const order = await env.DB.prepare(
-    "SELECT r.id,r.player_id,r.product_kind,r.product_id,r.product_name,r.price_brl,r.currency,r.status,r.payment_method,r.mp_external_reference,r.mp_idempotency_key,r.mp_order_id,r.mp_checkout_url,r.mp_checkout_lock,r.mp_checkout_lock_expires_at,p.player_id AS public_player_id " +
+    "SELECT r.id,r.player_id,r.product_kind,r.product_id,r.product_name,r.price_brl,r.gems_amount,r.currency,r.status,r.payment_method,r.mp_external_reference,r.mp_idempotency_key,r.mp_order_id,r.mp_checkout_url,r.mp_checkout_lock,r.mp_checkout_lock_expires_at,p.player_id AS public_player_id " +
     "FROM purchase_requests r JOIN players p ON p.id=r.player_id WHERE r.id=? AND p.player_id=?"
   ).bind(requestId, playerId).first();
   if (!order) return ctx.json({ error: "Pedido não encontrado para este reino." }, 404);
   // Existing paid orders are reconciled by the provider webhook.
-  if (isRetiredPackage(order.product_kind, order.product_name)) {
-    return ctx.json({ error: "Este pacote antigo foi retirado da loja.", code: "LEGACY_PACKAGE_DISABLED" }, 409);
-  }
+  const saleError = dailyPackageSaleError(order.product_kind, order.product_name, order.price_brl, order.gems_amount);
+  if (saleError) return ctx.json(saleError, 409);
   if (order.status !== "pending") return ctx.json({ error: "Este pedido não está mais aguardando pagamento." }, 409);
   if (order.payment_method !== "mercadopago_link") return ctx.json({ error: "Este pedido foi criado para conferência manual e não pode ser convertido em checkout automático." }, 409);
   if (order.mp_checkout_url && order.mp_order_id) {
@@ -99,7 +98,7 @@ async function createCheckout(request, env, ctx) {
     "WHERE id=? AND status='pending' AND mp_checkout_url IS NULL AND (mp_checkout_lock IS NULL OR COALESCE(mp_checkout_lock_expires_at,0)<=?)"
   ).bind(externalReference, idempotencyKey, lockToken, now + 90, requestId, now).run();
   if (!claimed.meta?.changes) {
-    const current = await env.DB.prepare("SELECT mp_order_id,mp_checkout_url,mp_checkout_lock_expires_at FROM purchase_requests WHERE id=?").bind(requestId).first();
+    const current = await env.DB.prepare("SELECT mp_order_id,mp_checkout_url FROM purchase_requests WHERE id=? AND status='pending'").bind(requestId).first();
     if (current?.mp_checkout_url && current?.mp_order_id) {
       if (!isTrustedCheckoutUrl(current.mp_checkout_url)) return ctx.json({ error: "Checkout salvo com destino não confiável.", code: "MP_UNTRUSTED_URL" }, 409);
       return ctx.json({ success: true, checkoutUrl: current.mp_checkout_url, orderId: current.mp_order_id, reused: true });
@@ -117,7 +116,7 @@ async function createCheckout(request, env, ctx) {
       capture_mode: "automatic_async",
       total_amount: price,
       external_reference: externalReference,
-      description: "Clash of Izzy · " + String(order.product_name).slice(0, 120),
+      description: "Clash of Eldoria · " + String(order.product_name).slice(0, 120),
       items: [{ title: String(order.product_name).slice(0, 120), quantity: 1, unit_price: price, external_code: String(order.product_kind) + "_" + String(order.product_id) }]
     };
     const response = await fetch("https://api.mercadopago.com/v1/orders", {

@@ -12,10 +12,10 @@ test("purchase requests require a valid player session and a stable idempotency 
   assert.ok(worker.includes("purchase-request-player"));
   assert.ok(worker.includes("requestKey"));
   assert.ok(worker.includes('requestKey=String(body.requestKey||"");'), "idempotency keys cannot be silently truncated");
-  assert.ok(worker.includes("existing.product_kind!==kind||Number(existing.product_id)!==itemId"));
+  assert.ok(worker.includes("keyed.product_kind!==kind||Number(keyed.product_id)!==itemId"));
   assert.ok(worker.includes("PURCHASE_KEY_PRODUCT_MISMATCH"));
   assert.ok(worker.includes("const keyed=await env.DB.prepare"), "key lookup must precede pending-product shortcut");
-  assert.ok(worker.includes("SELECT id,status,product_name,price_brl,payment_method,mp_order_id,mp_checkout_url FROM purchase_requests"));
+  assert.ok(worker.includes("SELECT id,status,product_kind,product_id,product_name,price_brl,gems_amount,payment_method,mp_order_id,mp_checkout_url FROM purchase_requests"));
   assert.ok(worker.includes("payment_method,payment_reference,request_key"));
   assert.ok(worker.includes('["mercadopago_link","manual_whatsapp","pix"].includes(requestedPaymentMethod)'));
   assert.ok(worker.includes('requestedPaymentMethod==="pix"?"pix":"manual"'));

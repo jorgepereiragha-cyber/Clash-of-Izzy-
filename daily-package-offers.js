@@ -25,3 +25,13 @@ export function matchesDailyPackage(name, price, gems) {
 export function isRetiredPackage(kind, name) {
   return kind === "vip_package" && !isDailyPackage(name);
 }
+
+export function dailyPackageSaleError(kind, name, price, gems) {
+  if (isRetiredPackage(kind, name)) {
+    return {error:"Este pacote antigo foi retirado da loja.",code:"LEGACY_PACKAGE_DISABLED"};
+  }
+  if (kind === "vip_package" && !matchesDailyPackage(name, price, gems)) {
+    return {error:"Preço ou quantidade de diamantes diverge do catálogo diário.",code:"DAILY_PACKAGE_CATALOG_MISMATCH"};
+  }
+  return null;
+}

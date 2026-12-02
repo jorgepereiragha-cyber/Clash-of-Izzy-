@@ -48,7 +48,7 @@ import { normalizePixEndToEndId, preparePixApproval } from "./pix-reconciliation
 import { PANTHEON_SKIN_ITEMS, buildSkinSetGallery } from "./skin-sets.js";
 import { DRAGON_BY_KEY, getDragonCombatBonuses, getDragonCollectionView, dragonUpgradeCost } from "./dragon-catalog.js";
 import { MASTER_PACK_NAME, masterGrantStatements } from "./master-pack.js";
-import { matchesDailyPackage, isRetiredPackage, DAILY_PACKAGE_COOLDOWN_HOURS } from "./daily-package-offers.js";
+import { matchesDailyPackage, dailyPackageSaleError, DAILY_PACKAGE_COOLDOWN_HOURS } from "./daily-package-offers.js";
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
 import { handleDailyReward } from "./daily-rewards.js";
 import { handleOnboarding } from "./onboarding-bonus.js";
@@ -2607,10 +2607,11 @@ export default {
     const requestId=Number(body.requestId);
     if(body.__bodyError||!Number.isSafeInteger(requestId)||requestId<1)return json({error:"Pedido inválido."},400);
     const pending=await env.DB.prepare(
-      "SELECT id,product_kind,product_name,price_brl,currency FROM purchase_requests WHERE id=? AND player_id=(SELECT id FROM players WHERE player_id=?) AND payment_method='pix' AND status='pending'"
+      "SELECT id,product_kind,product_name,price_brl,gems_amount,currency FROM purchase_requests WHERE id=? AND player_id=(SELECT id FROM players WHERE player_id=?) AND payment_method='pix' AND status='pending'"
     ).bind(requestId,playerId).first();
     if(!pending)return json({error:"Pedido Pix pendente não encontrado para este jogador."},404);
-    if(isRetiredPackage(pending.product_kind,pending.product_name))return json({error:"Este pacote antigo foi retirado da loja.",code:"LEGACY_PACKAGE_DISABLED"},409);
+    const saleError=dailyPackageSaleError(pending.product_kind,pending.product_name,pending.price_brl,pending.gems_amount);
+    if(saleError)return json(saleError,409);
     return json({requestId:pending.id,product:pending.product_name,amountBRL:Number(pending.price_brl),currency:"BRL",bank:"Nubank",pixKey:nubankPixKey(env),message:"Confira o nome do recebedor apresentado por seu banco antes de confirmar. O pedido só será entregue após conciliação manual."});
   }
   if(url.pathname==="/api/store/purchase-request"&&request.method==="POST"){
@@ -2637,51 +2638,48 @@ export default {
       ?await env.DB.prepare("SELECT id,name,price_brl,gems FROM vip_packages WHERE id=?").bind(itemId).first()
       :await env.DB.prepare("SELECT id,name,price_brl FROM skins WHERE id=? AND id IN (SELECT id FROM skins ORDER BY id LIMIT ?)").bind(itemId,INITIAL_PAID_SKIN_LIMIT).first();
     if(!item)return json({error:kind==="skin"?"Esta skin está bloqueada para uma atualização futura.":"Produto não encontrado no catálogo."},404);
-    if(isRetiredPackage(kind,item.name))return json({error:"Este pacote antigo foi retirado da loja.",code:"LEGACY_PACKAGE_DISABLED"},409);
+    const saleError=dailyPackageSaleError(kind,item.name,item.price_brl,item.gems);
+    if(saleError)return json(saleError,409);
     const dailyPurchase=kind==="vip_package";
-    if(dailyPurchase&&!matchesDailyPackage(item.name,item.price_brl,item.gems))
-      return json({error:"Preço ou quantidade de diamantes diverge do catálogo diário.",code:"DAILY_PACKAGE_CATALOG_MISMATCH"},409);
     if(kind==="skin"){
       const owned=await env.DB.prepare("SELECT 1 FROM player_skins WHERE player_id=? AND skin_id=?").bind(player.id,item.id).first();
       if(owned)return json({error:"Você já possui esta skin."},409);
     }
-    // A request key is bound to exactly one order; check before the product-wide
-    // pending-order shortcut, which might otherwise hide cross-product key reuse.
-    const keyed=await env.DB.prepare("SELECT id,status,product_kind,product_id,product_name,price_brl,payment_method,mp_order_id,mp_checkout_url FROM purchase_requests WHERE player_id=? AND request_key=?").bind(player.id,requestKey).first();
-    if(keyed){
-      if(keyed.payment_method!==paymentMethod)return json({error:"A chave de idempotência já pertence a outro meio de pagamento."},409);
-      if(keyed.product_kind!==kind||Number(keyed.product_id)!==itemId)
+    const reuseExistingOrder=async()=>{
+      const selectOrder="SELECT id,status,product_kind,product_id,product_name,price_brl,gems_amount,payment_method,mp_order_id,mp_checkout_url FROM purchase_requests WHERE player_id=?";
+      // Resolve the request key first so another pending order cannot mask a conflict.
+      const keyed=await env.DB.prepare(selectOrder+" AND request_key=?").bind(player.id,requestKey).first();
+      if(keyed&&keyed.payment_method!==paymentMethod)
+        return json({error:"A chave de idempotência já pertence a outro meio de pagamento."},409);
+      if(keyed&&(keyed.product_kind!==kind||Number(keyed.product_id)!==itemId))
         return json({error:"A chave de idempotência já pertence a outro produto.",code:"PURCHASE_KEY_PRODUCT_MISMATCH"},409);
-      return json({success:true,request:keyed,reused:true},200);
-    }
-    const pending=await env.DB.prepare("SELECT id,status,product_name,price_brl,payment_method,mp_order_id,mp_checkout_url FROM purchase_requests WHERE player_id=? AND product_kind=? AND product_id=? AND status='pending'").bind(player.id,kind,item.id).first();
-    if(pending&&pending.payment_method!==paymentMethod)return json({error:"Já existe um pedido deste produto aberto por outro meio de pagamento. Conclua ou resolva o pedido anterior antes de criar outro."},409);
-    if(pending)return json({success:true,request:pending,reused:true,message:"Você já possui um pedido aguardando pagamento."},200);
+      const order=keyed||await env.DB.prepare(selectOrder+" AND product_kind=? AND product_id=? AND status='pending'").bind(player.id,kind,item.id).first();
+      if(!order)return null;
+      if(order.payment_method!==paymentMethod)
+        return json({error:"Já existe um pedido deste produto aberto por outro meio de pagamento. Conclua ou resolva o pedido anterior antes de criar outro."},409);
+      if(order.status==="pending"){
+        const pendingError=dailyPackageSaleError(order.product_kind,order.product_name,order.price_brl,order.gems_amount);
+        if(pendingError)return json(pendingError,409);
+      }
+      return json({success:true,request:order,reused:true,...(keyed?{}:{message:"Você já possui um pedido aguardando pagamento."})});
+    };
+    const reused=await reuseExistingOrder();
+    if(reused)return reused;
     try{
       const statement=dailyPurchase
         ?env.DB.prepare(
           "INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key) " +
           "SELECT ?,?,?,?,?,?,'BRL',?,?,?,? WHERE NOT EXISTS (" +
           "SELECT 1 FROM purchase_requests WHERE player_id=? AND product_kind='vip_package' AND product_id=? " +
-          "AND status='approved' AND COALESCE(reviewed_at,created_at)>=datetime('now','-24 hours'))"
+          `AND status='approved' AND COALESCE(reviewed_at,created_at)>datetime('now','-${DAILY_PACKAGE_COOLDOWN_HOURS} hours'))`
         ).bind(player.id,kingdom.id,kind,item.id,item.name,item.price_brl,item.gems,paymentMethod,paymentReference,requestKey,player.id,item.id)
         :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?)")
           .bind(player.id,kingdom.id,kind,item.id,item.name,item.price_brl,0,paymentMethod,paymentReference,requestKey);
       const inserted=await statement.run();
       if(dailyPurchase&&!inserted.meta?.changes)return json({error:"Este pacote já foi adquirido nas últimas 24 horas. Cada categoria pode ser comprada novamente após 24 horas do último pagamento confirmado.",code:"DAILY_PACKAGE_LIMIT"},409);
     }catch(error){
-      const existing=await env.DB.prepare("SELECT id,status,product_kind,product_id,product_name,price_brl,payment_method FROM purchase_requests WHERE player_id=? AND request_key=?").bind(player.id,requestKey).first();
-      if(existing){
-        if(existing.payment_method!==paymentMethod)return json({error:"A chave de idempotência já pertence a outro meio de pagamento."},409);
-        if(existing.product_kind!==kind||Number(existing.product_id)!==itemId)
-          return json({error:"A chave de idempotência já pertence a outro produto.",code:"PURCHASE_KEY_PRODUCT_MISMATCH"},409);
-        return json({success:true,request:existing,reused:true},200);
-      }
-      const duplicate=await env.DB.prepare("SELECT id,status,product_name,price_brl,payment_method FROM purchase_requests WHERE player_id=? AND product_kind=? AND product_id=? AND status='pending'").bind(player.id,kind,item.id).first();
-      if(duplicate){
-        if(duplicate.payment_method!==paymentMethod)return json({error:"Já existe um pedido deste produto em outro meio de pagamento."},409);
-        return json({success:true,request:duplicate,reused:true,message:"Você já possui um pedido aguardando pagamento."},200);
-      }
+      const concurrentOrder=await reuseExistingOrder();
+      if(concurrentOrder)return concurrentOrder;
       throw error;
     }
     const created=await env.DB.prepare("SELECT id,status,product_name,price_brl,currency,payment_method,payment_reference,created_at FROM purchase_requests WHERE player_id=? AND request_key=?").bind(player.id,requestKey).first();

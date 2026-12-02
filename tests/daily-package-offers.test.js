@@ -28,7 +28,7 @@ test("Daily purchase guard is atomic in D1 and checks only approved orders from 
   const worker=await read("worker.js"),arena=await read("arena.html");
   assert.match(worker,/const dailyPurchase=kind==="vip_package"/);
   assert.match(worker,/SELECT \?,\?,\?,\?,\?,\?,'BRL',\?,\?,\?,\? WHERE NOT EXISTS/);
-  assert.match(worker,/status='approved' AND COALESCE\(reviewed_at,created_at\)>=datetime\('now','-24 hours'\)/);
+  assert.match(worker,/status='approved' AND COALESCE\(reviewed_at,created_at\)>datetime\('now','-\$\{DAILY_PACKAGE_COOLDOWN_HOURS\} hours'\)/);
   assert.match(worker,/DAILY_PACKAGE_LIMIT/);
   assert.match(worker,/dailyLimitHours:DAILY_PACKAGE_COOLDOWN_HOURS/);
   assert.match(arena,/1 compra a cada/);
@@ -63,17 +63,29 @@ test("The daily allowlist rejects retired packages and invalid prices or grants"
   assert.equal(isRetiredPackage("skin","Skin existente"),false);
 });
 
-test("Retired orders cannot return Pix instructions or reuse a Mercado Pago checkout", async()=>{
+test("New payment actions require an order matching the daily catalog", async()=>{
   const sessionSecret="sandbox-daily-catalog-test";
   const playerId="player-daily-catalog-test";
   const body=Buffer.from(JSON.stringify({
     sub:playerId,scope:"game",exp:Math.floor(Date.now()/1000)+60
   })).toString("base64url");
   const signature=createHmac("sha256",sessionSecret).update(body).digest("base64url");
-  for(const [route,method] of [["pix-instructions","pix"],["checkout","mercadopago_link"]]){
-    for(const productName of ["VIP Bronze",DAILY_PACKAGES[0].name]){
+  const entry=DAILY_PACKAGES[0];
+  const scenarios=[
+    {name:"Assinatura mensal",price:entry.priceBRL,gems:entry.gems,code:"LEGACY_PACKAGE_DISABLED"},
+    {name:entry.name,price:entry.priceBRL+1,gems:entry.gems,code:"DAILY_PACKAGE_CATALOG_MISMATCH"},
+    {name:entry.name,price:entry.priceBRL,gems:entry.gems+1,code:"DAILY_PACKAGE_CATALOG_MISMATCH"},
+    {name:entry.name,price:entry.priceBRL,gems:entry.gems}
+  ];
+  for(const [route,method,keyed] of [
+    ["pix-instructions","pix"],
+    ["checkout","mercadopago_link"],
+    ["purchase-request","mercadopago_link",true],
+    ["purchase-request","mercadopago_link",false]
+  ]){
+    for(const offer of scenarios){
       const order={
-        id:1,product_kind:"vip_package",product_name:productName,price_brl:3.99,currency:"BRL",
+        id:1,product_kind:"vip_package",product_id:1,product_name:offer.name,price_brl:offer.price,gems_amount:offer.gems,currency:"BRL",
         status:"pending",payment_method:method,mp_order_id:"sandbox-existing",
         mp_checkout_url:"https://www.mercadopago.com.br/checkout"
       };
@@ -89,7 +101,11 @@ test("Retired orders cannot return Pix instructions or reuse a Mercado Pago chec
                   async first() {
                     if (sql.includes("AS version FROM players")) return {version:null};
                     if (sql.includes("INSERT INTO api_rate_limits")) return {request_count:1};
+                    if (sql.includes("AND request_key=?")) return keyed?order:null;
                     if (sql.includes("FROM purchase_requests")) return order;
+                    if (sql.includes("FROM players WHERE player_id")) return {id:1,player_id:playerId};
+                    if (sql.includes("FROM kingdoms")) return {id:1};
+                    if (sql.includes("FROM vip_packages")) return {id:1,name:entry.name,price_brl:entry.priceBRL,gems:entry.gems};
                     assert.fail("Unexpected query: "+sql);
                   }
                 };
@@ -98,16 +114,20 @@ test("Retired orders cannot return Pix instructions or reuse a Mercado Pago chec
           }
         }
       };
+      const input=route==="purchase-request"
+        ? {kind:"vip_package",itemId:order.product_id,requestKey:"daily-order-test",paymentMethod:method}
+        : {requestId:order.id};
       const response=await worker.fetch(new Request("https://eldoria.invalid/api/store/"+route,{
         method:"POST",headers:{Authorization:"Bearer "+body+"."+signature,"Content-Type":"application/json"},
-        body:JSON.stringify({requestId:order.id})
+        body:JSON.stringify(input)
       }),env);
       const data=await response.json();
-      if(productName==="VIP Bronze"){
+      if(offer.code){
         assert.equal(response.status,409);
-        assert.equal(data.code,"LEGACY_PACKAGE_DISABLED");
+        assert.equal(data.code,offer.code);
         assert.equal(data.pixKey,undefined);
         assert.equal(data.checkoutUrl,undefined);
+        assert.equal(data.request,undefined);
       }else{
         assert.equal(response.status,200);
         if(method==="pix")assert.equal(data.amountBRL,3.99);
