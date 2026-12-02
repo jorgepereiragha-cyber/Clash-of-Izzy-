@@ -16,6 +16,7 @@ const UNIT_RULES = Object.freeze({
 });
 
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+const LEGACY_SIMULATION_STACK_MAX=100000;
 
 // Experimental server-owned ruleset. Legacy battles remain unchanged.
 export function combatRulesVersion(env){
@@ -64,7 +65,7 @@ export function canonicalTroopFormation(rows,{maxTier=10}={}){
 function canonicalArmy(rows){return canonicalTroopFormation(rows||[]);}
 function makeStack(row, side, index, rulesVersion=1) {
   const rule = UNIT_RULES[row.unit_type] || UNIT_RULES.militia;
-  const quantity = clamp(Math.floor(Number(row.quantity) || 0), 0, rulesVersion===2?200000:100000);
+  const quantity = clamp(Math.floor(Number(row.quantity) || 0), 0, rulesVersion===2?200000:LEGACY_SIMULATION_STACK_MAX);
   // Never reinterpret an advanced troop as T10: settlement must retain its real tier.
   // T11–T19 remain unavailable in live combat until all persistence consumers are ready.
   if (Number(row.tier) > 10) throw new Error("Nível de tropa ainda não homologado para combate.");
@@ -318,4 +319,28 @@ export function planTierSettlement(sent, results, {hospitalCapacity=0}={}){
 export function prepareTierReturn(db,kingdomId,row,guard,guardArgs){
  const [stack]=canonicalTroopFormation([{unit_type:row.unit_type,tier:row.tier,quantity:row.returning}],{maxTier:TROOP_TIER_CONTRACT_MAX});
  return db.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT ?,?,?,? WHERE "+guard+" ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity").bind(kingdomId,stack.unit_type,stack.tier,stack.quantity,...guardArgs);
+}
+
+// Normal PvE is a simulation, not a permanent casualty settlement. Preserve
+// the full persisted army for the optimistic guard, and use exact simulated
+// losses per type+tier. The legacy simulator caps each individual stack.
+export function legacyPveBattleSnapshot(army,results){
+ if(!Array.isArray(army)||!Array.isArray(results)||army.length!==results.length)throw Error("Resultado PvE incompleto.");
+ const byKey=new Map();
+ for(const r of results){
+  const key=r?.unit_type+":"+r?.tier;
+  if(byKey.has(key)||!Number.isSafeInteger(r?.tier)||!Number.isSafeInteger(r?.initialQuantity)||!Number.isSafeInteger(r?.survivors)||!Number.isSafeInteger(r?.losses)||r.survivors<0||r.losses<0||r.initialQuantity!==r.survivors+r.losses)throw Error("Resultado PvE inconsistente.");
+  byKey.set(key,r);
+ }
+ const losses={},snapshot={};
+ for(const unit of army){
+  if(!Object.hasOwn(UNIT_RULES,unit?.unit_type)||!Number.isSafeInteger(unit.tier)||unit.tier<1||unit.tier>10||!Number.isSafeInteger(unit.quantity)||unit.quantity<1)throw Error("Exército PvE inválido.");
+  const key=unit.unit_type+":"+unit.tier,r=byKey.get(key);
+  if(!r||r.initialQuantity!==Math.min(unit.quantity,LEGACY_SIMULATION_STACK_MAX))throw Error("Resultado PvE inconsistente.");
+  byKey.delete(key);
+  losses[unit.unit_type]=(losses[unit.unit_type]||0)+r.losses;
+  snapshot[unit.unit_type+"_"+unit.tier]={quantity:unit.quantity,loss:r.losses};
+ }
+ if(byKey.size)throw Error("Resultado PvE inconsistente.");
+ return {losses,snapshot};
 }

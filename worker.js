@@ -9,7 +9,7 @@ import { guardTerritoryAttackSettlement } from "./territory-attack-settlement.js
 export { EldoriaRoom } from "./eldoria-room.js";
 import { notifyWorldChanged, notifyCommittedRallyMutation } from "./scripts/eldoria-world-notify.js";
 import {worldInvalidationEnabled, shardForPlayerId, roomNameForShard, parseRealtimeShard } from "./scripts/eldoria-realtime-routing.js";
-import { simulateBattle, calculateMarchDuration, planTierSettlement, prepareTierReturn, combatRulesVersion } from "./game-adapter.js";
+import { simulateBattle, calculateMarchDuration, planTierSettlement, prepareTierReturn, legacyPveBattleSnapshot, combatRulesVersion } from "./game-adapter.js";
 import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,hospitalHealCost,hospitalAdmission } from "./hospital-policy.js";
 import { scienceEnabled,SCIENCE_CATALOG,sciencePercent,scienceRequirement,scienceDuration,scienceView,scienceUpgradeCost,hospitalScienceCapacity,imperialScienceCap,imperialCombatBonuses,resourceScienceMultipliers,structuralDefenseScience } from "./castle-science.js";
 import { HERO_TEMPLATES, HERO_RARITY, HERO_STAR_COST, HERO_SUMMON_RARITY_ODDS, heroView, getHeroCombatBonuses, getHeroSummonOdds } from "./hero-catalog.js";
@@ -2004,13 +2004,7 @@ async function gameAction(env,playerId,body){
       castlePowerBonusPercent:Math.min(30,Math.max(0,Number(k.castle_level||1))),roll
     });
     const won=simulation.won,attackerPower=simulation.attackerPower,defenderPower=simulation.defenderPower;
-    const losses={},remainingLosses={...simulation.losses},snapshot={};
-    for(const unit of armyRows){
-      const lost=Math.min(unit.quantity,Math.max(0,Number(remainingLosses[unit.unit_type]||0)));
-      remainingLosses[unit.unit_type]=Math.max(0,Number(remainingLosses[unit.unit_type]||0)-lost);
-      losses[unit.unit_type]=(losses[unit.unit_type]||0)+lost;
-      snapshot[unit.unit_type+"_"+unit.tier]={quantity:unit.quantity,loss:lost};
-    }
+    const {losses,snapshot}=legacyPveBattleSnapshot(armyRows,simulation.troopResults);
     const snapshotJson=JSON.stringify(snapshot),expectedRows=armyRows.length;
     const replayData={version:1,mode:"pve",seed:{criticalSeed,roll},participants:{attacker:{kingdom_id:k.id,army:armyRows.map(unit=>({...unit}))},defender:{type:"pve",castle_level:Number(k.castle_level||1)}},modifiers:{hero:heroCombat,imperialScience:imperial,equipment:{attack:gear.attackPercent,health:gear.healthPercent,defense:gear.defensePercent,critical:gear.criticalChancePercent,legendary_set:gear.legendarySetActive},castle_skin:skinBonus,skin_sets:cosmeticState.skinSetBonuses,valhalla:{attack_power:valhallaBuffs.attackPower},pet:{active_pet_id:petBonuses.activePetId,infantry_attack:petBonuses.infantryAttackPercent}},outcome:{won,rounds:simulation.rounds,attacker_power:attackerPower,defender_power:defenderPower,losses,simulatedTroopResults:simulation.troopResults},frames:(simulation.log||[]).map((frame,index)=>({sequence:index+1,...frame}))};
     const previousBattleToken=battleState?.battle_token??"",battleToken=crypto.randomUUID(),actionId=crypto.randomUUID();
