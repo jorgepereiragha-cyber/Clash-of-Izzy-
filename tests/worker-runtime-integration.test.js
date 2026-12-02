@@ -985,7 +985,14 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       }
       const afterRejectedTraining = (await api("/api/game/state", { token: tokenA })).data.state;
       assert.equal(afterRejectedTraining.queues.filter(q => q.queue_type === "training" && q.status === "running").length, 0, "ordens inválidas não ocupam as filas");
-      await action(tokenA, { type: "train", unit: "mage", quantity: 1 }, 200);
+      // Until all troop lifecycle contracts support multiple tiers, never convert T19 into T1.
+      for (const tier of [0,2,10,16,19,20,1.5,"1",null]) {
+        await action(tokenA, { type: "train", unit: "militia", quantity: 1, tier }, 400, "nível não implementado deve ser rejeitado");
+      }
+      const afterInvalidTiers=await api("/api/game/state",{token:tokenA});
+      expectStatus(afterInvalidTiers,200,"estado após níveis inválidos");
+      assert.equal((afterInvalidTiers.data.state.queues||[]).filter(q=>q.queue_type==="training"&&q.status==="running").length,0);
+      await action(tokenA, { type: "train", unit: "mage", quantity: 1, tier: 1 }, 200);
       await action(tokenA, { type: "train", unit: "archer", quantity: 1 }, 200, "segunda fila de treinamento simultânea");
       await action(tokenA, { type: "train", unit: "crossbowman", quantity: 1 }, 409, "terceiro treinamento com as duas filas ocupadas");
 
