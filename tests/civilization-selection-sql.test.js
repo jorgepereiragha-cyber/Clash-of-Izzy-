@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
 import {selectCivilization,readCivilizationState,inspectCivilizationSchema} from "../civilization-state.js";
-const schema=await readFile(new URL("../migrations/0054_civilization_selection.sql",import.meta.url),"utf8");
+const legacySchema=await readFile(new URL("../migrations/0054_civilization_selection.sql",import.meta.url),"utf8");
+const expansion=await readFile(new URL("../migrations/0055_civilization_five_catalog.sql",import.meta.url),"utf8");
+const schema=legacySchema.replaceAll("'aurendal','valeforte','celestia'","'aurendal','valeforte','celestia','drakoria','saharim'");
 const expeditionSchema=await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8");
 const day7=604800,first=1000,after=first+day7;
 function fixture(){
@@ -20,7 +22,7 @@ function fixture(){
  INSERT INTO inventory_items VALUES(1,'civilization_decree',2),(2,'civilization_decree',1);
  CREATE TABLE kingdom_events(kingdom_id INTEGER,event_type TEXT,payload_json TEXT);
  `);
- sql.exec(expeditionSchema);sql.exec(schema);
+ sql.exec(expeditionSchema);sql.exec(legacySchema);sql.exec(expansion);
  const db={prepare(query){return {bind(...args){return {
  first:async()=>sql.prepare(query).get(...args),
  all:async()=>({results:sql.prepare(query).all(...args)}),
@@ -68,12 +70,12 @@ test("failure to record change rolls back selection and decree debit",async()=>{
  }finally{sql.close();}
 });
 
-test("civilization readiness accepts canonical 0054 and rejects missing economic or ownership constraints",async()=>{
+test("civilization readiness accepts canonical 0055 and rejects missing economic or ownership constraints",async()=>{
  const variants=[
   schema.replace(" CHECK(revision>=1)",""),
   schema.replace(" CHECK(changed_at>=0)",""),
   schema.replace(" CHECK(popularity>=0)",""),
-  schema.replace(" CHECK(civilization_id IN ('aurendal','valeforte','celestia'))",""),
+  schema.replace(" CHECK(civilization_id IN ('aurendal','valeforte','celestia','drakoria','saharim'))",""),
   schema.replace(" REFERENCES kingdoms(id) ON DELETE CASCADE",""),
   schema.replace("PRIMARY KEY(kingdom_id,civilization_id)","UNIQUE(kingdom_id,civilization_id)"),
   schema.replace("ON DELETE CASCADE","ON DELETE RESTRICT")
@@ -90,4 +92,32 @@ test("civilization readiness accepts canonical 0054 and rejects missing economic
   }finally{sql.close();}
  }
  assert.equal(await inspectCivilizationSchema({prepare(){throw Error("unavailable");}}),false);
+});
+
+
+test("0055 preserves selection, revision and popularity from 0054 and admits both new choices",async()=>{
+ const sql=new DatabaseSync(":memory:");try{
+  sql.exec("PRAGMA foreign_keys=ON; CREATE TABLE kingdoms(id INTEGER PRIMARY KEY); INSERT INTO kingdoms VALUES(1),(2),(3);");
+  sql.exec(legacySchema);
+  sql.exec("INSERT INTO kingdom_civilization VALUES(1,\'aurendal\',42,3); INSERT INTO civilization_progress VALUES(1,\'celestia\',17);");
+  const db={prepare(query){return {async all(){return {results:sql.prepare(query).all()};}};}};
+  assert.equal(await inspectCivilizationSchema(db),false);
+  sql.exec(expansion);
+  assert.equal(await inspectCivilizationSchema(db),true);
+  assert.deepEqual({...sql.prepare("SELECT * FROM kingdom_civilization WHERE kingdom_id=1").get()},{kingdom_id:1,civilization_id:"aurendal",changed_at:42,revision:3});
+  assert.equal(sql.prepare("SELECT popularity FROM civilization_progress WHERE kingdom_id=1").get().popularity,17);
+  sql.exec("INSERT INTO kingdom_civilization VALUES(2,\'drakoria\',42,1),(3,\'saharim\',42,1);");
+  assert.throws(()=>sql.exec("INSERT INTO civilization_progress VALUES(1,\'unknown\',0)"),/CHECK/);
+  assert.deepEqual(sql.prepare("PRAGMA foreign_key_check").all(),[]);
+ }finally{sql.close();}
+});
+
+test("both added civilizations use the same free choice and replay protection",async()=>{
+ const {sql,db}=fixture();try{
+  assert.equal((await choose(db,"drakoria",0,first,1)).ok,true);
+  assert.equal((await choose(db,"saharim",0,first,2)).ok,true);
+  assert.equal((await choose(db,"saharim",0,first,1)).ok,false);
+  assert.equal(balance(sql,1),2);assert.equal(balance(sql,2),1);
+  assert.equal((await readCivilizationState(db,1,first)).civilizations.length,5);
+ }finally{sql.close();}
 });

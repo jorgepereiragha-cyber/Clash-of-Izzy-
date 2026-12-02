@@ -467,9 +467,9 @@ test("civilization preview loads its public modules and never posts game actions
  await page.goto("/kingdom.html");
  await expect(page.locator("#game")).toBeVisible();
  const panel=page.locator("#civilizationLab");
- await expect(panel.locator("#civilizationChoices > div")).toHaveCount(3);
+ await expect(panel.locator("#civilizationChoices > div")).toHaveCount(5);
  await expect(panel.getByText("Seleção permanente ainda indisponível.")).toBeAttached();
- await expect(panel.getByRole("button",{name:"Primeira escolha gratuita"})).toHaveCount(3);
+ await expect(panel.getByRole("button",{name:"Primeira escolha gratuita"})).toHaveCount(5);
  for(const button of await panel.getByRole("button",{name:"Primeira escolha gratuita"}).all())await expect(button).toBeDisabled();
  // The laboratory can be in a collapsed game panel; execute its real DOM click handlers.
  await panel.getByRole("button",{name:"Comparar defensiva"}).evaluate(button=>button.click());

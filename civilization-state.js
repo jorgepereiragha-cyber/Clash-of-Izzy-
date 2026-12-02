@@ -38,15 +38,15 @@ export async function selectCivilization(db,kingdomId,body,now=Math.floor(Date.n
  return result[0]?.meta?.changes===1?{ok:true}:{ok:false,status:409,error:"Troca indisponível: decreto, intervalo de sete dias, revisão ou operação militar ativa."};
 }
 
-// Check the actual immutable 0054 schema, not merely the table names.
+// Check the actual canonical five-civilization schema after 0055, not merely the table names.
 const civilizationTableContract = [
   [
     "kingdom_civilization",
-    "CREATE TABLE kingdom_civilization (\n kingdom_id INTEGER PRIMARY KEY REFERENCES kingdoms(id) ON DELETE CASCADE,\n civilization_id TEXT NOT NULL CHECK(civilization_id IN ('aurendal','valeforte','celestia')),\n changed_at INTEGER NOT NULL CHECK(changed_at>=0),\n revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1)\n)"
+    "CREATE TABLE kingdom_civilization (\n kingdom_id INTEGER PRIMARY KEY REFERENCES kingdoms(id) ON DELETE CASCADE,\n civilization_id TEXT NOT NULL CHECK(civilization_id IN ('aurendal','valeforte','celestia','drakoria','saharim')),\n changed_at INTEGER NOT NULL CHECK(changed_at>=0),\n revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1)\n)"
   ],
   [
     "civilization_progress",
-    "CREATE TABLE civilization_progress (\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n civilization_id TEXT NOT NULL CHECK(civilization_id IN ('aurendal','valeforte','celestia')),\n popularity INTEGER NOT NULL DEFAULT 0 CHECK(popularity>=0),\n PRIMARY KEY(kingdom_id,civilization_id)\n)"
+    "CREATE TABLE civilization_progress (\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n civilization_id TEXT NOT NULL CHECK(civilization_id IN ('aurendal','valeforte','celestia','drakoria','saharim')),\n popularity INTEGER NOT NULL DEFAULT 0 CHECK(popularity>=0),\n PRIMARY KEY(kingdom_id,civilization_id)\n)"
   ]
 ];
 function normalizedCivilizationSql(sql){

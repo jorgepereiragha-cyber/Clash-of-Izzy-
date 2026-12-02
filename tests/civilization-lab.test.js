@@ -4,11 +4,11 @@ import {readFile} from "node:fs/promises";
 import {CIVILIZATIONS,civilizationBonuses,civilizationStatPreview} from "../civilization-catalog.js";
 import {simulateBattle} from "../game-adapter.js";
 const base={army:[{unit_type:"swordsman",tier:2,quantity:80},{unit_type:"archer",tier:2,quantity:60}],castleLevel:8,defenderLevel:8,criticalSeed:1,roll:1};
-test("three civilizations have different attack and defense with equal total budget",()=>{
- assert.equal(CIVILIZATIONS.length,3);
- assert.equal(new Set(CIVILIZATIONS.map(c=>c.id)).size,3);
- assert.equal(new Set(CIVILIZATIONS.map(c=>c.attackPercent)).size,3);
- assert.equal(new Set(CIVILIZATIONS.map(c=>c.defensePercent)).size,3);
+test("five civilizations have different attack and defense with equal total budget",()=>{
+ assert.equal(CIVILIZATIONS.length,5);
+ assert.equal(new Set(CIVILIZATIONS.map(c=>c.id)).size,5);
+ assert.equal(new Set(CIVILIZATIONS.map(c=>c.attackPercent)).size,5);
+ assert.equal(new Set(CIVILIZATIONS.map(c=>c.defensePercent)).size,5);
  for(const c of CIVILIZATIONS)assert.equal(c.attackPercent+c.defensePercent,6);
  assert.deepEqual(civilizationBonuses("constructor"),{attackPercent:0,defensePercent:0});
 });
@@ -16,8 +16,8 @@ test("simulation preserves default combat and ranks offensive power",()=>{
  const old=simulateBattle(base);
  assert.deepEqual(simulateBattle({...base,civilizationId:"invalid"}),old);
  for(const rulesVersion of [1,2]){
-  const scores=["valeforte","celestia","aurendal"].map(civilizationId=>simulateBattle({...base,rulesVersion,civilizationId}).attackerPower);
-  assert.ok(scores[0]<scores[1]&&scores[1]<scores[2]);
+  const scores=["valeforte","saharim","celestia","drakoria","aurendal"].map(civilizationId=>simulateBattle({...base,rulesVersion,civilizationId}).attackerPower);
+  assert.ok(scores.every((score,i)=>i===0||score>scores[i-1]));
  }
 });
 test("civilization shares the existing combined combat cap; no double stacking",()=>{
