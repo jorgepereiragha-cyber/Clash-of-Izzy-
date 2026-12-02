@@ -47,6 +47,11 @@ jobs:
           # Preflight checks prior infrastructure; only post-deploy may require the target SHA.
           pre=s.rsplit("- name: Registrar versao anterior",1)[1].split("- name: Publicar apenas Worker",1)[0]
           assert "assertInfrastructureOnlyServer(health,response.status)" in pre and "EXPECTED_ELDORIA_SHA" not in pre
+          assert 'assertAndroidReleaseServer(health,response.status,"6c2561fc59cac916f18bda12130d009d6a868058")' in pre
+          assert 'previousSha===process.env.TARGET_SHA' in pre
+          assert 'health.commercialReadiness' in pre
+          assert 'git diff --exit-code e929c3bea465f6422e2404de66dba15762762134 HEAD' in s
+          assert 'git diff --exit-code 6c2561fc59cac916f18bda12130d009d6a868058 e929c3bea465f6422e2404de66dba15762762134' in s
           post=s.rsplit("- name: Verificar 4X, SHA, pagamentos e assets publicados",1)[1]
           assert 'EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs' in post
           # GITHUB_ENV only becomes available in subsequent runner steps.
@@ -108,10 +113,11 @@ jobs:
           for id in (46719873977,46720070041):
               assert get(id)["status"]=="completed", "Deploy anterior ainda ativo"
           PY
-          # Freeze the audited main tree; only this promotion workflow may differ.
-          git diff --exit-code ee871bd805650b3f38e1926a9c6e8c16634aa693 HEAD -- . ':!.github/workflows/eldoria-4x-code-only-promotion.yml'
+          # PR #745: exact reviewed UI timeout/cache correction; no other tree changes authorized.
+          git diff --exit-code 6c2561fc59cac916f18bda12130d009d6a868058 e929c3bea465f6422e2404de66dba15762762134 -- . ':!kingdom.html' ':!sw.js' ':!tests/android-experience.test.js' ':!tests/kingdom-storage-recovery.test.js'
+          git diff --exit-code e929c3bea465f6422e2404de66dba15762762134 HEAD -- . ':!.github/workflows/eldoria-4x-code-only-promotion.yml'
           # Preserve gameplay proof: allow only the independently inspected operational/test changes.
-          git diff --exit-code "$GAMEPLAY_PROOF_SHA" HEAD -- . ':!.github/workflows/ci.yml' ':!.github/workflows/deploy-worker-only.yml' ':!.github/workflows/diagnostico-health-worker.yml' ':!.github/workflows/eldoria-4x-code-only-promotion.yml' ':!.github/workflows/eldoria-canonical-relocation-readonly.yml' ':!.github/workflows/eldoria-d1-preview-atomicity.yml' ':!.github/workflows/publicar-apk-android.yml' ':!scripts/apply-canonical-world-relocation.mjs' ':!scripts/canonical-relocation-batch.mjs' ':!scripts/plan-canonical-world-relocation.mjs' ':!scripts/prove-canonical-relocation-readonly.mjs' ':!scripts/prove-d1-preview-atomicity.mjs' ':!scripts/validate_workflow_order.py' ':!tests/canonical-relocation-batch.test.mjs' ':!tests/canonical-relocation-production-gate.test.mjs' ':!tests/canonical-world-relocation.test.mjs'
+          git diff --exit-code "$GAMEPLAY_PROOF_SHA" HEAD -- . ':!.github/workflows/ci.yml' ':!.github/workflows/deploy-worker-only.yml' ':!.github/workflows/diagnostico-health-worker.yml' ':!.github/workflows/eldoria-4x-code-only-promotion.yml' ':!.github/workflows/eldoria-canonical-relocation-readonly.yml' ':!.github/workflows/eldoria-d1-preview-atomicity.yml' ':!.github/workflows/publicar-apk-android.yml' ':!scripts/apply-canonical-world-relocation.mjs' ':!scripts/canonical-relocation-batch.mjs' ':!scripts/plan-canonical-world-relocation.mjs' ':!scripts/prove-canonical-relocation-readonly.mjs' ':!scripts/prove-d1-preview-atomicity.mjs' ':!scripts/validate_workflow_order.py' ':!tests/canonical-relocation-batch.test.mjs' ':!tests/canonical-relocation-production-gate.test.mjs' ':!tests/canonical-world-relocation.test.mjs' ':!kingdom.html' ':!sw.js' ':!tests/android-experience.test.js' ':!tests/kingdom-storage-recovery.test.js'
           # Only the enumerated operational files may differ from the validated gameplay SHA.
           git diff --exit-code "$GAMEPLAY_PROOF_SHA" 12b4d768c102261a0f0b825495d25a15a221ef8f -- . ':!.github/workflows/deploy-worker-only.yml' ':!.github/workflows/eldoria-4x-code-only-promotion.yml' ':!.github/workflows/eldoria-canonical-relocation-readonly.yml' ':!.github/workflows/eldoria-d1-preview-atomicity.yml' ':!scripts/apply-canonical-world-relocation.mjs' ':!scripts/canonical-relocation-batch.mjs' ':!scripts/plan-canonical-world-relocation.mjs' ':!scripts/prove-canonical-relocation-readonly.mjs' ':!scripts/prove-d1-preview-atomicity.mjs' ':!tests/canonical-relocation-batch.test.mjs' ':!tests/canonical-relocation-production-gate.test.mjs' ':!tests/canonical-world-relocation.test.mjs'
           test "$(git rev-parse HEAD)" = "$TARGET_SHA"
@@ -208,19 +214,26 @@ jobs:
           set -euo pipefail
           node scripts/cloudflare-remote-audit.mjs
           node scripts/check-worker-only-payment-state.mjs
-      - name: Registrar versao anterior e confirmar flags publicas fechadas
+      - name: Registrar versao anterior e confirmar estado 4X e comercial
         if: ${{ inputs.audit_only == false }}
         run: |
           set -euo pipefail
           # Before deployment, validate the existing infrastructure, not the future release SHA.
           # The exact approved SHA remains mandatory after deployment.
           node --input-type=module - <<'JS'
-          import { LIVE_API_URL, assertInfrastructureOnlyServer } from "./scripts/check-android-release-server.mjs";
+          import { LIVE_API_URL, assertInfrastructureOnlyServer, assertAndroidReleaseServer } from "./scripts/check-android-release-server.mjs";
           const response=await fetch(LIVE_API_URL,{redirect:"error",cache:"no-store",headers:{Accept:"application/json","Cache-Control":"no-cache"},signal:AbortSignal.timeout(12000)});
           const health=await response.json();
-          assertInfrastructureOnlyServer(health,response.status);
           const previousSha=typeof health.releaseSha==="string" && /^[a-f0-9]{40}$/.test(health.releaseSha) ? health.releaseSha : "not-reported";
-          console.log("Previous public release SHA: "+previousSha+"; infrastructure ready, gameplay closed; APK not authorized");
+          if(previousSha===process.env.TARGET_SHA)throw Error("SHA alvo ja publicado; auditar sem novo deploy");
+          if(health.gameplayReadiness?.advanced4x===true){
+            assertAndroidReleaseServer(health,response.status,"6c2561fc59cac916f18bda12130d009d6a868058");
+            console.log("Previous public release SHA: "+previousSha+"; existing 4X release verified; preserve gameplay");
+          }else{
+            assertInfrastructureOnlyServer(health,response.status);
+            console.log("Previous public release SHA: "+previousSha+"; infrastructure ready, gameplay closed; APK not authorized");
+          }
+          if(["salesDisabled","mercadoPagoDisabled","nubankPixDisabled"].some(k=>health.commercialReadiness?.[k]!==true))throw Error("Commercial gates not confirmed before deploy");
           JS
           python3 - <<'PY'
           import datetime,json,os,re,urllib.request
