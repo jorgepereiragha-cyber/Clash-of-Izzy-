@@ -105,6 +105,10 @@ jobs:
           node-version: "22"
       - name: Instalar dependencias
         run: npm install --ignore-scripts
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Validar estrutura do workflow
+        run: python3 scripts/validate_workflow_order.py
       - name: Verificar migracoes D1 locais
         run: npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --local
       - name: Rodar testes de sistema, seguranca e distribuicao
@@ -114,9 +118,7 @@ jobs:
           npm run assets:validate
           npm run check
       - name: Validar interface no Chromium
-        run: |
-          npx playwright install --with-deps chromium
-          npm run test:e2e
+        run: npm run test:e2e
       - name: Exigir backend de Eldoria publicado e D1 completo antes de assinar
         run: node scripts/check-android-release-server.mjs
       - name: Validar politica de distribuicao antes de assinar
