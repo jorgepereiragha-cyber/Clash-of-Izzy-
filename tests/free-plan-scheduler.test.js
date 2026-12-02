@@ -63,7 +63,10 @@ test("derived kingdom capacity and power calculations batch their independent D1
   const stats = worker.slice(statsStart, powerStart);
   const power = worker.slice(powerStart, logStart);
   assert.ok(stats.includes("const reads=await env.DB.batch(["));
-  assert.ok(stats.includes("SELECT food,wood,stone,iron,gold,wall_hp,castle_level FROM kingdoms"));
+  const statsBatch = stats.slice(stats.indexOf("const reads=await env.DB.batch(["), stats.indexOf("]);", stats.indexOf("const reads=await env.DB.batch([")));
+  assert.equal(statsBatch.split("env.DB.prepare(").length - 1, 2, "capacity and fortification must stay in the existing two-query batch");
+  assert.ok(statsBatch.includes("SELECT food,wood,stone,iron,gold,wall_hp,castle_level,COALESCE((SELECT level FROM research WHERE kingdom_id=kingdoms.id AND research_key=\'fortification\'),0) AS fortification_level FROM kingdoms"));
+  assert.ok(statsBatch.includes("SELECT building_type,level FROM kingdom_buildings WHERE kingdom_id=?"));
   assert.ok(stats.includes("let defense=50+(levels.wall||1)*40+(levels.watchtower||0)*50+(Number(kingdom.castle_level)||1)*10"));
   assert.ok(stats.includes("defense+=Math.floor(defensePowerFromRows(defenseRows.results||[])*towerHeroMultiplier("));
   assert.ok(power.includes("const reads=await env.DB.batch(["));
