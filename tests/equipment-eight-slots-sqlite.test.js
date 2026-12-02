@@ -16,6 +16,9 @@ test("0057 preserves old gear and enforces eight slots, unique occupancy and her
  const insert=db.prepare("INSERT INTO hero_equipment(hero_id,slot,item_key) VALUES(?,?,?)");
  for(const slot of ["helmet","armor","boots","accessory","leggings","amulet","insignia"])insert.run(1,slot,slot);
  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM hero_equipment WHERE hero_id=1").get().n,8);
+ const extendedBefore=db.prepare("SELECT * FROM hero_equipment ORDER BY id").all();
+ db.exec(read("migrations/0057_hero_equipment_slots.sql"));
+ assert.deepEqual(db.prepare("SELECT * FROM hero_equipment ORDER BY id").all(),extendedBefore);
  assert.throws(()=>insert.run(1,"amulet","another"));
  assert.throws(()=>insert.run(1,"invalid","another"));
  assert.throws(()=>insert.run(999,"amulet","another"));
