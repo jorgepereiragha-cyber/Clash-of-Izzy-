@@ -682,7 +682,12 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       }), 400, "bloqueio de preço de skin inválido");
 
       const catalog = expectStatus(await api("/api/store/catalog"), 200, "catálogo atualizado");
-      const vip = catalog.packages.find(item => item.name === "Pacote de integração");
+      assert.ok(!catalog.packages.some(item=>item.name==="Pacote de integração"),"pacote legado não aparece na loja pública");
+      const legacyRows=rowsFromD1Json(await runCli(["--config","wrangler.jsonc","d1","execute","clash-of-izzy-db","--local","--persist-to",persistDir,"--command","SELECT id FROM vip_packages WHERE name=\'Pacote de integração\';"]));
+      assert.ok(legacyRows[0]?.id,"registro legado preservado");
+      const legacyOrder=await api("/api/store/purchase-request",{method:"POST",token:tokenA,body:{kind:"vip_package",itemId:legacyRows[0].id,requestKey:"legacy-block-integration-01",paymentMethod:"manual_whatsapp"}});
+      assert.equal(legacyOrder.status,409);assert.equal(legacyOrder.data.code,"LEGACY_PACKAGE_DISABLED");
+      const vip = catalog.packages.find(item => item.name === "Pacote Premium Diário de Eldoria");
       const entry = catalog.packages.find(item => item.name === "Pacote Inicial de Eldoria");
       assert.ok(entry?.id, "pacote inicial R$ 3,99 consta do catálogo D1");
       assert.equal(Number(entry.price_brl), 3.99, "preço do pacote inicial é R$ 3,99");
@@ -705,7 +710,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       }
       const skin = catalog.skins[0];
       assert.equal(catalog.skins.length, 6, "catálogo de lançamento permanece limitado a seis skins");
-      assert.ok(vip?.id, "pacote VIP aparece no catálogo");
+      assert.ok(vip?.id, "pacote premium diário aparece no catálogo");
       assert.ok(skin?.id && skin?.name, "skin existente aparece no catálogo");
       assert.ok(Number(skin.attack_bonus_percent) >= 0.35 && Number(skin.attack_bonus_percent) <= 2.34, "skin apresenta bônus de ataque individual");
       assert.ok(Number(skin.defense_bonus_percent) >= 0.35 && Number(skin.defense_bonus_percent) <= 2.34, "skin apresenta bônus de defesa individual");

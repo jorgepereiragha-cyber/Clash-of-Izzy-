@@ -48,7 +48,7 @@ import { normalizePixEndToEndId, preparePixApproval } from "./pix-reconciliation
 import { PANTHEON_SKIN_ITEMS, buildSkinSetGallery } from "./skin-sets.js";
 import { DRAGON_BY_KEY, getDragonCombatBonuses, getDragonCollectionView, dragonUpgradeCost } from "./dragon-catalog.js";
 import { MASTER_PACK_NAME, MASTER_PACK_BONUSES, masterGrantStatements } from "./master-pack.js";
-import { isDailyPackage, DAILY_PACKAGE_COOLDOWN_HOURS } from "./daily-package-offers.js";
+import { isDailyPackage, DAILY_PACKAGE_COOLDOWN_HOURS, legacyPublicOfferBlocked } from "./daily-package-offers.js";
 import { getLevelPackByName, publicLevelPack, levelPacksEnabledForPlayer, levelPackPriceApproved } from "./level-packs.js";
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
 import { handleDailyReward } from "./daily-rewards.js";
@@ -2539,7 +2539,7 @@ export default {
         env.DB.prepare("SELECT id,name,price_brl,attack_bonus_percent,defense_bonus_percent FROM skins ORDER BY id LIMIT ?").bind(INITIAL_PAID_SKIN_LIMIT).all(),
         env.DB.prepare("SELECT id,name,price_brl,gems FROM vip_packages ORDER BY price_brl,name").all()
       ]);
-      return json({skins:skins.results||[],packages:(packages.results||[]).filter(item=>(item.name!==MASTER_PACK_NAME||env.MASTER_PACK_ENABLED==="true")&&(!getLevelPackByName(item.name)||levelPacksVisible)).map(item=>{const levelPack=getLevelPackByName(item.name);return levelPack?{...item,levelPack:publicLevelPack(levelPack,env)}:item.name===MASTER_PACK_NAME?{...item,bonus:MASTER_PACK_BONUSES,oneTime:true}:isDailyPackage(item.name)?{...item,dailyLimitHours:DAILY_PACKAGE_COOLDOWN_HOURS}:item;}),skin_edition:"initial",skin_limit:INITIAL_PAID_SKIN_LIMIT,whatsapp:"+5547996531437"});
+      return json({skins:skins.results||[],packages:(packages.results||[]).filter(item=>!legacyPublicOfferBlocked(env,"vip_package",item.name)&&(item.name!==MASTER_PACK_NAME||env.MASTER_PACK_ENABLED==="true")&&(!getLevelPackByName(item.name)||levelPacksVisible)).map(item=>{const levelPack=getLevelPackByName(item.name);return levelPack?{...item,levelPack:publicLevelPack(levelPack,env)}:item.name===MASTER_PACK_NAME?{...item,bonus:MASTER_PACK_BONUSES,oneTime:true}:isDailyPackage(item.name)?{...item,dailyLimitHours:DAILY_PACKAGE_COOLDOWN_HOURS}:item;}),skin_edition:"initial",skin_limit:INITIAL_PAID_SKIN_LIMIT,whatsapp:"+5547996531437"});
     }catch(e){return json({error:"Catálogo indisponível no momento."},503)}
   }
   if(url.pathname==="/api/game/start"&&request.method==="POST"){
@@ -2670,6 +2670,7 @@ export default {
     const pending=await env.DB.prepare("SELECT id,status,product_name,price_brl,payment_method,mp_order_id,mp_checkout_url FROM purchase_requests WHERE player_id=? AND product_kind=? AND product_id=? AND status='pending'").bind(player.id,kind,item.id).first();
     if(pending&&pending.payment_method!==paymentMethod)return json({error:"Já existe um pedido deste produto aberto por outro meio de pagamento. Conclua ou resolva o pedido anterior antes de criar outro."},409);
     if(pending)return json({success:true,request:pending,reused:true,message:"Você já possui um pedido aguardando pagamento."},200);
+    if(legacyPublicOfferBlocked(env,kind,item.name))return json({error:"Este pacote antigo não está mais disponível para novas compras.",code:"LEGACY_PACKAGE_DISABLED"},409);
     const dailyPurchase=kind==="vip_package"&&isDailyPackage(item.name);
     try{
       const statement=dailyPurchase

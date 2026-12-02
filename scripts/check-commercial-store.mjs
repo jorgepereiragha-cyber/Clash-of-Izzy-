@@ -4,13 +4,7 @@ import {DAILY_PACKAGES} from "../daily-package-offers.js";
 
 export const COMMERCIAL_STORE_ORIGIN="https://clash-of-izzy.jorgepereiragha.workers.dev";
 export const REQUIRED_OFFERS=Object.freeze([
-  ...DAILY_PACKAGES.map(item=>Object.freeze({name:item.name,priceCents:Math.round(item.priceBRL*100),gems:item.gems,daily:true})),
-  Object.freeze({name:"VIP Bronze",priceCents:5000,gems:500}),
-  Object.freeze({name:"VIP Prata",priceCents:10000,gems:1200}),
-  Object.freeze({name:"VIP Ouro",priceCents:25000,gems:3500}),
-  Object.freeze({name:"VIP Diamante",priceCents:50000,gems:8000}),
-  Object.freeze({name:"VIP Lendário",priceCents:100000,gems:18000}),
-  Object.freeze({name:"Pacote Master de Eldoria",priceCents:39900,gems:10000,master:true})
+  ...DAILY_PACKAGES.map(item=>Object.freeze({name:item.name,priceCents:Math.round(item.priceBRL*100),gems:item.gems,daily:true}))
 ]);
 
 // Both catalog diagnostics and the official release gate use the same strict contract.
@@ -33,6 +27,7 @@ export function assertCommercialStore(catalog,methods){
     throw new Error("O backend não confirmou os meios de pagamento.");
   }
   const found=[];
+  if(catalog.packages.some(item=>!REQUIRED_OFFERS.some(offer=>offer.name===item?.name)))errors.push("Pacote legado fora do catálogo diário oficial");
   for(const expected of REQUIRED_OFFERS){
     const matches=catalog.packages.filter(x=>x&&x.name===expected.name);
     if(matches.length!==1){

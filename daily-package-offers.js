@@ -13,3 +13,6 @@ export const DAILY_PACKAGES = Object.freeze([
 const names = new Set(DAILY_PACKAGES.map(item => item.name));
 export const DAILY_PACKAGE_COOLDOWN_HOURS = 24;
 export function isDailyPackage(name){return typeof name==="string" && names.has(name);}
+
+// Public production admits only daily packages; isolated legacy tests and settlements stay compatible.
+export function legacyPublicOfferBlocked(env,kind,name){return env?.ENVIRONMENT==="production"&&kind==="vip_package"&&!isDailyPackage(name);}

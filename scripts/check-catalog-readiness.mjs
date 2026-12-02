@@ -5,6 +5,7 @@ import {pathToFileURL} from "node:url";
 export function assertCatalogReady(catalog) {
   const errors=[];
   if (!catalog || !Array.isArray(catalog.packages)) throw new Error("Catalog packages missing");
+  if(catalog.packages.some(item=>!REQUIRED_OFFERS.some(offer=>offer.name===item?.name)))errors.push("Legacy package outside daily catalog");
   for (const expected of REQUIRED_OFFERS) {
     const matches=catalog.packages.filter(p=>p && p.name===expected.name);
     if (matches.length!==1) {errors.push(expected.name+": expected exactly one offer");continue;}

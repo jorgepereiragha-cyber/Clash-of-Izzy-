@@ -17,9 +17,9 @@ const goodCatalog=()=>({
 });
 const methods={mercadoPago:true,nubankPix:true};
 
-test("publicação aprova quatorze pacotes com preço, gemas, cooldown e seis skins",()=>{
+test("publicação aprova oito pacotes diários com preço, gemas, cooldown e seis skins",()=>{
   const ready=assertCommercialStore(goodCatalog(),methods);
-  assert.deepEqual(ready,{ready:true,packages:14,skins:6,mercadoPago:true,nubankPix:true});
+  assert.deepEqual(ready,{ready:true,packages:8,skins:6,mercadoPago:true,nubankPix:true});
 });
 
 test("não considera banco informado como checkout/conciliacao concluídos",()=>{
@@ -54,9 +54,9 @@ test("bloqueia ausência, duplicação e preço ou bônus incorretos",()=>{
   noCooldown.packages[0].dailyLimitHours=0;
   assert.throws(()=>assertCommercialStore(noCooldown,methods),/24 horas/);
 
-  const noMaster=goodCatalog();
-  noMaster.packages.at(-1).oneTime=false;
-  assert.throws(()=>assertCommercialStore(noMaster,methods),/bônus Master/);
+  const legacy=goodCatalog();
+  legacy.packages.push({name:"VIP Bronze",price_brl:50,gems:500});
+  assert.throws(()=>assertCommercialStore(legacy,methods),/Pacote legado/);
 
   const noSkins=goodCatalog();
   noSkins.skins=[];

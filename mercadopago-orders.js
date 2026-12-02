@@ -1,5 +1,6 @@
 import { finalizeSupportOrder } from "./support-orders.js";
 import {MASTER_PACK_NAME,masterGrantStatements} from "./master-pack.js";
+import {legacyPublicOfferBlocked} from "./daily-package-offers.js";
 import {getLevelPackByName,levelPackMatchesOrder,levelPackGrantStatements,levelPacksEnabledForPlayer,levelPackPriceApproved} from "./level-packs.js";
 function toBase64Url(bytes) {
   let binary = "";
@@ -87,6 +88,8 @@ async function createCheckout(request, env, ctx) {
     return ctx.json({ success: true, checkoutUrl: order.mp_checkout_url, orderId: order.mp_order_id, reused: true });
   }
 
+  // Do not issue a new checkout for a retired offer; signed provider callbacks remain valid.
+  if(legacyPublicOfferBlocked(env,order.product_kind,order.product_name))return ctx.json({error:"Pacote antigo indisponível para novo checkout.",code:"LEGACY_PACKAGE_DISABLED"},409);
   const now = Math.floor(Date.now() / 1000);
   const lockToken = crypto.randomUUID();
   const externalReference = order.mp_external_reference || ("coi_" + crypto.randomUUID().replace(/-/g, ""));
