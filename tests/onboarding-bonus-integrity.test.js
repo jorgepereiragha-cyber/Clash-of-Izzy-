@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFile } from "node:fs/promises";
-import { handleOnboarding, WELCOME_BONUS } from "../onboarding-bonus.js";
+import { handleOnboarding, WELCOME_BONUS, processAutomaticWelcome } from "../onboarding-bonus.js";
 
 test("welcome reward is earned once per player and survives a failed credit without duplication", async () => {
   const db = new DatabaseSync(":memory:");
@@ -18,7 +18,7 @@ test("welcome reward is earned once per player and survives a failed credit with
       UPDATE kingdoms SET food=50000,wood=50000,stone=30000,iron=25000 WHERE id=1;`);
     db.exec(await readFile(new URL("../migrations/0038_onboarding_bonus.sql",import.meta.url),"utf8"));
     const D1 = {
-      prepare(sql) { return {bind(...args){return {sql,args,async first(){return db.prepare(sql).get(...args)||null;}};}}; },
+      prepare(sql) { return {async all(){return {results:db.prepare(sql).all()};},bind(...args){return {sql,args,async first(){return db.prepare(sql).get(...args)||null;}};}}; },
       async batch(statements){
         db.exec("BEGIN");
         try {
@@ -57,5 +57,23 @@ test("welcome reward is earned once per player and survives a failed credit with
     assert.equal(gems(2),500);assert.equal(claims(2),1);
     assert.deepEqual(resources(2),WELCOME_BONUS.resources);assert.deepEqual(items(2),WELCOME_BONUS.items);
     assert.deepEqual(capacities(2),{food_capacity:50000,wood_capacity:50000,stone_capacity:30000,iron_capacity:25000});
+    db.exec("ALTER TABLE kingdom_queues ADD COLUMN status TEXT DEFAULT 'completed'");
+    db.exec(`INSERT INTO players VALUES(3,'c',0),(4,'d',0),(5,'e',0),(6,'f',0),(7,'g',0);
+      INSERT INTO kingdoms(id,player_id) VALUES(3,3),(4,4),(5,5),(6,6),(7,7);
+      INSERT INTO player_nicknames VALUES(3),(4),(5),(6),(7);
+      INSERT INTO kingdom_queues(kingdom_id,queue_type,target_key,status)
+      SELECT id,'construction','farm','completed' FROM kingdoms WHERE id>=3;
+      INSERT INTO kingdom_queues(kingdom_id,queue_type,target_key,status)
+      SELECT id,'training','militia',CASE WHEN id=7 THEN 'running' ELSE 'completed' END FROM kingdoms WHERE id>=3;`);
+    assert.deepEqual(await processAutomaticWelcome({DB:D1,ENVIRONMENT:"production",ONBOARDING_AUTO_GRANT_ENABLED:"true"}),{attempted:0,granted:0,errors:0});
+    const autoEnv={DB:D1,ENVIRONMENT:"beta",ONBOARDING_AUTO_GRANT_ENABLED:"true"};
+    assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:3,granted:3,errors:0});
+    assert.equal(gems(3),500);assert.equal(gems(6),0);assert.equal(gems(7),0);
+    assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:1,granted:1,errors:0});
+    assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:0,granted:0,errors:0});
+    assert.equal((await call("POST","c")).status,409);
+    db.exec("UPDATE kingdom_queues SET status='completed' WHERE kingdom_id=7");
+    assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:1,granted:1,errors:0});
+    for(const id of [3,4,5,6,7]){assert.equal(gems(id),500);assert.equal(claims(id),1);assert.deepEqual(items(id),WELCOME_BONUS.items);}
   } finally {db.close();}
 });
