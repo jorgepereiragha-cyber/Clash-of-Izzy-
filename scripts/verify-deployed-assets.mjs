@@ -49,6 +49,31 @@ export async function verifyDeployedAssets({
       }
       files.push([src.slice(1), src]);
     }
+    // The photo-scan renderer is optional at runtime, but a published release
+    // must serve its approved maps. Verify local bytes before declaring success.
+    if (Object.hasOwn(manifest, "scannedMaterials")) {
+      const scans = manifest.scannedMaterials;
+      if (!scans || typeof scans !== "object" || Array.isArray(scans) || !Object.keys(scans).length) {
+        throw new Error("Manifesto de materiais fotográficos inválido.");
+      }
+      const seen = new Set(files.map(([,remote])=>remote));
+      files.push(["scripts/city-scanned-materials.js", "/scripts/city-scanned-materials.js"]);
+      for (const [kind,maps] of Object.entries(scans)) {
+        if (!/^[a-z][a-z0-9_-]*$/.test(kind) || !maps || typeof maps !== "object" || Array.isArray(maps)
+            || Object.keys(maps).length !== 2 || !Object.hasOwn(maps,"color") || !Object.hasOwn(maps,"normal")) {
+          throw new Error("Manifesto de materiais fotográficos inválido.");
+        }
+        for (const src of [maps.color,maps.normal]) {
+          if (typeof src !== "string" || !/^\\/assets\\/3d\\/materials\\/[a-zA-Z0-9_-]+\\.jpg$/.test(src)) {
+            throw new Error("Material fotográfico contém caminho inseguro.");
+          }
+          if (!seen.has(src)) {
+            seen.add(src);
+            files.push([src.slice(1),src]);
+          }
+        }
+      }
+    }
   }
 
   for (const [localPath, remotePath] of files) {
