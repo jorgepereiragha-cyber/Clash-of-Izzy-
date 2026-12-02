@@ -6,7 +6,7 @@ on:
       target_branch:
         description: "Branch cujo schema será aplicado no D1 descartável"
         required: true
-        default: release/one-shared-realm-early-access
+        default: main
         type: string
       confirm_preview_id:
         description: "Digite exatamente o UUID do D1 Preview"
@@ -33,6 +33,7 @@ concurrency:
 
 jobs:
   migrate-preview:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -61,17 +62,25 @@ jobs:
         run: |
           set -euo pipefail
           case "$SELECTED_BRANCH" in
-            main|release/one-shared-realm-early-access) ;;
+            main) ;;
             *)
               echo "::error::Branch não autorizada para executar código com credenciais Cloudflare."
               exit 1
               ;;
           esac
 
-      - name: Checkout selected release branch
+      - name: Checkout immutable dispatch commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.target_branch }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify canonical checkout SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Canonical checkout SHA: $GITHUB_SHA"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -80,6 +89,9 @@ jobs:
 
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
 
       - name: Run automated tests
         run: npm test
@@ -134,6 +146,11 @@ jobs:
           print("UUID do D1 Preview confirmado; produção não foi selecionada.")
           PY
 
+      - name: Verify empty Preview and canonical migration prefix before any write
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node ./scripts/check-d1-preview-readonly.mjs --preflight
+
       - name: Capture Preview D1 Time Travel bookmark
         shell: bash
         run: |
@@ -160,6 +177,11 @@ jobs:
 
       - name: Verify Preview migration status after apply
         run: npx wrangler --config wrangler.preview-migrations.jsonc d1 migrations list PREVIEW_DB --remote
+
+      - name: Verify canonical Preview schema through read-only API
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/check-d1-preview-readonly.mjs
 
       - name: Confirm no production deploy was performed
         run: |

@@ -13,7 +13,12 @@ test("readiness and preview workflows install dependencies without requiring a m
     assert.match(workflow, /npm install --ignore-scripts --no-audit --no-fund/);
     assert.doesNotMatch(workflow, /npm ci --ignore-scripts/);
     assert.doesNotMatch(workflow, /cache:\s*npm/);
-    assert.match(workflow, /main\|release\/one-shared-realm-early-access/);
+    if (path.endsWith("prepare-preview-d1.yml")) {
+      assert.match(workflow, /\bmain\) ;;/);
+      assert.doesNotMatch(workflow, /main\|release\/one-shared-realm-early-access/);
+    } else {
+      assert.match(workflow, /main\|release\/one-shared-realm-early-access/);
+    }
     assert.match(workflow, /Branch não autorizada/);
     assert.match(workflow, /^on:\s*\n\s+workflow_dispatch:/m);
     assert.doesNotMatch(workflow, /^  push:/m);

@@ -82,6 +82,11 @@ export async function auditPreview({ fetchImpl, token, accountId, migrationFiles
     const rows = await readOnly(SQL.count);
     playerCount = rows.length === 1 && Number.isSafeInteger(rows[0]?.n) && rows[0].n >= 0 ? rows[0].n : null;
   }
+  // A disposable database must be independently verified before any migration.
+  const historyIsCanonicalPrefix = history.length <= expected.length &&
+    history.every((name, index) => name === expected[index]);
+  const safeToApplyPreviewMigrations = historyIsCanonicalPrefix &&
+    !duplicateNames && unexpected.length === 0 && playerCount === 0;
   const ready = history.length === expected.length && historicalMissing.length === 0 &&
     unexpected.length === 0 && !duplicateNames &&
     history.every((name,index) => name === expected[index]) &&
@@ -91,6 +96,7 @@ export async function auditPreview({ fetchImpl, token, accountId, migrationFiles
     latestMigration: last, appliedCount: history.length, expectedMigrationCount: expected.length, expectedLatestMigration: expected.at(-1),
     missingMigrationFilenames: historicalMissing, unexpectedMigrationFilenames: unexpected,
     duplicateNames, missingRequiredTables: missingTables, playerCount,
+    historyIsCanonicalPrefix, safeToApplyPreviewMigrations,
     safeToReview4XPreviewSmoke: ready
   };
 }
@@ -115,7 +121,11 @@ async function main() {
       "- Quantidade de jogadores: " + report.playerCount + "\n" +
       "- Nenhuma escrita no banco foi feita.\n");
   }
-  if (!report.safeToReview4XPreviewSmoke) process.exitCode = 1;
+  const preflight = process.argv.includes("--preflight");
+  if (preflight) {
+    console.log("Preview preflight safe to migrate: " + report.safeToApplyPreviewMigrations);
+    if (!report.safeToApplyPreviewMigrations) process.exitCode = 1;
+  } else if (!report.safeToReview4XPreviewSmoke) process.exitCode = 1;
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   main().catch(e => {console.error("Preview not ready: " + e.message);process.exitCode = 1;});
