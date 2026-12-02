@@ -53,6 +53,7 @@ import { isDailyPackage, DAILY_PACKAGE_COOLDOWN_HOURS } from "./daily-package-of
 import { getLevelPackByName, publicLevelPack, levelPacksEnabledForPlayer, levelPackPriceApproved } from "./level-packs.js";
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
 import { handleDailyReward } from "./daily-rewards.js";
+import { dailyEventsPreviewEnabled, dailyEventCalendar } from "./daily-event-calendar.js";
 import { handleOnboarding } from "./onboarding-bonus.js";
 import { createSupportCheckout } from "./support-orders.js";
 import { betaAccessGuard } from "./beta-access.js";
@@ -2853,7 +2854,8 @@ export default {
       if(url.pathname==="/api/game/event"&&request.method==="GET"){
         const limited=await rateLimitDecision(env,"angel-death-state-player",playerId,30,60);
         if(limited)return limited;
-        return json(await angelDeathEventState(env,playerId));
+        const eventState=await angelDeathEventState(env,playerId);
+        return json(dailyEventsPreviewEnabled(env)?{...eventState,dailyCalendar:dailyEventCalendar()}:eventState);
       }
       if(url.pathname==="/api/game/event/attack"&&request.method==="POST"){
         const limited=await rateLimitDecision(env,"angel-death-attack-player",playerId,6,60);
