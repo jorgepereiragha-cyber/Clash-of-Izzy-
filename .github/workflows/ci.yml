@@ -18,6 +18,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar ambiente Python do validador
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/eldoria-workflow-venv"
+          "$RUNNER_TEMP/eldoria-workflow-venv/bin/python" -m pip --disable-pip-version-check install "PyYAML==6.0.2"
+      - name: Validar estrutura do workflow
+        run: '"$RUNNER_TEMP/eldoria-workflow-venv/bin/python" scripts/validate_workflow_order.py'
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
