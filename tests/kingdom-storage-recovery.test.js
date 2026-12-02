@@ -63,3 +63,54 @@ test("token em memória permanece disponível após bloqueio de ambos os armazen
   assert.equal(run("readKingdomGameToken()"), "in-memory-kingdom-token");
   assert.equal(run("saveKingdomGameToken()"), false);
 });
+
+function requestHarness(fetchImpl){
+ const begin=html.indexOf("async function request(path,options={}){");
+ const end=html.indexOf("const analyticsSessionId=",begin);
+ assert.ok(begin>=0&&end>begin);
+ let expire,cleared=false,signal;
+ const sandbox={
+  API:"/api",token:"existing-token",AbortController,
+  fetch:(path,options)=>{signal=options.signal;return fetchImpl(path,options);},
+  window:{setTimeout(fn,ms){assert.equal(ms,15000);expire=fn;return 1;},
+   clearTimeout(id){assert.equal(id,1);cleared=true;}}
+ };
+ vm.createContext(sandbox);
+ vm.runInContext(html.slice(begin,end),sandbox);
+ return {request:sandbox.request,expire:()=>expire(),cleared:()=>cleared,signal:()=>signal};
+}
+
+test("kingdom request deadline releases synchronization even when fetch ignores abort",async()=>{
+ const h=requestHarness(()=>new Promise(()=>{}));
+ const pending=h.request("/game/state");
+ h.expire();
+ await assert.rejects(pending,/15 segundos/);
+ assert.equal(h.signal().aborted,true);
+ assert.equal(h.cleared(),true);
+});
+
+test("kingdom request deadline also bounds a stalled response body",async()=>{
+ const h=requestHarness(async()=>({ok:true,json:()=>new Promise(()=>{})}));
+ const pending=h.request("/game/state");
+ await Promise.resolve();
+ h.expire();
+ await assert.rejects(pending,/15 segundos/);
+ assert.equal(h.cleared(),true);
+});
+
+test("kingdom request retains session and bypasses stale HTTP cache",async()=>{
+ const h=requestHarness(async(path,options)=>{
+  assert.equal(path,"/api/game/state");
+  assert.equal(options.headers.Authorization,"Bearer existing-token");
+  assert.equal(options.cache,"no-store");
+  return {ok:true,json:async()=>({state:{kingdom:{id:7}}})};
+ });
+ assert.equal((await h.request("/game/state")).state.kingdom.id,7);
+ assert.equal(h.cleared(),true);
+});
+
+test("kingdom request preserves HTTP authentication failure",async()=>{
+ const h=requestHarness(async()=>({ok:false,status:401,json:async()=>({error:"Sessão expirada"})}));
+ await assert.rejects(h.request("/game/state"),error=>error.status===401&&error.message==="Sessão expirada");
+ assert.equal(h.cleared(),true);
+});
