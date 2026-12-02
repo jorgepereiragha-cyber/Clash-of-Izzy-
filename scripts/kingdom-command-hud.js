@@ -82,12 +82,24 @@ function updateCommandDeck(rawDetail) {
   }
 }
 
-byId("coiOpenCommander")?.addEventListener("click", () => {
-  const profile = byId("coiCommanderProfile");
-  profile.open = true;
-  profile.querySelector("summary").focus({preventScroll:true});
-  profile.scrollIntoView({block:"start"});
-});
+const profileButton = byId("coiOpenCommander");
+const profilePanel = byId("coiCommanderProfile");
+if (profileButton && profilePanel) {
+  const profileSummary = profilePanel.querySelector("summary");
+  profileButton.addEventListener("click", () => {
+    profilePanel.open = !profilePanel.open;
+    if (profilePanel.open) {
+      profileSummary.focus({preventScroll:true});
+      profilePanel.scrollIntoView({block:"start"});
+    }
+  });
+  profileSummary.addEventListener("click", () => {
+    if (profilePanel.open) profileButton.focus();
+  });
+  profilePanel.addEventListener("toggle", () => {
+    profileButton.setAttribute("aria-expanded", String(profilePanel.open));
+  });
+}
 
 window.addEventListener("coi:command-state", event => updateCommandDeck(event.detail));
 if (window.__coiCommandSnapshot) updateCommandDeck(window.__coiCommandSnapshot);

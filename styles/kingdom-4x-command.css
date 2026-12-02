@@ -64,6 +64,7 @@
 .coi-command-metrics small{font-size:10px;letter-spacing:.04em;color:#c4d3df}
 .coi-command-metrics strong{font-size:clamp(15px,2vw,21px);color:#ffda95;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .coi-commander-profile{margin:0 0 14px;color:#e5edf4;scroll-margin-top:150px}
+.coi-commander-profile:not([open]){display:none}
 .coi-commander-profile summary{cursor:pointer;color:var(--fourx-gold);font-weight:700;min-height:44px;line-height:44px}
 .coi-commander-profile summary:focus-visible{outline:3px solid #ffe5a9;outline-offset:2px}
 .coi-profile-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px}
@@ -187,9 +188,6 @@
 }
 @media(min-width:560px) and (max-width:760px){
   .coi-fourx .resources{grid-template-columns:repeat(6,minmax(0,1fr))}
-}
-@media(max-width:360px){
-  .coi-command-orders{flex-direction:column;align-items:stretch}
 }
 @media(prefers-reduced-motion:reduce){
   .coi-fourx *{scroll-behavior:auto!important}
