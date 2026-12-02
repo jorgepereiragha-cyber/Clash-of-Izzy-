@@ -144,3 +144,24 @@ test("caravana renova automaticamente pelo relógio do servidor",async ({page})=
   await expect(page.getByRole("heading",{name:"Caravana 1"})).toHaveCount(0);
   expect(reads).toBe(2);
 });
+
+ test("ofertas com escudo obedecem à disponibilidade PvP no catálogo e mercador",async ({page})=>{
+  await page.addInitScript(()=>localStorage.setItem("coi_game_token","market-shield-test"));
+  let available=false;
+  const now=Date.now(),bundle={name:"Pacote Lendário",price:5000,currency:"gems",category:"packages",gives:{food:500000,shield_8h:10}};
+  const shield={name:"Escudo 8 horas",price:300,currency:"gems",category:"special",gives:{shield_8h:1}};
+  const food={name:"Comida",price:500,currency:"gold",category:"resources",gives:{food:5000}};
+  await page.route("**/api/game/state",route=>route.fulfill({json:{state:{player:{gems:10000},kingdom:{gold:10000},shop:{cycle:1,serverTime:now,refreshAt:now+3600000,items:{pack_legend:bundle,shield_8h:shield,food_small:food},offers:[{...bundle,id:"pack_legend",stock:1}],inventory:[],castleShield:{available,active:false}}}}}));
+  await page.goto("/market.html");
+  const product=id=>page.locator('#official-products button[data-item="'+id+'"]');
+  const offer=page.locator('#merchant-specials button[data-item="pack_legend"]');
+  await expect(product("pack_legend")).toBeDisabled();
+  await expect(product("shield_8h")).toBeDisabled();
+  await expect(offer).toBeDisabled();
+  await expect(product("food_small")).toBeEnabled();
+  available=true;
+  await page.reload();
+  await expect(product("pack_legend")).toBeEnabled();
+  await expect(product("shield_8h")).toBeEnabled();
+  await expect(offer).toBeEnabled();
+ });

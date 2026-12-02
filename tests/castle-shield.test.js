@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {activateCastleShield,castleShieldsEnabled,castleShieldState,shieldActive} from "../castle-shield.js";
+import {activateCastleShield,castleShieldsEnabled,castleShieldState,shieldActive,containsCastleShield} from "../castle-shield.js";
 const id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",id2="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 function fixture(){
  const sql=new DatabaseSync(":memory:");
@@ -50,3 +50,11 @@ test("failed event recording rolls inventory and shield back",async()=>{
  assert.equal((await castleShieldState(env,1)).until,null);
  }finally{sql.close()}
 });
+
+ test("shield gate covers individual items and mixed bundles without blocking other resources",()=>{
+  assert.equal(containsCastleShield({shield_8h:1}),true);
+  assert.equal(containsCastleShield({food:500000,shield_8h:10,hero_exp:5}),true);
+  assert.equal(containsCastleShield({shield_3d:1}),true);
+  assert.equal(containsCastleShield({wood:5000,train_1h:20}),false);
+  assert.equal(containsCastleShield(null),false);
+ });

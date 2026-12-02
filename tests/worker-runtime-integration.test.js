@@ -833,6 +833,10 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       await action(tokenA, { type: "cosmetic_claim", collection: "col_medieval" }, 200);
       await action(tokenA, { type: "cosmetic_claim", collection: "col_medieval" }, 409, "recompensa de coleção duplicada");
       await action(tokenA, { type: "cosmetic_buy", skin: "c7" }, 200);
+      await action(tokenA, { type: "cosmetic_buy", skin: "c7" }, 409, "skin já adquirida não pode ser cobrada novamente");
+      for (const skin of ["constructor","__proto__","toString"]) {
+        await action(tokenA, { type: "cosmetic_buy", skin }, 400, "somente IDs do catálogo de skins são aceitos");
+      }
 
       // Isolated local D1 fixture: fund the test account, then exercise the complete
       // five-piece Egypt set through the authenticated game-action contract.
@@ -878,6 +882,16 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       await action(tokenA, { type: "skin_fuse", inputs: ["c1", "c2", "c3"] }, 200);
       await action(tokenA, { type: "skin_fuse", inputs: ["c1", "c1", "c2"] }, 400, "fusão com skins repetidas");
       await action(tokenA, { type: "shop_buy", item: "acc_5min", source: "shop" }, 200);
+      // Shield-containing offers cannot debit currency or grant inventory while PvP is unavailable.
+      const shieldBefore=(await api("/api/game/state",{token:tokenA})).data.state;
+      assert.equal(shieldBefore.shop.castleShield.available,false);
+      for(const item of ["shield_8h","shield_3d","pack_legend"]){
+        const denied=await action(tokenA,{type:"shop_buy",item,source:"shop"},409,"oferta com escudo indisponível");
+        assert.match(denied.error,/proteção PvP/);
+      }
+      const shieldAfter=(await api("/api/game/state",{token:tokenA})).data.state;
+      assert.equal(shieldAfter.player.gems,shieldBefore.player.gems);
+      assert.deepEqual(shieldAfter.shop.inventory,shieldBefore.shop.inventory);
       // End-to-end economy assertions use a disposable local D1 only.
       const baseline = (await api("/api/game/state", { token: tokenA })).data.state;
       const resources = ["food","wood","stone","iron","gold"];
@@ -889,6 +903,14 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       ]);
       try {
         let marketState = (await api("/api/game/state", { token: tokenA })).data.state;
+        for (const resource of ["stone","iron"]) {
+          const offer = marketState.shop.items[resource+"_small"];
+          assert.equal(offer.price,500);
+          assert.equal(offer.currency,"gold");
+          assert.equal(offer.gives[resource],5000);
+          await action(tokenA,{type:"shop_buy",item:resource+"_small",source:"shop"},200,"compra de recurso pelo catálogo interno");
+          marketState=(await api("/api/game/state",{token:tokenA})).data.state;
+        }
         const exchange = marketState.shop.exchangeOffers[0];
         assert.ok(exchange?.id && exchange?.reward?.item, "servidor envia ofertas do mercador");
         const qtyBefore = Number(marketState.shop.inventory.find(x => x.item_id === exchange.reward.item)?.quantity || 0);
