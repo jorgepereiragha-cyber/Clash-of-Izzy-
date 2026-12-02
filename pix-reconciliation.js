@@ -3,7 +3,10 @@
 // O identificador EndToEndId nao equivale, por si so, a comprovacao de pagamento.
 export function normalizePixEndToEndId(value) {
   if (typeof value !== "string") return null;
-  const id = value.trim().toUpperCase();
+  const raw = value.trim();
+  // Reject Unicode before case conversion (e.g. ß, ſ, ı).
+  if (!/^[Ee][0-9]{8}[A-Za-z0-9]{23}$/.test(raw)) return null;
+  const id = raw.toUpperCase();
   // Formato tradicional E2E Pix: E + ISPB (8 digitos) + 23 caracteres.
   return /^E[0-9]{8}[A-Z0-9]{23}$/.test(id) ? id : null;
 }
