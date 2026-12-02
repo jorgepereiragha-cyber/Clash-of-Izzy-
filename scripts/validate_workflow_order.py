@@ -34,7 +34,8 @@ def validate(wf):
         ('Conferir assinatura comercial antes dos testes demorados', None),
         ('Instalar dependencias', 'npm install --ignore-scripts'),
         ('Instalar Chromium', 'npx playwright install --with-deps chromium'),
-        ('Validar estrutura do workflow', 'python3 scripts/validate_workflow_order.py'),
+        ('Preparar ambiente Python do validador', None),
+        ('Validar estrutura do workflow', '"$RUNNER_TEMP/eldoria-workflow-venv/bin/python" scripts/validate_workflow_order.py'),
         ('Verificar migracoes D1 locais', 'npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --local'),
         ('Rodar testes de sistema, seguranca e distribuicao', 'npm test'),
         ('Validar manifestos de assets e pacote Worker sem deploy', None),
@@ -86,6 +87,11 @@ def validate(wf):
             errors.append('Chromium deve estar instalado em etapa anterior a npm test')
 
     for name, expected in [
+        ('Preparar ambiente Python do validador', [
+            'set -euo pipefail',
+            'python3 -m venv "$RUNNER_TEMP/eldoria-workflow-venv"',
+            '"$RUNNER_TEMP/eldoria-workflow-venv/bin/python" -m pip --disable-pip-version-check install "PyYAML==6.0.2"',
+        ]),
         ('Validar manifestos de assets e pacote Worker sem deploy',
          ['npm run assets:validate', 'npm run check']),
     ]:

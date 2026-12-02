@@ -107,8 +107,17 @@ jobs:
         run: npm install --ignore-scripts
       - name: Instalar Chromium
         run: npx playwright install --with-deps chromium
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar ambiente Python do validador
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/eldoria-workflow-venv"
+          "$RUNNER_TEMP/eldoria-workflow-venv/bin/python" -m pip --disable-pip-version-check install "PyYAML==6.0.2"
       - name: Validar estrutura do workflow
-        run: python3 scripts/validate_workflow_order.py
+        run: '"$RUNNER_TEMP/eldoria-workflow-venv/bin/python" scripts/validate_workflow_order.py'
       - name: Verificar migracoes D1 locais
         run: npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --local
       - name: Rodar testes de sistema, seguranca e distribuicao
