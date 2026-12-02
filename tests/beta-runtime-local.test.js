@@ -1221,7 +1221,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
         assert.equal(await page.locator("#resourceMapType").inputValue(),"forest");
         assert.equal(await page.locator("#resourceMapFilter").inputValue(),"all");
         const nodeNames=await page.locator("#resource-node-list .resource-node-name").allTextContents();
-        assert.ok(nodeNames.length>0&&nodeNames.every(name=>name.startsWith("Floresta")));
+        assert.ok(nodeNames.length>0&&nodeNames.every(name=>name.startsWith("Madeireira · ")), "forest filter must display only the canonical wood collection nodes");
         await page.getByRole("link",{name:"Trocar recursos no mercador"}).click();
         await page.waitForURL(base+"/market.html#merchant");
         await page.goto(base+"/kingdom.html");
