@@ -39,9 +39,9 @@ jobs:
           s=p.read_text()
           blocks=re.findall(r"^          python3 - <<'PY'\n(.*?)^          PY$",s,re.M|re.S)
           assert len(blocks)>=4
-          assert "TARGET_SHA: ${{ github.sha }}" in s and "GAMEPLAY_PROOF_SHA:" in s
+          assert ("TARGET_SHA: $"+"{{ github.sha }}") in s and "GAMEPLAY_PROOF_SHA:" in s
           assert "CI pos-merge do SHA exato ainda nao aprovada" in s
-          assert 'git checkout --detach "$TARGET_SHA"' not in s
+          assert ('git checkout --' + 'detach "$TARGET_SHA"') not in s
           for block in blocks:ast.parse("\n".join(line[10:] for line in block.splitlines()))
           assert not re.search(r"^\s*npx.*d1 migrations apply.*--remote",s,re.M)
           # Preflight checks prior infrastructure; only post-deploy may require the target SHA.
@@ -239,9 +239,18 @@ jobs:
           PY
       - name: Publicar apenas Worker e assets no SHA aprovado
         if: ${{ inputs.audit_only == false }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          python3 - <<'PY'
+          import json,os,urllib.request
+          url="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]+"/git/ref/heads/main"
+          req=urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+          with urllib.request.urlopen(req,timeout=25) as response: current=json.load(response)["object"]["sha"]
+          assert current==os.environ["TARGET_SHA"],"Main mudou durante preflight; nenhuma publicacao executada"
+          PY
           npx --no-install wrangler --config wrangler.jsonc deploy
       - name: Verificar 4X, SHA, pagamentos e assets publicados
         if: ${{ inputs.audit_only == false }}
