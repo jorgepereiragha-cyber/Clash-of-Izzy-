@@ -68,7 +68,19 @@ jobs:
           config["d1_databases"]=[{
               "binding":"DB","database_name":preview["database_name"],
               "database_id":preview["database_id"],"migrations_dir":"migrations"}]
-          config["vars"]={"ENVIRONMENT":"staging","GAME_4X_SYSTEMS_ENABLED":"true"}
+          config["vars"]={
+              "ENVIRONMENT":"preview","GAME_4X_SYSTEMS_ENABLED":"true",
+              "PREVIEW_CANONICAL_WORLD_ENABLED":"true",
+              "PREVIEW_CITY_SPECIAL_BUILDINGS_ENABLED":"true",
+              "PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED":"true",
+              "PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED":"true",
+              "PREVIEW_GATHERING_5M_ENABLED":"true",
+              "PREVIEW_EXPEDITION_OVERFLOW_ACCESS_ENABLED":"true",
+              "PREVIEW_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED":"true",
+              "COMMERCIAL_SALES_ENABLED":"false","MP_PAYMENTS_ENABLED":"false",
+              "NUBANK_PIX_ENABLED":"false","LEVEL_PACKS_ENABLED":"false",
+              "LEVEL_PACKS_PUBLIC_ENABLED":"false","PAYMENTS_LIVE_ENABLED":"false"}
+          # Do not expose production credentials, databases, or payment flags.
           config["triggers"]={"crons":[]}
           config["workers_dev"]=False
           config.pop("previews",None)
@@ -81,7 +93,7 @@ jobs:
               env.write("CLOUDFLARE_ACCOUNT_ID="+account+"\n")
           with open("wrangler.4x-smoke.generated.jsonc","w",encoding="utf8") as out:
               json.dump(config,out,indent=2)
-          print("STAGING_REMOTE_CONFIG=Preview-only, 4X enabled, no Mercado Pago credentials.")
+          print("STAGING_REMOTE_CONFIG=Preview-only, canonical world and expeditions enabled, commercial flags off.")
           PY
       - name: Confirmar schema gratuito 0053 e ausencia de jogadores antes de testar
         shell: bash
@@ -102,6 +114,12 @@ jobs:
                        "Preview must be empty of payment records")
           print("D1 Preview ready: exact free ledger through 0053, schema, FK, seeds and empty player/payment counts.")
           PY
+      - name: Provar coleta e retorno com perfil de producao em D1 local isolado
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Reuse the existing two-account integration; no remote D1 operations in this test.
+          node --test --test-name-pattern="actual local production Worker and D1 settle individual expeditions" tests/beta-runtime-local.test.js
       - name: Instalar Chromium para a validacao visual mobile 4X
         run: npx playwright install --with-deps chromium
       - name: Iniciar Worker remotamente, testar API real e encerrar o runner
@@ -123,6 +141,20 @@ jobs:
             sleep 3
           done
           test "$ready" = 1 || { echo "::error::Remote preview did not start on localhost"; exit 1; }
+          node --input-type=module - <<'JS'
+          import assert from "node:assert/strict";
+          const response=await fetch("http://127.0.0.1:8787/api/health",{signal:AbortSignal.timeout(30000)});
+          assert.equal(response.status,200);
+          const health=await response.json();
+          assert.equal(health.ok,true);
+          for(const key of ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow"]){
+            assert.equal(health.gameplayReadiness?.[key],true,key);
+          }
+          for(const key of ["salesDisabled","mercadoPagoDisabled","nubankPixDisabled"]){
+            assert.equal(health.commercialReadiness?.[key],true,key);
+          }
+          console.log("PREVIEW_MAP_EXPEDITION_READINESS=success; capability check, not remote settlement proof");
+          JS
           RUN_4X_BROWSER_SMOKE=true STAGING_CONFIG_PATH=wrangler.4x-smoke.generated.jsonc GAME_SMOKE_BASE=http://127.0.0.1:8787 node scripts/4x-preview-live-smoke.mjs
           echo "Worker remoto e tela mobile 4X homologados em Preview D1, sem deploy publico."
       - name: Arquivar capturas da interface 4X (dados sinteticos)
