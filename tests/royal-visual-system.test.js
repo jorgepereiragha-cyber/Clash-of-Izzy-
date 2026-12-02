@@ -60,3 +60,11 @@ test("arte real é embutida nos três ambientes em WebP leve e idêntico",async(
  assert.match(java,/heroEmblem\.setImageResource\(R\.drawable\.royal_king\)/);
  assert.match(worker,/assets\/brand\/royal-king\.webp/);
 });
+
+test("telas internas exibem apenas a marca Eldoria", async () => {
+  for (const path of ["admin.html","events.html","market.html","apoie.html","public-portal/apoie.html"]) {
+    const html=await read(path);
+    assert.match(html,/Clash of Eldoria/i,path);
+    assert.doesNotMatch(html,/Clash of Izzy/i,path);
+  }
+});
