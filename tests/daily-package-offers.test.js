@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
-import {DAILY_PACKAGES,DAILY_PACKAGE_COOLDOWN_HOURS,isDailyPackage,legacyPublicOfferBlocked} from "../daily-package-offers.js";
+import { createHmac } from "node:crypto";
+import worker from "../worker.js";
+import {DAILY_PACKAGES,DAILY_PACKAGE_COOLDOWN_HOURS,isDailyPackage,matchesDailyPackage,isRetiredPackage} from "../daily-package-offers.js";
 const read=async path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 test("Eight daily tiers preserve existing prices and offer increasing gems",()=>{
   assert.equal(DAILY_PACKAGES.length,8);
@@ -24,12 +26,12 @@ test("Migrations seed prices once and never grant value without a confirmed purc
 });
 test("Daily purchase guard is atomic in D1 and checks only approved orders from rolling last 24h",async()=>{
   const worker=await read("worker.js"),arena=await read("arena.html");
-  assert.match(worker,/const dailyPurchase=kind==="vip_package"&&isDailyPackage\(item\.name\)/);
+  assert.match(worker,/const dailyPurchase=kind==="vip_package"/);
   assert.match(worker,/SELECT \?,\?,\?,\?,\?,\?,'BRL',\?,\?,\?,\? WHERE NOT EXISTS/);
   assert.match(worker,/status='approved' AND COALESCE\(reviewed_at,created_at\)>=datetime\('now','-24 hours'\)/);
   assert.match(worker,/DAILY_PACKAGE_LIMIT/);
   assert.match(worker,/dailyLimitHours:DAILY_PACKAGE_COOLDOWN_HOURS/);
-  assert.match(arena,/limite: 1 compra a cada 24 horas/);
+  assert.match(arena,/1 compra a cada/);
 });
 
 test("Expanded catalog seed is idempotent and leaves existing prices and IDs untouched",async()=>{
@@ -47,14 +49,70 @@ test("Expanded catalog seed is idempotent and leaves existing prices and IDs unt
   } finally { db.close(); }
 });
 
-test("Production rejects retired paid packages but preserves skins and isolated compatibility",async()=>{
-  const env={ENVIRONMENT:"production"};
-  for(const item of DAILY_PACKAGES)assert.equal(legacyPublicOfferBlocked(env,"vip_package",item.name),false);
-  for(const name of ["VIP Bronze","Pacote Master de Eldoria","Pacote de integração","Assinatura mensal"])assert.equal(legacyPublicOfferBlocked(env,"vip_package",name),true);
-  assert.equal(legacyPublicOfferBlocked(env,"skin","Skin existente"),false);
-  assert.equal(legacyPublicOfferBlocked({ENVIRONMENT:"beta"},"vip_package","VIP Bronze"),false);
-  const worker=await read("worker.js"),mp=await read("mercadopago-orders.js");
-  assert.match(worker,/\.filter\(item=>!legacyPublicOfferBlocked\(env,"vip_package",item\.name\)/);
-  assert.match(worker,/if\(legacyPublicOfferBlocked\(env,kind,item\.name\)\)/);
-  assert.match(mp,/if\(legacyPublicOfferBlocked\(env,order\.product_kind,order\.product_name\)\)/);
+test("The daily allowlist rejects retired packages and invalid prices or grants",()=>{
+  for(const offer of DAILY_PACKAGES){
+    assert.equal(isRetiredPackage("vip_package",offer.name),false);
+    assert.equal(matchesDailyPackage(offer.name,offer.priceBRL,offer.gems),true);
+    assert.equal(matchesDailyPackage(offer.name,offer.priceBRL+0.001,offer.gems),false);
+    assert.equal(matchesDailyPackage(offer.name,offer.priceBRL,offer.gems+1),false);
+  }
+  for(const name of ["VIP Bronze","Pacote Master de Eldoria","Apoio Escudeiro","Assinatura mensal"]){
+    assert.equal(isRetiredPackage("vip_package",name),true);
+    assert.equal(matchesDailyPackage(name,50,500),false);
+  }
+  assert.equal(isRetiredPackage("skin","Skin existente"),false);
+});
+
+test("Retired orders cannot return Pix instructions or reuse a Mercado Pago checkout", async()=>{
+  const sessionSecret="sandbox-daily-catalog-test";
+  const playerId="player-daily-catalog-test";
+  const body=Buffer.from(JSON.stringify({
+    sub:playerId,scope:"game",exp:Math.floor(Date.now()/1000)+60
+  })).toString("base64url");
+  const signature=createHmac("sha256",sessionSecret).update(body).digest("base64url");
+  for(const [route,method] of [["pix-instructions","pix"],["checkout","mercadopago_link"]]){
+    for(const productName of ["VIP Bronze",DAILY_PACKAGES[0].name]){
+      const order={
+        id:1,product_kind:"vip_package",product_name:productName,price_brl:3.99,currency:"BRL",
+        status:"pending",payment_method:method,mp_order_id:"sandbox-existing",
+        mp_checkout_url:"https://www.mercadopago.com.br/checkout"
+      };
+      const env={
+        ENVIRONMENT:"preview",SESSION_SECRET:sessionSecret,COMMERCIAL_SALES_ENABLED:"true",
+        MP_PAYMENTS_ENABLED:"true",MP_ACCESS_TOKEN:"sandbox",MP_WEBHOOK_SECRET:"sandbox",
+        NUBANK_PIX_ENABLED:"true",NUBANK_PIX_RECEIVER_VERIFIED:"true",NUBANK_PIX_KEY:"12345678909",
+        DB: {
+          prepare(sql) {
+            return {
+              bind() {
+                return {
+                  async first() {
+                    if (sql.includes("AS version FROM players")) return {version:null};
+                    if (sql.includes("INSERT INTO api_rate_limits")) return {request_count:1};
+                    if (sql.includes("FROM purchase_requests")) return order;
+                    assert.fail("Unexpected query: "+sql);
+                  }
+                };
+              }
+            };
+          }
+        }
+      };
+      const response=await worker.fetch(new Request("https://eldoria.invalid/api/store/"+route,{
+        method:"POST",headers:{Authorization:"Bearer "+body+"."+signature,"Content-Type":"application/json"},
+        body:JSON.stringify({requestId:order.id})
+      }),env);
+      const data=await response.json();
+      if(productName==="VIP Bronze"){
+        assert.equal(response.status,409);
+        assert.equal(data.code,"LEGACY_PACKAGE_DISABLED");
+        assert.equal(data.pixKey,undefined);
+        assert.equal(data.checkoutUrl,undefined);
+      }else{
+        assert.equal(response.status,200);
+        if(method==="pix")assert.equal(data.amountBRL,3.99);
+        else assert.equal(data.reused,true);
+      }
+    }
+  }
 });

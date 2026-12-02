@@ -776,10 +776,7 @@ async function loadCatalog(){
     const card=document.createElement('article');card.className='storeCard';
     const title=document.createElement('strong');title.textContent=pack.name;
     const detail=document.createElement('p');detail.className='muted';
-    const resources=pack.levelPack?.resources||pack.bonus?.resources||{};
-    const names={food:'comida',wood:'madeira',stone:'pedra',iron:'ferro',gold:'ouro'};
-    const rewards=Object.entries(resources).filter(([,qty])=>Number(qty)>0).map(([key,qty])=>Number(qty).toLocaleString('pt-BR')+' '+(names[key]||key)).join(' · ');
-    detail.textContent=(pack.levelPack?'Nível '+pack.levelPack.requiredLevel+'+ · ':'Master · ')+Number(pack.gems).toLocaleString('pt-BR')+' diamantes · '+rewards+(pack.bonus?.dragons?.length?' · '+pack.bonus.dragons.length+' dragões dourados':'')+' · R$ '+Number(pack.price_brl).toFixed(2).replace('.',',')+(pack.levelPack?.priceProvisional?' (preço proposto)':'');
+    detail.textContent=Number(pack.gems).toLocaleString('pt-BR')+' diamantes · R$ '+Number(pack.price_brl).toFixed(2).replace('.',',')+' · 1 compra a cada '+pack.dailyLimitHours+' horas';
     card.append(title,detail);box.append(card);
    }
    return;
@@ -789,21 +786,18 @@ async function loadCatalog(){
    note.textContent='Edição inicial: '+Number(data.skin_limit)+' skins de castelo disponíveis. Novas coleções serão liberadas em futuras atualizações.';
    box.appendChild(note);
   }
-  const entries=[...(data.packages||[]).map(x=>({...x,kind:'Pacote VIP',productKind:'vip_package'})),...(data.skins||[]).map(x=>({...x,kind:'Skin',productKind:'skin'}))];
+  const entries=[
+   ...(data.packages||[]).filter(item=>item.dailyLimitHours===24).map(x=>({...x,productKind:'vip_package'})),
+   ...(data.skins||[]).map(x=>({...x,productKind:'skin'}))
+  ];
   if(!entries.length){box.textContent='Nenhum item cadastrado no catálogo neste momento.';return}
   for(const item of entries){
    const b=document.createElement('button');const label=document.createElement('span');const detail=document.createElement('small');const price=document.createElement('b');
-   label.textContent=(item.levelPack?'Pacote '+item.levelPack.phase:item.kind)+' · '+item.name;
-   const resources=item.levelPack?.resources||{};
-   const resourceNames={wood:'madeira',food:'comida',stone:'pedra',iron:'ferro',gold:'ouro'};
-   const resourceText=Object.entries(resources).filter(([,qty])=>Number(qty)>0)
-     .map(([key,qty])=>Number(qty).toLocaleString('pt-BR')+' '+(resourceNames[key]||key)).join(' · ');
-   detail.textContent=item.levelPack
-     ? 'Nível '+Number(item.levelPack.requiredLevel)+'+ · '+Number(item.gems||0).toLocaleString('pt-BR')+' diamantes · '+resourceText+' · compra única por reino'+(item.levelPack.priceProvisional?' · PREÇO PROPOSTO':'')
-     :item.productKind==='vip_package'?(item.oneTime?'MASTER · '+Number(item.gems||0).toLocaleString('pt-BR')+' diamantes + 3 dragões dourados + 175 mil recursos (uma vez por reino)':' '+Number(item.gems||0).toLocaleString('pt-BR')+' diamantes após confirmação'):'Skin de castelo · Ataque +'+Number(item.attack_bonus_percent||0).toFixed(2)+'% · Defesa +'+Number(item.defense_bonus_percent||0).toFixed(2)+'%';
-   if(item.dailyLimitHours===24)detail.textContent+=' · limite: 1 compra a cada 24 horas';
+   label.textContent=item.name;
+   detail.textContent=item.productKind==='vip_package'
+    ? Number(item.gems).toLocaleString('pt-BR')+' diamantes · 1 compra a cada '+item.dailyLimitHours+' horas'
+    : 'Skin de castelo · Ataque +'+Number(item.attack_bonus_percent||0).toFixed(2)+'% · Defesa +'+Number(item.defense_bonus_percent||0).toFixed(2)+'%';
    price.textContent='R$ '+Number(item.price_brl).toFixed(2).replace('.',',');
-   b.disabled=Boolean(item.levelPack?.priceProvisional);
    b.append(label,detail,price);b.addEventListener('click',()=>requestOfficialPurchase(item,item.productKind,b));
    box.appendChild(b);
   }

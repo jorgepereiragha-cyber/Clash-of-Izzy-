@@ -1,7 +1,7 @@
 import { finalizeSupportOrder } from "./support-orders.js";
 import {MASTER_PACK_NAME,masterGrantStatements} from "./master-pack.js";
-import {legacyPublicOfferBlocked} from "./daily-package-offers.js";
-import {getLevelPackByName,levelPackMatchesOrder,levelPackGrantStatements,levelPacksEnabledForPlayer,levelPackPriceApproved} from "./level-packs.js";
+import {isRetiredPackage} from "./daily-package-offers.js";
+import {getLevelPackByName,levelPackMatchesOrder,levelPackGrantStatements} from "./level-packs.js";
 function toBase64Url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -79,8 +79,10 @@ async function createCheckout(request, env, ctx) {
     "FROM purchase_requests r JOIN players p ON p.id=r.player_id WHERE r.id=? AND p.player_id=?"
   ).bind(requestId, playerId).first();
   if (!order) return ctx.json({ error: "Pedido não encontrado para este reino." }, 404);
-  if (getLevelPackByName(order.product_name) && !levelPacksEnabledForPlayer(env,playerId)) return ctx.json({error:"Os pacotes por nível ainda não estão liberados para esta conta.",code:"LEVEL_PACKS_DISABLED"},503);
-  if (getLevelPackByName(order.product_name) && !levelPackPriceApproved(env,getLevelPackByName(order.product_name))) return ctx.json({error:"Preço do pacote ainda não aprovado.",code:"LEVEL_PACK_PRICE_PENDING"},409);
+  // Existing paid orders are reconciled by the provider webhook.
+  if (isRetiredPackage(order.product_kind, order.product_name)) {
+    return ctx.json({ error: "Este pacote antigo foi retirado da loja.", code: "LEGACY_PACKAGE_DISABLED" }, 409);
+  }
   if (order.status !== "pending") return ctx.json({ error: "Este pedido não está mais aguardando pagamento." }, 409);
   if (order.payment_method !== "mercadopago_link") return ctx.json({ error: "Este pedido foi criado para conferência manual e não pode ser convertido em checkout automático." }, 409);
   if (order.mp_checkout_url && order.mp_order_id) {
@@ -88,8 +90,6 @@ async function createCheckout(request, env, ctx) {
     return ctx.json({ success: true, checkoutUrl: order.mp_checkout_url, orderId: order.mp_order_id, reused: true });
   }
 
-  // Do not issue a new checkout for a retired offer; signed provider callbacks remain valid.
-  if(legacyPublicOfferBlocked(env,order.product_kind,order.product_name))return ctx.json({error:"Pacote antigo indisponível para novo checkout.",code:"LEGACY_PACKAGE_DISABLED"},409);
   const now = Math.floor(Date.now() / 1000);
   const lockToken = crypto.randomUUID();
   const externalReference = order.mp_external_reference || ("coi_" + crypto.randomUUID().replace(/-/g, ""));

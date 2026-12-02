@@ -47,9 +47,8 @@ import { handleMercadoPagoRoute } from "./mercadopago-orders.js";
 import { normalizePixEndToEndId, preparePixApproval } from "./pix-reconciliation.js";
 import { PANTHEON_SKIN_ITEMS, buildSkinSetGallery } from "./skin-sets.js";
 import { DRAGON_BY_KEY, getDragonCombatBonuses, getDragonCollectionView, dragonUpgradeCost } from "./dragon-catalog.js";
-import { MASTER_PACK_NAME, MASTER_PACK_BONUSES, masterGrantStatements } from "./master-pack.js";
-import { isDailyPackage, DAILY_PACKAGE_COOLDOWN_HOURS, legacyPublicOfferBlocked } from "./daily-package-offers.js";
-import { getLevelPackByName, publicLevelPack, levelPacksEnabledForPlayer, levelPackPriceApproved } from "./level-packs.js";
+import { MASTER_PACK_NAME, masterGrantStatements } from "./master-pack.js";
+import { matchesDailyPackage, isRetiredPackage, DAILY_PACKAGE_COOLDOWN_HOURS } from "./daily-package-offers.js";
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
 import { handleDailyReward } from "./daily-rewards.js";
 import { handleOnboarding } from "./onboarding-bonus.js";
@@ -2533,13 +2532,14 @@ export default {
       const ip=request.headers.get("CF-Connecting-IP")||"unknown";
       const limited=await rateLimitDecision(env,"store-catalog-ip",ip,60,60);
       if(limited)return limited;
-      const levelPackPlayerId=env.LEVEL_PACKS_PUBLIC_ENABLED==="true"?null:request.headers.get("Authorization")?await gameIdentity(request,env):null;
-      const levelPacksVisible=levelPacksEnabledForPlayer(env,levelPackPlayerId);
       const [skins,packages]=await Promise.all([
         env.DB.prepare("SELECT id,name,price_brl,attack_bonus_percent,defense_bonus_percent FROM skins ORDER BY id LIMIT ?").bind(INITIAL_PAID_SKIN_LIMIT).all(),
         env.DB.prepare("SELECT id,name,price_brl,gems FROM vip_packages ORDER BY price_brl,name").all()
       ]);
-      return json({skins:skins.results||[],packages:(packages.results||[]).filter(item=>!legacyPublicOfferBlocked(env,"vip_package",item.name)&&(item.name!==MASTER_PACK_NAME||env.MASTER_PACK_ENABLED==="true")&&(!getLevelPackByName(item.name)||levelPacksVisible)).map(item=>{const levelPack=getLevelPackByName(item.name);return levelPack?{...item,levelPack:publicLevelPack(levelPack,env)}:item.name===MASTER_PACK_NAME?{...item,bonus:MASTER_PACK_BONUSES,oneTime:true}:isDailyPackage(item.name)?{...item,dailyLimitHours:DAILY_PACKAGE_COOLDOWN_HOURS}:item;}),skin_edition:"initial",skin_limit:INITIAL_PAID_SKIN_LIMIT,whatsapp:"+5547996531437"});
+      const dailyPackages=(packages.results||[])
+        .filter(item=>matchesDailyPackage(item.name,item.price_brl,item.gems))
+        .map(item=>({...item,dailyLimitHours:DAILY_PACKAGE_COOLDOWN_HOURS}));
+      return json({skins:skins.results||[],packages:dailyPackages,skin_edition:"initial",skin_limit:INITIAL_PAID_SKIN_LIMIT,whatsapp:"+5547996531437"});
     }catch(e){return json({error:"Catálogo indisponível no momento."},503)}
   }
   if(url.pathname==="/api/game/start"&&request.method==="POST"){
@@ -2607,9 +2607,10 @@ export default {
     const requestId=Number(body.requestId);
     if(body.__bodyError||!Number.isSafeInteger(requestId)||requestId<1)return json({error:"Pedido inválido."},400);
     const pending=await env.DB.prepare(
-      "SELECT id,product_name,price_brl,currency FROM purchase_requests WHERE id=? AND player_id=(SELECT id FROM players WHERE player_id=?) AND payment_method='pix' AND status='pending'"
+      "SELECT id,product_kind,product_name,price_brl,currency FROM purchase_requests WHERE id=? AND player_id=(SELECT id FROM players WHERE player_id=?) AND payment_method='pix' AND status='pending'"
     ).bind(requestId,playerId).first();
     if(!pending)return json({error:"Pedido Pix pendente não encontrado para este jogador."},404);
+    if(isRetiredPackage(pending.product_kind,pending.product_name))return json({error:"Este pacote antigo foi retirado da loja.",code:"LEGACY_PACKAGE_DISABLED"},409);
     return json({requestId:pending.id,product:pending.product_name,amountBRL:Number(pending.price_brl),currency:"BRL",bank:"Nubank",pixKey:nubankPixKey(env),message:"Confira o nome do recebedor apresentado por seu banco antes de confirmar. O pedido só será entregue após conciliação manual."});
   }
   if(url.pathname==="/api/store/purchase-request"&&request.method==="POST"){
@@ -2636,24 +2637,10 @@ export default {
       ?await env.DB.prepare("SELECT id,name,price_brl,gems FROM vip_packages WHERE id=?").bind(itemId).first()
       :await env.DB.prepare("SELECT id,name,price_brl FROM skins WHERE id=? AND id IN (SELECT id FROM skins ORDER BY id LIMIT ?)").bind(itemId,INITIAL_PAID_SKIN_LIMIT).first();
     if(!item)return json({error:kind==="skin"?"Esta skin está bloqueada para uma atualização futura.":"Produto não encontrado no catálogo."},404);
-    const levelPack=kind==="vip_package"?getLevelPackByName(item.name):null;
-    if(levelPack){
-      if(!levelPacksEnabledForPlayer(env,playerId))return json({error:"Pacotes de progressão não liberados para esta conta.",code:"LEVEL_PACKS_DISABLED"},503);
-      if(!levelPackPriceApproved(env,levelPack))return json({error:"Preço deste pacote ainda não aprovado para comercialização.",code:"LEVEL_PACK_PRICE_PENDING"},409);
-      if(paymentMethod!=="mercadopago_link")return json({error:"Pacotes por nível exigem checkout vinculado e confirmado no Mercado Pago."},400);
-      if(Math.round(Number(item.price_brl)*100)!==levelPack.priceCents||Number(item.gems)!==levelPack.gems)
-        return json({error:"O preço ou a recompensa não coincide com o catálogo oficial.",code:"LEVEL_PACK_CATALOG_MISMATCH"},409);
-      const progression=await getKingdomProgression(env,kingdom.id);
-      if(progression.level < levelPack.level)
-        return json({error:"Este pacote exige progressão nível "+levelPack.level+". Nível atual: "+progression.level+".",code:"LEVEL_REQUIRED"},403);
-      const claimed=await env.DB.prepare("SELECT 1 FROM level_pack_claims WHERE kingdom_id=? AND pack_level=?").bind(kingdom.id,levelPack.level).first();
-      if(claimed)return json({error:"Pacote já recebido neste reino. A compra é única por faixa de progressão.",code:"LEVEL_PACK_ALREADY_OWNED"},409);
-    }
-    if(kind==="vip_package"&&item.name===MASTER_PACK_NAME){
-      if(env.MASTER_PACK_ENABLED!=="true")return json({error:"Pacote Master ainda não liberado para comercialização."},503);
-      const acquired=await env.DB.prepare("SELECT 1 FROM purchase_requests WHERE player_id=? AND product_kind='vip_package' AND product_name=? AND status='approved'").bind(player.id,MASTER_PACK_NAME).first();
-      if(acquired)return json({error:"Pacote Master já adquirido. Este bônus é único por reino."},409);
-    }
+    if(isRetiredPackage(kind,item.name))return json({error:"Este pacote antigo foi retirado da loja.",code:"LEGACY_PACKAGE_DISABLED"},409);
+    const dailyPurchase=kind==="vip_package";
+    if(dailyPurchase&&!matchesDailyPackage(item.name,item.price_brl,item.gems))
+      return json({error:"Preço ou quantidade de diamantes diverge do catálogo diário.",code:"DAILY_PACKAGE_CATALOG_MISMATCH"},409);
     if(kind==="skin"){
       const owned=await env.DB.prepare("SELECT 1 FROM player_skins WHERE player_id=? AND skin_id=?").bind(player.id,item.id).first();
       if(owned)return json({error:"Você já possui esta skin."},409);
@@ -2670,8 +2657,6 @@ export default {
     const pending=await env.DB.prepare("SELECT id,status,product_name,price_brl,payment_method,mp_order_id,mp_checkout_url FROM purchase_requests WHERE player_id=? AND product_kind=? AND product_id=? AND status='pending'").bind(player.id,kind,item.id).first();
     if(pending&&pending.payment_method!==paymentMethod)return json({error:"Já existe um pedido deste produto aberto por outro meio de pagamento. Conclua ou resolva o pedido anterior antes de criar outro."},409);
     if(pending)return json({success:true,request:pending,reused:true,message:"Você já possui um pedido aguardando pagamento."},200);
-    if(legacyPublicOfferBlocked(env,kind,item.name))return json({error:"Este pacote antigo não está mais disponível para novas compras.",code:"LEGACY_PACKAGE_DISABLED"},409);
-    const dailyPurchase=kind==="vip_package"&&isDailyPackage(item.name);
     try{
       const statement=dailyPurchase
         ?env.DB.prepare(
@@ -2681,7 +2666,7 @@ export default {
           "AND status='approved' AND COALESCE(reviewed_at,created_at)>=datetime('now','-24 hours'))"
         ).bind(player.id,kingdom.id,kind,item.id,item.name,item.price_brl,Number(item.gems||0),paymentMethod,paymentReference,requestKey,player.id,item.id)
         :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?)")
-          .bind(player.id,kingdom.id,kind,item.id,item.name,item.price_brl,kind==="vip_package"?Number(item.gems||0):0,paymentMethod,paymentReference,requestKey);
+          .bind(player.id,kingdom.id,kind,item.id,item.name,item.price_brl,0,paymentMethod,paymentReference,requestKey);
       const inserted=await statement.run();
       if(dailyPurchase&&!inserted.meta?.changes)return json({error:"Este pacote já foi adquirido nas últimas 24 horas. Cada categoria pode ser comprada novamente após 24 horas do último pagamento confirmado.",code:"DAILY_PACKAGE_LIMIT"},409);
     }catch(error){
@@ -3242,9 +3227,7 @@ export default {
       await env.DB.prepare("INSERT OR IGNORE INTO player_skins(player_id,skin_id) VALUES(?,?)").bind(player.id,skin.id).run();return json({success:true,message:"Skin liberada para o jogador."});
     }
     if(url.pathname==="/api/admin/vip-packages"){
-      const name=String(body.name||"").trim(),price=Number(body.price),gems=Number(body.gems);
-      if(!name||!Number.isFinite(price)||price<=0||!Number.isSafeInteger(gems)||gems<0)return json({error:"Dados do pacote VIP inválidos."},400);
-      await env.DB.prepare("INSERT INTO vip_packages(name,price_brl,gems) VALUES(?,?,?)").bind(name,price,gems).run();return json({success:true,message:"Pacote VIP cadastrado."});
+      return json({error:"O cadastro avulso foi desativado. As ofertas seguem o catálogo diário oficial.",code:"LEGACY_PACKAGE_DISABLED"},410);
     }
     if(url.pathname==="/api/admin/skins"){
       const name=String(body.name||"").trim(),price=Number(body.price);if(!name||!Number.isFinite(price)||price<50||price>1000)return json({error:"Informe nome e preço entre R$ 50 e R$ 1.000."},400);

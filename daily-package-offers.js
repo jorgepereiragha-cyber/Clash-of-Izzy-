@@ -10,9 +10,18 @@ export const DAILY_PACKAGES = Object.freeze([
   Object.freeze({name:"Pacote Soberano Diário de Eldoria",priceBRL:300,gems:4200}),
   Object.freeze({name:"Pacote Lendário Diário de Eldoria",priceBRL:350,gems:5000})
 ]);
-const names = new Set(DAILY_PACKAGES.map(item => item.name));
+const packagesByName = new Map(DAILY_PACKAGES.map(item => [item.name, item]));
 export const DAILY_PACKAGE_COOLDOWN_HOURS = 24;
-export function isDailyPackage(name){return typeof name==="string" && names.has(name);}
 
-// Public production admits only daily packages; isolated legacy tests and settlements stay compatible.
-export function legacyPublicOfferBlocked(env,kind,name){return env?.ENVIRONMENT==="production"&&kind==="vip_package"&&!isDailyPackage(name);}
+export function isDailyPackage(name) {
+  return packagesByName.has(name);
+}
+
+export function matchesDailyPackage(name, price, gems) {
+  const offer = packagesByName.get(name);
+  return Boolean(offer && offer.priceBRL === price && offer.gems === gems);
+}
+
+export function isRetiredPackage(kind, name) {
+  return kind === "vip_package" && !isDailyPackage(name);
+}

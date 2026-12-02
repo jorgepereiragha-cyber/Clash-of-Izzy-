@@ -670,7 +670,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
 
       expectStatus(await admin("/api/admin/vip-packages", {
         name: "Pacote de integração", price: 1, gems: 100,
-      }), 200, "criação de pacote VIP");
+      }), 410, "cadastro avulso de pacote bloqueado");
       expectStatus(await admin("/api/admin/skins", {
         name: "Skin inválida", price: 10,
       }), 400, "bloqueio de preço de skin inválido");
@@ -682,11 +682,20 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       }), 400, "bloqueio de preço de skin inválido");
 
       const catalog = expectStatus(await api("/api/store/catalog"), 200, "catálogo atualizado");
-      assert.ok(!catalog.packages.some(item=>item.name==="Pacote de integração"),"pacote legado não aparece na loja pública");
-      const legacyRows=rowsFromD1Json(await runCli(["--config","wrangler.jsonc","d1","execute","clash-of-izzy-db","--local","--persist-to",persistDir,"--command","SELECT id FROM vip_packages WHERE name=\'Pacote de integração\';"]));
-      assert.ok(legacyRows[0]?.id,"registro legado preservado");
-      const legacyOrder=await api("/api/store/purchase-request",{method:"POST",token:tokenA,body:{kind:"vip_package",itemId:legacyRows[0].id,requestKey:"legacy-block-integration-01",paymentMethod:"manual_whatsapp"}});
-      assert.equal(legacyOrder.status,409);assert.equal(legacyOrder.data.code,"LEGACY_PACKAGE_DISABLED");
+      assert.equal(catalog.packages.length,8,"somente ofertas diárias no catálogo");
+      assert.ok(!catalog.packages.some(item=>item.name==="VIP Bronze"),"pacote legado não aparece na loja pública");
+      const legacyRows = rowsFromD1Json(await runCli([
+        "--config", "wrangler.jsonc", "d1", "execute", "clash-of-izzy-db",
+        "--local", "--persist-to", persistDir, "--json",
+        "--command", "SELECT id FROM vip_packages WHERE name='VIP Bronze';",
+      ]));
+      assert.ok(legacyRows[0]?.id, "registro legado preservado");
+      const legacyOrder = await api("/api/store/purchase-request", {
+        method: "POST", token: tokenC,
+        body: { kind: "vip_package", itemId: legacyRows[0].id, requestKey: "legacy-block-integration-01", paymentMethod: "manual_whatsapp" }
+      });
+      assert.equal(legacyOrder.status, 409);
+      assert.equal(legacyOrder.data.code, "LEGACY_PACKAGE_DISABLED");
       const vip = catalog.packages.find(item => item.name === "Pacote Premium Diário de Eldoria");
       const entry = catalog.packages.find(item => item.name === "Pacote Inicial de Eldoria");
       assert.ok(entry?.id, "pacote inicial R$ 3,99 consta do catálogo D1");
@@ -776,9 +785,17 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
         requestId: purchase.request.id, decision: "approve",
       }), 409, "bloqueio de aprovação duplicada");
 
+      const earlyRepurchase = await api("/api/store/purchase-request", {
+        method: "POST", token: tokenA,
+        body: { kind: "vip_package", itemId: vip.id, requestKey: "daily-limit-integration-01", paymentMethod: "manual_whatsapp" }
+      });
+      assert.equal(earlyRepurchase.status, 409);
+      assert.equal(earlyRepurchase.data.code, "DAILY_PACKAGE_LIMIT");
+
       const hiddenSkinRows = rowsFromD1Json(await runCli([
         "--config", "wrangler.jsonc", "d1", "execute", "clash-of-izzy-db",
         "--local", "--persist-to", persistDir,
+        "--json",
         "--command", "SELECT id,name FROM skins ORDER BY id LIMIT 1 OFFSET 6;",
       ]));
       if (hiddenSkinRows.length) {
@@ -1174,7 +1191,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       expectStatus(await admin("/api/admin/unlock-skin", { playerId: playerA, skin: "não cadastrada" }), 404, "skin não cadastrada");
       expectStatus(await admin("/api/admin/purchase-requests/review", { requestId: -1, decision: "approve" }), 400, "revisão de pedido inválida");
       expectStatus(await admin("/api/admin/skins", { name: "Preço inválido", price: 0 }), 400, "cadastro de skin inválido");
-      expectStatus(await admin("/api/admin/vip-packages", { name: "", price: 0, gems: -1 }), 400, "cadastro de VIP inválido");
+      expectStatus(await admin("/api/admin/vip-packages", { name: "", price: 0, gems: -1 }), 410, "rota de cadastro avulso retirada");
       expectStatus(await api("/api/admin/purchase-requests", { method: "POST", body: {} }), 401, "fila Master sem sessão");
     });
 

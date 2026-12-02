@@ -17,6 +17,8 @@ function testSessionFallback(html, local, session){
 
 test("both support pages use identical read-only token fallback",()=>{
  assert.equal(main,portal,"public portal copy should not diverge");
+ assert.doesNotMatch(main,/data-support=|\/api\/store\//);
+ assert.match(main,/Consulte o catálogo diário na loja do aplicativo Android/);
  const denied={getItem(){throw new Error("SecurityError")}};
  const valid={getItem(key){return key==="coi_game_token"?"existing-session":null}};
  for(const html of [main,portal]){
