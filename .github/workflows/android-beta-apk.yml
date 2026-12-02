@@ -7,8 +7,16 @@ on:
         type: boolean
         required: true
         default: false
+      publish_invite_installer:
+        description: "Publicar instalador por convite após validação do servidor e assinatura"
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
+concurrency:
+  group: clash-of-izzy-android-access
+  cancel-in-progress: false
 jobs:
   apk_beta:
     if: ${{ github.ref == 'refs/heads/beta' && inputs.confirm_beta_build == true }}
@@ -20,6 +28,8 @@ jobs:
         uses: actions/checkout@v4
       - name: Conferir contrato beta
         run: node --test tests/beta-isolation.test.js
+      - name: Validar servidor remoto e acesso por convite
+        run: node scripts/check-android-access-server.mjs
       - name: Java 17
         uses: actions/setup-java@v4
         with:
@@ -48,17 +58,61 @@ jobs:
           CERT_SHA: ${{ vars.ANDROID_BETA_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          if [[ -z "$KEYSTORE_B64" || -z "$STORE_PASS" || -z "$ALIAS" || -z "$KEY_PASS" || -z "$CERT_SHA" ]]; then
-            echo "::error::Chave beta ou fingerprint ausente"
+          missing=0
+          for entry in KEYSTORE_B64 STORE_PASS ALIAS KEY_PASS; do
+            if [[ -z "${!entry}" ]]; then
+              case "$entry" in
+                KEYSTORE_B64) field=ANDROID_BETA_KEYSTORE_BASE64 ;;
+                STORE_PASS) field=ANDROID_BETA_STORE_PASSWORD ;;
+                ALIAS) field=ANDROID_BETA_KEY_ALIAS ;;
+                KEY_PASS) field=ANDROID_BETA_KEY_PASSWORD ;;
+              esac
+              echo "::error::Secret ausente: $field"
+              missing=1
+            fi
+          done
+          if [[ -z "$CERT_SHA" ]]; then
+            echo "::notice::Variavel ANDROID_BETA_CERT_SHA256 ainda nao configurada"
+          fi
+          [[ "$missing" == 0 ]] || exit 1
+          umask 077
+          tmp="$(mktemp -d "$RUNNER_TEMP/izzy-signing-check.XXXXXX")"
+          trap 'rm -rf "$tmp"' EXIT
+          if ! printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$tmp/keystore.jks" 2>/dev/null; then
+            echo "::error::ANDROID_BETA_KEYSTORE_BASE64 invalido"
             exit 1
           fi
-          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/izzy-beta.jks"
-          test -s "$RUNNER_TEMP/izzy-beta.jks"
-          chmod 600 "$RUNNER_TEMP/izzy-beta.jks"
+          if ! keytool -list -keystore "$tmp/keystore.jks" -storepass:env STORE_PASS >/dev/null 2>&1; then
+            echo "::error::Keystore invalida ou senha de armazenamento incorreta"
+            exit 1
+          fi
+          if ! keytool -exportcert -alias "$ALIAS" -keystore "$tmp/keystore.jks" -storepass:env STORE_PASS > "$tmp/cert.der" 2>/dev/null; then
+            echo "::error::Alias nao encontrado na keystore"
+            exit 1
+          fi
+          if ! keytool -certreq -alias "$ALIAS" -keystore "$tmp/keystore.jks" -storepass:env STORE_PASS -keypass:env KEY_PASS -file "$tmp/check.csr" >/dev/null 2>&1; then
+            echo "::error::Chave privada ou senha da chave invalida"
+            exit 1
+          fi
+          actual="$(sha256sum "$tmp/cert.der" | cut -d' ' -f1)"
+          expected="$(printf '%s' "$CERT_SHA" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "### Configurar certificado de acesso Android" >> "$GITHUB_STEP_SUMMARY"
+            printf 'ANDROID_BETA_CERT_SHA256 = `%s`\n' "$actual" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Configure ANDROID_BETA_CERT_SHA256 com o fingerprint publico no resumo, apos conferir o certificado esperado."
+            exit 1
+          fi
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Certificado diverge do fingerprint aprovado. Nao substitua a chave sem verificar sua origem."
+            exit 1
+          fi
+          install -m 600 "$tmp/keystore.jks" "$RUNNER_TEMP/izzy-beta.jks"
           echo "ANDROID_BETA_KEYSTORE_PATH=$RUNNER_TEMP/izzy-beta.jks" >> "$GITHUB_ENV"
       - name: Compilar variante beta assinada
         working-directory: android-sideload
         env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: '2.0.${{ github.run_number }}'
           ANDROID_BETA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_BETA_STORE_PASSWORD }}
           ANDROID_BETA_KEY_ALIAS: ${{ secrets.ANDROID_BETA_KEY_ALIAS }}
           ANDROID_BETA_KEY_PASSWORD: ${{ secrets.ANDROID_BETA_KEY_PASSWORD }}
@@ -94,3 +148,41 @@ jobs:
       - name: Eliminar keystore temporaria
         if: always()
         run: rm -f "$RUNNER_TEMP/izzy-beta.jks"
+
+  publicar_acesso:
+    needs: apk_beta
+    if: ${{ github.ref == 'refs/heads/beta' && inputs.confirm_beta_build == true && inputs.publish_invite_installer == true }}
+    runs-on: ubuntu-latest
+    environment: beta-signing
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: clash-of-izzy-beta-apk-assinado
+          path: verified-apk
+      - name: Verificar servidor e integridade novamente
+        run: |
+          node scripts/check-android-access-server.mjs
+          cd verified-apk
+          sha256sum -c app-beta.apk.sha256
+          mv app-beta.apk clash-of-izzy-access.apk
+          sha256sum clash-of-izzy-access.apk > clash-of-izzy-access.apk.sha256
+      - name: Publicar versão por convite sem substituir release comercial
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: android-access-v${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Clash of Eldoria 2.0 — acesso por convite" --notes "Instalador Android assinado para acesso por convite. Não é a versão comercial. Verifique SHA-256." --prerelease --draft --latest=false verified-apk/clash-of-izzy-access.apk verified-apk/clash-of-izzy-access.apk.sha256
+          verified="$(mktemp -d "$RUNNER_TEMP/izzy-access-verified.XXXXXX")"
+          trap 'rm -rf "$verified"' EXIT
+          gh release download "$TAG" --dir "$verified" --pattern 'clash-of-izzy-access.apk' --pattern 'clash-of-izzy-access.apk.sha256'
+          cmp verified-apk/clash-of-izzy-access.apk "$verified/clash-of-izzy-access.apk"
+          cmp verified-apk/clash-of-izzy-access.apk.sha256 "$verified/clash-of-izzy-access.apk.sha256"
+          (cd "$verified" && sha256sum -c clash-of-izzy-access.apk.sha256)
+          node scripts/check-android-access-server.mjs
+          gh release edit "$TAG" --draft=false --prerelease --latest=false

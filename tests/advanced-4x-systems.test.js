@@ -86,3 +86,16 @@ test("Three.js e UI reutilizam renderer e contratos existentes",async()=>{
   assert.match(ui,/window\.__coi4xAction/);
   assert.match(ui,/city_defense_place/);
 });
+
+test("health requires migration 0041 whenever 4X is enabled, not only in beta",async()=>{
+  const worker=await read("worker.js");
+  const start=worker.indexOf('if(url.pathname==="/api/health"&&request.method==="GET")');
+  const end=worker.indexOf('if(url.pathname==="/api/public/stats")',start);
+  assert.ok(start>=0&&end>start);
+  const health=worker.slice(start,end);
+  assert.match(health,/if\(advanced4xEnabled\(env\)\)requiredTables\.push\("intermediate_resources","city_defenses","kingdom_progression","progression_xp_ledger"\)/);
+  assert.match(health,/checks\.schema=missingTables\.length===0&&missingTriggers\.length===0/);
+  assert.match(health,/ready\?200:503/);
+  const config=JSON.parse(await read("wrangler.jsonc"));
+  assert.equal(config.vars.GAME_4X_SYSTEMS_ENABLED,"false");
+});

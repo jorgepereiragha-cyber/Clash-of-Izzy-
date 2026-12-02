@@ -25,3 +25,11 @@ export function parseRealtimeShard(raw) {
   }
   return Number(raw);
 }
+
+// Production opt-in is independent of the closed beta and can be rolled back
+// without touching D1 or the authoritative HTTP polling path.
+export function worldInvalidationEnabled(env){
+ return env?.ENVIRONMENT==="beta" ||
+  (env?.ENVIRONMENT==="preview" && env.PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED==="true") ||
+  (env?.ENVIRONMENT==="production" && env.WORLD_REALTIME_INVALIDATION_ENABLED==="true");
+}

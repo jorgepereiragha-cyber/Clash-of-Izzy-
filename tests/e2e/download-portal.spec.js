@@ -12,7 +12,8 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   await page.goto("/");
   await expect(page).toHaveURL(/\/portal(?:\.html)?$/);
   await expect(page.locator("h1")).toContainText("CLASH OF ELDORIA");
-  await expect(page.locator(".tagline")).toHaveText("Construa seu reino. Reúna seus heróis. Conquiste Eldoria.");
+  await expect(page.locator(".tagline")).toHaveCount(0);
+  await expect(page.locator("#download-apk")).toHaveText("Baixar APK Android");
   for(const id of ["download-apk"]) {
     const button = page.locator("#" + id);
     await expect(button).toHaveAttribute("aria-disabled", "true");
@@ -22,6 +23,7 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   await expect(page.locator(".feature-card,.gallery-grid,.shot-placeholder")).toHaveCount(0);
   await expect(page.locator("details, .share-row, a[href='/apoie.html']")).toHaveCount(0);
   await expect(page.getByText("O APK comercial ainda não está disponível")).toBeVisible();
+  await expect(page.locator("#checksum-link")).toBeHidden();
 });
 
 test("Android: only signed release names on official GitHub download host are offered", async ({ page }) => {
@@ -40,6 +42,7 @@ test("Android: only signed release names on official GitHub download host are of
   await expect(download).toHaveAttribute("href", prefix + apk);
   await expect(download).not.toHaveAttribute("aria-disabled", "true");
   await expect(page.locator("#checksum-link")).toHaveAttribute("href", prefix + apk + ".sha256");
+  await expect(page.locator("#checksum-link")).toBeVisible();
   await expect(page.getByText("Versão v2.0.0 disponível")).toBeVisible();
   await expect(page.locator("#download-status")).toContainText("Versão v2.0.0 disponível");
 });

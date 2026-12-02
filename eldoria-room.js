@@ -1,3 +1,4 @@
+import { worldInvalidationEnabled } from "./scripts/eldoria-realtime-routing.js";
 // Sala realtime compartilhada de Eldoria. D1/Worker continuam autoritativos para o estado do jogo.
 const MAX_CONNECTIONS = 200;
 const REALTIME_TICKET_TTL_MS = 30_000;
@@ -19,6 +20,10 @@ export class EldoriaRoom {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
+    // Exact application heartbeat: keep idle sockets hibernated when supported.
+    if (typeof ctx.setWebSocketAutoResponse === "function" && typeof globalThis.WebSocketRequestResponsePair === "function") {
+      ctx.setWebSocketAutoResponse(new globalThis.WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
+    }
   }
 
   async issueTicket(request) {
@@ -55,6 +60,11 @@ export class EldoriaRoom {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === "/ticket") return this.issueTicket(request);
+    if (url.hostname === "eldoria.internal" && url.pathname === "/world-changed" && request.method === "POST" && worldInvalidationEnabled(this.env)) {
+      const message = JSON.stringify({ type: "world_changed" });
+      for (const socket of this.ctx.getWebSockets()) { try { socket.send(message); } catch {} }
+      return new Response(null, { status: 204 });
+    }
     if (request.method !== "GET") return new Response("Method Not Allowed", { status: 405 });
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("WebSocket upgrade required", { status: 426 });
@@ -74,6 +84,11 @@ export class EldoriaRoom {
     const ticket = String(request.headers.get("X-COI-Realtime-Ticket") || "");
     const ticketData = await this.consumeTicket(ticket);
     if (!ticketData) return new Response("Unauthorized", { status: 401 });
+    // Recheck after the asynchronous ticket transaction; another handshake may have filled the room.
+    // No await between this check and acceptWebSocket.
+    if (this.ctx.getWebSockets().length >= MAX_CONNECTIONS) {
+      return new Response("Eldoria realtime capacity reached", { status: 503 });
+    }
 
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);

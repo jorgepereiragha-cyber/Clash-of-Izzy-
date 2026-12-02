@@ -7,26 +7,17 @@ const renderer = await readFile(new URL("../scripts/kingdom-3d.js", import.meta.
 const kingdom = await readFile(new URL("../kingdom.html", import.meta.url), "utf8");
 const manifest = JSON.parse(await readFile(new URL("../assets/3d/manifest.json", import.meta.url), "utf8"));
 
-test("Kenney castle kit progressively replaces the default castle without leaking shared GLB geometry", () => {
-  assert.match(renderer, /function createCastleGlbGroup\(\)/);
-  assert.match(renderer, /glbTemplates\.get\("watchtower"\)/);
-  assert.match(renderer, /glbTemplates\.get\("wall"\)/);
-  assert.match(renderer, /towerTemplate\.clone\(true\)/);
-  assert.match(renderer, /wallTemplate\.clone\(true\)/);
-  assert.match(renderer, /latestCastleSkinId === 0/);
-  assert.match(renderer, /const group = castleKit \|\| \(template \? template\.clone\(true\) : createBuilding/);
-  assert.match(renderer, /neededTypes\.add\("watchtower"\)/);
-  assert.match(renderer, /neededTypes\.add\("wall"\)/);
-  assert.match(renderer, /if \(!towerTemplate \|\| !wallTemplate \|\| qualityProfile\?\.tier === "low"\) return null/);
-  assert.match(renderer, /PCFSoftShadowMap/);
-});
-
-test("mobile GLB trees scale to device tier without discarding instanced procedural forest", () => {
-  const trees=manifest.props.find(asset=>asset.id==="kenney-tree-high");
-  assert.equal(trees.positions.length,6);
-  assert.match(renderer,/positions\.slice\(0, qualityProfile\?\.tier === "high" \? 6 : 3\)/);
-  assert.match(renderer,/function addForestInstances\(\)/);
-  assert.match(renderer,/new THREE\.InstancedMesh\(trunkGeometry/);
+test("original imperial keep is rendered at every skin and quality without substituting standalone wall GLBs", () => {
+  assert.match(renderer,/function addEldoriaCastle/);
+  assert.match(renderer,/eldoria-imperial-v1/);
+  assert.match(renderer,/level>=30\?4:level>=20\?3:level>=10\?2:1/);
+  assert.match(renderer,/if\(type==="castle"\)\{\s*addEldoriaCastle/);
+  assert.match(renderer,/b\.building_type==="castle"\|\|!template/);
+  assert.doesNotMatch(renderer,/createCastleGlbGroup|kenney-castle-kit-composite/);
+  assert.match(renderer,/PCFSoftShadowMap/);
+  for(const type of ["barracks","farm","quarry","lumber_mill","iron_mine","market","academy","wall","hospital","watchtower","stable","archery_range","siege_workshop","embassy","warehouse"]){
+    assert.ok(renderer.slice(renderer.indexOf("const buildingProfiles"),renderer.indexOf("function addEldoriaCastle")).includes(type+":["));
+  }
 });
 
 test("kingdom progressively loads Three.js with a safe 2D fallback", () => {
@@ -35,12 +26,12 @@ test("kingdom progressively loads Three.js with a safe 2D fallback", () => {
   assert.match(renderer, /new THREE\.WebGLRenderer/);
   assert.match(renderer, /WebGL indisponível; mantendo arte procedural 2D/);
   assert.match(renderer, /coi:kingdom-render/);
-  assert.match(renderer, /Math\.min\(9, qualityProfile\?\.maxBuildings \|\| 9\)/);
+  assert.match(renderer, /Math\.min\(16, qualityProfile\?\.maxBuildings \|\| 9\)/);
   assert.match(renderer, /const \{ x, z \} = cityWorldPoint\(b, i\)/);
   assert.match(renderer, /frameCityBuildings\(list\)/);
   assert.match(renderer, /Number\(building\?\.position_x\)/);
   assert.ok(renderer.includes("new THREE.InstancedMesh"));
-  assert.match(renderer, /addForestInstances/);
+  assert.doesNotMatch(renderer, /addForestInstances/);
   assert.match(kingdom, /type="importmap"/);
   assert.ok(kingdom.includes('"three":"/vendor/three/build/three.module.js"'));
 });
@@ -50,7 +41,7 @@ test("bundled CC0 models can render props and only display units present in the 
   assert.match(renderer, /manifestUnits = Array\.isArray\(manifest\.units\)/);
   assert.match(renderer, /function renderManifestProps\(\)/);
   assert.match(renderer, /function renderKingdomTroops\(troops = \[\]\)/);
-  assert.match(renderer, /unit\?\.unit_type === "archer"/);
+  assert.match(renderer, /planArmyFigures\(troops, qualityProfile\?\.tier\)/);
   assert.match(renderer, /cloneSkinned\(asset\.template\)/);
   assert.match(renderer, /new THREE\.AnimationMixer\(root\)/);
   assert.match(kingdom, /window\.__coiKingdomTroops=state\.troops\|\|\[\]/);
@@ -238,14 +229,14 @@ test("late GLB loads are disposed when WebGL context is lost during async loadin
   assert.match(renderer, /if \(disposed \|\| !renderer\) return/);
   assert.match(renderer, /if \(disposed \|\| !renderer\) \{/);
   assert.match(renderer, /disposeDetachedObject3D\(gltf\.scene\)/);
-  assert.match(renderer, /renderBuildings\(latestBuildings\);\s*renderManifestProps\(\);\s*renderKingdomTroops\(latestTroops\)/);
+  assert.match(renderer, /renderBuildings\(latestBuildings\);\s*renderManifestProps\(\);\s*renderEquippedDragon\(window\.__coiKingdomDragon\);\s*renderKingdomTroops\(latestTroops\)/);
   assert.match(renderer, /function disposeDetachedObject3D\(root\)/);
 });
 
 test("GLTF ImageBitmap resources are explicitly closed with GPU textures", () => {
   assert.match(renderer, /resources\.imageBitmaps\.add\(bitmap\)/);
   assert.match(renderer, /for \(const bitmap of resources\.imageBitmaps\) bitmap\.close\(\)/);
-  assert.match(renderer, /const resources = \{ geometries: new Set\(\), materials: new Set\(\), textures: new Set\(\), imageBitmaps: new Set\(\) \}/);
+  assert.match(renderer, /const resources = \{ geometries: new Set\(\), materials: new Set\(\), textures: new Set\(\), imageBitmaps: new Set\(\), instances: new Set\(\) \}/);
 });
 
 
@@ -291,7 +282,7 @@ test("GLB assets are normalized to a mobile building footprint and grounded at y
 test("optional GLB assets load only for present building types with bounded concurrency", () => {
   assert.ok(renderer.includes("const neededTypes = new Set"));
   assert.ok(renderer.includes("glbLoadPromises.has(entry.key)"));
-  assert.ok(renderer.includes("Math.min(3, queue.length)"));
+  assert.ok(renderer.includes("const glbLoadLanes = Array.from({ length: 3 }"));
   assert.ok(renderer.includes("loadOptionalGlbAssets(list, latestTroops)"));
   assert.ok(renderer.includes("loadOptionalGlbAssets(window.__coiKingdomBuildings, latestTroops)"));
   assert.ok(renderer.includes("manifestLoad = null"));
@@ -299,7 +290,7 @@ test("optional GLB assets load only for present building types with bounded conc
 
 test("failed optional GLB downloads preserve procedural models and allow later retries", () => {
   assert.ok(renderer.includes("GLB assets not ready; procedural models remain active"));
-  assert.ok(renderer.includes("glbLoadPromises.delete(key)"));
+  assert.ok(renderer.includes("glbLoadPromises.delete(entry.key)"));
   assert.ok(renderer.includes("manifestLoad = null"));
 });
 
@@ -355,7 +346,8 @@ test("army and optional shader animation pause when hidden or outside the viewpo
 
 
 test("procedural PBR material maps are attached and disposed as owned GPU resources", () => {
-  assert.match(renderer, /import \{ derivePbrTextureData \} from "\.\/kingdom-materials\.js"/);
+  assert.match(renderer, /import \{[^}]*\bderivePbrTextureData\b[^}]*\} from "\.\/kingdom-materials\.js"/);
+  assert.match(renderer, /forEachPeriodicSurfaceCell\(kind,/);
   assert.match(renderer, /textureSet\.normalMap = createLinearMap\(derived\.normalData\)/);
   assert.match(renderer, /textureSet\.roughnessMap = createLinearMap\(derived\.roughnessData\)/);
   assert.match(renderer, /mat\.normalMap = textureSet\.normalMap/);
@@ -379,4 +371,243 @@ test("the city ambient layer is loaded and respects Android power and lifecycle 
   assert.doesNotMatch(ambient, /new THREE\.WebGLRenderer/);
   assert.match(ambient, /FRAME_INTERVAL_MS = 1000 \/ 30/);
   assert.match(ambient, /timestamp - lastFrame < FRAME_INTERVAL_MS/);
+});
+
+
+test("WebGL shows 8/12/16 buildings by tier and Canvas keeps nine accessible slots", () => {
+  // Assert the cap semantically rather than counting text occurrences: resize
+  // also needs the same limit, and refactors may add legitimate call sites.
+  assert.match(renderer, /Math\.min\(16, qualityProfile\?\.maxBuildings \|\| 9\)/);
+  assert.match(renderer, /const visibleBuildings = latestBuildings\.slice\(0, Math\.min\(16,/);
+  assert.match(renderer, /publishBuildingHitTargets\(list\)/);
+  assert.match(renderer, /const columns = latestBuildings\.length > 9 \? 4 : 3/);
+  assert.match(kingdom, /buildings\.slice\(0,16\)\.map\(\(b,i\)=>/);
+  assert.ok(kingdom.includes("i>=9?' hidden':''"));
+  assert.match(kingdom, /button\.hidden=index>=9/);
+  assert.match(kingdom, /const order=buildings\.slice\(0,9\)/);
+  assert.ok(kingdom.includes('city.classList.toggle("dense-3d",positions.length>9)'));
+  assert.ok(kingdom.includes('.city .building[hidden]{display:none!important}'));
+});
+
+
+test("WebGL loss returns focus from hidden camera tools to a visible Canvas building", () => {
+  assert.match(kingdom, /const cameraHadFocus=!!cityCameraControls\?\.contains\(document\.activeElement\)/);
+  assert.match(kingdom, /if\(cameraHadFocus\)city\.querySelector\("\[data-building\]:not\(\[hidden\]\)"\)\?\.focus\(\{preventScroll:true\}\)/);
+  assert.match(kingdom, /button\.hidden=index>=9/);
+});
+
+test("city camera touch zoom is view-only, bounded, and disabled after WebGL loss", () => {
+  assert.match(kingdom, /id="coiCityCameraControls"/);
+  assert.match(kingdom, /data-city-zoom="in"/);
+  assert.match(kingdom, /data-city-zoom="out"/);
+  assert.match(kingdom, /data-city-zoom="reset"/);
+  assert.match(kingdom, /aria-label="Aproximar câmera da cidade"/);
+  assert.match(kingdom, /coi:kingdom-3d-ready/);
+  assert.match(kingdom, /if\(cityCameraControls\)cityCameraControls\.hidden=true/);
+  assert.match(renderer, /camera\.zoom = fitZoom \* cameraZoomFactor/);
+  assert.match(renderer, /new THREE\.Vector3\(x, \.18, z\)\.applyMatrix4\(camera\.matrixWorldInverse\)/);
+  assert.match(renderer, /viewportWidth \/ projectedWidth, viewportHeight \/ projectedHeight/);
+  assert.match(renderer, /if \(visibleBuildings\.length\) frameCityBuildings\(visibleBuildings\)/);
+  assert.match(renderer, /Math\.max\(0\.7, Math\.min\(1\.6/);
+  assert.match(renderer, /if \(disposed \|\| cinematicCaptureActive \|\| !renderer \|\| !scene \|\| !camera\) return/);
+  assert.match(renderer, /publishBuildingHitTargets\(visible\)/);
+  assert.equal(renderer.split('window.removeEventListener("coi:kingdom-zoom", kingdomZoomHandler)').length - 1, 2);
+});
+
+test("special landmarks render only persisted distinct bounded positions",async()=>{
+ const {planSpecialCityLandmarks}=await import("../scripts/kingdom-special-landmarks.js");
+ assert.deepEqual(planSpecialCityLandmarks([
+  {building_type:"dragon_nest",grid_x:22,grid_z:-25,width:3,height:3},
+  {building_type:"dragon_nest",grid_x:0,grid_z:0,width:3,height:3},
+  {building_type:"summon_altar",grid_x:23,grid_z:0,width:3,height:3},
+  {building_type:"summon_altar",grid_x:0,grid_z:0,width:3,height:3},
+  {building_type:"castle",grid_x:0,grid_z:0,width:3,height:3}
+ ]),[{building_type:"dragon_nest",position_x:23.5,position_z:-23.5,level:1},{building_type:"summon_altar",position_x:1.5,position_z:1.5,level:1}]);
+ assert.deepEqual(planSpecialCityLandmarks(null),[]);
+ assert.match(renderer,/function createSpecialLandmark/);
+ assert.match(renderer,/scene\.add\(group\);activeModels\.push\(group\)/);
+ assert.match(renderer,/specialLandmarks:activeModels\.filter/);
+ assert.match(kingdom,/window\.__coiKingdomSpecialBuildings=state\.specialCityBuildings/);
+});
+
+
+test("instanced forest and distant defenses release instance buffers through both cleanup paths",()=>{
+ assert.match(renderer,/if \(node\.isInstancedMesh\) resources\.instances\.add\(node\)/);
+ assert.match(renderer,/for \(const instance of resources\.instances\) instance\.dispose\(\)/);
+ assert.equal((renderer.match(/instances: new Set\(\)/g)||[]).length,2);
+ assert.match(renderer,/function disposeDetachedObject3D\(root\) \{[\s\S]*?disposeObject3D\(root, resources\);[\s\S]*?disposeResourceSet\(resources\)/);
+ assert.match(renderer,/function disposeSceneResources\(\) \{[\s\S]*?disposeObject3D\(scene, resources\);[\s\S]*?disposeResourceSet\(resources\)/);
+});
+
+
+test("graphics settings survive storage property and method failures",async()=>{
+ const {getGraphicsStorage,readGraphicsChoice,persistGraphicsChoice}=await import("../scripts/kingdom-visual-preferences.js");
+ const restricted={get localStorage(){throw Error("SecurityError")}};
+ assert.equal(getGraphicsStorage(restricted),null);
+ assert.equal(readGraphicsChoice(getGraphicsStorage(restricted)),"auto");
+ assert.equal(persistGraphicsChoice(getGraphicsStorage(restricted),"high"),false);
+ const broken={localStorage:{getItem(){throw Error("denied")},setItem(){throw Error("denied")}}};
+ assert.equal(readGraphicsChoice(getGraphicsStorage(broken)),"auto");
+ assert.equal(persistGraphicsChoice(getGraphicsStorage(broken),"low"),false);
+ const boot=await readFile(new URL("../scripts/kingdom-visual-boot.js",import.meta.url),"utf8");
+ assert.match(boot,/readGraphicsChoice\(getGraphicsStorage\(window\)\)/);
+ assert.match(boot,/persistGraphicsChoice\(getGraphicsStorage\(window\), value\)/);
+ assert.match(renderer,/readGraphicsChoice\(getGraphicsStorage\(window\)\)/);
+});
+
+test("scenic city uses flat bounded paving and a subdued placement guide",()=>{
+ assert.match(renderer,/grid\.material\.opacity = \.025/);
+ assert.match(renderer,/grid\.material\.depthWrite = false/);
+ assert.match(renderer,/const segments = 36, arcLength = curve\.getLength\(\)/);
+ assert.match(renderer,/indices\.push\(a, a \+ 1, a \+ 2, a \+ 1, a \+ 3, a \+ 2\)/);
+ assert.match(renderer,/geometry\.computeVertexNormals\(\)/);
+ assert.match(renderer,/pathRibbon\(\.46, -\.06, mats\.roadEdge\)/);
+ assert.match(renderer,/pathRibbon\(\.36, -\.045, mats\.road\)/);
+ assert.doesNotMatch(renderer,/new THREE\.TubeGeometry\(curve, 36/);
+ assert.match(renderer,/ctx\.createRadialGradient\(x \+ dx, y \+ dy/);
+});
+
+test("rural buildings have separate models and bounded crop instances",()=>{
+ assert.match(renderer,/const ruralTypes=new Set\(\["farm","quarry","lumber_mill","iron_mine"\]\)/);
+ assert.match(renderer,/if\(ruralTypes\.has\(type\)\)\{\s*addRuralBuilding/);
+ assert.match(renderer,/eldoria-rural-v1/);
+ assert.match(renderer,/const rows=low\?2:high\?5:3/);
+ assert.match(renderer,/new THREE\.InstancedMesh\(new THREE\.CylinderGeometry\(\.041,\.027,\.23,5\),grain,rows\*3\)/);
+ assert.match(renderer,/if \(node\.isInstancedMesh\) node\.dispose\(\)/);
+});
+
+test("optional equipped dragon refreshes only after loading and retains shared model resources",()=>{
+ assert.match(renderer,/asset\.unit_type === "equipped_dragon" \? !!projectDragonVisual\(window\.__coiKingdomDragon\)/);
+ assert.match(renderer,/if\(activeDragon\.figure\.imported\)disposeImportedDragonFigure\(activeDragon\.figure\);\s*else disposeDetachedObject3D/);
+});
+
+test("city contact shadows stay bounded and use one reusable instanced batch",async()=>{
+ const {cityContactShadowSize,CITY_DAYLIGHT}=await import("../scripts/kingdom-materials.js");
+ assert.deepEqual(cityContactShadowSize(100,NaN),{width:3.4,depth:1.25});
+ assert.deepEqual(cityContactShadowSize(0,0),{width:.7,depth:.7});
+ assert.ok(CITY_DAYLIGHT.sun>CITY_DAYLIGHT.hemisphere);
+ assert.match(renderer,/new THREE\.InstancedMesh\(new THREE\.PlaneGeometry\(1,1\),mat,24\)/);
+ assert.match(renderer,/updateCityContactShadows\(\);\s*renderer\.render\(scene, camera\);\s*publishBuildingHitTargets\(list\)/);
+ assert.match(renderer,/contactShadowBatch = null/);
+ assert.match(renderer,/mat\.color\.set\(skin\?\.stone/);
+});
+
+test("city scenery extends beyond camera framing and supports separate center and overview",()=>{
+ assert.match(renderer,/PlaneGeometry\(96, 96\), mats\.grass/);
+ assert.match(renderer,/kind === "grass" \? 27 : 3/);
+ assert.match(renderer,/cameraFocusCenter \? buildings : \[\.\.\.buildings,\.\.\.currentSpecialLandmarks\(\)\]/);
+ assert.match(renderer,/cameraFocusCenter=action==="center"/);
+ assert.match(kingdom,/data-city-zoom="center"/);
+ assert.match(kingdom,/data-city-zoom="reset"/);
+});
+
+
+test("server grid plots determine art centers and constrain asymmetrical models",async()=>{
+ const {readCityFootprint,cityModelAnchor,cityModelFit}=await import("../scripts/city-art-layout.js");
+ const fp=readCityFootprint({castle:{width:5,height:5}},"castle");
+ assert.deepEqual(cityModelAnchor(-2.5,-2.5,fp),{x:0,z:0});
+ assert.deepEqual(cityModelAnchor(0,0,null),{x:0,z:0});
+ assert.equal(readCityFootprint({castle:{width:999,height:5}},"castle"),null);
+ assert.ok(cityModelFit("castle",fp,.9,.9)>1.3);
+ assert.ok(cityModelFit("farm",{width:2,height:2},.8,.6)<.7);
+ assert.equal(cityModelFit("farm",null,.8,.6),1);
+ assert.equal(cityModelFit("castle",fp,Infinity,.9),1);
+ assert.match(renderer,/cityModelAnchor\(x,z,serverCityFootprint\(building\.building_type\)\)/);
+ assert.match(renderer,/group\.scale\.multiplyScalar\(artScale\)/);
+});
+
+
+test("connected decorative streets do not occupy building plots",async()=>{
+ const {CITY_TILE_WORLD:t,planCityStreetCells:plan}=await import("../scripts/city-art-layout.js");
+ const rect=(x,z,w,h)=>({minX:x*t,maxX:(x+w)*t,minZ:z*t,maxZ:(z+h)*t});
+ const plots=[rect(-2,-2,4,4),rect(5,-1,2,2),rect(-7,3,2,2),rect(1,5,3,2)];
+ const cells=plan(plots),keys=new Set(cells.map(c=>c.x+","+c.z));
+ assert.ok(cells.length>4);
+ assert.equal(keys.size,cells.length);
+ assert.deepEqual(plan(plots),cells);
+ for(const c of cells){
+  assert.ok(c.x>=-25&&c.x<=24&&c.z>=-25&&c.z<=24);
+  assert.ok(!plots.some(p=>(c.x+.5)*t>p.minX&&(c.x+.5)*t<p.maxX&&(c.z+.5)*t>p.minZ&&(c.z+.5)*t<p.maxZ));
+ }
+ for(const p of plots)assert.ok(cells.some(c=>{
+  const x=(c.x+.5)*t,z=(c.z+.5)*t;
+  return ((x>=p.minX&&x<=p.maxX)&&(Math.abs(z-p.minZ)<t||Math.abs(z-p.maxZ)<t))||
+   ((z>=p.minZ&&z<=p.maxZ)&&(Math.abs(x-p.minX)<t||Math.abs(x-p.maxX)<t));
+ }));
+ const visited=new Set(),queue=[cells[0]];
+ for(let i=0;i<queue.length;i++){
+  const {x,z}=queue[i],k=x+","+z;
+  if(visited.has(k))continue;visited.add(k);
+  for(const [a,b] of [[x-1,z],[x+1,z],[x,z-1],[x,z+1]])if(keys.has(a+","+b)&&!visited.has(a+","+b))queue.push({x:a,z:b});
+ }
+ assert.equal(visited.size,cells.length);
+ assert.deepEqual(plan([]),[]);
+ assert.deepEqual(plan([plots[0]]),[]);
+ assert.match(renderer,/updateCityStreets\(\);/);
+ assert.match(renderer,/mesh\.geometry\.dispose\(\)/);
+});
+
+
+test("royal citadel includes a layered silhouette and focused initial view",()=>{
+ assert.match(renderer,/let cameraFocusCenter = true/);
+ assert.match(renderer,/function addEldoriaCastle/);
+ assert.match(renderer,/new THREE\.ShapeGeometry\(archShape/);
+ assert.match(renderer,/const lanternY=/);
+ assert.match(renderer,/archWindow\(\.479,y,z,Math\.PI\/2/);
+ assert.match(renderer,/if\(!low\)\{/);
+ assert.match(renderer,/cameraFocusCenter=action==="center"/);
+});
+
+
+test("imported dragon animates on balanced graphics while low and reduced motion remain static",()=>{
+ const match=renderer.match(/function canAnimateDragon\(\)\s*\{([\s\S]*?)\n  \}/);
+ assert.ok(match);
+ const canAnimate=new Function("activeDragon","qualityProfile",match[1]);
+ for(const tier of ["low","balanced","high"]){
+   for(const imported of [false,true]){
+     const dragon={figure:{imported}};
+     assert.equal(Boolean(canAnimate(dragon,{tier,prefersReducedMotion:false})),tier==="high"||(tier==="balanced"&&imported));
+     assert.equal(Boolean(canAnimate(dragon,{tier,prefersReducedMotion:true})),false);
+   }
+ }
+ assert.equal(Boolean(canAnimate(null,{tier:"high"})),false);
+});
+
+test("special city entrances follow persisted 3D landmarks and retain 2D navigation",async()=>{
+ const {runInNewContext}=await import("node:vm");
+ const start=kingdom.indexOf('window.addEventListener("coi:kingdom-projection",event=>{');
+ const end=kingdom.indexOf("function renderCastleSkins(",start);
+ assert.ok(start>=0&&end>start);
+ const events={},focus=[];
+ const nest={dataset:{specialSite:"dragon_nest"},style:{},hidden:true};
+ const altar={dataset:{specialSite:"summon_altar"},style:{},hidden:true};
+ const city={classList:{toggle(){},remove(){}},querySelectorAll(selector){return selector==="[data-special-site]"?[nest,altar]:[];}};
+ const document={activeElement:null,getElementById(id){return id==="city"?city:{focus(){focus.push(id);}};}};
+ runInNewContext(kingdom.slice(start,end),{window:{addEventListener(name,handler){events[name]=handler;}},document,cityCameraControls:null,state:null,drawKingdomScene(){}});
+ const project=detail=>events["coi:kingdom-projection"]({detail});
+ project({positions:[],specialPositions:[{type:"dragon_nest",visible:true,left:25,top:40},{type:"summon_altar",visible:false,left:50,top:60}]});
+ assert.equal(nest.hidden,false);assert.equal(nest.style.left,"25.000%");assert.equal(altar.hidden,true);
+ project({specialPositions:[{type:"summon_altar",visible:true,left:NaN,top:20}]});
+ assert.equal(nest.hidden,true);assert.equal(altar.hidden,true);
+ project({specialPositions:[{type:"dragon_nest",visible:true,left:20,top:30}]});
+ document.activeElement=nest;events["coi:kingdom-2d-fallback"]();
+ assert.equal(nest.hidden,true);assert.equal(altar.hidden,true);assert.deepEqual(focus,["coiDragonNest"]);
+ assert.match(renderer,/const specialPositions=currentSpecialLandmarks\(\)\.map/);
+ assert.match(renderer,/detail: \{ positions,specialPositions \}/);
+});
+
+test("city and arena do not render decorative trees",()=>{
+ assert.equal(manifest.props.find(asset=>asset.id==="kenney-tree-high").enabled,false);
+ assert.match(renderer,/asset.id !== "kenney-tree-high"/);
+ assert.doesNotMatch(renderer,/addForestInstances|trunkGeometry/);
+});
+
+test("fallback 2D removes tree decoration while retaining the terrain and city structures",()=>{
+ const start=kingdom.indexOf("function drawKingdomScene(");
+ const end=kingdom.indexOf('window.addEventListener("coi:entity-art-ready"',start);
+ assert.ok(start>=0&&end>start);
+ const scene=kingdom.slice(start,end);
+ assert.doesNotMatch(scene,/Trees and shrubs decorate|ctx\.arc\(x,y,7\+/);
+ assert.match(scene,/Stone road crossing the settlement/);
+ assert.match(scene,/lumber_mill/);
 });

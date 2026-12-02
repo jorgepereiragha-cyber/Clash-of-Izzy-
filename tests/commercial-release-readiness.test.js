@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {
-  assertCommercialStore,checkCommercialStore,COMMERCIAL_STORE_ORIGIN,REQUIRED_OFFERS
+  assertCommercialStore,checkCommercialStore,COMMERCIAL_STORE_ORIGIN,REQUIRED_OFFERS,assertFreeRelease,checkFreeRelease
 } from "../scripts/check-commercial-store.mjs";
 
 import {assertCatalogReady} from "../scripts/check-catalog-readiness.mjs";
@@ -87,12 +87,16 @@ test("workflow de APK exige o gate comercial antes da assinatura e da publicaç�
   const flow=await readFile(new URL("../.github/workflows/publicar-apk-android.yml",import.meta.url),"utf8");
   const ignore=await readFile(new URL("../.assetsignore",import.meta.url),"utf8");
   const commands=flow.split("node scripts/check-commercial-store.mjs").length-1;
-  assert.equal(commands,2,"gate deve ser validado antes da compilação e novamente antes de publicar");
-  const first=flow.indexOf("node scripts/check-commercial-store.mjs");
+  assert.equal(commands,3,"gate deve ser validado antes da compilação, antes do draft e antes de expor o APK");
+  const command="node scripts/check-commercial-store.mjs";
+  const first=flow.indexOf(command);
   const signing=flow.indexOf("Validar assinatura privada de release");
-  const second=flow.lastIndexOf("node scripts/check-commercial-store.mjs");
-  const release=flow.indexOf("Publicar release oficial com APK e checksum");
-  assert.ok(first>0&&first<signing&&second>signing&&second<release);
+  const second=flow.indexOf(command,first+command.length);
+  const release=flow.indexOf('gh release create "$tag"');
+  const checksum=flow.indexOf('sha256sum -c clash-of-izzy-android.apk.sha256',release);
+  const third=flow.lastIndexOf(command);
+  const publish=flow.indexOf('gh release edit "$tag"',release);
+  assert.ok(first>0&&first<signing&&second>signing&&second<release&&checksum>release&&third>checksum&&publish>third);
   assert.ok(ignore.split(/\r?\n/).includes("scripts/check-commercial-store.mjs"));
   assert.doesNotMatch(flow,/MP_ACCESS_TOKEN:\s*\$\{\{/);
 });
@@ -117,4 +121,47 @@ test("both release gates reject fractional cents and coercible catalog values",(
   for(const item of catalog.packages){item.price_brl=String(item.price_brl);item.gems=String(item.gems);}
   assert.equal(assertCommercialStore(catalog,methods).ready,true);
   assert.equal(assertCatalogReady(catalog).paymentsVerified,false);
+});
+
+
+test("free release requires exact SHA and explicit disabled commercial flags and methods",async()=>{
+  const sha="a".repeat(40);
+  const health={releaseSha:sha,commercialReadiness:{salesDisabled:true,mercadoPagoDisabled:true,nubankPixDisabled:true}};
+  const methods={mercadoPago:false,nubankPix:false};
+  assert.deepEqual(assertFreeRelease(health,methods,sha),{ready:true,mode:"free"});
+  for(const key of Object.keys(health.commercialReadiness)){
+    for(const value of [undefined,false,"true",1]){
+      assert.throws(()=>assertFreeRelease({...health,commercialReadiness:{...health.commercialReadiness,[key]:value}},methods,sha),/desativados/);
+    }
+  }
+  for(const key of Object.keys(methods)){
+    for(const value of [undefined,true,"false",0]){
+      assert.throws(()=>assertFreeRelease(health,{...methods,[key]:value},sha),/desativados/);
+    }
+  }
+  for(const value of [undefined,null,"a".repeat(7),"b".repeat(40)]){
+    assert.throws(()=>assertFreeRelease({...health,releaseSha:value},methods,sha),/SHA/);
+    assert.throws(()=>assertFreeRelease(health,methods,value),/SHA/);
+  }
+  assert.throws(()=>assertFreeRelease({releaseSha:sha},methods,sha),/desativados/);
+  const visits=[];
+  assert.equal((await checkFreeRelease(async(url,options)=>{
+    visits.push({url,options});
+    return Response.json(url.endsWith("/api/health")?health:methods);
+  },sha)).mode,"free");
+  assert.deepEqual(visits.map(x=>x.url),[COMMERCIAL_STORE_ORIGIN+"/api/health",COMMERCIAL_STORE_ORIGIN+"/api/store/payment-methods"]);
+  assert.ok(visits.every(x=>x.options.method==="GET"&&x.options.redirect==="error"&&x.options.cache==="no-store"&&!x.options.body));
+  await assert.rejects(checkFreeRelease(async()=>new Response("{}",{status:503}),sha),/indisponível/);
+});
+
+test("both distribution modes retain all three release gates and require explicit homologation",async()=>{
+  const flow=await readFile(new URL("../.github/workflows/publicar-apk-android.yml",import.meta.url),"utf8");
+  assert.match(flow,/free:PUBLICAR_APK_GRATUITO\|commercial:PUBLICAR_APK_OFICIAL/);
+  assert.ok(flow.includes('[[ "$RELEASE_HOMOLOGATED" == "true" ]]'));
+  assert.equal(flow.split('node scripts/check-commercial-store.mjs "$RELEASE_MODE"').length-1,3);
+  assert.equal(flow.split("node scripts/check-android-release-server.mjs").length-1,3);
+  const worker=await readFile(new URL("../worker.js",import.meta.url),"utf8");
+  for(const [key,flag] of [["salesDisabled","COMMERCIAL_SALES_ENABLED"],["mercadoPagoDisabled","MP_PAYMENTS_ENABLED"],["nubankPixDisabled","NUBANK_PIX_ENABLED"]]){
+    assert.ok(worker.includes(key+':env.'+flag+'==="false"'));
+  }
 });

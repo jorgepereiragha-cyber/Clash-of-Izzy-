@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { approvedManifestEntry } from "./art-license-policy.js";
 
 const REQUIRED_PAGES = [
   "/",
@@ -112,7 +113,25 @@ export async function runProductionSmokeTests({
   };
 
   const healthResponse = await get("/api/health");
-  assert(healthResponse.status === 200, "API de saúde respondeu HTTP " + healthResponse.status + ".");
+  if (healthResponse.status !== 200) {
+    // A 503 is a real release blocker. Report only known health booleans
+    // and counts, never the response body, credentials or arbitrary strings.
+    let detail = "";
+    if (healthResponse.status === 503) {
+      try {
+        const health = await readJson(healthResponse, "API de saúde");
+        const checks = {};
+        for (const key of ["database", "session", "schema", "expeditionSchema", "overflowSchema"]) {
+          if (typeof health?.checks?.[key] === "boolean") checks[key] = health.checks[key];
+        }
+        for (const key of ["missingTables", "missingTriggers"]) {
+          if (Array.isArray(health?.[key])) checks[key + "Count"] = health[key].length;
+        }
+        detail = " Diagnóstico seguro: " + JSON.stringify(checks) + ".";
+      } catch { /* Preserve HTTP failure even for HTML or unreadable body. */ }
+    }
+    throw new Error("API de saúde respondeu HTTP " + healthResponse.status + "." + detail);
+  }
   const health = await readJson(healthResponse, "API de saúde");
   assert(health.ok === true && health.status === "ready", "Worker não está pronto: " + JSON.stringify(health.checks || {}));
   assert(health.checks?.database === true, "Banco D1 não está conectado.");
@@ -277,33 +296,52 @@ export async function runProductionSmokeTests({
     assert(!/cdn\.jsdelivr\.net\/npm\/three/i.test(moduleBody),
       modulePath + " ainda importa Three.js de um CDN.");
     if (modulePath === "/scripts/kingdom-3d.js") {
-      assert(moduleBody.includes("createCastleGlbGroup") && moduleBody.includes("glbTemplates"),
-        "Castelo 3D publicado não contém a integração dos GLBs Kenney da PR #326.");
+      for (const marker of ["function addEldoriaCastle(", 'glbTemplates.get("castle_gate")',
+        "gateTemplate.clone(true)", "group.userData.coICastleGateAsset",
+        "node.geometry=node.geometry.clone()", "original.clone()", "skin?.stone",
+        "gltfLoader.loadAsync(assetUrl)", "safeAssetUrl(asset)",
+        "url.origin !== window.location.origin", "approvedManifestEntry(asset, manifest.files)",
+        "glbTemplates.set(asset.type, template)", "mantendo o fallback procedural",
+        'neededTypes.add("castle_gate")']) {
+        assert(moduleBody.includes(marker), "Renderer Eldoria publicado não contém o contrato gráfico: " + marker);
+      }
     }
   }
 
-  // PR #326: verify the deployed castle and forest GLBs, not only the Three.js bundle.
-  // Missing optional models must fail the protected visual-release smoke gate.
+  // Current Eldoria keep is procedural, with an optional licensed gate GLB.
+  // Validate all enabled models, props and units, not the retired Kenney wall/tower.
   const sceneManifestResponse = await get("/assets/3d/manifest.json");
   assert(sceneManifestResponse.status === 200, "Manifesto de modelos 3D não foi publicado.");
   const sceneManifest = await readJson(sceneManifestResponse, "Manifesto de modelos 3D");
-  assert(Number.isInteger(sceneManifest.version) && sceneManifest.version >= 2,
-    "Manifesto 3D publicado é anterior à atualização visual da PR #326.");
-  const watchtower = sceneManifest.models?.find(asset => asset.type === "watchtower" && asset.enabled === true);
-  const castleWall = sceneManifest.models?.find(asset => asset.type === "wall" && asset.enabled === true);
-  const forestTree = sceneManifest.props?.find(asset => asset.id === "kenney-tree-high" && asset.enabled === true);
-  assert(watchtower && castleWall && forestTree,
-    "Manifesto 3D não contém torre, muralha e árvore Kenney habilitados.");
-  assert(Array.isArray(forestTree.positions) && forestTree.positions.length >= 6,
-    "Manifesto 3D não contém as seis posições da floresta balanced/high.");
-  for (const asset of [watchtower, castleWall, forestTree]) {
+  assert(sceneManifest.version === 2, "Versão do manifesto 3D incompatível.");
+  for (const category of ["models", "props", "units"]) {
+    assert(Array.isArray(sceneManifest[category]), "Lista 3D ausente: " + category);
+  }
+  const gate = sceneManifest.models.find(asset => asset.type === "castle_gate" && asset.enabled === true);
+  assert(gate?.id === "quaternius-castle-gate" && gate.src === "/assets/3d/quaternius/castle-gate.glb",
+    "Manifesto 3D não contém o portão Quaternius habilitado.");
+  assert(!sceneManifest.models.some(asset => ["kenney-castle-watchtower", "kenney-castle-wall"].includes(asset.id) && asset.enabled === true),
+    "Manifesto 3D reativou fortificações Kenney aposentadas.");
+  assert(!sceneManifest.props.some(asset => asset.id === "kenney-tree-high" && asset.enabled === true),
+    "Manifesto 3D contém árvores decorativas habilitadas.");
+  const assets = [...sceneManifest.models, ...sceneManifest.props, ...sceneManifest.units];
+  assert(assets.length <= 64, "Manifesto 3D excede o limite de modelos.");
+  const seen = new Set();
+  for (const asset of assets) {
+    assert(asset && typeof asset.enabled === "boolean", "Estado de asset 3D inválido.");
+    if (!asset.enabled) continue;
     const path = asset.src;
-    assert(typeof path === "string" && path.startsWith("/assets/3d/kenney/") &&
-      path.endsWith(".glb") && !path.includes("..") && !/[?#%\\\\]/.test(path), "Caminho de modelo GLB inválido no manifesto.");
+    assert(typeof path === "string" && path.startsWith("/assets/3d/") &&
+      path.endsWith(".glb") && !path.split("/").some(part => part === "." || part === "..") &&
+      !/[?#%\\\\]/.test(path), "Caminho de modelo GLB inválido no manifesto.");
+    assert(approvedManifestEntry(asset, sceneManifest.files), "Modelo GLB sem procedência aprovada: " + path);
+    assert(!seen.has(path), "Modelo GLB duplicado: " + path);
+    seen.add(path);
     const response = await get(path);
     assert(response.status === 200, "Modelo GLB indisponível: " + path + " (HTTP " + response.status + ").");
     const bytes = await response.arrayBuffer();
-    assert(bytes.byteLength >= 24, "Modelo GLB vazio ou truncado: " + path + ".");
+    assert(bytes.byteLength >= 24 && bytes.byteLength <= 12 * 1024 * 1024,
+      "Modelo GLB vazio, truncado ou acima do orçamento: " + path + ".");
     const header = new DataView(bytes);
     assert(header.getUint32(0, true) === 0x46546c67 && header.getUint32(4, true) === 2 &&
       header.getUint32(8, true) === bytes.byteLength,
@@ -356,7 +394,7 @@ export async function runProductionSmokeTests({
       worldMapNavigation: true,
       worldMap3D: true,
       threeVendorRuntime: true,
-      castleForestGlbAssets: true,
+      castleGlbAssets: true,
       trailerRecorderRemovedFromGameplay: true,
     },
   };

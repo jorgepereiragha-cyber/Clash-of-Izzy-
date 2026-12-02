@@ -122,7 +122,7 @@ footer{color:#93a4b9;font-size:12px;text-align:center;margin-top:16px}
   <div id="valhalla-admin-notice" role="status" aria-live="polite"></div>
 </section>
 
-<p class="sub">Pesquise por nickname ou ID. Selecione um jogador para consultar os dados e, se necessário, creditar gemas.</p>
+<p class="sub">Pesquise por nickname ou ID. Selecione um jogador para consultar os dados e, se necessário, creditar diamantes.</p>
 <form id="searchForm" class="form"><input id="query" maxlength="64" placeholder="Digite nickname ou ID do jogador" required><button type="submit">Pesquisar</button></form>
 <div id="results" class="results"></div>
 </section>
@@ -151,7 +151,7 @@ function renderPurchaseRequests(requests){
   name.textContent="#"+request.id+" · "+request.product_name;
   const automatic=request.payment_method==="mercadopago_link"||Boolean(request.mp_order_id);
   const providerStatus=request.mp_payment_status||"aguardando confirmação";
-  meta.textContent=(request.player_name||"Jogador")+" · "+(request.kingdom_name||"Reino")+" · ID "+request.player_id+" · R$ "+Number(request.price_brl).toFixed(2).replace(".",",")+(request.product_kind==="vip_package"?" · "+Number(request.gems_amount||0).toLocaleString("pt-BR")+" gemas":" · Skin")+" · "+(automatic?"Mercado Pago · "+providerStatus+" · Liberação automática após webhook":"Canal manual · aguardando conferência");
+  meta.textContent=(request.player_name||"Jogador")+" · "+(request.kingdom_name||"Reino")+" · ID "+request.player_id+" · R$ "+Number(request.price_brl).toFixed(2).replace(".",",")+(request.product_kind==="vip_package"?" · "+Number(request.gems_amount||0).toLocaleString("pt-BR")+" diamantes":" · Skin")+" · "+(automatic?"Mercado Pago · "+providerStatus+" · Liberação automática após webhook":"Canal manual · aguardando conferência");
   info.append(name,meta);
   const actions=document.createElement("div");actions.className="actions";
   if(automatic){
@@ -160,7 +160,7 @@ function renderPurchaseRequests(requests){
   }else{
    const approve=document.createElement("button");approve.type="button";approve.className="approve";approve.textContent="✓ Liberar pacote";
    let bankStatementConfirmation=null;
-   let bankStatementReference=null;
+   let bankStatementReference=null,bankStatementAmount=null;
    if(request.payment_method==="pix"){
     const label=document.createElement("label");label.style.cssText="display:flex;gap:8px;align-items:flex-start;margin:12px 0;color:#eed19a";
     bankStatementConfirmation=document.createElement("input");bankStatementConfirmation.type="checkbox";
@@ -173,12 +173,15 @@ function renderPurchaseRequests(requests){
     bankStatementReference.autocomplete="off";bankStatementReference.spellcheck=false;
     bankStatementReference.placeholder="E + ISPB + identificador da transação";
     bankStatementReference.setAttribute("aria-label","EndToEndId confirmado no extrato Nubank");
-    referenceLabel.append(bankStatementReference);info.append(label,referenceLabel);approve.disabled=true;
-    const validatePix=()=>{approve.disabled=!bankStatementConfirmation.checked||!/^E[0-9]{8}[A-Za-z0-9]{23}$/i.test(bankStatementReference.value.trim());};
+    const amountLabel=document.createElement("label");amountLabel.textContent="Valor efetivamente creditado no extrato (R$):";amountLabel.style.cssText=referenceLabel.style.cssText;
+    bankStatementAmount=document.createElement("input");bankStatementAmount.type="text";bankStatementAmount.inputMode="decimal";bankStatementAmount.maxLength=16;bankStatementAmount.autocomplete="off";bankStatementAmount.placeholder="0,00";
+    amountLabel.append(bankStatementAmount);referenceLabel.append(bankStatementReference);info.append(label,referenceLabel,amountLabel);approve.disabled=true;
+    const validatePix=()=>{approve.disabled=!bankStatementConfirmation.checked||!/^E[0-9]{8}[A-Za-z0-9]{23}$/i.test(bankStatementReference.value.trim())||parsePixAmountCents(bankStatementAmount.value)!==Math.round(Number(request.price_brl)*100);};
     bankStatementConfirmation.addEventListener("change",validatePix);
     bankStatementReference.addEventListener("input",validatePix);
+    bankStatementAmount.addEventListener("input",validatePix);
    }
-   approve.addEventListener("click",()=>reviewPurchase(request.id,"approve",approve,Boolean(bankStatementConfirmation?.checked),bankStatementReference?.value||""));
+   approve.addEventListener("click",()=>reviewPurchase(request.id,"approve",approve,Boolean(bankStatementConfirmation?.checked),bankStatementReference?.value||"",parsePixAmountCents(bankStatementAmount?.value)));
    const reject=document.createElement("button");reject.type="button";reject.className="secondary";reject.textContent="Recusar";
    reject.addEventListener("click",()=>reviewPurchase(request.id,"reject",reject));
    actions.append(approve,reject);
@@ -190,11 +193,15 @@ async function refreshPurchaseRequests(){
  const data=await api("/admin/purchase-requests",{});
  renderPurchaseRequests(data.requests||[]);
 }
-async function reviewPurchase(id,decision,button,bankStatementConfirmed=false,bankStatementReference=""){
+function parsePixAmountCents(value){
+ const raw=String(value??"").trim();if(!/^\d+(?:[,.]\d{1,2})?$/.test(raw))return null;
+ const [whole,fraction=""]=raw.replace(",",".").split(".");const cents=Number(whole)*100+Number(fraction.padEnd(2,"0"));return Number.isSafeInteger(cents)&&cents>0?cents:null;
+}
+async function reviewPurchase(id,decision,button,bankStatementConfirmed=false,bankStatementReference="",bankStatementAmountCents=null){
  if(decision==="approve"&&!confirm("Confirma que o pagamento entrou na conta autorizada e deseja liberar este pacote agora?"))return;
  if(decision==="reject"&&!confirm("Deseja recusar este pedido?"))return;
  button.disabled=true;
- try{const result=await api("/admin/purchase-requests/review",{requestId:id,decision,bankStatementConfirmed,bankStatementReference});showNotice(result.message);await refreshPurchaseRequests()}
+ try{const result=await api("/admin/purchase-requests/review",{requestId:id,decision,bankStatementConfirmed,bankStatementReference,bankStatementAmountCents});showNotice(result.message);await refreshPurchaseRequests()}
  catch(error){showNotice(error.message);button.disabled=false}
 }
 function renderPlayers(players){
@@ -203,12 +210,12 @@ function renderPlayers(players){
  for(const p of players){
   const card=document.createElement("article");card.className="player";
   const info=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");
-  name.textContent=p.name||"Jogador";meta.textContent="ID: "+p.player_id+" · Gemas: "+Number(p.gems||0).toLocaleString("pt-BR")+" · Cadastro: "+(p.created_at||"—");
+  name.textContent=p.name||"Jogador";meta.textContent="ID: "+p.player_id+" · Diamantes: "+Number(p.gems||0).toLocaleString("pt-BR")+" · Cadastro: "+(p.created_at||"—");
   info.append(name,meta);
   const actions=document.createElement("div");actions.className="actions";
-  const amount=document.createElement("input");amount.type="number";amount.min="1";amount.max="100000000";amount.step="1";amount.placeholder="Gemas";
+  const amount=document.createElement("input");amount.type="number";amount.min="1";amount.max="100000000";amount.step="1";amount.placeholder="Diamantes";
   const grant=document.createElement("button");grant.type="button";grant.textContent="Creditar";
-  grant.addEventListener("click",async()=>{const value=Number(amount.value);if(!Number.isSafeInteger(value)||value<1||value>100000000){showNotice("Informe uma quantidade válida de gemas.");return}grant.disabled=true;try{const result=await api("/admin/gems",{playerId:p.player_id,amount:value});showNotice("Crédito realizado. Saldo de "+result.player.gems+" gemas.");await searchPlayers($("query").value)}catch(e){showNotice(e.message)}finally{grant.disabled=false}});
+  grant.addEventListener("click",async()=>{const value=Number(amount.value);if(!Number.isSafeInteger(value)||value<1||value>100000000){showNotice("Informe uma quantidade válida de diamantes.");return}grant.disabled=true;try{const result=await api("/admin/gems",{playerId:p.player_id,amount:value});showNotice("Crédito realizado. Saldo de "+result.player.gems+" diamantes.");await searchPlayers($("query").value)}catch(e){showNotice(e.message)}finally{grant.disabled=false}});
   actions.append(amount,grant);card.append(info,actions);root.append(card);
  }
 }

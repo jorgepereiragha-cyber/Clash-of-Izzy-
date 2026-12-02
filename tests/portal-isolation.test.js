@@ -102,23 +102,64 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
   assert.doesNotMatch(publicHtml,/shot-placeholder|feature-card|gallery-grid/);
   assert.doesNotMatch(publicHtml,/<details|share-row|id="share-portal"|href="\/apoie\.html"/);
   assert.ok(publicHtml.indexOf("<h1>") < publicHtml.indexOf('class="crest"'));
-  assert.match(publicHtml,/Construa seu reino\. Reúna seus heróis\. Conquiste Eldoria\./);
+  assert.doesNotMatch(publicHtml,/class="tagline"/);
   assert.match(publicHtml,/id="checksum-link" hidden/);
   assert.match(publicHtml,/function validAsset\(asset, expectedName\)/);
   assert.doesNotMatch(publicHtml,/href="\/(?:kingdom|world|arena)\.html"/);
 });
 
 
-test("marca Eldoria consistente no portal e aplicativo sem alterar identificadores de distribuição",async()=>{
-  const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
-  const [portal,publicPortal,index,manifest,android,activity,logo]=await Promise.all(["portal.html","public-portal/portal.html","index.html","manifest.json","android-sideload/app/src/main/AndroidManifest.xml","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java","logo.svg"].map(read));
-  assert.equal(portal,publicPortal);
-  assert.match(portal,/<h1>CLASH OF <span class="golden">ELDORIA<\/span><\/h1>/);
-  assert.match(portal,/Baixar aplicativo<\/a>/);
-  assert.match(portal,/clash-of-izzy-android\.apk/);
-  assert.match(index,/CLASH OF ELDORIA/);
-  assert.equal(JSON.parse(manifest).name,"Clash of Eldoria");
-  assert.match(android,/android:label="Clash of Eldoria"/);
-  assert.match(activity,/loadingTitle\.setText\("CLASH OF ELDORIA"\)/);
-  assert.match(logo,/>ELDORIA<\/text>/);
+test("Eldoria 2.0 preserves mirrored portals and official installer validation",async()=>{
+ const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
+ const [a,b,manifest,gradle,android,index,activity,logo]=await Promise.all(["portal.html","public-portal/portal.html","manifest.json","android-sideload/app/build.gradle","android-sideload/app/src/main/AndroidManifest.xml","index.html","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java","logo.svg"].map(read));
+ assert.equal(a,b);
+ assert.match(a,/<h1>CLASH OF <span class="golden">ELDORIA<\/span><\/h1>/);
+ assert.match(a,/typeof release\.tag_name !== "string"/);
+ assert.doesNotMatch(a,/id="download-invite"|findInviteApk|invite-checksum/);
+ assert.match(a,/clash-of-izzy-android\.apk/);
+ assert.match(a,/aria-disabled="true"/);
+ assert.equal(JSON.parse(manifest).name,"Clash of Eldoria");
+ assert.ok(android.includes('android:label="\${appLabel}"'.replace("\\","")));
+ assert.match(gradle,/appLabel: 'Clash of Eldoria'/);
+ assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
+ assert.match(a,/Baixar APK Android<\/a>/);
+ assert.match(index,/CLASH OF ELDORIA/);
+ assert.match(activity,/loadingTitle\.setText\("CLASH OF ELDORIA"\)/);
+ assert.match(logo,/>ELDORIA<\/text>/);
+});
+
+test("HTML promocional sobrescreve cache dos assets para GET, HEAD e redirects",async()=>{
+  const htmlPaths=["/portal","/portal.html","/apoie","/apoie.html"];
+  for(const path of htmlPaths){
+    for(const method of ["GET","HEAD"]){
+      const env={ASSETS:{fetch:async()=>new Response(method==="HEAD"?null:"<html>Eldoria</html>",{
+        status:200,headers:{"Cache-Control":"public, max-age=3600","Content-Type":"text/html; charset=utf-8","ETag":"fixture"}
+      })}};
+      const response=await portalWorker.fetch(req(path,method),env);
+      assert.equal(response.status,200);
+      assert.equal(response.headers.get("cache-control"),"no-store");
+      assert.equal(response.headers.get("x-content-type-options"),"nosniff");
+      assert.equal(response.headers.get("content-type"),"text/html; charset=utf-8");
+      assert.equal(response.headers.get("etag"),"fixture");
+      assert.equal(await response.text(),method==="GET"?"<html>Eldoria</html>":"");
+    }
+  }
+  const redirectEnv={ASSETS:{fetch:async()=>new Response(null,{
+    status:308,headers:{"Location":"/portal","Cache-Control":"public, max-age=3600"}
+  })}};
+  const redirect=await portalWorker.fetch(req("/portal.html"),redirectEnv);
+  assert.equal(redirect.status,308);
+  assert.equal(redirect.headers.get("location"),"/portal");
+  assert.equal(redirect.headers.get("cache-control"),"no-store");
+  const conditionalEnv={ASSETS:{fetch:async()=>new Response(null,{
+    status:304,headers:{"Cache-Control":"public, max-age=3600","ETag":"fixture"}
+  })}};
+  const conditional=await portalWorker.fetch(req("/portal"),conditionalEnv);
+  assert.equal(conditional.status,304);
+  assert.equal(conditional.headers.get("cache-control"),"no-store");
+  const assetEnv={ASSETS:{fetch:async()=>new Response("css",{
+    headers:{"Cache-Control":"public, max-age=3600"}
+  })}};
+  const asset=await portalWorker.fetch(req("/styles/coi-theme.css"),assetEnv);
+  assert.equal(asset.headers.get("cache-control"),"public, max-age=3600");
 });

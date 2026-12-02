@@ -93,3 +93,13 @@ test("paid skin launch catalog exposes and accepts only the first six retained c
   assert.ok(worker.includes("WHERE name=? AND id IN (SELECT id FROM skins ORDER BY id LIMIT ?)"));
   assert.ok(worker.includes("Esta skin está bloqueada para uma atualização futura."));
 });
+
+test("loja Eldoria mantém identidade, pagamento condicionado e controles existentes", async () => {
+  const arena=await read("arena.html");
+  assert.match(arena,/class="eldoria-store-brand"/);
+  assert.match(arena,/\/assets\/brand\/royal-king\.webp/);
+  assert.doesNotMatch(arena,/Clash of Izzy/i);
+  assert.match(arena,/escolha uma forma de pagamento habilitada/);
+  assert.match(arena,/id="purchaseMethod"/);
+  assert.match(arena,/id="pixPaymentDetails" hidden/);
+});

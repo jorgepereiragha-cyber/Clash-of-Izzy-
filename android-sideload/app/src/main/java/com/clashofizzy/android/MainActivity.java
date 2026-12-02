@@ -40,9 +40,11 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 
 public final class MainActivity extends Activity {
-    private static final String GAME_URL =
-            "https://clash-of-izzy.jorgepereiragha.workers.dev/kingdom.html";
-    private static final String GAME_HOST = "clash-of-izzy.jorgepereiragha.workers.dev";
+    // Build-time routing. No beta package is permitted to contact the official realm.
+    private static final String GAME_URL = BuildConfig.BETA
+            ? "https://clash-of-izzy-beta.jorgepereiragha.workers.dev/kingdom.html"
+            : "https://clash-of-izzy.jorgepereiragha.workers.dev/kingdom.html";
+    private static final String GAME_HOST = Uri.parse(GAME_URL).getHost();
     private boolean googleSignInInProgress = false;
     // Evita loop de reinicio quando o processo WebView falha repetidamente (ex.: GPU sem memoria).
     private static final long RENDERER_RESTART_WINDOW_MS = 60_000L;
@@ -57,6 +59,9 @@ public final class MainActivity extends Activity {
     private LinearLayout loadingPanel;
     private boolean hasLoadedPage;
     private ProgressBar progress;
+    private ProgressBar startupProgress;
+    private TextView startupStatus;
+    private long navigationGeneration;
     private boolean mainFrameFailed;
     // Limita telas de abertura presas em rede lenta, DNS ou Worker indisponivel.
     private static final long STARTUP_TIMEOUT_MS = 45_000L;
@@ -172,6 +177,7 @@ public final class MainActivity extends Activity {
         loadingTitle.setText("CLASH OF ELDORIA");
         loadingTitle.setTextColor(Color.rgb(255, 219, 147));
         loadingTitle.setTextSize(29);
+        loadingTitle.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
         loadingTitle.setLetterSpacing(0.08f);
         loadingTitle.setGravity(Gravity.CENTER);
         loadingPanel.addView(loadingTitle, new LinearLayout.LayoutParams(
@@ -179,6 +185,7 @@ public final class MainActivity extends Activity {
 
         TextView loadingMessage = new TextView(this);
         loadingMessage.setText("Preparando Eldoria e sincronizando seu reino…");
+        if (BuildConfig.BETA) loadingMessage.setText("Acesso por convite · sincronizando Eldoria");
         loadingMessage.setTextColor(Color.rgb(216, 228, 233));
         loadingMessage.setTextSize(14);
         loadingMessage.setGravity(Gravity.CENTER);
@@ -187,12 +194,25 @@ public final class MainActivity extends Activity {
         messageParams.topMargin = dp(14);
         loadingPanel.addView(loadingMessage, messageParams);
 
-        ProgressBar loadingSpinner = new ProgressBar(this);
-        loadingSpinner.setIndeterminateTintList(ColorStateList.valueOf(Color.rgb(233, 200, 120)));
-        LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(dp(44), dp(44));
-        spinnerParams.topMargin = dp(22);
-        spinnerParams.gravity = Gravity.CENTER_HORIZONTAL;
-        loadingPanel.addView(loadingSpinner, spinnerParams);
+        startupProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        startupProgress.setMax(100);
+        startupProgress.setProgressTintList(ColorStateList.valueOf(Color.rgb(233, 200, 120)));
+        startupProgress.setProgressBackgroundTintList(ColorStateList.valueOf(Color.rgb(36, 59, 84)));
+        LinearLayout.LayoutParams startupParams = new LinearLayout.LayoutParams(
+                Math.min(dp(280), Math.max(dp(120), getResources().getDisplayMetrics().widthPixels - dp(80))), dp(8));
+        startupParams.topMargin = dp(22);
+        startupParams.gravity = Gravity.CENTER_HORIZONTAL;
+        loadingPanel.addView(startupProgress, startupParams);
+
+        startupStatus = new TextView(this);
+        startupStatus.setText("Conectando ao reino…");
+        startupStatus.setTextColor(Color.rgb(208, 187, 145));
+        startupStatus.setTextSize(12);
+        startupStatus.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams startupStatusParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        startupStatusParams.topMargin = dp(9);
+        loadingPanel.addView(startupStatus, startupStatusParams);
         root.addView(loadingPanel, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
@@ -200,6 +220,14 @@ public final class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
+                if (view != webView || mainFrameFailed) return;
+                if (!hasLoadedPage) {
+                    if (startupProgress != null) startupProgress.setProgress(Math.min(newProgress, 95));
+                    if (startupStatus != null) startupStatus.setText(newProgress >= 100
+                            ? "Preparando a imagem do reino…" : "Carregando o reino…");
+                    if (progress != null) progress.setVisibility(View.GONE);
+                    return;
+                }
                 if (progress == null) return;
                 progress.setProgress(newProgress);
                 progress.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
@@ -238,6 +266,19 @@ public final class MainActivity extends Activity {
                         // Fallback quando a navegacao da janela nao chama o override.
                         handlePopupNavigation(popup, Uri.parse(url), handled);
                     }
+
+                    @Override
+                    public boolean onRenderProcessGone(WebView child, RenderProcessGoneDetail detail) {
+                        // A popup can share the renderer with the game. Android requires
+                        // every affected WebView to handle termination independently.
+                        // Do not call stopLoading or reuse a WebView with a dead renderer.
+                        if (child == popupWebView) {
+                            popupWebView = null;
+                            root.removeView(child);
+                            child.destroy();
+                        }
+                        return true;
+                    }
                 });
                 // Manter a janela tecnica associada a hierarquia, sem exibir o checkout no app.
                 root.addView(popup, new FrameLayout.LayoutParams(1, 1));
@@ -273,10 +314,13 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                navigationGeneration++;
                 mainFrameFailed = false;
                 offlinePanel.setVisibility(View.GONE);
                 if (!hasLoadedPage) {
                     loadingPanel.setVisibility(View.VISIBLE);
+                    startupProgress.setProgress(0);
+                    startupStatus.setText("Conectando ao reino…");
                     scheduleStartupTimeout();
                 }
             }
@@ -307,13 +351,29 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                cancelStartupTimeout();
-                if (progress != null) progress.setVisibility(View.GONE);
-                loadingPanel.setVisibility(View.GONE);
-                if (!mainFrameFailed) {
-                    offlinePanel.setVisibility(View.GONE);
-                    hasLoadedPage = true;
+                if (view != webView || mainFrameFailed || !isGameUrl(Uri.parse(url))
+                        || !url.equals(view.getUrl())) return;
+                if (hasLoadedPage) {
+                    cancelStartupTimeout();
+                    if (progress != null) progress.setVisibility(View.GONE);
+                    return;
                 }
+                // onPageFinished alone does not mean the next frame contains this page.
+                // Keep the branded overlay until WebView reports a drawable visual state.
+                final long generation = navigationGeneration;
+                view.postVisualStateCallback(generation, new WebView.VisualStateCallback() {
+                    @Override
+                    public void onComplete(long requestId) {
+                        if (isFinishing() || view != webView || mainFrameFailed
+                                || requestId != navigationGeneration || hasLoadedPage) return;
+                        cancelStartupTimeout();
+                        startupProgress.setProgress(100);
+                        if (progress != null) progress.setVisibility(View.GONE);
+                        loadingPanel.setVisibility(View.GONE);
+                        offlinePanel.setVisibility(View.GONE);
+                        hasLoadedPage = true;
+                    }
+                });
             }
 
             @Override

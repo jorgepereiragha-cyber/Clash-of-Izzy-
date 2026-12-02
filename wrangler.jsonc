@@ -11,7 +11,8 @@
     "directory": ".",
     "binding": "ASSETS",
     "run_worker_first": [
-      "/api/*"
+      "/api/*",
+      "/beta-access*"
     ]
   },
   "d1_databases": [
@@ -35,7 +36,20 @@
   },
   "vars": {
     "ENVIRONMENT": "production",
+    "COMMERCIAL_SALES_ENABLED": "false",
+    "MP_PAYMENTS_ENABLED": "false",
     "GAME_4X_SYSTEMS_ENABLED": "false",
+    "CITY_SPECIAL_BUILDINGS_ENABLED": "false",
+    "PRODUCTION_CANONICAL_WORLD_ENABLED": "false",
+    "PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED": "false",
+    "PRODUCTION_MONSTER_HUNTS_ENABLED": "false",
+    "PRODUCTION_WORLD_COORDINATES_VERIFIED": "false",
+    "PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED": "false",
+    "PRODUCTION_GATHERING_5M_ENABLED": "false",
+    "PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED": "false",
+    "PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED": "false",
+    "PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED": "false",
+    "WORLD_REALTIME_INVALIDATION_ENABLED": "false",
     "LEVEL_PACKS_ENABLED": "false",
     "LEVEL_PACKS_PUBLIC_ENABLED": "false",
     "LEVEL_PACKS_PROPOSED_PRICES_APPROVED": "false",
@@ -44,7 +58,16 @@
   },
   "previews": {
     "vars": {
-      "ENVIRONMENT": "preview"
+      "ENVIRONMENT": "preview",
+      "COMMERCIAL_SALES_ENABLED": "false",
+      "MP_PAYMENTS_ENABLED": "false",
+      "GAME_4X_SYSTEMS_ENABLED": "false",
+      "PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED": "false",
+      "PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED": "false",
+      "PREVIEW_GATHERING_5M_ENABLED": "false",
+      "PREVIEW_CANONICAL_WORLD_ENABLED": "false",
+      "PREVIEW_CITY_SPECIAL_BUILDINGS_ENABLED": "false",
+      "PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED": "false"
     },
     "d1_databases": [
       {

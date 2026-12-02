@@ -34,3 +34,72 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/cloudflare-remote-audit.mjs
+
+      - name: Capture both verified D1 recovery bookmarks (read-only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, pathlib, re, urllib.request
+          token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+          if token[:7].lower() == "bearer ": token = token[7:].strip()
+          if len(token) > 1 and token[0] == token[-1] and token[0] in ("'", '"'):
+              token = token[1:-1].strip()
+          account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+          if not token or any(c.isspace() for c in token) or not re.fullmatch(r"[0-9a-fA-F]{32}", account):
+              raise SystemExit("Cloudflare audit credentials unavailable")
+          print("::add-mask::" + token)
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  raise RuntimeError("Unexpected Cloudflare redirect")
+          opener = urllib.request.build_opener(NoRedirect())
+          def get(url):
+              request = urllib.request.Request(url, method="GET", headers={"Authorization": "Bearer " + token, "Accept": "application/json"})
+              with opener.open(request, timeout=25) as response:
+                  payload = json.load(response)
+              if payload.get("success") is not True or not isinstance(payload.get("result"), dict):
+                  raise SystemExit("Cloudflare read-only response invalid")
+              return payload["result"]
+          production = json.loads(pathlib.Path("wrangler.jsonc").read_text())
+          preview = json.loads(pathlib.Path("wrangler.preview-migrations.jsonc").read_text())
+          targets = [("production", next(d for d in production["d1_databases"] if d["binding"] == "DB")),
+                     ("preview", next(d for d in preview["d1_databases"] if d["binding"] == "PREVIEW_DB"))]
+          expected = {"production": ("7e63af59-d9ff-4159-a9cf-b02e35b92605", "clash-of-izzy-db"),
+                      "preview": ("6674c0ac-3636-4e57-bff8-23cf60ab9637", "izzy-preview-17112026")}
+          for label, db in targets:
+              if (db["database_id"], db["database_name"]) != expected[label]:
+                  raise SystemExit("Configured D1 identity mismatch")
+          if targets[0][1]["database_id"] == targets[1][1]["database_id"]:
+              raise SystemExit("D1 isolation failure")
+          evidence = []
+          for label, db in targets:
+              uuid = db["database_id"]
+              url = "https://api.cloudflare.com/client/v4/accounts/" + account + "/d1/database/" + uuid
+              info = get(url)
+              if (info.get("uuid") or info.get("id")) != uuid or info.get("name") != db["database_name"]:
+                  raise SystemExit("Remote D1 identity mismatch")
+              bookmark = get(url + "/time_travel/bookmark").get("bookmark")
+              if not isinstance(bookmark, str) or not bookmark.strip():
+                  raise SystemExit("Time Travel bookmark unavailable")
+              evidence.append({"target": label, "database_id": uuid, "bookmark": bookmark,
+                               "captured_at": datetime.datetime.now(datetime.timezone.utc).isoformat()})
+              print("D1 identity and Time Travel bookmark verified: " + label)
+          output = pathlib.Path(os.environ["RUNNER_TEMP"]) / "eldoria-d1-readonly-checkpoints.json"
+          output.write_text(json.dumps({"sha": os.environ["GITHUB_SHA"], "writesPerformed": 0,
+                                        "checkpoints": evidence}, indent=2))
+          PY
+      - name: Archive D1 recovery bookmarks (no log disclosure)
+        uses: actions/upload-artifact@v4
+        with:
+          name: eldoria-d1-readonly-checkpoints-${{ github.run_id }}
+          path: ${{ runner.temp }}/eldoria-d1-readonly-checkpoints.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Verify exact published Worker renderer, manifest and enabled GLB bytes (read-only)
+        run: node scripts/verify-deployed-assets.mjs worker
+      - name: Verify public gameplay and current graphical contract (read-only)
+        env:
+          WORKER_BASE_URL: https://clash-of-izzy.jorgepereiragha.workers.dev
+        run: node scripts/production-smoke.js

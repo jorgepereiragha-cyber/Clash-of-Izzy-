@@ -33,7 +33,17 @@ test("Worker-only publication never migrates production D1 and checks live Worke
   assert.doesNotMatch(workflow,/d1 execute[^\n]*--remote/);
   assert.doesNotMatch(workflow,/time-travel restore/);
   assert.match(workflow,/deploy --dry-run/);
-  assert.match(workflow,/run: npx wrangler --config wrangler\.jsonc deploy/);
+  assert.match(workflow,/^\s*npx wrangler --config wrangler\.jsonc deploy --var "ELDORIA_RELEASE_SHA:\$GITHUB_SHA"\s*$/m);
+  assert.ok(workflow.includes('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"'));
   assert.match(workflow,/node scripts\/check-android-release-server\.mjs/);
   assert.match(workflow,/node scripts\/production-smoke\.js/);
+});
+
+test("Worker-only publication installs Chromium before integration tests and reuses it for mobile regression", () => {
+  const install = workflow.indexOf("npm install --ignore-scripts --no-audit --no-fund");
+  const browser = workflow.indexOf("npx playwright install --with-deps chromium");
+  const tests = workflow.indexOf("npm test");
+  const mobile = workflow.indexOf("npm run test:e2e");
+  assert.ok(install >= 0 && browser > install && tests > browser && mobile > tests);
+  assert.equal(workflow.match(/npx playwright install --with-deps chromium/g)?.length, 1);
 });

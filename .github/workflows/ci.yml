@@ -2,9 +2,9 @@ name: Clash of Izzy CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, release/integracao-oficial-20261128, feat/eldoria-expedition-overflow-20261129, feat/eldoria-production-promotion-draft-20261130, perf/eldoria-mobile-light-profile-20261129, fix/eldoria-free-apk-release-20261201, fix/eldoria-reconcile-official-distribution-20261130]
   pull_request:
-    branches: [main, release/one-shared-realm-early-access]
+    branches: [main, release/one-shared-realm-early-access, release/integracao-oficial-20261128, fix/eldoria-reconcile-main-580-20261129, feat/eldoria-expedition-overflow-20261129, fix/eldoria-reconcile-official-distribution-20261130]
 
 concurrency:
   group: clash-of-izzy-ci-${{ github.ref }}
@@ -18,12 +18,25 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar ambiente Python do validador
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/eldoria-workflow-venv"
+          "$RUNNER_TEMP/eldoria-workflow-venv/bin/python" -m pip --disable-pip-version-check install "PyYAML==6.0.2"
+      - name: Validar estrutura do workflow
+        run: '"$RUNNER_TEMP/eldoria-workflow-venv/bin/python" scripts/validate_workflow_order.py'
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install dependencies
         run: npm install --ignore-scripts
+      - name: Reject duplicate modern D1 migration prefixes
+        run: node --test tests/modern-d1-migration-order.test.js
       - name: Validate D1 migrations locally
         run: npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --local
       - name: Validate isolated Preview D1 migrations locally
@@ -34,10 +47,10 @@ jobs:
         run: node --check sw.js
       - name: Validate 3D asset manifest and local GLB files
         run: npm run assets:validate
-      - name: Test gameplay rules and Worker-D1 integration
-        run: npm test
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
+      - name: Test gameplay rules and Worker-D1 integration
+        run: npm test
       - name: Validate mobile kingdom UI in Chromium
         run: npm run test:e2e
       - name: Archive Playwright diagnostics

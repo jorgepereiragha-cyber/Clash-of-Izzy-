@@ -146,3 +146,28 @@ test("opaque redirects fail closed without revealing redirect destination", asyn
   assert.equal(calls,1);
  }
  });
+
+test("HTTP 503 reports known health booleans and counts without leaking server values", async () => {
+  const secret="private-token-never-log";
+  let calls=0;
+  await assert.rejects(runProductionSmokeTests({
+    baseUrl:"https://example.test",
+    fetchImpl:async()=>{
+      calls++;
+      return new Response(JSON.stringify({checks:{database:true,session:false,schema:false,extra:secret},missingTables:[secret],missingTriggers:[],error:secret}),{status:503});
+    }
+  }),error=>error.message.includes("HTTP 503") &&
+    error.message.includes('"database":true') &&
+    error.message.includes('"session":false') &&
+    error.message.includes('"schema":false') &&
+    error.message.includes('"missingTablesCount":1') &&
+    error.message.includes('"missingTriggersCount":0') &&
+    !error.message.includes(secret));
+  assert.equal(calls,1);
+});
+test("non-JSON HTTP 503 stays a release failure without logging its body",async()=>{
+  await assert.rejects(runProductionSmokeTests({
+    baseUrl:"https://example.test",
+    fetchImpl:async()=>new Response("private-html-value",{status:503})
+  }),error=>error.message.includes("HTTP 503") && !error.message.includes("private-html-value"));
+});

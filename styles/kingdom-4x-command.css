@@ -351,3 +351,13 @@
  .coi-fourx .coi-city-stage .city{min-height:clamp(310px,58svh,530px)}
  .coi-fourx .coi-city-panel h2{margin-bottom:6px}
 }
+
+/* Desktop city uses its own content height, not the operations sidebar height.
+   Keep the scene spacious while fitting summary cards on one row. Mobile unchanged. */
+@media(min-width:901px){
+ .coi-fourx .coi-city-panel{align-self:start}
+ .coi-fourx .coi-city-stage .city{min-height:clamp(390px,36vw,440px)}
+ .coi-fourx #summary{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .coi-fourx #summary .stat{min-width:0;overflow-wrap:anywhere;padding:8px}
+ .coi-fourx #summary .stat b{font-size:clamp(13px,1.4vw,17px)}
+}

@@ -23,12 +23,14 @@ function fixture() {
     CREATE TABLE alliances(id INTEGER PRIMARY KEY, max_members INTEGER, level INTEGER, shared_food INTEGER, shared_wood INTEGER, territory_count INTEGER);
     CREATE TABLE alliance_members(alliance_id INTEGER, kingdom_id INTEGER UNIQUE, role TEXT, rank TEXT, help_count INTEGER DEFAULT 0, help_reset_at TEXT);
     CREATE TABLE alliance_invites(id INTEGER PRIMARY KEY, alliance_id INTEGER, target_kingdom_id INTEGER);
-    CREATE TABLE world_territories(id INTEGER PRIMARY KEY, map_region INTEGER, alliance_id INTEGER, territory_key TEXT);
+    CREATE TABLE world_territories(id INTEGER PRIMARY KEY, map_region INTEGER, alliance_id INTEGER, territory_key TEXT, territory_kind TEXT NOT NULL, owner_kingdom_id INTEGER);
     CREATE TABLE kingdom_events(kingdom_id INTEGER,event_type TEXT,payload_json TEXT);
     INSERT INTO alliances VALUES(1,2,1,5000,5000,0);
     INSERT INTO alliance_members(alliance_id,kingdom_id,role,rank) VALUES(1,10,'leader','lider');
     INSERT INTO alliance_invites VALUES(1,1,11),(2,1,12);
-    INSERT INTO world_territories VALUES(7,1,NULL,'forest_east'),(8,1,NULL,'royal_throne_1');
+    INSERT INTO world_territories VALUES(7,1,NULL,'forest_east','resource',NULL),(8,1,NULL,'royal_throne_1','resource',NULL),
+      (9,1,NULL,'forest_west','resource',NULL),(10,1,NULL,'kingdom_castle_11','castle',11),
+      (11,1,NULL,'forest_external','resource',11),(12,2,NULL,'forest_other_realm','resource',NULL);
   `);
   return db;
 }
@@ -59,11 +61,12 @@ test("territory replay, throne and stale rank cannot debit alliance twice", () =
     const debit = sql("alliance_claim_territory", "UPDATE alliances SET shared_food");
     const capture = sql("alliance_claim_territory", "UPDATE world_territories");
     const count = sql("alliance_claim_territory", "UPDATE alliances SET territory_count");
-    const claim = id => transaction(db, [[debit,1,1,10,id,1],[capture,1,id],[count,1]]);
+    const claim = id => transaction(db, [[debit,1,1,10,id,1,1],[capture,1,id],[count,1]]);
     assert.deepEqual(claim(7),[1,1,1]);
     assert.deepEqual(claim(7),[0,0,0]);
     assert.deepEqual(claim(8),[0,0,0]);
-    db.exec("INSERT INTO world_territories VALUES(9,1,NULL,'forest_west'); UPDATE alliance_members SET rank='membro'");
+    for (const id of [10,11,12]) assert.deepEqual(claim(id),[0,0,0]);
+    db.exec("UPDATE alliance_members SET rank='membro'");
     assert.deepEqual(claim(9),[0,0,0]);
     const state = db.prepare("SELECT shared_food,shared_wood,territory_count FROM alliances").get();
     assert.deepEqual([state.shared_food,state.shared_wood,state.territory_count],[4000,4000,1]);

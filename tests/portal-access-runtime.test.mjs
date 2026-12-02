@@ -61,3 +61,11 @@ test("portal bloqueia APK ou checksum homônimo mesmo quando só um arquivo é v
  const r=await render(official);assert.equal(r.official.href,undefined);assert.equal(r.officialHash.hidden,true);
  }
 });
+
+ test("portal uses canonical release generation policy",async()=>{
+  for(const [tag,accepted] of [["v02.0.0",false],["v2.00.0",false],["v2.0.01",false],["v1.9.9",false],["v2.0.0-beta",false],["v2.0.0",true],["v2.1.3",true],["v10.0.0",true]]){
+   const x=commercialRelease();x.tag_name=tag;
+   for(const asset of x.assets)asset.browser_download_url=asset.browser_download_url.replace("v2.0.0",tag);
+   const r=await render(x);assert.equal(Boolean(r.official.href),accepted,tag);assert.equal(r.officialHash.hidden,!accepted,tag);
+  }
+ });
