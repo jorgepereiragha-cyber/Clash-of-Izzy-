@@ -14,3 +14,10 @@ test("47 expansion heroes have distinct static aura hues while keeping rarity fr
   assert.ok(rules.every(match => Number(match[2]) >= 0 && Number(match[2]) < 360));
   assert.ok(css.includes("var(--hero-rarity-color,#b58b4c),0 0 12px hsl(var(--hero-aura-hue,42),72%,65%)"));
 });
+
+test("aura update invalidates the cached mobile stylesheet", async () => {
+  const sw = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const version = Number(sw.match(/const CACHE_NAME="clash-of-izzy-shell-v(\d+)"/)?.[1] || 0);
+  assert.ok(version > 72, "use a shell version newer than existing parallel UI candidates");
+  assert.ok(sw.includes('"/styles/heroes.css"'));
+});
