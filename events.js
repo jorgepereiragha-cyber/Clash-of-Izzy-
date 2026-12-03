@@ -120,7 +120,7 @@ async function attack(){
  message(pendingReplay?"Reenviando a solicitação original; a primeira execução poderá ocorrer agora…":"O exército está avançando contra o Anjo da Morte…");
  try{
   const result=await request("/game/event/attack",{method:"POST",headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({requestId:pendingRequestId,units:pendingAttackUnits})});
+   body:JSON.stringify({requestId:pendingRequestId,eventId:pendingEventId,units:pendingAttackUnits})});
   try{sessionStorage.removeItem("coi_angel_death_request");sessionStorage.removeItem("coi_angel_death_units");sessionStorage.removeItem("coi_angel_death_event_id");}catch{}
   pendingRequestId=null;pendingAttackUnits=null;pendingEventId=null;selected={};
   const losses=Object.entries(result.losses||{}).filter(([,value])=>Number(value)>0)

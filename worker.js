@@ -2116,6 +2116,7 @@ async function angelDeathEventState(env,playerId){
 async function angelDeathEventAttack(env,playerId,body,now=new Date()){
   const requestId=String(body.requestId||"").trim();
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))return json({error:"Identificador de ataque inválido. Atualize a página e tente novamente."},400);
+  if(!Number.isSafeInteger(body.eventId)||body.eventId<1)return json({error:"Atualize o aplicativo e confirme a edição do evento antes de atacar.",code:"EVENT_ATTACK_CYCLE_REQUIRED"},400);
   const player=await env.DB.prepare("SELECT id FROM players WHERE player_id=?").bind(playerId).first();
   if(!player)return json({error:"Jogador não encontrado."},404);
   const kingdom=await env.DB.prepare("SELECT * FROM kingdoms WHERE player_id=?").bind(player.id).first();
@@ -2124,6 +2125,7 @@ async function angelDeathEventAttack(env,playerId,body,now=new Date()){
   const event=await env.DB.prepare("SELECT id,boss_hp_remaining,status FROM world_events WHERE event_key=? AND status='active' AND starts_at<=? AND ends_at>? ORDER BY starts_at DESC LIMIT 1")
     .bind(ANGEL_DEATH_EVENT.key,instant,instant).first();
   if(!event)return json({error:"O Anjo da Morte não está ativo. O evento acontece automaticamente no fim de semana."},409);
+  if(body.eventId!==event.id)return json({error:"A edição do evento mudou. Atualize o calendário antes de atacar.",code:"EVENT_ATTACK_CYCLE_MISMATCH"},409);
   const duplicate=await env.DB.prepare("SELECT damage,score,troop_losses_json FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?")
     .bind(event.id,kingdom.id,requestId).first();
   if(duplicate){

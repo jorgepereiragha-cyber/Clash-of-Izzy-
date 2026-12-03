@@ -325,7 +325,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       if (eventState.event.status === "active" && Number(eventState.event.boss_hp_remaining) > 0) {
         const attack = expectStatus(await api("/api/game/event/attack", {
           method: "POST", token: tokenA,
-          body: { requestId: eventRequestId, units: { militia_1: 1 } },
+          body: { requestId: eventRequestId, eventId: eventState.event.id, units: { militia_1: 1 } },
         }), 200, "ataque válido ao Anjo da Morte");
         assert.equal(attack.success, true);
         assert.ok(Number(attack.damage) > 0, "ataque registra dano positivo");
@@ -333,7 +333,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
 
         const retry = expectStatus(await api("/api/game/event/attack", {
           method: "POST", token: tokenA,
-          body: { requestId: eventRequestId, units: { militia_1: 1 } },
+          body: { requestId: eventRequestId, eventId: eventState.event.id, units: { militia_1: 1 } },
         }), 200, "repetição idempotente do ataque");
         assert.equal(retry.duplicate, true);
         assert.equal(retry.damage, attack.damage);
@@ -343,7 +343,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
         // the old attack's outcome as if this new selection were processed.
         const mismatchedReplay = expectStatus(await api("/api/game/event/attack", {
           method: "POST", token: tokenA,
-          body: { requestId: eventRequestId, units: { militia_1: 2 } },
+          body: { requestId: eventRequestId, eventId: eventState.event.id, units: { militia_1: 2 } },
         }), 409, "chave de ataque não pode representar duas composições diferentes");
         assert.equal(mismatchedReplay.code, "EVENT_ATTACK_PAYLOAD_MISMATCH");
 
@@ -354,7 +354,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       } else {
         expectStatus(await api("/api/game/event/attack", {
           method: "POST", token: tokenA,
-          body: { requestId: eventRequestId, units: { militia_1: 1 } },
+          body: { requestId: eventRequestId, eventId: eventState.event.id, units: { militia_1: 1 } },
         }), 409, "ataque ao Anjo da Morte fora da janela ativa");
       }
       expectStatus(await api("/api/store/purchase-request", {
