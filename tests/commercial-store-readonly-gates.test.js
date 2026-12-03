@@ -28,10 +28,10 @@ test("rejects duplicate offers and changed prices",()=>{
   assert.throws(()=>assertCommercialStore(changed,methods),/preço ou gemas/);
 });
 
-test("rejects absent Master bonus and insufficient skins",()=>{
-  const noBonus=catalog();
-  noBonus.packages.find(x=>x.name==="Pacote Master de Eldoria").bonus=null;
-  assert.throws(()=>assertCommercialStore(noBonus,methods),/bônus Master/);
+test("rejects legacy offers and insufficient skins",()=>{
+  const legacy=catalog();
+  legacy.packages.push({name:"Pacote Master de Eldoria",price_brl:399,gems:10000});
+  assert.throws(()=>assertCommercialStore(legacy,methods),/Pacote legado/);
   const noSkins=catalog();
   noSkins.skins.pop();
   assert.throws(()=>assertCommercialStore(noSkins,methods),/seis skins/);
@@ -44,7 +44,7 @@ test("commercial audit only performs two read-only GET requests",async()=>{
     return {status:200,json:async()=>url.endsWith("/catalog")?catalog():methods};
   };
   const result=await checkCommercialStore(fakeFetch);
-  assert.equal(result.packages,9);
+  assert.equal(result.packages,8);
   assert.equal(requests.length,2);
   assert.deepEqual(requests.map(r=>new URL(r.url).pathname).sort(),[
     "/api/store/catalog","/api/store/payment-methods"

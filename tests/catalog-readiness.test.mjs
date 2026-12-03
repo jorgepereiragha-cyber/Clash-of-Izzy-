@@ -21,11 +21,11 @@ test("missing and duplicate offers are rejected",()=>{
   const duplicate=valid();duplicate.packages.push({...duplicate.packages[0]});
   assert.throws(()=>assertCatalogReady(duplicate),/exactly one/);
 });
-test("price, daily limit, master entitlement and skins are checked",()=>{
+test("price, daily limit, retired offers and skins are checked",()=>{
   for (const mutate of [
     x=>{x.packages[0].price_brl=0},
     x=>{x.packages[0].dailyLimitHours=12},
-    x=>{x.packages.at(-1).oneTime=false},
+    x=>{x.packages.push({name:"VIP Bronze",price_brl:50,gems:500})},
     x=>{x.skins=[]}
   ]) {const x=valid();mutate(x);assert.throws(()=>assertCatalogReady(x));}
 });

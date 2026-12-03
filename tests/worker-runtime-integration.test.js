@@ -670,7 +670,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
 
       expectStatus(await admin("/api/admin/vip-packages", {
         name: "Pacote de integração", price: 1, gems: 100,
-      }), 200, "criação de pacote VIP");
+      }), 410, "cadastro avulso de pacote bloqueado");
       expectStatus(await admin("/api/admin/skins", {
         name: "Skin inválida", price: 10,
       }), 400, "bloqueio de preço de skin inválido");
@@ -682,15 +682,34 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       }), 400, "bloqueio de preço de skin inválido");
 
       const catalog = expectStatus(await api("/api/store/catalog"), 200, "catálogo atualizado");
-      const vip = catalog.packages.find(item => item.name === "Pacote de integração");
+      assert.equal(catalog.packages.length,8,"somente ofertas diárias no catálogo");
+      assert.ok(!catalog.packages.some(item=>item.name==="VIP Bronze"),"pacote legado não aparece na loja pública");
+      const legacyRows = rowsFromD1Json(await runCli([
+        "--config", "wrangler.jsonc", "d1", "execute", "clash-of-izzy-db",
+        "--local", "--persist-to", persistDir, "--json",
+        "--command", "SELECT id FROM vip_packages WHERE name='VIP Bronze';",
+      ]));
+      assert.ok(legacyRows[0]?.id, "registro legado preservado");
+      const legacyOrder = await api("/api/store/purchase-request", {
+        method: "POST", token: tokenC,
+        body: { kind: "vip_package", itemId: legacyRows[0].id, requestKey: "legacy-block-integration-01", paymentMethod: "manual_whatsapp" }
+      });
+      assert.equal(legacyOrder.status, 409);
+      assert.equal(legacyOrder.data.code, "LEGACY_PACKAGE_DISABLED");
+      const vip = catalog.packages.find(item => item.name === "Pacote Premium Diário de Eldoria");
       const entry = catalog.packages.find(item => item.name === "Pacote Inicial de Eldoria");
       assert.ok(entry?.id, "pacote inicial R$ 3,99 consta do catálogo D1");
       assert.equal(Number(entry.price_brl), 3.99, "preço do pacote inicial é R$ 3,99");
       assert.equal(Number(entry.gems), 35, "o pacote inicial credita 35 gemas após a liquidação");
       for (const [name,price,gems] of [
         ["Pacote Inicial de Eldoria",3.99,35],
+        ["Pacote Reforço Diário de Eldoria",6.99,65],
         ["Pacote Diário de Eldoria",9.99,100],
-        ["Pacote Premium Diário de Eldoria",49.99,600]
+        ["Pacote Premium Diário de Eldoria",49.99,600],
+        ["Pacote Real Diário de Eldoria",150,1950],
+        ["Pacote Imperial Diário de Eldoria",200,2700],
+        ["Pacote Soberano Diário de Eldoria",300,4200],
+        ["Pacote Lendário Diário de Eldoria",350,5000]
       ]) {
         const pack=catalog.packages.find(item=>item.name===name);
         assert.ok(pack?.id, "Pacote diário presente no catálogo: "+name);
@@ -700,7 +719,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       }
       const skin = catalog.skins[0];
       assert.equal(catalog.skins.length, 6, "catálogo de lançamento permanece limitado a seis skins");
-      assert.ok(vip?.id, "pacote VIP aparece no catálogo");
+      assert.ok(vip?.id, "pacote premium diário aparece no catálogo");
       assert.ok(skin?.id && skin?.name, "skin existente aparece no catálogo");
       assert.ok(Number(skin.attack_bonus_percent) >= 0.35 && Number(skin.attack_bonus_percent) <= 2.34, "skin apresenta bônus de ataque individual");
       assert.ok(Number(skin.defense_bonus_percent) >= 0.35 && Number(skin.defense_bonus_percent) <= 2.34, "skin apresenta bônus de defesa individual");
@@ -750,7 +769,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       assert.equal(keyCollision.status,409,"reusing a key for another product is a conflict");
       assert.equal(keyCollision.data.code,"PURCHASE_KEY_PRODUCT_MISMATCH");
       const oversizedKey=await api("/api/store/purchase-request", {
-        method:"POST",token:tokenA,
+        method:"POST",token:tokenC,
         body:{kind:"vip_package",itemId:vip.id,requestKey:"x".repeat(65),paymentMethod:"manual_whatsapp"}
       });
       assert.equal(oversizedKey.status,400,"oversized idempotency keys are rejected, not truncated");
@@ -766,9 +785,17 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
         requestId: purchase.request.id, decision: "approve",
       }), 409, "bloqueio de aprovação duplicada");
 
+      const earlyRepurchase = await api("/api/store/purchase-request", {
+        method: "POST", token: tokenA,
+        body: { kind: "vip_package", itemId: vip.id, requestKey: "daily-limit-integration-01", paymentMethod: "manual_whatsapp" }
+      });
+      assert.equal(earlyRepurchase.status, 409);
+      assert.equal(earlyRepurchase.data.code, "DAILY_PACKAGE_LIMIT");
+
       const hiddenSkinRows = rowsFromD1Json(await runCli([
         "--config", "wrangler.jsonc", "d1", "execute", "clash-of-izzy-db",
         "--local", "--persist-to", persistDir,
+        "--json",
         "--command", "SELECT id,name FROM skins ORDER BY id LIMIT 1 OFFSET 6;",
       ]));
       if (hiddenSkinRows.length) {
@@ -1164,7 +1191,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       expectStatus(await admin("/api/admin/unlock-skin", { playerId: playerA, skin: "não cadastrada" }), 404, "skin não cadastrada");
       expectStatus(await admin("/api/admin/purchase-requests/review", { requestId: -1, decision: "approve" }), 400, "revisão de pedido inválida");
       expectStatus(await admin("/api/admin/skins", { name: "Preço inválido", price: 0 }), 400, "cadastro de skin inválido");
-      expectStatus(await admin("/api/admin/vip-packages", { name: "", price: 0, gems: -1 }), 400, "cadastro de VIP inválido");
+      expectStatus(await admin("/api/admin/vip-packages", { name: "", price: 0, gems: -1 }), 410, "rota de cadastro avulso retirada");
       expectStatus(await api("/api/admin/purchase-requests", { method: "POST", body: {} }), 401, "fila Master sem sessão");
     });
 

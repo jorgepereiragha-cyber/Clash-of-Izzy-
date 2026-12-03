@@ -12,10 +12,10 @@ test("purchase requests require a valid player session and a stable idempotency 
   assert.ok(worker.includes("purchase-request-player"));
   assert.ok(worker.includes("requestKey"));
   assert.ok(worker.includes('requestKey=String(body.requestKey||"");'), "idempotency keys cannot be silently truncated");
-  assert.ok(worker.includes("existing.product_kind!==kind||Number(existing.product_id)!==itemId"));
+  assert.ok(worker.includes("keyed.product_kind!==kind||Number(keyed.product_id)!==itemId"));
   assert.ok(worker.includes("PURCHASE_KEY_PRODUCT_MISMATCH"));
   assert.ok(worker.includes("const keyed=await env.DB.prepare"), "key lookup must precede pending-product shortcut");
-  assert.ok(worker.includes("SELECT id,status,product_name,price_brl,payment_method,mp_order_id,mp_checkout_url FROM purchase_requests"));
+  assert.ok(worker.includes("SELECT id,status,product_kind,product_id,product_name,price_brl,gems_amount,payment_method,mp_order_id,mp_checkout_url FROM purchase_requests"));
   assert.ok(worker.includes("payment_method,payment_reference,request_key"));
   assert.ok(worker.includes('["mercadopago_link","manual_whatsapp","pix"].includes(requestedPaymentMethod)'));
   assert.ok(worker.includes('requestedPaymentMethod==="pix"?"pix":"manual"'));
@@ -62,7 +62,7 @@ test("official store creates an auditable per-order Mercado Pago checkout", asyn
   assert.ok(arena.includes("checkout.checkoutUrl"));
   assert.ok(arena.includes("API_BASE+'/store/purchase-request'"));
   assert.ok(arena.includes("https://wa.me/"), "WhatsApp remains available for support, not automatic payment");
-  assert.ok(arena.includes("Number(item.gems||0).toLocaleString('pt-BR')+' diamantes após confirmação'"));
+  assert.ok(arena.includes(" diamantes após confirmação · 1 compra a cada "));
   assert.ok(arena.includes("Skin de castelo · Ataque +"));
   assert.ok(arena.includes("defense_bonus_percent"));
   assert.ok(arena.includes("grid-template-columns:minmax(0,1fr) auto"));

@@ -32,3 +32,21 @@ test("arena retries state for existing saved kingdom instead of founding another
   await expect.poll(()=>states).toBe(2);
   expect(starts).toBe(0);
 });
+
+test("mobile store opens by touch and displays only daily cash packages", async ({ page }) => {
+  await page.route("**/api/game/start", route => route.fulfill({
+    status: 503, json: { error: "Conexão do reino indisponível nesta verificação da loja." }
+  }));
+  const [catalogResponse] = await Promise.all([
+    page.waitForResponse("**/api/store/catalog"),
+    page.goto("/arena.html", { waitUntil: "domcontentloaded" })
+  ]);
+  expect(catalogResponse.ok()).toBe(true);
+  await page.locator("#openShop").tap();
+
+  const catalog = page.locator("#catalog");
+  await expect(catalog.getByRole("button", { name: /1 compra a cada 24 horas/ })).toHaveCount(8);
+  await expect(catalog.getByRole("button", { name: /Skin de castelo/ })).toHaveCount(6);
+  await expect(catalog).not.toContainText(/VIP Bronze|Pacote Master|mensal/i);
+  await expect(page.getByRole("button", { name: "Suporte de pedidos no WhatsApp" })).toBeVisible();
+});

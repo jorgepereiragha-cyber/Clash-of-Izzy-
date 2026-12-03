@@ -19,11 +19,11 @@ test("the store uses D1 catalog price and grants its gems only after verified se
   assert.match(worker, /SELECT id,name,price_brl,gems FROM vip_packages ORDER BY price_brl,name/);
   assert.match(worker, /SELECT id,name,price_brl,gems FROM vip_packages WHERE id=\?/);
   assert.match(worker, /item\.price_brl/);
-  assert.match(worker, /kind==="vip_package"\?Number\(item\.gems\|\|0\):0/);
+  assert.match(worker, /\.bind\(player\.id,kingdom\.id,kind,item\.id,item\.name,item\.price_brl,item\.gems,paymentMethod/);
   assert.match(worker, /UPDATE players SET gems=gems\+\?/);
   assert.match(worker, /changes\(\)=1 AND EXISTS\(SELECT 1 FROM purchase_requests/);
   assert.match(provider, /actualCents === expectedCents/);
   assert.match(provider, /paidCents === expectedCents/);
   assert.match(arena, /price\.textContent='R\$ '\+Number\(item\.price_brl\)\.toFixed\(2\)\.replace\('\.',','\)/);
-  assert.match(arena, /Number\(item\.gems\|\|0\)\.toLocaleString\('pt-BR'\)\+' diamantes após confirmação'/);
+  assert.match(arena, /Number\(item\.gems\)\.toLocaleString\('pt-BR'\)\+' diamantes após confirmação/);
 });

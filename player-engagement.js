@@ -73,8 +73,8 @@
     $("onboardingProgress").setAttribute("aria-valuenow",String($("onboardingProgress").value));
     $("onboardingClaim").disabled = !data.eligible || busy;
     $("onboardingStatus").textContent = data.eligible
-      ? "Parabéns! Resgate 500 gemas agora. O crédito será confirmado pelo servidor."
-      : "Complete as três tarefas no reino para desbloquear 500 gemas.";
+      ? "Resgate seu pacote de boas-vindas: 500 diamantes, recursos, aceleradores e livros de EXP."
+      : "Complete as três tarefas no reino para desbloquear o pacote de boas-vindas gratuito.";
     if (!opened) { opened=true; void track("onboarding.viewed"); }
   }
   function drawDaily(data) {

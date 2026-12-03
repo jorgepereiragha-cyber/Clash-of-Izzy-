@@ -34,13 +34,9 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
+          import {REQUIRED_OFFERS} from './scripts/check-commercial-store.mjs';
           const host='https://clash-of-izzy.jorgepereiragha.workers.dev';
-          const packages=[
-            ['Pacote Inicial de Eldoria',3.99,35],['Pacote Diário de Eldoria',9.99,100],
-            ['Pacote Premium Diário de Eldoria',49.99,600],['VIP Bronze',50,500],
-            ['VIP Prata',100,1200],['VIP Ouro',250,3500],['VIP Diamante',500,8000],
-            ['VIP Lendário',1000,18000],['Pacote Master de Eldoria',399,10000]
-          ];
+          const packages=REQUIRED_OFFERS.map(item=>[item.name,item.priceCents/100,item.gems]);
           async function get(url,headers={}){
             try{
               const response=await fetch(url,{headers,method:'GET',signal:AbortSignal.timeout(12000)});

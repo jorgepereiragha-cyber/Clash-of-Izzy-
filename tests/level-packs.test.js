@@ -69,11 +69,9 @@ test("concessao por pacote fica num mesmo batch com ledger exclusivo e changes c
   assert.equal(calls[0].args[0],20);
 });
 
-test("migracao e integracao proíbem compra sem progresso e mantêm habilitacao fechada",async()=>{
+test("migrações e conciliação preservam pedidos históricos de progressão",async()=>{
   const migration=await read("migrations/0042_level_packs_p1_p8.sql");
-  const worker=await read("worker.js");
   const mp=await read("mercadopago-orders.js");
-  const arena=await read("arena.html");
   assert.match(migration,/UNIQUE \(kingdom_id,pack_level\)/);
   for (const pack of LEVEL_PACKS) {
     const price = (pack.priceCents / 100).toFixed(2);
@@ -91,14 +89,8 @@ test("migracao e integracao proíbem compra sem progresso e mantêm habilitacao 
     assert.ok(correction.includes(`SET price_brl=${(cents/100).toFixed(2)},gems=${gems}`));
     assert.ok(correction.includes(`name='${name}' AND ROUND(price_brl*100)=${formerCents} AND gems=${formerGems}`));
   }
-  assert.match(worker,/levelPacksEnabledForPlayer/);
-  assert.match(worker,/getKingdomProgression\(env,kingdom.id\)/);
-  assert.match(worker,/progression.level < levelPack.level/);
-  assert.match(worker,/FROM level_pack_claims WHERE kingdom_id=\? AND pack_level=\?/);
   assert.match(mp,/levelPackGrantStatements/);
   assert.match(mp,/levelPackMatchesOrder/);
-  assert.match(mp,/levelPacksEnabledForPlayer/);
-  assert.match(arena,/item.levelPack/);
 });
 
 test("catalogo P1-P8 segue os valores solicitados e migracao 0044 nao substitui IDs",async()=>{

@@ -18,7 +18,7 @@
 #message{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);font-size:30px;font-weight:900;text-shadow:0 3px 8px black;display:none;z-index:5;text-align:center}
 #shop{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:8;padding:16px}#shop .inside{max-width:430px;width:100%;max-height:88vh;overflow:auto;background:#17283c;border:1px solid #e0b75d;border-radius:12px;padding:20px}#catalog{display:grid;gap:7px;margin:10px 0}#catalog button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;text-align:left;width:100%;margin:0}#catalog button span{grid-column:1;grid-row:1}#catalog button small{grid-column:1;grid-row:2;display:block;color:#d7c9ab;font-size:11px;line-height:1.3}#catalog button b{grid-column:2;grid-row:1 / span 2;white-space:nowrap}#kingdomStore{margin:14px 0;text-align:left}#kingdomStore h3{color:#f1c46a;margin:12px 0 6px}#kingdomStore .storeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:8px 0}#kingdomStore .storeCard{background:#0e1a29;border:1px solid #50647b;border-radius:9px;padding:10px;min-width:0}#kingdomStore .storeCard strong{display:block;color:#f5d28c;margin-bottom:4px}#kingdomStore .storeCard small{display:block;color:#c4ced9;line-height:1.4;margin-bottom:7px}#kingdomStore .storeCard button{width:100%;margin:3px 0 0;padding:8px;font-size:12px}#kingdomStore .storeMuted{color:#aeb9c8;font-size:12px}#shop button{margin:5px;padding:10px;background:#68451f;border:1px solid #e0b75d;color:white;border-radius:7px}
 #help{position:fixed;right:10px;top:86px;z-index:2;max-width:180px;font-size:11px;opacity:.9}
-#kingdomStatus{pointer-events:auto;font-size:11px;max-width:290px;line-height:1.4}@media(max-width:650px){#kingdomStatus{max-width:160px;font-size:9px}}@media(max-width:650px){#help{display:none}.card{padding:7px;font-size:11px}.stats{gap:6px}.bar{min-width:90px}#skills{bottom:12px;left:auto;right:10px;transform:none;gap:4px}.skill{width:46px;height:50px;font-size:15px}#controls{bottom:15px}.action{padding:8px;font-size:11px}#objective{top:72px;font-size:11px}}
+#kingdomStatus{pointer-events:auto;font-size:11px;max-width:290px;line-height:1.4}@media(max-width:650px){#kingdomStatus{max-width:160px;font-size:9px}}@media(max-width:650px){#help{display:none}.card{padding:7px;font-size:11px}.stats{gap:6px}.bar{min-width:90px}#skills{bottom:calc(12px + env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:4px}.skill{width:46px;height:50px;font-size:15px}#controls{bottom:15px}#rightActions{bottom:calc(70px + env(safe-area-inset-bottom))}.action{min-height:48px;padding:8px;font-size:11px}#objective{top:72px;font-size:11px}}
 
 #openChat{position:fixed;right:12px;top:145px;z-index:4;background:#17283c;border:1px solid #e0b75d;color:#fff;border-radius:8px;padding:10px;font-weight:bold}
 #allianceChat{display:none;position:fixed;right:12px;bottom:88px;width:min(360px,calc(100vw - 24px));height:min(440px,58vh);z-index:7;background:#111e30;border:1px solid #d4a34e;border-radius:12px;box-shadow:0 8px 30px #000b;overflow:hidden;flex-direction:column;color:#fff}
@@ -98,7 +98,7 @@
  <div id="territoryList"><div class="territoryCard">Carregando territórios…</div></div>
 </section>
 <section id="materialsPanel" aria-label="Inventário de materiais"><div id="materialsHead"><h2>🏰 Materiais do Castelo</h2><button id="materialsClose" type="button">Fechar</button></div><div id="materialsList"><div class="materialItem">Carregando inventário…</div></div><div id="castleNextUpgrade" class="materialItem" style="margin-top:10px"><strong>🏰 Próxima evolução</strong><small>Carregando requisitos…</small></div><p id="materialsNote" class="materialsNote">Os materiais são conquistados em atividades do reino e usados para evoluir o Castelo. A Medalha SVIP é especial, mas não é obrigatória para subir o nível.</p></section>
-<div id="shop"><div class="inside"><h2>🛒 Loja de Eldoria</h2><p>Melhore seu herói durante a partida ou consulte os pacotes e skins oficiais.</p><button id="buyDamage">Espada solar (+25 dano) · 300 ouro</button><button id="buyHealth">Armadura (+150 vida) · 250 ouro</button><button id="buySpeed">Botas (+velocidade) · 200 ouro</button><hr><p><b>Pacotes VIP e skins oficiais</b><br>Escolha seu pacote e conclua a compra pelo checkout seguro do Mercado Pago. A liberação ocorre após a confirmação do pagamento.</p><div id="catalog">Carregando catálogo oficial…</div><div class="purchase-meta" style="display:grid;gap:8px;margin:12px 0"><label>Forma de pagamento<select id="purchaseMethod" aria-label="Forma de pagamento"><option value="mercadopago_link" selected>Mercado Pago · checkout oficial</option><option value="pix" disabled>Nubank Pix · aguardando configuração</option></select></label><p>Os pagamentos são liberados apenas quando o recebedor e a integração estiverem configurados. Mercado Pago: confirmação pelo provedor. Nubank Pix: conciliação manual no extrato antes da entrega. Não envie senhas ou códigos de acesso.</p></div><p id="purchaseNotice" role="status" aria-live="polite">Pedidos vinculados ao seu reino.</p><button id="pixSupportButton" type="button" hidden>Solicitar cobrança Nubank Pix</button><div id="pixPaymentDetails" hidden><label>Chave Pix Nubank do pedido:<input type="text" id="pixKeyValue" readonly autocomplete="off" aria-label="Chave Pix para pagar o pedido" style="width:100%;padding:10px;margin:8px 0;background:#17283c;color:#fff5de;border:1px solid #d8ad5f;border-radius:8px"></label><button id="pixCopyKey" type="button">Copiar chave Pix</button><p id="pixPaymentSummary">Confira o nome do recebedor no seu banco antes de transferir. A entrega é manual após crédito confirmado.</p></div><hr><section id="kingdomStore" aria-live="polite"><h3>🏰 Loja e Coleções do Reino</h3><p>Conecte seu reino para carregar suas moedas, itens, skins e recompensas.</p></section><button id="whatsapp">Falar sobre outros pacotes no WhatsApp</button><button id="closeShop">Fechar</button></div></div>
+<div id="shop"><div class="inside"><h2>🛒 Loja de Eldoria</h2><p>Melhore seu herói durante a partida ou consulte os pacotes e skins oficiais.</p><button id="buyDamage">Espada solar (+25 dano) · 300 ouro</button><button id="buyHealth">Armadura (+150 vida) · 250 ouro</button><button id="buySpeed">Botas (+velocidade) · 200 ouro</button><hr><p><b>Pacotes diários e skins oficiais</b><br>Escolha um pacote diário e selecione o meio de pagamento disponível. Os diamantes são liberados após a confirmação.</p><div id="catalog">Carregando catálogo oficial…</div><div class="purchase-meta" style="display:grid;gap:8px;margin:12px 0"><label>Forma de pagamento<select id="purchaseMethod" aria-label="Forma de pagamento"><option value="mercadopago_link" selected>Mercado Pago · checkout oficial</option><option value="pix" disabled>Nubank Pix · aguardando configuração</option></select></label><p>Os pagamentos são liberados apenas quando o recebedor e a integração estiverem configurados. Mercado Pago: confirmação pelo provedor. Nubank Pix: conciliação manual no extrato antes da entrega. Não envie senhas ou códigos de acesso.</p></div><p id="purchaseNotice" role="status" aria-live="polite">Pedidos vinculados ao seu reino.</p><button id="pixSupportButton" type="button" hidden>Solicitar cobrança Nubank Pix</button><div id="pixPaymentDetails" hidden><label>Chave Pix Nubank do pedido:<input type="text" id="pixKeyValue" readonly autocomplete="off" aria-label="Chave Pix para pagar o pedido" style="width:100%;padding:10px;margin:8px 0;background:#17283c;color:#fff5de;border:1px solid #d8ad5f;border-radius:8px"></label><button id="pixCopyKey" type="button">Copiar chave Pix</button><p id="pixPaymentSummary">Confira o nome do recebedor no seu banco antes de transferir. A entrega é manual após crédito confirmado.</p></div><hr><section id="kingdomStore" aria-live="polite"><h3>🏰 Loja e Coleções do Reino</h3><p>Conecte seu reino para carregar suas moedas, itens, skins e recompensas.</p></section><button id="whatsapp">Suporte de pedidos no WhatsApp</button><button id="closeShop">Fechar</button></div></div>
 <script type="module">
 import * as THREE from 'three';
 import { arenaMarchAvailability } from './scripts/arena-march-policy.js';
@@ -524,7 +524,7 @@ function updateSkillHud(){document.querySelectorAll('[data-skill]').forEach(b=>{
 function toggleShop(show){document.getElementById('shop').style.display=show?'flex':'none';if(show){refreshKingdomStore();loadCatalog()}}
 document.getElementById('attack').onclick=attack;document.querySelectorAll('[data-skill]').forEach(b=>b.onclick=()=>skill(b.dataset.skill));document.getElementById('openShop').onclick=()=>toggleShop(true);document.getElementById('closeShop').onclick=()=>toggleShop(false);
 document.getElementById('buyDamage').onclick=()=>{if(gold<300)return;gold-=300;damageBonus+=25;updateHud()};document.getElementById('buyHealth').onclick=()=>{if(gold<250)return;gold-=250;healthBonus+=150;player.max+=150;player.hp=Math.min(player.max,player.hp+150);updateHud()};document.getElementById('buySpeed').onclick=()=>{if(gold<200)return;gold-=200;speedBonus+=2;updateHud()};
-document.getElementById('whatsapp').onclick=()=>window.open('https://wa.me/5547996531437?text='+encodeURIComponent('Olá! Quero consultar os pacotes e skins do Clash of Eldoria.'),'_blank','noopener');
+document.getElementById('whatsapp').onclick=()=>window.open('https://wa.me/5547996531437?text='+encodeURIComponent('Olá! Preciso de ajuda com um pedido da loja oficial do Clash of Eldoria.'),'_blank','noopener');
 function storeCard(title,description,buttonLabel,onClick,disabled=false,artId=null){
  const card=document.createElement('article');card.className='storeCard';
  const heading=document.createElement('strong');heading.textContent=title;
@@ -776,10 +776,7 @@ async function loadCatalog(){
     const card=document.createElement('article');card.className='storeCard';
     const title=document.createElement('strong');title.textContent=pack.name;
     const detail=document.createElement('p');detail.className='muted';
-    const resources=pack.levelPack?.resources||pack.bonus?.resources||{};
-    const names={food:'comida',wood:'madeira',stone:'pedra',iron:'ferro',gold:'ouro'};
-    const rewards=Object.entries(resources).filter(([,qty])=>Number(qty)>0).map(([key,qty])=>Number(qty).toLocaleString('pt-BR')+' '+(names[key]||key)).join(' · ');
-    detail.textContent=(pack.levelPack?'Nível '+pack.levelPack.requiredLevel+'+ · ':'Master · ')+Number(pack.gems).toLocaleString('pt-BR')+' diamantes · '+rewards+(pack.bonus?.dragons?.length?' · '+pack.bonus.dragons.length+' dragões dourados':'')+' · R$ '+Number(pack.price_brl).toFixed(2).replace('.',',')+(pack.levelPack?.priceProvisional?' (preço proposto)':'');
+    detail.textContent=Number(pack.gems).toLocaleString('pt-BR')+' diamantes · R$ '+Number(pack.price_brl).toFixed(2).replace('.',',')+' · 1 compra a cada '+pack.dailyLimitHours+' horas';
     card.append(title,detail);box.append(card);
    }
    return;
@@ -789,21 +786,21 @@ async function loadCatalog(){
    note.textContent='Edição inicial: '+Number(data.skin_limit)+' skins de castelo disponíveis. Novas coleções serão liberadas em futuras atualizações.';
    box.appendChild(note);
   }
-  const entries=[...(data.packages||[]).map(x=>({...x,kind:'Pacote VIP',productKind:'vip_package'})),...(data.skins||[]).map(x=>({...x,kind:'Skin',productKind:'skin'}))];
+  const entries=[
+   ...(data.packages||[]).filter(item=>item.dailyLimitHours===24).map(x=>({...x,productKind:'vip_package'})),
+   ...(data.skins||[]).map(x=>({...x,productKind:'skin'}))
+  ];
   if(!entries.length){box.textContent='Nenhum item cadastrado no catálogo neste momento.';return}
+  const purchaseNote=document.createElement('p');purchaseNote.className='muted';
+  purchaseNote.textContent='Compras opcionais e avulsas. Sem assinatura ou renovação automática. Cada pacote diário pode ser comprado novamente após 24 horas; jogar não gera cobrança.';
+  box.appendChild(purchaseNote);
   for(const item of entries){
    const b=document.createElement('button');const label=document.createElement('span');const detail=document.createElement('small');const price=document.createElement('b');
-   label.textContent=(item.levelPack?'Pacote '+item.levelPack.phase:item.kind)+' · '+item.name;
-   const resources=item.levelPack?.resources||{};
-   const resourceNames={wood:'madeira',food:'comida',stone:'pedra',iron:'ferro',gold:'ouro'};
-   const resourceText=Object.entries(resources).filter(([,qty])=>Number(qty)>0)
-     .map(([key,qty])=>Number(qty).toLocaleString('pt-BR')+' '+(resourceNames[key]||key)).join(' · ');
-   detail.textContent=item.levelPack
-     ? 'Nível '+Number(item.levelPack.requiredLevel)+'+ · '+Number(item.gems||0).toLocaleString('pt-BR')+' diamantes · '+resourceText+' · compra única por reino'+(item.levelPack.priceProvisional?' · PREÇO PROPOSTO':'')
-     :item.productKind==='vip_package'?(item.oneTime?'MASTER · '+Number(item.gems||0).toLocaleString('pt-BR')+' diamantes + 3 dragões dourados + 175 mil recursos (uma vez por reino)':' '+Number(item.gems||0).toLocaleString('pt-BR')+' diamantes após confirmação'):'Skin de castelo · Ataque +'+Number(item.attack_bonus_percent||0).toFixed(2)+'% · Defesa +'+Number(item.defense_bonus_percent||0).toFixed(2)+'%';
-   if(item.dailyLimitHours===24)detail.textContent+=' · limite: 1 compra a cada 24 horas';
-   price.textContent='R$ '+Number(item.price_brl).toFixed(2).replace('.',',');
-   b.disabled=Boolean(item.levelPack?.priceProvisional);
+   label.textContent=item.name;
+   detail.textContent=item.productKind==='vip_package'
+    ? Number(item.gems).toLocaleString('pt-BR')+' diamantes após confirmação · 1 compra a cada '+item.dailyLimitHours+' horas'
+    : 'Skin de castelo · Ataque +'+Number(item.attack_bonus_percent||0).toFixed(2)+'% · Defesa +'+Number(item.defense_bonus_percent||0).toFixed(2)+'%';
+   price.textContent='R$ '+Number(item.price_brl).toFixed(2).replace('.',',')+' por compra';
    b.append(label,detail,price);b.addEventListener('click',()=>requestOfficialPurchase(item,item.productKind,b));
    box.appendChild(b);
   }

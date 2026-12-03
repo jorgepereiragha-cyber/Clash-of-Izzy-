@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
 import { DAILY_REWARDS,nextRewardDay } from "../daily-rewards.js";
-import { SUPPORT_TIERS } from "../support-orders.js";
+import { finalizeSupportOrder } from "../support-orders.js";
 
 const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 
@@ -48,21 +49,42 @@ test("UI de reino e rotas autenticadas estão integradas",async()=>{
   assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]) >= 54, "PWA cache must include kingdom session recovery");
 });
 
-test("contribuições voluntárias são separadas de pacotes de gemas",async()=>{
-  const [module,sql,mp,portal,apoie]=await Promise.all([
+test("contribuições históricas continuam conciliáveis, sem créditos de jogo",async()=>{
+  const [module,sql,mp,portal]=await Promise.all([
     read("support-orders.js"),read("migrations/0039_support_orders.sql"),
-    read("mercadopago-orders.js"),read("portal.html"),read("apoie.html")
+    read("mercadopago-orders.js"),read("portal.html")
   ]);
-  assert.equal(SUPPORT_TIERS.escudeiro.amountCents,1000);
-  assert.equal(SUPPORT_TIERS.cavaleiro.amountCents,5000);
-  assert.equal(SUPPORT_TIERS.senhor.amountCents,20000);
-  assert.match(sql,/UNIQUE\(player_id, request_key\)/);
-  assert.match(module,/mp_checkout_url/);
-  assert.match(module,/received===order.amount_cents/);
   assert.match(mp,/finalizeSupportOrder/);
-  assert.doesNotMatch(module,/UPDATE players SET gems|INSERT INTO player_skins/);
-  assert.match(apoie,/data-voluntary="escudeiro"/);
+  assert.doesNotMatch(module,/createSupportCheckout|UPDATE players SET gems|INSERT INTO player_skins/);
   assert.doesNotMatch(portal,/href="\/apoie\.html"/);
   assert.doesNotMatch(portal,/api\/public\/stats|supportTotalCents|id="support-goal"/);
   assert.doesNotMatch(portal,/1247|8542|clashofizzy@pix\.com/);
+
+  const db=new DatabaseSync(":memory:");
+  try{
+    db.exec("CREATE TABLE players(id INTEGER PRIMARY KEY,gems INTEGER NOT NULL); INSERT INTO players VALUES(1,100);");
+    db.exec(sql);
+    db.exec(`INSERT INTO support_orders(player_id,tier,amount_cents,request_key,external_reference,idempotency_key,mp_order_id)
+      VALUES(1,'escudeiro',1000,'historical-key','historical-reference','historical-idempotency','historical-order')`);
+    const env={DB:{prepare(query){
+      const statement=db.prepare(query);
+      return {bind(...values){return {
+        first:()=>statement.get(...values),
+        run:()=>({meta:{changes:statement.run(...values).changes}})
+      };}};
+    }}};
+    const ctx={json:payload=>payload};
+    const providerOrder={
+      external_reference:"historical-reference",status:"processed",currency:"BRL",total_amount:"10.00",
+      total_paid_amount:"10.00",transactions:{payments:[{status:"processed",paid_amount:"10.00"}]}
+    };
+    const reconcile=order=>finalizeSupportOrder(env,"historical-order",order,ctx);
+    assert.equal((await reconcile({...providerOrder,total_paid_amount:"9.99"})).pending,true);
+    assert.equal((await reconcile(providerOrder)).reused,false);
+    assert.equal((await reconcile(providerOrder)).reused,true);
+    assert.equal(db.prepare("SELECT status FROM support_orders").get().status,"approved");
+    assert.equal(db.prepare("SELECT gems FROM players").get().gems,100);
+  }finally{
+    db.close();
+  }
 });
