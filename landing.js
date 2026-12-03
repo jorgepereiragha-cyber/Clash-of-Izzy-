@@ -33,7 +33,7 @@
     if (/iphone|ipad|ipod/i.test(ua)) {
       return {
         title: "Instalar no iPhone ou iPad",
-        intro: "Adicione o Clash of Izzy à tela inicial pelo navegador.",
+        intro: "Adicione o Clash of Eldoria à tela inicial pelo navegador.",
         steps: [
           "Abra esta página no Safari.",
           "Toque em Compartilhar.",
@@ -107,7 +107,7 @@
     }
     const shareUrl = shareTarget.href;
     const payload = {
-      title: "Clash of Izzy",
+      title: "Clash of Eldoria",
       text: "Construa seu reino, fortaleça seu exército e conquiste territórios.",
       url: shareUrl
     };
