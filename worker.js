@@ -10,7 +10,7 @@ export { EldoriaRoom } from "./eldoria-room.js";
 import { notifyWorldChanged, notifyCommittedRallyMutation } from "./scripts/eldoria-world-notify.js";
 import {worldInvalidationEnabled, shardForPlayerId, roomNameForShard, parseRealtimeShard } from "./scripts/eldoria-realtime-routing.js";
 import { simulateBattle, calculateMarchDuration, planTierSettlement, prepareTierReturn, legacyPveBattleSnapshot, combatRulesVersion } from "./game-adapter.js";
-import { prepareTrainingQueueCredit } from "./training-tier-credit.js";
+import { prepareTrainingQueueCompletion, prepareTrainingQueueCredit } from "./training-tier-credit.js";
 import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,hospitalHealCost,hospitalAdmission } from "./hospital-policy.js";
 import { scienceEnabled,SCIENCE_CATALOG,sciencePercent,scienceRequirement,scienceDuration,scienceView,scienceUpgradeCost,hospitalScienceCapacity,imperialScienceCap,imperialCombatBonuses,resourceScienceMultipliers,structuralDefenseScience } from "./castle-science.js";
 import { HERO_TEMPLATES, HERO_RARITY, HERO_STAR_COST, HERO_SUMMON_RARITY_ODDS, heroView, getHeroCombatBonuses, getHeroSummonOdds } from "./hero-catalog.js";
@@ -2229,9 +2229,11 @@ async function processDueKingdomQueues(env,kingdomId=null){
   for(const queue of due.results||[]){
     try{
       const completionToken=crypto.randomUUID(),completedAt=new Date().toISOString();
-      const eligible="((queue_type='construction' AND EXISTS(SELECT 1 FROM kingdom_buildings b WHERE b.kingdom_id=kingdom_queues.kingdom_id AND b.building_type=kingdom_queues.target_key AND b.level=kingdom_queues.from_level)) OR (queue_type='research' AND COALESCE((SELECT r.level FROM research r WHERE r.kingdom_id=kingdom_queues.kingdom_id AND r.research_key=kingdom_queues.target_key),0)=kingdom_queues.from_level) OR (queue_type='training' AND target_key=? AND quantity=? AND to_level=?))";
-      const statements=[env.DB.prepare("UPDATE kingdom_queues SET status='completed',completed_at=?,completion_token=? WHERE id=? AND status='running' AND completes_at<=? AND "+eligible)
-        .bind(completedAt,completionToken,queue.id,now,queue.target_key,queue.quantity,queue.to_level)];
+      const eligible="((queue_type='construction' AND EXISTS(SELECT 1 FROM kingdom_buildings b WHERE b.kingdom_id=kingdom_queues.kingdom_id AND b.building_type=kingdom_queues.target_key AND b.level=kingdom_queues.from_level)) OR (queue_type='research' AND COALESCE((SELECT r.level FROM research r WHERE r.kingdom_id=kingdom_queues.kingdom_id AND r.research_key=kingdom_queues.target_key),0)=kingdom_queues.from_level) )";
+      const statements=[queue.queue_type==="training"
+        ? prepareTrainingQueueCompletion(env.DB,queue,{now,completedAt,completionToken})
+        : env.DB.prepare("UPDATE kingdom_queues SET status='completed',completed_at=?,completion_token=? WHERE id=? AND status='running' AND completes_at<=? AND "+eligible)
+          .bind(completedAt,completionToken,queue.id,now)];
       const guard="EXISTS(SELECT 1 FROM kingdom_queues WHERE id=? AND status='completed' AND completion_token=?)";
       // Training credit is the immediately following write; subsequent rewards and
       // journals must also stop when the transition/credit did not change a row.

@@ -11,6 +11,18 @@ export function trainingQueueTroop(queue,{maxTier=1}={}){
  }],{maxTier})[0];
 }
 
+// Recheck the queued owner, reward, and due time in the same D1 batch as the
+// credit. An older scheduler snapshot must not finish an edited order.
+export function prepareTrainingQueueCompletion(db,queue,{now,completedAt,completionToken},options){
+ trainingQueueTroop(queue,options);
+ return db.prepare(`UPDATE kingdom_queues SET status='completed',completed_at=?,completion_token=?
+ WHERE id=? AND kingdom_id=? AND queue_type='training' AND status='running'
+   AND target_key=? AND quantity=? AND to_level=? AND reward_item IS ?
+   AND completes_at=? AND completes_at<=?`)
+ .bind(completedAt,completionToken,queue.id,queue.kingdom_id,queue.target_key,queue.quantity,
+  queue.to_level,queue.reward_item,queue.completes_at,now);
+}
+
 export function prepareTrainingQueueCredit(db,queue,completionToken,options){
  const troop=trainingQueueTroop(queue,options);
  // Must immediately follow the guarded running -> completed UPDATE in the same batch.
