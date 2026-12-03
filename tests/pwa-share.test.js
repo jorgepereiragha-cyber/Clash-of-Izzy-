@@ -35,5 +35,5 @@ test("manifest opens the actual game as an installable standalone PWA", async ()
   const manifest = JSON.parse(await read("manifest.json"));
   assert.equal(manifest.start_url, "/kingdom.html");
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.short_name, "Clash of Eldoria");
+  assert.equal(manifest.short_name, "Clash Of Izzy");
 });
