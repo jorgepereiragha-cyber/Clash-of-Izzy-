@@ -157,3 +157,26 @@ test("Android: falha temporária da API não é ausência de APK e não contorna
   await expect(page.locator("#download-apk")).toHaveAttribute("href",prefix+apk);
   await expect(page.locator("#release-status-link")).toBeHidden();
 });
+
+test("Android: a reconnect during an in-flight failure retries the official lookup once",async({page})=>{
+  let calls=0, releaseFirst;
+  const waiting=new Promise(resolve=>{releaseFirst=resolve;});
+  await page.route(releases,async route=>{
+    calls++;
+    if(calls===1){
+      await waiting;
+      return route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},body:"{}"});
+    }
+    return route.fulfill({json:{draft:false,prerelease:false,tag_name:"v2.0.0",assets:[
+      {name:apk,state:"uploaded",size:4000000,digest,browser_download_url:prefix+apk},
+      {name:apk+".sha256",state:"uploaded",size:96,digest,browser_download_url:prefix+apk+".sha256"}
+    ]},headers:{"access-control-allow-origin":"*"}});
+  });
+  await page.goto("/portal.html",{waitUntil:"domcontentloaded"});
+  await expect.poll(()=>calls).toBe(1);
+  await page.evaluate(()=>{window.dispatchEvent(new Event("online"));window.dispatchEvent(new Event("online"));});
+  expect(calls).toBe(1);
+  releaseFirst();
+  await expect(page.locator("#download-apk")).toHaveAttribute("href",prefix+apk);
+  expect(calls).toBe(2);
+});

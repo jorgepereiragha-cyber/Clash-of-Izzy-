@@ -92,7 +92,7 @@ h1 .golden{color:inherit;text-shadow:inherit}
   const checksum = document.getElementById("checksum-link");
   const retry = document.getElementById("download-retry");
   const releaseStatusLink = document.getElementById("release-status-link");
-  let checking=false, unavailable=true;
+  let checking=false, unavailable=true, reconnectPending=false;
   const prefix = "/" + repo + "/releases/download/";
   async function fetchReleaseJson(path) {
     const controller = new AbortController();
@@ -168,11 +168,20 @@ h1 .golden{color:inherit;text-shadow:inherit}
         : "O APK oficial ainda não está disponível.";
       releaseStatusLink.hidden = !transientFailure;
       retry.hidden=false;
-    } finally { checking=false; }
+    } finally {
+      checking=false;
+      const shouldRetry=unavailable&&reconnectPending&&navigator.onLine!==false;
+      reconnectPending=false;
+      if(shouldRetry) void findOfficialApk();
+    }
   }
 
   retry.addEventListener("click",()=>{if(unavailable)void findOfficialApk();});
-  window.addEventListener("online",()=>{if(unavailable)void findOfficialApk();});
+  window.addEventListener("online",()=>{
+    if(!unavailable)return;
+    if(checking){reconnectPending=true;return;}
+    void findOfficialApk();
+  });
   void findOfficialApk();
 })();
 </script>
