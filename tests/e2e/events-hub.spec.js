@@ -113,3 +113,28 @@ test("calendário não apresenta progresso antigo como atual após falha e recup
  await expect(calendar.getByRole("status")).toHaveCount(0);
  await expect(calendar).not.toContainText("Ascensão Militar");
 });
+
+test("atualização de tropas limita a seleção e remove unidades indisponíveis",async({page})=>{
+ await page.setViewportSize({width:360,height:780});
+ await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),SESSION_TOKEN);
+ let troops=[{unit_type:"militia",tier:1,quantity:10}];
+ await page.route("**/api/game/state",route=>route.fulfill({json:{state:{troops,inventoryItems:[]}}}));
+ await page.route("**/api/game/event",route=>route.fulfill({json:{event:{id:1,status:"active",boss_hp_remaining:900,boss_hp_total:1000,starts_at:"2026-12-25T21:00:00Z",ends_at:"2026-12-28T03:00:00Z"},participant:null,leaderboard:[]}}));
+ await page.route("**/api/config/valhalla",route=>route.fulfill({json:{active:false}}));
+ await page.goto("/events.html");
+ const field=page.getByRole("spinbutton",{name:"Quantidade de Milícia nível 1"});
+ await field.fill("8");
+ await expect(page.locator("#attack")).toBeEnabled();
+ troops=[{unit_type:"militia",tier:1,quantity:3}];
+ await page.locator("#refresh").click();
+ await expect(field).toHaveValue("3");
+ await expect(page.locator("#attack")).toBeEnabled();
+ troops=[];
+ await page.locator("#refresh").click();
+ await expect(field).toHaveCount(0);
+ await expect(page.locator("#attack")).toBeDisabled();
+ troops=[{unit_type:"militia",tier:1,quantity:10}];
+ await page.locator("#refresh").click();
+ await expect(field).toHaveValue("0");
+ await expect(page.locator("#attack")).toBeDisabled();
+});
