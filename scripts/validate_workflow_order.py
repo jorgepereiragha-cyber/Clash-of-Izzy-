@@ -98,6 +98,24 @@ def validate(wf):
         if name in indices and lines[indices[name]] != expected:
             errors.append(f'Comandos obrigatorios alterados: {name}')
 
+    # A release must not publish a checkout that ceased to be the approved main.
+    checkouts = [s for s in steps if str(s.get('uses', '')).startswith('actions/checkout@')]
+    if len(checkouts) != 1 or checkouts[0].get('with', {}).get('fetch-depth') != 0:
+        errors.append('Checkout deve incluir historico e tags completos')
+    guard = """[[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" == "$GITHUB_SHA" ]] || { echo "::error::Main avancou ou nao pode ser confirmada; revalidar a release no SHA atual."; exit 1; }"""
+    auth = indices.get('Validar autorizacao de publicacao e identificadores')
+    publish = indices.get('Publicar release oficial com APK e checksum')
+    if auth is not None and guard not in lines[auth]:
+        errors.append('Preflight deve confirmar SHA atual da main')
+    if publish is not None:
+        body = lines[publish]
+        guards = [i for i, line in enumerate(body) if line == guard]
+        create = [i for i, line in enumerate(body) if line.startswith('gh release create ')]
+        expose = [i for i, line in enumerate(body) if line.startswith('gh release edit ') and '--draft=false' in line]
+        if (len(guards) != 2 or len(create) != 1 or len(expose) != 1
+                or not guards[0] < create[0] < guards[1] == expose[0] - 1):
+            errors.append('Confirmar SHA da main antes do draft e imediatamente antes da publicacao')
+
     # O gate protege pontos estruturais; nao substitui revisao do shell ou testes.
     for name, fragments in [
         ('Validar autorizacao de publicacao e identificadores', ['RELEASE_HOMOLOGATED', 'PUBLICAR_APK_GRATUITO']),
