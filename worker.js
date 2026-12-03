@@ -398,6 +398,9 @@ const WORLD_RESOURCE_SITES=[
   ["iron_vein","Veio de Ferro","mountain",34,-25,"iron"],
   ["old_mine","Mina Abandonada","mountain",-35,28,"iron"]
 ];
+// Match the promotion audit: a pair is too close when both axis gaps are < 8.
+const CASTLE_MIN_SPACING=8;
+const castlePositionClear=(region)=>`NOT EXISTS(SELECT 1 FROM kingdoms k WHERE k.map_region=${region} AND k.map_x>pos.x-${CASTLE_MIN_SPACING} AND k.map_x<pos.x+${CASTLE_MIN_SPACING} AND k.map_z>pos.z-${CASTLE_MIN_SPACING} AND k.map_z<pos.z+${CASTLE_MIN_SPACING})`;
 export async function ensureKingdom(env,playerId){
   // The entire foundation is one transaction. A random guard identifies
   // only the kingdom inserted by this invocation, never a legacy kingdom.
@@ -418,7 +421,7 @@ export async function ensureKingdom(env,playerId){
       "positions AS (SELECT slot,((slot%20)-10)*5 AS x,(CAST(slot/20 AS INTEGER)-10)*5 AS z FROM candidates), "+
       "reserved(x,z,clearance) AS (VALUES(0,0,10),"+WORLD_RESOURCE_SITES.map(site=>`(${site[3]},${site[4]},5)`).join(",")+"), "+
       "next_slot AS (SELECT pos.slot,pos.x,pos.z FROM positions pos "+
-      "WHERE NOT EXISTS(SELECT 1 FROM kingdoms k WHERE k.map_region=1 AND k.map_x>pos.x-8 AND k.map_x<pos.x+8 AND k.map_z>pos.z-8 AND k.map_z<pos.z+8) "+
+      "WHERE "+castlePositionClear("1")+" "+
       "AND NOT EXISTS(SELECT 1 FROM world_territories t WHERE t.map_region=1 AND t.x>pos.x-5 AND t.x<pos.x+5 AND t.z>pos.z-5 AND t.z<pos.z+5) "+
       "AND NOT EXISTS(SELECT 1 FROM resource_nodes n WHERE n.map_x>pos.x-5 AND n.map_x<pos.x+5 AND n.map_y>pos.z-5 AND n.map_y<pos.z+5) "+
       "AND NOT EXISTS(SELECT 1 FROM world_monsters m WHERE m.map_region=1 AND m.x>pos.x-5 AND m.x<pos.x+5 AND m.z>pos.z-5 AND m.z<pos.z+5) "+
@@ -426,7 +429,7 @@ export async function ensureKingdom(env,playerId){
       // If the window is full, start the next row beyond every reserved footprint.
       // Otherwise each retry would scan the same blocked slots.
       "frontier(row_number) AS (SELECT CAST(MAX("+
-      "COALESCE((SELECT MAX(map_z) FROM kingdoms WHERE map_region=1),0)+8,"+
+      "COALESCE((SELECT MAX(map_z) FROM kingdoms WHERE map_region=1),0)+"+CASTLE_MIN_SPACING+","+
       "COALESCE((SELECT MAX(z) FROM world_territories WHERE map_region=1),0)+5,"+
       "COALESCE((SELECT MAX(map_y) FROM resource_nodes),0)+5,"+
       "COALESCE((SELECT MAX(z) FROM world_monsters WHERE map_region=1),0)+5,"+
@@ -436,19 +439,29 @@ export async function ensureKingdom(env,playerId){
       "INSERT INTO kingdoms(player_id,kingdom_name,food,wood,stone,iron,gold,last_production_at,map_region,map_slot,map_x,map_z) "+
       "SELECT p.id,?,?,?,?,?,?,?,1,slot,x,z FROM chosen CROSS JOIN players p WHERE p.player_id=? AND NOT EXISTS(SELECT 1 FROM kingdoms WHERE player_id=p.id)"
       :
-      "WITH destination AS (SELECT MAX(COALESCE((SELECT MAX(realm_id) FROM realm_openings),1),"+
+      // Keep legacy realm routing, but do not create new spacing violations
+      // while canonical gameplay is disabled or being staged for promotion.
+      "WITH RECURSIVE destination AS (SELECT MAX(COALESCE((SELECT MAX(realm_id) FROM realm_openings),1),"+
       "CASE WHEN (SELECT COUNT(*) FROM kingdoms)>=1000 THEN 3 WHEN (SELECT COUNT(*) FROM kingdoms)>=700 THEN 2 ELSE 1 END) AS realm_id), "+
-      "next_slot AS (SELECT realm_id,COALESCE((SELECT MAX(map_slot)+1 FROM kingdoms WHERE map_region=destination.realm_id),0) AS slot FROM destination) "+
+      "start AS (SELECT realm_id,MAX(0,COALESCE((SELECT MAX(map_slot)+1 FROM kingdoms WHERE map_region=destination.realm_id),0)) AS slot FROM destination), "+
+      "candidates(realm_id,slot,offset) AS (SELECT realm_id,slot,0 FROM start UNION ALL SELECT realm_id,slot+1,offset+1 FROM candidates WHERE offset<127), "+
+      "positions AS (SELECT realm_id,slot,((slot%20)-10)*5 AS x,(CAST(slot/20 AS INTEGER)-10)*5 AS z FROM candidates), "+
+      "next_slot AS (SELECT pos.realm_id,pos.slot,pos.x,pos.z FROM positions pos WHERE "+castlePositionClear("pos.realm_id")+" ORDER BY pos.slot LIMIT 1), "+
+      "frontier AS (SELECT d.realm_id,CAST(MAX((SELECT MAX(z) FROM positions),"+
+      "COALESCE((SELECT MAX(map_z) FROM kingdoms WHERE map_region=d.realm_id),0)+"+CASTLE_MIN_SPACING+")/5 AS INTEGER)+11 AS row_number "+
+      "FROM destination d WHERE NOT EXISTS(SELECT 1 FROM next_slot)), "+
+      "chosen AS (SELECT realm_id,slot,x,z FROM next_slot UNION ALL SELECT realm_id,row_number*20,-50,(row_number-10)*5 FROM frontier) "+
       "INSERT INTO kingdoms(player_id,kingdom_name,food,wood,stone,iron,gold,last_production_at,map_region,map_slot,map_x,map_z) "+
-      "SELECT p.id,?,?,?,?,?,?,?,realm_id,slot,((slot%20)-10)*5,(CAST(slot/20 AS INTEGER)-10)*5 FROM next_slot CROSS JOIN players p WHERE p.player_id=? AND NOT EXISTS(SELECT 1 FROM kingdoms WHERE player_id=p.id)"
-    ).bind("Reino de Eldoria",5000,5000,3000,1000,1000,new Date().toISOString(),playerId),
+      "SELECT p.id,?,?,?,?,?,?,?,realm_id,slot,x,z FROM chosen CROSS JOIN players p WHERE p.player_id=? AND NOT EXISTS(SELECT 1 FROM kingdoms WHERE player_id=p.id)"
+    // Credit the welcome letter as part of the new kingdom, never on re-entry.
+    ).bind("Reino de Eldoria",5000+1000,5000+500,3000,1000,1000,new Date().toISOString(),playerId),
     env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT k.id,'__internal_action_guard',? FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=? AND changes()=1").bind(actionId,playerId),
     ...Object.keys(BUILDINGS).map((key,i)=>seed("INSERT INTO kingdom_buildings(kingdom_id,building_type,level,position_x,position_z) SELECT k.id,?,1,?,?",key,((i%4)-1.5)*7,Math.floor(i/4)*7-7)),
     ...Object.keys(UNITS).map(key=>seed("INSERT OR IGNORE INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT k.id,?,1,?",key,key==="militia"?30:0)),
     seed("INSERT INTO heroes(kingdom_id,hero_key,hero_name,rarity) SELECT k.id,'kael_sunwarden','Kael, Guardião do Sol','rare'"),
     seed("INSERT INTO dragons(kingdom_id,dragon_key,dragon_name) SELECT k.id,'ember_wyrm','Brasa'"),
     seed("INSERT INTO kingdom_dragons(kingdom_id,dragon_key,source) SELECT k.id,'ember_wyrm','starter'"),
-    seed("INSERT INTO kingdom_mailbox(kingdom_id,source_key,title,body,reward_key) SELECT k.id,'welcome:v1','Boas-vindas a Eldoria','Abra a mochila e receba 1.000 comida e 500 madeira.','welcome_v1'"),
+    seed("INSERT INTO kingdom_mailbox(kingdom_id,source_key,title,body,reward_key,claimed_at,read_at) SELECT k.id,'welcome:v1','Boas-vindas a Eldoria','Foram entregues automaticamente 1.000 de comida e 500 de madeira ao seu reino.','welcome_v1',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP"),
     env.DB.prepare("INSERT INTO kingdom_pets(kingdom_id,pet_id,level,experience,is_active) SELECT k.id,'pet_raven',1,0,1"+fresh+" AND EXISTS(SELECT 1 FROM pet_catalog WHERE id='pet_raven' AND active=1)").bind(playerId,actionId),
     // Marcos permanentes: 700 reinos liberam o mapa 2; 1.000 liberam o mapa 3.
     env.DB.prepare("INSERT OR IGNORE INTO realm_openings(realm_id) SELECT 2 WHERE (SELECT COUNT(*) FROM kingdoms)>=700"),
@@ -1059,7 +1072,7 @@ async function gameState(env,playerId){
   const specialCityBuildings=specialCityEnabled(env)?(await env.DB.prepare("SELECT building_type,grid_x,grid_z,width,height FROM city_special_buildings WHERE kingdom_id=? ORDER BY building_type").bind(kingdom.id).all()).results||[]:[];
   const resourceExpeditions=expeditionAccountingEnabled(env)?await listKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id}):[];
   return {serverTimeMs:Date.now(),
-    resourceExpeditions,resourceExpeditionOverflowEnabled:expeditionOverflowAccessEnabled(env),resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:canonicalWorldEnabled(env)?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
+    resourceExpeditions,resourceExpeditionOverflowEnabled:expeditionOverflowAccessEnabled(env),resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:canonicalWorldEnabled(env)?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),legacyWorldGatherEnabled:!legacyGatherAdmissionBlocked(env),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
     cityDefenses:advancedState?.[1]?.results||[],playerProgression:advancedState?.[2]||null,
     defenseCatalog:advancedState?DEFENSE_CATALOG:null,castleVip:getCastleVipState(fresh),equipmentFragments,dragonCollection,mailbox:mailRows.results||[],equipment,heroEquipment,equipmentCatalog,equipmentResearch,equipmentProgression,equipmentBonuses:activeGear,activeCastleSkin,cosmetics,castleSkins:castleSkins.results||[],heroShop,player:{player_id:p.player_id,name:p.name,nickname:p.nickname||null,gems:p.gems},pets:petState.pets,petBonuses:petState.bonuses,petGold:petState.gold,kingdom:fresh,shop,castleMaterials:CASTLE_MATERIALS,recentEvents:recentEvents.results||[],inventoryItems:inventoryItems.results||[],cityLayout:cityLayoutConfig(),buildings:buildings.results||[],troops:troops.results||[],heroes:heroes.results||[],heroInventory:(heroInventory.results||[]).map(heroView),heroSummonOdds:getHeroSummonOdds(),heroSummonHistory:heroHistory.results||[],dragon,research:research.results||[],researchBonuses:{troopDefensePercent:Math.min(30,Math.max(0,Number((research.results||[]).find(x=>x.research_key==="defense")?.level||0)))},combatBonuses:{castlePowerPercent:Math.min(30,Math.max(0,Number(fresh?.castle_level||1))),castleSkinAttackPercent:activeCastleSkin.attackPercent,castleSkinDefensePercent:activeCastleSkin.defensePercent,legendarySetActive:activeGear.legendarySetActive===true},territories:territories.results||[],marches:marches.results||[],battleReports:reports.results||[],alliance:allianceDetails,pendingInvites:pendingInvites.results||[],queues:queues.results||[],totalTroops,fieldTroops,rallyTroops,queuedTraining,armyCount,troopCapacity,marchCapacity:marchLimit,marchSlots:marchQueues,playerProfile};
 }

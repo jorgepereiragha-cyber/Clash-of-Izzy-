@@ -28,7 +28,7 @@ test("portal isolado redireciona a raiz para a propaganda, sem abrir o jogo", as
 
 test("portal isolado só publica os arquivos essenciais de marketing",async()=>{
   const env=mockEnv();
-  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/hero-emblem.svg","/assets/brand/royal-king.webp","/assets/brand/eldoria-keep.webp"];
+  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/hero-emblem.svg","/assets/brand/royal-king.webp","/assets/brand/eldoria-keep.webp","/assets/brand/eldoria-keep-cinematic.webp"];
   for(const path of allow){
     const response=await portalWorker.fetch(req(path),env);
     assert.equal(response.status,200,path);
@@ -92,9 +92,9 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
   assert.match(publicHtml,/@media\(max-width:800px\)/);
   assert.match(publicHtml,/\.royal-copy\{text-align:center/);
   assert.match(publicHtml,/src="\/assets\/brand\/royal-king\.webp"/);
-  assert.match(publicHtml,/class="eldoria-cover" src="\/assets\/brand\/eldoria-keep\.webp"/);
-  const hero = await readFile(new URL("../public-portal/assets/brand/eldoria-keep.webp",import.meta.url));
-  assert.deepEqual(hero,await readFile(new URL("../assets/brand/eldoria-keep.webp",import.meta.url)));
+  assert.match(publicHtml,/class="eldoria-cover" src="\/assets\/brand\/eldoria-keep-cinematic\.webp"/);
+  const hero = await readFile(new URL("../public-portal/assets/brand/eldoria-keep-cinematic.webp",import.meta.url));
+  assert.deepEqual(hero,await readFile(new URL("../assets/brand/eldoria-keep-cinematic.webp",import.meta.url)));
   assert.ok(hero.length < 250_000, "manter a capa abaixo de 250 kB");
   assert.match(publicHtml,/id="download-apk" aria-disabled="true"/);
   assert.doesNotMatch(publicHtml,/id="play-browser"|kingdom\.html/);

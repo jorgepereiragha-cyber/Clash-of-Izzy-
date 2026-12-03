@@ -44,9 +44,16 @@ test("Valhalla somente se apresenta como ativo quando a configuração do servid
   assert.match(active.rewardText, /125 Runas diárias/);
 });
 
-test("cada card tem arte SVG local, e nenhuma arte depende de recurso remoto", async () => {
+test("cada card tem arte local; a capa WebP tem fallback SVG e tamanho limitado", async () => {
   for (const event of EVENT_CATALOG) {
-    const path = new URL(".." + event.image, import.meta.url);
+    assert.match(event.image, /^\/assets\/art\/events\/[a-z-]+\.(?:svg|webp)$/);
+    if (event.fallbackImage) {
+      const art = await readFile(new URL(".." + event.image, import.meta.url));
+      assert.equal(art.subarray(8,12).toString("ascii"),"WEBP");
+      assert.ok(art.length < 100_000);
+      assert.match(event.fallbackImage, /^\/assets\/art\/events\/[a-z-]+\.svg$/);
+    }
+    const path = new URL(".." + (event.fallbackImage || event.image), import.meta.url);
     const svg = await readFile(path, "utf8");
     assert.match(svg, /<svg\b/);
     assert.match(svg, /<title\b/);

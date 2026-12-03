@@ -3,7 +3,8 @@ const EVENT_CATALOG = [
     key: "angel_of_death",
     name: "Anjo da Morte",
     epithet: "O Ceifador do Fim",
-    image: "/assets/art/events/angel-of-death.svg",
+    image: "/assets/art/events/angel-of-death-cinematic.webp",
+    fallbackImage: "/assets/art/events/angel-of-death.svg",
     imageAlt: "Ceifador alado diante de uma lua rubra",
     description: "Chefe mundial de fim de semana. O dano, as baixas e a classificação são calculados pelo Worker.",
     rewardMode: "actual",
@@ -127,12 +128,13 @@ export function renderWorldEventCards({ eventState = null, valhallaConfig = null
     article.dataset.rewardMode = event.rewardMode;
 
     const artwork = makeElement("img", "world-event-art");
-    artwork.src = event.image;
     artwork.alt = event.imageAlt;
     artwork.width = 640;
     artwork.height = 360;
     artwork.loading = "lazy";
     artwork.decoding = "async";
+    if (event.fallbackImage) artwork.addEventListener("error", () => { artwork.src = event.fallbackImage; }, { once: true });
+    artwork.src = event.image;
 
     const body = makeElement("div", "world-event-body");
     const top = makeElement("div", "world-event-topline");

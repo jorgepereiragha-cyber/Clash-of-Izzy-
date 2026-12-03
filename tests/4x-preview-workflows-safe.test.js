@@ -15,8 +15,15 @@ test("retired auto-migration workflow cannot mutate remote Preview from push", a
 
 test("remote 4X preview smoke requires explicit disposable-DB and UUID opt-in", async () => {
   const yaml=await read(".github/workflows/4x-preview-http-smoke.yml");
-  assert.match(yaml,/^on:\s*\n  workflow_dispatch:\s*\n    inputs:/m);
-  assert.doesNotMatch(yaml,/^\s+(?:push|pull_request|workflow_run):/m);
+  const [preflight,live]=yaml.split(/^  live-preview:\s*$/m);
+  assert.ok(preflight && live,"separate local and remote jobs");
+  assert.match(preflight,/^  pull_request:\s*$/m);
+  assert.match(preflight,/^  workflow_dispatch:\s*\n    inputs:/m);
+  assert.doesNotMatch(yaml,/^\s+(?:push|workflow_run):/m);
+  assert.match(preflight,/python3 \.github\/scripts\/d1_preview_smoke_schema\.py/);
+  assert.doesNotMatch(preflight,/secrets\.|--remote/);
+  assert.match(live,/^    needs: preview-schema-proof$/m);
+  assert.match(live,/^    if: >-\s*\n\s+github\.event_name == 'workflow_dispatch' &&/m);
   assert.match(yaml,/confirm_preview_disposable:[\s\S]*?default: false[\s\S]*?type: boolean/);
   assert.match(yaml,/confirm_preview_uuid:[\s\S]*?default: ""[\s\S]*?type: string/);
   assert.match(yaml,/inputs\.confirm_preview_disposable == true/);
@@ -27,13 +34,20 @@ test("remote 4X preview smoke requires explicit disposable-DB and UUID opt-in", 
   assert.doesNotMatch(yaml,/wrangler --config wrangler\.jsonc dev --remote/);
 });
 
-test("remote HTTP smoke validates exact free 0053 schema and no player or payment records", async () => {
-  const yaml=await read(".github/workflows/4x-preview-http-smoke.yml");
+test("remote HTTP smoke validates only exact free 0053 or verified 0057 and no player or payment records", async () => {
+  const [yaml, schema]=await Promise.all([read(".github/workflows/4x-preview-http-smoke.yml"),read(".github/scripts/d1_preview_smoke_schema.py")]);
   assert.match(yaml,/recovery\.remote_binding\("preview", token, account\)/);
   assert.match(yaml,/free\.local_reference\(\)/);
-  assert.match(yaml,/free\.read_state\(query, True, expected, seeds\)/);
+  assert.match(yaml,/smoke_schema\.inspect\(query, expected, seeds\)/);
+  assert.match(schema,/MIGRATION = "0057_hero_equipment_slots\.sql"/);
+  assert.match(schema,/history\[-1\] == MIGRATION/);
+  assert.match(schema,/free\.expected_history\(baseline, True\)/);
+  assert.match(schema,/free\.read_state\(baseline_query, True, expected, seeds\)/);
+  assert.match(schema,/schema\.get\("table:hero_equipment"\) == \(expanded if extended else legacy\)/);
+  assert.match(schema,/"table:hero_equipment_extended" not in schema/);
   for (const key of ["players","kingdoms","purchase_requests","mercadopago_orders"]) {
     assert.ok(yaml.includes('state["counts"]["'+key+'"] == 0'), key);
   }
   assert.doesNotMatch(yaml,/0041_4x_industries_defenses_progression\.sql/);
+  assert.doesNotMatch(yaml,/d1 migrations apply[^\n]*--remote/);
 });
