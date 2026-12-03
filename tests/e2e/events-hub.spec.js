@@ -118,7 +118,7 @@ test("atualização de tropas limita a seleção e remove unidades indisponívei
  await page.setViewportSize({width:360,height:780});
  await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),SESSION_TOKEN);
  let troops=[{unit_type:"militia",tier:1,quantity:10}];
- await page.route("**/api/game/state",route=>route.fulfill({json:{state:{troops,inventoryItems:[]}}}));
+ await page.route("**/api/game/state",route=>route.fulfill({json:{state:{player:{player_id:"selection-fixture"},troops,inventoryItems:[]}}}));
  await page.route("**/api/game/event",route=>route.fulfill({json:{event:{id:1,status:"active",boss_hp_remaining:900,boss_hp_total:1000,starts_at:"2026-12-25T21:00:00Z",ends_at:"2026-12-28T03:00:00Z"},participant:null,leaderboard:[]}}));
  await page.route("**/api/config/valhalla",route=>route.fulfill({json:{active:false}}));
  await page.goto("/events.html");
@@ -137,4 +137,42 @@ test("atualização de tropas limita a seleção e remove unidades indisponívei
  await page.locator("#refresh").click();
  await expect(field).toHaveValue("0");
  await expect(page.locator("#attack")).toBeDisabled();
+});
+
+
+test("tentativa pendente pertence à conta original, inclusive após troca de sessão",async({page})=>{
+ await page.addInitScript(()=>{if(!localStorage.getItem("coi_game_token"))localStorage.setItem("coi_game_token","session-A");});
+ const attacks=[];
+ await page.route("**/api/game/state",route=>{
+  const owner=route.request().headers().authorization==="Bearer session-B"?"player-B":"player-A";
+  return route.fulfill({json:{state:{player:{player_id:owner},troops:[{unit_type:"militia",tier:1,quantity:10}],inventoryItems:[]}}});
+ });
+ await page.route("**/api/game/event",route=>route.fulfill({json:{event:{id:7,status:"active",boss_hp_remaining:900,boss_hp_total:1000,starts_at:"2026-12-25T21:00:00Z",ends_at:"2026-12-28T03:00:00Z"},participant:null,leaderboard:[]}}));
+ await page.route("**/api/config/valhalla",route=>route.fulfill({json:{active:false}}));
+ await page.route("**/api/game/event/attack",route=>{
+  attacks.push({auth:route.request().headers().authorization,body:route.request().postDataJSON()});
+  if(attacks.length===1)return route.abort();
+  return route.fulfill({json:{damage:5,troopsLost:0,losses:{}}});
+ });
+ page.on("dialog",dialog=>dialog.accept());
+ await page.goto("/events.html");
+ await page.getByRole("spinbutton",{name:"Quantidade de Milícia nível 1"}).fill("4");
+ await page.locator("#attack").click();
+ await expect.poll(()=>attacks.length).toBe(1);
+ await expect(page.locator("#attack")).toBeEnabled();
+ await page.evaluate(()=>localStorage.setItem("coi_game_token","session-B"));
+ await page.reload();
+ await expect(page.locator("#message")).toContainText("Não será reenviada");
+ await expect(page.locator("#attack")).toBeDisabled();
+ await page.locator("#attack").evaluate(button=>button.dispatchEvent(new Event("click")));
+ expect(attacks).toHaveLength(1);
+ await page.evaluate(()=>localStorage.setItem("coi_game_token","rotated-session-A"));
+ await page.reload();
+ await expect(page.locator("#attack")).toHaveText(/REENVIAR ATAQUE PENDENTE/);
+ await expect(page.locator("#attack")).toBeEnabled();
+ await page.locator("#attack").click();
+ await expect.poll(()=>attacks.length).toBe(2);
+ expect(attacks[1].auth).toBe("Bearer rotated-session-A");
+ expect(attacks[1].body).toEqual(attacks[0].body);
+ await expect(page.locator("#message")).toContainText("Dano: 5");
 });
