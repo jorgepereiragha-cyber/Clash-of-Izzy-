@@ -32,3 +32,27 @@ export function decodeMarchReservation(raw,{maxTier=10}={}){
   // Preserve dispatch order for legacy shared-hospital admission priority.
   return {version:1,troops};
 }
+
+
+// Count reservations without enabling advanced tiers. Malformed/unknown records
+// reserve capacity conservatively until repaired; never treat them as empty.
+export const INVALID_MARCH_CAPACITY = 1000000000;
+export function reservedMarchTroopCount(raw){
+  try{return decodeMarchReservation(raw,{maxTier:19}).troops.reduce((sum,row)=>sum+row.quantity,0);}
+  catch{return INVALID_MARCH_CAPACITY;}
+}
+
+// SQL counterpart for the existing marches alias m. Both the preliminary
+// capacity check and the atomic training debit must use this same expression.
+export const MARCH_RESERVED_TROOPS_SQL = `CASE
+  WHEN COALESCE(json_valid(m.units_json),0)=0 THEN ${INVALID_MARCH_CAPACITY}
+  WHEN json_type(m.units_json)<>'object' THEN ${INVALID_MARCH_CAPACITY}
+  WHEN json_type(m.units_json,'$.version') IS NULL THEN
+    (SELECT COALESCE(SUM(CASE WHEN j.type='integer' AND j.value>0 THEN j.value ELSE ${INVALID_MARCH_CAPACITY} END),${INVALID_MARCH_CAPACITY}) FROM json_each(m.units_json) j)
+  WHEN json_type(m.units_json,'$.version')='integer' AND json_extract(m.units_json,'$.version')=2
+       AND json_type(m.units_json,'$.troops')='array' THEN
+    (SELECT COALESCE(SUM(CASE WHEN j.type<>'object' THEN ${INVALID_MARCH_CAPACITY}
+      WHEN json_type(j.value,'$.quantity')='integer' AND json_extract(j.value,'$.quantity')>0
+      THEN json_extract(j.value,'$.quantity') ELSE ${INVALID_MARCH_CAPACITY} END),${INVALID_MARCH_CAPACITY})
+     FROM json_each(m.units_json,'$.troops') j)
+  ELSE ${INVALID_MARCH_CAPACITY} END`;
