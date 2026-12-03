@@ -1,9 +1,9 @@
 import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
-import { throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
+import { throneVisualState, worldCastleTier, worldHomePosition } from "./scripts/world-map-visual-state.js";
 import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
-import { marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
+import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
 import { createOverflowPanel } from "./scripts/expedition-overflow-panel.js";
@@ -64,6 +64,7 @@ let busy = false;
 const worldRefreshGate=createWorldRefreshGate();
 const realmRefreshGate=createWorldRefreshGate();
 const sectorRefreshGate=createWorldRefreshGate();
+const worldClock=createServerClock();
 let mapSector=null;
 let mapViewport = { zoom: 1, panX: 0, panY: 0 };
 let tacticalBounds=tacticalWorldBounds(null);
@@ -184,6 +185,7 @@ function applyMapViewport(patch = {}) {
   });
   content.style.transform = mapViewportTransform(mapViewport);
   $("mapScale").textContent = Math.round(mapViewport.zoom * 100) + "%";
+  window.dispatchEvent(new Event("coi:map-viewport-changed"));
 }
 function mapGestureAnchor(x, y) {
   const map = $("worldMap");
@@ -215,7 +217,7 @@ export function pointInMapSector(x,z) {
   const bounds=mapSector?.bounds;
   return !bounds||(x>=bounds.minX&&x<=bounds.maxX&&z>=bounds.minZ&&z<=bounds.maxZ);
 }
-function tacticalMarches(now=Date.now()) {
+function tacticalMarches(now=worldClock.now()) {
   if (!$('worldMap').classList.contains('map-3d-fallback')) return;
   const home=tacticalHome();
   for (const marker of $('mapContent').querySelectorAll('.tactical-march')) {
@@ -253,6 +255,7 @@ function renderMap() {
     territories: mapTerritories(),
     sectorBounds:mapSector?.bounds,
     marches: state.marches || [],
+    marchNow: worldClock.now,
     resourceExpeditions:state.resourceExpeditions||[],
     kingdomId: state.kingdom?.id || 0,
     worldCoordinateSpace:state.worldCoordinateSpace,
@@ -267,13 +270,21 @@ function renderMap() {
   const homeLocation=tacticalHome();
   const projectedHome=projectTacticalPoint(homeLocation.x,homeLocation.z);
   const homeName=state.kingdom.kingdom_name||"Seu castelo";
-  const homeKey=JSON.stringify([visualState.castleSkinId,homeName]);
+  const homeLevel=Number.isSafeInteger(visualState.castleLevel)&&visualState.castleLevel>0?visualState.castleLevel:1;
+  const homeKey=JSON.stringify([visualState.castleSkinId,homeName,homeLevel]);
   if(pointInMapSector(homeLocation.x,homeLocation.z)&&projectedHome){
     if(!homeMarker||homeMarker.key!==homeKey||homeMarker.node.parentNode!==root){
       homeMarker?.node.remove();
       const home=make("div","map-center");
-      const homeArt=createEntityArtElement({kind:"symbol",src:"/assets/art/buildings/icons.svg#"+castleCityArtId(visualState.castleSkinId),viewBox:"0 0 100 90"},document);
-      home.append(homeArt,make("small","",homeName));
+      const skinArt=castleCityArtId(visualState.castleSkinId);
+      const homeTier=worldCastleTier(homeLevel);
+      const homeArtId=skinArt==="castle"&&homeTier>1?"castle-stage-"+homeTier:skinArt;
+      const homeArt=createEntityArtElement({kind:"symbol",src:"/assets/art/buildings/icons.svg#"+homeArtId,viewBox:"0 0 100 90"},document);
+      const homeCaption=make("small","",homeName+" · ");
+      homeCaption.append(make("span","home-castle-level","Nv. "+fmt(homeLevel)));
+      home.setAttribute("role","img");
+      home.setAttribute("aria-label",homeName+", castelo nível "+fmt(homeLevel));
+      home.append(homeArt,homeCaption);
       homeMarker={key:homeKey,node:home};
       newMarkers.append(home);
     }
@@ -358,7 +369,7 @@ function renderMap() {
   for (const [index,march] of worldRenderMarches(visualState).entries()) {
     if(march.status!=="marching"&&march.expeditionPhase!=="gathering")continue;
     const target=march.expeditionTarget||(march.march_type==="hunt"?{x:march.monster_x,z:march.monster_z}:
-      territoryById.get(Number(march.target_territory_id)));
+      canonicalMarchTarget(march,visualState.worldCoordinateSpace)||territoryById.get(Number(march.target_territory_id)));
     if(!target||target.x==null||target.z==null)continue;
     const cue=expeditionVisualCue(march);
     const baseId=JSON.stringify([march.expeditionId?"expedition":"legacy",march.id??null]);
@@ -510,6 +521,7 @@ function renderTroops() {
   updateActionButtons();
   updateMarchCapacityLabel();
 }
+function legacyWorldGatherEnabled(){return state?.legacyWorldGatherEnabled!==false;}
 function updateActionButtons() {
   const territory = getSelectedTerritory();
   const total=Object.values(selectedUnits).reduce((sum,value)=>sum+Math.max(0,Math.floor(Number(value)||0)),0);
@@ -519,7 +531,7 @@ function updateActionButtons() {
   const isThrone = territory?.territory_kind === "throne";
   const canVisit = Boolean(territory && !isCastle && !isThrone && territoryOwner(territory) !== "Outro reino");
   const hunting=Boolean(selectedHunt);
-  for(const id of ["gather","scout","attack"])$(id).hidden=hunting||Boolean(selectedResourceNode);
+  for(const id of ["gather","scout","attack"])$(id).hidden=hunting||Boolean(selectedResourceNode)||(id==="gather"&&!legacyWorldGatherEnabled());
   $("hunt").hidden=!hunting;
   $("hunt").disabled=busy||!hasTroops||!marchAvailable||!hunting||Boolean(huntRestriction());
   if(hunting){
@@ -529,7 +541,7 @@ function updateActionButtons() {
     $("marchHint").textContent=huntRestriction()||
       (damage?"Dano previsto: "+fmt(Math.min(damage,selectedHunt.monster.hp))+" PV. ":"Escolha a formação. ")+"As tropas retornam após a expedição.";
   }
-  $("gather").disabled = busy || !canVisit || !["food","wood","stone","iron"].includes(territory?.resource_type) || !hasTroops || !marchAvailable;
+  $("gather").disabled = !legacyWorldGatherEnabled() || busy || !canVisit || !["food","wood","stone","iron"].includes(territory?.resource_type) || !hasTroops || !marchAvailable;
   $("scout").disabled = busy || !canVisit || !hasTroops || !marchAvailable;
   $("attack").disabled = busy || !territory || isCastle || isThrone || Boolean(territory.owner_kingdom_id) || !hasTroops || !marchAvailable;
   const siegeTotal=Object.values(selectedUnits).reduce((n,q)=>n+Number(q||0),0);
@@ -620,7 +632,7 @@ function renderDetails() {
     addStat(grid, "Terreno", terrain.label);
     addStat(grid, "Recurso", resource.label);
     addStat(grid, "Produção", fmt(territory.resource_rate) + " / hora");
-    if(["food","wood","stone","iron"].includes(territory.resource_type)&&territoryOwner(territory)!=="Outro reino")
+    if(legacyWorldGatherEnabled()&&["food","wood","stone","iron"].includes(territory.resource_type)&&territoryOwner(territory)!=="Outro reino")
       addStat(grid,"Coleta por marcha",fmt(state.worldGatherFixedAmount??Math.max(1,Number(territory.resource_rate)||90))+" "+resource.label.toLocaleLowerCase("pt-BR"));
     addStat(grid, "Nível", fmt(territory.level || 1));
     if (territory.alliance_id != null) addStat(grid, "Aliança controladora", territory.controlling_alliance_tag ? "[" + territory.controlling_alliance_tag + "]" : "Território reivindicado");
@@ -632,11 +644,13 @@ function renderDetails() {
     ? "Castelo de outro comandante detectado. Você pode consultar comandante, poder e aliança; o envio de ataques PvP será ativado na Fase 10."
     : territory.owner_kingdom_id && territoryOwner(territory) === "Outro reino"
       ? "Este território pertence a outro jogador e não está disponível para coleta."
-      : "Escolha as tropas e uma ação. O servidor confirma custos, disponibilidade e resultado.";
+      : !legacyWorldGatherEnabled() && state?.resourceExpeditionDispatchEnabled === true && ["food","wood","stone","iron"].includes(territory.resource_type)
+        ? "Para coletar, selecione um nó de recursos no mapa e escolha Enviar coleta."
+        : "Escolha as tropas e uma ação. O servidor confirma custos, disponibilidade e resultado.";
   renderTroops();
 }
 const marchCountdownRows = [];
-function updateMarchCountdowns(now = Date.now()){
+function updateMarchCountdowns(now = worldClock.now()){
   for(const {march,label,bar} of marchCountdownRows){
     const countdown=marchCountdown(march,now);
     if(!countdown)continue;
@@ -833,6 +847,7 @@ function applyWorldState(response){
   if (!nextState.kingdom) throw new Error("O servidor não retornou o reino.");
   const oldThrone=state?.throne||null;
   const previousRealm=Number(state?.kingdom?.map_region||1);
+  worldClock.sync(nextState.serverTimeMs);
   state = nextState;
   overflowPanel.configure({enabled:state.resourceExpeditionOverflowEnabled===true,kingdomId:Number(state.kingdom.id),token});
   if(previousRealm!==Number(state.kingdom.map_region||1)){
@@ -903,7 +918,7 @@ async function sendMarch(marchType) {
   const target=hunting?selectedHunt?.monster:territory;
   const units = getMarchFormation();
   if (!target || !Object.keys(units).length || (hunting&&huntRestriction())) return;
-  if(marchType==="gather"&&!["food","wood","stone","iron"].includes(territory.resource_type))return;
+  if(marchType==="gather"&&(!legacyWorldGatherEnabled()||!["food","wood","stone","iron"].includes(territory.resource_type)))return;
   const total=Object.values(units).reduce((sum,value)=>sum+Number(value||0),0);
   const max=Number(state?.marchCapacity?.maximum||0);
   if(Number(state?.marchSlots?.available??1)<1){

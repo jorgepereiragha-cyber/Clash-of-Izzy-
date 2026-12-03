@@ -4,7 +4,23 @@ export function marchTimestamp(value){
  // Interpret D1 UTC timestamps consistently, including fractional seconds.
  const input=value.trim().replace(" ","T");
  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/i.test(input))return NaN;
- return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(input)?input:input+"Z");
+ const timestamp=Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(input)?input:input+"Z");
+ return timestamp>0?timestamp:NaN;
+}
+
+export function createServerClock(monotonicNow = () => performance.now(), localNow = Date.now){
+ let serverTime=null;
+ let receivedAt=0;
+ return {
+  sync(serverTimeMs){
+   if(!Number.isSafeInteger(serverTimeMs)||serverTimeMs<=0||serverTimeMs>8.64e15)return;
+   serverTime=serverTimeMs;
+   receivedAt=monotonicNow();
+  },
+  now(){
+   return serverTime===null?localNow():serverTime+Math.max(0,monotonicNow()-receivedAt);
+  }
+ };
 }
 export function marchVisualProgress(now,start,end){
  if(![now,start,end].every(Number.isFinite)||end<=start)return 0;
@@ -14,6 +30,11 @@ export function marchVisualPoint(origin,target,progress){
  const t=Number.isFinite(progress)?Math.max(0,Math.min(1,progress)):0;
  const dx=target.x-origin.x,dz=target.z-origin.z;
  return {x:origin.x+dx*t,z:origin.z+dz*t,heading:Math.atan2(dx,dz)};
+}
+
+export function canonicalMarchTarget(march, coordinateSpace){
+ if(coordinateSpace!=="absolute-v1"||!Number.isSafeInteger(march.target_x)||!Number.isSafeInteger(march.target_z))return null;
+ return {x:march.target_x,z:march.target_z};
 }
 
 // Visual formations inspired by RTS conventions, not combat or speed modifiers.
@@ -50,7 +71,7 @@ export function planMarchRepresentatives(value,budget){
 export function marchCountdown(march, now = Date.now()){
  if(march?.status !== "marching" || !Number.isFinite(now))return null;
  const start=marchTimestamp(march.started_at),end=marchTimestamp(march.arrives_at);
- if(!Number.isFinite(end))return null;
+ if(!Number.isFinite(end)||(Number.isFinite(start)&&end<=start))return null;
  const seconds=Math.max(0,Math.ceil((end-now)/1000));
  const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds/60)%60;
  const label=[hours,minutes,seconds%60].map(n=>String(n).padStart(2,"0")).join(":");

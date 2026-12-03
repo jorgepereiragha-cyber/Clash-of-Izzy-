@@ -44,10 +44,11 @@ jobs:
               "assets/brand/hero-emblem.svg",
               "assets/brand/royal-king.webp",
               "assets/brand/eldoria-keep.webp",
+              "assets/brand/eldoria-keep-cinematic.webp",
           }
           public = Path("public-portal")
           found = {p.relative_to(public).as_posix() for p in public.rglob("*") if p.is_file()}
           assert found == allowed, f"Asset inesperado ou ausente: {found ^ allowed}"
           assert (public / "portal.html").read_bytes() == Path("portal.html").read_bytes(), "Copia da propaganda desatualizada"
-          print("Portal contém exclusivamente sete assets promocionais permitidos.")
+          print("Portal contém exclusivamente oito arquivos promocionais permitidos.")
           PY

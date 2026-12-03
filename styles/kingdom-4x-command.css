@@ -67,6 +67,20 @@
 }
 .coi-command-metrics small{font-size:10px;letter-spacing:.04em;color:#c4d3df}
 .coi-command-metrics strong{font-size:clamp(15px,2vw,21px);color:#ffda95;font-variant-numeric:tabular-nums}
+.coi-commander-profile{margin:0 0 14px;color:#e5edf4}
+.coi-commander-profile summary{cursor:pointer;color:var(--fourx-gold);font-weight:700;min-height:44px;line-height:44px}
+.coi-commander-profile summary:focus-visible{outline:3px solid #ffe5a9;outline-offset:2px}
+.coi-profile-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px}
+.coi-profile-columns section{min-width:0;padding:12px;border:1px solid #c49b596b;border-radius:8px;background:#0b1a29cc}
+.coi-profile-columns h2{margin:0 0 10px}
+.coi-profile-columns progress{width:100%;accent-color:var(--fourx-gold)}
+.coi-profile-columns dl{display:grid;grid-template-columns:1fr auto;gap:7px;margin:0}
+.coi-profile-columns dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.coi-profile-columns dl :nth-last-child(-n+2){color:var(--fourx-gold);font-weight:700}
+.coi-profile-columns ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0;list-style:none}
+.coi-profile-columns li{display:grid;gap:4px;padding:6px;border-radius:5px;background:#15283d;overflow-wrap:anywhere}
+.coi-profile-columns li span{font-size:12px;color:#c4d3df}
+.coi-profile-columns a{display:inline-flex;align-items:center;min-height:44px;color:var(--fourx-gold);text-decoration:underline}
 .coi-command-orders{
   grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:10px 12px;background:#070f1da8;border:1px solid rgba(207,169,99,.35);

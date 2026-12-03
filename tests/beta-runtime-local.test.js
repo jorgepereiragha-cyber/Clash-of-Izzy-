@@ -247,6 +247,13 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(state.status, 200, "state responds after game start");
     assert.equal(state.data.state?.kingdom?.id, start.data.state.kingdom.id);
     assert.equal(state.data.state?.advanced4xEnabled, true);
+    const profile=state.data.state.playerProfile;
+    assert.equal(profile.level,state.data.state.playerProgression.level);
+    assert.equal(profile.power.total,state.data.state.kingdom.power);
+    assert.equal(profile.power.total,Object.values(profile.power.sources).reduce((sum,value)=>sum+value,0));
+    assert.deepEqual(profile.stamina,{current:120,max:120,nextRecoveryAt:null});
+    assert.equal(profile.equippedSlots.length,8);
+    assert.equal(profile.equippedSlots.at(-1).locked,true);
     const monsters = await http(base, "/api/game/world-monsters", {cookie,bearer:start.data.token});
     assert.equal(monsters.status,200,"D1-backed monster preview responds");
     assert.equal(monsters.data.enabled,true);
@@ -414,12 +421,20 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.deepEqual(upgradedView.elementalSkill,dragonPreview.elementalSkill);
     assert.equal((await actionFor(cookie,start.data.token,dragonAction)).status,409,"dragon replay cannot charge again");
     assert.equal(Number((await getStateFor(cookie,start.data.token)).dragon.level),Number(legacyBefore.dragon.level)+1);
-    const welcome = legacyBefore.mailbox.find(mail=>mail.reward_key==="welcome_v1"&&!mail.claimed_at);
-    assert.ok(welcome,"starter mail exists");
-    const claimed = await actionFor(cookie,start.data.token,{type:"mail_claim",mailId:welcome.id});
-    assert.equal(claimed.status,200,"starter mail reward can be claimed");
+    const welcome = legacyBefore.mailbox.find(mail=>mail.reward_key==="welcome_v1");
+    assert.ok(welcome?.claimed_at,"new kingdom has a welcome receipt without manual claim");
+    assert.equal(welcome.read_at,welcome.claimed_at);
     assert.equal((await actionFor(cookie,start.data.token,{type:"mail_claim",mailId:welcome.id})).status,409,
-      "starter reward cannot be duplicated");
+      "automatic welcome reward cannot be received again");
+    // Turn the disposable local fixture into its historical, unclaimed shape.
+    // A pre-upgrade realm must still be able to claim its pending letter once.
+    await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--command",
+      "UPDATE kingdoms SET food=food-1000,wood=wood-500 WHERE id="+Number(legacyBefore.kingdom.id)+"; "+
+      "UPDATE kingdom_mailbox SET claimed_at=NULL,read_at=NULL WHERE id="+Number(welcome.id)]);
+    const claimed = await actionFor(cookie,start.data.token,{type:"mail_claim",mailId:welcome.id});
+    assert.equal(claimed.status,200,"historical starter mail retains the manual claim path");
+    assert.equal((await actionFor(cookie,start.data.token,{type:"mail_claim",mailId:welcome.id})).status,409,
+      "historical starter reward cannot be duplicated");
     const legacyState = await getStateFor(cookie,start.data.token);
     assert.equal(Number(legacyState.heroes.find(h=>h.hero_key===starterHero.hero_key).level),Number(starterHero.level)+1);
     assert.equal(Number(legacyState.dragon.level),Number(legacyBefore.dragon.level)+1);

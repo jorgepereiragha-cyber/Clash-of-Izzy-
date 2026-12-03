@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {runInNewContext} from "node:vm";
 import {selectKingdomQualityProfile,calculateKingdomPixelRatio} from "../scripts/kingdom-quality.js";
+import {canonicalMarchTarget,createServerClock} from "../scripts/march-visual-path.js";
+import {worldCastleTier} from "../scripts/world-map-visual-state.js";
 const mid={deviceMemory:6,hardwareConcurrency:8,maxTextureSize:4096,viewportWidth:390};
 const strong={deviceMemory:8,hardwareConcurrency:8,maxTextureSize:8192,viewportWidth:390};
 test("automatic mobile starts lighter without changing desktop or manually selected safe tiers",()=>{
@@ -68,7 +70,7 @@ test("hidden world skips drawing and resumes with current state",async()=>{
  let renders=0,projections=0,positions=0,syncs=0;
  const ctx={disposed:false,contextLost:false,renderer:{render(){renders++;}},scene:{},camera:{},
   document:{hidden:true},sceneInViewport:true,hiddenFramesSkipped:0,renderCount:0,
-  projectTerritories(){projections++;},updateMarchPositions(){positions++;},syncMarchAnimation(){syncs++;}};
+  marchNow:()=>1234,projectTerritories(){projections++;},updateMarchPositions(now){assert.equal(now,1234);positions++;},syncMarchAnimation(){syncs++;}};
  runInNewContext(drawSource+resumeSource,ctx);
  ctx.draw();assert.equal(renders,0);
  ctx.document.hidden=false;ctx.sceneInViewport=false;ctx.draw();assert.equal(renders,0);
@@ -131,8 +133,8 @@ test("world map reuses markers, updates visible content, and evicts unloaded ent
  const ctx={state,window,document,Event:class{},mapSector:null,tacticalBounds:null,selectedTerritoryId:1,selectedHunt:null,selectedResourceNode:null,
   $:id=>id==="mapContent"?root:map,make:node,fmt:String,RESOURCE:{wood:{label:"Madeira",icon:"W"}},TERRAIN:{forest:{label:"Floresta"}},
   tacticalHome:()=>({x:0,z:0}),mapTerritories:()=>state.territories,tacticalWorldBounds:()=>({}),projectTacticalPoint:(x,z)=>({left:x,top:z}),pointInMapSector:()=>true,
-  createEntityArtElement:()=>node("art"),castleCityArtId:String,worldResourceArt:()=>node("resource-art"),territoryOwner:t=>t.owner_kingdom_id?"Outro reino":"Território neutro",
-  throneVisualState:()=> "shield",worldRenderMarches:s=>s.marches,expeditionVisualCue:m=>m.cue||null,marchTimestamp:Number,
+  createEntityArtElement:({src})=>{const art=node("art");art.dataset.src=src;return art;},castleCityArtId:id=>Number(id)===0?"castle":String(id),worldCastleTier,worldResourceArt:()=>node("resource-art"),territoryOwner:t=>t.owner_kingdom_id?"Outro reino":"Território neutro",
+  throneVisualState:()=> "shield",worldRenderMarches:s=>s.marches,expeditionVisualCue:m=>m.cue||null,marchTimestamp:Number,canonicalMarchTarget,worldClock:createServerClock(),
   tacticalMarches(){},applyMapViewport(){},renderDetails(){detailCalls++}};
  runInNewContext(render,ctx);
  const markers=()=>root.children.filter(n=>n.className.includes("tactical-march"));
@@ -145,6 +147,12 @@ test("world map reuses markers, updates visible content, and evicts unloaded ent
  assert.equal(window.__coiWorldMapButtons.get(1),first);assert.equal(first.children[0],firstArt);
  assert.equal(window.__coiWorldMapButtons.get(2),castle);assert.equal(markers()[0],march);
  assert.equal(root.children.find(n=>n.className==="map-center"),home);assert.equal(focusCalls,1);
+ assert.match(home.children[0].dataset.src,/#castle$/);
+ state.kingdom.castle_level=10;ctx.renderMap();
+ const upgradedHome=root.children.find(n=>n.className==="map-center");
+ assert.notEqual(upgradedHome,home);assert.equal(home.parentNode,null);
+ assert.match(upgradedHome.children[0].dataset.src,/#castle-stage-2$/);
+ assert.match(upgradedHome.getAttribute("aria-label"),/nível 10/);
  first.listeners.get("click")();assert.equal(detailCalls,1);
  state.territories[1].castle_level=4;state.territories[1].power=20;
  ctx.renderMap();assert.equal(window.__coiWorldMapButtons.get(2),castle);

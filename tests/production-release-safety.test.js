@@ -1,8 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
+
+test("Workers Builds não publica a main com a configuração padrão", async () => {
+  const config = JSON.parse(await read("wrangler.jsonc"));
+  const script = "scripts/check-workers-build-branch.mjs";
+  assert.equal(config.build.command, "node " + script + " && npm run vendor:three");
+  const scriptPath = fileURLToPath(new URL("../" + script, import.meta.url));
+  const run = (context, branch) => spawnSync(process.execPath, [scriptPath], {
+    env: { ...process.env, WORKERS_CI: context, WORKERS_CI_BRANCH: branch },
+    encoding: "utf8",
+  });
+  for (const branch of ["main", "refs/heads/main", ""]) {
+    const result = run("1", branch);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /eldoria-4x-code-only-promotion\.yml/);
+  }
+  assert.equal(run("1", "fix/eldoria-preview").status, 0);
+  assert.equal(run("", "main").status, 0);
+});
 
 test("primeiro lançamento exige despacho manual, main e ambiente protegido", async () => {
   const workflow = await read(".github/workflows/primeiro-lancamento-clash-izzy.yml");

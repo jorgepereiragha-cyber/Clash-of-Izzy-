@@ -627,10 +627,11 @@ test("resource snapshot failure disables mutations while preserving map inspecti
  const ui=await read("rally-ui.js");
  const start=ui.indexOf("async function loadRallyState("),end=ui.indexOf("function init(",start);
  const node={id:"node_001"};
- let renders=0,success=false;
+ let renders=0,success=false,syncedTime=0;
  const context={token:"current",readRallySession:()=>({token:"current"}),rallySnapshotFresh:true,
   nodes:[node],rallies:[],inAlliance:true,collectReturnEnabled:true,selectedNodeId:null,
-  api:async()=>{if(!success)throw Error("offline");return {nodes:[node],rallies:[],in_alliance:true,collect_return_enabled:true};},
+  api:async()=>{if(!success)throw Error("offline");return {nodes:[node],rallies:[],in_alliance:true,collect_return_enabled:true,serverTimeMs:1234};},
+  rallyClock:{sync(time){syncedTime=time;}},
   updateResourceLevels(){},renderMapNodes(){},renderNodeList(){renders++;},renderRallies(){renders++;},notify(){}};
  const load=runInNewContext(ui.slice(start,end)+"\nloadRallyState",context);
  await load();
@@ -640,6 +641,7 @@ test("resource snapshot failure disables mutations while preserving map inspecti
  success=true;
  await load();
  assert.equal(context.rallySnapshotFresh,true);
+ assert.equal(syncedTime,1234);
  assert.equal(renders,4);
  assert.match(ui,/if\(!rallySnapshotFresh\)\{notify\(/);
  assert.match(ui,/busy\|\|!rallySnapshotFresh\|\|amount<1/);

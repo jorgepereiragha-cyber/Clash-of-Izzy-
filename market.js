@@ -21,7 +21,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     training:["train_1h","train_8h"],
     research:["res_1h","res_8h"]
   };
-  let state = null, busy = false, outdated = false, clockOffset = null, retryAfter = 0;
+  let state = null, busy = false, outdated = false, clockOffset = null, retryAfter = 0, resumePending = false;
   function token(){
     let readable=false;
     // A falha de um armazenamento não pode ocultar uma sessão válida no outro.
@@ -36,6 +36,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     return "";
   }
   async function request(path,options={}){
+    if(navigator.onLine===false)throw new Error("Sem conexão. O mercado será atualizado ao reconectar.");
     const auth=token();
     if(!auth)throw new Error("Entre no seu reino antes de usar o mercado.");
     const response=await fetch(path,{
@@ -298,7 +299,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     if(next){
       const current=serverNow(),expired=next<=current;
       $("merchant-refresh").textContent=expired?"Nova rotação · sincronizando…":"Renova em "+durationText((next-current)/1000);
-      if(expired&&!document.hidden&&!busy&&performance.now()>=retryAfter){
+      if(expired&&!document.hidden&&!busy&&navigator.onLine!==false&&performance.now()>=retryAfter){
         retryAfter=performance.now()+15000;
         refresh("Nova rotação sincronizada.");
       }
@@ -334,6 +335,12 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
       const same=[...document.querySelectorAll("button[data-action]:not(:disabled)")].find(control=>
         Object.entries(previous.dataset).every(([key,value])=>control.dataset[key]===value));
       if(same&&document.activeElement===document.body)same.focus({preventScroll:true});
+    }
+    if(resumePending){
+      resumePending=false;
+      if((outdated||!state)&&!document.hidden&&navigator.onLine!==false)queueMicrotask(()=>{
+        void refresh("Mercado sincronizado com o reino.");
+      });
     }
   }
   async function refresh(message=""){
@@ -385,7 +392,17 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
   $("merchant-affordable").addEventListener("change",()=>{if(state)renderExchange();});
   $("market-category").addEventListener("change",()=>{if(state)renderOfficialShop();});
   $("market-refresh").addEventListener("click",()=>refresh("Mercado e inventário atualizados."));
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state)refresh();});
+  window.addEventListener("offline",()=>{
+    outdated=true;
+    document.querySelectorAll("button[data-action]").forEach(control=>{control.disabled=true;});
+    setStatus("Sem conexão. O mercado será atualizado ao reconectar.","error");
+  });
+  window.addEventListener("coi:app-resume",event=>{
+    const reason=event.detail?.reason;
+    if(reason==="initial"||document.hidden||navigator.onLine===false)return;
+    if(busy){if(reason==="online")resumePending=true;return;}
+    void refresh("Mercado sincronizado com o reino.");
+  });
   setInterval(tick,1000);
   refresh("Mercado sincronizado com o reino.");
 })();

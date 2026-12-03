@@ -66,3 +66,17 @@ test("mercado aparece na navegação e fica disponível no shell offline", async
   assert.match(page, /lang="pt-BR"/);
   assert.match(page, /id="market-status"/);
 });
+
+test("mercado usa o ciclo de reconexão sem repetir compras",async()=>{
+ const [page,ui,runtime]=await Promise.all([read("market.html"),read("market.js"),read("scripts/pwa-runtime.js")]);
+ assert.match(page,/src="\/scripts\/pwa-runtime\.js"/);
+ assert.match(runtime,/appResumed\("online"\)/);
+ const start=ui.indexOf('window.addEventListener("coi:app-resume"');
+ const handler=ui.slice(start,ui.indexOf("setInterval(tick",start));
+ assert.match(handler,/reason==="initial"\|\|document\.hidden\|\|navigator\.onLine===false/);
+ assert.match(handler,/if\(busy\)\{if\(reason==="online"\)resumePending=true/);
+ assert.match(handler,/void refresh\(/);
+ assert.doesNotMatch(handler,/perform\(|\/api\/game\/action|method:"POST"/);
+ assert.doesNotMatch(ui,/addEventListener\("visibilitychange"/);
+ assert.match(ui,/if\(\(outdated\|\|!state\).*queueMicrotask/);
+});
