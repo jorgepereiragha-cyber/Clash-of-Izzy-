@@ -181,3 +181,22 @@ jobs:
           path: test-results/4x-mobile-preview/
           retention-days: 14
           if-no-files-found: ignore
+  require-remote-proof:
+    name: Exigir homologacao remota em disparo manual
+    needs: [preview-schema-proof, live-preview]
+    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Rejeitar homologacao ignorada, cancelada ou com falha
+        shell: bash
+        env:
+          SCHEMA_RESULT: ${{ needs.preview-schema-proof.result }}
+          LIVE_RESULT: ${{ needs.live-preview.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$SCHEMA_RESULT" != success || "$LIVE_RESULT" != success ]]; then
+            echo "::error::Homologacao manual incompleta: schema=$SCHEMA_RESULT; live=$LIVE_RESULT. Verifique a branch autorizada, a confirmacao explicita e o UUID Preview."
+            exit 1
+          fi
+          echo "REMOTE_PREVIEW_PROOF=success"
