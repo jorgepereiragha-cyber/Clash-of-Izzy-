@@ -65,7 +65,7 @@ test('APK client keeps city navigation and official game backend separate', () =
 
 test('Tela de abertura nativa usa a identidade do jogo e libera acesso quando a pagina conclui', () => {
   assert.match(activity, /GradientDrawable\.Orientation\.TOP_BOTTOM/);
-  assert.match(activity, /loadingTitle\.setText\("CLASH OF ELDORIA"\)/);
+  assert.match(activity, /loadingTitle\.setText\("CLASH OF IZZY"\)/);
   assert.match(activity, /loadingPanel\.setVisibility\(View\.GONE\)/);
   assert.match(activity, /if \(!hasLoadedPage\) \{\s*loadingPanel\.setVisibility\(View\.VISIBLE\);\s*startupProgress\.setProgress\(0\);/);
   assert.match(activity, /progress\.setProgressTintList/);
@@ -193,4 +193,11 @@ test('abertura nativa tem progresso real, visualização protegida e não libera
   const finished=activity.slice(activity.indexOf('public void onPageFinished(WebView view'),activity.indexOf('public void onReceivedSslError(WebView view'));
   assert.ok(finished.indexOf('postVisualStateCallback')<finished.indexOf('loadingPanel.setVisibility(View.GONE)'));
   assert.match(finished,/startupProgress\.setProgress\(100\);/);
+});
+
+
+test('Prazo da abertura inicia antes de loadUrl e não depende do primeiro callback',()=>{
+  assert.match(activity,/offlinePanel\.setVisibility\(View\.GONE\);\s*(?:\/\/[^\n]*\n\s*)?scheduleStartupTimeout\(\);\s*webView\.loadUrl\(GAME_URL\);/);
+  assert.match(activity,/if \(pendingLoadTimeout == null\) scheduleStartupTimeout\(\);/);
+  assert.match(activity,/hasLoadedPage = false;\s*mainFrameFailed = false;\s*loadingPanel\.setVisibility\(View\.VISIBLE\);\s*scheduleStartupTimeout\(\);/);
 });

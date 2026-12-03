@@ -143,7 +143,9 @@ test("Android native launcher presents the independent hero emblem and promo por
   assert.match(legacyRound, /@drawable\/royal_king/);
   assert.match(systemSplash, /android:windowSplashScreenAnimatedIcon/);
   assert.match(activity, /heroEmblem\.setAdjustViewBounds\(true\)/);
-  assert.ok(kingdom.includes('class="coi-command-seal" src="/assets/brand/royal-king.webp"'));
+  const commandSeal = (kingdom.match(/<img\b[^>]*>/gi) || []).find(tag => /\bclass="coi-command-seal"/.test(tag) && /\bid="coiCommandFallback"/.test(tag));
+  assert.ok(commandSeal, "The commander must have the official fallback image");
+  assert.match(commandSeal, /\bsrc="\/assets\/brand\/royal-king\.webp"/);
   assert.match(portal, /assets\/brand\/royal-king\.webp/);
   assert.doesNotMatch(portal, /\/scripts\/pwa-runtime\.js|href="\/manifest\.json"/);
 });

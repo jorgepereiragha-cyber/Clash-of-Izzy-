@@ -27,7 +27,7 @@ function fixture(t){
   }
  };
  const balance=id=>({...db.prepare("SELECT food,wood FROM kingdoms WHERE id=?").get(id)});
- const mail=id=>db.prepare("SELECT source_key,body,reward_key,claimed_at,read_at FROM kingdom_mailbox WHERE kingdom_id=?").all(id);
+ const mail=id=>db.prepare("SELECT source_key,title,body,reward_key,claimed_at,read_at FROM kingdom_mailbox WHERE kingdom_id=?").all(id);
  return {db,DB,balance,mail};
 }
 
@@ -42,6 +42,7 @@ for(const environment of ["production","beta"])test("welcome is credited and rec
  assert.equal(rows.length,1);
  assert.equal(rows[0].source_key,"welcome:v1");
  assert.equal(rows[0].reward_key,"welcome_v1");
+ assert.equal(rows[0].title,"Boas-vindas ao Clash of Izzy");
  assert.match(rows[0].body,/entregues automaticamente/);
  assert.ok(rows[0].claimed_at);
  assert.equal(rows[0].read_at,rows[0].claimed_at);
@@ -63,6 +64,7 @@ test("old unclaimed envelopes and balances stay untouched on re-entry",async t=>
  assert.equal(await ensureKingdom(env,"legacy-welcome"),id);
  assert.deepEqual(balance(id),{food:5000,wood:5000});
  assert.deepEqual(mail(id),previous);
+ assert.equal(previous[0].title,"Boas-vindas a Eldoria");
  assert.equal(previous[0].claimed_at,null);
  assert.equal(previous[0].read_at,null);
 });

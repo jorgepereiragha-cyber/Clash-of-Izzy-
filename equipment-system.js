@@ -364,9 +364,9 @@
       name.textContent=hero.name||hero.hero_key||"Herói";
       const title=document.createElement("p");
       title.className="hero-roster-title";
-      title.textContent=hero.title||"Campeão de Eldoria";
+      title.textContent=hero.title||"Campeão de Izzy";
       const origin=document.createElement("p");origin.className="hero-roster-faction";
-      origin.textContent=hero.identity_faction||"Reino de Eldoria";
+      origin.textContent=hero.identity_faction||"Reino de Izzy";
       const aura=document.createElement("p");aura.className="hero-roster-aura";
       aura.textContent=hero.aura_label?"Aura: "+hero.aura_label:"";
       const meta=document.createElement("div");

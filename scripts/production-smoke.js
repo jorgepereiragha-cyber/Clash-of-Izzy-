@@ -351,7 +351,7 @@ export async function runProductionSmokeTests({
   const manifestResponse = await get("/manifest.json");
   assert(manifestResponse.status === 200, "Manifest da PWA indisponível.");
   const manifest = await readJson(manifestResponse, "Manifest da PWA");
-  assert(manifest.name === "Clash of Eldoria", "Manifest não identifica o Clash of Eldoria.");
+  assert(manifest.name === "Clash of Izzy", "Manifest não identifica o Clash of Izzy.");
 
   const serviceWorkerResponse = await get("/sw.js");
   assert(serviceWorkerResponse.status === 200, "Service worker indisponível.");

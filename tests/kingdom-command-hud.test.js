@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { summarizeKingdomCommand } from "../scripts/kingdom-command-state.js";
+import { summarizeKingdomCommand, summarizeCommandIdentity } from "../scripts/kingdom-command-state.js";
 
 const html = await readFile(new URL("../kingdom.html", import.meta.url), "utf8");
 const css = await readFile(new URL("../styles/kingdom-4x-command.css", import.meta.url), "utf8");
@@ -83,4 +83,37 @@ test("HUD ignores inherited target labels and prefers valid deadlines", () => {
   ];
   assert.equal(summarizeKingdomCommand({queues}).nextOrderLabel,"Construção · Ordem em andamento");
   assert.equal(summarizeKingdomCommand({queues:[queues[0]]}).nextOrderLabel,"Treinamento · Arqueiro");
+});
+
+test("HUD pairs the actual server commander with local artwork and shows only the equipped skin's real combat modifiers",()=>{
+ const detail={activeCommanderHeroKey:"kael_sunwarden",heroInventory:[
+  {hero_key:"other",name:"Outro herói",level:30,portrait_symbol:"horus"},
+  {hero_key:"kael_sunwarden",name:"Kael",level:12,portrait_symbol:"kael"}
+ ],activeCastleSkin:{id:7,name:"Fortaleza Glacial",attackPercent:1.5,defensePercent:2.5}};
+ assert.deepEqual(summarizeCommandIdentity(detail),{
+  hero:{name:"Kael",level:12,portraitHref:"/assets/art/heroes/portraits.svg#kael"},
+  skin:{name:"Fortaleza Glacial",attack:1.5,defense:2.5}
+ });
+ detail.heroInventory[1].portrait_symbol="https://outside.test#fake";
+ assert.equal(summarizeCommandIdentity(detail).hero.portraitHref,null);
+ assert.deepEqual(summarizeCommandIdentity({...detail,activeCommanderHeroKey:"unowned",activeCastleSkin:{id:null}}),{hero:null,skin:null});
+ assert.equal(summarizeCommandIdentity({...detail,activeCastleSkin:{id:1,name:"Skin",attackPercent:99}}).skin.attack,null);
+});
+
+
+test("compact resource HUD preserves each resource label and uses local dock art", () => {
+  for (const key of ["food","wood","stone","iron","gold","gems"]) {
+    assert.match(html,new RegExp('data-entity-art-id="'+key+'"'));
+  }
+  for (const label of ["Comida","Madeira","Pedra","Ferro","Ouro","Diamantes"]) {
+    assert.ok(html.includes('<span class="coi-resource-label">'+label+'</span>'));
+  }
+  assert.match(html,/esc\(label\)/);
+  const dock=html.match(/<nav class="coi-mobile-dock"[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(dock);
+  assert.equal((dock.match(/class="coi-dock-art"/g)||[]).length,5);
+  assert.doesNotMatch(dock,/https?:\/\//);
+  assert.match(css,/grid-template-columns:22px minmax\(0,1fr\)/);
+  assert.match(css,/\.coi-resource-label/);
+  assert.match(css,/\.coi-dock-art\{[\s\S]*?pointer-events:none/);
 });

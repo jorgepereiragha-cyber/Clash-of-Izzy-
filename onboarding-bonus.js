@@ -46,7 +46,7 @@ export async function handleOnboarding(request,env,playerId,json,{requireComplet
   return json({success:true,claimed:true,rewardGems:500,reward:WELCOME_BONUS,message:"Pacote de boas-vindas recebido: 500 diamantes, recursos, aceleradores e livros de EXP."},201);
 }
 
- 
+
 // Bounded, opt-in beta automation. Reuses the exact manual receipt and transaction.
 // No second grant key; a manually claimed bonus is excluded from future cron scans.
 export async function processAutomaticWelcome(env){

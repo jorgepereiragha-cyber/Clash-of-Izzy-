@@ -44,7 +44,7 @@ test("world map obeys local 2D graphics choice and keeps tactical pins on Androi
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({state:{
-      kingdom:{id:77,kingdom_name:"Eldoria QA",food:2000,wood:1500,stone:1300,iron:1000,gold:500,map_x:0,map_z:0},
+      kingdom:{id:77,kingdom_name:"Izzy QA",food:2000,wood:1500,stone:1300,iron:1000,gold:500,map_x:0,map_z:0},
       player:{name:"QA Visual",gems:0},
       troops:[],territories:[
         {id:1,name:"Bosque de Teste",x:5,y:5,terrain:"forest",owner_kingdom_id:null}
@@ -59,8 +59,19 @@ test("world map obeys local 2D graphics choice and keeps tactical pins on Androi
   await expect(page.getByRole("link", {name:"Ajustes de imagem"})).toHaveAttribute("href","/kingdom.html#coiGraphicsPreset");
   expect(await page.evaluate(() => Boolean(window.__coiWorldMap3D))).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
+  const home = page.locator(".map-center");
+  const summary = page.locator("#mapHomeSummary");
+  const forest = page.getByRole("button", {name:/Bosque de Teste/});
+  await expect(home).toBeVisible();
+  await expect(home.locator("small")).toBeHidden();
+  await expect(summary).toBeVisible();
+  await expect(summary).toHaveText("Seu castelo: Izzy QA · Nv. 1");
+  await expect(forest.locator("small")).toBeVisible();
   await mkdir("test-results/visual-preview", {recursive:true});
   await page.locator("#worldMap").screenshot({path:"test-results/visual-preview/mapa-360px-2d.png"});
+  await page.setViewportSize({width:900,height:740});
+  await expect(home.locator("small")).toBeVisible();
+  await expect(summary).toBeHidden();
 });
 
 test("mobile world labels keep full target names available without covering adjacent markers", async ({ page }) => {
