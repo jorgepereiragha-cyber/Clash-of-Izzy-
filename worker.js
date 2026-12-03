@@ -53,6 +53,7 @@ import { isDailyPackage, DAILY_PACKAGE_COOLDOWN_HOURS } from "./daily-package-of
 import { getLevelPackByName, publicLevelPack, levelPacksEnabledForPlayer, levelPackPriceApproved } from "./level-packs.js";
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
 import { handleDailyReward } from "./daily-rewards.js";
+import { dailyEventPreview } from "./daily-event-calendar.js";
 import { handleOnboarding } from "./onboarding-bonus.js";
 import { createSupportCheckout } from "./support-orders.js";
 import { betaAccessGuard } from "./beta-access.js";
@@ -409,7 +410,7 @@ export async function ensureKingdom(env,playerId){
   const fresh=" FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=? AND "+guard;
   const seed=(sql,...params)=>env.DB.prepare(sql+fresh).bind(...params,playerId,actionId);
   await env.DB.batch([
-    env.DB.prepare("INSERT OR IGNORE INTO players(player_id,name,gems) VALUES(?,?,?)").bind(playerId,"Lorde de Eldoria",50),
+    env.DB.prepare("INSERT OR IGNORE INTO players(player_id,name,gems) VALUES(?,?,?)").bind(playerId,"Lorde de Izzy",50),
     // A região e a posição são reservadas no mesmo INSERT para evitar
     // dois castelos na mesma coordenada. Nunca remapear reinos antigos.
     env.DB.prepare(canonicalWorldEnabled(env)?
@@ -454,20 +455,20 @@ export async function ensureKingdom(env,playerId){
       "INSERT INTO kingdoms(player_id,kingdom_name,food,wood,stone,iron,gold,last_production_at,map_region,map_slot,map_x,map_z) "+
       "SELECT p.id,?,?,?,?,?,?,?,realm_id,slot,x,z FROM chosen CROSS JOIN players p WHERE p.player_id=? AND NOT EXISTS(SELECT 1 FROM kingdoms WHERE player_id=p.id)"
     // Credit the welcome letter as part of the new kingdom, never on re-entry.
-    ).bind("Reino de Eldoria",5000+1000,5000+500,3000,1000,1000,new Date().toISOString(),playerId),
+    ).bind("Reino de Izzy",5000+1000,5000+500,3000,1000,1000,new Date().toISOString(),playerId),
     env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT k.id,'__internal_action_guard',? FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=? AND changes()=1").bind(actionId,playerId),
     ...Object.keys(BUILDINGS).map((key,i)=>seed("INSERT INTO kingdom_buildings(kingdom_id,building_type,level,position_x,position_z) SELECT k.id,?,1,?,?",key,((i%4)-1.5)*7,Math.floor(i/4)*7-7)),
     ...Object.keys(UNITS).map(key=>seed("INSERT OR IGNORE INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT k.id,?,1,?",key,key==="militia"?30:0)),
     seed("INSERT INTO heroes(kingdom_id,hero_key,hero_name,rarity) SELECT k.id,'kael_sunwarden','Kael, Guardião do Sol','rare'"),
     seed("INSERT INTO dragons(kingdom_id,dragon_key,dragon_name) SELECT k.id,'ember_wyrm','Brasa'"),
     seed("INSERT INTO kingdom_dragons(kingdom_id,dragon_key,source) SELECT k.id,'ember_wyrm','starter'"),
-    seed("INSERT INTO kingdom_mailbox(kingdom_id,source_key,title,body,reward_key,claimed_at,read_at) SELECT k.id,'welcome:v1','Boas-vindas a Eldoria','Foram entregues automaticamente 1.000 de comida e 500 de madeira ao seu reino.','welcome_v1',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP"),
+    seed("INSERT INTO kingdom_mailbox(kingdom_id,source_key,title,body,reward_key,claimed_at,read_at) SELECT k.id,'welcome:v1','Boas-vindas ao Clash of Izzy','Foram entregues automaticamente 1.000 de comida e 500 de madeira ao seu reino.','welcome_v1',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP"),
     env.DB.prepare("INSERT INTO kingdom_pets(kingdom_id,pet_id,level,experience,is_active) SELECT k.id,'pet_raven',1,0,1"+fresh+" AND EXISTS(SELECT 1 FROM pet_catalog WHERE id='pet_raven' AND active=1)").bind(playerId,actionId),
     // Marcos permanentes: 700 reinos liberam o mapa 2; 1.000 liberam o mapa 3.
     env.DB.prepare("INSERT OR IGNORE INTO realm_openings(realm_id) SELECT 2 WHERE (SELECT COUNT(*) FROM kingdoms)>=700"),
     env.DB.prepare("INSERT OR IGNORE INTO realm_openings(realm_id) SELECT 3 WHERE (SELECT COUNT(*) FROM kingdoms)>=1000"),
     env.DB.prepare("INSERT OR IGNORE INTO world_territories(territory_key,name,terrain,x,z,level,resource_type,resource_rate,territory_kind,map_region,shield_until) "+
-      "SELECT 'royal_throne_'||realm_id,'Trono Imperial de Eldoria','royal',0,0,30,NULL,0,'resource',realm_id,datetime(unlocked_at,'+35 days') FROM realm_openings"),
+      "SELECT 'royal_throne_'||realm_id,'Trono Imperial de Izzy','royal',0,0,30,NULL,0,'resource',realm_id,datetime(unlocked_at,'+35 days') FROM realm_openings"),
     env.DB.prepare("INSERT OR IGNORE INTO realm_thrones(realm_id,territory_id,shield_until) "+
       "SELECT r.realm_id,t.id,datetime(r.unlocked_at,'+35 days') FROM realm_openings r "+
       "JOIN world_territories t ON t.territory_key='royal_throne_'||r.realm_id AND t.map_region=r.realm_id"),
@@ -1222,12 +1223,12 @@ async function gameAction(env,playerId,body){
     if(!row)return json({error:"Equipamento não encontrado."},404);
     await env.DB.prepare("UPDATE kingdom_equipment SET is_locked=?,updated_at=CURRENT_TIMESTAMP WHERE kingdom_id=? AND item_key=?").bind(Number(!Number(row.is_locked)),k.id,itemKey).run();
   }else if(type==="skin_set_equip"){
-    const itemId=String(body.itemId||""),skin=PANTHEON_SKIN_ITEMS[itemId];
+    const itemId=String(body.itemId||""),skin=Object.hasOwn(PANTHEON_SKIN_ITEMS,itemId)?PANTHEON_SKIN_ITEMS[itemId]:null;
     if(!skin)return json({error:"Peça de conjunto inválida."},400);
     const owned=await env.DB.prepare("SELECT 1 FROM kingdom_cosmetics WHERE kingdom_id=? AND item_id=?").bind(k.id,itemId).first();
     if(!owned)return json({error:"Você precisa adquirir esta peça antes de equipá-la."},404);
     const result=await env.DB.batch([
-      env.DB.prepare("UPDATE kingdom_cosmetics SET equipped_slot=NULL WHERE kingdom_id=? AND equipped_slot=?").bind(k.id,skin.slot),
+      env.DB.prepare("UPDATE kingdom_cosmetics SET equipped_slot=NULL WHERE kingdom_id=? AND equipped_slot=? AND EXISTS(SELECT 1 FROM kingdom_cosmetics WHERE kingdom_id=? AND item_id=?)").bind(k.id,skin.slot,k.id,itemId),
       env.DB.prepare("UPDATE kingdom_cosmetics SET equipped_slot=? WHERE kingdom_id=? AND item_id=?").bind(skin.slot,k.id,itemId),
       env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE changes()>0").bind(k.id,"skin_set_piece_equipped",JSON.stringify({itemId,slot:skin.slot,setId:skin.setId}))
     ]);
@@ -2115,6 +2116,7 @@ async function angelDeathEventState(env,playerId){
 async function angelDeathEventAttack(env,playerId,body,now=new Date()){
   const requestId=String(body.requestId||"").trim();
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))return json({error:"Identificador de ataque inválido. Atualize a página e tente novamente."},400);
+  if(!Number.isSafeInteger(body.eventId)||body.eventId<1)return json({error:"Atualize o aplicativo e confirme a edição do evento antes de atacar.",code:"EVENT_ATTACK_CYCLE_REQUIRED"},400);
   const player=await env.DB.prepare("SELECT id FROM players WHERE player_id=?").bind(playerId).first();
   if(!player)return json({error:"Jogador não encontrado."},404);
   const kingdom=await env.DB.prepare("SELECT * FROM kingdoms WHERE player_id=?").bind(player.id).first();
@@ -2123,6 +2125,7 @@ async function angelDeathEventAttack(env,playerId,body,now=new Date()){
   const event=await env.DB.prepare("SELECT id,boss_hp_remaining,status FROM world_events WHERE event_key=? AND status='active' AND starts_at<=? AND ends_at>? ORDER BY starts_at DESC LIMIT 1")
     .bind(ANGEL_DEATH_EVENT.key,instant,instant).first();
   if(!event)return json({error:"O Anjo da Morte não está ativo. O evento acontece automaticamente no fim de semana."},409);
+  if(body.eventId!==event.id)return json({error:"A edição do evento mudou. Atualize o calendário antes de atacar.",code:"EVENT_ATTACK_CYCLE_MISMATCH"},409);
   const duplicate=await env.DB.prepare("SELECT damage,score,troop_losses_json FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?")
     .bind(event.id,kingdom.id,requestId).first();
   if(duplicate){
@@ -2854,7 +2857,9 @@ export default {
       if(url.pathname==="/api/game/event"&&request.method==="GET"){
         const limited=await rateLimitDecision(env,"angel-death-state-player",playerId,30,60);
         if(limited)return limited;
-        return json(await angelDeathEventState(env,playerId));
+        const eventState=await angelDeathEventState(env,playerId);
+        const dailyCalendar=await dailyEventPreview(env,playerId);
+        return json(dailyCalendar?{...eventState,dailyCalendar}:eventState);
       }
       if(url.pathname==="/api/game/event/attack"&&request.method==="POST"){
         const limited=await rateLimitDecision(env,"angel-death-attack-player",playerId,6,60);

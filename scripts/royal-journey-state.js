@@ -55,7 +55,7 @@ export function projectRoyalJourney(detail = {}) {
       "Organize um exército antes de avançar pelo mapa. Verifique capacidade, recursos e tempo.",
       "Treinar tropas", "#trainingForm", "army");
   }
-  return directive("Explore o mapa de Eldoria",
+  return directive("Explore o mapa mundial",
     "Localize territórios, confira suas defesas e planeje marchas pelo mapa estratégico.",
     "Abrir mapa", "/world.html", "world");
 }

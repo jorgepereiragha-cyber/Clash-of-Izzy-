@@ -321,7 +321,8 @@ public final class MainActivity extends Activity {
                     loadingPanel.setVisibility(View.VISIBLE);
                     startupProgress.setProgress(0);
                     startupStatus.setText("Conectando ao reino…");
-                    scheduleStartupTimeout();
+                    // A cadeia de redirects nao deve renovar o prazo da tentativa inicial.
+                    if (pendingLoadTimeout == null) scheduleStartupTimeout();
                 }
             }
 
@@ -496,6 +497,7 @@ public final class MainActivity extends Activity {
         retry.setOnClickListener(v -> {
             offlinePanel.setVisibility(View.GONE);
             hasLoadedPage = false;
+            mainFrameFailed = false;
             loadingPanel.setVisibility(View.VISIBLE);
             scheduleStartupTimeout();
             if (webView != null) webView.loadUrl(GAME_URL);
@@ -523,6 +525,8 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         offlinePanel.setVisibility(View.GONE);
+        // Armar antes de loadUrl: a primeira notificacao do WebView pode nunca chegar.
+        scheduleStartupTimeout();
         webView.loadUrl(GAME_URL);
     }
 

@@ -145,8 +145,12 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.throne[data-throne-state="contest"] small{border-color:#ed8b80}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.throne:is(.selected,:focus-visible){outline:2px solid #fff2b5;box-shadow:0 0 0 3px #ffe09a44}
 
-.territory-castle-level{display:none}
+.territory-castle-level,.map-home-summary{display:none}
 @media(max-width:600px){
+  .world-map.map-3d-fallback .map-center small{display:none}
+  .world-map.map-3d-fallback + .map-home-summary:not([hidden]){
+    display:block;margin:.45rem 0 0;color:#f5d797;font-size:.78rem;overflow-wrap:anywhere
+  }
   .world-map .territory-pin{min-width:44px;min-height:44px}
   .world-map .territory-pin:not(.throne):not(.selected):not(:focus-visible) small{display:none}
   .world-map .territory-pin small{max-width:136px;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
@@ -188,7 +192,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 <main>
  <div class="layout">
   <section class="panel">
-   <h1>Mapa de Eldoria</h1>
+   <h1>Mapa Mundial</h1>
    <div class="map-controls" role="group" aria-label="Controles do mapa">
     <button id="zoomOut" type="button" aria-label="Diminuir zoom" title="Diminuir zoom">−</button>
     <output id="mapScale" class="map-scale" aria-live="polite">100%</output>
@@ -245,6 +249,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
      <canvas id="world3d" aria-hidden="true"></canvas>
     </div>
    </div>
+   <p id="mapHomeSummary" class="map-home-summary" hidden></p>
    <p class="map-hint">Arraste para explorar · use + e − para aproximar · tropas em marcha seguem a rota até o território selecionado.</p>
    <div class="legend"><span><i class="dot"></i> Neutro</span><span><i class="dot owned"></i> Seu território</span><span><i class="dot enemy"></i> Outro reino</span></div>
  <section id="worldMonsterPreview" hidden aria-labelledby="worldMonsterHeading">

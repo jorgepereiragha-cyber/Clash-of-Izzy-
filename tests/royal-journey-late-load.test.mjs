@@ -8,13 +8,14 @@ test("royal journey and command HUD recover an event sent before module load", a
   const originalDocument = globalThis.document;
   const ids = [
     "coiJourneyTitle", "coiJourneyMessage", "coiJourneyAction",
-    "coiHudCastle", "coiHudPower", "coiHudArmy",
+    "coiHudCastle", "coiHudVip", "coiHudPower", "coiHudArmy",
     "coiHudOrderLabel", "coiHudOrderLink"
   ];
   const elements = new Map(ids.map(id => [id, { textContent: "", href: "", dataset: {} }]));
   const listeners = new Map();
   const first = {
     kingdom: { castle_level: 2, power: 550 },
+    castleVip: { level:0, maxLevel:7 },
     armyCount: 12,
     troopCapacity: 300,
     queues: [{ queue_type: "training", target_key: "militia", status: "running" }],
@@ -37,6 +38,7 @@ test("royal journey and command HUD recover an event sent before module load", a
     assert.equal(elements.get("coiJourneyAction").href, "#buildings");
     assert.equal(elements.get("coiJourneyAction").dataset.phase, "castle");
     assert.equal(elements.get("coiHudCastle").textContent, "Nível 2");
+    assert.equal(elements.get("coiHudVip").textContent, "0 / 7");
     assert.equal(elements.get("coiHudPower").textContent, "550");
     assert.equal(elements.get("coiHudArmy").textContent, "12 / 300");
 
@@ -53,8 +55,8 @@ test("royal journey and command HUD recover an event sent before module load", a
     assert.equal(elements.get("coiJourneyTitle").textContent, "Organize sua aliança");
     assert.equal(elements.get("coiJourneyAction").href, "/alliance.html");
     assert.equal(elements.get("coiHudPower").textContent, "650");
-    assert.equal(elements.get("coiHudOrderLabel").textContent,
-      "Sem ordens em andamento. Planeje a próxima melhoria do reino.");
+    assert.equal(elements.get("coiHudVip").textContent, "—");
+    assert.equal(elements.get("coiHudOrderLabel").textContent, "Sem ordens em andamento");
   } finally {
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;

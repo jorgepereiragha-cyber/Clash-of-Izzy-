@@ -164,10 +164,11 @@ export function renderWorldEventCards({ eventState = null, valhallaConfig = null
   root.setAttribute("aria-busy", "false");
 }
 
-export async function loadValhallaEventConfig() {
+export async function loadValhallaEventConfig({signal} = {}) {
   try {
     const response = await fetch("/api/config/valhalla", {
       method: "GET",
+      signal,
       cache: "no-store",
       headers: { Accept: "application/json" }
     });

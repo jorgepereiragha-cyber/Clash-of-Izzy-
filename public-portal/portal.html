@@ -75,8 +75,9 @@ h1 .golden{color:inherit;text-shadow:inherit}
   <section class="royal-copy">
     <div class="actions">
       <a class="download" id="download-apk" aria-disabled="true" aria-label="Baixar APK Android" tabindex="-1">Baixar APK Android</a>
-      <p class="status" id="download-status" role="status" aria-live="polite">Verificando disponibilidade…</p>
+      <p class="status" id="download-status" role="status" aria-live="polite">A versão ainda não foi verificada.</p>
       <button id="download-retry" type="button" class="retry" hidden>Verificar novamente</button>
+      <a id="release-status-link" class="checksum" href="https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases" rel="noopener noreferrer">Consultar publicações oficiais</a>
       <a id="checksum-link" hidden class="checksum">Verificar SHA-256 do APK oficial</a>
     </div>
   </section>
@@ -90,8 +91,8 @@ h1 .golden{color:inherit;text-shadow:inherit}
   const status = document.getElementById("download-status");
   const checksum = document.getElementById("checksum-link");
   const retry = document.getElementById("download-retry");
+  const releaseStatusLink = document.getElementById("release-status-link");
   let checking=false, unavailable=true, reconnectPending=false;
-  class ReleaseLookupTemporarilyUnavailable extends Error {}
   const prefix = "/" + repo + "/releases/download/";
   async function fetchReleaseJson(path) {
     const controller = new AbortController();
@@ -101,12 +102,9 @@ h1 .golden{color:inherit;text-shadow:inherit}
         headers: { Accept: "application/vnd.github+json" }, cache: "no-store",
         redirect: "error", signal: controller.signal
       });
-      if (response.status === 403 || response.status === 429 || response.status >= 500) throw new ReleaseLookupTemporarilyUnavailable();
-      if (!response.ok) throw new Error("release indisponível");
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error("consulta de release indisponível");
       return await response.json();
-    } catch (error) {
-      if (error instanceof TypeError || error.name === "AbortError") throw new ReleaseLookupTemporarilyUnavailable();
-      throw error;
     } finally { clearTimeout(timer); }
   }
   function validAsset(asset, expectedName) {
@@ -130,9 +128,13 @@ h1 .golden{color:inherit;text-shadow:inherit}
     if(checking)return;
     checking=true;
     retry.hidden=true;
+    releaseStatusLink.hidden=true;
     status.textContent="Verificando disponibilidade…";
+    let transientFailure=false;
     try {
-      const release = await fetchReleaseJson("/releases/latest");
+      let release;
+      try { release = await fetchReleaseJson("/releases/latest"); }
+      catch (error) { transientFailure=true; throw error; }
       if (!release || release.draft !== false || release.prerelease !== false || !Array.isArray(release.assets) || typeof release.tag_name !== "string" || !/^v([2-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(release.tag_name)) throw new Error("release não oficial");
       if (Number(release.tag_name.split(".")[0].slice(1)) < 2) throw new Error("release anterior à versão 2");
       const exactAsset = expected => uniqueReleaseAsset(release, expected);
@@ -152,7 +154,7 @@ h1 .golden{color:inherit;text-shadow:inherit}
       checksum.rel = "noopener noreferrer";
       checksum.hidden = false;
       unavailable=false;
-    } catch (error) {
+    } catch {
       for (const button of buttons) {
         button.removeAttribute("href");
         button.setAttribute("aria-disabled", "true");
@@ -161,9 +163,10 @@ h1 .golden{color:inherit;text-shadow:inherit}
       checksum.removeAttribute("href");
       checksum.hidden = true;
       unavailable=true;
-      status.textContent = error instanceof ReleaseLookupTemporarilyUnavailable
-        ? "Não foi possível verificar o APK oficial agora. Confira a conexão e tente novamente."
+      status.textContent = transientFailure
+        ? "Não foi possível consultar a versão oficial. Verifique a conexão e tente novamente."
         : "O APK oficial ainda não está disponível.";
+      releaseStatusLink.hidden = !transientFailure;
       retry.hidden=false;
     } finally {
       checking=false;

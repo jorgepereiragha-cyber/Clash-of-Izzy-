@@ -173,37 +173,24 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 </style>
 </head>
 <body class="coi-fourx">
-<header><div class="top"><div class="brand"><img class="brand-royal-seal" src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="44" height="44" loading="eager" decoding="async"><img src="/logo.svg" alt="Clash of Izzy" width="190" height="55" style="display:block;max-width:38vw;height:auto"></div><div id="status" role="status">Conectando ao reino…</div></div><div class="resources" id="resources"><div class="resource">🌾<b>—</b>Comida</div><div class="resource">🪵<b>—</b>Madeira</div><div class="resource">🪨<b>—</b>Pedra</div><div class="resource">⛓️<b>—</b>Ferro</div><div class="resource">🪙<b>—</b>Ouro</div></div></header>
+<header><div class="top"><div class="brand"><img class="brand-royal-seal" src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="44" height="44" loading="eager" decoding="async"><img src="/logo.svg" alt="Clash of Izzy" width="190" height="55" style="display:block;max-width:38vw;height:auto"></div><div id="status" role="status">Conectando ao reino…</div></div><div class="resources" id="resources"><div class="resource">🌾<b>—</b>Comida</div><div class="resource">🪵<b>—</b>Madeira</div><div class="resource">🪨<b>—</b>Pedra</div><div class="resource">⛓️<b>—</b>Ferro</div><div class="resource">🪙<b>—</b>Ouro</div><div class="resource">💎<b>—</b>Diamantes</div></div></header>
 <main>
 <div class="hero"><div><h1 id="kingdomName">Seu Reino</h1><div class="muted" id="playerName">Carregando comandante…</div></div><div class="toolbar"><button class="secondary" id="refresh">↻ Atualizar</button></div></div>
-<div id="loading" role="status" aria-live="polite"><img src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="76" height="76" decoding="async"><strong>Preparando Eldoria</strong><span>Conectando com segurança ao seu reino…</span></div>
+<div id="loading" role="status" aria-live="polite"><img src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="76" height="76" decoding="async"><strong>Preparando seu reino</strong><span>Conectando com segurança ao seu reino…</span></div>
 <div id="game" hidden>
-<section class="panel coi-engagement" id="onboardingPanel" aria-labelledby="onboardingTitle" hidden>
- <h2 id="onboardingTitle">Primeiros 60 segundos · Seu reino começa aqui</h2>
- <p>Siga três ações reais. O servidor confirma seu progresso; não é necessário terminar em um minuto.</p>
- <progress id="onboardingProgress" max="3" value="0" aria-label="Tarefas do tutorial realizadas"></progress>
- <ol id="onboardingSteps"></ol>
- <div class="toolbar"><button type="button" id="onboardingClaim" disabled>Resgatar 500 diamantes</button><button type="button" class="secondary" id="onboardingReload">Verificar progresso</button></div>
- <p id="onboardingStatus" role="status" aria-live="polite">Verificando progresso no servidor…</p>
-</section>
-<section class="panel coi-engagement" id="dailyRewardsPanel" aria-labelledby="dailyRewardsTitle" hidden>
- <h2 id="dailyRewardsTitle">Recompensas diárias</h2>
- <p>Entre todos os dias para avançar no ciclo de 7 dias. A contagem muda às 00:00 UTC; faltas reiniciam a sequência.</p>
- <ul id="dailyRewardDays" class="coi-daily-days" aria-label="Prêmios disponíveis em cada dia do ciclo"></ul>
- <button type="button" id="dailyClaim" disabled>Resgatar recompensa de hoje</button>
- <p id="dailyStatus" role="status" aria-live="polite">Carregando recompensas…</p>
-</section>
 <section class="coi-command-deck" aria-label="Comando do reino">
- <div class="coi-command-identity"><img class="coi-command-seal" src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="58" height="58" loading="eager" decoding="async"><span class="coi-command-kicker">SALA DO TRONO · ELDORIA</span><strong>Comando do reino</strong><span>Construa, pesquise e comande seu exército.</span></div>
+ <button type="button" class="coi-command-identity secondary" id="coiOpenCommander" aria-controls="coiCommanderProfile" aria-expanded="false" aria-label="Perfil do comandante" aria-describedby="coiCommandHero" disabled>
+  <img class="coi-command-seal" id="coiCommandFallback" src="/assets/brand/royal-king.webp" alt="" width="44" height="44" decoding="async">
+  <svg class="coi-command-seal coi-command-portrait" id="coiCommandPortrait" viewBox="0 58 320 320" aria-hidden="true" focusable="false" hidden><use></use></svg>
+  <span class="coi-command-identity-copy"><strong>Perfil do comandante</strong><small id="coiCommandHero" hidden></small></span>
+ </button>
  <div class="coi-command-metrics" aria-label="Indicadores do reino">
   <div><small>Castelo</small><strong id="coiHudCastle">—</strong></div>
+  <div><small>VIP do castelo</small><strong id="coiHudVip">—</strong></div>
   <div><small>Poder real</small><strong id="coiHudPower">—</strong></div>
   <div><small>Exército</small><strong id="coiHudArmy">—</strong></div>
  </div>
- <div class="coi-command-orders" id="coiCommandOrders" role="status" aria-live="polite">
-  <span id="coiHudOrderLabel">Sincronizando ordens…</span>
-  <a id="coiHudOrderLink" href="#queues">Ver centro de operações</a>
- </div>
+ <p id="coiHudCastleSkin" class="coi-command-skin" hidden></p>
 </section>
 <details id="coiCommanderProfile" class="panel coi-commander-profile" hidden>
  <summary>Perfil do comandante</summary>
@@ -227,14 +214,6 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
   </section>
  </div>
 </details>
-<section class="coi-royal-journey" id="coiRoyalJourney" aria-labelledby="coiJourneyTitle">
- <div class="coi-royal-journey-copy">
-  <span class="coi-royal-journey-kicker">JORNADA DO TRONO · GUIA DO COMANDANTE</span>
-  <h2 id="coiJourneyTitle">Preparando sua próxima decisão…</h2>
-  <p id="coiJourneyMessage" role="status" aria-live="polite">Sincronizando o estado do reino.</p>
- </div>
- <a id="coiJourneyAction" class="coi-royal-journey-action" href="#city">Ver cidade</a>
-</section>
 <nav class="coi-mobile-dock" aria-label="Acesso rápido ao jogo">
  <a href="#city"><span aria-hidden="true">🏰</span><span>Cidade</span></a>
  <a href="#buildings"><span aria-hidden="true">🔨</span><span>Construir</span></a>
@@ -243,20 +222,34 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  <a href="/alliance.html"><span aria-hidden="true">🛡️</span><span>Aliança</span></a>
 </nav>
 <div class="layout">
-<section class="panel coi-city-panel"><h2>🏰 Sua cidade fortificada</h2>
+<section class="panel coi-city-panel">
+ <div class="coi-city-heading">
+  <h2>Cidade</h2>
+  <a class="linkbtn secondary" href="/world.html">Mapa do reino</a>
+ </div>
  <div class="coi-city-stage">
-  <div class="coi-city-stage-label" aria-hidden="true"><span>IZZY</span><small>CENTRO DO REINO</small></div>
   <div class="city" id="city">
    <a class="coi-special-city-pin" data-special-site="summon_altar" href="/equipment-ui.html#hero-summon-title" aria-label="Entrar no Altar de Convocação" hidden>Altar</a>
    <a class="coi-special-city-pin" data-special-site="dragon_nest" href="#coiDragonPanel" aria-label="Entrar no Ninho de Dragões" hidden>Ninho</a>
   </div>
-  <div class="coi-city-stage-corner" aria-hidden="true">Toque em um edifício para ver melhorias</div>
  <div class="coi-city-camera-controls" id="coiCityCameraControls" role="group" aria-label="Aproximação da cidade 3D" hidden>
   <button type="button" class="secondary" data-city-zoom="out" aria-label="Afastar câmera da cidade">−</button>
   <button type="button" class="secondary coi-camera-reset" data-city-zoom="reset" aria-label="Mostrar toda a cidade e construções especiais">Geral</button>
   <button type="button" class="secondary coi-camera-reset" data-city-zoom="center" aria-label="Aproximar o centro da cidade">Centro</button>
   <button type="button" class="secondary" data-city-zoom="in" aria-label="Aproximar câmera da cidade">+</button>
  </div>
+ </div>
+ <div class="coi-city-actions">
+   <nav class="coi-city-shortcuts" aria-label="Atividades da cidade">
+    <a href="#coiRoyalJourney">Diário</a>
+    <a href="/events.html">Eventos</a>
+    <a href="#coiBackpackPanel">Mochila</a>
+    <a href="#coiMailboxPanel">Correio</a>
+   </nav>
+  <div class="coi-command-orders" id="coiCommandOrders" role="status" aria-live="polite">
+   <span id="coiHudOrderLabel">Sincronizando ordens…</span>
+   <a id="coiHudOrderLink" href="#queues">Ver centro de operações</a>
+  </div>
  </div>
  <nav class="coi-military-sites" aria-label="Locais de treinamento de tropas">
   <button type="button" class="secondary" data-training-site="barracks"><svg viewBox="0 0 100 90" aria-hidden="true"><use href="/assets/art/buildings/icons.svg#barracks"></use></svg>Quartel</button>
@@ -346,6 +339,28 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 </section>
 </section>
 <div class="stack">
+<section class="coi-royal-journey" id="coiRoyalJourney" aria-labelledby="coiJourneyTitle">
+ <div class="coi-royal-journey-copy">
+  <h2 id="coiJourneyTitle">Preparando sua próxima decisão…</h2>
+  <p id="coiJourneyMessage" role="status" aria-live="polite">Sincronizando o estado do reino.</p>
+ </div>
+ <a id="coiJourneyAction" class="coi-royal-journey-action" href="#city">Ver cidade</a>
+</section>
+<section class="panel coi-engagement" id="onboardingPanel" aria-labelledby="onboardingTitle" hidden>
+ <h2 id="onboardingTitle">Primeiros 60 segundos · Seu reino começa aqui</h2>
+ <p>Siga três ações reais. O servidor confirma seu progresso; não é necessário terminar em um minuto.</p>
+ <progress id="onboardingProgress" max="3" value="0" aria-label="Tarefas do tutorial realizadas"></progress>
+ <ol id="onboardingSteps"></ol>
+ <div class="toolbar"><button type="button" id="onboardingClaim" disabled>Resgatar 500 diamantes</button><button type="button" class="secondary" id="onboardingReload">Verificar progresso</button></div>
+ <p id="onboardingStatus" role="status" aria-live="polite">Verificando progresso no servidor…</p>
+</section>
+<section class="panel coi-engagement" id="dailyRewardsPanel" aria-labelledby="dailyRewardsTitle" hidden>
+ <h2 id="dailyRewardsTitle">Recompensas diárias</h2>
+ <p>Entre todos os dias para avançar no ciclo de 7 dias. A contagem muda às 00:00 UTC; faltas reiniciam a sequência.</p>
+ <ul id="dailyRewardDays" class="coi-daily-days" aria-label="Prêmios disponíveis em cada dia do ciclo"></ul>
+ <button type="button" id="dailyClaim" disabled>Resgatar recompensa de hoje</button>
+ <p id="dailyStatus" role="status" aria-live="polite">Carregando recompensas…</p>
+</section>
 <section class="panel"><h2>🏗️ Edifícios e melhorias</h2><div class="building-list" id="buildings"></div></section>
 <section class="panel"><h2>⏳ Centro de operações</h2><div id="queues" class="events"><div class="muted">Carregando filas do reino…</div></div></section>
 <section class="panel"><h2>⚔️ Recrutamento de tropas</h2>
@@ -1122,7 +1137,7 @@ function cityBuildingArt(type,emoji,skinId,level=1){
  const symbol=id==="castle"?(tier===30?"castle-stage-4":tier>=20&&tier<30?"castle-stage-3":tier>=10&&tier<20?"castle-stage-2":"castle"):id;
  return '<svg class="building-art" viewBox="0 0 100 90" aria-hidden="true" focusable="false" data-entity-art-existing data-entity-art-category="buildings" data-entity-art-id="'+esc(id)+'" data-entity-art-tier="'+esc(String(tier))+'"><use href="/assets/art/buildings/icons.svg#'+esc(symbol)+'"></use></svg>';
 }
-function render(){const k=state.kingdom;document.getElementById("kingdomName").textContent=k.kingdom_name||"Reino de Eldoria";document.getElementById("playerName").textContent=(state.player?.nickname||state.player?.name||"Comandante")+" · Castelo nível "+(k.castle_level||1);document.getElementById("nicknameInput").value=state.player?.nickname||"";renderResourceHud(k);renderCastleSkins();renderCastleVip();renderDragonCollection();renderKingdomMailbox();renderKingdomBackpack();renderHospital();
+function render(){const k=state.kingdom;document.getElementById("kingdomName").textContent=k.kingdom_name||"Reino de Izzy";document.getElementById("playerName").textContent=(state.player?.nickname||state.player?.name||"Comandante")+" · Castelo nível "+(k.castle_level||1);document.getElementById("nicknameInput").value=state.player?.nickname||"";renderResourceHud(k);renderCastleSkins();renderCastleVip();renderDragonCollection();renderKingdomMailbox();renderKingdomBackpack();renderHospital();
 const buildings=state.buildings||[];const city=document.getElementById("city");
 city.querySelectorAll(":scope > .building").forEach(button=>button.remove());
 city.insertAdjacentHTML("beforeend",buildings.slice(0,16).map((b,i)=>{const [name,emoji]=names[b.building_type]||[b.building_type,"🏘️"];return '<button class="building '+(b.building_type==="castle"?"castle":"")+'"'+(i>=9?' hidden':'')+' data-building="'+esc(b.building_type)+'" aria-label="'+esc(name+", nível "+fmt(b.level)+". Ver melhorias")+'">'+cityBuildingArt(b.building_type,emoji,k.equipped_skin_id,b.level)+'<strong data-compact="'+esc(compactBuildingNames[b.building_type]||name)+'">'+esc(name)+'</strong><small>Nível '+fmt(b.level)+'</small></button>'}).join(""));drawKingdomScene(buildings,Number(k.equipped_skin_id||0));watchKingdomScene();window.__coiKingdomBuildings=buildings;window.__coiKingdomTroops=state.troops||[];window.__coiKingdomDragon=state.dragon?{dragon_key:state.dragon.dragon_key,level:state.dragon.level}:null;window.__coiKingdomDefenses=state.cityDefenses||[];window.__coiKingdomSpecialBuildings=state.specialCityBuildings||[];window.__coiKingdomHeroAssignments=state.advanced4xEnabled?(state.heroes||[]):[];window.__coiKingdomCastleSkin=Number(k.equipped_skin_id||0);window.__coiKingdomCastleVipLevel=Number(state.castleVip?.level??k.prestige??0);window.dispatchEvent(new CustomEvent("coi:kingdom-render",{detail:{buildings,troops:state.troops||[],defenses:state.cityDefenses||[],heroes:window.__coiKingdomHeroAssignments,castleSkinId:Number(k.equipped_skin_id||0),castleVipLevel:window.__coiKingdomCastleVipLevel}}));
@@ -1142,12 +1157,16 @@ if(selectedCityBuildingType)selectCityBuilding(selectedCityBuildingType);
 document.querySelectorAll("[data-upgrade]").forEach(el=>el.addEventListener("click",()=>upgrade(el.dataset.upgrade)));
 const commandSnapshot={
  kingdom:{castle_level:k.castle_level,power:k.power},
- playerProfile:state.playerProfile,
+ playerProfile:state.playerProfile,castleVip:state.castleVip,
+ activeCommanderHeroKey:state.activeCommanderHeroKey,
+ heroInventory:(state.heroInventory||[]).filter(hero=>hero?.hero_key===state.activeCommanderHeroKey)
+   .map(({hero_key,name,level,portrait_symbol})=>({hero_key,name,level,portrait_symbol})),
+ activeCastleSkin:state.activeCastleSkin,
  queues:state.queues||[],armyCount:state.armyCount??total,troopCapacity:state.troopCapacity||500,
  marches:state.marches||[],readyTroops:state.totalTroops??total,allianceJoined:Boolean(state.alliance)
 };
 // Modules may initialize after the first asynchronous state response; replay
-// only public command metrics (never tokens or personal account credentials).
+// the last command snapshot without account credentials.
 window.__coiCommandSnapshot=commandSnapshot;
 window.dispatchEvent(new CustomEvent("coi:command-state",{detail:commandSnapshot}));
 }

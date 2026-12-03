@@ -142,6 +142,22 @@ test("Android: retry and reconnect recover only the validated official download"
   expect(calls).toBe(3);
 });
 
+
+test("Android: falha temporária da API não é ausência de APK e não contorna a validação", async ({page})=>{
+  let status=429;
+  await page.route(releases,route=>route.fulfill({status,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify(status===200?{draft:false,prerelease:false,tag_name:"v2.0.0",assets:[{name:apk,state:"uploaded",size:4000000,digest,browser_download_url:prefix+apk},{name:apk+".sha256",state:"uploaded",size:96,digest,browser_download_url:prefix+apk+".sha256"}]}:{})}));
+  await page.goto("/portal.html");
+  await expect(page.locator("#download-status")).toContainText("Não foi possível consultar a versão oficial");
+  await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
+  await expect(page.locator("#release-status-link")).toHaveAttribute("href","https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases");
+  await expect(page.locator("#release-status-link")).toBeVisible();
+  await expect(page.locator("#checksum-link")).toBeHidden();
+  status=200;
+  await page.locator("#download-retry").click();
+  await expect(page.locator("#download-apk")).toHaveAttribute("href",prefix+apk);
+  await expect(page.locator("#release-status-link")).toBeHidden();
+});
+
 test("Android: a reconnect during an in-flight failure retries the official lookup once",async({page})=>{
   let calls=0, releaseFirst;
   const waiting=new Promise(resolve=>{releaseFirst=resolve;});
@@ -165,10 +181,18 @@ test("Android: a reconnect during an in-flight failure retries the official look
   expect(calls).toBe(2);
 });
 
-test("Android: rate limit offers retry without pretending the release was removed",async({page})=>{
-  await page.route(releases,route=>route.fulfill({status:429,headers:{"access-control-allow-origin":"*"},body:"{}"}));
-  await page.goto("/portal.html");
-  await expect(page.locator("#download-status")).toContainText("Não foi possível verificar o APK oficial agora");
-  await expect(page.locator("#download-retry")).toBeVisible();
-  await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
+test("Android: when JavaScript is unavailable the portal links to official releases without exposing an unverified APK", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    await page.goto(new URL("/portal.html", test.info().project.use.baseURL).href);
+    await expect(page.locator("#download-status")).toHaveText("A versão ainda não foi verificada.");
+    await expect(page.locator("#download-apk")).not.toHaveAttribute("href", /./);
+    await expect(page.locator("#checksum-link")).toBeHidden();
+    const fallback = page.getByRole("link", { name: "Consultar publicações oficiais" });
+    await expect(fallback).toBeVisible();
+    await expect(fallback).toHaveAttribute("href", "https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases");
+  } finally {
+    await context.close();
+  }
 });

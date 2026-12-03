@@ -1,4 +1,4 @@
-import { summarizeKingdomCommand } from "./kingdom-command-state.js";
+import { summarizeKingdomCommand, summarizeCommandIdentity } from "./kingdom-command-state.js";
 
 const formatter = new Intl.NumberFormat("pt-BR");
 const byId = id => document.getElementById(id);
@@ -29,6 +29,7 @@ function updateMeter(id, current, maximum) {
 function updateCommanderProfile(profile) {
   const panel = byId("coiCommanderProfile");
   if (!panel) return;
+  byId("coiOpenCommander").disabled = !profile;
   panel.hidden = !profile;
   if (!profile) return;
   const { level, phase, experience, stamina, power, equippedSlots, gearBonuses } = profile;
@@ -60,10 +61,36 @@ function updateCommanderProfile(profile) {
   gearBonusLine.textContent = modifiers.join(" · ");
 }
 
+function updateCommandIdentity(detail) {
+  const {hero,skin}=summarizeCommandIdentity(detail);
+  const heroText=byId("coiCommandHero");
+  if(heroText){
+    heroText.hidden=!hero;
+    heroText.textContent=hero ? hero.name+(hero.level ? " · Nv. "+formatter.format(hero.level):"") : "";
+  }
+  const portrait=byId("coiCommandPortrait"),fallback=byId("coiCommandFallback");
+  if(portrait&&fallback){
+    const use=portrait.querySelector("use"),href=hero?.portraitHref;
+    if(href&&use.getAttribute("href")!==href)use.setAttribute("href",href);
+    else if(!href)use.removeAttribute("href");
+    portrait.toggleAttribute("hidden",!href);
+    fallback.hidden=Boolean(href);
+  }
+  const skinText=byId("coiHudCastleSkin");
+  if(skinText){
+    skinText.hidden=!skin;
+    const modifiers=skin?[["Atk.",skin.attack],["Def.",skin.defense]]
+      .filter(([,value])=>value>0).map(([label,value])=>label+" +"+formatter.format(value)+"%"):[];
+    skinText.textContent=skin?skin.name+(modifiers.length?" · "+modifiers.join(" · "):""):"";
+  }
+}
+
 function updateCommandDeck(rawDetail) {
   const view = summarizeKingdomCommand(rawDetail);
   updateCommanderProfile(rawDetail?.playerProfile);
+  updateCommandIdentity(rawDetail ?? {});
   setText("coiHudCastle", "Nível " + formatter.format(view.castleLevel || 1));
+  setText("coiHudVip", view.vipMaxLevel ? `${formatter.format(view.vipLevel)} / ${formatter.format(view.vipMaxLevel)}` : "—");
   setText("coiHudPower", formatter.format(view.power));
   setText("coiHudArmy", formatter.format(view.armyCount) + " / " + formatter.format(view.troopCapacity));
   if (view.activeOrderCount > 0) {
@@ -73,11 +100,30 @@ function updateCommandDeck(rawDetail) {
     const link = byId("coiHudOrderLink");
     if (link) link.href = "#queues";
   } else {
-    setText("coiHudOrderLabel", "Sem ordens em andamento. Planeje a próxima melhoria do reino.");
+    setText("coiHudOrderLabel", "Sem ordens em andamento");
     setText("coiHudOrderLink", "Ver construções");
     const link = byId("coiHudOrderLink");
     if (link) link.href = "#buildings";
   }
+}
+
+const profileButton = byId("coiOpenCommander");
+const profilePanel = byId("coiCommanderProfile");
+if (profileButton && profilePanel) {
+  const profileSummary = profilePanel.querySelector("summary");
+  profileButton.addEventListener("click", () => {
+    profilePanel.open = !profilePanel.open;
+    if (profilePanel.open) {
+      profileSummary.focus({preventScroll:true});
+      profilePanel.scrollIntoView({block:"start"});
+    }
+  });
+  profileSummary.addEventListener("click", () => {
+    if (profilePanel.open) profileButton.focus();
+  });
+  profilePanel.addEventListener("toggle", () => {
+    profileButton.setAttribute("aria-expanded", String(profilePanel.open));
+  });
 }
 
 window.addEventListener("coi:command-state", event => updateCommandDeck(event.detail));
