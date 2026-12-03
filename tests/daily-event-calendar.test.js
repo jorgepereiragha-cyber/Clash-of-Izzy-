@@ -326,3 +326,32 @@ test("all seven read-only objectives compile and run against the beta migration 
   assert.equal(prepared.length,7);
   assert.ok(prepared.every(sql=>sql.startsWith("SELECT ")));
 });
+
+
+test("daily PvE bonus requires all four server flags and never reduces existing damage", async()=>{
+ const {dailyPveBonusEnabled,dailyPveAttackPercent}=await import("../daily-event-calendar.js");
+ const {calculateHuntDamage}=await import("../monster-hunt-policy.js");
+ const beta={ENVIRONMENT:"beta",INVITE_ONLY:"true",DAILY_EVENTS_PREVIEW_ENABLED:"true",DAILY_PVE_ATTACK_BONUS_ENABLED:"true"};
+ for(const patch of [{ENVIRONMENT:"production"},{INVITE_ONLY:"false"},{DAILY_EVENTS_PREVIEW_ENABLED:"false"},{DAILY_PVE_ATTACK_BONUS_ENABLED:"false"},{DAILY_PVE_ATTACK_BONUS_ENABLED:true}]){
+   const env={...beta,...patch};
+   assert.equal(dailyPveBonusEnabled(env),false);
+   assert.equal(dailyPveAttackPercent(env,10,"2026-12-29T00:00:00Z"),10);
+ }
+ assert.equal(dailyPveBonusEnabled(beta),true);
+ for(let i=0;i<7;i++){
+   const now=Date.UTC(2026,11,28+i);
+   const bonus=DAILY_EVENTS[i].attackBonusPercent;
+   assert.equal(dailyPveAttackPercent(beta,0,now),bonus);
+   assert.equal(dailyPveAttackPercent(beta,29,now),30);
+   assert.equal(dailyPveAttackPercent(beta,35,now),35);
+   const units={militia:30};
+   const damage=calculateHuntDamage(units);
+   assert.equal(calculateHuntDamage(units,{},{},{env:beta,now}),Math.floor(damage*(1+bonus/100)));
+   assert.equal(calculateHuntDamage(units,{attackPercent:35},{},{env:beta,now}),calculateHuntDamage(units,{attackPercent:35}));
+ }
+ assert.equal(dailyPveAttackPercent(beta,0,"2026-12-28T23:59:59.999Z"),3);
+ assert.equal(dailyPveAttackPercent(beta,0,"2026-12-29T00:00:00Z"),5);
+ const preview=await dailyEventPreview({...beta,DB:{prepare(){return {bind(){return {first:async()=>null}}}}}},"qa","2026-12-29T00:00:00Z");
+ assert.equal(preview.combatBonusesEnabled,true);
+ assert.equal(preview.rewardsEnabled,false);
+});
