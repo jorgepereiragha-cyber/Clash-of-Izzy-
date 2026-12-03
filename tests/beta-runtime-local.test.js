@@ -253,7 +253,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(profile.power.total,Object.values(profile.power.sources).reduce((sum,value)=>sum+value,0));
     assert.deepEqual(profile.stamina,{current:120,max:120,nextRecoveryAt:null});
     assert.equal(profile.equippedSlots.length,8);
-    assert.equal(profile.equippedSlots.at(-1).locked,true);
+    assert.ok(profile.equippedSlots.every(slot=>slot.locked===false));
     const monsters = await http(base, "/api/game/world-monsters", {cookie,bearer:start.data.token});
     assert.equal(monsters.status,200,"D1-backed monster preview responds");
     assert.equal(monsters.data.enabled,true);
@@ -1063,6 +1063,26 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(Number(binding?.hero_id),heroId);
     assert.equal(Number(binding?.level),finalSword.level);
     console.log("Beta normal equipment level and concurrent hero equip passed.");
+    await localSql("UPDATE kingdoms SET gold=10000,iron=10000 WHERE id="+queueRealm);
+    const extendedBefore=await getStateFor(cookie,start.data.token);
+    const commanderId=Number(extendedBefore.activeCommanderHeroId);
+    assert.ok(commanderId>0);
+    const addedGear=[{"id":"eldoria_leather_leggings","slot":"leggings","bonus":"defense"},{"id":"eldoria_amber_amulet","slot":"amulet","bonus":"health"},{"id":"eldoria_bronze_insignia","slot":"insignia","bonus":"attack"}];
+    for(const item of addedGear){
+      const craft=()=>actionFor(cookie,start.data.token,{type:"equipment_craft",itemId:item.id});
+      assert.equal((await craft()).status,200);
+      assert.equal((await craft()).status,409);
+      assert.equal((await actionFor(cookie,start.data.token,{type:"equipment_equip",itemId:item.id,heroId:commanderId})).status,200);
+    }
+    const extendedAfter=await getStateFor(cookie,start.data.token);
+    for(const item of addedGear){
+      assert.equal(extendedAfter.playerProfile.equippedSlots.find(s=>s.id===item.slot).item.id,item.id);
+      assert.ok(extendedAfter.playerProfile.gearBonuses[item.bonus]>extendedBefore.playerProfile.gearBonuses[item.bonus]);
+      assert.equal((await actionFor(cookie,start.data.token,{type:"equipment_unequip",itemId:item.id,heroId:commanderId})).status,200);
+    }
+    const extendedRemoved=await getStateFor(cookie,start.data.token);
+    assert.deepEqual(extendedRemoved.playerProfile.gearBonuses,extendedBefore.playerProfile.gearBonuses);
+    console.log("Eight-slot equipment: real D1 craft, duplicate rejection, equip, effective bonuses and removal passed.");
 
     // Synthetic fragments only: the production inventory is never touched.
     await localSql("UPDATE hero_inventory SET stars=1,fragments=100 WHERE kingdom_id="+queueRealm+" AND hero_key='kael_sunwarden'");

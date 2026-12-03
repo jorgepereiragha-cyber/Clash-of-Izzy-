@@ -21,7 +21,7 @@
     if(key==="health")return (number/25).toFixed(1)+"%";
     return number.toFixed(2).replace(/\.?0+$/,"")+"%";
   }
-  const slotLabels={weapon:"Arma",helmet:"Capacete",armor:"Armadura",boots:"Botas",accessory:"Acessório"};
+  const slotLabels={weapon:"Arma",helmet:"Capacete",armor:"Armadura",boots:"Botas",accessory:"Acessório",leggings:"Calças",amulet:"Amuleto",insignia:"Insígnia"};
   const rarityLabels={comum:"Comum",raro:"Raro",epico:"Épico",lendario:"Lendário"};
   const summonRarityLabels=Object.freeze({white:"Comum",blue:"Raro",purple:"Épico",gold:"Lendário dourado"});
   function setStatus(message,error=false){

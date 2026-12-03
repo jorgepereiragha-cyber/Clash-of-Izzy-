@@ -14,7 +14,7 @@ test("commander profile reports progress within the current level and the next r
   assert.deepEqual(view.power, power);
   assert.equal(view.equippedSlots.length, 8);
   assert.deepEqual(view.equippedSlots[0].item, { id: "iron_sword", name: "Lâmina de Ferro", level: 2 });
-  assert.equal(view.equippedSlots.at(-1).locked, true);
+  assert.ok(view.equippedSlots.every(slot => slot.locked === false));
 });
 
 test("a disabled hunt system is distinct from a new commander with full energy", () => {

@@ -20,7 +20,13 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
 
   // The promotional portal never auto-installs the WebView cache. Register it
   // explicitly for this isolated cache/lifecycle regression test.
-  await page.evaluate(() => navigator.serviceWorker.register("/sw.js"));
+  await page.evaluate(async () => {
+    const oldCache = await caches.open("clash-of-izzy-shell-v65");
+    await oldCache.put("/equipment-system.js",new Response("/* obsolete five-slot equipment shell */"));
+    await oldCache.put("/scripts/kingdom-command-hud.js",new Response("/* obsolete profile */"));
+    await oldCache.put("/api/game/state",new Response(JSON.stringify({state:{equipment:[]}})));
+    await navigator.serviceWorker.register("/sw.js");
+  });
   await page.waitForFunction(async () => {
     const registration = await navigator.serviceWorker.getRegistration("/");
     return registration?.active?.state === "activated";
@@ -46,6 +52,17 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
   }
   const controlledScript = await page.evaluate(() => navigator.serviceWorker.controller.scriptURL);
   expect(new URL(controlledScript).pathname).toBe("/sw.js");
+  const equipmentUpgrade = await page.evaluate(async (name) => {
+    const cache = await caches.open(name);
+    const gear = await cache.match("/equipment-system.js");
+    return { oldRemoved: !(await caches.keys()).includes("clash-of-izzy-shell-v65"),
+      gear: gear ? await gear.text() : "",
+      privateState: Boolean(await caches.match("/api/game/state")) };
+  }, SHELL_CACHE);
+  expect(equipmentUpgrade.oldRemoved).toBe(true);
+  expect(equipmentUpgrade.gear).toContain('leggings:"Calças"');
+  expect(equipmentUpgrade.gear).not.toContain("obsolete five-slot");
+  expect(equipmentUpgrade.privateState).toBe(false);
 
   const shellState = await page.evaluate(async ({ cacheName, portalCover }) => {
     const names = await caches.keys();

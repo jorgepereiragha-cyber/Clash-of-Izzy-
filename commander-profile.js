@@ -4,11 +4,11 @@ export const COMMANDER_GEAR_SLOTS = Object.freeze([
   { id: "weapon", label: "Arma" },
   { id: "helmet", label: "Elmo" },
   { id: "armor", label: "Armadura" },
-  { id: "leggings", label: "Calças", locked: true },
+  { id: "leggings", label: "Calças" },
   { id: "boots", label: "Botas" },
   { id: "accessory", label: "Anel ou acessório" },
-  { id: "amulet", label: "Amuleto separado", locked: true },
-  { id: "insignia", label: "Insígnia", locked: true }
+  { id: "amulet", label: "Amuleto" },
+  { id: "insignia", label: "Insígnia" }
 ]);
 
 export function commanderProfile({ progression, power, gear, gearBonuses, energyRow, now }) {
