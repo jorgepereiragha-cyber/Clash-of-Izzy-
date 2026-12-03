@@ -100,8 +100,12 @@ const BONUS_CAPS = Object.freeze({
 export function getSkinSetBonuses(equippedRows = []) {
   const equippedIds = new Set(
     (Array.isArray(equippedRows) ? equippedRows : [])
-      .filter(row => row && row.equipped_slot)
-      .map(row => String(row.item_id || ""))
+      .filter(row => {
+        const id = row?.item_id;
+        return typeof id === "string" && Object.hasOwn(PANTHEON_SKIN_ITEMS, id)
+          && row.equipped_slot === PANTHEON_SKIN_ITEMS[id].slot;
+      })
+      .map(row => row.item_id)
   );
   const totals = { attackPercent: 0, defensePercent: 0, healthPercent: 0, criticalChancePercent: 0 };
   const activeSets = [];

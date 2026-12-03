@@ -78,7 +78,7 @@ const HERO_COMBAT_BANDS=Object.freeze({
 // Role specialization is derived from persistent progression; no extra currency or client bonus.
 const HERO_TALENT_ROLES=Object.freeze({
   infantaria:Object.freeze({name:"Bastião da Linha",attack:0,defense:0.3,health:0,critical:0}),
-  arqueiro:Object.freeze({name:"Precisão de Eldoria",attack:0.15,defense:0,health:0,critical:0.15}),
+  arqueiro:Object.freeze({name:"Precisão de Izzy",attack:0.15,defense:0,health:0,critical:0.15}),
   cavalaria:Object.freeze({name:"Vanguarda Montada",attack:0.3,defense:0,health:0,critical:0}),
   suporte:Object.freeze({name:"Juramento Vital",attack:0,defense:0.1,health:0.2,critical:0})
 });
@@ -201,7 +201,7 @@ export function heroView(row = {}) {
       ? "Lendário"
       : rarity.label;
   const name = template?.name || row.seasonal_hero_name || row.hero_name || heroKey || "Herói do Reino";
-  const title = template?.title || row.seasonal_description || row.hero_description || "Campeão de Eldoria";
+  const title = template?.title || row.seasonal_description || row.hero_description || "Campeão de Izzy";
   const portrait = template?.portrait || (Object.hasOwn(SEASONAL_PORTRAITS, heroKey) ? SEASONAL_PORTRAITS[heroKey] : "commander");
   const fragments = integerInRange(row.fragments, 0, 0, 100000000);
 

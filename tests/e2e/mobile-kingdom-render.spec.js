@@ -132,9 +132,9 @@ test.describe("Mobile kingdom rendering", () => {
 
     // In-game overlays must never block the main actions or display capture tools.
     await expect(page.locator("#trailer-recorder-panel")).toHaveCount(0);
-    await expect(page.locator(".coi-command-seal")).toBeVisible();
+    await expect(page.locator("#coiCommandFallback")).toBeVisible();
     await expect(page.locator("#coiActionNotice")).toBeHidden();
-    await expect(page.locator(".coi-command-seal")).toHaveAttribute("src", "/assets/brand/royal-king.webp");
+    await expect(page.locator("#coiCommandFallback")).toHaveAttribute("src", "/assets/brand/royal-king.webp");
     await expect(page.locator(".coi-mobile-dock")).toBeVisible();
 
     // The live HUD has five resources plus the server-owned premium currency.
@@ -212,12 +212,45 @@ test.describe("Mobile kingdom rendering", () => {
   });
 
   test("keeps the kingdom usable at a narrower 360px mobile viewport", async ({ page }) => {
-    await installApiFixtures(page);
+    await installApiFixtures(page, {
+      castleVip: {level:3, maxLevel:7},
+      activeCommanderHeroKey:"kael_sunwarden",
+      heroInventory:[{hero_key:"kael_sunwarden",name:"Kael",level:12,portrait_symbol:"kael"}],
+      activeCastleSkin:{id:7,name:"Fortaleza Glacial",attackPercent:1.5,defensePercent:2.5},
+      playerProfile: {
+        level:2, phase:"P2",
+        experience:{current:120, required:300},
+        stamina:{current:90, max:100},
+        power:{sources:{buildings:1450, troops:0, research:0, heroes:0, dragons:0, prestige:0, defenses:0}, total:1450},
+        equippedSlots:[],
+      },
+    });
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto("/kingdom.html");
 
     await expect(page.locator("#game")).toBeVisible();
     await expect(page.locator("#resources .resource")).toHaveCount(6);
+    await expect(page.locator("#coiHudVip")).toHaveText("3 / 7");
+    await expect(page.locator("#coiCommandPortrait use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#kael");
+    await expect(page.locator("#coiCommandPortrait")).toBeVisible();
+    await expect(page.locator("#coiCommandFallback")).toBeHidden();
+    await expect(page.locator("#coiCommandHero")).toHaveText("Kael · Nv. 12");
+    await expect(page.locator("#coiHudCastleSkin")).toHaveText("Fortaleza Glacial · Atk. +1,5% · Def. +2,5%");
+    await expect(page.locator("#city")).toBeInViewport();
+    const cityPixelsAboveDock = await page.evaluate(() => {
+      const dock = document.querySelector(".coi-mobile-dock").getBoundingClientRect();
+      const city = document.querySelector("#city").getBoundingClientRect();
+      return Math.min(dock.top, city.bottom) - Math.max(0, city.top);
+    });
+    expect(cityPixelsAboveDock).toBeGreaterThanOrEqual(32);
+    await page.getByRole("button", {name:"Perfil do comandante"}).click();
+    await expect(page.locator("#coiCommanderProfile")).toHaveAttribute("open", "");
+    await expect(page.locator("#coiProfileLevel")).toHaveText("Nível 2 · P2");
+    await expect(page.locator("#coiCommanderProfile summary")).toBeFocused();
+    await page.getByRole("link", {name:"Correio", exact:true}).click();
+    await expect(page).toHaveURL(/#coiMailboxPanel$/);
+    await expect(page.locator("#coiMailboxPanel h2")).toBeInViewport();
+    await expect(page.locator("#resources .resource").filter({hasText:"Diamantes"})).toBeInViewport();
     await expect(page.locator('#city .building[data-building="castle"]')).toBeVisible();
     await expect(page.locator("#trainButton")).toBeEnabled();
 
@@ -411,6 +444,12 @@ test.describe("Mobile kingdom rendering", () => {
     await expect(page.locator(".coi-city-panel")).toBeVisible();
     const desktopBounds = await page.locator(".coi-city-panel").boundingBox();
     expect(desktopBounds.height).toBeLessThan(1200); // No full-sidebar-height blank panel.
+    const row = await page.locator(".coi-city-actions").evaluate(actions => {
+      const links = actions.querySelector(".coi-city-shortcuts").getBoundingClientRect();
+      const orders = actions.querySelector(".coi-command-orders").getBoundingClientRect();
+      return {sameRow:Math.abs(links.top-orders.top)<2, overlap:links.right>orders.left};
+    });
+    expect(row).toEqual({sameRow:true,overlap:false});
     await page.locator(".coi-city-panel").screenshot({
       path: "test-results/visual-preview/cidade-desktop-equilibrio.png"
     });

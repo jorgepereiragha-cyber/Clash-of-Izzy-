@@ -163,7 +163,7 @@ public final class MainActivity extends Activity {
         royalFrame.setBackground(emblemBorder);
         ImageView heroEmblem = new ImageView(this);
         heroEmblem.setImageResource(R.drawable.royal_king);
-        heroEmblem.setContentDescription("Rei guerreiro do Clash of Eldoria com espada, coroa e brasão dourado");
+        heroEmblem.setContentDescription("Rei guerreiro do Clash of Izzy com espada, coroa e brasão dourado");
         heroEmblem.setScaleType(ImageView.ScaleType.FIT_CENTER);
         heroEmblem.setAdjustViewBounds(true);
         heroEmblem.setPadding(dp(5), dp(5), dp(5), dp(5));
@@ -174,7 +174,7 @@ public final class MainActivity extends Activity {
         loadingPanel.addView(royalFrame, heroParams);
 
         TextView loadingTitle = new TextView(this);
-        loadingTitle.setText("CLASH OF ELDORIA");
+        loadingTitle.setText("CLASH OF IZZY");
         loadingTitle.setTextColor(Color.rgb(255, 219, 147));
         loadingTitle.setTextSize(29);
         loadingTitle.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
@@ -321,7 +321,8 @@ public final class MainActivity extends Activity {
                     loadingPanel.setVisibility(View.VISIBLE);
                     startupProgress.setProgress(0);
                     startupStatus.setText("Conectando ao reino…");
-                    scheduleStartupTimeout();
+                    // A cadeia de redirects nao deve renovar o prazo da tentativa inicial.
+                    if (pendingLoadTimeout == null) scheduleStartupTimeout();
                 }
             }
 
@@ -427,7 +428,7 @@ public final class MainActivity extends Activity {
         offlinePanel.setOrientation(LinearLayout.VERTICAL);
         offlinePanel.setGravity(Gravity.CENTER);
         offlinePanel.setPadding(dp(28), dp(24), dp(28), dp(24));
-        offlinePanel.setContentDescription("Recuperação de conexão de Clash of Eldoria");
+        offlinePanel.setContentDescription("Recuperação de conexão de Clash of Izzy");
         GradientDrawable recoveryBackground = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] { Color.rgb(9, 20, 32), Color.rgb(17, 34, 49) });
@@ -453,7 +454,7 @@ public final class MainActivity extends Activity {
         recoveryCard.addView(emblem, emblemParams);
 
         TextView title = new TextView(this);
-        title.setText("CLASH OF ELDORIA");
+        title.setText("CLASH OF IZZY");
         title.setTextColor(Color.rgb(244, 210, 143));
         title.setLetterSpacing(0.07f);
         title.setTextSize(27);
@@ -496,6 +497,7 @@ public final class MainActivity extends Activity {
         retry.setOnClickListener(v -> {
             offlinePanel.setVisibility(View.GONE);
             hasLoadedPage = false;
+            mainFrameFailed = false;
             loadingPanel.setVisibility(View.VISIBLE);
             scheduleStartupTimeout();
             if (webView != null) webView.loadUrl(GAME_URL);
@@ -523,6 +525,8 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         offlinePanel.setVisibility(View.GONE);
+        // Armar antes de loadUrl: a primeira notificacao do WebView pode nunca chegar.
+        scheduleStartupTimeout();
         webView.loadUrl(GAME_URL);
     }
 

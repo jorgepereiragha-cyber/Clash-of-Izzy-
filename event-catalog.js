@@ -56,13 +56,13 @@ const EVENT_CATALOG = [
   },
   {
     key: "siege_of_eldoria",
-    name: "Cerco de Eldoria",
+    name: "Cerco de Izzy",
     epithet: "Alianças em Guerra",
     image: "/assets/art/events/siege-of-eldoria.svg",
     imageAlt: "Castelo medieval fortificado sob cerco com estandartes azuis e dourados",
     description: "Evento de objetivos entre alianças. A base de alianças e guerras existe; calendário sazonal, pontuação e premiação do evento precisam de integração.",
     rewardMode: "preview",
-    rewardText: "Prévia: Medalhas de Aliança, caixas de recursos, estandarte e título Marechal de Eldoria. Ainda não há distribuição de evento."
+    rewardText: "Prévia: Medalhas de Aliança, caixas de recursos, estandarte e título Marechal de Izzy. Ainda não há distribuição de evento."
   },
   {
     key: "champions_tournament",
@@ -72,7 +72,7 @@ const EVENT_CATALOG = [
     imageAlt: "Duas espadas cruzadas diante de um louro dourado",
     description: "Competição de habilidade inspirada na Arena existente. Chaveamento, temporada, antitrapaça e pagamento de prêmios ainda precisam ser integrados.",
     rewardMode: "preview",
-    rewardText: "Prévia: Insígnias de Campeão, fragmentos de herói, molduras e título Campeão de Eldoria. Ainda não há prêmios ativos."
+    rewardText: "Prévia: Insígnias de Campeão, fragmentos de herói, molduras e título Campeão de Izzy. Ainda não há prêmios ativos."
   }
 ];
 
@@ -164,10 +164,11 @@ export function renderWorldEventCards({ eventState = null, valhallaConfig = null
   root.setAttribute("aria-busy", "false");
 }
 
-export async function loadValhallaEventConfig() {
+export async function loadValhallaEventConfig({signal} = {}) {
   try {
     const response = await fetch("/api/config/valhalla", {
       method: "GET",
+      signal,
       cache: "no-store",
       headers: { Accept: "application/json" }
     });

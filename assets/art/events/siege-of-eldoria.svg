@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
-<title id="title">Cerco de Eldoria</title><desc id="desc">Fortaleza medieval com estandartes azuis e dourados.</desc>
+<title id="title">Cerco de Izzy</title><desc id="desc">Fortaleza medieval com estandartes azuis e dourados.</desc>
 <defs>
  <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#3a4255"/><stop offset="1" stop-color="#111b2b"/></linearGradient>
  <radialGradient id="glow"><stop stop-color="#d2a66a" stop-opacity=".65"/><stop offset="1" stop-color="#d2a66a" stop-opacity="0"/></radialGradient>
