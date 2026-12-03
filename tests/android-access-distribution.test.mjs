@@ -26,14 +26,14 @@ test("access distribution requires real readiness and closed invitation gate",as
  await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",503)));
  await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",200,200)));
  await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",200,403,404)));
- await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",200,403,200,read("beta-access.html").replaceAll("Clash of Eldoria","Clash of Izzy"))),/Página de convite/);
+ await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",200,403,200,read("beta-access.html").replaceAll("Clash of Izzy","Clash of Eldoria"))),/Página de convite/);
  await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",200,403,200,read("beta-access.html")+"<!-- stale asset -->")),/Página de convite/);
 });
 test("public name is clean; technical identity remains distinct",()=>{
  const gradle=read("android-sideload/app/build.gradle");
- assert.equal((gradle.match(/appLabel: 'Clash of Eldoria'/g)||[]).length,2);
- assert.doesNotMatch(gradle,/appLabel: 'Clash of Izzy/);
- assert.match(read("beta-access.html"),/<h1>Clash of Eldoria<\/h1>/);
+ assert.equal((gradle.match(/appLabel: 'Clash of Izzy'/g)||[]).length,2);
+ assert.doesNotMatch(gradle,/appLabel: 'Clash of Eldoria/);
+ assert.match(read("beta-access.html"),/<h1>Clash of Izzy<\/h1>/);
  assert.match(read("beta-access.html"),/"session","schema","expeditionSchema"/);
  assert.match(gradle,/applicationIdSuffix '\.beta'/);
  assert.doesNotMatch(read("beta-access.html"),/Beta fechado|Entrar no beta|Servidor beta/i);
@@ -47,6 +47,6 @@ test("public name is clean; technical identity remains distinct",()=>{
  assert.match(workflow,/--prerelease --draft --latest=false/);
  assert.match(workflow,/node scripts\/check-android-access-server\.mjs/);
  assert.ok(workflow.includes("versionCode='${GITHUB_RUN_NUMBER}'"),"signed APK must match workflow run number");
- assert.ok(workflow.includes("versionName='2.0.${GITHUB_RUN_NUMBER}-acesso'"),"signed APK must be the Eldoria 2.0 access generation");
+ assert.ok(workflow.includes("versionName='2.0.${GITHUB_RUN_NUMBER}-acesso'"),"signed APK must be the Izzy 2.0 access generation");
  assert.ok(workflow.indexOf("APK de acesso nao corresponde") < workflow.indexOf("Publicar somente artefato temporario"),"metadata check precedes distribution");
 });
