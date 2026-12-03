@@ -62,7 +62,7 @@ test("calendário diário aparece apenas quando o servidor o fornece e não anun
  await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),SESSION_TOKEN);
  await page.route("**/api/game/state",route=>route.fulfill({json:{state:{troops:[],inventoryItems:[]}}}));
  await page.route("**/api/config/valhalla",route=>route.fulfill({json:{active:false}}));
- const event={name:"Ascensão Militar",startsAt:"2026-12-28T00:00:00Z",endsAt:"2026-12-29T00:00:00Z",attackBonusPercent:3};
+ const event={name:"Ascensão Militar",objective:"training_completed",startsAt:"2026-12-28T00:00:00Z",endsAt:"2026-12-29T00:00:00Z",attackBonusPercent:3};
  let enabled=true;
  await page.route("**/api/game/event",route=>route.fulfill({json:{event:null,participant:null,leaderboard:[],...(enabled?{dailyCalendar:{current:event,upcoming:[],rewardsEnabled:false,combatBonusesEnabled:false}}:{})}}));
  await page.goto("/events.html");
@@ -70,6 +70,11 @@ test("calendário diário aparece apenas quando o servidor o fornece e não anun
  await expect(calendar).toBeVisible();
  await expect(calendar).toContainText("Ascensão Militar");
  await expect(calendar).toContainText("+3%");
+ await expect(calendar).toContainText("Concluir treinamentos de tropas");
+ await expect(calendar).toContainText("21h em Brasília");
+ await calendar.locator("h2").evaluate(el=>el.dataset.stable="yes");
+ await page.locator("#refresh").click();
+ await expect(calendar.locator("h2")).toHaveAttribute("data-stable","yes");
  await expect(calendar).toContainText("ainda não estão ativos");
  await expect(page.locator("#worldEventGrid .world-event-card")).toHaveCount(7);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
