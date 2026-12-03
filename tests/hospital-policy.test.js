@@ -17,5 +17,14 @@ test("admission query checks remaining capacity and resolution token",()=>{
  hospitalAdmission(db,1,"militia",5,"EXISTS(SELECT 1 FROM marches WHERE id=? AND resolution_token=?)",[2,"test"]);
  assert.match(sql,/SUM\(wounded\)/);
  assert.match(sql,/resolution_token=\?/);
- assert.deepEqual(args,[1,"militia",5,100,1,1,2,"test"]);
+ assert.deepEqual(args,[1,"militia",1,5,100,1,1,2,"test"]);
+});
+
+test("admission binds the exact tier without changing the legacy default",()=>{
+ let sql,args;
+ const db={prepare(s){sql=s;return {bind(...a){args=a;return {}}}}};
+ hospitalAdmission(db,1,"militia",5,"1=1",[],19);
+ assert.match(sql,/SELECT \?,\?,\?,0,MIN/);
+ assert.deepEqual(args,[1,"militia",19,5,100,1,1]);
+ for(const tier of [0,20,1.5,"19",null])assert.throws(()=>hospitalAdmission(db,1,"militia",5,"1=1",[],tier));
 });

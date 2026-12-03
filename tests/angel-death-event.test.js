@@ -86,7 +86,9 @@ test("permanent troop loss is isolated to Anjo da Morte attacks", async () => {
   assert.ok(eventAttack.includes("SET quantity=quantity-CAST"));
   assert.ok(!normalBattle.includes("SET quantity=quantity-CAST"));
   assert.ok(normalBattle.includes("SET quantity=quantity"));
-  assert.ok(worker.includes("survivors[u.unit_type]=u.quantity"));
+  // Cancelled territory attacks return every reserved troop at its original tier.
+  assert.ok(worker.includes("settlement=planTierSettlement(army,army.map(u=>({unit_type:u.unit_type,tier:u.tier,initialQuantity:u.quantity,survivors:u.quantity,losses:0})))"));
+  assert.ok(worker.includes("prepareTierReturn(env.DB,kingdomId,row,guard,[m.id,kingdomId,resolutionToken])"));
 });
 
 
@@ -229,6 +231,37 @@ test("Anjo da Morte distribui as baixas pelo exército inteiro, sem punir pilhas
   );
   assert.ok(splitStacks.troopsLost < splitStacks.totalTroops);
   assert.ok(Object.values(splitStacks.losses).every(loss => loss === 0 || loss === 1));
+});
+
+test("Anjo da Morte preserves T19 identity in simulation without changing the live tier gate", () => {
+  const army = [{unit_type:"militia",tier:10,quantity:100},{unit_type:"militia",tier:19,quantity:100}];
+  const result=simulateAngelDeathAttack({army,seed:15});
+  assert.equal(result.totalPower*2,simulateAngelDeathAttack({army:[{unit_type:"militia",tier:1,quantity:200}],seed:15}).totalPower*29);
+  assert.deepEqual(Object.keys(result.losses).sort(),["militia_10","militia_19"]);
+  assert.equal(result.losses.militia_10+result.losses.militia_19,result.troopsLost);
+  for(const tier of [0,1.5,20,Number.NaN])assert.throws(()=>simulateAngelDeathAttack({army:[{unit_type:"militia",tier,quantity:100}]}),/Nível de tropa inválido/);
+});
+
+test("Anjo da Morte mantém as mesmas baixas por tipo e nível ao reordenar a formação", () => {
+  const army = [
+    {unit_type:"archer",tier:1,quantity:3},
+    {unit_type:"militia",tier:1,quantity:3},
+    {unit_type:"militia",tier:10,quantity:3},
+    {unit_type:"militia",tier:19,quantity:3}
+  ];
+  for (const seed of [1,15,410,98765]) {
+    const result = simulateAngelDeathAttack({army,castleLevel:12,seed});
+    const reversed = simulateAngelDeathAttack({army:[...army].reverse(),castleLevel:12,seed});
+    assert.deepEqual(reversed,result);
+    assert.equal(Object.values(result.losses).reduce((sum,loss)=>sum+loss,0),result.troopsLost);
+    assert.ok(army.every(({unit_type,tier,quantity})=>result.losses[unit_type+"_"+tier]<=quantity));
+  }
+});
+
+test("live Anjo da Morte validation still admits only T1 to T10",async()=>{
+ const worker=await readFile(new URL("../worker.js",import.meta.url),"utf8");
+ const handler=worker.slice(worker.indexOf("async function angelDeathEventAttack"),worker.indexOf("async function distributeAngelDeathRewards"));
+ assert.ok(handler.includes("_(?:[1-9]|10)$/.test(key)"));
 });
 
 test("attack rejects missing or stale event identity before any mutation", async () => {

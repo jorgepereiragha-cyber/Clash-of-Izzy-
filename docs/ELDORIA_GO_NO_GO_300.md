@@ -39,3 +39,14 @@ Go: admissão >=99% (denominador inclui todas as tentativas previstas); 300 sess
 - Tencent WeTest, cenários de negócio e comportamento: https://developer.cloud.tencent.com/article/1359472
 - CEDEC 2025, teste de carga distribuída: https://cedec.cesa.or.jp/2025/timetable/detail/s67aef6bcacad0/
 - Android em japonês, desempenho térmico e perfil de frames: https://developer.android.com/games/optimize/adpf/thermal?hl=ja e https://developer.android.com/games/optimize/adpf/best-practices-adpf?hl=ja
+
+
+## Gate hospitalar entre versões — NO-GO até prova de corte
+
+A tabela de recibos e o helper de cura são candidatos locais; a presença deles não ativa hospital, T19 nem autoriza migração remota. O modelo SQLite negativo demonstra que um Worker legado pode ignorar K, cobrar, perder a resposta, e outro Worker aceitar K após reposição dos feridos. Não misturar versões com contratos de escrita incompatíveis.
+
+- Antes de qualquer promoção que introduza idempotência obrigatória: bloquear novas escritas críticas por mecanismo efetivo no servidor/edge, drenar requisições em trânsito e reconciliar intenções antigas de resultado ambíguo. Confirmação manual da janela não basta. Se não houver protocolo comum, não usar rampa percentual nesse endpoint. Não reencaminhar retries antigos como operações novas.
+- Provar com os dois Workers reais sobre D1 Preview isolado: operação K, perda de resposta após commit, retry na outra versão, mudança de preço, reposição de feridos, conflito de payload, concorrência, rollback provocado por falha SQL e isolamento. Aprovação exige débito/crédito únicos e recibo original; para caminho legado sem recibo, exigir rejeição segura de retry ambíguo e reconciliação antes de reabrir. O teste negativo local não equivale a essa prova.
+- Reservar prefixo de migração aditiva após conferir PRs e ledgers, sem editar as migrações existentes. A versão anterior deve funcionar com schema expandido. O recibo é por reino e ação hospitalar, parâmetros canônicos e resultado armazenados na mesma transação; nenhuma remoção automática de chave que torne replay antigo executável novamente. TTL somente com rejeição de pedidos expirados/tombstone comprovados. Sem migração remota nesta fase.
+- Cooldown e convalescença permanecem inativos: representar lotes de quantidades recuperadas, não marcar o stack inteiro. T19 somente após homologação de todo ciclo militar.
+- Exigir CI do SHA final, gate remoto #766, provas acima, 300 CCU/15 min, 150 reconexões, p95 <=300ms, erros <0,1%, zero duplicação e dois Android físicos >=30 FPS. Manter comércio desativado até gate próprio. Rollback de Worker não desfaz D1; não restaurar banco automaticamente. Se a versão anterior ignora recibos, manter escritas fechadas também no rollback.

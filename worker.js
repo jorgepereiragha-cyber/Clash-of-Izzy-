@@ -7,12 +7,14 @@ import {dispatchMonsterHunt, monsterHuntSettlement} from "./monster-hunt-marches
 import {calculateHuntDamage} from "./monster-hunt-policy.js";
 import {commanderProfile} from "./commander-profile.js";
 import { guardTerritoryAttackSettlement } from "./territory-attack-settlement.js";
+import { decodeMarchReservation, reservedMarchTroopCount, MARCH_RESERVED_TROOPS_SQL } from "./march-reservation.js";
 export { EldoriaRoom } from "./eldoria-room.js";
 import { notifyWorldChanged, notifyCommittedRallyMutation } from "./scripts/eldoria-world-notify.js";
 import {worldInvalidationEnabled, shardForPlayerId, roomNameForShard, parseRealtimeShard } from "./scripts/eldoria-realtime-routing.js";
-import { simulateBattle, calculateMarchDuration, applyUnitLosses, combatRulesVersion } from "./game-adapter.js";
-import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,hospitalHealCost,hospitalAdmission } from "./hospital-policy.js";
-import { scienceEnabled,SCIENCE_CATALOG,sciencePercent,scienceRequirement,scienceDuration,scienceView,scienceUpgradeCost,hospitalScienceCapacity,imperialScienceCap,imperialCombatBonuses } from "./castle-science.js";
+import { simulateBattle, calculateMarchDuration, planTierSettlement, prepareTierReturn, legacyPveBattleSnapshot, combatRulesVersion } from "./game-adapter.js";
+import { prepareTrainingQueueCompletion, prepareTrainingQueueCredit } from "./training-tier-credit.js";
+import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,hospitalHealCost,hospitalAdmission,hospitalHealWritesEnabled,healOnce } from "./hospital-policy.js";
+import { scienceEnabled,SCIENCE_CATALOG,sciencePercent,scienceRequirement,scienceDuration,scienceView,scienceUpgradeCost,hospitalScienceCapacity,imperialScienceCap,imperialCombatBonuses,resourceScienceMultipliers,structuralDefenseScience } from "./castle-science.js";
 import { HERO_TEMPLATES, HERO_RARITY, HERO_STAR_COST, HERO_SUMMON_RARITY_ODDS, heroView, getHeroCombatBonuses, getHeroSummonOdds } from "./hero-catalog.js";
 import { ANGEL_DEATH_EVENT, getAngelDeathWeekendWindow, simulateAngelDeathAttack, angelDeathRewardForRank, sameAngelDeathAttackUnits } from "./angel-death-event.js";
 import { consumeRateLimit } from "./api-rate-limit.js";
@@ -53,8 +55,8 @@ import { isDailyPackage, DAILY_PACKAGE_COOLDOWN_HOURS } from "./daily-package-of
 import { getLevelPackByName, publicLevelPack, levelPacksEnabledForPlayer, levelPackPriceApproved } from "./level-packs.js";
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
 import { handleDailyReward } from "./daily-rewards.js";
-import { dailyEventPreview } from "./daily-event-calendar.js";
-import { handleOnboarding } from "./onboarding-bonus.js";
+import { dailyEventPreview, territoryDailyAttackBonus, dailyPveAttackPercent } from "./daily-event-calendar.js";
+import { handleOnboarding, processAutomaticWelcome } from "./onboarding-bonus.js";
 import { createSupportCheckout } from "./support-orders.js";
 import { betaAccessGuard } from "./beta-access.js";
 import { productionWindow } from "./production-clock.js";
@@ -498,7 +500,7 @@ async function scaleKingdomQueueDurationSeconds(env,kingdomId,baseSeconds,queueT
 }
 async function recalculateKingdomStats(env,kingdomId){
   const reads=await env.DB.batch([
-    env.DB.prepare("SELECT food,wood,stone,iron,gold,wall_hp,castle_level FROM kingdoms WHERE id=?").bind(kingdomId),
+    env.DB.prepare("SELECT food,wood,stone,iron,gold,wall_hp,castle_level,COALESCE((SELECT level FROM research WHERE kingdom_id=kingdoms.id AND research_key='fortification'),0) AS fortification_level FROM kingdoms WHERE id=?").bind(kingdomId),
     env.DB.prepare("SELECT building_type,level FROM kingdom_buildings WHERE kingdom_id=?").bind(kingdomId)
   ]);
   const kingdom=reads[0]?.results?.[0]||null;
@@ -519,6 +521,7 @@ async function recalculateKingdomStats(env,kingdomId){
     const defenseRows=await env.DB.prepare("SELECT defense_type,level FROM city_defenses WHERE kingdom_id=?").bind(kingdomId).all();
     defense+=Math.floor(defensePowerFromRows(defenseRows.results||[])*towerHeroMultiplier(await assigned4xHeroLevel(env,kingdomId,"defense:tower")));
   }
+  if(scienceEnabled(env))defense=structuralDefenseScience(defense,kingdom.fortification_level);
   await env.DB.prepare(
     "UPDATE kingdoms SET food_capacity=MAX(?,food),wood_capacity=MAX(?,wood),stone_capacity=MAX(?,stone),iron_capacity=MAX(?,iron),gold_capacity=MAX(?,gold),wall_max_hp=?,wall_hp=MIN(wall_hp,?),defense_power=? WHERE id=?"
   ).bind(capacities.food,capacities.wood,capacities.stone,capacities.iron,capacities.gold,wallMax,wallMax,defense,kingdomId).run();
@@ -580,10 +583,9 @@ async function applyProduction(env,kingdomId){
     env.DB.prepare("SELECT research_key,level FROM research WHERE kingdom_id=? AND research_key IN ('gear_forging','gear_ward','gear_vitality','gear_logistics')").bind(kingdomId).all()
   ]);
   const equipmentProductionBonus=equipmentBonuses(equippedRows.results||[],gearResearchRows.results||[]).resourcePercent/100;
-  const economy= scienceEnabled(env)?await env.DB.prepare("SELECT level FROM research WHERE kingdom_id=? AND research_key='economy'").bind(kingdomId).first():null;
-  // Economy previously had no direct production effect here; conservative 1% per level, capped at 30%.
-  const economyMultiplier=1+Math.max(0,Math.min(30,Number(economy?.level)||0))/100;
-  const prestigeBonus=(1+getCastleVipBonuses(row.prestige).productionPercent/100)*(1+equipmentProductionBonus)*economyMultiplier;
+  const resourceResearch=scienceEnabled(env)?await env.DB.prepare("SELECT research_key,level FROM research WHERE kingdom_id=? AND research_key IN ('economy','forestry','masonry','metallurgy')").bind(kingdomId).all():null;
+  const resourceMultipliers=resourceScienceMultipliers(resourceResearch?.results||[]);
+  const prestigeBonus=(1+getCastleVipBonuses(row.prestige).productionPercent/100)*(1+equipmentProductionBonus);
   const [valhallaMultipliers,valhallaBuffs,petBonuses]=await Promise.all([
     getValhallaMultipliers(env),getValhallaBuffMultipliers(env,kingdomId),getPetBonuses(env,kingdomId)
   ]);
@@ -595,7 +597,7 @@ async function applyProduction(env,kingdomId){
   let chainResult=null;
   const capacities={food:Number(row.food_capacity)||50000,wood:Number(row.wood_capacity)||50000,stone:Number(row.stone_capacity)||30000,iron:Number(row.iron_capacity)||25000,gold:Number(row.gold_capacity)||20000};
   for(const [key,rate] of Object.entries(perHour)){
-    const accumulated=rate*valhallaMultipliers.resource*valhallaBuffs.resourceProduction*petBonuses.resourceProductionMultiplier*prestigeBonus*elapsed+Math.max(0,Math.min(3599,Number(previousRemainders[key])||0));
+    const accumulated=rate*valhallaMultipliers.resource*valhallaBuffs.resourceProduction*petBonuses.resourceProductionMultiplier*prestigeBonus*resourceMultipliers[key]*elapsed+Math.max(0,Math.min(3599,Number(previousRemainders[key])||0));
     const produced=Math.floor(accumulated/3600);
     const current=Math.max(0,Number(row[key])||0);
     gains[key]=Math.min(produced,Math.max(0,capacities[key]-current));
@@ -608,7 +610,7 @@ async function applyProduction(env,kingdomId){
       millMultiplier:millHeroMultiplier(await assigned4xHeroLevel(env,kingdomId,"industry:mill")),
       wheat:chainState.wheat,flour:chainState.flour,
       foodFreeSpace:Math.max(0,capacities.food-Math.max(0,Number(row.food)||0)),
-      multiplier:valhallaMultipliers.resource*valhallaBuffs.resourceProduction*petBonuses.resourceProductionMultiplier*prestigeBonus,
+      multiplier:valhallaMultipliers.resource*valhallaBuffs.resourceProduction*petBonuses.resourceProductionMultiplier*prestigeBonus*resourceMultipliers.food,
       remainders:previousRemainders
     });
     gains.food=chainResult.food;
@@ -643,7 +645,20 @@ async function processMarches(env,kingdomId,batchSize=50){
    " WHERE m.kingdom_id=? AND m.status='marching' AND m.arrives_at<=? ORDER BY m.arrives_at,m.id LIMIT ?")
    .bind(kingdomId,now,Math.max(1,Math.min(50,Math.floor(Number(batchSize)||50)))).all();
  for(const m of due.results||[]){
-  let units={};try{units=JSON.parse(m.units_json||"{}")}catch{}
+  let army;
+  if(m.monster_id){
+   // The independent hunt protocol still stores a legacy, T1-only allocation.
+   let units={};try{units=JSON.parse(m.units_json||"{}")||{}}catch{}
+   army=Object.entries(units).map(([unit_type,quantity])=>({unit_type,tier:1,quantity:Math.max(0,Math.floor(Number(quantity)||0))})).filter(u=>Object.hasOwn(UNITS,u.unit_type)&&u.quantity>0);
+  }else{
+   try{
+    army=decodeMarchReservation(m.units_json).troops;
+   }catch{
+    // Keep invalid reservations open for review, rather than dropping their troops.
+    console.error("invalid_ordinary_march_reservation",{marchId:m.id});
+    continue;
+   }
+  }
   const resolvedAt=new Date().toISOString(),resolutionToken=crypto.randomUUID();
   const guard="EXISTS(SELECT 1 FROM marches WHERE id=? AND kingdom_id=? AND status='completed' AND resolution_token=?)";
   const statements=[
@@ -655,8 +670,7 @@ async function processMarches(env,kingdomId,batchSize=50){
   }
   if(m.march_type==="attack"&&!m.monster_id){
    const target=await env.DB.prepare("SELECT t.id,t.territory_key,t.name,t.level,t.owner_kingdom_id,t.territory_kind,t.map_region FROM world_territories t JOIN kingdoms k ON k.id=? WHERE t.id=? AND t.map_region=COALESCE(NULLIF(k.map_region,0),1)").bind(kingdomId,m.target_territory_id).first();
-   const army=Object.entries(units).map(([unit,quantity])=>({unit_type:unit,tier:1,quantity:Math.max(0,Math.floor(Number(quantity)||0))})).filter(u=>Object.hasOwn(UNITS,u.unit_type)&&u.quantity>0);
-   let simulatedWin=false,attackerPower=0,defenderPower=0,criticalHits=0,losses={},battleLog=[],survivors={},replayData={};
+   let simulatedWin=false,attackerPower=0,defenderPower=0,criticalHits=0,losses={},battleLog=[],settlement=[],replayData={};
    if(target&&target.territory_kind!=="castle"&&target.territory_kind!=="throne"&&!target.territory_key?.startsWith("royal_throne_")&&target.owner_kingdom_id==null&&army.length){
     // If ownership, level, type or realm changes during simulation, defer the entire settlement.
     // The next state request resolves the still-pending march against the fresh snapshot.
@@ -680,7 +694,9 @@ async function processMarches(env,kingdomId,batchSize=50){
     const castleLevel=Number(kingdom?.castle_level||1);
     const criticalSeed=crypto.getRandomValues(new Uint32Array(1))[0];
     const battleRoll=.85+crypto.getRandomValues(new Uint32Array(1))[0]/4294967295*.30;
+    const dailyAttack=territoryDailyAttackBonus(env,resolvedAt);
     const simulation=simulateBattle({
+     dailyAttackBonusPercent:dailyAttack.extraPercent,
      army,castleLevel,defenderLevel:Math.max(1,Math.min(30,Number(target.level)||1)),rulesVersion:combatRulesVersion(env),
      heroLevel:Number(hero?.level||1),dragonLevel:Number(dragon?.level||1),
      dragonAttackBonusPercent:getDragonCombatBonuses(dragon).attackPercent,dragonDefenseBonusPercent:getDragonCombatBonuses(dragon).defensePercent,
@@ -704,11 +720,11 @@ async function processMarches(env,kingdomId,batchSize=50){
     simulatedWin=simulation.won;attackerPower=simulation.attackerPower;defenderPower=simulation.defenderPower;
     criticalHits=simulation.criticalHits||0;
     losses=simulation.losses||{};
-    replayData={version:1,mode:"territory_pve",combat_rules_version:simulation.rulesVersion||1,seed:{criticalSeed,roll:battleRoll},participants:{attacker:{kingdom_id:kingdomId,army:army.map(unit=>({...unit}))},defender:{territory_id:target.id,level:Math.max(1,Math.min(30,Number(target.level)||1))}},modifiers:{hero:heroCombat,imperialScience:imperial,equipment:{attack:gear.attackPercent,health:gear.healthPercent,defense:gear.defensePercent,critical:gear.criticalChancePercent,legendary_set:gear.legendarySetActive},castle_skin:skinBonus,skin_sets:cosmeticState.skinSetBonuses,pet:{active_pet_id:petBonuses.activePetId,infantry_attack:petBonuses.infantryAttackPercent}},outcome:{won:simulation.won,rounds:simulation.rounds,attacker_power:simulation.attackerPower,defender_power:simulation.defenderPower,losses:simulation.losses||{},...(simulation.defenderLosses?{defender_losses:simulation.defenderLosses}:{})},frames:(simulation.log||[]).map((frame,index)=>({sequence:index+1,...frame}))};
+    replayData={version:1,mode:"territory_pve",daily_attack:dailyAttack,combat_rules_version:simulation.rulesVersion||1,seed:{criticalSeed,roll:battleRoll},participants:{attacker:{kingdom_id:kingdomId,army:army.map(unit=>({...unit}))},defender:{territory_id:target.id,level:Math.max(1,Math.min(30,Number(target.level)||1))}},modifiers:{hero:heroCombat,imperialScience:imperial,equipment:{attack:gear.attackPercent,health:gear.healthPercent,defense:gear.defensePercent,critical:gear.criticalChancePercent,legendary_set:gear.legendarySetActive},castle_skin:skinBonus,skin_sets:cosmeticState.skinSetBonuses,pet:{active_pet_id:petBonuses.activePetId,infantry_attack:petBonuses.infantryAttackPercent}},outcome:{won:simulation.won,rounds:simulation.rounds,attacker_power:simulation.attackerPower,defender_power:simulation.defenderPower,losses:simulation.losses||{},...(simulation.defenderLosses?{defender_losses:simulation.defenderLosses}:{})},frames:(simulation.log||[]).map((frame,index)=>({sequence:index+1,...frame}))};
     battleLog=[{event:"combat_metadata",criticalSeed,criticalChancePercent:gear.criticalChancePercent,hero:heroCombat,equipment:gear,castleSkin:skinBonus,skinSets:cosmeticState.skinSetBonuses,pet:petBonuses,criticalHits:simulation.criticalHits||0},...(simulation.log||[])];
-    Object.assign(survivors, applyUnitLosses(army, losses));
+    settlement=planTierSettlement(army,simulation.troopResults);
    }else{
-    for(const u of army)survivors[u.unit_type]=u.quantity;
+    settlement=planTierSettlement(army,army.map(u=>({unit_type:u.unit_type,tier:u.tier,initialQuantity:u.quantity,survivors:u.quantity,losses:0})));
     battleLog=[{event:"attack_cancelled",reason:target?"territory_already_owned":"territory_missing"}];
    }
    const fragmentReward=pveFragmentReward(target?.level);
@@ -722,13 +738,17 @@ async function processMarches(env,kingdomId,batchSize=50){
    // Only the winning report for this guarded march grants its level-based fragment.
    if(fragmentReward)statements.push(env.DB.prepare("INSERT INTO equipment_fragments(kingdom_id,rarity,quantity) SELECT ?,?,? WHERE (SELECT winner_kingdom_id FROM battle_reports WHERE attacker_kingdom_id=? AND territory_id=? ORDER BY id DESC LIMIT 1)=? AND "+guard+" ON CONFLICT(kingdom_id,rarity) DO UPDATE SET quantity=quantity+excluded.quantity")
     .bind(kingdomId,fragmentReward.rarity,fragmentReward.quantity,kingdomId,m.target_territory_id,kingdomId,m.id,kingdomId,resolutionToken));
-   for(const [unit,qty] of Object.entries(survivors)){
-    if(qty>0)statements.push(env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT ?,?,?,? WHERE "+guard+" ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity").bind(kingdomId,unit,1,qty,m.id,kingdomId,resolutionToken));
+   // Preserve the original ordering for the shared hospital capacity.
+   const settlementByKey=new Map(settlement.map(row=>[row.unit_type+":"+row.tier,row]));
+   for(const u of army){
+    const row=settlementByKey.get(u.unit_type+":"+u.tier);
+    if(row.returning>0)statements.push(prepareTierReturn(env.DB,kingdomId,row,guard,[m.id,kingdomId,resolutionToken]));
    }
-   // PvE casualties remain absent from active troops; up to half may be admitted to hospital.
+   // Admission capacity is enforced at write time, in the same guarded D1 batch.
    if(hospitalEnabled(env))for(const u of army){
-     const admitted=recoverableLosses(u.quantity,Number(survivors[u.unit_type]||0));
-     if(admitted>0)statements.push(hospitalAdmission(env.DB,kingdomId,u.unit_type,admitted,guard,[m.id,kingdomId,resolutionToken]));
+     const row=settlementByKey.get(u.unit_type+":"+u.tier);
+     const admitted=recoverableLosses(row.sent,row.returning);
+     if(admitted>0)statements.push(hospitalAdmission(env.DB,kingdomId,row.unit_type,admitted,guard,[m.id,kingdomId,resolutionToken],row.tier));
    }
    statements.push(env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,CASE WHEN json_extract((SELECT rewards_json FROM battle_reports WHERE attacker_kingdom_id=? AND territory_id=? ORDER BY id DESC LIMIT 1),'$.territoryCaptured')=1 THEN 'territory_captured' ELSE 'territory_attack_resolved' END,json_object('territoryId',?,'won',json_extract((SELECT rewards_json FROM battle_reports WHERE attacker_kingdom_id=? AND territory_id=? ORDER BY id DESC LIMIT 1),'$.territoryCaptured'),'losses',json(?)) WHERE "+guard)
     .bind(kingdomId,kingdomId,m.target_territory_id,m.target_territory_id,kingdomId,m.target_territory_id,JSON.stringify(losses),m.id,kingdomId,resolutionToken));
@@ -740,9 +760,8 @@ async function processMarches(env,kingdomId,batchSize=50){
       .bind(kingdomId,m.id,resolvedAt,m.target_territory_id,m.id,kingdomId,resolutionToken,kingdomId,m.target_territory_id));
     statements.push(env.DB.prepare("INSERT INTO inventory_items(kingdom_id,item_key,quantity) SELECT ?,?,1 WHERE "+guard+" AND "+scoutEligible+" ON CONFLICT(kingdom_id,item_key) DO UPDATE SET quantity=quantity+1").bind(kingdomId,"svip_medal",m.id,kingdomId,resolutionToken,kingdomId,m.target_territory_id));
    }
-   for(const [unit,raw] of Object.entries(units)){
-    const qty=Math.max(0,Math.floor(Number(raw)||0));if(!Object.hasOwn(UNITS,unit)||qty<1)continue;
-    statements.push(env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT ?,?,?,? WHERE "+guard+" ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity").bind(kingdomId,unit,1,qty,m.id,kingdomId,resolutionToken));
+   for(const {unit_type,tier,quantity} of army){
+    statements.push(prepareTierReturn(env.DB,kingdomId,{unit_type,tier,returning:quantity},guard,[m.id,kingdomId,resolutionToken]));
    }
    if(m.march_type==="gather"){
     const target=await env.DB.prepare("SELECT resource_type,resource_rate FROM world_territories WHERE id=?").bind(m.target_territory_id).first();
@@ -790,6 +809,19 @@ function eventMaterialStatement(env,kingdomId,eventKey){
  return env.DB.prepare("INSERT INTO inventory_items(kingdom_id,item_key,quantity) VALUES(?,?,1) ON CONFLICT(kingdom_id,item_key) DO UPDATE SET quantity=quantity+1").bind(kingdomId,key);
 }
 const EQUIPMENT_CATALOG={
+ // Três trilhas adicionais originais; bônus sujeitos aos tetos existentes.
+ eldoria_leather_leggings:{"name":"Calças de Couro","slot":"leggings","rarity":"comum","tierRank":1,"tierLabel":"Comum","maxLevel":20,"icon":"🛡️","description":"Equipamento original de Eldoria.","base":{"defense":3},"growth":{"defense":0.4},"craft":{"gold":500,"iron":20},"requiredResearch":{}},
+ eldoria_guard_leggings:{"name":"Calças do Guardião","slot":"leggings","rarity":"raro","tierRank":2,"tierLabel":"Raro","requiresItem":"eldoria_leather_leggings","maxLevel":20,"icon":"🛡️","description":"Equipamento original de Eldoria.","base":{"defense":5},"growth":{"defense":0.6},"craft":{"gold":1500,"iron":65},"requiredResearch":{"gear_ward":1}},
+ eldoria_runic_leggings:{"name":"Calças Rúnicas","slot":"leggings","rarity":"epico","tierRank":3,"tierLabel":"Épico","requiresItem":"eldoria_guard_leggings","maxLevel":20,"icon":"🛡️","description":"Equipamento original de Eldoria.","base":{"defense":8},"growth":{"defense":0.9},"craft":{"gold":3600,"iron":150},"requiredResearch":{"gear_ward":3}},
+ eldoria_royal_leggings:{"name":"Calças Reais","slot":"leggings","rarity":"lendario","tierRank":4,"tierLabel":"Lendário","requiresItem":"eldoria_runic_leggings","maxLevel":20,"icon":"🛡️","description":"Equipamento original de Eldoria.","base":{"defense":12},"growth":{"defense":1.2},"craft":{"gold":7000,"iron":280},"requiredResearch":{"gear_ward":5}},
+ eldoria_amber_amulet:{"name":"Amuleto de Âmbar","slot":"amulet","rarity":"comum","tierRank":1,"tierLabel":"Comum","maxLevel":20,"icon":"🔮","description":"Equipamento original de Eldoria.","base":{"health":8},"growth":{"health":1},"craft":{"gold":500,"iron":20},"requiredResearch":{}},
+ eldoria_silver_amulet:{"name":"Amuleto de Prata","slot":"amulet","rarity":"raro","tierRank":2,"tierLabel":"Raro","requiresItem":"eldoria_amber_amulet","maxLevel":20,"icon":"🔮","description":"Equipamento original de Eldoria.","base":{"health":12},"growth":{"health":1.5},"craft":{"gold":1500,"iron":65},"requiredResearch":{"gear_vitality":1}},
+ eldoria_runic_amulet:{"name":"Amuleto Rúnico","slot":"amulet","rarity":"epico","tierRank":3,"tierLabel":"Épico","requiresItem":"eldoria_silver_amulet","maxLevel":20,"icon":"🔮","description":"Equipamento original de Eldoria.","base":{"health":20},"growth":{"health":2},"craft":{"gold":3600,"iron":150},"requiredResearch":{"gear_vitality":3}},
+ eldoria_royal_amulet:{"name":"Amuleto Real","slot":"amulet","rarity":"lendario","tierRank":4,"tierLabel":"Lendário","requiresItem":"eldoria_runic_amulet","maxLevel":20,"icon":"🔮","description":"Equipamento original de Eldoria.","base":{"health":30},"growth":{"health":3},"craft":{"gold":7000,"iron":280},"requiredResearch":{"gear_vitality":5}},
+ eldoria_bronze_insignia:{"name":"Insígnia de Bronze","slot":"insignia","rarity":"comum","tierRank":1,"tierLabel":"Comum","maxLevel":20,"icon":"🏅","description":"Equipamento original de Eldoria.","base":{"attack":3},"growth":{"attack":0.4},"craft":{"gold":500,"iron":20},"requiredResearch":{}},
+ eldoria_guard_insignia:{"name":"Insígnia do Guardião","slot":"insignia","rarity":"raro","tierRank":2,"tierLabel":"Raro","requiresItem":"eldoria_bronze_insignia","maxLevel":20,"icon":"🏅","description":"Equipamento original de Eldoria.","base":{"attack":5},"growth":{"attack":0.6},"craft":{"gold":1500,"iron":65},"requiredResearch":{"gear_forging":1}},
+ eldoria_runic_insignia:{"name":"Insígnia Rúnica","slot":"insignia","rarity":"epico","tierRank":3,"tierLabel":"Épico","requiresItem":"eldoria_guard_insignia","maxLevel":20,"icon":"🏅","description":"Equipamento original de Eldoria.","base":{"attack":8},"growth":{"attack":0.9},"craft":{"gold":3600,"iron":150},"requiredResearch":{"gear_forging":3}},
+ eldoria_royal_insignia:{"name":"Insígnia Real","slot":"insignia","rarity":"lendario","tierRank":4,"tierLabel":"Lendário","requiresItem":"eldoria_runic_insignia","maxLevel":20,"icon":"🏅","description":"Equipamento original de Eldoria.","base":{"attack":12},"growth":{"attack":1.2},"craft":{"gold":7000,"iron":280},"requiredResearch":{"gear_forging":5}},
  // ARMA: Comum → Raro → Épico → Lendário
  iron_sword:{name:"Lâmina de Ferro",slot:"weapon",rarity:"comum",tierRank:1,tierLabel:"Comum",maxLevel:20,icon:"⚔️",description:"Primeira arma da trilha de forja.",base:{attack:12,critical:0.2},growth:{attack:3.5,critical:0.05}},
  espada_guerreiro:{name:"Espada do Guerreiro",slot:"weapon",rarity:"raro",tierRank:2,tierLabel:"Raro",requiresItem:"iron_sword",maxLevel:30,icon:"🗡️",description:"Lâmina reforçada, evolução direta da Lâmina de Ferro.",base:{attack:24,health:35},growth:{attack:2.3,health:4},craft:{gold:1400,iron:65},requiredResearch:{gear_forging:1}},
@@ -819,6 +851,9 @@ const EQUIPMENT_CATALOG={
  anel_poder:{name:"Anel do Poder",slot:"accessory",rarity:"raro",tierRank:2,tierLabel:"Raro alternativo",requiresItem:"copper_ring",maxLevel:10,icon:"💍",description:"Anel antigo que fortalece o ataque.",base:{attack:20},growth:{attack:8},craft:{gold:950,iron:45},requiredResearch:{gear_forging:1}}
 };
 const EQUIPMENT_PROGRESSION=[
+ {"slot":"leggings","label":"Calças","items":["eldoria_leather_leggings","eldoria_guard_leggings","eldoria_runic_leggings","eldoria_royal_leggings"]},
+ {"slot":"amulet","label":"Amuleto","items":["eldoria_amber_amulet","eldoria_silver_amulet","eldoria_runic_amulet","eldoria_royal_amulet"]},
+ {"slot":"insignia","label":"Insígnia","items":["eldoria_bronze_insignia","eldoria_guard_insignia","eldoria_runic_insignia","eldoria_royal_insignia"]},
  {slot:"weapon",label:"Arma",items:["iron_sword","espada_guerreiro","rune_spear","mjolnir_fragment"]},
  {slot:"helmet",label:"Elmo",items:["iron_helm","raven_helm","runic_helm","coroa_izzy"]},
  {slot:"armor",label:"Armadura",items:["leather_armor","warden_plate","manto_real","aegis_asgard"]},
@@ -1016,7 +1051,7 @@ async function gameState(env,playerId){
   const barracksLevel=Math.max(1,Number((buildings.results||[]).find(row=>row.building_type==="barracks")?.level||1));
   const troopCapacity=barracksLevel*TROOP_CAPACITY_PER_BARRACKS_LEVEL;
   const fieldTroops=(marches.results||[]).filter(row=>row.status==="marching").reduce((total,row)=>{
-    try{return total+Object.values(JSON.parse(row.units_json||"{}")).reduce((sum,value)=>sum+Math.max(0,Math.floor(Number(value)||0)),0)}catch{return total;}
+    return total+reservedMarchTroopCount(row.units_json);
   },0);
   const queuedTraining=(queues.results||[]).filter(row=>row.queue_type==="training"&&row.status==="running").reduce((sum,row)=>sum+Math.max(0,Number(row.quantity)||0),0);
   const woundedTroops=hospitalEnabled(env)?(troops.results||[]).reduce((n,u)=>n+Number(u.wounded||0),0):0;
@@ -1082,9 +1117,21 @@ async function gameAction(env,playerId,body){
   if(!p)return json({error:"Jogador não encontrado."},404);
   const k=await env.DB.prepare("SELECT * FROM kingdoms WHERE player_id=?").bind(p.id).first();
   if(!k)return json({error:"Reino não encontrado."},404);
+  const type=String(body.type||"");
+  // A single cure entry point. Do not enter legacy writes or reconcile
+  // a keyless request as a new operation after cutover.
+  if(type==="hospital_heal"){
+    if(!hospitalHealWritesEnabled(env))return json({error:"Tratamento temporariamente indisponível.",code:"HOSPITAL_WRITES_CLOSED"},503);
+    const unit=body.unit,tier=body.tier,quantity=body.quantity,expected=body.expectedWounded;
+    const spec=typeof unit==="string"&&Object.hasOwn(UNITS,unit)?UNITS[unit]:null;
+    const food=spec?hospitalHealCost(quantity,spec.food):null;
+    if(food===null||!Number.isSafeInteger(tier)||tier<1||tier>10||!Number.isSafeInteger(expected)||expected<quantity)return json({error:"Tratamento inválido."},400);
+    const result=await healOnce(env.DB,{kingdomId:k.id,requestId:body.requestId,unit,tier,quantity,expected,food});
+    if(result.status!==200)return json({error:"Tratamento não confirmado. Sincronize o reino.",code:result.code,...(result.code==="HEAL_RECEIPT_EXPIRED"?{completed_at:result.completed_at}:{})},result.status);
+    return json({success:true,replay:result.replay,receipt:result.receipt,state:await gameState(env,playerId)});
+  }
   await syncHeroSystems(env,k.id);
   await applyProduction(env,k.id);
-  const type=String(body.type||"");
   let battleOutcome=null;
 
   if(type==="set_nickname"){
@@ -1797,19 +1844,6 @@ async function gameAction(env,playerId,body){
     statements.push(env.DB.prepare("DELETE FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?").bind(k.id,actionId));
     const result=await env.DB.batch(statements);
     if(!result[1]?.meta?.changes)return json({error:"Recursos ou materiais insuficientes, ou fila de construção ocupada. Atualize e tente novamente."},409);
-  }else if(type==="hospital_heal"){
-    if(!hospitalEnabled(env))return json({error:"Hospital indisponível."},503);
-    const unit=body.unit,tier=body.tier,quantity=body.quantity,expected=body.expectedWounded;
-    const spec=typeof unit==="string"&&Object.hasOwn(UNITS,unit)?UNITS[unit]:null;
-    const food=spec?hospitalHealCost(quantity,spec.food):null;
-    if(food===null||!Number.isSafeInteger(tier)||tier<1||tier>10||!Number.isSafeInteger(expected)||expected<quantity)return json({error:"Tratamento inválido."},400);
-    // Wounded troops already reserve army capacity; healing only moves them into active service.
-    const result=await env.DB.batch([
-      env.DB.prepare("UPDATE kingdoms SET food=food-? WHERE id=? AND food>=? AND EXISTS(SELECT 1 FROM kingdom_buildings WHERE kingdom_id=? AND building_type='hospital' AND level>=1) AND EXISTS(SELECT 1 FROM army_units WHERE kingdom_id=? AND unit_type=? AND tier=? AND wounded=? AND wounded>=?)").bind(food,k.id,food,k.id,k.id,unit,tier,expected,quantity),
-      env.DB.prepare("UPDATE army_units SET wounded=wounded-?,quantity=quantity+? WHERE kingdom_id=? AND unit_type=? AND tier=? AND wounded=? AND wounded>=? AND changes()=1").bind(quantity,quantity,k.id,unit,tier,expected,quantity),
-      env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE changes()=1").bind(k.id,"hospital_healed",JSON.stringify({unit,tier,quantity,food}))
-    ]);
-    if(result.some(row=>row?.meta?.changes!==1))return json({error:"Feridos, hospital ou recursos alterados. Sincronize o reino."},409);
   }else if(type==="train"){
     // A ordem deve ser idêntica à solicitada em qualquer ambiente.
     if(typeof body.unit!=="string"||!Object.hasOwn(UNITS,body.unit)||
@@ -1828,7 +1862,7 @@ async function gameAction(env,playerId,body){
     const troopCapacity=Math.max(1,Number(barracks.level)||1)*TROOP_CAPACITY_PER_BARRACKS_LEVEL;
     const [ownedArmy,fieldArmy,pendingArmy]=await Promise.all([
       env.DB.prepare("SELECT COALESCE(SUM("+(hospitalEnabled(env)?"quantity+wounded":"quantity")+"),0) AS total FROM army_units WHERE kingdom_id=?").bind(k.id).first(),
-      env.DB.prepare("SELECT COALESCE(SUM(CAST(j.value AS INTEGER)),0) AS total FROM marches m,json_each(m.units_json) j WHERE m.kingdom_id=? AND m.status='marching'").bind(k.id).first(),
+      env.DB.prepare("SELECT COALESCE(SUM("+MARCH_RESERVED_TROOPS_SQL+"),0) AS total FROM marches m WHERE m.kingdom_id=? AND m.status='marching'").bind(k.id).first(),
       env.DB.prepare("SELECT COALESCE(SUM(quantity),0) AS total FROM kingdom_queues WHERE kingdom_id=? AND queue_type='training' AND status='running'").bind(k.id).first()
     ]);
     const usedCapacity=Number(ownedArmy?.total||0)+Number(fieldArmy?.total||0)+Number(pendingArmy?.total||0)+await detachedTroops(env,k.id);
@@ -1844,7 +1878,7 @@ async function gameAction(env,playerId,body){
     const actionId=crypto.randomUUID(),guard="EXISTS(SELECT 1 FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?)";
     const debit=env.DB.prepare("UPDATE kingdoms SET food=food-?,wood=wood-?,iron=iron-?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND food>=? AND wood>=? AND iron>=? AND EXISTS(SELECT 1 FROM kingdom_buildings WHERE kingdom_id=? AND building_type=? AND level>=1) AND NOT EXISTS(SELECT 1 FROM kingdom_queues WHERE kingdom_id=? AND queue_type='training' AND queue_slot=? AND status='running')"+
       " AND ((SELECT COALESCE(SUM("+(hospitalEnabled(env)?"quantity+wounded":"quantity")+"),0) FROM army_units WHERE kingdom_id=?)"+
-      "+(SELECT COALESCE(SUM(CAST(j.value AS INTEGER)),0) FROM marches m,json_each(m.units_json) j WHERE m.kingdom_id=? AND m.status='marching')"+
+      "+(SELECT COALESCE(SUM("+MARCH_RESERVED_TROOPS_SQL+"),0) FROM marches m WHERE m.kingdom_id=? AND m.status='marching')"+
       "+(SELECT COALESCE(SUM(quantity),0) FROM kingdom_queues WHERE kingdom_id=? AND queue_type='training' AND status='running')+"+DETACHED_TROOPS_SQL+expeditionTroopSuffix(env,"kingdoms.id")+"+?)<= "+
       "(SELECT level*? FROM kingdom_buildings WHERE kingdom_id=? AND building_type='barracks')")
       .bind(cost.food,cost.wood,cost.iron,k.id,cost.food,cost.wood,cost.iron,k.id,requiredBuilding,k.id,queueSlot,k.id,k.id,k.id,k.id,k.id,k.id,quantity,TROOP_CAPACITY_PER_BARRACKS_LEVEL,k.id);
@@ -1960,7 +1994,7 @@ async function gameAction(env,playerId,body){
     if(hunting){
       // Snapshot server-owned combat bonuses at dispatch; later upgrades cannot alter this march.
       const combat=await huntCombatForKingdom(env.DB,k.id);
-      const damage=calculateHuntDamage(selected,combat.hero,combat.dragon);
+      const damage=calculateHuntDamage(selected,combat.hero,combat.dragon,{env,now:started});
       const hunt=await dispatchMonsterHunt(env,{kingdomId:k.id,region,playerId:p.id,monsterId:targetId,generation:body.generation,
         requestId:body.requestId,unitsJson,unitCount:unitTypes.length,maxSlots:slots.max,damage,startedAt:new Date(started).toISOString(),arrivesAt:arrival});
       if(!hunt.ok)return json({error:hunt.error},hunt.status);
@@ -2022,13 +2056,7 @@ async function gameAction(env,playerId,body){
       castlePowerBonusPercent:Math.min(30,Math.max(0,Number(k.castle_level||1))),roll
     });
     const won=simulation.won,attackerPower=simulation.attackerPower,defenderPower=simulation.defenderPower;
-    const losses={},remainingLosses={...simulation.losses},snapshot={};
-    for(const unit of armyRows){
-      const lost=Math.min(unit.quantity,Math.max(0,Number(remainingLosses[unit.unit_type]||0)));
-      remainingLosses[unit.unit_type]=Math.max(0,Number(remainingLosses[unit.unit_type]||0)-lost);
-      losses[unit.unit_type]=(losses[unit.unit_type]||0)+lost;
-      snapshot[unit.unit_type+"_"+unit.tier]={quantity:unit.quantity,loss:lost};
-    }
+    const {losses,snapshot}=legacyPveBattleSnapshot(armyRows,simulation.troopResults);
     const snapshotJson=JSON.stringify(snapshot),expectedRows=armyRows.length;
     const replayData={version:1,mode:"pve",seed:{criticalSeed,roll},participants:{attacker:{kingdom_id:k.id,army:armyRows.map(unit=>({...unit}))},defender:{type:"pve",castle_level:Number(k.castle_level||1)}},modifiers:{hero:heroCombat,imperialScience:imperial,equipment:{attack:gear.attackPercent,health:gear.healthPercent,defense:gear.defensePercent,critical:gear.criticalChancePercent,legendary_set:gear.legendarySetActive},castle_skin:skinBonus,skin_sets:cosmeticState.skinSetBonuses,valhalla:{attack_power:valhallaBuffs.attackPower},pet:{active_pet_id:petBonuses.activePetId,infantry_attack:petBonuses.infantryAttackPercent}},outcome:{won,rounds:simulation.rounds,attacker_power:attackerPower,defender_power:defenderPower,losses,simulatedTroopResults:simulation.troopResults},frames:(simulation.log||[]).map((frame,index)=>({sequence:index+1,...frame}))};
     const previousBattleToken=battleState?.battle_token??"",battleToken=crypto.randomUUID(),actionId=crypto.randomUUID();
@@ -2174,7 +2202,7 @@ async function angelDeathEventAttack(env,playerId,body,now=new Date()){
   const simulation=simulateAngelDeathAttack({
     army:selected,castleLevel:kingdom.castle_level,heroLevel:hero?.level||1,
     dragonLevel:dragon?.level||1,militaryLevel:tech?.level||0,
-    attackBonusPercent:gear.attackPercent+skinBonus.attackPercent+heroCombat.attackPercent,
+    attackBonusPercent:dailyPveAttackPercent(env,gear.attackPercent+skinBonus.attackPercent+heroCombat.attackPercent,now),
     defenseBonusPercent:gear.defensePercent+skinBonus.defensePercent+heroCombat.defensePercent,
     seed
   });
@@ -2252,45 +2280,49 @@ async function processDueKingdomQueues(env,kingdomId=null){
     : env.DB.prepare("SELECT * FROM kingdom_queues WHERE status='running' AND completes_at<=? ORDER BY completes_at,id LIMIT 3").bind(now);
   const due=await query.all();
   for(const queue of due.results||[]){
-    const completionToken=crypto.randomUUID(),completedAt=new Date().toISOString();
-    const eligible="((queue_type='construction' AND EXISTS(SELECT 1 FROM kingdom_buildings b WHERE b.kingdom_id=kingdom_queues.kingdom_id AND b.building_type=kingdom_queues.target_key AND b.level=kingdom_queues.from_level)) OR (queue_type='research' AND COALESCE((SELECT r.level FROM research r WHERE r.kingdom_id=kingdom_queues.kingdom_id AND r.research_key=kingdom_queues.target_key),0)=kingdom_queues.from_level) OR queue_type='training')";
-    const statements=[env.DB.prepare("UPDATE kingdom_queues SET status='completed',completed_at=?,completion_token=? WHERE id=? AND status='running' AND completes_at<=? AND "+eligible)
-      .bind(completedAt,completionToken,queue.id,now)];
-    const guard="EXISTS(SELECT 1 FROM kingdom_queues WHERE id=? AND status='completed' AND completion_token=?)";
-    if(queue.queue_type==="construction"){
-      statements.push(env.DB.prepare("UPDATE kingdom_buildings SET level=?,upgraded_at=? WHERE kingdom_id=? AND building_type=? AND level=? AND "+guard)
-        .bind(queue.to_level,completedAt,queue.kingdom_id,queue.target_key,queue.from_level,queue.id,completionToken));
-      if(queue.target_key==="castle"){
-        statements.push(env.DB.prepare("UPDATE kingdoms SET castle_level=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND "+guard)
-          .bind(queue.to_level,queue.kingdom_id,queue.id,completionToken));
-        statements.push(env.DB.prepare("UPDATE world_territories SET level=?,name=(SELECT 'Castelo de '||kingdom_name FROM kingdoms WHERE id=?) WHERE territory_key=? AND "+guard)
-          .bind(queue.to_level,queue.kingdom_id,"kingdom_castle_"+queue.kingdom_id,queue.id,completionToken));
-      }
-    }else if(queue.queue_type==="training"){
-      statements.push(env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT ?,?,1,? WHERE "+guard+" ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity")
-        .bind(queue.kingdom_id,queue.target_key,queue.quantity,queue.id,completionToken));
-    }else if(queue.queue_type==="research"){
-      statements.push(env.DB.prepare("INSERT INTO research(kingdom_id,research_key,level,completed_at) SELECT ?,?,?,? WHERE "+guard+" ON CONFLICT(kingdom_id,research_key) DO UPDATE SET level=excluded.level,completed_at=excluded.completed_at")
-        .bind(queue.kingdom_id,queue.target_key,queue.to_level,completedAt,queue.id,completionToken));
-    }
-    if(queue.reward_item){
-      statements.push(env.DB.prepare("INSERT INTO inventory_items(kingdom_id,item_key,quantity) SELECT ?,?,1 WHERE "+guard+" ON CONFLICT(kingdom_id,item_key) DO UPDATE SET quantity=quantity+1")
-        .bind(queue.kingdom_id,queue.reward_item,queue.id,completionToken));
-    }
-    const eventType=queue.queue_type==="construction"?"building_upgraded":queue.queue_type==="training"?"troops_trained":"research_upgraded";
-    const eventPayload=queue.queue_type==="construction"
-      ? {building:queue.target_key,level:queue.to_level,queueId:queue.id}
-      : queue.queue_type==="training"
-        ? {unit:queue.target_key,quantity:queue.quantity,queueId:queue.id}
-        : {research:queue.target_key,level:queue.to_level,queueId:queue.id};
-    statements.push(env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE "+guard)
-      .bind(queue.kingdom_id,eventType,JSON.stringify(eventPayload),queue.id,completionToken));
-    statements.push(env.DB.prepare("INSERT INTO action_logs(kingdom_id,player_id,action_type,details_json) SELECT ?,NULL,?,? WHERE "+guard)
-      .bind(queue.kingdom_id,queue.queue_type+"_completed",JSON.stringify(eventPayload),queue.id,completionToken));
-    if(advanced4xEnabled(env))statements.push(...progressionQueueStatements(env,{...queue,completionToken},guard));
     try{
+      const completionToken=crypto.randomUUID(),completedAt=new Date().toISOString();
+      const eligible="((queue_type='construction' AND EXISTS(SELECT 1 FROM kingdom_buildings b WHERE b.kingdom_id=kingdom_queues.kingdom_id AND b.building_type=kingdom_queues.target_key AND b.level=kingdom_queues.from_level)) OR (queue_type='research' AND COALESCE((SELECT r.level FROM research r WHERE r.kingdom_id=kingdom_queues.kingdom_id AND r.research_key=kingdom_queues.target_key),0)=kingdom_queues.from_level) )";
+      const statements=[queue.queue_type==="training"
+        ? prepareTrainingQueueCompletion(env.DB,queue,{now,completedAt,completionToken})
+        : env.DB.prepare("UPDATE kingdom_queues SET status='completed',completed_at=?,completion_token=? WHERE id=? AND status='running' AND completes_at<=? AND "+eligible)
+          .bind(completedAt,completionToken,queue.id,now)];
+      const guard="EXISTS(SELECT 1 FROM kingdom_queues WHERE id=? AND status='completed' AND completion_token=?)";
+      // Training credit is the immediately following write; subsequent rewards and
+      // journals must also stop when the transition/credit did not change a row.
+      const downstreamGuard=queue.queue_type==="training"?"changes()=1 AND "+guard:guard;
+      if(queue.queue_type==="construction"){
+        statements.push(env.DB.prepare("UPDATE kingdom_buildings SET level=?,upgraded_at=? WHERE kingdom_id=? AND building_type=? AND level=? AND "+guard)
+          .bind(queue.to_level,completedAt,queue.kingdom_id,queue.target_key,queue.from_level,queue.id,completionToken));
+        if(queue.target_key==="castle"){
+          statements.push(env.DB.prepare("UPDATE kingdoms SET castle_level=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND "+guard)
+            .bind(queue.to_level,queue.kingdom_id,queue.id,completionToken));
+          statements.push(env.DB.prepare("UPDATE world_territories SET level=?,name=(SELECT 'Castelo de '||kingdom_name FROM kingdoms WHERE id=?) WHERE territory_key=? AND "+guard)
+            .bind(queue.to_level,queue.kingdom_id,"kingdom_castle_"+queue.kingdom_id,queue.id,completionToken));
+        }
+      }else if(queue.queue_type==="training"){
+        statements.push(prepareTrainingQueueCredit(env.DB,queue,completionToken));
+      }else if(queue.queue_type==="research"){
+        statements.push(env.DB.prepare("INSERT INTO research(kingdom_id,research_key,level,completed_at) SELECT ?,?,?,? WHERE "+guard+" ON CONFLICT(kingdom_id,research_key) DO UPDATE SET level=excluded.level,completed_at=excluded.completed_at")
+          .bind(queue.kingdom_id,queue.target_key,queue.to_level,completedAt,queue.id,completionToken));
+      }
+      if(queue.reward_item){
+        statements.push(env.DB.prepare("INSERT INTO inventory_items(kingdom_id,item_key,quantity) SELECT ?,?,1 WHERE "+downstreamGuard+" ON CONFLICT(kingdom_id,item_key) DO UPDATE SET quantity=quantity+1")
+          .bind(queue.kingdom_id,queue.reward_item,queue.id,completionToken));
+      }
+      const eventType=queue.queue_type==="construction"?"building_upgraded":queue.queue_type==="training"?"troops_trained":"research_upgraded";
+      const eventPayload=queue.queue_type==="construction"
+        ? {building:queue.target_key,level:queue.to_level,queueId:queue.id}
+        : queue.queue_type==="training"
+          ? {unit:queue.target_key,tier:1,quantity:queue.quantity,queueId:queue.id}
+          : {research:queue.target_key,level:queue.to_level,queueId:queue.id};
+      statements.push(env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE "+downstreamGuard)
+        .bind(queue.kingdom_id,eventType,JSON.stringify(eventPayload),queue.id,completionToken));
+      statements.push(env.DB.prepare("INSERT INTO action_logs(kingdom_id,player_id,action_type,details_json) SELECT ?,NULL,?,? WHERE "+downstreamGuard)
+        .bind(queue.kingdom_id,queue.queue_type+"_completed",JSON.stringify(eventPayload),queue.id,completionToken));
+      if(advanced4xEnabled(env))statements.push(...progressionQueueStatements(env,{...queue,completionToken},guard));
       await env.DB.batch(statements);
-      if(queue.queue_type==="construction")await recalculateKingdomStats(env,queue.kingdom_id);
+      if(queue.queue_type==="construction"||(scienceEnabled(env)&&queue.queue_type==="research"&&queue.target_key==="fortification"))await recalculateKingdomStats(env,queue.kingdom_id);
       await recalculateKingdomPower(env,queue.kingdom_id);
     }catch(error){
       console.error("kingdom_queue_completion_failed",queue.id,String(error?.message||error));
@@ -2313,6 +2345,8 @@ export default {
  async scheduled(controller,env){
   try{await processDueKingdomQueues(env);}
   catch(error){console.error("scheduled_kingdom_queue_resolution_failed",String(error?.message||error));}
+  try{const welcome=await processAutomaticWelcome(env);if(welcome.granted||welcome.errors)console.log("scheduled_welcome_summary",welcome.granted,welcome.errors);}
+  catch{console.error("scheduled_welcome_failed");}
   try{
     const scheduledAt=controller?.scheduledTime?new Date(controller.scheduledTime):new Date();
     const rewardResult=await distributeValhallaDailyRunes(env,scheduledAt);

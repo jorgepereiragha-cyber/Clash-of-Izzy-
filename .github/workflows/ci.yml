@@ -50,8 +50,10 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Test gameplay rules and Worker-D1 integration
+        timeout-minutes: 20
         run: npm test
       - name: Validate mobile kingdom UI in Chromium
+        timeout-minutes: 10
         run: npm run test:e2e
       - name: Archive Playwright diagnostics
         if: failure()

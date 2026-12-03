@@ -17,27 +17,80 @@ const testUuid = "0ef0ef0e-0000-4000-8000-000000000001"; // synthetic, local onl
 const testInvite = "IZZY-" + "A".repeat(20);
 const concurrentInvite = "IZZY-" + "B".repeat(20);
 
+// Allow only the exact local D1 CLI forms used by these disposable fixtures.
+// SQL is a single argv value (not shell input) and may contain UPDATE/CREATE/DROP.
+// All extra options, remote targets and production config paths fail closed.
+function assertLocalD1Command(args) {
+  const reject = () => { throw new Error("Remote, deployment or destructive command forbidden in beta smoke"); };
+  if (!Array.isArray(args) || args.some(arg => typeof arg !== "string")) reject();
+  if (args[0] !== "--config" || args[1] !== "wrangler.beta.local-smoke.jsonc" || args[2] !== "d1") reject();
+  const migration = args[3] === "migrations" && args[4] === "apply";
+  if (!migration && args[3] !== "execute") reject();
+  const i = migration ? 5 : 4;
+  if (args[i] !== "clash-of-izzy-beta-db" || args[i+1] !== "--local" || args[i+2] !== "--persist-to") reject();
+  const persist = args[i+3];
+  if (!persist || !path.isAbsolute(persist) || path.dirname(path.resolve(persist)) !== path.resolve(os.tmpdir()) ||
+      !/^coi-(?:beta|expedition)-runtime-[A-Za-z0-9]+$/.test(path.basename(persist)) ||
+      path.resolve(persist) !== persist) reject();
+  let rest = args.slice(i+4);
+  if (migration) { if (rest.length !== 0) reject(); return; }
+  if (rest[0] === "--json") rest = rest.slice(1);
+  if (rest.length !== 2) reject();
+  const [option, value] = rest;
+  if (option === "--command" && value.trim() && !value.trimStart().startsWith("-")) return;
+  if (option === "--file" && (value === "beta/schema.sql" || value === path.join(persist,"fail-hospital-local.sql"))) return;
+  reject();
+}
+
+test("local D1 smoke CLI policy accepts fixture SQL and rejects remote or unexpected arguments", () => {
+  const persist = path.join(os.tmpdir(),"coi-beta-runtime-Ab1234");
+  const common = ["--config","wrangler.beta.local-smoke.jsonc","d1"];
+  const execute = [...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist];
+  const migrate = [...common,"migrations","apply","clash-of-izzy-beta-db","--local","--persist-to",persist];
+  for (const args of [
+    migrate,
+    [...execute,"--command","UPDATE hospital_heal_idempotency SET created_at='2000-01-01 00:00:00'"],
+    [...execute,"--json","--command","SELECT created_at FROM hospital_heal_idempotency"],
+    [...execute,"--command","DROP TRIGGER fail_hospital_local"],
+    [...execute,"--file","beta/schema.sql"],
+    [...execute,"--file",path.join(persist,"fail-hospital-local.sql")]
+  ]) assert.doesNotThrow(() => assertLocalD1Command(args));
+  for (const args of [
+    [...execute,"--remote","--command","SELECT 1"],
+    execute.map(arg => arg === "--local" ? "--remote" : arg).concat("--command","SELECT 1"),
+    execute.map(arg => arg === "wrangler.beta.local-smoke.jsonc" ? "wrangler.jsonc" : arg).concat("--command","SELECT 1"),
+    execute.map(arg => arg === "clash-of-izzy-beta-db" ? "clash-of-izzy-db" : arg).concat("--command","SELECT 1"),
+    execute.map(arg => arg === persist ? root : arg).concat("--command","SELECT 1"),
+    [...execute,"--command","SELECT 1","--remote"],
+    [...execute,"--command","--remote"],
+    [...execute,"--file","wrangler.jsonc"],
+    [...migrate,"--remote"],
+    [...common,"delete","clash-of-izzy-beta-db","--local"],
+    ["--config","wrangler.beta.local-smoke.jsonc","deploy"]
+  ]) assert.throws(() => assertLocalD1Command(args), /forbidden in beta smoke/);
+});
+
 async function command(args, deadlineMs = 120_000) {
-  // Explicit local-only argument policy. A failed check aborts before any CLI is called.
-  if (args.some(arg => /--remote|deploy|secret|publish|delete|create/i.test(String(arg)))) {
-    throw new Error("Remote, deployment or destructive command forbidden in beta smoke");
-  }
+  assertLocalD1Command(args);
   return await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [wrangler, ...args], {
       cwd: root,
       env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", NO_COLOR: "1" },
       stdio: ["ignore", "pipe", "pipe"],
     });
-    let output = "";
+    let output = "", diagnostics = "";
     const capture = bytes => { output = (output + String(bytes)).slice(-25000); };
     child.stdout.on("data", capture);
-    child.stderr.on("data", capture);
+    child.stderr.on("data", bytes => {
+      if (args.includes("--json")) diagnostics = (diagnostics + String(bytes)).slice(-8000);
+      else capture(bytes);
+    });
     const timer = setTimeout(() => child.kill("SIGKILL"), deadlineMs);
     child.once("error", error => { clearTimeout(timer); reject(error); });
     child.once("close", code => {
       clearTimeout(timer);
       if (code === 0) resolve(output);
-      else reject(new Error("Local Wrangler failed (code " + code + "): " + output));
+      else reject(new Error("Local Wrangler failed (code " + code + "): " + output + diagnostics));
     });
   });
 }
@@ -101,6 +154,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.notEqual(testUuid, production.previews.d1_databases[0].database_id);
     // The placeholder is replaced ONLY in this disposable local config.
     original.d1_databases[0].database_id = testUuid;
+    original.vars.HOSPITAL_IDEMPOTENT_WRITES_ENABLED="true"; // disposable local fixture only
     await writeFile(cfgFile, JSON.stringify(original, null, 2));
 
     const config = path.basename(cfgFile);
@@ -253,7 +307,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(profile.power.total,Object.values(profile.power.sources).reduce((sum,value)=>sum+value,0));
     assert.deepEqual(profile.stamina,{current:120,max:120,nextRecoveryAt:null});
     assert.equal(profile.equippedSlots.length,8);
-    assert.equal(profile.equippedSlots.at(-1).locked,true);
+    assert.ok(profile.equippedSlots.every(slot=>slot.locked===false));
     const monsters = await http(base, "/api/game/world-monsters", {cookie,bearer:start.data.token});
     assert.equal(monsters.status,200,"D1-backed monster preview responds");
     assert.equal(monsters.data.enabled,true);
@@ -384,6 +438,37 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(militiaCount((await http(base, "/api/game/state", {cookie,bearer:start.data.token})).data.state),
       initialMilitia, "another refresh cannot duplicate returned troops");
     console.log("Beta scout march passed: dispatch, local deadline, concurrent return and no duplicate troops.");
+
+    // Seed a future-format reservation only in this disposable D1. The public
+    // dispatch still writes legacy T1 maps; never grant advanced tiers in this test.
+    const tier10Militia = state => Number(state.troops.find(unit =>
+      unit.unit_type === "militia" && Number(unit.tier) === 10)?.quantity || 0);
+    assert.equal(tier10Militia(returned.data.state), 0);
+    const mixedScout = await http(base, "/api/game/action", {
+      method:"POST", body:{type:"march",marchType:"scout",targetId:scoutTarget.id,units:{militia:3}},
+      cookie,bearer:start.data.token
+    });
+    assert.equal(mixedScout.status,200);
+    const mixedId = Number(mixedScout.data.state.marches.find(m => m.status === "marching" && m.march_type === "scout")?.id);
+    const mixedKingdom = Number(start.data.state.kingdom.id);
+    assert.ok(Number.isSafeInteger(mixedId) && mixedId > 0 && Number.isSafeInteger(mixedKingdom) && mixedKingdom > 0);
+    const mixedReservation = JSON.stringify({version:2,troops:[
+      {unit_type:"militia",tier:1,quantity:3},{unit_type:"militia",tier:10,quantity:2}
+    ]});
+    await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--command",
+      "UPDATE marches SET units_json='"+mixedReservation+"',arrives_at=datetime('now','-1 minute') WHERE id="+mixedId+
+      " AND kingdom_id="+mixedKingdom+" AND status='marching'"]);
+    const mixedReturns = await Promise.all(Array.from({length:2},() => http(base,"/api/game/state",{cookie,bearer:start.data.token})));
+    for(const result of mixedReturns) assert.equal(result.status,200);
+    const mixedRepeat = await http(base,"/api/game/state",{cookie,bearer:start.data.token});
+    assert.equal(mixedRepeat.status,200);
+    assert.equal(militiaCount(mixedRepeat.data.state),initialMilitia);
+    assert.equal(tier10Militia(mixedRepeat.data.state),2,"the stored T10 stack returns exactly once, not as T1");
+    assert.equal(mixedRepeat.data.state.marches.find(m => Number(m.id) === mixedId)?.status,"completed");
+    await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--command",
+      "UPDATE army_units SET quantity=0 WHERE kingdom_id="+mixedKingdom+" AND unit_type='militia' AND tier=10 AND quantity=2"]);
+    console.log("Mixed-tier scout returned the saved T1/T10 stacks exactly once.");
+
 
     // Reuse legacy gameplay already shipped in the beta rather than copying
     // old production code. Exercise real state mutations with synthetic realms.
@@ -1063,6 +1148,26 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(Number(binding?.hero_id),heroId);
     assert.equal(Number(binding?.level),finalSword.level);
     console.log("Beta normal equipment level and concurrent hero equip passed.");
+    await localSql("UPDATE kingdoms SET gold=10000,iron=10000 WHERE id="+queueRealm);
+    const extendedBefore=await getStateFor(cookie,start.data.token);
+    const commanderId=Number(extendedBefore.activeCommanderHeroId);
+    assert.ok(commanderId>0);
+    const addedGear=[{"id":"eldoria_leather_leggings","slot":"leggings","bonus":"defense"},{"id":"eldoria_amber_amulet","slot":"amulet","bonus":"health"},{"id":"eldoria_bronze_insignia","slot":"insignia","bonus":"attack"}];
+    for(const item of addedGear){
+      const craft=()=>actionFor(cookie,start.data.token,{type:"equipment_craft",itemId:item.id});
+      assert.equal((await craft()).status,200);
+      assert.equal((await craft()).status,409);
+      assert.equal((await actionFor(cookie,start.data.token,{type:"equipment_equip",itemId:item.id,heroId:commanderId})).status,200);
+    }
+    const extendedAfter=await getStateFor(cookie,start.data.token);
+    for(const item of addedGear){
+      assert.equal(extendedAfter.playerProfile.equippedSlots.find(s=>s.id===item.slot).item.id,item.id);
+      assert.ok(extendedAfter.playerProfile.gearBonuses[item.bonus]>extendedBefore.playerProfile.gearBonuses[item.bonus]);
+      assert.equal((await actionFor(cookie,start.data.token,{type:"equipment_unequip",itemId:item.id,heroId:commanderId})).status,200);
+    }
+    const extendedRemoved=await getStateFor(cookie,start.data.token);
+    assert.deepEqual(extendedRemoved.playerProfile.gearBonuses,extendedBefore.playerProfile.gearBonuses);
+    console.log("Eight-slot equipment: real D1 craft, duplicate rejection, equip, effective bonuses and removal passed.");
 
     // Synthetic fragments only: the production inventory is never touched.
     await localSql("UPDATE hero_inventory SET stars=1,fragments=100 WHERE kingdom_id="+queueRealm+" AND hero_key='kael_sunwarden'");
@@ -1131,15 +1236,78 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     const beforeHeal=await getStateFor(cookie,start.data.token);
     const patient=beforeHeal.hospital.patients.find(x=>x.unit==="militia"&&x.tier===1);
     assert.ok(patient&&patient.wounded>=5);
-    const heal={type:"hospital_heal",unit:"militia",tier:1,quantity:5,expectedWounded:patient.wounded};
+    const heal={type:"hospital_heal",requestId:randomUUID(),unit:"militia",tier:1,quantity:5,expectedWounded:patient.wounded};
+    const hospitalSnapshot=async()=>{
+      const raw=await command([...common,"execute","clash-of-izzy-beta-db","--local",
+        "--persist-to",persist,"--json","--command",
+        "SELECT k.food,u.quantity,u.wounded,(SELECT COUNT(*) FROM kingdom_events e WHERE e.kingdom_id=k.id AND e.event_type='hospital_healed') AS receipts,"+
+        "COALESCE((SELECT SUM(json_extract(e.payload_json,'$.food')) FROM kingdom_events e WHERE e.kingdom_id=k.id AND e.event_type='hospital_healed'),0) AS debits "+
+        "FROM kingdoms k JOIN army_units u ON u.kingdom_id=k.id WHERE k.id="+queueRealm+" AND u.unit_type='militia' AND u.tier=1"]);
+      return JSON.parse(raw.trim())[0].results[0];
+    };
+    // Suppress ambient production while comparing exact food balances.
+    await localSql("UPDATE kingdoms SET last_production_at='9999-01-01T00:00:00.000Z' WHERE id="+queueRealm);
+    const originalHospital=await hospitalSnapshot();
+    const failHospitalSql=path.join(persist,"fail-hospital-local.sql");
+    await writeFile(failHospitalSql,`CREATE TRIGGER fail_hospital_local BEFORE UPDATE OF wounded ON army_units
+      WHEN OLD.kingdom_id=${queueRealm} AND OLD.unit_type='militia' AND OLD.tier=1 AND NEW.wounded<OLD.wounded
+      BEGIN SELECT RAISE(ABORT,'synthetic hospital failure'); END;`);
+    await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--file",failHospitalSql]);
+    try {
+      assert.equal((await actionFor(cookie,start.data.token,heal)).status,500);
+      assert.deepEqual(await hospitalSnapshot(),originalHospital,"failed heal rolls back food, troops and the receipt");
+    } finally {
+      await localSql("DROP TRIGGER fail_hospital_local");
+    }
     const healRace=await Promise.all([actionFor(cookie,start.data.token,heal),actionFor(cookie,start.data.token,heal)]);
-    assert.deepEqual(healRace.map(x=>x.status).sort((a,b)=>a-b),[200,409]);
-    assert.equal((await actionFor(cookie,start.data.token,heal)).status,409);
+    assert.deepEqual(healRace.map(x=>x.status),[200,200]);
+    assert.deepEqual(healRace.map(x=>x.data.replay).sort(),[false,true]);
+    assert.deepEqual(healRace[0].data.receipt,healRace[1].data.receipt);
+    const oneHeal=await hospitalSnapshot();
+    assert.equal(oneHeal.quantity,originalHospital.quantity+5);
+    assert.equal(oneHeal.wounded,originalHospital.wounded-5);
+    assert.equal(oneHeal.receipts,originalHospital.receipts+1);
+    assert.ok(oneHeal.debits>originalHospital.debits);
+    assert.equal(originalHospital.food-oneHeal.food,oneHeal.debits-originalHospital.debits);
+    const replayHeal=await actionFor(cookie,start.data.token,heal);
+    assert.equal(replayHeal.status,200);
+    assert.equal(replayHeal.data.replay,true);
+    assert.deepEqual(replayHeal.data.receipt,healRace[0].data.receipt);
+    const conflictHeal=await actionFor(cookie,start.data.token,{...heal,quantity:1});
+    assert.equal(conflictHeal.status,409);
+    assert.equal(conflictHeal.data.code,"IDEMPOTENCY_PAYLOAD_MISMATCH");
+    assert.equal((await actionFor(cookie,start.data.token,{...heal,requestId:undefined})).status,400);
+    assert.deepEqual(await hospitalSnapshot(),oneHeal,"repeating the request cannot debit food or heal troops again");
+    await localSql("UPDATE army_units SET quantity=quantity-5,wounded=wounded+5 WHERE kingdom_id="+queueRealm+" AND unit_type='militia' AND tier=1");
+    const replenishedHospital=await hospitalSnapshot();
+    const replenishedReplay=await actionFor(cookie,start.data.token,heal);
+    assert.equal(replenishedReplay.status,200);
+    assert.equal(replenishedReplay.data.replay,true);
+    assert.deepEqual(await hospitalSnapshot(),replenishedHospital,"new wounded troops must not make an old key executable");
+    // Only the disposable local realm is changed to exercise expiry.
+    await localSql("UPDATE hospital_heal_idempotency SET created_at='2000-01-01 00:00:00' WHERE kingdom_id="+queueRealm+" AND request_id='"+heal.requestId+"'");
+    for(const payload of [heal,{...heal,quantity:1}]){
+      const expired=await actionFor(cookie,start.data.token,payload);
+      assert.equal(expired.status,410);
+      assert.equal(expired.data.code,"HEAL_RECEIPT_EXPIRED");
+      assert.equal(expired.data.completed_at,"2000-01-01T00:00:00Z");
+    }
+    assert.deepEqual(await hospitalSnapshot(),replenishedHospital,"expired receipt must not debit or credit again");
+    const newHeal=await actionFor(cookie,start.data.token,{...heal,requestId:randomUUID()});
+    assert.equal(newHeal.status,200);
+    assert.equal(newHeal.data.replay,false);
+    const twoHeals=await hospitalSnapshot();
+    assert.equal(twoHeals.quantity,replenishedHospital.quantity+5);
+    assert.equal(twoHeals.wounded,replenishedHospital.wounded-5);
+    assert.equal(twoHeals.receipts,replenishedHospital.receipts+1);
+    assert.equal(replenishedHospital.food-twoHeals.food,newHeal.data.receipt.food);
+    assert.equal(twoHeals.debits-replenishedHospital.debits,newHeal.data.receipt.food);
+    await localSql("UPDATE kingdoms SET last_production_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id="+queueRealm);
     const afterHeal=await getStateFor(cookie,start.data.token);
     assert.equal(afterHeal.hospital.wounded,beforeHeal.hospital.wounded-5);
     assert.equal(afterHeal.totalTroops,beforeHeal.totalTroops+5);
     assert.equal(afterHeal.armyCount,beforeHeal.armyCount);
-    console.log("Beta hospital recovery passed: wounded to active, capacity conserved and replay rejected.");
+    console.log("Beta hospital recovery passed: wounded to active, capacity conserved and replay returned original receipt.");
 
     const methods = await http(base, "/api/store/payment-methods", {cookie});
     assert.equal(methods.status, 200);
@@ -1236,7 +1404,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
         assert.equal(await page.locator("#resourceMapType").inputValue(),"forest");
         assert.equal(await page.locator("#resourceMapFilter").inputValue(),"all");
         const nodeNames=await page.locator("#resource-node-list .resource-node-name").allTextContents();
-        assert.ok(nodeNames.length>0&&nodeNames.every(name=>name.startsWith("Floresta")));
+        assert.ok(nodeNames.length>0&&nodeNames.every(name=>name.startsWith("Madeireira · ")), "forest filter must display only the canonical wood collection nodes");
         await page.getByRole("link",{name:"Trocar recursos no mercador"}).click();
         await page.waitForURL(base+"/market.html#merchant");
         await page.goto(base+"/kingdom.html");

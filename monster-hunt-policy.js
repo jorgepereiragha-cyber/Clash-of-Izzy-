@@ -1,6 +1,7 @@
 // Original hunt progression and energy policy. Server only; no client-supplied
 // power, energy or victories are trusted. Values are provisional beta tuning.
 import { COMBAT_UNIT_RULES } from "./game-adapter.js";
+import { dailyPveAttackPercent } from "./daily-event-calendar.js";
 
 // Trinta milicianos iniciais conseguem derrotar o lobo com uma formação completa.
 export const HUNT_UNIT_DAMAGE=Object.freeze(Object.fromEntries(Object.entries(COMBAT_UNIT_RULES)
@@ -10,9 +11,9 @@ export function huntAttackBonusPercent(hero={},dragon={}){
  const percent=value=>Number.isFinite(value)?Math.max(0,Math.min(100,value)):0;
  return percent(hero?.attackPercent)+percent(dragon?.attackPercent);
 }
-export function calculateHuntDamage(units,hero={},dragon={}){
+export function calculateHuntDamage(units,hero={},dragon={}, {env,now}={}){
  const base=Object.entries(units).reduce((sum,[type,count])=>sum+HUNT_UNIT_DAMAGE[type]*count,0);
- return Math.floor(base*(1+huntAttackBonusPercent(hero,dragon)/100));
+ return Math.floor(base*(1+dailyPveAttackPercent(env,huntAttackBonusPercent(hero,dragon),now)/100));
 }
 export const HUNT_LEVELS=Object.freeze([1,3,5,8,12,18]);
 export const HUNT_ENERGY_MAX=120;
