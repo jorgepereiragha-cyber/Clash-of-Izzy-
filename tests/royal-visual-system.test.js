@@ -61,10 +61,10 @@ test("arte real é embutida nos três ambientes em WebP leve e idêntico",async(
  assert.match(worker,/assets\/brand\/royal-king\.webp/);
 });
 
-test("telas internas exibem apenas a marca Eldoria", async () => {
+test("telas internas exibem apenas a marca Clash Of Izzy", async () => {
   for (const path of ["admin.html","events.html","market.html","apoie.html","public-portal/apoie.html"]) {
     const html=await read(path);
-    assert.match(html,/Clash of Eldoria/i,path);
-    assert.doesNotMatch(html,/Clash of Izzy/i,path);
+    assert.match(html,/Clash Of Izzy/i,path);
+    assert.doesNotMatch(html,/Clash of Eldoria|Clash of Ozzy|Clash of Kings/i,path);
   }
 });

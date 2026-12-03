@@ -109,23 +109,23 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
 });
 
 
-test("Eldoria 2.0 preserves mirrored portals and official installer validation",async()=>{
+test("Clash Of Izzy 2.0 preserves mirrored portals and official installer validation",async()=>{
  const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
  const [a,b,manifest,gradle,android,index,activity,logo]=await Promise.all(["portal.html","public-portal/portal.html","manifest.json","android-sideload/app/build.gradle","android-sideload/app/src/main/AndroidManifest.xml","index.html","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java","logo.svg"].map(read));
  assert.equal(a,b);
- assert.match(a,/<h1>CLASH OF <span class="golden">ELDORIA<\/span><\/h1>/);
+ assert.match(a,/<h1>CLASH OF <span class="golden">IZZY<\/span><\/h1>/);
  assert.match(a,/typeof release\.tag_name !== "string"/);
  assert.doesNotMatch(a,/id="download-invite"|findInviteApk|invite-checksum/);
  assert.match(a,/clash-of-izzy-android\.apk/);
  assert.match(a,/aria-disabled="true"/);
- assert.equal(JSON.parse(manifest).name,"Clash of Eldoria");
+ assert.equal(JSON.parse(manifest).name,"Clash Of Izzy");
  assert.ok(android.includes('android:label="\${appLabel}"'.replace("\\","")));
- assert.match(gradle,/appLabel: 'Clash of Eldoria'/);
+ assert.match(gradle,/appLabel: 'Clash Of Izzy'/);
  assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
  assert.match(a,/Baixar APK Android<\/a>/);
- assert.match(index,/CLASH OF ELDORIA/);
- assert.match(activity,/loadingTitle\.setText\("CLASH OF ELDORIA"\)/);
- assert.match(logo,/>ELDORIA<\/text>/);
+ assert.match(index,/CLASH OF IZZY/);
+ assert.match(activity,/loadingTitle\.setText\("CLASH OF IZZY"\)/);
+ assert.match(logo,/>IZZY<\/text>/);
 });
 
 test("HTML promocional sobrescreve cache dos assets para GET, HEAD e redirects",async()=>{

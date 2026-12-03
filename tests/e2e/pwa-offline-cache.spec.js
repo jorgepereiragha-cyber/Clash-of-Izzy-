@@ -16,7 +16,7 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
   // Start on the canonical portal route, not / (instant meta refresh),
   // so SW registration and activation occur in one stable document.
   await page.goto("/portal");
-  await expect(page.locator("h1")).toContainText("CLASH OF ELDORIA");
+  await expect(page.locator("h1")).toContainText("CLASH OF IZZY");
 
   // The promotional portal never auto-installs the WebView cache. Register it
   // explicitly for this isolated cache/lifecycle regression test.
