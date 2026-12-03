@@ -10,6 +10,7 @@ export { EldoriaRoom } from "./eldoria-room.js";
 import { notifyWorldChanged, notifyCommittedRallyMutation } from "./scripts/eldoria-world-notify.js";
 import {worldInvalidationEnabled, shardForPlayerId, roomNameForShard, parseRealtimeShard } from "./scripts/eldoria-realtime-routing.js";
 import { simulateBattle, calculateMarchDuration, planTierSettlement, prepareTierReturn, legacyPveBattleSnapshot, combatRulesVersion } from "./game-adapter.js";
+import { prepareTrainingQueueCredit } from "./training-tier-credit.js";
 import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,hospitalHealCost,hospitalAdmission } from "./hospital-policy.js";
 import { scienceEnabled,SCIENCE_CATALOG,sciencePercent,scienceRequirement,scienceDuration,scienceView,scienceUpgradeCost,hospitalScienceCapacity,imperialScienceCap,imperialCombatBonuses,resourceScienceMultipliers,structuralDefenseScience } from "./castle-science.js";
 import { HERO_TEMPLATES, HERO_RARITY, HERO_STAR_COST, HERO_SUMMON_RARITY_ODDS, heroView, getHeroCombatBonuses, getHeroSummonOdds } from "./hero-catalog.js";
@@ -2226,43 +2227,42 @@ async function processDueKingdomQueues(env,kingdomId=null){
     : env.DB.prepare("SELECT * FROM kingdom_queues WHERE status='running' AND completes_at<=? ORDER BY completes_at,id LIMIT 3").bind(now);
   const due=await query.all();
   for(const queue of due.results||[]){
-    const completionToken=crypto.randomUUID(),completedAt=new Date().toISOString();
-    const eligible="((queue_type='construction' AND EXISTS(SELECT 1 FROM kingdom_buildings b WHERE b.kingdom_id=kingdom_queues.kingdom_id AND b.building_type=kingdom_queues.target_key AND b.level=kingdom_queues.from_level)) OR (queue_type='research' AND COALESCE((SELECT r.level FROM research r WHERE r.kingdom_id=kingdom_queues.kingdom_id AND r.research_key=kingdom_queues.target_key),0)=kingdom_queues.from_level) OR queue_type='training')";
-    const statements=[env.DB.prepare("UPDATE kingdom_queues SET status='completed',completed_at=?,completion_token=? WHERE id=? AND status='running' AND completes_at<=? AND "+eligible)
-      .bind(completedAt,completionToken,queue.id,now)];
-    const guard="EXISTS(SELECT 1 FROM kingdom_queues WHERE id=? AND status='completed' AND completion_token=?)";
-    if(queue.queue_type==="construction"){
-      statements.push(env.DB.prepare("UPDATE kingdom_buildings SET level=?,upgraded_at=? WHERE kingdom_id=? AND building_type=? AND level=? AND "+guard)
-        .bind(queue.to_level,completedAt,queue.kingdom_id,queue.target_key,queue.from_level,queue.id,completionToken));
-      if(queue.target_key==="castle"){
-        statements.push(env.DB.prepare("UPDATE kingdoms SET castle_level=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND "+guard)
-          .bind(queue.to_level,queue.kingdom_id,queue.id,completionToken));
-        statements.push(env.DB.prepare("UPDATE world_territories SET level=?,name=(SELECT 'Castelo de '||kingdom_name FROM kingdoms WHERE id=?) WHERE territory_key=? AND "+guard)
-          .bind(queue.to_level,queue.kingdom_id,"kingdom_castle_"+queue.kingdom_id,queue.id,completionToken));
-      }
-    }else if(queue.queue_type==="training"){
-      statements.push(env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT ?,?,1,? WHERE "+guard+" ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity")
-        .bind(queue.kingdom_id,queue.target_key,queue.quantity,queue.id,completionToken));
-    }else if(queue.queue_type==="research"){
-      statements.push(env.DB.prepare("INSERT INTO research(kingdom_id,research_key,level,completed_at) SELECT ?,?,?,? WHERE "+guard+" ON CONFLICT(kingdom_id,research_key) DO UPDATE SET level=excluded.level,completed_at=excluded.completed_at")
-        .bind(queue.kingdom_id,queue.target_key,queue.to_level,completedAt,queue.id,completionToken));
-    }
-    if(queue.reward_item){
-      statements.push(env.DB.prepare("INSERT INTO inventory_items(kingdom_id,item_key,quantity) SELECT ?,?,1 WHERE "+guard+" ON CONFLICT(kingdom_id,item_key) DO UPDATE SET quantity=quantity+1")
-        .bind(queue.kingdom_id,queue.reward_item,queue.id,completionToken));
-    }
-    const eventType=queue.queue_type==="construction"?"building_upgraded":queue.queue_type==="training"?"troops_trained":"research_upgraded";
-    const eventPayload=queue.queue_type==="construction"
-      ? {building:queue.target_key,level:queue.to_level,queueId:queue.id}
-      : queue.queue_type==="training"
-        ? {unit:queue.target_key,quantity:queue.quantity,queueId:queue.id}
-        : {research:queue.target_key,level:queue.to_level,queueId:queue.id};
-    statements.push(env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE "+guard)
-      .bind(queue.kingdom_id,eventType,JSON.stringify(eventPayload),queue.id,completionToken));
-    statements.push(env.DB.prepare("INSERT INTO action_logs(kingdom_id,player_id,action_type,details_json) SELECT ?,NULL,?,? WHERE "+guard)
-      .bind(queue.kingdom_id,queue.queue_type+"_completed",JSON.stringify(eventPayload),queue.id,completionToken));
-    if(advanced4xEnabled(env))statements.push(...progressionQueueStatements(env,{...queue,completionToken},guard));
     try{
+      const completionToken=crypto.randomUUID(),completedAt=new Date().toISOString();
+      const eligible="((queue_type='construction' AND EXISTS(SELECT 1 FROM kingdom_buildings b WHERE b.kingdom_id=kingdom_queues.kingdom_id AND b.building_type=kingdom_queues.target_key AND b.level=kingdom_queues.from_level)) OR (queue_type='research' AND COALESCE((SELECT r.level FROM research r WHERE r.kingdom_id=kingdom_queues.kingdom_id AND r.research_key=kingdom_queues.target_key),0)=kingdom_queues.from_level) OR (queue_type='training' AND target_key=? AND quantity=? AND to_level=?))";
+      const statements=[env.DB.prepare("UPDATE kingdom_queues SET status='completed',completed_at=?,completion_token=? WHERE id=? AND status='running' AND completes_at<=? AND "+eligible)
+        .bind(completedAt,completionToken,queue.id,now,queue.target_key,queue.quantity,queue.to_level)];
+      const guard="EXISTS(SELECT 1 FROM kingdom_queues WHERE id=? AND status='completed' AND completion_token=?)";
+      if(queue.queue_type==="construction"){
+        statements.push(env.DB.prepare("UPDATE kingdom_buildings SET level=?,upgraded_at=? WHERE kingdom_id=? AND building_type=? AND level=? AND "+guard)
+          .bind(queue.to_level,completedAt,queue.kingdom_id,queue.target_key,queue.from_level,queue.id,completionToken));
+        if(queue.target_key==="castle"){
+          statements.push(env.DB.prepare("UPDATE kingdoms SET castle_level=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND "+guard)
+            .bind(queue.to_level,queue.kingdom_id,queue.id,completionToken));
+          statements.push(env.DB.prepare("UPDATE world_territories SET level=?,name=(SELECT 'Castelo de '||kingdom_name FROM kingdoms WHERE id=?) WHERE territory_key=? AND "+guard)
+            .bind(queue.to_level,queue.kingdom_id,"kingdom_castle_"+queue.kingdom_id,queue.id,completionToken));
+        }
+      }else if(queue.queue_type==="training"){
+        statements.push(prepareTrainingQueueCredit(env.DB,queue,completionToken));
+      }else if(queue.queue_type==="research"){
+        statements.push(env.DB.prepare("INSERT INTO research(kingdom_id,research_key,level,completed_at) SELECT ?,?,?,? WHERE "+guard+" ON CONFLICT(kingdom_id,research_key) DO UPDATE SET level=excluded.level,completed_at=excluded.completed_at")
+          .bind(queue.kingdom_id,queue.target_key,queue.to_level,completedAt,queue.id,completionToken));
+      }
+      if(queue.reward_item){
+        statements.push(env.DB.prepare("INSERT INTO inventory_items(kingdom_id,item_key,quantity) SELECT ?,?,1 WHERE "+guard+" ON CONFLICT(kingdom_id,item_key) DO UPDATE SET quantity=quantity+1")
+          .bind(queue.kingdom_id,queue.reward_item,queue.id,completionToken));
+      }
+      const eventType=queue.queue_type==="construction"?"building_upgraded":queue.queue_type==="training"?"troops_trained":"research_upgraded";
+      const eventPayload=queue.queue_type==="construction"
+        ? {building:queue.target_key,level:queue.to_level,queueId:queue.id}
+        : queue.queue_type==="training"
+          ? {unit:queue.target_key,tier:1,quantity:queue.quantity,queueId:queue.id}
+          : {research:queue.target_key,level:queue.to_level,queueId:queue.id};
+      statements.push(env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE "+guard)
+        .bind(queue.kingdom_id,eventType,JSON.stringify(eventPayload),queue.id,completionToken));
+      statements.push(env.DB.prepare("INSERT INTO action_logs(kingdom_id,player_id,action_type,details_json) SELECT ?,NULL,?,? WHERE "+guard)
+        .bind(queue.kingdom_id,queue.queue_type+"_completed",JSON.stringify(eventPayload),queue.id,completionToken));
+      if(advanced4xEnabled(env))statements.push(...progressionQueueStatements(env,{...queue,completionToken},guard));
       await env.DB.batch(statements);
       if(queue.queue_type==="construction"||(scienceEnabled(env)&&queue.queue_type==="research"&&queue.target_key==="fortification"))await recalculateKingdomStats(env,queue.kingdom_id);
       await recalculateKingdomPower(env,queue.kingdom_id);
