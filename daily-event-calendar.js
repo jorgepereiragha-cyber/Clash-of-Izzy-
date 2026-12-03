@@ -34,7 +34,8 @@ export async function dailyEventPreview(env,playerId,now=new Date()){
   const queueType=objectivesByQueue[calendar.current.objective];
   const expedition=calendar.current.objective==="expedition_completed";
   const monster=calendar.current.objective==="monster_defeated";
-  if(!queueType&&!expedition&&!monster)return calendar;
+  const boss=calendar.current.objective==="pve_boss_defeated";
+  if(!queueType&&!expedition&&!monster&&!boss)return calendar;
   try{
     // A loaded return counts only after its atomic settlement. The persisted
     // phase timestamp is the effective return time in Unix seconds, not ISO text.
@@ -52,6 +53,18 @@ export async function dailyEventPreview(env,playerId,now=new Date()){
         AND h.outcome='victory' AND h.damage_dealt>0
         AND m.resolved_at>=? AND m.resolved_at<?
       LIMIT 1`).bind(playerId,calendar.current.startsAt,calendar.current.endsAt).first():
+      // The Sunday card counts contributors to this weekend's boss, even
+      // if it was defeated before the Sunday server rollover.
+      boss?await env.DB.prepare(`SELECT 1 AS completed FROM players p
+      JOIN kingdoms k ON k.player_id=p.id
+      JOIN world_event_participants ep ON ep.kingdom_id=k.id
+      JOIN world_events e ON e.id=ep.event_id
+      WHERE p.player_id=? AND e.event_key='angel_of_death'
+        AND e.starts_at<? AND e.ends_at>? AND e.boss_hp_remaining=0
+        AND e.boss_defeated_at>=e.starts_at AND e.boss_defeated_at<e.ends_at
+        AND e.boss_defeated_at<? AND e.boss_defeated_at<=?
+        AND ep.attacks>0 AND ep.damage>0
+      LIMIT 1`).bind(playerId,calendar.current.endsAt,calendar.current.startsAt,calendar.current.endsAt,new Date(now).toISOString()).first():
       await env.DB.prepare(`SELECT 1 AS completed FROM players p
       JOIN kingdoms k ON k.player_id=p.id
       JOIN kingdom_queues q ON q.kingdom_id=k.id

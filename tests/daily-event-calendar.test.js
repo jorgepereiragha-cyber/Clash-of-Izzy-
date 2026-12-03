@@ -47,7 +47,7 @@ test("Worker exposes the calendar only to authenticated, invited beta sessions; 
             if (query.startsWith("INSERT INTO api_rate_limits")) {writes.push("rate");return {request_count:1,window_started_at:params[1]};}
             if (query.startsWith("SELECT id FROM world_events WHERE event_key=? AND starts_at=?")) return {id:1};
             if (query.startsWith("SELECT id,event_key,starts_at,ends_at,status,boss_hp_total")) return null;
-            if (query.includes("JOIN kingdom_queues q") || query.includes("JOIN resource_expeditions e") || query.includes("JOIN monster_hunt_marches h")) {assert.equal(params[0],"qa-calendar");return {completed:1};}
+            if (query.includes("JOIN kingdom_queues q") || query.includes("JOIN resource_expeditions e") || query.includes("JOIN monster_hunt_marches h") || query.includes("JOIN world_event_participants ep")) {assert.equal(params[0],"qa-calendar");return {completed:1};}
             throw new Error("Unexpected read: "+query);
           },
           async run() {
@@ -215,4 +215,37 @@ test("Caçada Imperial counts only the owner's atomically settled victories insi
   assert.equal(result.rewardsEnabled,false);
   assert.equal(result.combatBonusesEnabled,false);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM marches").get().n,9);
+});
+
+test("Sunday counts only this weekend's defeated boss and the player's settled contribution", async t=>{
+ const {DatabaseSync}=await import("node:sqlite");
+ const db=new DatabaseSync(":memory:");t.after(()=>db.close());
+ db.exec(`CREATE TABLE players(id INTEGER,player_id TEXT);
+ CREATE TABLE kingdoms(id INTEGER,player_id INTEGER);
+ CREATE TABLE world_events(id INTEGER,event_key TEXT,starts_at TEXT,ends_at TEXT,boss_hp_remaining INTEGER,boss_defeated_at TEXT);
+ CREATE TABLE world_event_participants(event_id INTEGER,kingdom_id INTEGER,attacks INTEGER,damage INTEGER);
+ INSERT INTO players VALUES(1,'contributor'),(2,'other'),(3,'no-damage');
+ INSERT INTO kingdoms VALUES(10,1),(20,2),(30,3);
+ INSERT INTO world_events VALUES(1,'angel_of_death','2026-12-18T21:00:00.000Z','2026-12-21T03:00:00.000Z',0,'2026-12-20T10:00:00.000Z'),
+ (2,'angel_of_death','2026-12-25T21:00:00.000Z','2026-12-28T03:00:00.000Z',500,NULL);
+ INSERT INTO world_event_participants VALUES(1,10,1,20),(2,10,2,20),(2,30,1,0);`);
+ const env={ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
+  assert.match(sql,/^SELECT /);
+  return {bind(...args){return {first:async()=>db.prepare(sql).get(...args)||null}}};
+ }}};
+ const sunday="2026-12-27T12:00:00.000Z";
+ const preview=(player,now=sunday)=>dailyEventPreview(env,player,now);
+ assert.equal((await preview("contributor")).progress.status,"pending");
+ db.exec("UPDATE world_events SET boss_hp_remaining=0,boss_defeated_at='2026-12-27T18:00:00.000Z' WHERE id=2");
+ assert.equal((await preview("contributor")).progress.status,"pending");
+ db.exec("UPDATE world_events SET boss_defeated_at='2026-12-26T22:00:00.000Z' WHERE id=2");
+ const counted=await preview("contributor");
+ assert.equal(counted.progress.status,"completed");
+ assert.deepEqual(await preview("contributor"),counted);
+ assert.equal(counted.combatBonusesEnabled,false);
+ assert.equal(counted.rewardsEnabled,false);
+ assert.equal((await preview("other")).progress.status,"pending");
+ assert.equal((await preview("no-damage")).progress.status,"pending");
+ assert.equal((await preview("contributor","2027-01-03T12:00:00.000Z")).progress.status,"pending");
+ assert.equal(db.prepare("SELECT COUNT(*) AS n FROM world_event_participants").get().n,3);
 });
