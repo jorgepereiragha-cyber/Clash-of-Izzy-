@@ -870,7 +870,7 @@ function loadPaymentMethods(){
   try{
    const {response,data:methods}=await paymentJson('/api/store/payment-methods');
    if(!response.ok||typeof methods.mercadoPago!=='boolean'||typeof methods.nubankPix!=='boolean')throw new Error('Payment methods unavailable');
-   paymentMethodStatus={known:true,mercadoPago:methods.mercadoPago,nubankPix:methods.nubankPix};
+   paymentMethodStatus={known:true,mercadoPago:methods.mercadoPago===true,nubankPix:methods.nubankPix===true};
    if(notice&&!purchaseBusy)notice.textContent=methods.mercadoPago||methods.nubankPix
     ?'Pedidos vinculados ao seu reino.':'Compras temporariamente indisponíveis.';
    if(retry)retry.hidden=true;
