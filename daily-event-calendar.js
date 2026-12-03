@@ -76,7 +76,7 @@ export async function dailyEventPreview(env,playerId,now=new Date()){
       hero?await env.DB.prepare(`SELECT 1 AS completed FROM players p
       JOIN kingdoms k ON k.player_id=p.id
       JOIN kingdom_events ke ON ke.kingdom_id=k.id
-      WHERE p.player_id=? AND ke.event_type IN ('hero_trained','hero_star_evolved','hero_exp_book_used','equipment_upgraded')
+      WHERE p.player_id=? AND ke.event_type IN ('hero_trained','hero_star_evolved','hero_exp_book_used','equipment_upgraded','equipment_enhanced')
         AND ke.created_at>=? AND ke.created_at<? AND ke.created_at<=?
       LIMIT 1`).bind(playerId,...journalWindow()).first():
       alliance?await env.DB.prepare(`SELECT 1 AS completed FROM players p

@@ -291,6 +291,10 @@ test("Friday and Saturday read committed owner-specific records without carrying
     assert.equal(result.combatBonusesEnabled,false);
     assert.equal((await dailyEventPreview(env,"one",new Date(Date.parse(date)+7*86400000))).progress.status,"pending");
   }
+  // The server also journals successful equipment reinforcement separately.
+  db.exec("UPDATE kingdom_events SET event_type='equipment_enhanced' WHERE kingdom_id=10 AND created_at='2026-12-25 00:00:00'");
+  assert.equal((await dailyEventPreview(env,"one",friday)).progress.status,"completed");
+  assert.equal((await dailyEventPreview(env,"one",new Date(Date.parse(friday)+7*86400000))).progress.status,"pending");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kingdom_events").get().n,6);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_ledger").get().n,7);
 });
