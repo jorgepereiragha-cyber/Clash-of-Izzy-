@@ -99,3 +99,21 @@ test("HUD pairs the actual server commander with local artwork and shows only th
  assert.deepEqual(summarizeCommandIdentity({...detail,activeCommanderHeroKey:"unowned",activeCastleSkin:{id:null}}),{hero:null,skin:null});
  assert.equal(summarizeCommandIdentity({...detail,activeCastleSkin:{id:1,name:"Skin",attackPercent:99}}).skin.attack,null);
 });
+
+
+test("compact resource HUD preserves each resource label and uses local dock art", () => {
+  for (const key of ["food","wood","stone","iron","gold","gems"]) {
+    assert.match(html,new RegExp('data-entity-art-id="'+key+'"'));
+  }
+  for (const label of ["Comida","Madeira","Pedra","Ferro","Ouro","Diamantes"]) {
+    assert.ok(html.includes('<span class="coi-resource-label">'+label+'</span>'));
+  }
+  assert.match(html,/esc\(label\)/);
+  const dock=html.match(/<nav class="coi-mobile-dock"[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(dock);
+  assert.equal((dock.match(/class="coi-dock-art"/g)||[]).length,5);
+  assert.doesNotMatch(dock,/https?:\/\//);
+  assert.match(css,/grid-template-columns:22px minmax\(0,1fr\)/);
+  assert.match(css,/\.coi-resource-label/);
+  assert.match(css,/\.coi-dock-art\{[\s\S]*?pointer-events:none/);
+});

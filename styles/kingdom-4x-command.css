@@ -362,3 +362,58 @@
    min-height:44px;display:flex;align-items:center;white-space:normal;padding:5px 7px;
  }
 }
+
+
+/* City-first mobile HUD. Reuse local audited art and real balances;
+   the scene, touch targets and fallback renderers remain independent. */
+@media(max-width:760px){
+ .coi-fourx header .resources{gap:3px;margin-top:4px}
+ .coi-fourx header .resources .resource{
+   display:grid;grid-template-columns:22px minmax(0,1fr);
+   grid-template-rows:auto auto;column-gap:4px;row-gap:0;
+   align-items:center;text-align:left;padding:3px 5px;
+   min-height:34px;min-width:0;line-height:1.1;
+   border-radius:5px;box-shadow:inset 0 1px #fff1;
+ }
+ .coi-fourx header .resources .resource-icon{
+   grid-row:1/3;grid-column:1;display:grid;place-items:center;
+   width:22px;height:22px;margin:0;line-height:1;
+ }
+ .coi-fourx header .resources .resource-icon .coi-entity-art{
+   width:22px;height:22px;display:block;
+ }
+ .coi-fourx header .resources .resource b{
+   grid-column:2;grid-row:1;min-width:0;font-size:12px;
+   line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+ }
+ .coi-fourx header .resources .coi-resource-label{
+   grid-column:2;grid-row:2;min-width:0;
+   font-size:10px;font-weight:600;line-height:1.1;color:#e4d6b9;
+   overflow-wrap:anywhere;
+ }
+ .coi-fourx .coi-city-panel{padding:5px}
+ .coi-fourx .coi-city-heading{padding:0 3px}
+ .coi-fourx .coi-city-stage .city{
+   border-width:1px;border-radius:7px;
+   box-shadow:inset 0 0 0 1px #0a1721,0 5px 15px #0006;
+ }
+ .coi-fourx .coi-mobile-dock{
+   backdrop-filter:none;
+   background:linear-gradient(180deg,#28382f,#101d28);
+ }
+ .coi-fourx .coi-mobile-dock a{
+   min-height:54px;gap:2px;
+   background:linear-gradient(165deg,#3a4131,#111e2a 85%);
+   box-shadow:inset 0 1px #ddc18c25;
+ }
+ .coi-fourx .coi-mobile-dock .coi-dock-art{
+   display:block;width:30px;height:27px;flex:none;pointer-events:none;
+ }
+}
+/* Keep three columns on all phone widths to preserve full resource values. */
+@media(min-width:560px) and (max-width:760px){
+ .coi-fourx header .resources{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){
+ .coi-fourx header .resources .resource.bump{animation:none;transition:none}
+}
