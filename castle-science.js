@@ -4,7 +4,7 @@ const def=(name,category,effect,perLevel,academy,prerequisite,cost)=>Object.free
 const imperial=(name,effect,prerequisite,cost)=>Object.freeze({...def(name,"Ciências imperiais",effect,0.2,10,prerequisite,cost),maxLevel:30,imperial:true});
 export const IMPERIAL_VIP_CAPS=Object.freeze([0,5,10,15,20,24,27,30]);
 export const SCIENCE_CATALOG=Object.freeze({
- scholarship:def("Erudição de Eldoria","Desenvolvimento","Redução do tempo de pesquisa",1.5,1,["economy",1],{wood:320,stone:220,iron:15}),
+ scholarship:def("Erudição de Izzy","Desenvolvimento","Redução do tempo de pesquisa",1.5,1,["economy",1],{wood:320,stone:220,iron:15}),
  conscription:def("Disciplina de recrutas","Militar","Redução do tempo de treinamento",1.5,2,["military",1],{wood:400,stone:240,iron:40}),
  field_logistics:def("Estradas de campanha","Logística","Velocidade de marcha",1,3,["military",2],{wood:420,stone:300,iron:50}),
  military_medicine:def("Medicina de campanha","Hospital","Capacidade hospitalar",2,2,["defense",1],{wood:340,stone:260,iron:25}),

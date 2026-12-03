@@ -15,3 +15,12 @@ test("public Clash of Izzy brand replaces old and third-party game names",async(
  assert.match(android,/applicationId\s+'com\.clashofizzy\.android'/);
  assert.equal(await read("favicon.svg"),await read("public-portal/favicon.svg"));
 });
+
+
+test("visible event and hero labels use Izzy without changing stable asset identifiers",async()=>{
+ for(const path of ["events.html","event-catalog.js","hero-catalog.js","castle-science.js","dragon-catalog.js","equipment-system.js","assets/art/events/siege-of-eldoria.svg"]){
+  assert.doesNotMatch(await read(path),/\b(?:de|do) Eldoria\b/,path);
+ }
+ assert.match(await read("event-catalog.js"),/key: "siege_of_eldoria"/);
+ assert.match(await read("event-catalog.js"),/name: "Cerco de Izzy"/);
+});
