@@ -215,7 +215,7 @@ jobs:
             "$RUNNER_TEMP/clash-of-izzy-android.apk" \
             "$RUNNER_TEMP/clash-of-izzy-android.apk.sha256" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "Clash of Eldoria Android $tag" \
+            --title "Clash of Izzy Android $tag" \
             --notes "APK Android assinado, instalado fora da Play Store. Confira a integridade pelo SHA-256. Requer internet e backend do jogo."
           verified="$(mktemp -d "$RUNNER_TEMP/izzy-verified.XXXXXX")"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$verified" \
