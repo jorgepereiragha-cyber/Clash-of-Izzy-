@@ -141,3 +141,34 @@ test("Android: retry and reconnect recover only the validated official download"
   await page.evaluate(()=>window.dispatchEvent(new Event("online")));
   expect(calls).toBe(3);
 });
+
+test("Android: a reconnect during an in-flight failure retries the official lookup once",async({page})=>{
+  let calls=0, releaseFirst;
+  const waiting=new Promise(resolve=>{releaseFirst=resolve;});
+  await page.route(releases,async route=>{
+    calls++;
+    if(calls===1){
+      await waiting;
+      return route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},body:"{}"});
+    }
+    return route.fulfill({json:{draft:false,prerelease:false,tag_name:"v2.0.0",assets:[
+      {name:apk,state:"uploaded",size:4000000,digest,browser_download_url:prefix+apk},
+      {name:apk+".sha256",state:"uploaded",size:96,digest,browser_download_url:prefix+apk+".sha256"}
+    ]},headers:{"access-control-allow-origin":"*"}});
+  });
+  await page.goto("/portal.html",{waitUntil:"domcontentloaded"});
+  await expect.poll(()=>calls).toBe(1);
+  await page.evaluate(()=>{window.dispatchEvent(new Event("online"));window.dispatchEvent(new Event("online"));});
+  expect(calls).toBe(1);
+  releaseFirst();
+  await expect(page.locator("#download-apk")).toHaveAttribute("href",prefix+apk);
+  expect(calls).toBe(2);
+});
+
+test("Android: rate limit offers retry without pretending the release was removed",async({page})=>{
+  await page.route(releases,route=>route.fulfill({status:429,headers:{"access-control-allow-origin":"*"},body:"{}"}));
+  await page.goto("/portal.html");
+  await expect(page.locator("#download-status")).toContainText("Não foi possível verificar o APK oficial agora");
+  await expect(page.locator("#download-retry")).toBeVisible();
+  await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
+});

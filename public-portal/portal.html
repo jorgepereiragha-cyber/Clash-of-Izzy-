@@ -90,7 +90,8 @@ h1 .golden{color:inherit;text-shadow:inherit}
   const status = document.getElementById("download-status");
   const checksum = document.getElementById("checksum-link");
   const retry = document.getElementById("download-retry");
-  let checking=false, unavailable=true;
+  let checking=false, unavailable=true, reconnectPending=false;
+  class ReleaseLookupTemporarilyUnavailable extends Error {}
   const prefix = "/" + repo + "/releases/download/";
   async function fetchReleaseJson(path) {
     const controller = new AbortController();
@@ -100,8 +101,12 @@ h1 .golden{color:inherit;text-shadow:inherit}
         headers: { Accept: "application/vnd.github+json" }, cache: "no-store",
         redirect: "error", signal: controller.signal
       });
+      if (response.status === 403 || response.status === 429 || response.status >= 500) throw new ReleaseLookupTemporarilyUnavailable();
       if (!response.ok) throw new Error("release indisponível");
       return await response.json();
+    } catch (error) {
+      if (error instanceof TypeError || error.name === "AbortError") throw new ReleaseLookupTemporarilyUnavailable();
+      throw error;
     } finally { clearTimeout(timer); }
   }
   function validAsset(asset, expectedName) {
@@ -147,7 +152,7 @@ h1 .golden{color:inherit;text-shadow:inherit}
       checksum.rel = "noopener noreferrer";
       checksum.hidden = false;
       unavailable=false;
-    } catch {
+    } catch (error) {
       for (const button of buttons) {
         button.removeAttribute("href");
         button.setAttribute("aria-disabled", "true");
@@ -156,13 +161,24 @@ h1 .golden{color:inherit;text-shadow:inherit}
       checksum.removeAttribute("href");
       checksum.hidden = true;
       unavailable=true;
-      status.textContent = "O APK oficial ainda não está disponível.";
+      status.textContent = error instanceof ReleaseLookupTemporarilyUnavailable
+        ? "Não foi possível verificar o APK oficial agora. Confira a conexão e tente novamente."
+        : "O APK oficial ainda não está disponível.";
       retry.hidden=false;
-    } finally { checking=false; }
+    } finally {
+      checking=false;
+      const shouldRetry=unavailable&&reconnectPending&&navigator.onLine!==false;
+      reconnectPending=false;
+      if(shouldRetry) void findOfficialApk();
+    }
   }
 
   retry.addEventListener("click",()=>{if(unavailable)void findOfficialApk();});
-  window.addEventListener("online",()=>{if(unavailable)void findOfficialApk();});
+  window.addEventListener("online",()=>{
+    if(!unavailable)return;
+    if(checking){reconnectPending=true;return;}
+    void findOfficialApk();
+  });
   void findOfficialApk();
 })();
 </script>
