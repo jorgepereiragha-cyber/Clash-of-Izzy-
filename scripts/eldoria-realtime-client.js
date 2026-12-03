@@ -1,6 +1,7 @@
 // Cliente de presença: não altera estado de jogo e não expõe o token Bearer ao WebSocket.
 const TICKET_PATTERN = /^[a-f0-9-]{72}$/i;
 const MAX_RETRIES = 5;
+const PONG_TIMEOUT_MS = 10000;
 const RECOVERY_COOLDOWN_MS = 60000;
 
 // Equal jitter spreads reconnects while preserving a nonzero delay.
@@ -102,7 +103,7 @@ export function startRealtimePresence({
   let attempts = 0;
   let pendingTicketController = null;
   let deadlineTimer = null;
-  let awaitingPong = false;
+  let pongTimer = null;
   let retryNotBefore = 0;
   const update = message => { status.textContent = message; };
 
@@ -110,7 +111,7 @@ export function startRealtimePresence({
     if (reconnectTimer !== null) timers.clearTimeout(reconnectTimer);
     if (heartbeatTimer !== null) timers.clearInterval(heartbeatTimer);
     clearDeadline();
-    awaitingPong = false;
+    clearPongDeadline();
     reconnectTimer = null;
     heartbeatTimer = null;
   }
@@ -118,6 +119,11 @@ export function startRealtimePresence({
   function clearDeadline() {
     if (deadlineTimer !== null) timers.clearTimeout(deadlineTimer);
     deadlineTimer = null;
+  }
+
+  function clearPongDeadline() {
+    if (pongTimer !== null) timers.clearTimeout(pongTimer);
+    pongTimer = null;
   }
 
   function connectionFailed(message) {
@@ -202,15 +208,19 @@ export function startRealtimePresence({
       client.addEventListener("open", () => {
         if (!active || socket !== client) return;
         clearDeadline();
-        awaitingPong = false;
+        clearPongDeadline();
         update("Tempo real conectado; aguardando presença.");
         heartbeatTimer = timers.setInterval(() => {
           if (socket !== client) return;
-          if (awaitingPong || client.readyState !== WebSocketImpl.OPEN) {
+          if (pongTimer !== null || client.readyState !== WebSocketImpl.OPEN) {
             connectionFailed("Tempo real sem resposta; reconectando.");
             return;
           }
-          awaitingPong = true;
+          // The socket can still report OPEN after the underlying network
+          // disappears. Detect it without waiting for the next heartbeat.
+          pongTimer = timers.setTimeout(() => {
+            if (socket === client) connectionFailed("Tempo real sem resposta; reconectando.");
+          }, PONG_TIMEOUT_MS);
           try { client.send(JSON.stringify({ type: "ping" })); }
           catch { connectionFailed("Falha no sinal de atividade; reconectando."); }
         }, realtimeHeartbeatDelay());
@@ -220,7 +230,10 @@ export function startRealtimePresence({
       client.addEventListener("message", event => {
         if (socket !== client) return;
         const packet = readRealtimePacket(event.data);
-        if (packet?.type === "pong") { awaitingPong = false; attempts = 0; return; }
+        if (packet?.type === "pong") {
+          if (pongTimer !== null) { clearPongDeadline(); attempts = 0; }
+          return;
+        }
         if (packet?.type === "world_changed") { onWorldChanged(); return; }
         if (packet?.type === "presence") {
           update("Presença na sala: " + packet.online + " conexões");
