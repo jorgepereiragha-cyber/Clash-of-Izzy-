@@ -125,7 +125,7 @@ test("Clash Of Izzy 2.0 preserves mirrored portals and official installer valida
  assert.match(a,/Baixar APK Android<\/a>/);
  assert.match(index,/CLASH OF IZZY/);
  assert.match(activity,/loadingTitle\.setText\("CLASH OF IZZY"\)/);
- assert.match(logo,/>ELDORIA<\/text>/);
+ assert.match(logo,/>IZZY<\/text>/);
 });
 
 test("HTML promocional sobrescreve cache dos assets para GET, HEAD e redirects",async()=>{
