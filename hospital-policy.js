@@ -1,6 +1,6 @@
 // Beta-only hospital policy, using the existing wounded column.
 export const hospitalEnabled=env=>env.ENVIRONMENT==="beta"&&env.GAME_4X_SYSTEMS_ENABLED==="true";
-export const hospitalHealWritesEnabled=env=>hospitalEnabled(env)&&env.HOSPITAL_IDEMPOTENT_WRITES_ENABLED==="true";
+export const hospitalHealWritesEnabled=env=>hospitalEnabled(env)&&env.INVITE_ONLY==="true"&&env.HOSPITAL_IDEMPOTENT_WRITES_ENABLED==="true";
 export const HOSPITAL_PER_LEVEL=100;
 export const HOSPITAL_HEAL_MAX=100;
 export function recoverableLosses(sent,survived){
@@ -25,7 +25,7 @@ export const receiptSchema = `
 CREATE TABLE hospital_heal_idempotency (
   kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id),
   request_id TEXT NOT NULL,
-  payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),
+  payload_hash TEXT NOT NULL CHECK(length(payload_hash)=64),
   result_json TEXT NOT NULL CHECK(json_valid(result_json)),
   attempt_token TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -45,6 +45,8 @@ export async function healOnce(db,{kingdomId,requestId,unit,tier,quantity,expect
     !Number.isSafeInteger(food)||food<1) return {status:400,code:"INVALID_HEAL"};
   requestId=requestId.toLowerCase();
   const payload=JSON.stringify({unit,tier,quantity,expected});
+  const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload));
+  const payloadHash=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("");
   const result=JSON.stringify({unit,tier,quantity,food});
   const token=crypto.randomUUID();
   const g=[kingdomId,requestId,token];
@@ -54,12 +56,12 @@ export async function healOnce(db,{kingdomId,requestId,unit,tier,quantity,expect
   const check=()=>stmt(`SELECT CASE WHEN ${healGuard} AND changes()<>1
     THEN abs(-9223372036854775808) ELSE 1 END AS verified`,...g);
   const batch=await db.batch([
-    stmt(`INSERT INTO hospital_heal_idempotency(kingdom_id,request_id,payload_json,result_json,attempt_token)
+    stmt(`INSERT INTO hospital_heal_idempotency(kingdom_id,request_id,payload_hash,result_json,attempt_token)
       SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM kingdoms WHERE id=? AND food>=?)
       AND EXISTS(SELECT 1 FROM kingdom_buildings WHERE kingdom_id=? AND building_type='hospital' AND level>=1)
       AND EXISTS(SELECT 1 FROM army_units WHERE kingdom_id=? AND unit_type=? AND tier=? AND wounded=? AND wounded>=?)
       ON CONFLICT(kingdom_id,request_id) DO NOTHING`,
-      kingdomId,requestId,payload,result,token,kingdomId,food,kingdomId,kingdomId,unit,tier,expected,quantity),
+      kingdomId,requestId,payloadHash,result,token,kingdomId,food,kingdomId,kingdomId,unit,tier,expected,quantity),
     stmt(`UPDATE kingdoms SET food=food-? WHERE id=? AND food>=? AND ${healGuard}`,food,kingdomId,food,...g),
     check(),
     stmt(`UPDATE army_units SET wounded=wounded-?,quantity=quantity+? WHERE kingdom_id=? AND unit_type=? AND tier=? AND wounded=? AND wounded>=? AND ${healGuard}`,
@@ -68,11 +70,14 @@ export async function healOnce(db,{kingdomId,requestId,unit,tier,quantity,expect
     stmt(`INSERT INTO kingdom_events(kingdom_id,event_type,payload_json)
       SELECT ?,'hospital_healed',? WHERE ${healGuard}`,kingdomId,result,...g),
     check(),
-    stmt(`SELECT payload_json,result_json,attempt_token FROM hospital_heal_idempotency WHERE kingdom_id=? AND request_id=?`,kingdomId,requestId)
+    stmt(`SELECT payload_hash,result_json,attempt_token,created_at<=datetime('now','-30 days') AS expired
+      FROM hospital_heal_idempotency WHERE kingdom_id=? AND request_id=?`,kingdomId,requestId)
   ]);
   if(batch.some(row=>row.success!==true))throw Error("D1 heal batch failed");
   const prior=batch.at(-1).results?.[0];
   if(!prior)return {status:409,code:"HEAL_STATE_CHANGED"};
-  if(prior.payload_json!==payload)return {status:409,code:"IDEMPOTENCY_PAYLOAD_MISMATCH"};
+  if(prior.payload_hash!==payloadHash)return {status:409,code:"IDEMPOTENCY_PAYLOAD_MISMATCH"};
+  // The key stays occupied permanently, even after its receipt expires.
+  if(prior.expired)return {status:410,code:"HEAL_RECEIPT_EXPIRED"};
   return {status:200,replay:prior.attempt_token!==token,receipt:JSON.parse(prior.result_json)};
 }

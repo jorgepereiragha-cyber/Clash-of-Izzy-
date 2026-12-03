@@ -2,6 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import {healOnce,receiptSchema,hospitalHealWritesEnabled} from '../hospital-policy.js';
 
 function fixture(t){
@@ -66,9 +67,29 @@ test('negative cross-version model: legacy path ignores key, so mixed deployment
 });
 
 test('hospital write gate is explicitly opt-in and remains beta-only',()=>{
- const beta={ENVIRONMENT:'beta',GAME_4X_SYSTEMS_ENABLED:'true'};
+ const beta={ENVIRONMENT:'beta',INVITE_ONLY:'true',GAME_4X_SYSTEMS_ENABLED:'true'};
+ const cfg=JSON.parse(readFileSync(new URL('../wrangler.beta.jsonc',import.meta.url),'utf8'));
+ assert.equal(hospitalHealWritesEnabled(cfg.vars),false);
+ assert.equal(hospitalHealWritesEnabled({...beta,INVITE_ONLY:'false',HOSPITAL_IDEMPOTENT_WRITES_ENABLED:'true'}),false);
  assert.equal(hospitalHealWritesEnabled(beta),false);
  assert.equal(hospitalHealWritesEnabled({...beta,HOSPITAL_IDEMPOTENT_WRITES_ENABLED:'false'}),false);
  assert.equal(hospitalHealWritesEnabled({...beta,HOSPITAL_IDEMPOTENT_WRITES_ENABLED:'true'}),true);
  assert.equal(hospitalHealWritesEnabled({...beta,ENVIRONMENT:'production',HOSPITAL_IDEMPOTENT_WRITES_ENABLED:'true'}),false);
+});
+
+test("0058 is additive and matches the receipt schema without changing an existing realm",t=>{
+ const db=new DatabaseSync(":memory:");t.after(()=>db.close());
+ const migration=readFileSync(new URL("../migrations/0058_hospital_heal_receipts.sql",import.meta.url),"utf8");
+ assert.equal(migration.replace(/^--.*\n/,"").trim(),receiptSchema.trim());
+ db.exec("CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,food INTEGER); INSERT INTO kingdoms VALUES(1,1000);");
+ db.exec(migration);
+ assert.equal(db.prepare("SELECT food FROM kingdoms WHERE id=1").get().food,1000);
+ assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);
+});
+test("expired hospital receipt still reserves the key and cannot mutate the army again",async t=>{
+ const f=fixture(t);assert.equal((await f.heal()).status,200);f.replenish();
+ f.sql.exec("UPDATE hospital_heal_idempotency SET created_at=datetime('now','-31 days')");
+ assert.deepEqual(await f.heal(),{status:410,code:"HEAL_RECEIPT_EXPIRED"});
+ assert.equal(f.count("hospital_heal_idempotency"),1);
+ assert.deepEqual(f.state(),[970,10,20]);
 });

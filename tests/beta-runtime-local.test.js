@@ -10,7 +10,6 @@ import path from "node:path";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { receiptSchema } from "../hospital-policy.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const wrangler = path.join(root, "node_modules", "wrangler", "bin", "wrangler.js");
@@ -113,10 +112,6 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     await command([...common, "migrations", "apply", "clash-of-izzy-beta-db", "--local", "--persist-to", persist]);
     await command([...common, "execute", "clash-of-izzy-beta-db", "--local",
       "--persist-to", persist, "--file", "beta/schema.sql"]);
-    // Unnumbered candidate schema: no remote migration or ledger allocation.
-    const receiptFixture=path.join(persist,"hospital-receipts-local.sql");
-    await writeFile(receiptFixture,receiptSchema);
-    await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--file",receiptFixture]);
     const inviteHash = createHash("sha256").update(testInvite).digest("hex");
     const insert = "INSERT INTO beta_invites(code_hash,max_uses) VALUES('" + inviteHash + "',1)";
     await command([...common, "execute", "clash-of-izzy-beta-db", "--local",
