@@ -165,3 +165,22 @@ test("caravana renova automaticamente pelo relógio do servidor",async ({page})=
   await expect(product("shield_8h")).toBeEnabled();
   await expect(offer).toBeEnabled();
  });
+
+test("mercado reconecta em primeiro plano sem repetir ação",async({page})=>{
+ let reads=0,writes=0;
+ await page.addInitScript(()=>localStorage.setItem("coi_game_token","market-reconnect-token"));
+ await page.route("**/api/game/action",route=>{writes++;return route.fulfill({status:503,json:{error:"Erro de teste"}})});
+ await page.route("**/api/game/state",route=>{
+  reads++;
+  if(reads===1)return route.fulfill({status:503,json:{error:"Conexão indisponível"}});
+  return route.fulfill({json:{state:{
+   player:{gems:42},kingdom:{},shop:{items:{},exchangeOffers:[],offers:[],inventory:[]},heroShop:{offers:[]},queues:[]
+  }}});
+ });
+ await page.goto("/market.html");
+ await expect(page.locator("#market-status")).toContainText("Conexão indisponível");
+ await page.evaluate(()=>window.dispatchEvent(new Event("online")));
+ await expect(page.locator("#market-status")).toContainText("Mercado sincronizado");
+ expect(reads).toBe(2);
+ expect(writes).toBe(0);
+});

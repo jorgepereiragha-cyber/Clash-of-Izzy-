@@ -3,7 +3,7 @@
 const PUBLIC_FILES = new Set([
   "/portal", "/portal.html", "/apoie", "/apoie.html", "/favicon.svg",
   "/styles/coi-theme.css", "/assets/brand/hero-emblem.svg", "/assets/brand/royal-king.webp",
-  "/assets/brand/eldoria-keep.webp"
+  "/assets/brand/eldoria-keep.webp", "/assets/brand/eldoria-keep-cinematic.webp"
 ]);
 const publicHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 export default {

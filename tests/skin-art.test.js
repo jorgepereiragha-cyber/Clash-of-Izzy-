@@ -10,7 +10,7 @@ test("all catalog cosmetic IDs use one unique local SVG symbol, including origin
  const fused=[...worker.match(/const SKIN_FUSIONS=\[([\s\S]*?)\n\];/)[1].matchAll(/id:"(f_[a-z]+)"/g)].map(m=>m[1]);
  const relics=[...sets.matchAll(/\{ id: "([^"]+)", name: "[^"]+", slot:/g)].map(m=>m[1]);
  assert.equal(standard.length,26);assert.equal(season.length,6);assert.equal(fused.length,6);assert.equal(relics.length,20);
- const expected=[...standard,...season,...fused,...relics,...Array.from({length:6},(_,i)=>"castle-"+(i+1))];
+ const expected=[...standard,...season,...fused,...relics,...[1,2,3,4,5,6,7,8,9,12].map(id=>"castle-"+id)];
  const symbols=new Map();
  for(const group of ["common","rare-epic","legendary-fusion","norse","seasonal","pantheon-relics","castle-previews"]){
   const svg=await read("assets/art/skins/"+group+".svg");
@@ -22,7 +22,7 @@ test("all catalog cosmetic IDs use one unique local SVG symbol, including origin
  const window={};
  vm.runInNewContext(helper,{window,document:{createElementNS:node}});
  for(const id of expected){const art=window.COI_SKIN_ART.create(id,id);assert.equal(art.children[0].attrs.href,"/assets/art/skins/"+symbols.get(id)+".svg#"+id);}
- for(const id of ["castle-7","__proto__","https://example.com","../x",null])assert.equal(window.COI_SKIN_ART.create(id,id),null);
+ for(const id of ["castle-10","castle-007","__proto__","https://example.com","../x",null])assert.equal(window.COI_SKIN_ART.create(id,id),null);
 });
 test("existing purchase, equip and fusion paths remain connected to illustrated cards",async()=>{
  const [arena,equip,kingdom,client]=await Promise.all([read("arena.html"),read("equipment-ui.html"),read("kingdom.html"),read("equipment-system.js")]);

@@ -17,7 +17,7 @@ import { AdvancedShaders } from "./advanced-shaders.js";
 import { applyCastleVisualUpgrades, disposeCastleVisualUpgrades } from "./castle-visual-upgrades.js";
 import { planSpecialCityLandmarks } from "./kingdom-special-landmarks.js";
 import { approvedManifestEntry } from "./art-license-policy.js";
-import { CITY_SCANNED_MATERIALS, scannedMaterialResolution, neutralizeScanColor } from "./city-scanned-materials.js";
+import { CITY_SCANNED_MATERIALS, scannedMaterialResolution, neutralizeScanColor, scannedRoughnessResolution, estimateScannedRoughness } from "./city-scanned-materials.js";
 
 const host = document.getElementById("city");
 if (host && "WebGLRenderingContext" in window) {
@@ -393,8 +393,8 @@ if (host && "WebGLRenderingContext" in window) {
   function applyScannedSurface(mat,kind,base,disposePrevious=false){
     const maps=scannedSurfaceMaps.get(kind);if(!maps)return;
     if(disposePrevious)for(const name of ["map","normalMap","roughnessMap"])if(mat[name]&&!Object.values(maps).includes(mat[name]))mat[name].dispose();
-    mat.map=maps.map;mat.normalMap=maps.normalMap;mat.roughnessMap=null;
-    mat.color.set(base);mat.roughness=.9;mat.normalScale.set(.72,.72);mat.needsUpdate=true;
+    mat.map=maps.map;mat.normalMap=maps.normalMap;mat.roughnessMap=maps.roughnessMap||null;
+    mat.color.set(base);mat.roughness=maps.roughnessMap?1:.9;mat.normalScale.set(.72,.72);mat.needsUpdate=true;
   }
   async function loadScannedCityMaterials(){
     const resolution=scannedMaterialResolution(qualityProfile);
@@ -416,10 +416,28 @@ if (host && "WebGLRenderingContext" in window) {
         map.anisotropy=Math.min(qualityProfile.anisotropy,renderer.capabilities.getMaxAnisotropy());
         return map;
       };
-      let map,normalMap;
+      let map,normalMap,roughnessMap;
       try{map=createMap(color,true);normalMap=createMap(normal,false);}
       catch(error){map?.dispose();normalMap?.dispose();throw error;}
-      scannedSurfaceMaps.set(kind,{map,normalMap});
+      // Optional shared map: at most 2 * 256 * 256 RGBA pixels plus mipmaps.
+      // If generation fails, retain the existing scanned albedo + normal.
+      const roughnessResolution=scannedRoughnessResolution(qualityProfile);
+      if(roughnessResolution)try{
+        const canvas=document.createElement("canvas");
+        canvas.width=canvas.height=roughnessResolution;
+        const ctx=canvas.getContext("2d");
+        if(!ctx)throw Error("Canvas indisponível");
+        ctx.drawImage(color,0,0,canvas.width,canvas.height);
+        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+        pixels.data.set(estimateScannedRoughness(pixels.data,kind));
+        ctx.putImageData(pixels,0,0);
+        roughnessMap=new THREE.CanvasTexture(canvas);
+        roughnessMap.colorSpace=THREE.NoColorSpace;
+        roughnessMap.wrapS=roughnessMap.wrapT=THREE.RepeatWrapping;
+        roughnessMap.repeat.set(1.5,1.5);
+        roughnessMap.anisotropy=map.anisotropy;
+      }catch{roughnessMap?.dispose();roughnessMap=undefined;}
+      scannedSurfaceMaps.set(kind,roughnessMap?{map,normalMap,roughnessMap}:{map,normalMap});
       if(kind==="stone"){
         applyScannedSurface(mats.stone,kind,"#9c9b8b",true);
         applyScannedSurface(mats.darkStone,kind,"#555d5c",true);

@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/styles/visual-polish.css">
 <link rel="stylesheet" href="/styles/skin-art.css">
 <script src="/scripts/skin-art.js"></script>
-<meta name="theme-color" content="#142b44"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><title>Clash of Izzy: Arena</title>
+<meta name="theme-color" content="#142b44"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><title>Clash of Eldoria: Arena</title>
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101a2b;color:#f5edda;font:14px Arial,sans-serif;overflow:hidden}canvas{display:block}
@@ -68,7 +68,7 @@
 </head>
 <body>
 <div id="hud">
- <div class="card"><div class="brand">⚔ CLASH OF IZZY · MODO ARENA (SECUNDÁRIO)</div><a class="arena-home" href="/kingdom.html">🏰 Meu reino</a><div id="heroName">Kael · Guardião do Sol · Nv. 1</div><div class="bar"><div id="hp" class="fill"></div></div><div class="bar-caption"><span>❤️ Vida</span><b id="hpText">1200/1200</b></div><div class="bar"><div id="mp" class="fill mana"></div></div><div class="bar-caption"><span>💧 Mana</span><b id="mpText">100/100</b></div></div>
+ <div class="card"><div class="brand">⚔ CLASH OF ELDORIA · MODO ARENA (SECUNDÁRIO)</div><a class="arena-home" href="/kingdom.html">🏰 Meu reino</a><div id="heroName">Kael · Guardião do Sol · Nv. 1</div><div class="bar"><div id="hp" class="fill"></div></div><div class="bar-caption"><span>❤️ Vida</span><b id="hpText">1200/1200</b></div><div class="bar"><div id="mp" class="fill mana"></div></div><div class="bar-caption"><span>💧 Mana</span><b id="mpText">100/100</b></div></div>
  <div class="card stats"><span>🪙 Ouro: <b id="gold">500</b></span><span>⚔ Abates: <b id="kills">0</b></span><span>🏰 Inimigo: <b id="nexusHp">100%</b></span></div>
  <div class="card" id="kingdomStatus" aria-live="polite">🌐 Conectando ao reino…</div>
 </div>
@@ -167,7 +167,7 @@ async function connectKingdom(){
   if(!savedToken||error.status===401||error.status===403){
    const account=document.createElement('a');account.href='/account.html';account.textContent='Acessar minha conta';account.style.marginLeft='8px';status.append(account);
   }
-  console.warn('Clash of Izzy: falha ao conectar ao reino:',error);
+  console.warn('Clash of Eldoria: falha ao conectar ao reino:',error);
  }finally{arenaConnectionInProgress=false}
 }
 
