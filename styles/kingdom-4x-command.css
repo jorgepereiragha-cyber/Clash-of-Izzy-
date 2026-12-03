@@ -351,3 +351,44 @@
  .coi-fourx .coi-city-stage .city{min-height:clamp(310px,58svh,530px)}
  .coi-fourx .coi-city-panel h2{margin-bottom:6px}
 }
+
+/* Reino Vivo: presentation only. Keep server-backed controls and existing city renderer. */
+.coi-fourx {
+  --fourx-gold:#ffd98a;
+  --fourx-panel:#151b3a;
+  background:radial-gradient(ellipse at 50% -15%,#253a70 0%,transparent 55%),linear-gradient(165deg,#0b0e22,#131836 55%,#080e18);
+}
+.coi-fourx header{background:linear-gradient(180deg,#0b0e22,#131836);border-bottom-color:#e8b64c80}
+.coi-fourx .resource{background:linear-gradient(155deg,#29335b,#151b3a);border-color:#727eb2;border-radius:11px}
+.coi-fourx .resource b{color:#ffd98a;font-variant-numeric:tabular-nums}
+.coi-fourx .panel,.coi-command-deck{
+  background:linear-gradient(155deg,#202952,#131836);border-color:#e8b64c80;border-radius:14px;
+}
+.coi-command-metrics>div,.coi-fourx .building-row,.coi-fourx .queue-card{
+  background:linear-gradient(155deg,#232b55,#131836);border-color:#6773a7;
+}
+.coi-command-metrics strong{color:#ffd98a;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.coi-fourx .resource b,.coi-command-orders span{overflow-wrap:anywhere}
+.coi-fourx .hospital-maintenance{
+  padding:12px;border:1px solid #e8b64c;border-radius:12px;
+  background:#302a29;color:#ffe3a1;font-size:14px;line-height:1.5;
+}
+.coi-fourx #coiHospitalPatients button:disabled{min-height:48px;opacity:.8;color:#d6d8e5;background:#242943;border-color:#7880a3}
+.coi-fourx .coi-command-orders a,.coi-fourx .hero #refresh{min-height:48px}
+.coi-fourx button:not(:disabled):not(.building):active,.coi-mobile-dock a:active{filter:brightness(1.12)}
+.coi-fourx button:not(:disabled):not(.building),.coi-mobile-dock a{transition:filter .1s ease}
+.coi-fourx #status.error{color:#ffb3b6}
+@media(max-width:760px){
+  .coi-fourx .resource{flex:0 0 auto;min-width:85px;padding-inline:9px}
+  .coi-fourx .resource b,.coi-command-metrics strong{font-size:16px}
+  .coi-command-orders{font-size:12px}
+  .coi-command-orders span{display:block;overflow:visible;-webkit-line-clamp:unset}
+  .coi-mobile-dock{background:linear-gradient(180deg,#202952,#0b0e22)}
+  .coi-mobile-dock a{background:#151b3a;border-color:#6773a7;color:#f3e6c8}
+}
+@media(max-width:380px){
+  .coi-command-metrics strong{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  .coi-fourx button,.coi-mobile-dock a{transition:none!important}
+}

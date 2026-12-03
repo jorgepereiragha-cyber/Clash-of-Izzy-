@@ -49,3 +49,16 @@ test("grid aceita arraste por pointer capture, sem touch listeners passivos", ()
     assert.match(editor, /event\.preventDefault\(\)/);
   }
 });
+
+test("Reino Vivo presentation preserves the real command HUD, maintenance state and reduced motion",async()=>{
+ const [css,html]=await Promise.all([load("../styles/kingdom-4x-command.css"),load("../kingdom.html")]);
+ assert.match(css,/Reino Vivo: presentation only/);
+ assert.match(css,/\.coi-fourx \.hospital-maintenance\{[^}]*font-size:14px/);
+ assert.match(css,/\.coi-fourx #coiHospitalPatients button:disabled\{min-height:48px/);
+ assert.match(css,/\.coi-fourx \.resource b,\.coi-command-metrics strong\{font-size:16px/);
+ assert.match(html,/SALA DO TRONO · CLASH OF IZZY/);
+ assert.match(html,/notice\.className="event hospital-maintenance"/);
+ assert.match(html,/id="coiHudCastle"/);
+ assert.match(html,/hospital\.writesAvailable!==true/);
+ assert.doesNotMatch(html,/eldoria_save_v1|cdnjs\.cloudflare\.com\/ajax\/libs\/three/);
+});
