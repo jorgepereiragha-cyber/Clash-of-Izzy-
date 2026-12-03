@@ -69,3 +69,19 @@ test("Candidato instala Chromium com dependencias antes dos testes de integracao
   const gate = candidate.indexOf("npm test");
   assert.ok(install >= 0 && browser > install && gate > browser, "Chromium deve estar disponivel antes de npm test");
 });
+
+test("QA publica exclusivamente um artefato cifrado para destinatario validado antes da assinatura", () => {
+  const validation = candidate.indexOf("Validar destinatario de QA antes de assinar");
+  const signing = candidate.indexOf("Validar assinatura privada antes do build");
+  const encrypt = candidate.indexOf("Criptografar candidato para QA autorizado");
+  const upload = candidate.indexOf("actions/upload-artifact@v4");
+  assert.ok(validation >= 0 && signing > validation && encrypt > signing && upload > encrypt);
+  assert.ok(candidate.includes("vars.ANDROID_QA_AGE_RECIPIENT"));
+  assert.ok(candidate.includes('age -r "$QA_AGE_RECIPIENT"'));
+  const artifact = candidate.slice(upload, candidate.indexOf("Apagar material temporario", upload));
+  assert.match(artifact, /path: .*clash-of-izzy-qa\.tar\.age/);
+  assert.doesNotMatch(artifact, /\.apk(?:\s|\.|$)/);
+  assert.equal((candidate.match(/actions\/upload-artifact@v4/g) || []).length, 1);
+  assert.match(candidate, /if: always\(\)/);
+  assert.doesNotMatch(candidate, /AGE-SECRET-KEY-/);
+});
