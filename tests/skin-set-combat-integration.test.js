@@ -60,3 +60,35 @@ test("migração de loadout é aditiva e não apaga itens existentes", async () 
   assert.ok(migration.includes("idx_kingdom_cosmetics_equipped_slot"));
   assert.doesNotMatch(migration, /DROP TABLE|DELETE FROM kingdom_cosmetics/i);
 });
+
+test("slots adulterados não alteram o resultado de combate nem geram bônus duplicados", () => {
+  const set = SKIN_SET_CATALOG.find(item => item.id === "egyptian_solar_court");
+  assert.ok(set);
+  const base = {
+    army: [{ unit_type: "swordsman", quantity: 100, tier: 1 }],
+    castleLevel: 1, defenderLevel: 1, heroLevel: 1, dragonLevel: 1,
+    researchLevel: 0, castlePowerBonusPercent: 0, criticalSeed: 123456, roll: 1
+  };
+  const simulate = (rows) => {
+    const bonus = getSkinSetBonuses(rows);
+    return simulateBattle({
+      ...base,
+      skinSetAttackBonusPercent: bonus.attackPercent,
+      skinSetDefenseBonusPercent: bonus.defensePercent,
+      skinSetHealthBonusPercent: bonus.healthPercent,
+      skinSetCriticalChancePercent: bonus.criticalChancePercent
+    });
+  };
+  const invalid = set.items.map(item => ({
+    item_id: item.id, equipped_slot: item.slot === "head" ? "body" : "head"
+  }));
+  invalid.push({item_id: "constructor", equipped_slot: "aura"});
+  assert.deepEqual(simulate(invalid), simulate([]));
+  const valid = set.items.map(item => ({ item_id: item.id, equipped_slot: item.slot }));
+  const legit = simulate(valid);
+  assert.ok(legit.attackerPower > simulate([]).attackerPower);
+  assert.deepEqual(simulate([...valid, ...valid, ...invalid]), legit);
+  for (const row of legit.troopResults) {
+    assert.equal(row.initialQuantity, row.losses + row.survivors);
+  }
+});
