@@ -30,10 +30,14 @@ test("training credits the exact saved tier; stale snapshots and repeated comple
  complete(queue(1), "wrong-tier");
  assert.deepEqual(rows(),[]);
  complete(queue(0),"legacy");
+ complete(queue(0),"legacy");
+ assert.deepEqual(rows(),[[1,5]]);
  complete({...queue(19,2),kingdom_id:20}, "wrong-kingdom");
  assert.throws(()=>complete(queue(19,2),"rollback",{fail:true}));
  assert.deepEqual(rows(),[[1,5]]);
  complete(queue(19,2),"advanced");
+ complete(queue(19,2),"advanced");
+ assert.deepEqual(rows(),[[1,5],[19,5]]);
  complete(queue(19,2),"replay-fresh-token");
  assert.deepEqual(rows(),[[1,5],[19,5]]);
 });

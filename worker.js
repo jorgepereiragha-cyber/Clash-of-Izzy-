@@ -2233,6 +2233,9 @@ async function processDueKingdomQueues(env,kingdomId=null){
       const statements=[env.DB.prepare("UPDATE kingdom_queues SET status='completed',completed_at=?,completion_token=? WHERE id=? AND status='running' AND completes_at<=? AND "+eligible)
         .bind(completedAt,completionToken,queue.id,now,queue.target_key,queue.quantity,queue.to_level)];
       const guard="EXISTS(SELECT 1 FROM kingdom_queues WHERE id=? AND status='completed' AND completion_token=?)";
+      // Training credit is the immediately following write; subsequent rewards and
+      // journals must also stop when the transition/credit did not change a row.
+      const downstreamGuard=queue.queue_type==="training"?"changes()=1 AND "+guard:guard;
       if(queue.queue_type==="construction"){
         statements.push(env.DB.prepare("UPDATE kingdom_buildings SET level=?,upgraded_at=? WHERE kingdom_id=? AND building_type=? AND level=? AND "+guard)
           .bind(queue.to_level,completedAt,queue.kingdom_id,queue.target_key,queue.from_level,queue.id,completionToken));
@@ -2249,7 +2252,7 @@ async function processDueKingdomQueues(env,kingdomId=null){
           .bind(queue.kingdom_id,queue.target_key,queue.to_level,completedAt,queue.id,completionToken));
       }
       if(queue.reward_item){
-        statements.push(env.DB.prepare("INSERT INTO inventory_items(kingdom_id,item_key,quantity) SELECT ?,?,1 WHERE "+guard+" ON CONFLICT(kingdom_id,item_key) DO UPDATE SET quantity=quantity+1")
+        statements.push(env.DB.prepare("INSERT INTO inventory_items(kingdom_id,item_key,quantity) SELECT ?,?,1 WHERE "+downstreamGuard+" ON CONFLICT(kingdom_id,item_key) DO UPDATE SET quantity=quantity+1")
           .bind(queue.kingdom_id,queue.reward_item,queue.id,completionToken));
       }
       const eventType=queue.queue_type==="construction"?"building_upgraded":queue.queue_type==="training"?"troops_trained":"research_upgraded";
@@ -2258,9 +2261,9 @@ async function processDueKingdomQueues(env,kingdomId=null){
         : queue.queue_type==="training"
           ? {unit:queue.target_key,tier:1,quantity:queue.quantity,queueId:queue.id}
           : {research:queue.target_key,level:queue.to_level,queueId:queue.id};
-      statements.push(env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE "+guard)
+      statements.push(env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE "+downstreamGuard)
         .bind(queue.kingdom_id,eventType,JSON.stringify(eventPayload),queue.id,completionToken));
-      statements.push(env.DB.prepare("INSERT INTO action_logs(kingdom_id,player_id,action_type,details_json) SELECT ?,NULL,?,? WHERE "+guard)
+      statements.push(env.DB.prepare("INSERT INTO action_logs(kingdom_id,player_id,action_type,details_json) SELECT ?,NULL,?,? WHERE "+downstreamGuard)
         .bind(queue.kingdom_id,queue.queue_type+"_completed",JSON.stringify(eventPayload),queue.id,completionToken));
       if(advanced4xEnabled(env))statements.push(...progressionQueueStatements(env,{...queue,completionToken},guard));
       await env.DB.batch(statements);

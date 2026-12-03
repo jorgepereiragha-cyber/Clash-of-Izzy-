@@ -13,10 +13,10 @@ export function trainingQueueTroop(queue,{maxTier=1}={}){
 
 export function prepareTrainingQueueCredit(db,queue,completionToken,options){
  const troop=trainingQueueTroop(queue,options);
- // Use the existing queue completion token and exact order identity. A replay
- // with another token or a stale snapshot cannot grant the troop again.
+ // Must immediately follow the guarded running -> completed UPDATE in the same batch.
+ // changes() also rejects a replay of the very same completion token.
  return db.prepare(`INSERT INTO army_units(kingdom_id,unit_type,tier,quantity)
- SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM kingdom_queues
+ SELECT ?,?,?,? WHERE changes()=1 AND EXISTS(SELECT 1 FROM kingdom_queues
  WHERE id=? AND kingdom_id=? AND queue_type='training' AND status='completed' AND completion_token=?
    AND target_key=? AND quantity=? AND to_level=?)
  ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity`)
