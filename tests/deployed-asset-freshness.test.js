@@ -7,7 +7,7 @@ const fixture = new Map([
   ["public-portal/portal.html", Buffer.from("<html>portal atualizado</html>")],
   ["public-portal/styles/coi-theme.css", Buffer.from("body{color:gold}")],
   ["public-portal/assets/brand/royal-king.webp", Buffer.from([0x52,0x49,0x46,0x46])],
-  ["public-portal/assets/brand/eldoria-keep.webp", Buffer.from("original Eldoria art")],
+  ["public-portal/assets/brand/eldoria-keep-cinematic.webp", Buffer.from("original Eldoria art")],
   ["scripts/kingdom-3d.js", Buffer.from("function createCastleGlbGroup() {}")],
   ["assets/3d/manifest.json", Buffer.from(JSON.stringify({
     models: [{ src: "/assets/3d/castle/tower-square.glb", enabled: true }],

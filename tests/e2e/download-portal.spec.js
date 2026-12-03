@@ -22,7 +22,7 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   await expect(page.locator("#play-browser,a[href*='kingdom.html']")).toHaveCount(0);
   await expect(page.locator(".feature-card,.gallery-grid,.shot-placeholder")).toHaveCount(0);
   await expect(page.locator("details, .share-row, a[href='/apoie.html']")).toHaveCount(0);
-  await expect(page.getByText("O APK comercial ainda não está disponível")).toBeVisible();
+  await expect(page.getByText("O APK oficial ainda não está disponível")).toBeVisible();
   await expect(page.locator("#checksum-link")).toBeHidden();
 });
 
@@ -59,7 +59,7 @@ test("Android: reject download redirection to another domain even if release met
     })
   }));
   await page.goto("/portal.html");
-  await expect(page.locator("#download-status")).toContainText("O APK comercial ainda não está disponível");
+  await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
   await expect(page.locator("#download-apk")).toHaveAttribute("aria-disabled", "true");
   await expect(page.locator("#download-apk")).not.toHaveAttribute("href", /./);
 });
@@ -71,11 +71,11 @@ test("Android: reject incorrect asset paths and duplicated release assets", asyn
   ];
   await page.route(releases,route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify({draft:false,prerelease:false,tag_name:"v2.0.0",assets})}));
   await page.goto("/portal.html");
-  await expect(page.locator("#download-status")).toContainText("O APK comercial ainda não está disponível");
+  await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
   await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
   assets=[{...assets[0],browser_download_url:prefix+apk},{...assets[0],browser_download_url:prefix+apk},assets[1]];
   await page.reload();
-  await expect(page.locator("#download-status")).toContainText("O APK comercial ainda não está disponível");
+  await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
   await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
 });
 
@@ -87,7 +87,7 @@ test("Android: compact responsive hero with title above emblem and no secondary 
   for(const [width,height] of [[360,800],[390,844],[412,915],[844,390],[1440,900]]){
     await page.setViewportSize({width,height});
     await page.goto("/portal.html");
-    await expect(page.locator("#download-status")).toContainText("O APK comercial ainda não está disponível");
+    await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
     await expect(page.locator("#download-apk")).toBeInViewport({ratio:0.9});
     await expect(page.locator("h1")).toBeInViewport({ratio:0.9});
     await expect.poll(()=>page.locator(".crest").evaluate(img=>img.complete && img.naturalWidth>0)).toBe(true);
@@ -107,9 +107,37 @@ test("Android: sem release oficial, não oferecer instalador por convite",async(
  await page.route("https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases?per_page=100",route=>{inviteRequests++;return route.fulfill({status:200,contentType:"application/json",body:"[]"});});
  await page.route(releases,route=>route.fulfill({status:404,headers:{"access-control-allow-origin":"*"},body:"{}"}));
  await page.goto("/portal.html");
- await expect(page.locator("#download-status")).toContainText("O APK comercial ainda não está disponível");
+ await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
  await expect(page.locator("#download-invite")).toHaveCount(0);
  await expect(page.locator(".download")).toHaveCount(1);
  await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
  expect(inviteRequests).toBe(0);
+});
+
+test("Android: retry and reconnect recover only the validated official download",async({page})=>{
+  let calls=0, mode="offline";
+  await page.route(releases,route=>{
+    calls++;
+    if(mode==="offline")return route.abort("failed");
+    return route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify({
+      draft:false,prerelease:false,tag_name:"v2.0.0",assets:[
+        {name:apk,state:"uploaded",size:4000000,digest,browser_download_url:prefix+apk},
+        {name:apk+".sha256",state:"uploaded",size:96,digest,browser_download_url:prefix+apk+".sha256"}
+      ]})});
+  });
+  await page.goto("/portal.html");
+  const retry=page.locator("#download-retry"), download=page.locator("#download-apk");
+  await expect(retry).toBeVisible();
+  await expect(download).not.toHaveAttribute("href",/./);
+  await retry.click();
+  await expect(retry).toBeVisible();
+  expect(calls).toBe(2);
+  mode="online";
+  await page.evaluate(()=>{window.dispatchEvent(new Event("online"));window.dispatchEvent(new Event("online"));});
+  await expect(download).toHaveAttribute("href",prefix+apk);
+  await expect(retry).toBeHidden();
+  await expect(page.locator("#checksum-link")).toBeVisible();
+  expect(calls).toBe(3);
+  await page.evaluate(()=>window.dispatchEvent(new Event("online")));
+  expect(calls).toBe(3);
 });

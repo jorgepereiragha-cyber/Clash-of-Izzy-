@@ -14,10 +14,10 @@ async function render(commercial=null){
   }
   return nodes.get(id);
  }
- runInNewContext(script,{document:{getElementById:node},navigator:{},URL,AbortController,setTimeout,clearTimeout,
+ runInNewContext(script,{document:{getElementById:node},window:{addEventListener(){}},navigator:{},URL,AbortController,setTimeout,clearTimeout,
   fetch:async url=>{assert.ok(url.endsWith("/latest"),"somente release oficial");return commercial===null?{ok:false}:{ok:true,json:async()=>commercial}}});
  await new Promise(resolve=>setImmediate(resolve));
- return {official:node("download-apk"),officialHash:node("checksum-link"),status:node("download-status"),ids:[...nodes.keys()]};
+ return {official:node("download-apk"),officialHash:node("checksum-link"),status:node("download-status"),retry:node("download-retry"),ids:[...nodes.keys()]};
 }
 const commercialName="clash-of-izzy-android.apk";
 function commercialRelease(){
@@ -30,6 +30,7 @@ test("portal runtime: official APK and checksum must be an exact unique pair",as
  assert.equal(r.official.href,root+"v2.0.0/"+commercialName);
  assert.equal(r.officialHash.href,r.official.href+".sha256");
  assert.equal(r.officialHash.hidden,false);
+ assert.equal(r.retry.hidden,true);
  assert.equal(r.official.getAttribute("aria-disabled"),undefined);
 });
 test("portal runtime: commercial download fails closed on invalid release metadata or assets",async()=>{
@@ -47,13 +48,14 @@ test("portal runtime: commercial download fails closed on invalid release metada
   assert.equal(r.official.href,undefined);
   assert.equal(r.official.getAttribute("aria-disabled"),"true");
   assert.equal(r.officialHash.hidden,true);
+  assert.equal(r.retry.hidden,false);
  }
 });
 
 test("portal rejeita versões antigas e não consulta instalador por convite",async()=>{
  const old=commercialRelease(); old.tag_name="v1.9.9";
  for(const asset of old.assets)asset.browser_download_url=asset.browser_download_url.replace("v2.0.0","v1.9.9");
- for(const payload of [null,old]){const r=await render(payload);assert.equal(r.official.href,undefined);assert.equal(r.officialHash.hidden,true);assert.deepEqual(r.ids.sort(),["checksum-link","download-apk","download-status"]);}
+ for(const payload of [null,old]){const r=await render(payload);assert.equal(r.official.href,undefined);assert.equal(r.officialHash.hidden,true);assert.deepEqual(r.ids.sort(),["checksum-link","download-apk","download-retry","download-status"]);}
 });
 test("portal bloqueia APK ou checksum homônimo mesmo quando só um arquivo é válido",async()=>{
  for(const index of [0,1])for(const changes of [{state:"new"},{size:0},{browser_download_url:"https://example.invalid/file"}]){
