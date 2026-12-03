@@ -194,3 +194,10 @@ test('abertura nativa tem progresso real, visualização protegida e não libera
   assert.ok(finished.indexOf('postVisualStateCallback')<finished.indexOf('loadingPanel.setVisibility(View.GONE)'));
   assert.match(finished,/startupProgress\.setProgress\(100\);/);
 });
+
+
+test('Prazo da abertura inicia antes de loadUrl e não depende do primeiro callback',()=>{
+  assert.match(activity,/offlinePanel\.setVisibility\(View\.GONE\);\s*(?:\/\/[^\n]*\n\s*)?scheduleStartupTimeout\(\);\s*webView\.loadUrl\(GAME_URL\);/);
+  assert.match(activity,/if \(pendingLoadTimeout == null\) scheduleStartupTimeout\(\);/);
+  assert.match(activity,/hasLoadedPage = false;\s*mainFrameFailed = false;\s*loadingPanel\.setVisibility\(View\.VISIBLE\);\s*scheduleStartupTimeout\(\);/);
+});
