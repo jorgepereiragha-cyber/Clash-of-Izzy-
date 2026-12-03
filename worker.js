@@ -997,7 +997,7 @@ async function gameState(env,playerId){
   const woundedTroops=hospitalEnabled(env)?(troops.results||[]).reduce((n,u)=>n+Number(u.wounded||0),0):0;
   const rallyTroops=await detachedTroops(env,kingdom.id);
   const armyCount=totalTroops+fieldTroops+queuedTraining+woundedTroops+rallyTroops;
-  const hospital=hospitalEnabled(env)?{capacity:hospitalScienceCapacity((buildings.results||[]).find(b=>b.building_type==="hospital")?.level,(research.results||[]).find(r=>r.research_key==="military_medicine")?.level),wounded:woundedTroops,maxTreatment:HOSPITAL_HEAL_MAX,patients:(troops.results||[]).filter(u=>u.wounded>0&&Object.hasOwn(UNITS,u.unit_type)).map(u=>({unit:u.unit_type,tier:u.tier,wounded:u.wounded,label:UNITS[u.unit_type].label,foodPerUnit:hospitalHealCost(1,UNITS[u.unit_type].food)}))}:null;
+  const hospital=hospitalEnabled(env)?{writesAvailable:false,maintenance:true,capacity:hospitalScienceCapacity((buildings.results||[]).find(b=>b.building_type==="hospital")?.level,(research.results||[]).find(r=>r.research_key==="military_medicine")?.level),wounded:woundedTroops,maxTreatment:HOSPITAL_HEAL_MAX,patients:(troops.results||[]).filter(u=>u.wounded>0&&Object.hasOwn(UNITS,u.unit_type)).map(u=>({unit:u.unit_type,tier:u.tier,wounded:u.wounded,label:UNITS[u.unit_type].label,foodPerUnit:hospitalHealCost(1,UNITS[u.unit_type].food)}))}:null;
   const academyLevel=(buildings.results||[]).find(row=>row.building_type==="academy")?.level||0;
   const militaryLevel=(research.results||[]).find(row=>row.research_key==="military")?.level||0;
   const topMarchHero=[...(heroInventory.results||[])].sort((a,b)=>{
@@ -1051,9 +1051,11 @@ async function gameAction(env,playerId,body){
   if(!p)return json({error:"Jogador não encontrado."},404);
   const k=await env.DB.prepare("SELECT * FROM kingdoms WHERE player_id=?").bind(p.id).first();
   if(!k)return json({error:"Reino não encontrado."},404);
+  const type=String(body.type||"");
+  // Closed-beta maintenance: reject before production/synchronization or any cure mutation.
+  if(type==="hospital_heal")return json({error:"Hospital em manutenção. Os feridos permanecem registrados.",code:"HOSPITAL_WRITES_CLOSED"},503);
   await syncHeroSystems(env,k.id);
   await applyProduction(env,k.id);
-  const type=String(body.type||"");
   let battleOutcome=null;
 
   if(type==="set_nickname"){
@@ -1766,19 +1768,6 @@ async function gameAction(env,playerId,body){
     statements.push(env.DB.prepare("DELETE FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?").bind(k.id,actionId));
     const result=await env.DB.batch(statements);
     if(!result[1]?.meta?.changes)return json({error:"Recursos ou materiais insuficientes, ou fila de construção ocupada. Atualize e tente novamente."},409);
-  }else if(type==="hospital_heal"){
-    if(!hospitalEnabled(env))return json({error:"Hospital indisponível."},503);
-    const unit=body.unit,tier=body.tier,quantity=body.quantity,expected=body.expectedWounded;
-    const spec=typeof unit==="string"&&Object.hasOwn(UNITS,unit)?UNITS[unit]:null;
-    const food=spec?hospitalHealCost(quantity,spec.food):null;
-    if(food===null||!Number.isSafeInteger(tier)||tier<1||tier>10||!Number.isSafeInteger(expected)||expected<quantity)return json({error:"Tratamento inválido."},400);
-    // Wounded troops already reserve army capacity; healing only moves them into active service.
-    const result=await env.DB.batch([
-      env.DB.prepare("UPDATE kingdoms SET food=food-? WHERE id=? AND food>=? AND EXISTS(SELECT 1 FROM kingdom_buildings WHERE kingdom_id=? AND building_type='hospital' AND level>=1) AND EXISTS(SELECT 1 FROM army_units WHERE kingdom_id=? AND unit_type=? AND tier=? AND wounded=? AND wounded>=?)").bind(food,k.id,food,k.id,k.id,unit,tier,expected,quantity),
-      env.DB.prepare("UPDATE army_units SET wounded=wounded-?,quantity=quantity+? WHERE kingdom_id=? AND unit_type=? AND tier=? AND wounded=? AND wounded>=? AND changes()=1").bind(quantity,quantity,k.id,unit,tier,expected,quantity),
-      env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE changes()=1").bind(k.id,"hospital_healed",JSON.stringify({unit,tier,quantity,food}))
-    ]);
-    if(result.some(row=>row?.meta?.changes!==1))return json({error:"Feridos, hospital ou recursos alterados. Sincronize o reino."},409);
   }else if(type==="train"){
     // Beta rejects malformed orders rather than silently training a different unit or quantity.
     if(env.ENVIRONMENT==="beta"&&(typeof body.unit!=="string"||!Object.hasOwn(UNITS,body.unit)||

@@ -1127,14 +1127,23 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     const patient=beforeHeal.hospital.patients.find(x=>x.unit==="militia"&&x.tier===1);
     assert.ok(patient&&patient.wounded>=5);
     const heal={type:"hospital_heal",unit:"militia",tier:1,quantity:5,expectedWounded:patient.wounded};
-    const healRace=await Promise.all([actionFor(cookie,start.data.token,heal),actionFor(cookie,start.data.token,heal)]);
-    assert.deepEqual(healRace.map(x=>x.status).sort((a,b)=>a-b),[200,409]);
-    assert.equal((await actionFor(cookie,start.data.token,heal)).status,409);
+    assert.equal(beforeHeal.hospital.writesAvailable,false);
+    assert.equal(beforeHeal.hospital.maintenance,true);
+    const snapshot=async()=>{
+      const raw=await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--json","--command",
+        "SELECT k.food,k.last_production_at,u.quantity,u.wounded,(SELECT COUNT(*) FROM kingdom_events e WHERE e.kingdom_id=k.id AND e.event_type='hospital_healed') AS events FROM kingdoms k JOIN army_units u ON u.kingdom_id=k.id WHERE k.id="+queueRealm+" AND u.unit_type='militia' AND u.tier=1"]);
+      return JSON.parse(raw.trim())[0].results[0];
+    };
+    const beforeBlocked=await snapshot();
+    const healRace=await Promise.all([actionFor(cookie,start.data.token,heal),actionFor(cookie,start.data.token,{...heal,requestId:randomUUID()})]);
+    for(const result of healRace){assert.equal(result.status,503);assert.equal(result.data.code,"HOSPITAL_WRITES_CLOSED");}
+    assert.equal((await actionFor(cookie,start.data.token,heal)).status,503);
+    assert.deepEqual(await snapshot(),beforeBlocked,"maintenance rejects before any cure, debit, event or production synchronization");
     const afterHeal=await getStateFor(cookie,start.data.token);
-    assert.equal(afterHeal.hospital.wounded,beforeHeal.hospital.wounded-5);
-    assert.equal(afterHeal.totalTroops,beforeHeal.totalTroops+5);
+    assert.equal(afterHeal.hospital.wounded,beforeHeal.hospital.wounded);
+    assert.equal(afterHeal.totalTroops,beforeHeal.totalTroops);
     assert.equal(afterHeal.armyCount,beforeHeal.armyCount);
-    console.log("Beta hospital recovery passed: wounded to active, capacity conserved and replay rejected.");
+    console.log("Beta hospital maintenance passed: writes closed, troops and resources preserved.");
 
     const methods = await http(base, "/api/store/payment-methods", {cookie});
     assert.equal(methods.status, 200);

@@ -910,6 +910,11 @@ function renderHospital(){
  if(!panel||!root)return;
  panel.hidden=!hospital;root.replaceChildren();if(!hospital)return;
  const summary=document.createElement("p");summary.textContent="Feridos: "+fmt(hospital.wounded)+" / "+fmt(hospital.capacity)+" · Reservam capacidade do exército.";root.append(summary);
+ if(hospital.writesAvailable!==true){
+  const notice=document.createElement("p");notice.className="event";notice.setAttribute("role","status");notice.textContent="Hospital em manutenção — os feridos continuam registrados e ocupam capacidade do exército.";root.append(notice);
+  const disabled=document.createElement("button");disabled.type="button";disabled.disabled=true;disabled.textContent="Tratamento indisponível";root.append(disabled);
+  return;
+ }
  for(const patient of hospital.patients||[]){
   const line=document.createElement("div");line.className="event";
   const quantity=Math.min(patient.wounded,hospital.maxTreatment),food=quantity*patient.foodPerUnit;
