@@ -98,3 +98,17 @@ test("reconciled candidate preserves nickname asset isolation and SHA for beta",
  assert.ok(worker.includes('releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"'));
  assert.ok(workflow.includes("'beta/**' eldoria-nickname-availability.js; do"));
 });
+
+test("beta publication accepts the definitive brand and rejects a stale or mixed app label",()=>{
+ const start=workflow.indexOf('          if(!page.includes("<title>Clash of Izzy | Acesso por convite</title>")');
+ const end=workflow.indexOf('          for(const key of', start);
+ assert.ok(start>=0&&end>start);
+ const verify=new Function("page","gradle",workflow.slice(start,end));
+ const page="<title>Clash of Izzy | Acesso por convite</title><h1>Clash of Izzy</h1>";
+ const newLabel="manifestPlaceholders = [appLabel: 'Clash of Izzy']";
+ const oldLabel=newLabel.replace("Izzy","Eldoria");
+ assert.doesNotThrow(()=>verify(page,newLabel+"\n"+newLabel));
+ assert.throws(()=>verify(page,oldLabel),/Identidade publica legada/);
+ assert.throws(()=>verify(page,newLabel+"\n"+oldLabel),/Identidade publica legada/);
+ assert.throws(()=>verify(page.replaceAll("Izzy","Eldoria"),newLabel),/Identidade publica legada/);
+});

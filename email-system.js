@@ -29,7 +29,7 @@ function htmlPage(title, message, status = 200) {
     '<body style="margin:0;background:#100b08;color:#eee5d5;font:16px Georgia,serif;display:grid;min-height:100vh;place-items:center">' +
     '<main style="max-width:560px;margin:24px;padding:28px;border:1px solid #8b6f47;border-radius:16px;background:#24170f">' +
     '<h1 style="color:#ffd700">' + safeTitle + '</h1><p>' + safeMessage + '</p>' +
-    '<a style="color:#ffd700" href="/">Voltar ao Clash of Eldoria</a></main></body></html>',
+    '<a style="color:#ffd700" href="/">Voltar ao Clash of Izzy</a></main></body></html>',
     { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } }
   );
 }
@@ -135,15 +135,15 @@ export async function requestEmailVerification(env, externalPlayerId, rawEmail) 
   const link = escapeHtml(verifyUrl.href);
   const html = '<div style="background:#1a0f08;color:#e0d5c0;padding:28px;font-family:Georgia,serif">' +
     '<h1 style="color:#ffd700">Confirme seu e-mail</h1>' +
-    '<p>Confirme que este endereço pertence a você para receber notificações opcionais do Clash of Eldoria.</p>' +
+    '<p>Confirme que este endereço pertence a você para receber notificações opcionais do Clash of Izzy.</p>' +
     '<p><a style="display:inline-block;background:#4a7c3a;color:#fff;padding:12px 18px;border-radius:8px" href="' + link + '">Confirmar endereço</a></p>' +
     '<p>O link expira em 30 minutos. Se você não solicitou esta confirmação, ignore esta mensagem.</p></div>';
   try {
     await sendResend(env, {
       to: email,
-      subject: "Confirme seu e-mail — Clash of Eldoria",
+      subject: "Confirme seu e-mail — Clash of Izzy",
       html,
-      text: "Confirme seu endereço de e-mail no Clash of Eldoria: " + verifyUrl.href +
+      text: "Confirme seu endereço de e-mail no Clash of Izzy: " + verifyUrl.href +
         "\nO link expira em 30 minutos.",
       idempotencyKey: "verify-" + tokenHash.slice(0, 40)
     });

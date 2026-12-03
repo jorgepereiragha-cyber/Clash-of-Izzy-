@@ -1,14 +1,12 @@
 name: Gerar APK Android interno assinado
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/android-candidate-apk.yml"
-      - "android-sideload/**"
-      - "tests/android-candidate-gates.test.js"
-      - "tests/android-official-upgrade-version.test.js"
   workflow_dispatch:
+    inputs:
+      approved_sha:
+        description: "SHA completo da main validado para teste físico"
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -22,23 +20,27 @@ jobs:
     name: APK interno assinado, sem release publica
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 75
     env:
-      ANDROID_VERSION_CODE: "3"
-      ANDROID_VERSION_NAME: "0.9.2"
+      ANDROID_VERSION_CODE: "5"
+      ANDROID_VERSION_NAME: "2.0.1"
+      QA_APPROVED_SHA: ${{ inputs.approved_sha }}
     steps:
       - name: Checkout da main
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Bloquear commit ultrapassado na main
         shell: bash
         run: |
           set -euo pipefail
           main_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
-          test -n "$main_sha"
-          test "$(git rev-parse HEAD)" = "$main_sha" || {
-            echo "::error::A main mudou; nao assinar build de commit antigo."
+          [[ "$QA_APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]] &&
+            [[ "$(git rev-parse HEAD)" == "$QA_APPROVED_SHA" ]] &&
+            [[ "$main_sha" == "$QA_APPROVED_SHA" ]] || {
+            echo "::error::O SHA aprovado, o checkout e a main atual devem ser identicos."
             exit 1
           }
       - uses: actions/setup-node@v4
@@ -65,6 +67,20 @@ jobs:
           test -x "$sdkmanager_cmd"
           yes | "$sdkmanager_cmd" --licenses > /dev/null || true
           "$sdkmanager_cmd" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Validar destinatario de QA antes de assinar
+        shell: bash
+        env:
+          QA_AGE_RECIPIENT: ${{ vars.ANDROID_QA_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          [[ "$QA_AGE_RECIPIENT" =~ ^age1[a-z0-9]+$ ]] || {
+            echo "::error::Configure a chave publica age do responsavel por QA no ambiente protegido."
+            exit 1
+          }
+          sudo apt-get update -qq
+          sudo apt-get install -y age
+          printf 'qa-recipient-check' | age -r "$QA_AGE_RECIPIENT" -o "$RUNNER_TEMP/izzy-qa-recipient-check.age"
+          rm -f "$RUNNER_TEMP/izzy-qa-recipient-check.age"
       - name: Validar assinatura privada antes do build
         shell: bash
         env:
@@ -75,6 +91,10 @@ jobs:
           CERT_PIN: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
+          [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$QA_APPROVED_SHA" ]] || {
+            echo "::error::A main mudou durante os testes; nao assinar."
+            exit 1
+          }
           for val in "$KEYSTORE_B64" "$STORE_PASS" "$SIGNING_ALIAS" "$KEY_PASS" "$CERT_PIN"; do
             test -n "$val" || { echo "::error::Credenciais de assinatura ausentes."; exit 1; }
           done
@@ -109,24 +129,46 @@ jobs:
           actual="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$src" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           expected="$(printf '%s' "$CERT_PIN" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           [[ -n "$actual" && "$actual" == "$expected" ]] || { echo "::error::Certificado nao corresponde ao pin."; exit 1; }
-          metadata="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$src" | sed -n '1p')"
+          badging="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$src")"
+          metadata="$(sed -n '1p' <<< "$badging")"
+          grep -Fxq "application-label:'Clash of Izzy'" <<< "$badging"
           [[ "$metadata" == *"name='com.clashofizzy.android'"* ]] || exit 1
           [[ "$metadata" == *"versionCode='$ANDROID_VERSION_CODE'"* ]] || exit 1
           [[ "$metadata" == *"versionName='$ANDROID_VERSION_NAME'"* ]] || exit 1
           cp "$src" "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk"
           (cd "$RUNNER_TEMP" && sha256sum clash-of-izzy-android-candidato-interno.apk > clash-of-izzy-android-candidato-interno.apk.sha256)
           (cd "$RUNNER_TEMP" && sha256sum -c clash-of-izzy-android-candidato-interno.apk.sha256)
-          echo "APK interno assinado verificado; versao oficial futura exige versionCode maior que 3." >> "$GITHUB_STEP_SUMMARY"
+          apk_sha="$(cut -d' ' -f1 "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.sha256")"
+          {
+            printf 'source_commit=%s\n' "$QA_APPROVED_SHA"
+            printf 'apk_sha256=%s\n' "$apk_sha"
+            printf 'cert_sha256=%s\n' "$actual"
+            printf 'version_name=%s\nversion_code=%s\n' "$ANDROID_VERSION_NAME" "$ANDROID_VERSION_CODE"
+            printf '%s\n' 'scope=physical-qa-only; not a public release'
+          } > "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.provenance.txt"
+          echo "APK 2.0.1 (codigo 5) assinado para testar sobre o 2.0.0 (codigo 4)." >> "$GITHUB_STEP_SUMMARY"
           echo "Esta rotina NAO ativa cobrancas, NAO migra D1 e NAO publica GitHub Releases." >> "$GITHUB_STEP_SUMMARY"
-      - name: Guardar APK interno instalavel por 14 dias
+      - name: Criptografar candidato para QA autorizado
+        shell: bash
+        env:
+          QA_AGE_RECIPIENT: ${{ vars.ANDROID_QA_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$QA_APPROVED_SHA" ]] || exit 1
+          tar -C "$RUNNER_TEMP" -cf - clash-of-izzy-android-candidato-interno.apk clash-of-izzy-android-candidato-interno.apk.sha256 clash-of-izzy-android-candidato-interno.apk.provenance.txt |
+            age -r "$QA_AGE_RECIPIENT" -o "$RUNNER_TEMP/clash-of-izzy-qa.tar.age"
+          test -s "$RUNNER_TEMP/clash-of-izzy-qa.tar.age"
+      - name: Guardar somente pacote criptografado por 14 dias
         uses: actions/upload-artifact@v4
         with:
           name: clash-of-izzy-android-candidato-assinado
-          path: |
-            ${{ runner.temp }}/clash-of-izzy-android-candidato-interno.apk
-            ${{ runner.temp }}/clash-of-izzy-android-candidato-interno.apk.sha256
+          path: ${{ runner.temp }}/clash-of-izzy-qa.tar.age
           if-no-files-found: error
           retention-days: 14
       - name: Apagar material temporario da assinatura
         if: always()
-        run: rm -f "$RUNNER_TEMP/clash-izzy-candidate.jks" "$RUNNER_TEMP/clash-izzy-candidate.csr"
+        run: |
+          rm -f "$RUNNER_TEMP/clash-izzy-candidate.jks" "$RUNNER_TEMP/clash-izzy-candidate.csr"
+          rm -f "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk" "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.sha256" "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.provenance.txt" "$RUNNER_TEMP/clash-of-izzy-qa.tar.age" "$RUNNER_TEMP/izzy-qa-recipient-check.age"
+          rm -f android-sideload/app/build/outputs/apk/release/app-release.apk
