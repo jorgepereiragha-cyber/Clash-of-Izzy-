@@ -1,7 +1,7 @@
 import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
-import { throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
+import { throneVisualState, worldCastleTier, worldHomePosition } from "./scripts/world-map-visual-state.js";
 import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
 import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
@@ -270,13 +270,21 @@ function renderMap() {
   const homeLocation=tacticalHome();
   const projectedHome=projectTacticalPoint(homeLocation.x,homeLocation.z);
   const homeName=state.kingdom.kingdom_name||"Seu castelo";
-  const homeKey=JSON.stringify([visualState.castleSkinId,homeName]);
+  const homeLevel=Number.isSafeInteger(visualState.castleLevel)&&visualState.castleLevel>0?visualState.castleLevel:1;
+  const homeKey=JSON.stringify([visualState.castleSkinId,homeName,homeLevel]);
   if(pointInMapSector(homeLocation.x,homeLocation.z)&&projectedHome){
     if(!homeMarker||homeMarker.key!==homeKey||homeMarker.node.parentNode!==root){
       homeMarker?.node.remove();
       const home=make("div","map-center");
-      const homeArt=createEntityArtElement({kind:"symbol",src:"/assets/art/buildings/icons.svg#"+castleCityArtId(visualState.castleSkinId),viewBox:"0 0 100 90"},document);
-      home.append(homeArt,make("small","",homeName));
+      const skinArt=castleCityArtId(visualState.castleSkinId);
+      const homeTier=worldCastleTier(homeLevel);
+      const homeArtId=skinArt==="castle"&&homeTier>1?"castle-stage-"+homeTier:skinArt;
+      const homeArt=createEntityArtElement({kind:"symbol",src:"/assets/art/buildings/icons.svg#"+homeArtId,viewBox:"0 0 100 90"},document);
+      const homeCaption=make("small","",homeName+" · ");
+      homeCaption.append(make("span","home-castle-level","Nv. "+fmt(homeLevel)));
+      home.setAttribute("role","img");
+      home.setAttribute("aria-label",homeName+", castelo nível "+fmt(homeLevel));
+      home.append(homeArt,homeCaption);
       homeMarker={key:homeKey,node:home};
       newMarkers.append(home);
     }

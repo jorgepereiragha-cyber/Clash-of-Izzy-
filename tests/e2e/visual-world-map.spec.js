@@ -88,6 +88,35 @@ test("mobile world labels keep full target names available without covering adja
   await expect(forest.locator("small")).toBeHidden();
 });
 
+test("lightweight map presents the current home castle level without losing its equipped skin", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("coi_graphics_preference","2d");
+    localStorage.setItem("coi_game_token","home-castle-level-fixture");
+  });
+  let castleLevel=9, equippedSkin=0;
+  await page.route("**/api/game/state",route=>route.fulfill({json:{state:{
+    kingdom:{id:1,kingdom_name:"Eldoria",castle_level:castleLevel,equipped_skin_id:equippedSkin},
+    player:{name:"QA"},troops:[],marches:[],queues:[],
+    territories:[{id:5,name:"Bosque Local",x:3,z:5,terrain:"forest",resource_type:"wood"}]
+  }}}));
+  await page.goto("/world.html");
+  const home=page.locator(".map-center");
+  async function assertHome(level,symbol){
+    await expect(page.getByRole("img",{name:"Eldoria, castelo nível "+level,exact:true})).toBeVisible();
+    await expect(home.locator(".home-castle-level")).toHaveText("Nv. "+level);
+    await expect(home.locator("use")).toHaveAttribute("href","/assets/art/buildings/icons.svg#"+symbol);
+  }
+  await assertHome(9,"castle");
+  await page.getByRole("button",{name:/Bosque Local/}).evaluate(node=>{node.dataset.qaExisting="yes";});
+  for (const [level,skin,symbol] of [[10,0,"castle-stage-2"],[20,0,"castle-stage-3"],[30,0,"castle-stage-4"],[29,7,"castle-7"],[30,7,"castle-7"]]) {
+    castleLevel=level;equippedSkin=skin;
+    await page.evaluate(()=>window.dispatchEvent(new Event("coi:refresh-world")));
+    await assertHome(level,symbol);
+  }
+  await expect(page.locator(".map-center")).toHaveCount(1);
+  await expect(page.getByRole("button",{name:/Bosque Local/})).toHaveAttribute("data-qa-existing","yes");
+});
+
 test("mobile map frames remote coordinates and returns to the player's castle", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("coi_graphics_preference", "2d");
