@@ -7,6 +7,7 @@ import {dispatchMonsterHunt, monsterHuntSettlement} from "./monster-hunt-marches
 import {calculateHuntDamage} from "./monster-hunt-policy.js";
 import {commanderProfile} from "./commander-profile.js";
 import { guardTerritoryAttackSettlement } from "./territory-attack-settlement.js";
+import { decodeMarchReservation } from "./march-reservation.js";
 export { EldoriaRoom } from "./eldoria-room.js";
 import { notifyWorldChanged, notifyCommittedRallyMutation } from "./scripts/eldoria-world-notify.js";
 import {worldInvalidationEnabled, shardForPlayerId, roomNameForShard, parseRealtimeShard } from "./scripts/eldoria-realtime-routing.js";
@@ -644,7 +645,20 @@ async function processMarches(env,kingdomId,batchSize=50){
    " WHERE m.kingdom_id=? AND m.status='marching' AND m.arrives_at<=? ORDER BY m.arrives_at,m.id LIMIT ?")
    .bind(kingdomId,now,Math.max(1,Math.min(50,Math.floor(Number(batchSize)||50)))).all();
  for(const m of due.results||[]){
-  let units={};try{units=JSON.parse(m.units_json||"{}")}catch{}
+  let army;
+  if(m.monster_id){
+   // The independent hunt protocol still stores a legacy, T1-only allocation.
+   let units={};try{units=JSON.parse(m.units_json||"{}")||{}}catch{}
+   army=Object.entries(units).map(([unit_type,quantity])=>({unit_type,tier:1,quantity:Math.max(0,Math.floor(Number(quantity)||0))})).filter(u=>Object.hasOwn(UNITS,u.unit_type)&&u.quantity>0);
+  }else{
+   try{
+    army=decodeMarchReservation(m.units_json).troops;
+   }catch{
+    // Keep invalid reservations open for review, rather than dropping their troops.
+    console.error("invalid_ordinary_march_reservation",{marchId:m.id});
+    continue;
+   }
+  }
   const resolvedAt=new Date().toISOString(),resolutionToken=crypto.randomUUID();
   const guard="EXISTS(SELECT 1 FROM marches WHERE id=? AND kingdom_id=? AND status='completed' AND resolution_token=?)";
   const statements=[
@@ -656,7 +670,6 @@ async function processMarches(env,kingdomId,batchSize=50){
   }
   if(m.march_type==="attack"&&!m.monster_id){
    const target=await env.DB.prepare("SELECT t.id,t.territory_key,t.name,t.level,t.owner_kingdom_id,t.territory_kind,t.map_region FROM world_territories t JOIN kingdoms k ON k.id=? WHERE t.id=? AND t.map_region=COALESCE(NULLIF(k.map_region,0),1)").bind(kingdomId,m.target_territory_id).first();
-   const army=Object.entries(units).map(([unit,quantity])=>({unit_type:unit,tier:1,quantity:Math.max(0,Math.floor(Number(quantity)||0))})).filter(u=>Object.hasOwn(UNITS,u.unit_type)&&u.quantity>0);
    let simulatedWin=false,attackerPower=0,defenderPower=0,criticalHits=0,losses={},battleLog=[],settlement=[],replayData={};
    if(target&&target.territory_kind!=="castle"&&target.territory_kind!=="throne"&&!target.territory_key?.startsWith("royal_throne_")&&target.owner_kingdom_id==null&&army.length){
     // If ownership, level, type or realm changes during simulation, defer the entire settlement.
@@ -747,9 +760,8 @@ async function processMarches(env,kingdomId,batchSize=50){
       .bind(kingdomId,m.id,resolvedAt,m.target_territory_id,m.id,kingdomId,resolutionToken,kingdomId,m.target_territory_id));
     statements.push(env.DB.prepare("INSERT INTO inventory_items(kingdom_id,item_key,quantity) SELECT ?,?,1 WHERE "+guard+" AND "+scoutEligible+" ON CONFLICT(kingdom_id,item_key) DO UPDATE SET quantity=quantity+1").bind(kingdomId,"svip_medal",m.id,kingdomId,resolutionToken,kingdomId,m.target_territory_id));
    }
-   for(const [unit,raw] of Object.entries(units)){
-    const qty=Math.max(0,Math.floor(Number(raw)||0));if(!Object.hasOwn(UNITS,unit)||qty<1)continue;
-    statements.push(env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT ?,?,?,? WHERE "+guard+" ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity").bind(kingdomId,unit,1,qty,m.id,kingdomId,resolutionToken));
+   for(const {unit_type,tier,quantity} of army){
+    statements.push(prepareTierReturn(env.DB,kingdomId,{unit_type,tier,returning:quantity},guard,[m.id,kingdomId,resolutionToken]));
    }
    if(m.march_type==="gather"){
     const target=await env.DB.prepare("SELECT resource_type,resource_rate FROM world_territories WHERE id=?").bind(m.target_territory_id).first();

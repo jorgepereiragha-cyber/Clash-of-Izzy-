@@ -385,6 +385,37 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
       initialMilitia, "another refresh cannot duplicate returned troops");
     console.log("Beta scout march passed: dispatch, local deadline, concurrent return and no duplicate troops.");
 
+    // Seed a future-format reservation only in this disposable D1. The public
+    // dispatch still writes legacy T1 maps; never grant advanced tiers in this test.
+    const tier10Militia = state => Number(state.troops.find(unit =>
+      unit.unit_type === "militia" && Number(unit.tier) === 10)?.quantity || 0);
+    assert.equal(tier10Militia(returned.data.state), 0);
+    const mixedScout = await http(base, "/api/game/action", {
+      method:"POST", body:{type:"march",marchType:"scout",targetId:scoutTarget.id,units:{militia:3}},
+      cookie,bearer:start.data.token
+    });
+    assert.equal(mixedScout.status,200);
+    const mixedId = Number(mixedScout.data.state.marches.find(m => m.status === "marching" && m.march_type === "scout")?.id);
+    const mixedKingdom = Number(start.data.state.kingdom.id);
+    assert.ok(Number.isSafeInteger(mixedId) && mixedId > 0 && Number.isSafeInteger(mixedKingdom) && mixedKingdom > 0);
+    const mixedReservation = JSON.stringify({version:2,troops:[
+      {unit_type:"militia",tier:1,quantity:3},{unit_type:"militia",tier:10,quantity:2}
+    ]});
+    await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--command",
+      "UPDATE marches SET units_json='"+mixedReservation+"',arrives_at=datetime('now','-1 minute') WHERE id="+mixedId+
+      " AND kingdom_id="+mixedKingdom+" AND status='marching'"]);
+    const mixedReturns = await Promise.all(Array.from({length:2},() => http(base,"/api/game/state",{cookie,bearer:start.data.token})));
+    for(const result of mixedReturns) assert.equal(result.status,200);
+    const mixedRepeat = await http(base,"/api/game/state",{cookie,bearer:start.data.token});
+    assert.equal(mixedRepeat.status,200);
+    assert.equal(militiaCount(mixedRepeat.data.state),initialMilitia);
+    assert.equal(tier10Militia(mixedRepeat.data.state),2,"the stored T10 stack returns exactly once, not as T1");
+    assert.equal(mixedRepeat.data.state.marches.find(m => Number(m.id) === mixedId)?.status,"completed");
+    await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--command",
+      "UPDATE army_units SET quantity=0 WHERE kingdom_id="+mixedKingdom+" AND unit_type='militia' AND tier=10 AND quantity=2"]);
+    console.log("Mixed-tier scout returned the saved T1/T10 stacks exactly once.");
+
+
     // Reuse legacy gameplay already shipped in the beta rather than copying
     // old production code. Exercise real state mutations with synthetic realms.
     const actionFor = (sessionCookie, gameToken, body) =>

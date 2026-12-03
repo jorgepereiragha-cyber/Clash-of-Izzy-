@@ -10,7 +10,7 @@ export const SCIENCE_CATALOG=Object.freeze({
  military_medicine:def("Medicina de campanha","Hospital","Capacidade hospitalar",2,2,["defense",1],{wood:340,stone:260,iron:25}),
  forestry:def("Silvicultura","Recursos","Produção de madeira",1,3,["economy",3],{wood:260,stone:220,iron:20}),
  masonry:def("Cantaria avançada","Recursos","Produção de pedra",1,3,["economy",3],{wood:300,stone:240,iron:20}),
- metallurgy:def("Metalurgia de Eldoria","Recursos","Produção de ferro",1,5,["economy",5],{wood:450,stone:350,iron:60}),
+ metallurgy:def("Metalurgia de Izzy","Recursos","Produção de ferro",1,5,["economy",5],{wood:450,stone:350,iron:60}),
  fortification:def("Engenharia de fortificações","Defesa urbana","Poder defensivo das estruturas",1,5,["defense",3],{wood:480,stone:600,iron:80}),
  imperial_attack:imperial("Ofensiva imperial","Ataque das tropas",["military",10],{wood:900,stone:600,iron:180}),
  imperial_defense:imperial("Bastião imperial","Defesa das tropas",["defense",10],{wood:650,stone:1000,iron:160}),

@@ -22,3 +22,8 @@ test("persisted reservation rejects duplicate or altered stacks; encoding canoni
     assert.throws(()=>decodeMarchReservation(wrap(troops)));
   assert.deepEqual(decodeMarchReservation(encodeMarchReservation([stack,stack])).troops,[{...stack,quantity:202}]);
 });
+
+test("legacy reservation retains dispatch order for shared hospital admission",()=>{
+  const result=decodeMarchReservation('{"archer":2,"militia":3}');
+  assert.deepEqual(result.troops.map(row=>[row.unit_type,row.tier,row.quantity]),[["archer",1,2],["militia",1,3]]);
+});

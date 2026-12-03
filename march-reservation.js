@@ -27,6 +27,8 @@ export function decodeMarchReservation(raw,{maxTier=10}={}){
     if(troops.length!==value.troops.length)throw new Error("Stack duplicado na reserva persistida.");
     return {version:2,troops};
   }
-  const troops=validated(Object.entries(value).map(([unit_type,quantity])=>({unit_type,tier:1,quantity})),maxTier);
+  const troops=Object.entries(value).map(([unit_type,quantity])=>({unit_type,tier:1,quantity}));
+  validated(troops,maxTier);
+  // Preserve dispatch order for legacy shared-hospital admission priority.
   return {version:1,troops};
 }
