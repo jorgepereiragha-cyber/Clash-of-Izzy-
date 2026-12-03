@@ -410,8 +410,7 @@
    display:block;width:30px;height:27px;flex:none;pointer-events:none;
  }
 }
-/* Wider mobile screens retain a six-column HUD, using the compact art
-   only when there is adequate room for the full resource values. */
+/* Keep three columns on all phone widths to preserve full resource values. */
 @media(min-width:560px) and (max-width:760px){
  .coi-fourx header .resources{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
