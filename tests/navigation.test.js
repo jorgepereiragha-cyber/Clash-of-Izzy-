@@ -159,7 +159,7 @@ test("skin results are highlighted in the equipment catalog after navigation", a
 test("navegação interna do Android retorna ao castelo, não à propaganda",async()=>{
   const nav=await read("navigation.js");
   const portal=await read("portal.html");
-  assert.match(nav, /href="\/kingdom\.html" aria-label="Clash of Eldoria — meu reino"/);
+  assert.match(nav, /href="\/kingdom\.html" aria-label="Clash of Izzy — meu reino"/);
   assert.doesNotMatch(nav, /\{label:"Início",href:"\/index\.html"/);
   assert.doesNotMatch(nav, /\{label:"Baixar aplicativo",href:"\/portal\.html"/);
   assert.match(nav, /const activePath = path\.endsWith\("\.html"\) \? path : path \+ "\.html"/);
