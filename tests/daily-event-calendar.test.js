@@ -298,3 +298,38 @@ test("Friday and Saturday read committed owner-specific records without carrying
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kingdom_events").get().n,6);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_ledger").get().n,7);
 });
+
+
+test("territory daily attack is opt-in, invited beta only, and uses UTC resolution time",async()=>{
+  const {territoryDailyAttackBonus}=await import("../daily-event-calendar.js");
+  const env={ENVIRONMENT:"beta",INVITE_ONLY:"true",DAILY_EVENTS_PREVIEW_ENABLED:"true",DAILY_PVE_ATTACK_BONUS_ENABLED:"true"};
+  const monday="2026-12-28T23:59:59.999Z",tuesday="2026-12-29T00:00:00Z";
+  assert.equal(territoryDailyAttackBonus(env,monday).extraPercent,3);
+  assert.equal(territoryDailyAttackBonus(env,tuesday).extraPercent,5);
+  assert.notEqual(territoryDailyAttackBonus(env,monday).instanceKey,territoryDailyAttackBonus(env,tuesday).instanceKey);
+  for(const key of Object.keys(env))assert.equal(territoryDailyAttackBonus({...env,[key]:"false"},tuesday).extraPercent,0);
+  assert.equal(territoryDailyAttackBonus({...env,ENVIRONMENT:"production"},tuesday).extraPercent,0);
+});
+test("daily bonus respects the existing aggregate attack cap for both battle rules",async()=>{
+  const {simulateBattle}=await import("../game-adapter.js");
+  for(const rulesVersion of [1,2]){
+    const options={rulesVersion,army:[{unit_type:"militia",tier:1,quantity:1000}],castleLevel:1,defenderLevel:1,roll:1,criticalSeed:17};
+    const baseline=simulateBattle(options);
+    assert.deepEqual(simulateBattle({...options,dailyAttackBonusPercent:0}),baseline);
+    assert.ok(simulateBattle({...options,dailyAttackBonusPercent:5}).attackerPower>baseline.attackerPower);
+    const capped=simulateBattle({...options,equipmentAttackBonusPercent:30});
+    assert.equal(simulateBattle({...options,equipmentAttackBonusPercent:28,dailyAttackBonusPercent:5}).attackerPower,capped.attackerPower);
+    assert.deepEqual(simulateBattle({...options,equipmentAttackBonusPercent:30,dailyAttackBonusPercent:5}),capped);
+    assert.deepEqual(simulateBattle({...options,dailyAttackBonusPercent:100}),simulateBattle({...options,dailyAttackBonusPercent:5}));
+  }
+});
+test("only neutral territory PvE connects the daily bonus and records it for replay",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const worker=await readFile(new URL("../worker.js",import.meta.url),"utf8");
+  assert.equal((worker.match(/dailyAttackBonusPercent:dailyAttack\.extraPercent/g)||[]).length,1);
+  const branch=worker.slice(worker.indexOf('if(m.march_type==="attack"&&!m.monster_id)'),worker.indexOf('settlement=planTierSettlement(army,simulation.troopResults)'));
+  assert.ok(branch.includes('target.owner_kingdom_id==null'));
+  assert.ok(branch.includes('target.territory_kind!=="throne"'));
+  assert.ok(branch.includes('territoryDailyAttackBonus(env,resolvedAt)'));
+  assert.ok(branch.includes('daily_attack:dailyAttack'));
+});

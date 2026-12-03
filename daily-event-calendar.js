@@ -7,7 +7,7 @@ const rows=[
   ["era_tecnologia","Era da Tecnologia","research_completed",3],
   ["legiao_herois","Legião dos Heróis","hero_or_equipment_progress",5],
   ["gloria_alianca","Glória da Aliança","alliance_contribution",5],
-  ["supremacia_eldoria","Supremacia de Eldoria","pve_boss_defeated",5]
+  ["supremacia_eldoria","Supremacia de Izzy","pve_boss_defeated",5]
 ];
 export const DAILY_EVENTS=Object.freeze(rows.map(([key,name,objective,attackBonusPercent],index)=>
   Object.freeze({key,name,objective,attackBonusPercent,weekday:index+1})));
@@ -105,4 +105,12 @@ export function planDailyAttackBonus({basePercent,scope,now,enabled=false}={}){
   const event=dailyEventAt(now);
   const extra=enabled===true&&scope==="pve"?Math.min(event.attackBonusPercent,30-basePercent):0;
   return {instanceKey:event.instanceKey,extraPercent:extra,totalPercent:basePercent+extra};
+}
+
+// Server-only territory PvE experiment; never read a bonus or date from a client.
+// The actual effective bonus is bounded per troop stack after science and gear.
+export function territoryDailyAttackBonus(env, resolvedAt) {
+  const enabled=env?.ENVIRONMENT==="beta" && env?.INVITE_ONLY==="true" &&
+    env?.DAILY_EVENTS_PREVIEW_ENABLED==="true" && env?.DAILY_PVE_ATTACK_BONUS_ENABLED==="true";
+  return planDailyAttackBonus({basePercent:0,scope:"pve",now:resolvedAt,enabled});
 }
