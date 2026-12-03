@@ -3033,7 +3033,7 @@ export default {
         if(limited)return limited;
         const kingdom=await env.DB.prepare("SELECT k.id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
         if(!kingdom)return json({error:"Reino não encontrado."},404);
-        const progress=await huntProgressView(env.DB,Number(kingdom.id));
+        const progress=await huntProgressView(env.DB,Number(kingdom.id),Math.floor(Date.now()/1000),env);
         return progress?json({progress,combatEnabled:true}):json({error:"Progresso indisponível."},409);
       }
       if(url.pathname==="/api/game/world-monsters"&&request.method==="GET"){
