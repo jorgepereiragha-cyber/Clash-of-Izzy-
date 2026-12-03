@@ -218,3 +218,22 @@ test("ataque sem resposta libera interface e mantém a mesma tentativa para reen
  expect(retries[0]).toEqual(first);
  await expect(page.locator("#message")).toContainText("Dano: 5");
 });
+
+test("falha no catálogo opcional não impede atualização do placar após ataque confirmado",async({page})=>{
+ await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),SESSION_TOKEN);
+ let score=0;
+ await page.route("**/api/game/state",route=>route.fulfill({json:{state:{player:{player_id:"score-fixture"},troops:[{unit_type:"militia",tier:1,quantity:10}],inventoryItems:[]}}}));
+ await page.route("**/api/game/event",route=>route.fulfill({json:{event:{id:7,status:"active",boss_hp_remaining:900,boss_hp_total:1000,starts_at:"2026-12-25T21:00:00Z",ends_at:"2026-12-28T03:00:00Z"},participant:{score,attacks:score?1:0,troops_lost:0},leaderboard:[]}}));
+ await page.route("**/api/config/valhalla",route=>route.fulfill({status:503,json:{error:"Catálogo indisponível"}}));
+ await page.route("**/api/game/event/attack",route=>{
+  score=5;
+  return route.fulfill({json:{damage:5,troopsLost:0,losses:{}}});
+ });
+ page.on("dialog",dialog=>dialog.accept());
+ await page.goto("/events.html");
+ await page.getByRole("spinbutton",{name:"Quantidade de Milícia nível 1"}).fill("4");
+ await page.locator("#attack").click();
+ await expect(page.locator("#myScore")).toHaveText("5");
+ await expect(page.locator("#message")).toContainText("Dano: 5");
+ await expect(page.locator("#attack")).toBeDisabled();
+});
