@@ -1,0 +1,66 @@
+import {DatabaseSync} from 'node:sqlite';
+import {randomUUID} from 'node:crypto';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {healOnce,receiptSchema} from '../hospital-policy.js';
+
+function fixture(t){
+ const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
+ sql.exec("CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,food INTEGER NOT NULL); CREATE TABLE kingdom_buildings(kingdom_id INTEGER,building_type TEXT,level INTEGER); CREATE TABLE army_units(kingdom_id INTEGER,unit_type TEXT,tier INTEGER,quantity INTEGER,wounded INTEGER,PRIMARY KEY(kingdom_id,unit_type,tier)); CREATE TABLE kingdom_events(kingdom_id INTEGER,event_type TEXT,payload_json TEXT);"+receiptSchema+" INSERT INTO kingdoms VALUES(1,1000),(2,1000); INSERT INTO kingdom_buildings VALUES(1,'hospital',1),(2,'hospital',1); INSERT INTO army_units VALUES(1,'militia',1,20,10),(1,'militia',10,20,10),(1,'militia',19,20,10),(2,'militia',1,20,10);");
+ const db={prepare(query){return {bind(...args){return {query,args}}}},async batch(stmts){
+  sql.exec('BEGIN IMMEDIATE');try{const result=stmts.map(({query,args})=>({success:true,results:sql.prepare(query).all(...args)}));sql.exec('COMMIT');return result}catch(e){sql.exec('ROLLBACK');throw e}
+ }};
+ const input={kingdomId:1,requestId:randomUUID(),unit:'militia',tier:1,quantity:5,expected:10,food:30};
+ const heal=(override={})=>healOnce(db,{...input,...override});
+ const state=(id=1,tier=1)=>{const r=sql.prepare('SELECT food,quantity,wounded FROM kingdoms k JOIN army_units u ON k.id=u.kingdom_id WHERE k.id=? AND u.tier=?').get(id,tier);return [r.food,r.wounded,r.quantity]};
+ const count=table=>sql.prepare('SELECT COUNT(*) AS n FROM '+table).get().n;
+ const pristine=()=>{assert.deepEqual(state(),[1000,10,20]);assert.equal(count('hospital_heal_idempotency'),0);assert.equal(count('kingdom_events'),0)};
+ const replenish=()=>sql.exec('UPDATE army_units SET wounded=wounded+5,quantity=quantity-5 WHERE kingdom_id=1 AND tier=1');
+ return {sql,db,heal,state,count,pristine,replenish};
+}
+test('SQL trigger failure rolls back food, troops and receipt; same key retries',async t=>{
+ const f=fixture(t);f.sql.exec("CREATE TRIGGER fail_heal BEFORE UPDATE OF wounded ON army_units BEGIN SELECT RAISE(ABORT,'synthetic heal failure'); END");
+ await assert.rejects(f.heal(),/synthetic heal failure/);f.pristine();
+ f.sql.exec('DROP TRIGGER fail_heal');assert.equal((await f.heal()).status,200);assert.deepEqual(f.state(),[970,5,25]);
+});
+test('zero-row troop update aborts whole batch',async t=>{
+ const f=fixture(t);f.sql.exec('CREATE TRIGGER ignore_heal BEFORE UPDATE OF wounded ON army_units BEGIN SELECT RAISE(IGNORE); END');await assert.rejects(f.heal(),/overflow/i);f.pristine();
+});
+test('audit insert failure aborts whole batch',async t=>{
+ const f=fixture(t);f.sql.exec("CREATE TRIGGER fail_event BEFORE INSERT ON kingdom_events BEGIN SELECT RAISE(ABORT,'event failed'); END");await assert.rejects(f.heal(),/event failed/);f.pristine();
+});
+test('same-key replay after another battle returns original receipt',async t=>{
+ const f=fixture(t);const first=await f.heal();f.replenish();assert.deepEqual(await f.heal(),first);assert.deepEqual(f.state(),[970,10,20]);assert.equal(f.count('kingdom_events'),1);
+});
+test('changed payload conflicts without mutation',async t=>{
+ const f=fixture(t);await f.heal();assert.equal((await f.heal({quantity:3,food:18})).code,'IDEMPOTENCY_PAYLOAD_MISMATCH');assert.deepEqual(f.state(),[970,5,25]);
+});
+test('receipt scope isolates kingdoms',async t=>{
+ const f=fixture(t);await f.heal();assert.deepEqual(f.state(2),[1000,10,20]);assert.equal((await f.heal({kingdomId:2})).status,200);assert.equal(f.count('hospital_heal_idempotency'),2);
+});
+test('invalid UUID, resources and stale wounds leave no receipt',async t=>{
+ const f=fixture(t);assert.equal((await f.heal({requestId:''})).status,400);assert.equal((await f.heal({food:1001})).status,409);assert.equal((await f.heal({expected:9})).status,409);f.pristine();
+});
+test('serialized SQLite calls with same key heal once',async t=>{
+ const f=fixture(t);const r=await Promise.all([f.heal(),f.heal()]);assert.deepEqual(r[0],r[1]);assert.deepEqual(f.state(),[970,5,25]);assert.equal(f.count('kingdom_events'),1);
+});
+test('T10 exact tier; T19 stays gated',async t=>{
+ const f=fixture(t);assert.equal((await f.heal({tier:19})).status,400);assert.equal((await f.heal({tier:10})).status,200);assert.deepEqual(f.state(1,10),[970,5,25]);assert.deepEqual(f.state(),[970,10,20]);
+});
+test('lost response after commit; same key returns receipt after another battle',async t=>{
+ const f=fixture(t);const batch=f.db.batch.bind(f.db);let first=true;
+ f.db.batch=async statements=>{const result=await batch(statements);if(first){first=false;throw Error('timeout after commit')}return result};
+ await assert.rejects(f.heal(),/timeout after commit/);assert.deepEqual(f.state(),[970,5,25]);f.replenish();
+ assert.deepEqual(await f.heal(),{status:200,receipt:{unit:'militia',tier:1,quantity:5,food:30}});
+ assert.deepEqual(f.state(),[970,10,20]);assert.equal(f.count('hospital_heal_idempotency'),1);assert.equal(f.count('kingdom_events'),1);
+});
+test('changed price does not change the original receipt',async t=>{
+ const f=fixture(t);const first=await f.heal();f.replenish();assert.deepEqual(await f.heal({food:45}),first);assert.deepEqual(f.state(),[970,10,20]);
+});
+test('negative cross-version model: legacy path ignores key, so mixed deployment is unsafe',async t=>{
+ const f=fixture(t);
+ f.sql.exec("BEGIN; UPDATE kingdoms SET food=food-30 WHERE id=1 AND food>=30 AND EXISTS(SELECT 1 FROM army_units WHERE kingdom_id=1 AND unit_type='militia' AND tier=1 AND wounded=10 AND wounded>=5); UPDATE army_units SET wounded=wounded-5,quantity=quantity+5 WHERE kingdom_id=1 AND unit_type='militia' AND tier=1 AND wounded=10 AND wounded>=5 AND changes()=1; INSERT INTO kingdom_events SELECT 1,'hospital_healed','{}' WHERE changes()=1; COMMIT;");
+ assert.deepEqual(f.state(),[970,5,25]);assert.equal(f.count('hospital_heal_idempotency'),0);
+ f.replenish();assert.equal((await f.heal()).status,200);assert.deepEqual(f.state(),[940,5,25]);assert.equal(f.count('kingdom_events'),2);
+ // This test documents the defect; it does not certify actual Worker versions.
+});
