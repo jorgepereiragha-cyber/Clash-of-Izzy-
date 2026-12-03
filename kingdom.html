@@ -173,7 +173,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 </style>
 </head>
 <body class="coi-fourx">
-<header><div class="top"><div class="brand"><img class="brand-royal-seal" src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="44" height="44" loading="eager" decoding="async"><img src="/logo.svg" alt="Clash of Izzy" width="190" height="55" style="display:block;max-width:38vw;height:auto"></div><div id="status" role="status">Conectando ao reino…</div></div><div class="resources" id="resources"><div class="resource">🌾<b>—</b>Comida</div><div class="resource">🪵<b>—</b>Madeira</div><div class="resource">🪨<b>—</b>Pedra</div><div class="resource">⛓️<b>—</b>Ferro</div><div class="resource">🪙<b>—</b>Ouro</div><div class="resource">💎<b>—</b>Diamantes</div></div></header>
+<header><div class="top"><div class="brand"><img class="brand-royal-seal" src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="44" height="44" loading="eager" decoding="async"><img src="/logo.svg" alt="Clash of Izzy" width="190" height="55" style="display:block;max-width:38vw;height:auto"></div><div id="status" role="status">Conectando ao reino…</div></div><div class="resources" id="resources"><div class="resource" aria-label="Comida: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="food" aria-hidden="true">🌾</span><b>—</b><span class="coi-resource-label">Comida</span></div><div class="resource" aria-label="Madeira: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="wood" aria-hidden="true">🪵</span><b>—</b><span class="coi-resource-label">Madeira</span></div><div class="resource" aria-label="Pedra: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="stone" aria-hidden="true">🪨</span><b>—</b><span class="coi-resource-label">Pedra</span></div><div class="resource" aria-label="Ferro: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="iron" aria-hidden="true">⛓️</span><b>—</b><span class="coi-resource-label">Ferro</span></div><div class="resource" aria-label="Ouro: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="gold" aria-hidden="true">🪙</span><b>—</b><span class="coi-resource-label">Ouro</span></div><div class="resource" aria-label="Diamantes: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="gems" aria-hidden="true">💎</span><b>—</b><span class="coi-resource-label">Diamantes</span></div></div></header>
 <main>
 <div class="hero"><div><h1 id="kingdomName">Seu Reino</h1><div class="muted" id="playerName">Carregando comandante…</div></div><div class="toolbar"><button class="secondary" id="refresh">↻ Atualizar</button></div></div>
 <div id="loading" role="status" aria-live="polite"><img src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="76" height="76" decoding="async"><strong>Preparando seu reino</strong><span>Conectando com segurança ao seu reino…</span></div>
@@ -215,11 +215,11 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  </div>
 </details>
 <nav class="coi-mobile-dock" aria-label="Acesso rápido ao jogo">
- <a href="#city"><span aria-hidden="true">🏰</span><span>Cidade</span></a>
- <a href="#buildings"><span aria-hidden="true">🔨</span><span>Construir</span></a>
- <a href="#trainingForm"><span aria-hidden="true">⚔️</span><span>Tropas</span></a>
- <a href="/world.html"><span aria-hidden="true">🗺️</span><span>Mundo</span></a>
- <a href="/alliance.html"><span aria-hidden="true">🛡️</span><span>Aliança</span></a>
+ <a href="#city"><svg class="coi-dock-art" viewBox="0 0 100 90" aria-hidden="true" focusable="false"><use href="/assets/art/buildings/icons.svg#castle"></use></svg><span>Cidade</span></a>
+ <a href="#buildings"><svg class="coi-dock-art" viewBox="0 0 100 90" aria-hidden="true" focusable="false"><use href="/assets/art/buildings/icons.svg#wall"></use></svg><span>Construir</span></a>
+ <a href="#trainingForm"><svg class="coi-dock-art" viewBox="0 0 100 90" aria-hidden="true" focusable="false"><use href="/assets/art/buildings/icons.svg#barracks"></use></svg><span>Tropas</span></a>
+ <a href="/world.html"><svg class="coi-dock-art" viewBox="0 0 100 90" aria-hidden="true" focusable="false"><path d="M10 20 36 10 65 22 90 12 90 70 65 80 36 68 10 79Z" fill="#c6a36a" stroke="#ecd6a5" stroke-width="3" stroke-linejoin="round"/><path d="M36 10v58M65 22v58" stroke="#69583c" stroke-width="3"/><path d="m17 53 16-22 12 18 14-9 20 16M18 65l18-9 25 10 21-17" fill="none" stroke="#47705a" stroke-width="5" stroke-linejoin="round"/></svg><span>Mundo</span></a>
+ <a href="/alliance.html"><svg class="coi-dock-art" viewBox="0 0 100 90" aria-hidden="true" focusable="false"><use href="/assets/art/buildings/icons.svg#embassy"></use></svg><span>Aliança</span></a>
 </nav>
 <div class="layout">
 <section class="panel coi-city-panel">
@@ -466,7 +466,7 @@ function renderResourceHud(kingdom){
  document.getElementById("resources").innerHTML=entries.map(([icon,label,key])=>{
   const value=fmt(snapshot[key]);
   const changed=lastResourceSnapshot!==null&&lastResourceSnapshot[key]!==snapshot[key];
-  return '<div class="resource'+(changed?' bump':'')+'" aria-label="'+esc(label+": "+value)+'"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="'+esc(key)+'" aria-hidden="true">'+icon+'</span><b>'+value+'</b>'+label+'</div>';
+  return '<div class="resource'+(changed?' bump':'')+'" aria-label="'+esc(label+": "+value)+'"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="'+esc(key)+'" aria-hidden="true">'+icon+'</span><b>'+value+'</b><span class="coi-resource-label">'+esc(label)+'</span></div>';
  }).join("");
  lastResourceSnapshot=snapshot;
 }
