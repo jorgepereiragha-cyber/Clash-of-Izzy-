@@ -6,10 +6,19 @@ import {readFileSync} from "node:fs";
 const official = readFileSync(new URL("../.github/workflows/publicar-apk-android.yml", import.meta.url), "utf8");
 const candidate = readFileSync(new URL("../.github/workflows/android-candidate-apk.yml", import.meta.url), "utf8");
 
-test("first public release upgrades the existing signed internal candidate", () => {
+test("next release upgrades public v2.0.0 (code 4) and the older signed candidate", () => {
   assert.ok(candidate.includes('ANDROID_VERSION_CODE: "3"'));
-  assert.ok(official.includes("ANDROID_VERSION_CODE > 3"));
-  assert.ok(official.includes("VersionCode deve ser >= 4"));
+  assert.match(official,/default: "2\.0\.1"/);
+  const rules = official.split("\n").filter(line =>
+    line.includes('VersionCode invalido') || line.includes('VersionCode deve ser >= 5'));
+  assert.equal(rules.length,2);
+  for (const [versionCode, accepted] of [["3",false],["4",false],["04",false],["5",true],["6",true],["999999999",true],["1000000000",false]]) {
+    const result=spawnSync("bash",["-c",rules.join("\n")],{
+      env:{...process.env,ANDROID_VERSION_CODE:versionCode},encoding:"utf8"
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status,accepted?0:1,versionCode);
+  }
 });
 
 test("public release still requires manual confirmation, signed certificate, server and payment gates", () => {
