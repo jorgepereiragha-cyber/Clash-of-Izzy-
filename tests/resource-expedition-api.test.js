@@ -49,6 +49,7 @@ test("worker route shares existing authenticated military quotas and checks migr
 test("game state and scheduled recovery share the disabled accounting guard",async()=>{
  const worker=await readFile(new URL("../worker.js",import.meta.url),"utf8");
  const state=worker.slice(worker.indexOf("async function gameState(env,playerId)"),worker.indexOf("async function gameAction(env,playerId,body)"));
+ assert.ok(state.includes("legacyWorldGatherEnabled:!legacyGatherAdmissionBlocked(env)"));
  assert.ok(state.includes("if(expeditionAccountingEnabled(env)){"));
  assert.ok(state.includes("reconcileKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id,limit:5,settleLoaded:loadedSettlementForEnvironment(env)})"));
  assert.ok(state.includes("expeditionAccountingEnabled(env)?await listKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id}):[]"));

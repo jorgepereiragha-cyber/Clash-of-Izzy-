@@ -90,3 +90,17 @@ test("poll interval bounds invalid samples and rejects invalid configurations",(
  assert.throws(()=>worldPollInterval(0,3000),RangeError);
  assert.throws(()=>worldPollInterval(15000,-1),RangeError);
 });
+
+test("300 map clients spread recurring resource-node checks instead of firing together",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const src=await readFile(new URL("../rally-ui.js",import.meta.url),"utf8");
+ assert.match(src,/setInterval\(\(\)=>\{if\(!document\.hidden&&!busy&&navigator\.onLine!==false\)refresh\(\);\},worldPollInterval\(12000,3000\)\)/);
+ const initialDistribution=new Map();
+ for(let i=0;i<300;i++){
+  const delay=worldPollInterval(12000,3000,()=>i/299);
+  const bucket=Math.floor(delay/250);
+  initialDistribution.set(bucket,(initialDistribution.get(bucket)??0)+1);
+ }
+ assert.equal(initialDistribution.size,13);
+ assert.equal(Math.max(...initialDistribution.values()),25);
+});
