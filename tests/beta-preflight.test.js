@@ -21,6 +21,14 @@ test("beta config is safe both before and after isolated D1 provisioning", () =>
   // Verify the unprovisioned state independently of the current branch configuration.
   const scaffold = structuredClone(beta);
   scaffold.d1_databases[0].database_id = "REPLACE_WITH_NEW_BETA_D1_UUID";
+  // An unprovisioned scaffold must never enable daily combat.
+  const unsafeScaffold = structuredClone(scaffold);
+  unsafeScaffold.vars.DAILY_EVENTS_PREVIEW_ENABLED = "true";
+  unsafeScaffold.vars.DAILY_PVE_ATTACK_BONUS_ENABLED = "true";
+  const unsafeCheck = checkBetaIsolation(unsafeScaffold, production);
+  assert.equal(unsafeCheck.ok, false);
+  assert.match(unsafeCheck.errors.join(" "), /D1 beta exclusivo/);
+  scaffold.vars.DAILY_PVE_ATTACK_BONUS_ENABLED = "false";
   const scaffoldCheck = checkBetaIsolation(scaffold, production);
   assert.equal(scaffoldCheck.ok, true, scaffoldCheck.errors.join("; "));
   assert.equal(scaffoldCheck.configured, false);
