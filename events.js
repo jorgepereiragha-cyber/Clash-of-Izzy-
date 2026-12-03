@@ -38,7 +38,7 @@ const DAILY_OBJECTIVE_LABELS=Object.freeze({
  expedition_completed:"Concluir expedições de coleta",
  research_completed:"Concluir pesquisas na Academia",
  hero_or_equipment_progress:"Evoluir heróis ou equipamentos",
- alliance_contribution:"Doar recursos à aliança",
+ alliance_contribution:"Fazer uma doação individual de pelo menos 100 recursos à aliança",
  pve_boss_defeated:"Contribua para derrotar o Anjo da Morte da edição atual"
 });
 let dailyCalendarRenderKey=null, dailyCalendarStale=false;
