@@ -293,3 +293,23 @@ test("shell v53 mantém fallback se o manifesto 3D estiver indisponível", async
   assert.equal(h.stores.get(SHELL_CACHE).has("/kingdom.html"), true);
   assert.equal(h.stores.get(SHELL_CACHE).has("/offline.html"), true);
 });
+
+test("v65 equipment shell is discarded after update, and private inventory never comes from cache", async()=>{
+ const h=makeHarness();
+ const old="clash-of-izzy-shell-v65";
+ const stale=makeResponse();
+ const cache=await h.caches.open(old);
+ for(const path of ["/equipment-system.js","/scripts/kingdom-command-hud.js","/api/game/state"])await cache.put(path,stale);
+ await h.lifecycle("install");
+ await h.lifecycle("activate");
+ assert.equal(h.stores.has(old),false);
+ for(const path of ["/equipment-system.js","/scripts/kingdom-command-hud.js"]){
+  assert.ok(h.stores.get(SHELL_CACHE).has(path));
+  h.offline();
+  const result=await h.dispatch(path);
+  assert.equal(result.handled,true);
+  assert.notEqual(result.result,stale);
+ }
+ assert.equal((await h.dispatch("/api/game/state",{headers:{Authorization:"Bearer test-session"}})).handled,false);
+ assert.ok(![...h.stores.values()].some(store=>store.has("/api/game/state")));
+});
