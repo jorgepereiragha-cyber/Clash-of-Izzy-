@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/styles/kingdom-4x-systems.css">
 <link rel="stylesheet" href="/styles/skin-art.css">
 <script src="/scripts/skin-art.js"></script>
+<script src="/scripts/hospital-heal-client.js"></script>
 <link rel="stylesheet" href="/styles/royal-journey.css">
 <meta name="theme-color" content="#142b44"><meta name="description" content="Comande seu reino, evolua construções e prepare seu exército em Clash of Izzy.">
 <link rel="manifest" href="/manifest.json"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -510,6 +511,8 @@ async function request(path,options={}){
    if(!response.ok){
     const failure=new Error(data.error||"Falha na comunicação com o servidor.");
     failure.status=response.status;
+    const retryAfter=response.headers?.get?.("Retry-After");
+    if(retryAfter)failure.retryAfterMs=/^\d+$/.test(retryAfter)?Number(retryAfter)*1000:Date.parse(retryAfter)-Date.now();
     throw failure;
    }
    return data;
@@ -593,6 +596,11 @@ async function connect(){
   // The city must be measurable before the 2D canvas is drawn.
   game.hidden=false;
   render();
+  const hospitalScope=activeHospitalScope();
+  if(hospitalScope&&nextState.hospital&&!hospitalResumedSessions.has(token)){
+   hospitalResumedSessions.add(token);
+   void hospitalHealClient?.resume(hospitalScope);
+  }
   loading.hidden=true;
   setStatus(tokenPersisted?"● Reino sincronizado":"● Reino sincronizado nesta aba. Autorize o armazenamento para preservar o acesso.");
   if(!analyticsStarted){
@@ -952,18 +960,63 @@ function renderAcademyScience(){
  button.textContent=busy?"Sincronizando…":activeResearch?"Pesquisa em andamento":row?.lockedReason==="max_level"?"Nível máximo":row&&!row.available?"Requisitos pendentes":row?.resourcesReady===false?"Recursos insuficientes":row&&row.resourcesReady!==true?"Sincronize os recursos":"Iniciar pesquisa";
 }
 document.getElementById("researchKey")?.addEventListener("change",renderAcademyScience);
+const hospitalResumedSessions=new Set();
+function activeHospitalScope(){
+ const player=state?.player?.player_id,realm=Number(state?.kingdom?.id);
+ return token&&player&&Number.isSafeInteger(realm)&&realm>0?{player,realm,session:token}:null;
+}
+function isHospitalScopeCurrent(scope){
+ const current=activeHospitalScope();
+ return current?.player===scope.player&&current.realm===scope.realm&&current.session===scope.session;
+}
+const hospitalHealClient=globalThis.createHospitalHealClient?.({
+ storage:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),removeItem:key=>localStorage.removeItem(key)},
+ locks:navigator.locks,uuid:()=>crypto.randomUUID(),isCurrent:isHospitalScopeCurrent,changed:renderHospital,
+ send:(scope,payload)=>request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}),
+ refresh:async scope=>{
+  if(busy||!isHospitalScopeCurrent(scope))return false;
+  try{
+   const previous=state;
+   const fresh=await request("/game/state");
+   if(busy||previous!==state||!isHospitalScopeCurrent(scope)||fresh.state?.player?.player_id!==scope.player||Number(fresh.state?.kingdom?.id)!==scope.realm)return false;
+   state=fresh.state;render();return true;
+  }catch{return false;}
+ }
+});
+window.addEventListener("storage",event=>{
+ if(event.key?.startsWith("izzy.hospital.pending.v1:"))renderHospital();
+});
 function renderHospital(){
  const panel=document.getElementById("coiHospitalPanel"),root=document.getElementById("coiHospitalPatients"),hospital=state?.hospital;
  if(!panel||!root)return;
  panel.hidden=!hospital;root.replaceChildren();if(!hospital)return;
+ const scope=activeHospitalScope();
+ const status=scope&&hospitalHealClient?.status(scope)||{phase:"storage"};
+ const messages={
+  sending:"Tratamento pendente. Verificando com o servidor…",verify:"Confirme o estado do reino antes de solicitar outra cura.",
+  retry:"A solicitação anterior pode ter sido processada. Verifique a mesma solicitação.",
+  upgrade:"Atualize o aplicativo para continuar. A solicitação foi preservada.",
+  session:"Entre novamente na mesma conta para consultar esta solicitação.",
+  rate:"Muitas solicitações. Aguarde antes de verificar de novo.",
+  hold:"Não foi possível confirmar o tratamento. A solicitação foi preservada para evitar um novo débito.",
+  storage:"Não é possível salvar o tratamento com segurança neste navegador.",
+  done:status.outcome==="success"?"Tratamento confirmado.":status.outcome===410?"Este tratamento já foi concluído. Reino sincronizado.":"Reino sincronizado. Confira os feridos antes de solicitar um novo tratamento."
+ };
+ if(messages[status.phase]){
+  const notice=document.createElement("p");notice.className="event";notice.textContent=messages[status.phase];root.append(notice);
+ }
+ if(["verify","retry","rate"].includes(status.phase)){
+  const retry=document.createElement("button");retry.type="button";retry.textContent="Verificar tratamento anterior";
+  retry.addEventListener("click",()=>void hospitalHealClient.retry(scope));root.append(retry);
+ }
  const summary=document.createElement("p");summary.textContent="Feridos: "+fmt(hospital.wounded)+" / "+fmt(hospital.capacity)+" · Reservam capacidade do exército.";root.append(summary);
  for(const patient of hospital.patients||[]){
   const line=document.createElement("div");line.className="event";
   const quantity=Math.min(patient.wounded,hospital.maxTreatment),food=quantity*patient.foodPerUnit;
   const label=document.createElement("p");label.textContent=patient.label+" · Nível "+patient.tier+" · "+fmt(patient.wounded)+" feridos";
   const button=document.createElement("button");button.type="button";button.textContent="Tratar "+fmt(quantity)+" · "+fmt(food)+" comida";
-  button.disabled=busy||quantity<1||Number(state.kingdom?.food||0)<food;
-  button.addEventListener("click",()=>runKingdomPanelAction({type:"hospital_heal",unit:patient.unit,tier:patient.tier,quantity,expectedWounded:patient.wounded},"Tropas tratadas e devolvidas ao exército."));
+  button.disabled=busy||!["idle","done"].includes(status.phase)||quantity<1||Number(state.kingdom?.food||0)<food;
+  button.addEventListener("click",()=>void hospitalHealClient?.start(scope,{type:"hospital_heal",unit:patient.unit,tier:patient.tier,quantity,expectedWounded:patient.wounded}));
   line.append(label,button);root.append(line);
  }
 }
