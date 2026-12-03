@@ -14,7 +14,7 @@ function fixture() {
  CREATE TABLE heroes(kingdom_id INTEGER,hero_key TEXT,hero_name TEXT,rarity TEXT,level INTEGER DEFAULT 1);
  CREATE TABLE dragons(kingdom_id INTEGER UNIQUE,dragon_key TEXT,dragon_name TEXT,level INTEGER DEFAULT 1);
  CREATE TABLE kingdom_dragons(kingdom_id INTEGER,dragon_key TEXT,source TEXT);
- CREATE TABLE kingdom_mailbox(kingdom_id INTEGER,source_key TEXT,title TEXT,body TEXT,reward_key TEXT);
+ CREATE TABLE kingdom_mailbox(kingdom_id INTEGER,source_key TEXT,title TEXT,body TEXT,reward_key TEXT,claimed_at TEXT,read_at TEXT);
  CREATE TABLE kingdom_pets(kingdom_id INTEGER,pet_id TEXT,level INTEGER,experience INTEGER,is_active INTEGER);
  CREATE TABLE pet_catalog(id TEXT PRIMARY KEY,active INTEGER);
  INSERT INTO pet_catalog VALUES('pet_raven',1);
