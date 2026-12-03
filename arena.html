@@ -16,7 +16,7 @@
 #controls{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:12px;z-index:3;display:grid;grid-template-columns:42px 42px 42px;grid-template-rows:42px 42px;gap:4px}.move{background:#17283dcc;border:1px solid #b88b45;color:white;border-radius:8px;font-size:18px;touch-action:none}.up{grid-column:2}.left{grid-column:1;grid-row:2}.down{grid-column:2;grid-row:2}.right{grid-column:3;grid-row:2}
 #rightActions{position:fixed;right:12px;bottom:calc(24px + env(safe-area-inset-bottom));z-index:3;display:flex;flex-direction:column;gap:8px}.action{background:#68451f;border:1px solid #e0b75d;color:#fff;padding:11px;border-radius:8px;font-weight:bold}
 #message{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);font-size:30px;font-weight:900;text-shadow:0 3px 8px black;display:none;z-index:5;text-align:center}
-#shop{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:8;padding:16px}#shop .inside{max-width:430px;width:100%;max-height:88vh;overflow:auto;background:#17283c;border:1px solid #e0b75d;border-radius:12px;padding:20px}#catalog{display:grid;gap:7px;margin:10px 0}#catalog button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;text-align:left;width:100%;margin:0}#catalog button span{grid-column:1;grid-row:1}#catalog button small{grid-column:1;grid-row:2;display:block;color:#d7c9ab;font-size:11px;line-height:1.3}#catalog button b{grid-column:2;grid-row:1 / span 2;white-space:nowrap}#kingdomStore{margin:14px 0;text-align:left}#kingdomStore h3{color:#f1c46a;margin:12px 0 6px}#kingdomStore .storeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:8px 0}#kingdomStore .storeCard{background:#0e1a29;border:1px solid #50647b;border-radius:9px;padding:10px;min-width:0}#kingdomStore .storeCard strong{display:block;color:#f5d28c;margin-bottom:4px}#kingdomStore .storeCard small{display:block;color:#c4ced9;line-height:1.4;margin-bottom:7px}#kingdomStore .storeCard button{width:100%;margin:3px 0 0;padding:8px;font-size:12px}#kingdomStore .storeMuted{color:#aeb9c8;font-size:12px}#shop button{margin:5px;padding:10px;background:#68451f;border:1px solid #e0b75d;color:white;border-radius:7px}
+#shop{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:8;padding:16px}#shop .inside{max-width:430px;width:100%;max-height:88vh;overflow:auto;background:#17283c;border:1px solid #e0b75d;border-radius:12px;padding:20px}#catalog{display:grid;gap:7px;margin:10px 0}#catalog button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;text-align:left;width:100%;margin:0}#catalog button span{grid-column:1;grid-row:1}#catalog button small{grid-column:1;grid-row:2;display:block;color:#d7c9ab;font-size:11px;line-height:1.3}#catalog button b{grid-column:2;grid-row:1 / span 2;white-space:nowrap}#kingdomStore{margin:14px 0;text-align:left}#kingdomStore h3{color:#f1c46a;margin:12px 0 6px}#kingdomStore .storeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:8px 0}#kingdomStore .storeCard{background:#0e1a29;border:1px solid #50647b;border-radius:9px;padding:10px;min-width:0}#kingdomStore .storeCard strong{display:block;color:#f5d28c;margin-bottom:4px}#kingdomStore .storeCard small{display:block;color:#c4ced9;line-height:1.4;margin-bottom:7px}#kingdomStore .storeCard button{width:100%;margin:3px 0 0;padding:8px;font-size:12px}#kingdomStore .storeMuted{color:#aeb9c8;font-size:12px}#checkoutContinue:not([hidden]){display:inline-flex;align-items:center;min-height:44px;margin:4px 0;padding:10px 12px;background:#68451f;border:1px solid #e0b75d;border-radius:7px;color:#fff;font-weight:bold}#shop button{margin:5px;padding:10px;background:#68451f;border:1px solid #e0b75d;color:white;border-radius:7px}
 #help{position:fixed;right:10px;top:86px;z-index:2;max-width:180px;font-size:11px;opacity:.9}
 #kingdomStatus{pointer-events:auto;font-size:11px;max-width:290px;line-height:1.4}@media(max-width:650px){#kingdomStatus{max-width:160px;font-size:9px}}@media(max-width:650px){#help{display:none}.card{padding:7px;font-size:11px}.stats{gap:6px}.bar{min-width:90px}#skills{bottom:12px;left:auto;right:10px;transform:none;gap:4px}.skill{width:46px;height:50px;font-size:15px}#controls{bottom:15px}.action{padding:8px;font-size:11px}#objective{top:72px;font-size:11px}}
 
@@ -98,7 +98,7 @@
  <div id="territoryList"><div class="territoryCard">Carregando territórios…</div></div>
 </section>
 <section id="materialsPanel" aria-label="Inventário de materiais"><div id="materialsHead"><h2>🏰 Materiais do Castelo</h2><button id="materialsClose" type="button">Fechar</button></div><div id="materialsList"><div class="materialItem">Carregando inventário…</div></div><div id="castleNextUpgrade" class="materialItem" style="margin-top:10px"><strong>🏰 Próxima evolução</strong><small>Carregando requisitos…</small></div><p id="materialsNote" class="materialsNote">Os materiais são conquistados em atividades do reino e usados para evoluir o Castelo. A Medalha SVIP é especial, mas não é obrigatória para subir o nível.</p></section>
-<div id="shop"><div class="inside"><h2>🛒 Loja de Eldoria</h2><p>Melhore seu herói durante a partida ou consulte os pacotes e skins oficiais.</p><button id="buyDamage">Espada solar (+25 dano) · 300 ouro</button><button id="buyHealth">Armadura (+150 vida) · 250 ouro</button><button id="buySpeed">Botas (+velocidade) · 200 ouro</button><hr><p><b>Pacotes VIP e skins oficiais</b><br>Escolha seu pacote e conclua a compra pelo checkout seguro do Mercado Pago. A liberação ocorre após a confirmação do pagamento.</p><div id="catalog">Carregando catálogo oficial…</div><div class="purchase-meta" style="display:grid;gap:8px;margin:12px 0"><label>Forma de pagamento<select id="purchaseMethod" aria-label="Forma de pagamento"><option value="mercadopago_link" selected>Mercado Pago · checkout oficial</option><option value="pix" disabled>Nubank Pix · aguardando configuração</option></select></label><p>Os pagamentos são liberados apenas quando o recebedor e a integração estiverem configurados. Mercado Pago: confirmação pelo provedor. Nubank Pix: conciliação manual no extrato antes da entrega. Não envie senhas ou códigos de acesso.</p></div><p id="purchaseNotice" role="status" aria-live="polite">Pedidos vinculados ao seu reino.</p><button id="pixSupportButton" type="button" hidden>Solicitar cobrança Nubank Pix</button><div id="pixPaymentDetails" hidden><label>Chave Pix Nubank do pedido:<input type="text" id="pixKeyValue" readonly autocomplete="off" aria-label="Chave Pix para pagar o pedido" style="width:100%;padding:10px;margin:8px 0;background:#17283c;color:#fff5de;border:1px solid #d8ad5f;border-radius:8px"></label><button id="pixCopyKey" type="button">Copiar chave Pix</button><p id="pixPaymentSummary">Confira o nome do recebedor no seu banco antes de transferir. A entrega é manual após crédito confirmado.</p></div><hr><section id="kingdomStore" aria-live="polite"><h3>🏰 Loja e Coleções do Reino</h3><p>Conecte seu reino para carregar suas moedas, itens, skins e recompensas.</p></section><button id="whatsapp">Falar sobre outros pacotes no WhatsApp</button><button id="closeShop">Fechar</button></div></div>
+<div id="shop"><div class="inside"><h2 id="storeTitle" tabindex="-1">🛒 Loja de Eldoria</h2><p>Melhore seu herói durante a partida ou consulte os pacotes e skins oficiais.</p><button id="buyDamage">Espada solar (+25 dano) · 300 ouro</button><button id="buyHealth">Armadura (+150 vida) · 250 ouro</button><button id="buySpeed">Botas (+velocidade) · 200 ouro</button><hr><p><b>Pacotes VIP e skins oficiais</b><br>Escolha seu pacote e conclua a compra pelo checkout seguro do Mercado Pago. A liberação ocorre após a confirmação do pagamento.</p><div id="catalog">Carregando catálogo oficial…</div><div class="purchase-meta" style="display:grid;gap:8px;margin:12px 0"><label>Forma de pagamento<select id="purchaseMethod" aria-label="Forma de pagamento" disabled><option value="mercadopago_link" selected disabled>Mercado Pago · Pix ou cartão</option><option value="pix" disabled>Nubank Pix · aguardando configuração</option></select></label><p>Os pagamentos são liberados apenas quando o recebedor e a integração estiverem configurados. Escolha Pix ou cartão no Mercado Pago. A entrega é automática após a confirmação do provedor. O Pix Nubank, quando disponível, exige confirmação manual. Não envie senhas ou códigos de acesso.</p></div><p id="purchaseNotice" role="status" aria-live="polite">Pedidos vinculados ao seu reino.</p><a id="checkoutContinue" rel="noreferrer" hidden>Continuar no Mercado Pago</a><button id="retryPaymentMethods" type="button" hidden>Atualizar formas de pagamento</button><button id="pixSupportButton" type="button" hidden>Solicitar cobrança Nubank Pix</button><div id="pixPaymentDetails" hidden><label>Chave Pix Nubank do pedido:<input type="text" id="pixKeyValue" readonly autocomplete="off" aria-label="Chave Pix para pagar o pedido" style="width:100%;padding:10px;margin:8px 0;background:#17283c;color:#fff5de;border:1px solid #d8ad5f;border-radius:8px"></label><button id="pixCopyKey" type="button">Copiar chave Pix</button><p id="pixPaymentSummary">Confira o nome do recebedor no seu banco antes de transferir. A entrega é manual após crédito confirmado.</p></div><hr><section id="kingdomStore" aria-live="polite"><h3>🏰 Loja e Coleções do Reino</h3><p>Conecte seu reino para carregar suas moedas, itens, skins e recompensas.</p></section><button id="whatsapp">Falar sobre outros pacotes no WhatsApp</button><button id="closeShop">Fechar</button></div></div>
 <script type="module">
 import * as THREE from 'three';
 import { arenaMarchAvailability } from './scripts/arena-march-policy.js';
@@ -521,8 +521,18 @@ function attack(){if(ended)return;player.swing=.28;const t=nearestEnemy(5);if(t)
 function skill(k){if(ended||skillCooldowns[k]>0||player.mana<({q:15,w:20,e:25,r:45}[k]))return;player.mana-=({q:15,w:20,e:25,r:45}[k]);skillCooldowns[k]=skillCooldownMax[k];player.swing=.42;const radius=k==='r'?15:k==='e'?9:k==='q'?7:0;const colors={q:0xffd45c,w:0x78d7ff,e:0xff8a3d,r:0xc58aff};burstAt(player.group.position,colors[k],k==='r'?2.8:k==='e'?1.8:k==='q'?1.25:.9);if(k==='w'){player.group.position.x=Math.min(42,player.group.position.x+9);burstAt(player.group.position,colors.w,1.35)}else{const damage=k==='r'?390:k==='e'?180:115;for(const target of [bot,...minions.filter(m=>m.team==='red'&&m.hp>0).map(m=>({group:m.mesh,hp:m.hp,unit:m}))]){const p=target.group?.position;if(p&&player.group.position.distanceTo(p)<radius)hurt(target,damage)}}updateHud()}
 function finish(win){ended=true;const m=document.getElementById('message');m.innerHTML=win?'🏆 VITÓRIA!<br><small>O Nexus inimigo caiu.</small>':'💀 DERROTA';m.style.display='block';}
 function updateSkillHud(){document.querySelectorAll('[data-skill]').forEach(b=>{const k=b.dataset.skill;const remaining=skillCooldowns[k];const small=b.querySelector('small');b.disabled=remaining>0||player.mana<({q:15,w:20,e:25,r:45}[k]);if(remaining>0){small.textContent=remaining.toFixed(1)+'s';small.classList.add('cooldown')}else{small.textContent=({q:'Solar',w:'Avanço',e:'Explosão',r:'Suprema'})[k];small.classList.remove('cooldown')}})}function updateHud(){const hpRatio=Math.max(0,Math.min(1,player.hp/player.max));document.getElementById('hp').style.width=(hpRatio*100)+'%';document.getElementById('hpText').textContent=Math.ceil(Math.max(0,player.hp))+'/'+player.max;document.getElementById('hp').parentElement.classList.toggle('critical',hpRatio<=.25);document.getElementById('mp').style.width=Math.max(0,Math.min(100,player.mana/player.maxMana*100))+'%';document.getElementById('mpText').textContent=Math.floor(player.mana)+'/'+player.maxMana;document.getElementById('gold').textContent=gold;document.getElementById('kills').textContent=kills;document.getElementById('nexusHp').textContent=Math.max(0,Math.ceil(redNexus.hp/redNexus.max*100))+'%';updateSkillHud()}
-function toggleShop(show){document.getElementById('shop').style.display=show?'flex':'none';if(show){refreshKingdomStore();loadCatalog()}}
-document.getElementById('attack').onclick=attack;document.querySelectorAll('[data-skill]').forEach(b=>b.onclick=()=>skill(b.dataset.skill));document.getElementById('openShop').onclick=()=>toggleShop(true);document.getElementById('closeShop').onclick=()=>toggleShop(false);
+let shopVisible=false;
+const openPackagesDirectly=new URLSearchParams(location.search).get('loja')==='1';
+function toggleShop(show){
+ shopVisible=show;
+ document.getElementById('shop').style.display=show?'flex':'none';
+ if(show){refreshKingdomStore();loadCatalog();document.getElementById('storeTitle')?.focus()}
+}
+if(openPackagesDirectly){
+ document.getElementById('closeShop').textContent='Voltar ao Mercado';
+}
+
+document.getElementById('attack').onclick=attack;document.querySelectorAll('[data-skill]').forEach(b=>b.onclick=()=>skill(b.dataset.skill));document.getElementById('openShop').onclick=()=>toggleShop(true);document.getElementById('closeShop').onclick=()=>{if(openPackagesDirectly)location.assign('/market.html#official-shop');else toggleShop(false)};
 document.getElementById('buyDamage').onclick=()=>{if(gold<300)return;gold-=300;damageBonus+=25;updateHud()};document.getElementById('buyHealth').onclick=()=>{if(gold<250)return;gold-=250;healthBonus+=150;player.max+=150;player.hp=Math.min(player.max,player.hp+150);updateHud()};document.getElementById('buySpeed').onclick=()=>{if(gold<200)return;gold-=200;speedBonus+=2;updateHud()};
 document.getElementById('whatsapp').onclick=()=>window.open('https://wa.me/5547996531437?text='+encodeURIComponent('Olá! Quero consultar os pacotes e skins do Clash of Izzy.'),'_blank','noopener');
 function storeCard(title,description,buttonLabel,onClick,disabled=false,artId=null){
@@ -690,45 +700,81 @@ async function refreshKingdomStore(){
  catch(error){renderKingdomStore();const status=document.getElementById('storeStatus');if(status)status.textContent=error.message}
 }
 let paymentMethodStatus={known:false,mercadoPago:false,nubankPix:false};
+let purchaseBusy=false, paymentMethodsLoad=null, receiptSession=null;
+const requestKeysByProduct=new Map();
+async function paymentJson(url,options={},timeoutMs=12000){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{
+  const response=await fetch(url,{...options,signal:controller.signal,cache:'no-store'});
+  const data=await response.json().catch(error=>{
+   if(controller.signal.aborted)throw error;
+   return {};
+  });
+  return {response,data};
+ }catch{
+  throw new Error('Não foi possível conectar. Confira sua internet e tente novamente.');
+ }finally{clearTimeout(timer)}
+}
+function clearCheckoutLink(){
+ const link=document.getElementById('checkoutContinue');
+ if(link){link.hidden=true;link.removeAttribute('href')}
+ return link;
+}
 async function requestOfficialPurchase(item,kind,button){
+ if(purchaseBusy)return;
  const notice=document.getElementById('purchaseNotice');
+ const link=clearCheckoutLink();
  const supportButton=document.getElementById('pixSupportButton');if(supportButton)supportButton.hidden=true;
  const pixDetails=document.getElementById('pixPaymentDetails');if(pixDetails)pixDetails.hidden=true;
  const paymentMethod=document.getElementById('purchaseMethod')?.value==='pix'?'pix':'mercadopago_link';
- if(!paymentMethodStatus.known){notice.textContent='Verificando se o recebimento está habilitado. Tente novamente em instantes.';return}
+ if(!paymentMethodStatus.known){notice.textContent='Conferindo as formas de pagamento. Tente novamente em instantes.';void loadPaymentMethods();return}
  if(paymentMethod==='pix'&&!paymentMethodStatus.nubankPix){notice.textContent='Nubank Pix indisponível até a validação do recebedor e da conta.';return}
  if(paymentMethod==='mercadopago_link'&&!paymentMethodStatus.mercadoPago){notice.textContent='Mercado Pago indisponível até configurar o checkout e o webhook da conta autorizada.';return}
  const token=chatToken();
  if(!token){notice.textContent='Conecte seu reino antes de comprar.';return}
- const checkoutWindow=paymentMethod==='mercadopago_link'?window.open('about:blank','_blank'):null;
- if(checkoutWindow)checkoutWindow.opener=null;
+ purchaseBusy=true;
+ const methodSelect=document.getElementById('purchaseMethod');
+ if(methodSelect)methodSelect.disabled=true;
  button.disabled=true;notice.textContent='Registrando pedido seguro…';
+ let checkoutWindow=null;
  try{
-  const response=await fetch(API_BASE+'/store/purchase-request',{
+  if(receiptSession!==token){requestKeysByProduct.clear();receiptSession=token}
+  const scope=JSON.stringify([kind,item.id,paymentMethod]);
+  let requestKey=requestKeysByProduct.get(scope);
+  if(!requestKey){requestKey=crypto.randomUUID();requestKeysByProduct.set(scope,requestKey)}
+  if(paymentMethod==='mercadopago_link'){
+   try{checkoutWindow=window.open('about:blank','_blank');if(checkoutWindow)checkoutWindow.opener=null}catch{}
+  }
+  const {response,data:requestData}=await paymentJson(API_BASE+'/store/purchase-request',{
    method:'POST',
    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-   body:JSON.stringify({kind,itemId:item.id,requestKey:crypto.randomUUID(),paymentMethod})
+   body:JSON.stringify({kind,itemId:item.id,requestKey,paymentMethod})
   });
-  const requestData=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(requestData.error||'Não foi possível registrar o pedido.');
   const requestId=Number(requestData.request?.id);
   if(!Number.isSafeInteger(requestId)||requestId<1)throw new Error('O servidor não retornou um número de pedido válido.');
   if(String(requestData.request?.payment_method||'')!==paymentMethod)throw new Error('Há um pedido aberto em outra modalidade. Conclua ou resolva o pedido anterior antes de tentar novamente.');
+  if(requestData.request?.status&&requestData.request.status!=='pending'){
+   requestKeysByProduct.delete(scope);
+   if(checkoutWindow)checkoutWindow.close();
+   notice.textContent=requestData.request.status==='approved'
+    ?'Pedido #'+requestId+' já confirmado. Confira a entrega no seu reino.'
+    :'Pedido #'+requestId+' encerrado. Se ainda quiser comprar, toque no pacote novamente.';
+   return;
+  }
   if(paymentMethod==='pix'){
    const value=Number(requestData.request?.price_brl??item.price_brl);
    const amount=Number.isFinite(value)&&value>0?'R$ '+value.toFixed(2).replace('.',','):'valor a confirmar';
    notice.textContent='Pedido #'+requestId+' registrado, ainda não pago ('+amount+'). Solicite cobrança Nubank Pix no canal de suporte e aguarde a conferência do crédito no extrato antes da entrega.';
-   button.textContent='Pix pendente · Pedido #'+requestId;
    if(supportButton){supportButton.hidden=false;supportButton.onclick=()=>document.getElementById('whatsapp')?.click();}
    // The CPF Pix key is never shipped in HTML; only this authenticated pending order may read it.
    try{
-     const payResponse=await fetch(API_BASE+'/store/pix-instructions',{
+     const {response:payResponse,data:pay}=await paymentJson(API_BASE+'/store/pix-instructions',{
        method:'POST',
        headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
        body:JSON.stringify({requestId})
      });
      if(payResponse.ok){
-       const pay=await payResponse.json();
        if(typeof pay.pixKey==='string'&&/^\d{11}$/.test(pay.pixKey)){
          const pixField=document.getElementById('pixKeyValue');
          const pixSummary=document.getElementById('pixPaymentSummary');
@@ -740,24 +786,25 @@ async function requestOfficialPurchase(item,kind,button){
    }catch{ /* O pedido fica pendente; suporte continua disponível. */ }
    return;
   }
-  const checkoutResponse=await fetch(API_BASE+'/store/checkout',{
+  const {response:checkoutResponse,data:checkout}=await paymentJson(API_BASE+'/store/checkout',{
    method:'POST',
    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
    body:JSON.stringify({requestId})
   });
-  const checkout=await checkoutResponse.json().catch(()=>({}));
   if(!checkoutResponse.ok)throw new Error(checkout.error||'Checkout Mercado Pago indisponível.');
-  const checkoutUrl=new URL(String(checkout.checkoutUrl||''));
+  let checkoutUrl;
+  try{checkoutUrl=new URL(String(checkout.checkoutUrl||''))}catch{throw new Error('O endereço de pagamento não está disponível.')}
   if(checkoutUrl.protocol!=='https:'||!/^(?:[a-z0-9-]+\.)*mercadopago\.com(?:\.br)?$/i.test(checkoutUrl.hostname)||checkoutUrl.username||checkoutUrl.password||checkoutUrl.port)throw new Error('O servidor não retornou um endereço oficial do Mercado Pago.');
-  notice.textContent='Pedido #'+requestId+' criado. Finalize o pagamento no ambiente seguro do Mercado Pago; o item será liberado após a confirmação do webhook.';
-  button.textContent='Pagamento · Pedido #'+requestId;
-  if(checkoutWindow)checkoutWindow.location.href=checkoutUrl.href;
-  else window.location.assign(checkoutUrl.href);
+  notice.textContent='Pedido #'+requestId+' registrado. Pague com Pix ou cartão no Mercado Pago. A entrega é automática após confirmação. Se a janela não abrir, use o link abaixo.';
+  if(link){link.href=checkoutUrl.href;link.hidden=false}
+  try{if(checkoutWindow&&!checkoutWindow.closed)checkoutWindow.location.href=checkoutUrl.href}catch{}
  }catch(error){
   if(checkoutWindow)checkoutWindow.close();
-  notice.textContent=error.message+' O pedido fica preservado e pode ser tentado novamente quando o checkout estiver configurado.';
+  notice.textContent=error.message+' Você pode tentar novamente sem duplicar o pedido.';
+ }finally{
+  purchaseBusy=false;
+  if(methodSelect)methodSelect.disabled=!paymentMethodStatus.mercadoPago&&!paymentMethodStatus.nubankPix;
   button.disabled=false;
-  button.textContent='Tentar pagamento novamente';
  }
 }
 async function loadCatalog(){
@@ -809,33 +856,47 @@ async function loadCatalog(){
   }
  }catch(error){box.textContent='Não foi possível carregar o catálogo agora. Tente novamente mais tarde.'}
 }
-loadCatalog();
-async function loadPaymentMethods(){
+if(openPackagesDirectly)toggleShop(true);else loadCatalog();
+function loadPaymentMethods(){
+ if(paymentMethodsLoad)return paymentMethodsLoad;
  const select=document.getElementById('purchaseMethod');
  const pixOption=document.querySelector('#purchaseMethod option[value="pix"]');
  const mpOption=document.querySelector('#purchaseMethod option[value="mercadopago_link"]');
+ const retry=document.getElementById('retryPaymentMethods');
  if(!pixOption||!mpOption||!select)return;
- try{
-  const response=await fetch('/api/store/payment-methods',{cache:'no-store'});
-  if(!response.ok)throw new Error('Payment methods unavailable');
-  const methods=await response.json();
-  paymentMethodStatus={known:true,mercadoPago:methods.mercadoPago===true,nubankPix:methods.nubankPix===true};
- }catch{
-  paymentMethodStatus={known:true,mercadoPago:false,nubankPix:false};
- }
- mpOption.disabled=!paymentMethodStatus.mercadoPago;
- pixOption.disabled=!paymentMethodStatus.nubankPix;
- mpOption.textContent=paymentMethodStatus.mercadoPago?'Mercado Pago · checkout oficial':'Mercado Pago · aguardando configuração';
- pixOption.textContent=paymentMethodStatus.nubankPix?'Nubank Pix · cobrança assistida':'Nubank Pix · aguardando configuração';
- if(!paymentMethodStatus.mercadoPago&&paymentMethodStatus.nubankPix)select.value='pix';
- if(!paymentMethodStatus.mercadoPago&&!paymentMethodStatus.nubankPix){
-  select.disabled=true;
+ // Fail closed while the server confirms the available payment methods.
+ select.disabled=true;
+ if(retry)retry.disabled=true;
+ paymentMethodsLoad=(async()=>{
   const notice=document.getElementById('purchaseNotice');
-  if(notice)notice.textContent='Compras temporariamente indisponíveis: aguardando validação da conta recebedora e dos métodos de pagamento.';
- }else select.disabled=false;
+  try{
+   const {response,data:methods}=await paymentJson('/api/store/payment-methods');
+   if(!response.ok||typeof methods.mercadoPago!=='boolean'||typeof methods.nubankPix!=='boolean')throw new Error('Payment methods unavailable');
+   paymentMethodStatus={known:true,mercadoPago:methods.mercadoPago===true,nubankPix:methods.nubankPix===true};
+   if(notice&&!purchaseBusy)notice.textContent=methods.mercadoPago||methods.nubankPix
+    ?'Pedidos vinculados ao seu reino.':'Compras temporariamente indisponíveis.';
+   if(retry)retry.hidden=true;
+  }catch{
+   paymentMethodStatus={known:false,mercadoPago:false,nubankPix:false};
+   if(notice&&!purchaseBusy)notice.textContent='Não foi possível conferir os pagamentos. Atualize as formas de pagamento.';
+   if(retry)retry.hidden=false;
+  }finally{
+   mpOption.disabled=!paymentMethodStatus.mercadoPago;
+   pixOption.disabled=!paymentMethodStatus.nubankPix;
+   select.disabled=purchaseBusy||(mpOption.disabled&&pixOption.disabled);
+   if(!select.disabled&&((select.value==='pix'&&pixOption.disabled)||select.value!=='pix'&&mpOption.disabled))
+    select.value=mpOption.disabled?'pix':'mercadopago_link';
+   if(retry)retry.disabled=false;
+   paymentMethodsLoad=null;
+  }
+ })();
+ return paymentMethodsLoad;
 }
 void loadPaymentMethods();
+document.getElementById('retryPaymentMethods')?.addEventListener('click',()=>void loadPaymentMethods());
+window.addEventListener('online',()=>{if(!paymentMethodStatus.known)void loadPaymentMethods()});
 document.getElementById('purchaseMethod')?.addEventListener('change',()=>{
+ clearCheckoutLink();
  const button=document.getElementById('pixSupportButton');if(button)button.hidden=true;
  const details=document.getElementById('pixPaymentDetails');if(details)details.hidden=true;
 });
@@ -875,7 +936,7 @@ function adaptRenderResolution(dt){
  perfElapsed=0;perfFrames=0;
 }
 if(new URLSearchParams(location.search).get('debug')==='1'){const panel=document.createElement('div');panel.style.cssText='position:fixed;left:8px;top:8px;z-index:20;padding:6px 9px;background:#07111ddd;color:#bdf4c5;border:1px solid #6b9870;border-radius:6px;font:11px monospace;pointer-events:none';panel.textContent='Medição gráfica iniciando…';document.body.append(panel);window.mapDebugPanel=panel}
-let last=performance.now();function loop(now){if(document.hidden){last=now;return}const dt=Math.min(.04,(now-last)/1000);last=now;update(dt,now);updateMapChunks(dt);updateAssetAnimations(dt);renderer.render(scene,camera);adaptRenderResolution(dt)}renderer.setAnimationLoop(loop);
+let last=performance.now();function loop(now){if(document.hidden||shopVisible){last=now;return}const dt=Math.min(.04,(now-last)/1000);last=now;update(dt,now);updateMapChunks(dt);updateAssetAnimations(dt);renderer.render(scene,camera);adaptRenderResolution(dt)}renderer.setAnimationLoop(loop);
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)});
 updateHud();
 </script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));}</script>  <script src="/scripts/pwa-runtime.js" defer></script>

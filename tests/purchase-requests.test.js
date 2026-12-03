@@ -53,11 +53,11 @@ test("official store creates an auditable per-order Mercado Pago checkout", asyn
   assert.ok(arena.includes("Pedido #"));
   assert.ok(arena.includes("paymentMethod"));
   assert.ok(arena.includes("mercadopago_link"));
-  assert.ok(arena.includes("body:JSON.stringify({kind,itemId:item.id,requestKey:crypto.randomUUID(),paymentMethod})"));
+  assert.ok(arena.includes("body:JSON.stringify({kind,itemId:item.id,requestKey,paymentMethod})"));
   assert.ok(arena.includes("const requestId=Number(requestData.request?.id)"));
   assert.ok(arena.includes("body:JSON.stringify({requestId})"));
   assert.ok(arena.includes("checkoutUrl.protocol!=='https:'"));
-  assert.ok(arena.includes("o item será liberado após a confirmação do webhook"));
+  assert.ok(arena.includes("A entrega é automática após confirmação"));
   assert.ok(arena.includes("API_BASE+'/store/checkout'"));
   assert.ok(arena.includes("checkout.checkoutUrl"));
   assert.ok(arena.includes("API_BASE+'/store/purchase-request'"));

@@ -52,7 +52,11 @@ test('Pix requests remain pending and never call Mercado Pago checkout or auto-f
   const admin = await read('admin.html');
   assert.match(admin, /Conferi no extrato Nubank/);
   assert.match(arena, /if\(paymentMethod==='pix'\)/);
-  const pix = arena.slice(arena.indexOf("if(paymentMethod==='pix'){"), arena.indexOf("const checkoutResponse=await fetch(API_BASE+'/store/checkout'"));
+  const pixStart = arena.indexOf("if(paymentMethod==='pix'){");
+  const checkoutStart = arena.indexOf("const {response:checkoutResponse,data:checkout}=await paymentJson(API_BASE+'/store/checkout'", pixStart);
+  assert.ok(pixStart >= 0 && checkoutStart > pixStart, 'Pix branch and hosted checkout boundary must exist');
+  const pix = arena.slice(pixStart, checkoutStart);
+  assert.match(pix, /return;\s*\}\s*$/, 'Pix branch must return before hosted checkout');
   assert.ok(pix.length > 200);
   assert.doesNotMatch(pix, /store\/checkout|checkoutUrl/);
   assert.match(pix, /store\/pix-instructions/);
