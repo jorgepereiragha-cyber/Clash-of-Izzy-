@@ -158,12 +158,16 @@ test("the browser reuses a pending attack request ID after a network retry", asy
     "release event identity after success or detected rollover");
   const page = await readFile(new URL("../events.html", import.meta.url), "utf8");
   assert.ok(page.includes('id="discardPendingAttack"'), "provide explicit recovery for legacy pending requests");
-  assert.ok(client.includes('const legacy=Boolean(pendingRequestId&&!pendingEventId)'),
+  assert.ok(client.includes('const legacy=Boolean(pendingRequestId&&!pendingMatches())'),
     "unscoped legacy request IDs must never silently replay into a new weekend");
   assert.ok(client.includes('$("attack").disabled=busy||legacy'),
     "require explicit acknowledgment before creating a new attack after a legacy retry");
   assert.ok(client.includes('$("discardPendingAttack").addEventListener("click"'),
     "allow the player to discard a local retry only after a clear confirmation");
+  assert.ok(client.includes("pendingOwner?.playerId===currentOwner"));
+  assert.ok(client.includes("pendingOwner?.requestId===pendingRequestId"));
+  assert.ok(client.includes('sessionStorage.setItem("coi_angel_death_owner",JSON.stringify(pendingOwner))'));
+  assert.ok(client.includes("!sessionMatches()||(pendingRequestId&&!pendingMatches())"));
   assert.ok(client.includes("const units=pendingReplay?pendingAttackUnits:"),
     "user cannot silently change army composition for a pending idempotency key");
 });
@@ -225,4 +229,38 @@ test("Anjo da Morte distribui as baixas pelo exército inteiro, sem punir pilhas
   );
   assert.ok(splitStacks.troopsLost < splitStacks.totalTroops);
   assert.ok(Object.values(splitStacks.losses).every(loss => loss === 0 || loss === 1));
+});
+
+test("attack rejects missing or stale event identity before any mutation", async () => {
+  const source=await readFile(new URL("../worker.js",import.meta.url),"utf8");
+  const start=source.indexOf("async function angelDeathEventAttack(");
+  const end=source.indexOf("async function distributeAngelDeathRewards(",start);
+  assert.ok(start>=0&&end>start);
+  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+  const attack=new AsyncFunction("env","playerId","body","now","json","ANGEL_DEATH_EVENT",source.slice(start,end)+"\nreturn angelDeathEventAttack(env,playerId,body,now);");
+  const reads=[];
+  const db={prepare(sql){
+    assert.match(sql,/^SELECT /);
+    reads.push(sql);
+    return {bind(){return {first:async()=>{
+      if(sql.startsWith("SELECT id FROM players"))return {id:1};
+      if(sql.startsWith("SELECT * FROM kingdoms"))return {id:10};
+      if(sql.startsWith("SELECT id,boss_hp_remaining,status FROM world_events"))return {id:8,boss_hp_remaining:100,status:"active"};
+      throw Error("Unexpected query: "+sql);
+    }}}};
+  },batch(){throw Error("No mutations permitted for stale event");}};
+  const json=(body,status=200)=>({body,status});
+  const run=body=>attack({DB:db},"one",{requestId:"11111111-1111-4111-8111-111111111111",units:{militia_1:1},...body},new Date("2026-12-26T12:00:00Z"),json,ANGEL_DEATH_EVENT);
+  for(const body of [{},{eventId:null},{eventId:"8"},{eventId:0}]){
+    const response=await run(body);
+    assert.equal(response.status,400);
+    assert.equal(response.body.code,"EVENT_ATTACK_CYCLE_REQUIRED");
+  }
+  assert.equal(reads.length,0);
+  const response=await run({eventId:7});
+  assert.equal(response.status,409);
+  assert.equal(response.body.code,"EVENT_ATTACK_CYCLE_MISMATCH");
+  assert.equal(reads.length,3);
+  const client=await readFile(new URL("../events.js",import.meta.url),"utf8");
+  assert.ok(client.includes("requestId:pendingRequestId,eventId:pendingEventId,units:pendingAttackUnits"));
 });
