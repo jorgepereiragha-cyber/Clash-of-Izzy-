@@ -33,7 +33,8 @@ export async function dailyEventPreview(env,playerId,now=new Date()){
   const calendar=dailyEventCalendar(now);
   const queueType=objectivesByQueue[calendar.current.objective];
   const expedition=calendar.current.objective==="expedition_completed";
-  if(!queueType&&!expedition)return calendar;
+  const monster=calendar.current.objective==="monster_defeated";
+  if(!queueType&&!expedition&&!monster)return calendar;
   try{
     // A loaded return counts only after its atomic settlement. The persisted
     // phase timestamp is the effective return time in Unix seconds, not ISO text.
@@ -43,6 +44,14 @@ export async function dailyEventPreview(env,playerId,now=new Date()){
       WHERE p.player_id=? AND e.phase='completed' AND e.cargo_amount>0
         AND e.cargo_resource IS NOT NULL AND e.phase_started_at>=? AND e.phase_started_at<?
       LIMIT 1`).bind(playerId,Date.parse(calendar.current.startsAt)/1000,Date.parse(calendar.current.endsAt)/1000).first():
+      monster?await env.DB.prepare(`SELECT 1 AS completed FROM players p
+      JOIN kingdoms k ON k.player_id=p.id
+      JOIN marches m ON m.kingdom_id=k.id
+      JOIN monster_hunt_marches h ON h.march_id=m.id
+      WHERE p.player_id=? AND m.status='completed' AND m.resolution_token IS NOT NULL
+        AND h.outcome='victory' AND h.damage_dealt>0
+        AND m.resolved_at>=? AND m.resolved_at<?
+      LIMIT 1`).bind(playerId,calendar.current.startsAt,calendar.current.endsAt).first():
       await env.DB.prepare(`SELECT 1 AS completed FROM players p
       JOIN kingdoms k ON k.player_id=p.id
       JOIN kingdom_queues q ON q.kingdom_id=k.id

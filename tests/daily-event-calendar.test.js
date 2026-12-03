@@ -47,7 +47,7 @@ test("Worker exposes the calendar only to authenticated, invited beta sessions; 
             if (query.startsWith("INSERT INTO api_rate_limits")) {writes.push("rate");return {request_count:1,window_started_at:params[1]};}
             if (query.startsWith("SELECT id FROM world_events WHERE event_key=? AND starts_at=?")) return {id:1};
             if (query.startsWith("SELECT id,event_key,starts_at,ends_at,status,boss_hp_total")) return null;
-            if (query.includes("JOIN kingdom_queues q") || query.includes("JOIN resource_expeditions e")) {assert.equal(params[0],"qa-calendar");return {completed:1};}
+            if (query.includes("JOIN kingdom_queues q") || query.includes("JOIN resource_expeditions e") || query.includes("JOIN monster_hunt_marches h")) {assert.equal(params[0],"qa-calendar");return {completed:1};}
             throw new Error("Unexpected read: "+query);
           },
           async run() {
@@ -109,7 +109,7 @@ test("daily objective uses only settled owner-specific training or research insi
   const monday="2026-12-28T12:00:00Z", thursday="2026-12-31T12:00:00Z";
   const status=async(owner,when)=>(await dailyEventPreview(env,owner,when)).progress?.status;
   assert.equal(await dailyEventPreview({...env,ENVIRONMENT:"production"},"one",monday),null);
-  assert.equal(await status("one","2026-12-29T12:00:00Z"),undefined);
+  assert.equal(await status("one","2027-01-01T12:00:00Z"),undefined);
   assert.equal(queries,0);
   insert.run(1,20,"training","completed","2026-12-28T00:00:00.000Z","other");
   insert.run(2,10,"training","completed","2026-12-27T23:59:59.999Z","previous");
@@ -174,4 +174,45 @@ test("Expedição Real uses only owner-specific settled loaded returns within th
   assert.equal(result.combatBonusesEnabled,false);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_expeditions").get().n,7);
   assert.equal(reads,4);
+});
+
+test("Caçada Imperial counts only the owner's atomically settled victories inside the UTC day",async t=>{
+  const {DatabaseSync}=await import("node:sqlite");
+  const db=new DatabaseSync(":memory:");
+  t.after(()=>db.close());
+  db.exec(`CREATE TABLE players(id INTEGER PRIMARY KEY,player_id TEXT);
+    CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,player_id INTEGER);
+    CREATE TABLE marches(id INTEGER PRIMARY KEY,kingdom_id INTEGER,status TEXT,resolved_at TEXT,resolution_token TEXT);
+    CREATE TABLE monster_hunt_marches(march_id INTEGER PRIMARY KEY,outcome TEXT,damage_dealt INTEGER);
+    INSERT INTO players VALUES(1,'one'),(2,'two');
+    INSERT INTO kingdoms VALUES(10,1),(20,2);`);
+  const env={ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
+    assert.match(sql,/^SELECT /);
+    return {bind(...args){return {first:async()=>db.prepare(sql).get(...args)||null};}};
+  }}};
+  const start="2026-12-29T00:00:00.000Z",end="2026-12-30T00:00:00.000Z";
+  const now="2026-12-29T12:00:00Z";
+  const add=(id,owner,status,when,token,outcome,damage)=>{
+    db.prepare("INSERT INTO marches VALUES(?,?,?,?,?)").run(id,owner,status,when,token);
+    db.prepare("INSERT INTO monster_hunt_marches VALUES(?,?,?)").run(id,outcome,damage);
+  };
+  const status=async owner=>(await dailyEventPreview(env,owner,now)).progress.status;
+  add(1,20,"completed",start,"other","victory",10);
+  add(2,10,"completed","2026-12-28T23:59:59.999Z","previous","victory",10);
+  add(3,10,"completed",end,"next","victory",10);
+  add(4,10,"completed",start,"wounded","wounded",5);
+  add(5,10,"completed",start,null,"victory",10);
+  add(6,10,"marching",start,"not-settled","victory",10);
+  add(7,10,"completed",start,"zero","victory",0);
+  add(8,10,"completed",start,"unavailable","unavailable",0);
+  assert.equal(await status("one"),"pending");
+  assert.equal(await status("two"),"completed");
+  add(9,10,"completed",start,"victory","victory",10);
+  const result=await dailyEventPreview(env,"one",now);
+  assert.equal(result.progress.status,"completed");
+  assert.equal(result.progress.instanceKey,result.current.instanceKey);
+  assert.deepEqual(await dailyEventPreview(env,"one",now),result);
+  assert.equal(result.rewardsEnabled,false);
+  assert.equal(result.combatBonusesEnabled,false);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM marches").get().n,9);
 });
