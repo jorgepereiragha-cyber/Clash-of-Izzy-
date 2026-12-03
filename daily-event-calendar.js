@@ -11,7 +11,9 @@ const rows=[
 ];
 export const DAILY_EVENTS=Object.freeze(rows.map(([key,name,objective,attackBonusPercent],index)=>
   Object.freeze({key,name,objective,attackBonusPercent,weekday:index+1})));
-export const dailyEventsPreviewEnabled=env=>env?.ENVIRONMENT==="beta"&&env?.DAILY_EVENTS_PREVIEW_ENABLED==="true";
+export const dailyEventsPreviewEnabled=env=>env?.ENVIRONMENT==="beta"&&env?.INVITE_ONLY==="true"&&env?.DAILY_EVENTS_PREVIEW_ENABLED==="true";
+// Explicit opt-in: cannot activate on production or an unrestricted beta.
+export const dailyPveBonusEnabled=env=>dailyEventsPreviewEnabled(env)&&env?.DAILY_PVE_ATTACK_BONUS_ENABLED==="true";
 const DAY=86400000;
 export function dailyEventAt(now=new Date()){
   const date=new Date(now);
@@ -30,7 +32,7 @@ export function dailyEventCalendar(now=new Date()){
 const objectivesByQueue = Object.freeze({training_completed:"training",research_completed:"research"});
 export async function dailyEventPreview(env,playerId,now=new Date()){
   if(!dailyEventsPreviewEnabled(env))return null;
-  const calendar=dailyEventCalendar(now);
+  const calendar={...dailyEventCalendar(now),combatBonusesEnabled:dailyPveBonusEnabled(env)};
   const nowIso=new Date(now).toISOString();
   const queueType=objectivesByQueue[calendar.current.objective];
   const expedition=calendar.current.objective==="expedition_completed";
@@ -110,7 +112,12 @@ export function planDailyAttackBonus({basePercent,scope,now,enabled=false}={}){
 // Server-only territory PvE experiment; never read a bonus or date from a client.
 // The actual effective bonus is bounded per troop stack after science and gear.
 export function territoryDailyAttackBonus(env, resolvedAt) {
-  const enabled=env?.ENVIRONMENT==="beta" && env?.INVITE_ONLY==="true" &&
-    env?.DAILY_EVENTS_PREVIEW_ENABLED==="true" && env?.DAILY_PVE_ATTACK_BONUS_ENABLED==="true";
-  return planDailyAttackBonus({basePercent:0,scope:"pve",now:resolvedAt,enabled});
+  return planDailyAttackBonus({basePercent:0,scope:"pve",now:resolvedAt,enabled:dailyPveBonusEnabled(env)});
+}
+
+// Preserve existing bonuses above the daily additive ceiling. Do not lower legacy
+// combat stats or apply a second cap to unrelated combat systems.
+export function dailyPveAttackPercent(env,basePercent,now){
+  if(!dailyPveBonusEnabled(env)||!Number.isFinite(basePercent)||basePercent<0||basePercent>=30)return basePercent;
+  return planDailyAttackBonus({basePercent,scope:"pve",now,enabled:true}).totalPercent;
 }

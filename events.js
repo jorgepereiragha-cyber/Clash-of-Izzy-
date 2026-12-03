@@ -81,7 +81,8 @@ function renderDailyCalendar(){
   Number.isFinite(Date.parse(event.endsAt))&&Date.parse(event.endsAt)>Date.parse(event.startsAt)&&
   [3,5].includes(event.attackBonusPercent));
  const progress=typeof calendar.current.instanceKey==="string"&&calendar.progress?.instanceKey===calendar.current.instanceKey?calendar.progress:null;
- const key=JSON.stringify([entries.map(event=>[event.name,event.objective,event.startsAt,event.endsAt,event.attackBonusPercent]),progress?.status,dailyCalendarStale]);
+ const combatActive=calendar.combatBonusesEnabled===true&&!dailyCalendarStale;
+ const key=JSON.stringify([entries.map(event=>[event.name,event.objective,event.startsAt,event.endsAt,event.attackBonusPercent]),progress?.status,dailyCalendarStale,combatActive]);
  if(root&&!root.hidden&&dailyCalendarRenderKey===key)return;
  if(!root){
   root=make("section","panel");
@@ -92,7 +93,7 @@ function renderDailyCalendar(){
  root.hidden=false;
  const title=make("h2","","Calendário de atividades diárias");
  title.id="dailyCalendarTitle";
- root.replaceChildren(title,make("p","muted","Rotação automática do servidor · virada às 00h UTC (21h em Brasília, UTC−3). Prévia: bônus e recompensas ainda não estão ativos."));
+ root.replaceChildren(title,make("p","muted",combatActive?"Rotação automática do servidor · virada às 00h UTC (21h em Brasília, UTC−3). Bônus ativo nas caçadas, no chefe de fim de semana e contra territórios neutros, respeitando o limite de ataque. Recompensas diárias ainda desativadas.":"Rotação automática do servidor · virada às 00h UTC (21h em Brasília, UTC−3). Prévia: bônus e recompensas ainda não estão ativos."));
  if(dailyCalendarStale){
   const warning=make("p","muted","Calendário desatualizado: aguardando confirmação do servidor. Não considere o evento ou progresso anterior como atual.");
   warning.setAttribute("role","status");
@@ -103,7 +104,7 @@ function renderDailyCalendar(){
   const objective=Object.hasOwn(DAILY_OBJECTIVE_LABELS,event.objective)?DAILY_OBJECTIVE_LABELS[event.objective]:"Objetivo em preparação";
   card.append(make("span","",index===0&&event===calendar.current?(dailyCalendarStale?"Último evento confirmado":"Evento atual"):(dailyCalendarStale?"Previsão · ":"Próximo · ")+dateLabel(event.startsAt)),
    make("b","",event.name),make("span","","Objetivo: "+objective),
-   make("span","","Bônus de ataque PvE previsto: +"+event.attackBonusPercent+"% · até "+dateLabel(event.endsAt)));
+   make("span","",(combatActive&&event===calendar.current?"Bônus de ataque PvE: até +":"Bônus de ataque PvE previsto: +")+event.attackBonusPercent+"% · até "+dateLabel(event.endsAt)));
   if(event===calendar.current&&progress&&!dailyCalendarStale){
    const label=progress.status==="completed"?"Objetivo concluído no servidor."
     :progress.status==="pending"?"Objetivo em andamento."

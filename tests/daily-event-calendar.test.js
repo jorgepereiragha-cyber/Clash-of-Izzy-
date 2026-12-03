@@ -16,7 +16,7 @@ test("calendar exposes no active rewards or combat grants; gate fails closed",()
   assert.equal(dailyEventCalendar().combatBonusesEnabled,false);
   for(const env of [{},{ENVIRONMENT:"production",DAILY_EVENTS_PREVIEW_ENABLED:"true"},{ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:true}])
     assert.equal(dailyEventsPreviewEnabled(env),false);
-  assert.equal(dailyEventsPreviewEnabled({ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true"}),true);
+  assert.equal(dailyEventsPreviewEnabled({ENVIRONMENT:"beta",INVITE_ONLY:"true",DAILY_EVENTS_PREVIEW_ENABLED:"true"}),true);
 });
 test("attack planning obeys 30 percent cap, scope, and explicit switch",()=>{
   for(const event of [dailyEventCalendar("2026-12-28"),dailyEventCalendar("2026-12-29")]){
@@ -100,7 +100,7 @@ test("daily objective uses only settled owner-specific training or research insi
     INSERT INTO players VALUES(1,'one'),(2,'two');
     INSERT INTO kingdoms VALUES(10,1),(20,2);`);
   let queries=0;
-  const env={ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
+  const env={ENVIRONMENT:"beta",INVITE_ONLY:"true",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
     queries++;
     assert.match(sql,/^SELECT /);
     return {bind(...params){return {first:async()=>db.prepare(sql).get(...params)||null};}};
@@ -152,7 +152,7 @@ test("Expedição Real uses only owner-specific settled loaded returns within th
     VALUES(?,?,'node_001',?,'{}',0,0,1,1,?,?,?,?,?)`);
   const start=Date.parse("2026-12-30T00:00:00Z")/1000, end=start+86400;
   let reads=0;
-  const env={ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
+  const env={ENVIRONMENT:"beta",INVITE_ONLY:"true",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
     reads++;assert.match(sql,/^SELECT /);
     return {bind(...params){return {first:async()=>db.prepare(sql).get(...params)||null};}};
   }}};
@@ -188,7 +188,7 @@ test("Caçada Imperial counts only the owner's atomically settled victories insi
     CREATE TABLE monster_hunt_marches(march_id INTEGER PRIMARY KEY,outcome TEXT,damage_dealt INTEGER);
     INSERT INTO players VALUES(1,'one'),(2,'two');
     INSERT INTO kingdoms VALUES(10,1),(20,2);`);
-  const env={ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
+  const env={ENVIRONMENT:"beta",INVITE_ONLY:"true",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
     assert.match(sql,/^SELECT /);
     return {bind(...args){return {first:async()=>db.prepare(sql).get(...args)||null};}};
   }}};
@@ -232,7 +232,7 @@ test("Sunday counts only this weekend's defeated boss and the player's settled c
  INSERT INTO world_events VALUES(1,'angel_of_death','2026-12-18T21:00:00.000Z','2026-12-21T03:00:00.000Z',0,'2026-12-20T10:00:00.000Z'),
  (2,'angel_of_death','2026-12-25T21:00:00.000Z','2026-12-28T03:00:00.000Z',500,NULL);
  INSERT INTO world_event_participants VALUES(1,10,1,20),(2,10,2,20),(2,30,1,0);`);
- const env={ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
+ const env={ENVIRONMENT:"beta",INVITE_ONLY:"true",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
   assert.match(sql,/^SELECT /);
   return {bind(...args){return {first:async()=>db.prepare(sql).get(...args)||null}}};
  }}};
@@ -271,7 +271,7 @@ test("Friday and Saturday read committed owner-specific records without carrying
       (10,'food',-100,'doação para aliança','2026-12-26 17:00:00'),
       (10,'food',100,'doação para aliança','2026-12-26 01:00:00'),
       (10,'food',-100,'outro débito','2026-12-26 01:00:00');`);
-  const env={ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
+  const env={ENVIRONMENT:"beta",INVITE_ONLY:"true",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
     assert.match(sql,/^SELECT /);
     return {bind(...args){return {first:async()=>db.prepare(sql).get(...args)||null}}};
   }}};
@@ -332,4 +332,32 @@ test("only neutral territory PvE connects the daily bonus and records it for rep
   assert.ok(branch.includes('target.territory_kind!=="throne"'));
   assert.ok(branch.includes('territoryDailyAttackBonus(env,resolvedAt)'));
   assert.ok(branch.includes('daily_attack:dailyAttack'));
+});
+
+test("daily PvE bonus requires all four server flags and never reduces existing damage", async()=>{
+ const {dailyPveBonusEnabled,dailyPveAttackPercent}=await import("../daily-event-calendar.js");
+ const {calculateHuntDamage}=await import("../monster-hunt-policy.js");
+ const beta={ENVIRONMENT:"beta",INVITE_ONLY:"true",DAILY_EVENTS_PREVIEW_ENABLED:"true",DAILY_PVE_ATTACK_BONUS_ENABLED:"true"};
+ for(const patch of [{ENVIRONMENT:"production"},{INVITE_ONLY:"false"},{DAILY_EVENTS_PREVIEW_ENABLED:"false"},{DAILY_PVE_ATTACK_BONUS_ENABLED:"false"},{DAILY_PVE_ATTACK_BONUS_ENABLED:true}]){
+   const env={...beta,...patch};
+   assert.equal(dailyPveBonusEnabled(env),false);
+   assert.equal(dailyPveAttackPercent(env,10,"2026-12-29T00:00:00Z"),10);
+ }
+ assert.equal(dailyPveBonusEnabled(beta),true);
+ for(let i=0;i<7;i++){
+   const now=Date.UTC(2026,11,28+i);
+   const bonus=DAILY_EVENTS[i].attackBonusPercent;
+   assert.equal(dailyPveAttackPercent(beta,0,now),bonus);
+   assert.equal(dailyPveAttackPercent(beta,29,now),30);
+   assert.equal(dailyPveAttackPercent(beta,35,now),35);
+   const units={militia:30};
+   const damage=calculateHuntDamage(units);
+   assert.equal(calculateHuntDamage(units,{},{},{env:beta,now}),Math.floor(damage*(1+bonus/100)));
+   assert.equal(calculateHuntDamage(units,{attackPercent:35},{},{env:beta,now}),calculateHuntDamage(units,{attackPercent:35}));
+ }
+ assert.equal(dailyPveAttackPercent(beta,0,"2026-12-28T23:59:59.999Z"),3);
+ assert.equal(dailyPveAttackPercent(beta,0,"2026-12-29T00:00:00Z"),5);
+ const preview=await dailyEventPreview({...beta,DB:{prepare(){return {bind(){return {first:async()=>null}}}}}},"qa","2026-12-29T00:00:00Z");
+ assert.equal(preview.combatBonusesEnabled,true);
+ assert.equal(preview.rewardsEnabled,false);
 });
