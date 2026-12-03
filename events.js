@@ -41,7 +41,7 @@ const DAILY_OBJECTIVE_LABELS=Object.freeze({
  alliance_contribution:"Doar recursos à aliança",
  pve_boss_defeated:"Contribua para derrotar o Anjo da Morte da edição atual"
 });
-let dailyCalendarRenderKey=null;
+let dailyCalendarRenderKey=null, dailyCalendarStale=false;
 function renderDailyCalendar(){
  const calendar=eventState?.dailyCalendar;
  let root=$("dailyEventCalendar");
@@ -55,7 +55,7 @@ function renderDailyCalendar(){
   Number.isFinite(Date.parse(event.endsAt))&&Date.parse(event.endsAt)>Date.parse(event.startsAt)&&
   [3,5].includes(event.attackBonusPercent));
  const progress=typeof calendar.current.instanceKey==="string"&&calendar.progress?.instanceKey===calendar.current.instanceKey?calendar.progress:null;
- const key=JSON.stringify([entries.map(event=>[event.name,event.objective,event.startsAt,event.endsAt,event.attackBonusPercent]),progress?.status]);
+ const key=JSON.stringify([entries.map(event=>[event.name,event.objective,event.startsAt,event.endsAt,event.attackBonusPercent]),progress?.status,dailyCalendarStale]);
  if(root&&!root.hidden&&dailyCalendarRenderKey===key)return;
  if(!root){
   root=make("section","panel");
@@ -67,13 +67,18 @@ function renderDailyCalendar(){
  const title=make("h2","","Calendário de atividades diárias");
  title.id="dailyCalendarTitle";
  root.replaceChildren(title,make("p","muted","Rotação automática do servidor · virada às 00h UTC (21h em Brasília, UTC−3). Prévia: bônus e recompensas ainda não estão ativos."));
+ if(dailyCalendarStale){
+  const warning=make("p","muted","Calendário desatualizado: aguardando confirmação do servidor. Não considere o evento ou progresso anterior como atual.");
+  warning.setAttribute("role","status");
+  root.append(warning);
+ }
  for(const [index,event] of entries.entries()){
   const card=make("div","stat");
   const objective=Object.hasOwn(DAILY_OBJECTIVE_LABELS,event.objective)?DAILY_OBJECTIVE_LABELS[event.objective]:"Objetivo em preparação";
-  card.append(make("span","",index===0&&event===calendar.current?"Evento atual":"Próximo · "+dateLabel(event.startsAt)),
+  card.append(make("span","",index===0&&event===calendar.current?(dailyCalendarStale?"Último evento confirmado":"Evento atual"):(dailyCalendarStale?"Previsão · ":"Próximo · ")+dateLabel(event.startsAt)),
    make("b","",event.name),make("span","","Objetivo: "+objective),
    make("span","","Bônus de ataque PvE previsto: +"+event.attackBonusPercent+"% · até "+dateLabel(event.endsAt)));
-  if(event===calendar.current&&progress){
+  if(event===calendar.current&&progress&&!dailyCalendarStale){
    const label=progress.status==="completed"?"Objetivo concluído no servidor."
     :progress.status==="pending"?"Objetivo em andamento."
     :progress.status==="unavailable"?"Progresso temporariamente indisponível.":null;
@@ -84,7 +89,7 @@ function renderDailyCalendar(){
  dailyCalendarRenderKey=key;
 }
 function render(){renderDailyCalendar();renderWorldEventCards({eventState,valhallaConfig});const event=eventState?.event;if(!event){$("eventStatus").textContent="Evento aguardando calendário";$("bossHpText").textContent="O calendário mundial será sincronizado em instantes.";updateAttackButton();return;}const active=event.status==="active"&&Number(event.boss_hp_remaining)>0;const status=event.status==="scheduled"?"AGENDADO":event.status==="completed"?"ENCERRADO":Number(event.boss_hp_remaining)<=0?"CHEFE DERROTADO":"EM ANDAMENTO";$("eventStatus").textContent=status;$("schedule").textContent=dateLabel(event.starts_at)+" até "+dateLabel(event.ends_at)+" · Horário de Brasília";const hp=Math.max(0,Number(event.boss_hp_remaining||0)),max=Math.max(1,Number(event.boss_hp_total||1)),percent=Math.max(0,Math.min(100,hp/max*100));$("bossHpBar").style.width=percent+"%";$("bossHpText").textContent=fmt(hp)+" / "+fmt(max)+" pontos de vida · "+percent.toFixed(4).replace(".",",")+"% restantes";const p=eventState.participant||{};$("myScore").textContent=fmt(p.score);$("myRank").textContent=p.rank?fmt(p.rank)+"º":"—";$("myAttacks").textContent=fmt(p.attacks);$("myLosses").textContent=fmt(p.troops_lost);const essence=(state?.inventoryItems||[]).find(item=>item.item_key==="death_essence");$("myEssence").textContent=fmt(essence?.quantity);renderLeaderboard();renderCountdown();renderTroops();updateAttackButton();if(!active&&event.status==="active")message("O chefe foi derrotado. A classificação permanece aberta até o encerramento do fim de semana.");}
-async function refresh(force=false){if(busy&&!force)return;const generation=++refreshGeneration;try{const [game,event,seasonConfig]=await Promise.all([request("/game/state"),request("/game/event"),loadValhallaEventConfig().catch(()=>valhallaConfig)]);if(generation!==refreshGeneration)return;state=game.state||game;eventState=event;valhallaConfig=seasonConfig;
+async function refresh(force=false){if(busy&&!force)return;const generation=++refreshGeneration;try{const [game,event,seasonConfig]=await Promise.all([request("/game/state"),request("/game/event"),loadValhallaEventConfig().catch(()=>valhallaConfig)]);if(generation!==refreshGeneration)return;state=game.state||game;eventState=event;valhallaConfig=seasonConfig;dailyCalendarStale=false;
  const currentEventId=Number(eventState?.event?.id);
  if(pendingRequestId&&pendingEventId&&Number.isSafeInteger(currentEventId)&&currentEventId>0&&currentEventId!==pendingEventId){
   // A completed weekend's idempotency key must never be reused in a new event.
@@ -92,7 +97,7 @@ async function refresh(force=false){if(busy&&!force)return;const generation=++re
   try{sessionStorage.removeItem("coi_angel_death_request");sessionStorage.removeItem("coi_angel_death_units");sessionStorage.removeItem("coi_angel_death_event_id");}catch{}
   message("Tentativa pendente de outro ciclo descartada. Consulte o resultado anterior antes de enviar novas tropas.");
  }
- render();return true;}catch(error){if(generation===refreshGeneration)message(error.message,true);return false;}}
+ render();return true;}catch(error){if(generation===refreshGeneration){dailyCalendarStale=true;renderDailyCalendar();message(error.message,true);}return false;}}
 async function attack(){
  if(busy)return;
  const pendingReplay=Boolean(pendingRequestId&&pendingAttackUnits);

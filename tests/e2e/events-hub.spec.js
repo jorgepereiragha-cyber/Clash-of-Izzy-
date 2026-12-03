@@ -86,3 +86,30 @@ test("calendário diário aparece apenas quando o servidor o fornece e não anun
  await page.locator("#refresh").click();
  await expect(calendar).toBeHidden();
 });
+
+
+test("calendário não apresenta progresso antigo como atual após falha e recupera o novo ciclo do servidor",async({page})=>{
+ await page.setViewportSize({width:360,height:780});
+ await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),SESSION_TOKEN);
+ await page.route("**/api/game/state",route=>route.fulfill({json:{state:{troops:[],inventoryItems:[]}}}));
+ await page.route("**/api/config/valhalla",route=>route.fulfill({json:{active:false}}));
+ const monday={name:"Ascensão Militar",instanceKey:"ascensao_militar:2026-12-28",objective:"training_completed",startsAt:"2026-12-28T00:00:00Z",endsAt:"2026-12-29T00:00:00Z",attackBonusPercent:3};
+ const tuesday={name:"Caçada Imperial",instanceKey:"cacada_imperial:2026-12-29",objective:"monster_defeated",startsAt:"2026-12-29T00:00:00Z",endsAt:"2026-12-30T00:00:00Z",attackBonusPercent:5};
+ let current=monday, offline=false, progress="completed";
+ await page.route("**/api/game/event",route=>offline?route.fulfill({status:503,json:{error:"Servidor indisponível"}}):route.fulfill({json:{event:null,participant:null,leaderboard:[],dailyCalendar:{current,upcoming:[],progress:{instanceKey:current.instanceKey,status:progress},rewardsEnabled:false,combatBonusesEnabled:false}}}));
+ await page.goto("/events.html");
+ const calendar=page.locator("#dailyEventCalendar");
+ await expect(calendar).toContainText("Objetivo concluído no servidor.");
+ offline=true;
+ await page.locator("#refresh").click();
+ await expect(calendar.getByRole("status")).toContainText("Calendário desatualizado");
+ await expect(calendar).toContainText("Último evento confirmado");
+ await expect(calendar).not.toContainText("Objetivo concluído no servidor.");
+ current=tuesday;progress="pending";offline=false;
+ await page.locator("#refresh").click();
+ await expect(calendar).toContainText("Caçada Imperial");
+ await expect(calendar).toContainText("Evento atual");
+ await expect(calendar).toContainText("Objetivo em andamento.");
+ await expect(calendar.getByRole("status")).toHaveCount(0);
+ await expect(calendar).not.toContainText("Ascensão Militar");
+});
