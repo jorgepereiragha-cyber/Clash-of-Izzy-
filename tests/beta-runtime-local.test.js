@@ -10,6 +10,7 @@ import path from "node:path";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import { receiptSchema } from "../hospital-policy.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const wrangler = path.join(root, "node_modules", "wrangler", "bin", "wrangler.js");
@@ -104,6 +105,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.notEqual(testUuid, production.previews.d1_databases[0].database_id);
     // The placeholder is replaced ONLY in this disposable local config.
     original.d1_databases[0].database_id = testUuid;
+    original.vars.HOSPITAL_IDEMPOTENT_WRITES_ENABLED="true"; // disposable local fixture only
     await writeFile(cfgFile, JSON.stringify(original, null, 2));
 
     const config = path.basename(cfgFile);
@@ -111,6 +113,10 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     await command([...common, "migrations", "apply", "clash-of-izzy-beta-db", "--local", "--persist-to", persist]);
     await command([...common, "execute", "clash-of-izzy-beta-db", "--local",
       "--persist-to", persist, "--file", "beta/schema.sql"]);
+    // Unnumbered candidate schema: no remote migration or ledger allocation.
+    const receiptFixture=path.join(persist,"hospital-receipts-local.sql");
+    await writeFile(receiptFixture,receiptSchema);
+    await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--file",receiptFixture]);
     const inviteHash = createHash("sha256").update(testInvite).digest("hex");
     const insert = "INSERT INTO beta_invites(code_hash,max_uses) VALUES('" + inviteHash + "',1)";
     await command([...common, "execute", "clash-of-izzy-beta-db", "--local",
@@ -1185,7 +1191,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     const beforeHeal=await getStateFor(cookie,start.data.token);
     const patient=beforeHeal.hospital.patients.find(x=>x.unit==="militia"&&x.tier===1);
     assert.ok(patient&&patient.wounded>=5);
-    const heal={type:"hospital_heal",unit:"militia",tier:1,quantity:5,expectedWounded:patient.wounded};
+    const heal={type:"hospital_heal",requestId:randomUUID(),unit:"militia",tier:1,quantity:5,expectedWounded:patient.wounded};
     const hospitalSnapshot=async()=>{
       const raw=await command([...common,"execute","clash-of-izzy-beta-db","--local",
         "--persist-to",persist,"--json","--command",
@@ -1209,21 +1215,37 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
       await localSql("DROP TRIGGER fail_hospital_local");
     }
     const healRace=await Promise.all([actionFor(cookie,start.data.token,heal),actionFor(cookie,start.data.token,heal)]);
-    assert.deepEqual(healRace.map(x=>x.status).sort((a,b)=>a-b),[200,409]);
+    assert.deepEqual(healRace.map(x=>x.status),[200,200]);
+    assert.deepEqual(healRace.map(x=>x.data.replay).sort(),[false,true]);
+    assert.deepEqual(healRace[0].data.receipt,healRace[1].data.receipt);
     const oneHeal=await hospitalSnapshot();
     assert.equal(oneHeal.quantity,originalHospital.quantity+5);
     assert.equal(oneHeal.wounded,originalHospital.wounded-5);
     assert.equal(oneHeal.receipts,originalHospital.receipts+1);
     assert.ok(oneHeal.debits>originalHospital.debits);
     assert.equal(originalHospital.food-oneHeal.food,oneHeal.debits-originalHospital.debits);
-    assert.equal((await actionFor(cookie,start.data.token,heal)).status,409);
+    const replayHeal=await actionFor(cookie,start.data.token,heal);
+    assert.equal(replayHeal.status,200);
+    assert.equal(replayHeal.data.replay,true);
+    assert.deepEqual(replayHeal.data.receipt,healRace[0].data.receipt);
+    const conflictHeal=await actionFor(cookie,start.data.token,{...heal,quantity:1});
+    assert.equal(conflictHeal.status,409);
+    assert.equal(conflictHeal.data.code,"IDEMPOTENCY_PAYLOAD_MISMATCH");
+    assert.equal((await actionFor(cookie,start.data.token,{...heal,requestId:undefined})).status,400);
     assert.deepEqual(await hospitalSnapshot(),oneHeal,"repeating the request cannot debit food or heal troops again");
+    await localSql("UPDATE army_units SET quantity=quantity-5,wounded=wounded+5 WHERE kingdom_id="+queueRealm+" AND unit_type='militia' AND tier=1");
+    const replenishedHospital=await hospitalSnapshot();
+    const replenishedReplay=await actionFor(cookie,start.data.token,heal);
+    assert.equal(replenishedReplay.status,200);
+    assert.equal(replenishedReplay.data.replay,true);
+    assert.deepEqual(await hospitalSnapshot(),replenishedHospital,"new wounded troops must not make an old key executable");
+    await localSql("UPDATE army_units SET quantity=quantity+5,wounded=wounded-5 WHERE kingdom_id="+queueRealm+" AND unit_type='militia' AND tier=1");
     await localSql("UPDATE kingdoms SET last_production_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id="+queueRealm);
     const afterHeal=await getStateFor(cookie,start.data.token);
     assert.equal(afterHeal.hospital.wounded,beforeHeal.hospital.wounded-5);
     assert.equal(afterHeal.totalTroops,beforeHeal.totalTroops+5);
     assert.equal(afterHeal.armyCount,beforeHeal.armyCount);
-    console.log("Beta hospital recovery passed: wounded to active, capacity conserved and replay rejected.");
+    console.log("Beta hospital recovery passed: wounded to active, capacity conserved and replay returned original receipt.");
 
     const methods = await http(base, "/api/store/payment-methods", {cookie});
     assert.equal(methods.status, 200);

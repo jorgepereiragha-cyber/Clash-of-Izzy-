@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {healOnce,receiptSchema} from '../hospital-policy.js';
+import {healOnce,receiptSchema,hospitalHealWritesEnabled} from '../hospital-policy.js';
 
 function fixture(t){
  const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
@@ -30,7 +30,7 @@ test('audit insert failure aborts whole batch',async t=>{
  const f=fixture(t);f.sql.exec("CREATE TRIGGER fail_event BEFORE INSERT ON kingdom_events BEGIN SELECT RAISE(ABORT,'event failed'); END");await assert.rejects(f.heal(),/event failed/);f.pristine();
 });
 test('same-key replay after another battle returns original receipt',async t=>{
- const f=fixture(t);const first=await f.heal();f.replenish();assert.deepEqual(await f.heal(),first);assert.deepEqual(f.state(),[970,10,20]);assert.equal(f.count('kingdom_events'),1);
+ const f=fixture(t);const first=await f.heal();assert.equal(first.replay,false);f.replenish();assert.deepEqual(await f.heal(),{...first,replay:true});assert.deepEqual(f.state(),[970,10,20]);assert.equal(f.count('kingdom_events'),1);
 });
 test('changed payload conflicts without mutation',async t=>{
  const f=fixture(t);await f.heal();assert.equal((await f.heal({quantity:3,food:18})).code,'IDEMPOTENCY_PAYLOAD_MISMATCH');assert.deepEqual(f.state(),[970,5,25]);
@@ -42,7 +42,7 @@ test('invalid UUID, resources and stale wounds leave no receipt',async t=>{
  const f=fixture(t);assert.equal((await f.heal({requestId:''})).status,400);assert.equal((await f.heal({food:1001})).status,409);assert.equal((await f.heal({expected:9})).status,409);f.pristine();
 });
 test('serialized SQLite calls with same key heal once',async t=>{
- const f=fixture(t);const r=await Promise.all([f.heal(),f.heal()]);assert.deepEqual(r[0],r[1]);assert.deepEqual(f.state(),[970,5,25]);assert.equal(f.count('kingdom_events'),1);
+ const f=fixture(t);const r=await Promise.all([f.heal(),f.heal()]);assert.deepEqual(r.map(x=>x.replay).sort(),[false,true]);assert.deepEqual(r[0].receipt,r[1].receipt);assert.deepEqual(f.state(),[970,5,25]);assert.equal(f.count('kingdom_events'),1);
 });
 test('T10 exact tier; T19 stays gated',async t=>{
  const f=fixture(t);assert.equal((await f.heal({tier:19})).status,400);assert.equal((await f.heal({tier:10})).status,200);assert.deepEqual(f.state(1,10),[970,5,25]);assert.deepEqual(f.state(),[970,10,20]);
@@ -51,11 +51,11 @@ test('lost response after commit; same key returns receipt after another battle'
  const f=fixture(t);const batch=f.db.batch.bind(f.db);let first=true;
  f.db.batch=async statements=>{const result=await batch(statements);if(first){first=false;throw Error('timeout after commit')}return result};
  await assert.rejects(f.heal(),/timeout after commit/);assert.deepEqual(f.state(),[970,5,25]);f.replenish();
- assert.deepEqual(await f.heal(),{status:200,receipt:{unit:'militia',tier:1,quantity:5,food:30}});
+ assert.deepEqual(await f.heal(),{status:200,replay:true,receipt:{unit:'militia',tier:1,quantity:5,food:30}});
  assert.deepEqual(f.state(),[970,10,20]);assert.equal(f.count('hospital_heal_idempotency'),1);assert.equal(f.count('kingdom_events'),1);
 });
 test('changed price does not change the original receipt',async t=>{
- const f=fixture(t);const first=await f.heal();f.replenish();assert.deepEqual(await f.heal({food:45}),first);assert.deepEqual(f.state(),[970,10,20]);
+ const f=fixture(t);const first=await f.heal();f.replenish();assert.deepEqual(await f.heal({food:45}),{...first,replay:true});assert.deepEqual(f.state(),[970,10,20]);
 });
 test('negative cross-version model: legacy path ignores key, so mixed deployment is unsafe',async t=>{
  const f=fixture(t);
@@ -63,4 +63,12 @@ test('negative cross-version model: legacy path ignores key, so mixed deployment
  assert.deepEqual(f.state(),[970,5,25]);assert.equal(f.count('hospital_heal_idempotency'),0);
  f.replenish();assert.equal((await f.heal()).status,200);assert.deepEqual(f.state(),[940,5,25]);assert.equal(f.count('kingdom_events'),2);
  // This test documents the defect; it does not certify actual Worker versions.
+});
+
+test('hospital write gate is explicitly opt-in and remains beta-only',()=>{
+ const beta={ENVIRONMENT:'beta',GAME_4X_SYSTEMS_ENABLED:'true'};
+ assert.equal(hospitalHealWritesEnabled(beta),false);
+ assert.equal(hospitalHealWritesEnabled({...beta,HOSPITAL_IDEMPOTENT_WRITES_ENABLED:'false'}),false);
+ assert.equal(hospitalHealWritesEnabled({...beta,HOSPITAL_IDEMPOTENT_WRITES_ENABLED:'true'}),true);
+ assert.equal(hospitalHealWritesEnabled({...beta,ENVIRONMENT:'production',HOSPITAL_IDEMPOTENT_WRITES_ENABLED:'true'}),false);
 });

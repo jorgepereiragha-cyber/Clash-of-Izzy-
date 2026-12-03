@@ -1,5 +1,6 @@
 // Beta-only hospital policy, using the existing wounded column.
 export const hospitalEnabled=env=>env.ENVIRONMENT==="beta"&&env.GAME_4X_SYSTEMS_ENABLED==="true";
+export const hospitalHealWritesEnabled=env=>hospitalEnabled(env)&&env.HOSPITAL_IDEMPOTENT_WRITES_ENABLED==="true";
 export const HOSPITAL_PER_LEVEL=100;
 export const HOSPITAL_HEAL_MAX=100;
 export function recoverableLosses(sent,survived){
@@ -18,8 +19,8 @@ export function hospitalAdmission(db,kingdomId,unit,quantity,guard,guardArgs,tie
 }
 
 
-// Candidate receipt contract. Not yet called by the live action; no migration
-// or feature activation is implied. Retain committed keys for safe replays.
+// Candidate receipt contract. Requires a separately authorized schema migration
+// and cutover before enabling writes. Retain committed keys for safe replays.
 export const receiptSchema = `
 CREATE TABLE hospital_heal_idempotency (
   kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id),
@@ -67,11 +68,11 @@ export async function healOnce(db,{kingdomId,requestId,unit,tier,quantity,expect
     stmt(`INSERT INTO kingdom_events(kingdom_id,event_type,payload_json)
       SELECT ?,'hospital_healed',? WHERE ${healGuard}`,kingdomId,result,...g),
     check(),
-    stmt(`SELECT payload_json,result_json FROM hospital_heal_idempotency WHERE kingdom_id=? AND request_id=?`,kingdomId,requestId)
+    stmt(`SELECT payload_json,result_json,attempt_token FROM hospital_heal_idempotency WHERE kingdom_id=? AND request_id=?`,kingdomId,requestId)
   ]);
   if(batch.some(row=>row.success!==true))throw Error("D1 heal batch failed");
   const prior=batch.at(-1).results?.[0];
   if(!prior)return {status:409,code:"HEAL_STATE_CHANGED"};
   if(prior.payload_json!==payload)return {status:409,code:"IDEMPOTENCY_PAYLOAD_MISMATCH"};
-  return {status:200,receipt:JSON.parse(prior.result_json)};
+  return {status:200,replay:prior.attempt_token!==token,receipt:JSON.parse(prior.result_json)};
 }

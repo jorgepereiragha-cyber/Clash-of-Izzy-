@@ -13,7 +13,7 @@ import { notifyWorldChanged, notifyCommittedRallyMutation } from "./scripts/eldo
 import {worldInvalidationEnabled, shardForPlayerId, roomNameForShard, parseRealtimeShard } from "./scripts/eldoria-realtime-routing.js";
 import { simulateBattle, calculateMarchDuration, planTierSettlement, prepareTierReturn, legacyPveBattleSnapshot, combatRulesVersion } from "./game-adapter.js";
 import { prepareTrainingQueueCompletion, prepareTrainingQueueCredit } from "./training-tier-credit.js";
-import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,hospitalHealCost,hospitalAdmission } from "./hospital-policy.js";
+import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,hospitalHealCost,hospitalAdmission,hospitalHealWritesEnabled,healOnce } from "./hospital-policy.js";
 import { scienceEnabled,SCIENCE_CATALOG,sciencePercent,scienceRequirement,scienceDuration,scienceView,scienceUpgradeCost,hospitalScienceCapacity,imperialScienceCap,imperialCombatBonuses,resourceScienceMultipliers,structuralDefenseScience } from "./castle-science.js";
 import { HERO_TEMPLATES, HERO_RARITY, HERO_STAR_COST, HERO_SUMMON_RARITY_ODDS, heroView, getHeroCombatBonuses, getHeroSummonOdds } from "./hero-catalog.js";
 import { ANGEL_DEATH_EVENT, getAngelDeathWeekendWindow, simulateAngelDeathAttack, angelDeathRewardForRank, sameAngelDeathAttackUnits } from "./angel-death-event.js";
@@ -1117,9 +1117,21 @@ async function gameAction(env,playerId,body){
   if(!p)return json({error:"Jogador não encontrado."},404);
   const k=await env.DB.prepare("SELECT * FROM kingdoms WHERE player_id=?").bind(p.id).first();
   if(!k)return json({error:"Reino não encontrado."},404);
+  const type=String(body.type||"");
+  // A single cure entry point. Do not enter legacy writes or reconcile
+  // a keyless request as a new operation after cutover.
+  if(type==="hospital_heal"){
+    if(!hospitalHealWritesEnabled(env))return json({error:"Tratamento temporariamente indisponível.",code:"HOSPITAL_WRITES_CLOSED"},503);
+    const unit=body.unit,tier=body.tier,quantity=body.quantity,expected=body.expectedWounded;
+    const spec=typeof unit==="string"&&Object.hasOwn(UNITS,unit)?UNITS[unit]:null;
+    const food=spec?hospitalHealCost(quantity,spec.food):null;
+    if(food===null||!Number.isSafeInteger(tier)||tier<1||tier>10||!Number.isSafeInteger(expected)||expected<quantity)return json({error:"Tratamento inválido."},400);
+    const result=await healOnce(env.DB,{kingdomId:k.id,requestId:body.requestId,unit,tier,quantity,expected,food});
+    if(result.status!==200)return json({error:"Tratamento não confirmado. Sincronize o reino.",code:result.code},result.status);
+    return json({success:true,replay:result.replay,receipt:result.receipt,state:await gameState(env,playerId)});
+  }
   await syncHeroSystems(env,k.id);
   await applyProduction(env,k.id);
-  const type=String(body.type||"");
   let battleOutcome=null;
 
   if(type==="set_nickname"){
@@ -1832,19 +1844,6 @@ async function gameAction(env,playerId,body){
     statements.push(env.DB.prepare("DELETE FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?").bind(k.id,actionId));
     const result=await env.DB.batch(statements);
     if(!result[1]?.meta?.changes)return json({error:"Recursos ou materiais insuficientes, ou fila de construção ocupada. Atualize e tente novamente."},409);
-  }else if(type==="hospital_heal"){
-    if(!hospitalEnabled(env))return json({error:"Hospital indisponível."},503);
-    const unit=body.unit,tier=body.tier,quantity=body.quantity,expected=body.expectedWounded;
-    const spec=typeof unit==="string"&&Object.hasOwn(UNITS,unit)?UNITS[unit]:null;
-    const food=spec?hospitalHealCost(quantity,spec.food):null;
-    if(food===null||!Number.isSafeInteger(tier)||tier<1||tier>10||!Number.isSafeInteger(expected)||expected<quantity)return json({error:"Tratamento inválido."},400);
-    // Wounded troops already reserve army capacity; healing only moves them into active service.
-    const result=await env.DB.batch([
-      env.DB.prepare("UPDATE kingdoms SET food=food-? WHERE id=? AND food>=? AND EXISTS(SELECT 1 FROM kingdom_buildings WHERE kingdom_id=? AND building_type='hospital' AND level>=1) AND EXISTS(SELECT 1 FROM army_units WHERE kingdom_id=? AND unit_type=? AND tier=? AND wounded=? AND wounded>=?)").bind(food,k.id,food,k.id,k.id,unit,tier,expected,quantity),
-      env.DB.prepare("UPDATE army_units SET wounded=wounded-?,quantity=quantity+? WHERE kingdom_id=? AND unit_type=? AND tier=? AND wounded=? AND wounded>=? AND changes()=1").bind(quantity,quantity,k.id,unit,tier,expected,quantity),
-      env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE changes()=1").bind(k.id,"hospital_healed",JSON.stringify({unit,tier,quantity,food}))
-    ]);
-    if(result.some(row=>row?.meta?.changes!==1))return json({error:"Feridos, hospital ou recursos alterados. Sincronize o reino."},409);
   }else if(type==="train"){
     // A ordem deve ser idêntica à solicitada em qualquer ambiente.
     if(typeof body.unit!=="string"||!Object.hasOwn(UNITS,body.unit)||
