@@ -32,13 +32,30 @@ function renderCountdown(){const event=eventState?.event;if(!event){$("countdown
 function renderTroops(){const root=$("troops");root.replaceChildren();const troops=(state?.troops||[]).filter(row=>Number(row.quantity)>0);if(!troops.length){root.append(make("div","muted","Você não possui tropas disponíveis. Treine tropas no seu reino antes do evento."));return;}for(const unit of troops){const key=unit.unit_type+"_"+unit.tier;const row=make("div","troop");const label=make("label","",(unitNames[unit.unit_type]||unit.unit_type)+" · T"+unit.tier);label.append(make("small","","Disponíveis: "+fmt(unit.quantity)));const input=make("input");input.type="number";input.min="0";input.max=String(unit.quantity);input.step="1";input.inputMode="numeric";input.setAttribute("aria-label","Quantidade de "+(unitNames[unit.unit_type]||unit.unit_type)+" nível "+unit.tier);input.value=String(Math.min(Number(selected[key]||0),Number(unit.quantity)));input.addEventListener("input",()=>{selected[key]=Math.max(0,Math.min(Number(unit.quantity),Math.floor(Number(input.value)||0)));input.value=String(selected[key]);updateAttackButton();});row.append(label,input);root.append(row);}}
 function renderLeaderboard(){const root=$("leaderboard");root.replaceChildren();const rows=eventState?.leaderboard||[];if(!rows.length){root.append(make("div","muted","Ainda não há pontuação. Seja o primeiro a enfrentar o Anjo da Morte."));return;}const table=make("table","leaderboard"),head=make("thead"),hr=make("tr");for(const label of ["Pos.","Jogador / Reino","Pontuação"]){hr.append(make("th","",label));}head.append(hr);table.append(head);const body=make("tbody");rows.forEach((player,index)=>{const tr=make("tr"),position=make("td","",index+1+"º"),name=make("td","",player.display_name+" · "+player.kingdom_name),score=make("td","",fmt(player.score));tr.append(position,name,score);body.append(tr);});table.append(body);root.append(table);}
 function updateAttackButton(){const event=eventState?.event;const retry=Boolean(pendingRequestId&&pendingAttackUnits);const legacy=Boolean(pendingRequestId&&!pendingEventId);const units=retry?pendingAttackUnits:selected;const selectedCount=Object.values(units).reduce((sum,value)=>sum+Number(value||0),0);$("attack").textContent=legacy?"⚠️ CONFIRA TENTATIVA ANTERIOR":retry?"↻ REENVIAR ATAQUE PENDENTE":"⚔️ ATACAR O ANJO DA MORTE";$("attack").disabled=busy||legacy||!event||event.status!=="active"||Number(event.boss_hp_remaining)<=0||selectedCount<1;$("discardPendingAttack").hidden=!pendingRequestId;$("discardPendingAttack").disabled=busy;}
+const DAILY_OBJECTIVE_LABELS=Object.freeze({
+ training_completed:"Concluir treinamentos de tropas",
+ monster_defeated:"Derrotar monstros",
+ expedition_completed:"Concluir expedições de coleta",
+ research_completed:"Concluir pesquisas na Academia",
+ hero_or_equipment_progress:"Evoluir heróis ou equipamentos",
+ alliance_contribution:"Contribuir com a aliança",
+ pve_boss_defeated:"Derrotar chefes PvE"
+});
+let dailyCalendarRenderKey=null;
 function renderDailyCalendar(){
  const calendar=eventState?.dailyCalendar;
  let root=$("dailyEventCalendar");
  if(!calendar||!calendar.current||!Array.isArray(calendar.upcoming)){
   if(root){root.hidden=true;root.replaceChildren();}
+  dailyCalendarRenderKey=null;
   return;
  }
+ const entries=[calendar.current,...calendar.upcoming].slice(0,7).filter(event=>
+  typeof event?.name==="string"&&Number.isFinite(Date.parse(event.startsAt))&&
+  Number.isFinite(Date.parse(event.endsAt))&&Date.parse(event.endsAt)>Date.parse(event.startsAt)&&
+  [3,5].includes(event.attackBonusPercent));
+ const key=JSON.stringify(entries.map(event=>[event.name,event.objective,event.startsAt,event.endsAt,event.attackBonusPercent]));
+ if(root&&!root.hidden&&dailyCalendarRenderKey===key)return;
  if(!root){
   root=make("section","panel");
   root.id="dailyEventCalendar";
@@ -48,15 +65,16 @@ function renderDailyCalendar(){
  root.hidden=false;
  const title=make("h2","","Calendário de atividades diárias");
  title.id="dailyCalendarTitle";
- root.replaceChildren(title,make("p","muted","Rotação automática do servidor · horário de Brasília. Prévia: bônus e recompensas ainda não estão ativos."));
- const entries=[calendar.current,...calendar.upcoming].slice(0,7);
+ root.replaceChildren(title,make("p","muted","Rotação automática do servidor · virada às 00h UTC (21h em Brasília, UTC−3). Prévia: bônus e recompensas ainda não estão ativos."));
  for(const [index,event] of entries.entries()){
-  if(typeof event?.name!=="string"||!Number.isFinite(Date.parse(event.startsAt))||!Number.isFinite(Date.parse(event.endsAt))||![3,5].includes(event.attackBonusPercent))continue;
   const card=make("div","stat");
-  card.append(make("span","",index===0?"Evento atual":"Próximo · "+dateLabel(event.startsAt)),
-   make("b","",event.name),make("span","","Bônus de ataque PvE previsto: +"+event.attackBonusPercent+"% · até "+dateLabel(event.endsAt)));
+  const objective=Object.hasOwn(DAILY_OBJECTIVE_LABELS,event.objective)?DAILY_OBJECTIVE_LABELS[event.objective]:"Objetivo em preparação";
+  card.append(make("span","",index===0&&event===calendar.current?"Evento atual":"Próximo · "+dateLabel(event.startsAt)),
+   make("b","",event.name),make("span","","Objetivo: "+objective),
+   make("span","","Bônus de ataque PvE previsto: +"+event.attackBonusPercent+"% · até "+dateLabel(event.endsAt)));
   root.append(card);
  }
+ dailyCalendarRenderKey=key;
 }
 function render(){renderDailyCalendar();renderWorldEventCards({eventState,valhallaConfig});const event=eventState?.event;if(!event){$("eventStatus").textContent="Evento aguardando calendário";$("bossHpText").textContent="O calendário mundial será sincronizado em instantes.";updateAttackButton();return;}const active=event.status==="active"&&Number(event.boss_hp_remaining)>0;const status=event.status==="scheduled"?"AGENDADO":event.status==="completed"?"ENCERRADO":Number(event.boss_hp_remaining)<=0?"CHEFE DERROTADO":"EM ANDAMENTO";$("eventStatus").textContent=status;$("schedule").textContent=dateLabel(event.starts_at)+" até "+dateLabel(event.ends_at)+" · Horário de Brasília";const hp=Math.max(0,Number(event.boss_hp_remaining||0)),max=Math.max(1,Number(event.boss_hp_total||1)),percent=Math.max(0,Math.min(100,hp/max*100));$("bossHpBar").style.width=percent+"%";$("bossHpText").textContent=fmt(hp)+" / "+fmt(max)+" pontos de vida · "+percent.toFixed(4).replace(".",",")+"% restantes";const p=eventState.participant||{};$("myScore").textContent=fmt(p.score);$("myRank").textContent=p.rank?fmt(p.rank)+"º":"—";$("myAttacks").textContent=fmt(p.attacks);$("myLosses").textContent=fmt(p.troops_lost);const essence=(state?.inventoryItems||[]).find(item=>item.item_key==="death_essence");$("myEssence").textContent=fmt(essence?.quantity);renderLeaderboard();renderCountdown();renderTroops();updateAttackButton();if(!active&&event.status==="active")message("O chefe foi derrotado. A classificação permanece aberta até o encerramento do fim de semana.");}
 async function refresh(force=false){if(busy&&!force)return;const generation=++refreshGeneration;try{const [game,event,seasonConfig]=await Promise.all([request("/game/state"),request("/game/event"),loadValhallaEventConfig().catch(()=>valhallaConfig)]);if(generation!==refreshGeneration)return;state=game.state||game;eventState=event;valhallaConfig=seasonConfig;
