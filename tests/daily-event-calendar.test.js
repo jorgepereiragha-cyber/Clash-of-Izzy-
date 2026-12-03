@@ -47,7 +47,7 @@ test("Worker exposes the calendar only to authenticated, invited beta sessions; 
             if (query.startsWith("INSERT INTO api_rate_limits")) {writes.push("rate");return {request_count:1,window_started_at:params[1]};}
             if (query.startsWith("SELECT id FROM world_events WHERE event_key=? AND starts_at=?")) return {id:1};
             if (query.startsWith("SELECT id,event_key,starts_at,ends_at,status,boss_hp_total")) return null;
-            if (query.includes("JOIN kingdom_queues q") || query.includes("JOIN resource_expeditions e") || query.includes("JOIN monster_hunt_marches h") || query.includes("JOIN world_event_participants ep")) {assert.equal(params[0],"qa-calendar");return {completed:1};}
+            if (query.includes("JOIN kingdom_queues q") || query.includes("JOIN resource_expeditions e") || query.includes("JOIN monster_hunt_marches h") || query.includes("JOIN world_event_participants ep") || query.includes("JOIN kingdom_events ke") || query.includes("JOIN resource_ledger l")) {assert.equal(params[0],"qa-calendar");return {completed:1};}
             throw new Error("Unexpected read: "+query);
           },
           async run() {
@@ -109,7 +109,6 @@ test("daily objective uses only settled owner-specific training or research insi
   const monday="2026-12-28T12:00:00Z", thursday="2026-12-31T12:00:00Z";
   const status=async(owner,when)=>(await dailyEventPreview(env,owner,when)).progress?.status;
   assert.equal(await dailyEventPreview({...env,ENVIRONMENT:"production"},"one",monday),null);
-  assert.equal(await status("one","2027-01-01T12:00:00Z"),undefined);
   assert.equal(queries,0);
   insert.run(1,20,"training","completed","2026-12-28T00:00:00.000Z","other");
   insert.run(2,10,"training","completed","2026-12-27T23:59:59.999Z","previous");
@@ -248,4 +247,46 @@ test("Sunday counts only this weekend's defeated boss and the player's settled c
  assert.equal((await preview("no-damage")).progress.status,"pending");
  assert.equal((await preview("contributor","2027-01-03T12:00:00.000Z")).progress.status,"pending");
  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM world_event_participants").get().n,3);
+});
+
+test("Friday and Saturday read committed owner-specific records without carrying progress across rollover",async t=>{
+  const {DatabaseSync}=await import("node:sqlite");
+  const db=new DatabaseSync(":memory:"); t.after(()=>db.close());
+  db.exec(`CREATE TABLE players(id INTEGER PRIMARY KEY,player_id TEXT);
+    CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,player_id INTEGER);
+    CREATE TABLE kingdom_events(kingdom_id INTEGER,event_type TEXT,created_at TEXT);
+    CREATE TABLE resource_ledger(kingdom_id INTEGER,resource TEXT,amount INTEGER,reason TEXT,created_at TEXT);
+    INSERT INTO players VALUES(1,'one'),(2,'two');
+    INSERT INTO kingdoms VALUES(10,1),(20,2);
+    INSERT INTO kingdom_events VALUES(20,'hero_trained','2026-12-25 00:00:00'),
+      (10,'hero_trained','2026-12-24 23:59:59'),(10,'equipment_upgraded','2026-12-26 00:00:00'),
+      (10,'hero_star_evolved','2026-12-25 17:00:00'),(10,'alliance_help','2026-12-25 01:00:00');
+    INSERT INTO resource_ledger VALUES(20,'food',-100,'doação para aliança','2026-12-26 00:00:00'),
+      (10,'food',-100,'doação para aliança','2026-12-25 23:59:59'),
+      (10,'food',-100,'doação para aliança','2026-12-27 00:00:00'),
+      (10,'food',-100,'doação para aliança','2026-12-26 17:00:00'),
+      (10,'food',100,'doação para aliança','2026-12-26 01:00:00'),
+      (10,'food',-100,'outro débito','2026-12-26 01:00:00');`);
+  const env={ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
+    assert.match(sql,/^SELECT /);
+    return {bind(...args){return {first:async()=>db.prepare(sql).get(...args)||null}}};
+  }}};
+  const friday="2026-12-25T12:00:00.000Z",saturday="2026-12-26T12:00:00.000Z";
+  for(const date of [friday,saturday]){
+    assert.equal((await dailyEventPreview(env,"one",date)).progress?.status,"pending");
+    assert.equal((await dailyEventPreview(env,"two",date)).progress?.status,"completed");
+  }
+  db.exec(`INSERT INTO kingdom_events VALUES(10,'equipment_upgraded','2026-12-25 00:00:00');
+    INSERT INTO resource_ledger VALUES(10,'wood',-100,'doação para aliança','2026-12-26 00:00:00');`);
+  for(const date of [friday,saturday]){
+    const result=await dailyEventPreview(env,"one",date);
+    assert.equal(result.progress.status,"completed");
+    assert.equal(result.progress.instanceKey,result.current.instanceKey);
+    assert.deepEqual(await dailyEventPreview(env,"one",date),result);
+    assert.equal(result.rewardsEnabled,false);
+    assert.equal(result.combatBonusesEnabled,false);
+    assert.equal((await dailyEventPreview(env,"one",new Date(Date.parse(date)+7*86400000))).progress.status,"pending");
+  }
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kingdom_events").get().n,6);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_ledger").get().n,7);
 });

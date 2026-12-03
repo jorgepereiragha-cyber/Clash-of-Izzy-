@@ -35,7 +35,12 @@ export async function dailyEventPreview(env,playerId,now=new Date()){
   const expedition=calendar.current.objective==="expedition_completed";
   const monster=calendar.current.objective==="monster_defeated";
   const boss=calendar.current.objective==="pve_boss_defeated";
-  if(!queueType&&!expedition&&!monster&&!boss)return calendar;
+  const hero=calendar.current.objective==="hero_or_equipment_progress";
+  const alliance=calendar.current.objective==="alliance_contribution";
+  if(!queueType&&!expedition&&!monster&&!boss&&!hero&&!alliance)return calendar;
+  // Both journals use SQLite CURRENT_TIMESTAMP (UTC, second precision).
+  const asSqliteUtc=value=>new Date(value).toISOString().slice(0,19).replace("T"," ");
+  const journalWindow=()=>[asSqliteUtc(calendar.current.startsAt),asSqliteUtc(calendar.current.endsAt),asSqliteUtc(now)];
   try{
     // A loaded return counts only after its atomic settlement. The persisted
     // phase timestamp is the effective return time in Unix seconds, not ISO text.
@@ -65,6 +70,20 @@ export async function dailyEventPreview(env,playerId,now=new Date()){
         AND e.boss_defeated_at<? AND e.boss_defeated_at<=?
         AND ep.attacks>0 AND ep.damage>0
       LIMIT 1`).bind(playerId,calendar.current.endsAt,calendar.current.startsAt,calendar.current.endsAt,new Date(now).toISOString()).first():
+      // These journals are inserted after the successful mutation in the
+      // existing gameplay batch. Inventory snapshots and membership are not proof.
+      hero?await env.DB.prepare(`SELECT 1 AS completed FROM players p
+      JOIN kingdoms k ON k.player_id=p.id
+      JOIN kingdom_events ke ON ke.kingdom_id=k.id
+      WHERE p.player_id=? AND ke.event_type IN ('hero_trained','hero_star_evolved','hero_exp_book_used','equipment_upgraded')
+        AND ke.created_at>=? AND ke.created_at<? AND ke.created_at<=?
+      LIMIT 1`).bind(playerId,...journalWindow()).first():
+      alliance?await env.DB.prepare(`SELECT 1 AS completed FROM players p
+      JOIN kingdoms k ON k.player_id=p.id
+      JOIN resource_ledger l ON l.kingdom_id=k.id
+      WHERE p.player_id=? AND l.reason='doação para aliança' AND l.amount<=-100
+        AND l.created_at>=? AND l.created_at<? AND l.created_at<=?
+      LIMIT 1`).bind(playerId,...journalWindow()).first():
       await env.DB.prepare(`SELECT 1 AS completed FROM players p
       JOIN kingdoms k ON k.player_id=p.id
       JOIN kingdom_queues q ON q.kingdom_id=k.id
