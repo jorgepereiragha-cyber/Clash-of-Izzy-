@@ -93,5 +93,25 @@ test("welcome reward is earned once per player and survives a failed credit with
     assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:3,granted:3,errors:0});
     assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:1,granted:1,errors:0});
     for(const id of [8,9,10,11,12,13,14]){assert.equal(gems(id),500);assert.equal(claims(id),1);assert.deepEqual(items(id),WELCOME_BONUS.items);}
+    // Manual claim and simultaneous scheduled sweeps share one receipt.
+    db.exec(`INSERT INTO players VALUES(15,'race',0);
+      INSERT INTO kingdoms(id,player_id) VALUES(15,15);
+      INSERT INTO player_nicknames VALUES(15);
+      INSERT INTO kingdom_queues(kingdom_id,queue_type,target_key,status)
+      VALUES(15,'construction','farm','completed'),(15,'training','militia','completed');`);
+    assert.deepEqual(await processAutomaticWelcome({DB:D1,ENVIRONMENT:"beta",ONBOARDING_AUTO_GRANT_ENABLED:"false"}),{attempted:0,granted:0,errors:0});
+    assert.equal(gems(15),0);
+    const [manual,...sweeps]=await Promise.all([
+      call("POST","race"),
+      ...Array.from({length:5},()=>processAutomaticWelcome(autoEnv))
+    ]);
+    assert.ok([201,409].includes(manual.status));
+    assert.equal(Number(manual.status===201)+sweeps.reduce((sum,r)=>sum+r.granted,0),1);
+    assert.ok(sweeps.every(r=>r.errors===0));
+    assert.equal(gems(15),WELCOME_BONUS.gems);
+    assert.equal(claims(15),1);
+    assert.deepEqual(resources(15),WELCOME_BONUS.resources);
+    assert.deepEqual(items(15),WELCOME_BONUS.items);
+    assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:0,granted:0,errors:0});
   } finally {db.close();}
 });
