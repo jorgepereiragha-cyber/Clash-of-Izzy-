@@ -8,7 +8,8 @@ const eligibilitySql=`SELECT p.id,
  EXISTS(SELECT 1 FROM onboarding_bonus_claims c WHERE c.player_id=p.id) AS claimed
  FROM players p JOIN kingdoms k ON k.player_id=p.id WHERE p.player_id=?`;
 export async function handleOnboarding(request,env,playerId,json,{requireCompleted=false}={}){
-  // Only internal callers request the stricter completed-queue policy.
+  // Manual and automatic claims must use the same completed-queue policy when beta automation is enabled.
+  requireCompleted=requireCompleted||(env?.ENVIRONMENT==="beta"&&env?.ONBOARDING_AUTO_GRANT_ENABLED==="true");
   const done=requireCompleted?" AND status='completed'":"";
   const progressSql=requireCompleted?eligibilitySql.replace("q.target_key='farm'","q.target_key='farm' AND q.status='completed'").replace("q.queue_type='training'","q.queue_type='training' AND q.status='completed'"):eligibilitySql;
   if(!["GET","POST"].includes(request.method))return json({error:"Método não permitido."},405);

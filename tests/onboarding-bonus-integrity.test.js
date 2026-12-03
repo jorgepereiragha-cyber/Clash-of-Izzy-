@@ -69,6 +69,13 @@ test("welcome reward is earned once per player and survives a failed credit with
     const autoEnv={DB:D1,ENVIRONMENT:"beta",ONBOARDING_AUTO_GRANT_ENABLED:"true"};
     assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:3,granted:3,errors:0});
     assert.equal(gems(3),500);assert.equal(gems(6),0);assert.equal(gems(7),0);
+    const pendingManual=await handleOnboarding({method:"GET"},autoEnv,"g",json);
+    assert.equal(pendingManual.body.training,false);
+    assert.equal(pendingManual.body.eligible,false);
+    assert.equal((await handleOnboarding({method:"POST"},autoEnv,"g",json)).status,409);
+    assert.equal(gems(7),0);assert.equal(claims(7),0);
+    assert.deepEqual(items(7),{});
+    assert.equal((await call("GET","g")).body.eligible,true,"legacy policy remains unchanged outside enabled beta");
     assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:1,granted:1,errors:0});
     assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:0,granted:0,errors:0});
     assert.equal((await call("POST","c")).status,409);
@@ -102,7 +109,7 @@ test("welcome reward is earned once per player and survives a failed credit with
     assert.deepEqual(await processAutomaticWelcome({DB:D1,ENVIRONMENT:"beta",ONBOARDING_AUTO_GRANT_ENABLED:"false"}),{attempted:0,granted:0,errors:0});
     assert.equal(gems(15),0);
     const [manual,...sweeps]=await Promise.all([
-      call("POST","race"),
+      handleOnboarding({method:"POST"},autoEnv,"race",json),
       ...Array.from({length:5},()=>processAutomaticWelcome(autoEnv))
     ]);
     assert.ok([201,409].includes(manual.status));
