@@ -272,6 +272,7 @@ function renderMap() {
   const homeName=state.kingdom.kingdom_name||"Seu castelo";
   const homeLevel=Number.isSafeInteger(visualState.castleLevel)&&visualState.castleLevel>0?visualState.castleLevel:1;
   const homeKey=JSON.stringify([visualState.castleSkinId,homeName,homeLevel]);
+  const homeSummary=$("mapHomeSummary");
   if(pointInMapSector(homeLocation.x,homeLocation.z)&&projectedHome){
     if(!homeMarker||homeMarker.key!==homeKey||homeMarker.node.parentNode!==root){
       homeMarker?.node.remove();
@@ -289,9 +290,15 @@ function renderMap() {
       newMarkers.append(home);
     }
     setMarkerPosition(homeMarker.node,projectedHome);
+    if(homeSummary){
+      const caption="Seu castelo: "+homeName+" · Nv. "+fmt(homeLevel);
+      if(homeSummary.textContent!==caption)homeSummary.textContent=caption;
+      homeSummary.hidden=false;
+    }
   }else{
     homeMarker?.node.remove();
     homeMarker=null;
+    if(homeSummary)homeSummary.hidden=true;
   }
   const territoryById=new Map(visualState.territories.map(row=>[Number(row.id),row]));
   for (const territory of visualState.territories) {
