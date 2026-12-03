@@ -14,26 +14,39 @@ Escopo: candidata oficial, sem presumir homologação de produção. Toda evidê
 - Em etapa separada, minimizar por 2 min, abrir outros apps e retornar; contexto perdido recuperável é aceitável se não houver reinício, perda de estado ou controles. Registrar Wi-Fi↔4G/5G e modo avião por 5–10 s durante marcha/aliança, verificar comando único e sincronização autoritativa.
 - Go: ambos os perfis aprovados, sem crash, congelamento ou contexto irrecuperável; FPS e rede comprovados, integridade preservada. Não substituir por emulador. Se houver aquecimento severo, parar e analisar frame pacing/qualidade adaptativa. O coletor interrompe a coleta com relatório incompleto e motivo se detectar estado térmico >=3 ou override; o operador deve encerrar o jogo imediatamente. Estado térmico ausente não prova segurança nem aprovação; obter evidência complementar. Referência: https://developer.android.com/games/optimize/adpf/thermal?hl=ja .
 
-## Multiplayer remoto — ambiente isolado e autorizado
-Pré-requisitos: URL staging aprovada, D1 e Durable Objects isolados, identidade de build verificada, pagamentos desligados, contas de teste, consentimento de participantes, limites de custo e observabilidade. O probe GET /api/health existente é apenas preflight; não é carga multiplayer. Não usar produção nem aumentar rate limits para obter aprovação.
+## Multiplayer remoto — gate de 900 sessões ativas (NO-GO até evidência positiva)
 
-| Onda | Cenário | Evidência |
-|---|---|---|
-| 1 | 100 sessões autenticadas, clientes distribuídos | admissão, ticket, handshake, leitura inicial, 429/5xx |
-| 2 | 300 sessões por 15 min, marchas, mapa, territórios e alianças | concorrência amostrada, heartbeat p95/p99, CPU/memória/filas DO quando disponíveis, D1, erros e custos |
-| 3 | desconectar 30–50% simultaneamente, respeitar Retry-After e jitter | reconexão, marcha única, saldo correto, ausência de sessão fantasma |
-| 4 | rajada de 150 admissões em 10 s somente após ondas anteriores e dentro das quotas aprovadas | entrada, backpressure, recuperação, integridade |
+O nome histórico deste arquivo preserva links existentes. O gate anterior de 300 CCU permanece como baseline histórico, não como autorização de lançamento. A meta de homologação é 900 contas distintas autenticadas com WebSocket ativo e ações reais de gameplay. O beta de usabilidade com 20 convidados não comprova capacidade. Clientes sintéticos completos podem demonstrar capacidade técnica, mas nunca devem ser apresentados como 900 pessoas reais; a prova humana prevista neste documento permanece distinta.
 
-Separar bots de humanos e conexões de contas completas. Para afirmar 300 jogadores reais, exigir 300 participantes humanos simultâneos, não apenas sockets. Usar logs agregados e sem tokens; separar RTT do processamento interno quando disponível, sem derivar tempos internos de RTT. Cada onda depende da aprovação anterior. Parar novas admissões em 429, 503 com Retry-After, perda de integridade, saturação ou custo excedido; drenar e registrar. Não repetir carga automaticamente.
+Pré-requisitos: autorização explícita e orçamento; Worker beta isolado, D1 `clash-of-izzy-beta-db` com nome e UUID confirmados, DO isolados, SHA autorizado, pagamentos desativados, contas exclusivamente de teste, plano de limpeza e observabilidade. Conferir ledger, schema, flags e health por consulta somente leitura; ausência de saída SQL positiva = INCONCLUSIVO. Time Travel drill somente em base beta descartável, sem usuários convidados, com verificação das migrações após restore. Não alterar migrações aplicadas nem gates de release, SHA ou health. O probe GET existente é apenas preflight, não carga multiplayer.
 
-Go: admissão >=99% (denominador inclui todas as tentativas previstas); 300 sessões sustentadas por 900 s; zero corrupção, duplicação e conflitos não resolvidos; latência p95 e heartbeat p95/p99 dentro de SLO explicitamente acordado ANTES do teste (não confundir com o p95 de 1500 ms do probe HTTP). Limites não definidos ou métricas ausentes = no-go. Distinguir falha recuperável de inconsistência de estado.
+| Onda | Contas ativas na barreira | Liquidações concorrentes | Reconexões distintas | Soak mínimo |
+|---|---:|---:|---:|---:|
+| Baseline | 300 | 50 | 150 | 15 min |
+| Sonda | 600 | 100 | 300 | 15 min |
+| Gate final | 900 | 150 | 450 | 30 min (estender a 60 min conforme orçamento aprovado) |
+
+Em cada onda, todos os clientes devem estar autenticados, com handshake e heartbeat validados antes do disparo sincronizado. Medir simultaneidade efetiva de contas realizando ações (não número de sockets ou GETs); declarar previamente mix e frequência das ações e janela de atividade. Usar 2–3 geradores independentes, relógios sincronizados, partições disjuntas de contas, métricas locais de CPU, memória, atraso do event loop e falhas de conexão. Saturação do gerador, WAF externo ou ausência de telemetria invalidam a prova; não relaxar proteções para passar.
+
+### Sonda de orçamento em 600
+
+Com o mesmo schema, build e mix das demais ondas, medir ações/s por conta ativa, consultas SQL e batches/s, instruções de escrita/s, linhas escritas/s (meta.rows_written), tempo de serviço SQL, filas, 429/5xx/overloaded, CPU/memória de Worker e DO e tráfego por shard. Separar tráfego de manutenção e baseline ocioso; identificar métricas indisponíveis. Calcular writes/s por jogador ativo e extrapolar para 900 sob mix constante, sem confundir linhas escritas, statements, transações e requisições. Exemplo exclusivamente hipotético: 3 statements de escrita por ação a 0,2 ação/s por jogador = 360 statements/s em 600 e 540 em 900; a 1 ação/s = 2700 em 900. Não inferir throughput seguro sem medir serviço/filas. A ocupação estimada do primário é soma de taxas por classe vezes tempo médio de serviço; medir caudas e margem. Manter batch e atomicidade; reduzir escritas redundantes antes de avaliar réplicas de leitura (não escalam escrita) ou sharding. Não otimizar armazenamento nem mudar arquitetura por estimativa isolada.
+
+### Evidência e decisão
+
+- PASS técnico somente com 900 contas completas ativas durante 1800 s contínuos, 150 liquidações simultâneas e 450 reconexões distintas bem sucedidas, p95 <= 300 ms por endpoint crítico, erros < 0,1% (denominador: tentativas previstas/executadas, reportar ambas), p50/p95/p99 por endpoint e heartbeat, estabilidade WS, ausência de perda/corrupção/duplicação e conflitos não resolvidos, conservação de recursos (soma de claims <= excedente protegido e igualdade entre débitos/créditos esperados e reais), integridade SQL comprovada. Registrar p99, SLO de heartbeat e mix antes do run; critérios não definidos = INCONCLUSIVO.
+- FAIL/DIVERGÊNCIA: violação de integridade, ou meta de capacidade/latência/erros não atingida por causa atribuída ao jogo com evidência válida. INCONCLUSIVO: falta de métricas, barreira não comprovada, gerador saturado, WAF externo ou autorização/ambiente não confirmado. Em qualquer caso distinto de PASS, manter NO-GO.
+- Parar novas admissões em 429, 503 com Retry-After, saturação, divergência ou orçamento excedido; drenar e registrar. Não repetir automaticamente. Só avançar após aprovação da onda anterior. Arquivar logs agregados, sem tokens, evidências SQL, identidade do build, janela, topologia e métricas por gerador.
+- Dois Android físicos continuam exigidos, >=30 FPS. Não confundir prova sintética com usuários reais, nem PASS técnico com autorização de publicação. O baseline oficial só muda para capacidade comprovada após PASS em 900 e revisão do relatório.
+
+Referências de capacidade: https://developers.cloudflare.com/d1/platform/limits/ ; https://developers.cloudflare.com/d1/best-practices/read-replication/ ; https://developers.cloudflare.com/durable-objects/platform/limits/ ; https://developers.cloudflare.com/workers/platform/limits/ .
 
 ## Publicação
 - CI completa verde no SHA combinado; #643 identidade e #644 teste conectado integrados após validação, sem divergência entre portal e APK.
 - Versão, assinatura, checksum do APK, instalação limpa/atualização e backend correto comprovados; portal só habilita download do artefato oficial verificado.
 - Migrações D1 e flags aprovadas; smoke remoto do SHA; plano de rollback. Nunca usar D1 staging em produção.
 - Pagamentos reais desligados até homologação comercial separada. Se workflow comercial exigir ativação, resolver a modalidade de release oficialmente, não suprimir verificações.
-- Ausência de evidência física ou de 300 humanos mantém no-go. Esta documentação não executa testes, publica APK ou altera gates.
+- Ausência de evidência física, PASS técnico em 900 ou prova humana exigida para lançamento mantém no-go. Para afirmar 900 jogadores reais, exigir 900 humanos simultâneos. Esta documentação não executa testes, publica APK ou altera gates.
 
 ## Referências
 - Tencent WeTest, cenários de negócio e comportamento: https://developer.cloud.tencent.com/article/1359472
