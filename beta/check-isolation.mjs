@@ -74,6 +74,15 @@ export function checkBetaIsolation(beta, production, { requireProvisioned = fals
       vars.BETA_GATHERING_5M_ENABLED === "true",
       "Despacho de expedicoes exige contabilizacao e coleta 5M habilitadas");
   }
+  // Daily combat requires a complete calendar and a distinct provisioned beta DB.
+  for (const flag of ["DAILY_EVENTS_PREVIEW_ENABLED", "DAILY_PVE_ATTACK_BONUS_ENABLED"]) {
+    expect(vars[flag] === "true" || vars[flag] === "false", flag + " deve ser true ou false explicitamente");
+  }
+  if (vars.DAILY_PVE_ATTACK_BONUS_ENABLED === "true") {
+    expect(vars.DAILY_EVENTS_PREVIEW_ENABLED === "true",
+      "Bonus PvE diario exige calendario habilitado");
+    expect(configured, "Bonus PvE diario exige D1 beta exclusivo configurado");
+  }
   for (const flag of REQUIRED_DISABLED) {
     expect(vars[flag] === "false", flag + " deve continuar false; sem cobranca real");
   }

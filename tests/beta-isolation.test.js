@@ -450,3 +450,24 @@ test("expedition activation requires explicit compatible flags and permits drain
     assert.equal(check({[flag]:true}).ok, false);
   }
 });
+
+test("daily PvE activation requires explicit flags, calendar and exclusive beta D1", () => {
+  const beta = JSON.parse(read("wrangler.beta.jsonc"));
+  const prod = JSON.parse(read("wrangler.jsonc"));
+  const distinctId = "d41b5c01-10a1-4e23-95f1-000000000001";
+  const check = (overrides, id = distinctId) => checkBetaIsolation({
+    ...beta,
+    d1_databases: [{ ...beta.d1_databases[0], database_id: id }],
+    vars: { ...beta.vars, DAILY_EVENTS_PREVIEW_ENABLED: "true",
+      DAILY_PVE_ATTACK_BONUS_ENABLED: "true", ...overrides }
+  }, prod);
+  assert.equal(check({}).ok, true);
+  assert.equal(check({DAILY_EVENTS_PREVIEW_ENABLED:"false"}).ok, false);
+  assert.equal(check({DAILY_PVE_ATTACK_BONUS_ENABLED:true}).ok, false);
+  assert.equal(check({DAILY_PVE_ATTACK_BONUS_ENABLED:undefined}).ok, false);
+  assert.equal(check({}, "REPLACE_WITH_NEW_BETA_D1_UUID").ok, false);
+  assert.equal(check({}, prod.d1_databases[0].database_id).ok, false);
+  assert.equal(check({}, prod.previews.d1_databases[0].database_id).ok, false);
+  assert.equal(check({DAILY_EVENTS_PREVIEW_ENABLED:"false",
+    DAILY_PVE_ATTACK_BONUS_ENABLED:"false"}, "REPLACE_WITH_NEW_BETA_D1_UUID").ok, true);
+});
