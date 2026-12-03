@@ -32,7 +32,27 @@ try{
 const fmt=value=>Number(value||0).toLocaleString("pt-BR");
 function make(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=String(text);return node;}
 function message(text,error=false){$("message").textContent=text;$("message").style.color=error?"#ffb4a9":"#f3d99f";}
-async function request(path,options={}){const response=await fetch(API+path,{...options,headers:{...(options.headers||{}),...(token?{Authorization:"Bearer "+token}:{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Falha ao comunicar com o servidor.");return data;}
+// Bound network and response-body waits; a timeout does not imply a failed server mutation.
+const EVENT_REQUEST_TIMEOUT_MS=15000;
+async function withEventDeadline(operation){
+ const controller=new AbortController();
+ let timer;
+ try{
+  const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{
+   reject(new Error("Tempo limite de resposta do servidor. Confira a conexão."));
+   controller.abort();
+  },EVENT_REQUEST_TIMEOUT_MS);});
+  return await Promise.race([deadline,operation(controller.signal)]);
+ }finally{clearTimeout(timer);}
+}
+async function request(path,options={}){
+ return withEventDeadline(async signal=>{
+  const response=await fetch(API+path,{...options,signal,headers:{...(options.headers||{}),...(token?{Authorization:"Bearer "+token}:{})}});
+  const data=await response.json().catch(error=>{if(response.ok||signal.aborted)throw error;return {};});
+  if(!response.ok)throw new Error(data.error||"Falha ao comunicar com o servidor.");
+  return data;
+ });
+}
 function dateLabel(value){return value?new Date(value).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"}):"—";}
 function renderCountdown(){const event=eventState?.event;if(!event){$("countdown").textContent="Próximo ciclo será criado automaticamente.";return;}const start=Date.parse(event.starts_at),end=Date.parse(event.ends_at),now=Date.now();const target=event.status==="scheduled"?start:end;const seconds=Math.max(0,Math.floor((target-now)/1000));const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60),secs=seconds%60;const left=[days?days+"d":"",hours+"h",minutes+"m",secs+"s"].filter(Boolean).join(" ");$("countdown").textContent=event.status==="scheduled"?"Começa em "+left:event.status==="completed"?"Evento encerrado":"Termina em "+left;}
 function renderTroops(){const root=$("troops");root.replaceChildren();const troops=(state?.troops||[]).filter(row=>Number(row.quantity)>0);/* Reconcile editable selection with the latest server state; pendingAttackUnits remains immutable for retries. */selected=Object.fromEntries(troops.map(unit=>{const key=unit.unit_type+"_"+unit.tier;return [key,Math.max(0,Math.min(Number(unit.quantity),Math.floor(Number(selected[key])||0)))];}));if(!troops.length){root.append(make("div","muted","Você não possui tropas disponíveis. Treine tropas no seu reino antes do evento."));return;}for(const unit of troops){const key=unit.unit_type+"_"+unit.tier;const row=make("div","troop");const label=make("label","",(unitNames[unit.unit_type]||unit.unit_type)+" · T"+unit.tier);label.append(make("small","","Disponíveis: "+fmt(unit.quantity)));const input=make("input");input.type="number";input.min="0";input.max=String(unit.quantity);input.step="1";input.inputMode="numeric";input.setAttribute("aria-label","Quantidade de "+(unitNames[unit.unit_type]||unit.unit_type)+" nível "+unit.tier);input.value=String(Math.min(Number(selected[key]||0),Number(unit.quantity)));input.addEventListener("input",()=>{selected[key]=Math.max(0,Math.min(Number(unit.quantity),Math.floor(Number(input.value)||0)));input.value=String(selected[key]);updateAttackButton();});row.append(label,input);root.append(row);}}
@@ -95,7 +115,7 @@ function renderDailyCalendar(){
  dailyCalendarRenderKey=key;
 }
 function render(){renderDailyCalendar();renderWorldEventCards({eventState,valhallaConfig});const event=eventState?.event;if(!event){$("eventStatus").textContent="Evento aguardando calendário";$("bossHpText").textContent="O calendário mundial será sincronizado em instantes.";updateAttackButton();return;}const active=event.status==="active"&&Number(event.boss_hp_remaining)>0;const status=event.status==="scheduled"?"AGENDADO":event.status==="completed"?"ENCERRADO":Number(event.boss_hp_remaining)<=0?"CHEFE DERROTADO":"EM ANDAMENTO";$("eventStatus").textContent=status;$("schedule").textContent=dateLabel(event.starts_at)+" até "+dateLabel(event.ends_at)+" · Horário de Brasília";const hp=Math.max(0,Number(event.boss_hp_remaining||0)),max=Math.max(1,Number(event.boss_hp_total||1)),percent=Math.max(0,Math.min(100,hp/max*100));$("bossHpBar").style.width=percent+"%";$("bossHpText").textContent=fmt(hp)+" / "+fmt(max)+" pontos de vida · "+percent.toFixed(4).replace(".",",")+"% restantes";const p=eventState.participant||{};$("myScore").textContent=fmt(p.score);$("myRank").textContent=p.rank?fmt(p.rank)+"º":"—";$("myAttacks").textContent=fmt(p.attacks);$("myLosses").textContent=fmt(p.troops_lost);const essence=(state?.inventoryItems||[]).find(item=>item.item_key==="death_essence");$("myEssence").textContent=fmt(essence?.quantity);renderLeaderboard();renderCountdown();renderTroops();updateAttackButton();if(!active&&event.status==="active")message("O chefe foi derrotado. A classificação permanece aberta até o encerramento do fim de semana.");}
-async function refresh(force=false){if(busy&&!force)return;if(!sessionMatches()){currentOwner=null;updateAttackButton();message("Sessão alterada. Reabra os eventos com sua conta atual.",true);return false;}const generation=++refreshGeneration;try{const [game,event,seasonConfig]=await Promise.all([request("/game/state"),request("/game/event"),loadValhallaEventConfig().catch(()=>valhallaConfig)]);if(generation!==refreshGeneration)return;state=game.state||game;if(!sessionMatches()){currentOwner=null;updateAttackButton();return false;}currentOwner=ownerOf(state);eventState=event;valhallaConfig=seasonConfig;dailyCalendarStale=false;
+async function refresh(force=false){if(busy&&!force)return;if(!sessionMatches()){currentOwner=null;updateAttackButton();message("Sessão alterada. Reabra os eventos com sua conta atual.",true);return false;}const generation=++refreshGeneration;try{const [game,event,seasonConfig]=await Promise.all([request("/game/state"),request("/game/event"),withEventDeadline(signal=>loadValhallaEventConfig({signal})).catch(()=>valhallaConfig)]);if(generation!==refreshGeneration)return;state=game.state||game;if(!sessionMatches()){currentOwner=null;updateAttackButton();return false;}currentOwner=ownerOf(state);eventState=event;valhallaConfig=seasonConfig;dailyCalendarStale=false;
  const currentEventId=Number(eventState?.event?.id);
  if(pendingMatches()&&Number.isSafeInteger(currentEventId)&&currentEventId>0&&currentEventId!==pendingEventId){
   // A completed weekend's idempotency key must never be reused in a new event.

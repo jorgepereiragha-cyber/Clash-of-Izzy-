@@ -176,3 +176,45 @@ test("tentativa pendente pertence à conta original, inclusive após troca de se
  expect(attacks[1].body).toEqual(attacks[0].body);
  await expect(page.locator("#message")).toContainText("Dano: 5");
 });
+
+test("ataque sem resposta libera interface e mantém a mesma tentativa para reenvio explícito",async({page})=>{
+ await page.clock.install();
+ await page.addInitScript(token=>{
+  localStorage.setItem("coi_game_token",token);
+  const originalFetch=window.fetch.bind(window);
+  window.__timeoutAttackBodies=[];
+  window.fetch=(url,options)=>{
+   if(typeof url==="string"&&url.endsWith("/api/game/event/attack")){
+    window.__timeoutAttackBodies.push(JSON.parse(options.body));
+    if(window.__timeoutAttackBodies.length===1)return new Promise((_,reject)=>{
+     options.signal.addEventListener("abort",()=>reject(new DOMException("Aborted","AbortError")),{once:true});
+    });
+   }
+   return originalFetch(url,options);
+  };
+ },SESSION_TOKEN);
+ await page.route("**/api/game/state",route=>route.fulfill({json:{state:{player:{player_id:"timeout-fixture"},troops:[{unit_type:"militia",tier:1,quantity:10}],inventoryItems:[]}}}));
+ await page.route("**/api/game/event",route=>route.fulfill({json:{event:{id:7,status:"active",boss_hp_remaining:900,boss_hp_total:1000,starts_at:"2026-12-25T21:00:00Z",ends_at:"2026-12-28T03:00:00Z"},participant:null,leaderboard:[]}}));
+ await page.route("**/api/config/valhalla",route=>route.fulfill({json:{active:false}}));
+ const retries=[];
+ await page.route("**/api/game/event/attack",route=>{
+  retries.push(route.request().postDataJSON());
+  return route.fulfill({json:{damage:5,troopsLost:0,losses:{}}});
+ });
+ page.on("dialog",dialog=>dialog.accept());
+ await page.goto("/events.html");
+ await page.getByRole("spinbutton",{name:"Quantidade de Milícia nível 1"}).fill("4");
+ await page.locator("#attack").click();
+ await expect.poll(()=>page.evaluate(()=>window.__timeoutAttackBodies.length)).toBe(1);
+ await expect(page.locator("#attack")).toBeDisabled();
+ await page.clock.fastForward(15001);
+ await expect(page.locator("#message")).toContainText("Tempo limite de resposta do servidor");
+ await expect(page.locator("#attack")).toBeEnabled();
+ await expect(page.locator("#attack")).toHaveText(/REENVIAR ATAQUE PENDENTE/);
+ expect(retries).toHaveLength(0);
+ const first=await page.evaluate(()=>window.__timeoutAttackBodies[0]);
+ await page.locator("#attack").click();
+ await expect.poll(()=>retries.length).toBe(1);
+ expect(retries[0]).toEqual(first);
+ await expect(page.locator("#message")).toContainText("Dano: 5");
+});
