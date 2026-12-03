@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="/styles/coi-theme.css">
-<meta name="theme-color" content="#142b44"><title>Clash of Izzy — Alianças</title>
+<meta name="theme-color" content="#142b44"><title>Clash of Eldoria — Alianças</title>
 <style>
 :root{color-scheme:dark;--gold:#e7bd68;--panel:#14243a;--line:#80643b;--muted:#b9c5d4}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#395779,#101a2b 60%,#080e18);color:#f5edda;font:14px system-ui,Arial,sans-serif}
@@ -14,7 +14,7 @@ header{padding:14px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-
   <link rel="stylesheet" href="/styles/android-experience.css">
 </head>
 <body>
-<header><div class="top"><div class="brand">⚔ CLASH OF IZZY <div class="muted" style="font-size:11px;font-weight:500;letter-spacing:0">Diplomacia · cooperação · guerras</div></div><div class="toolbar"><button class="secondary" id="refresh">↻ Atualizar</button></div></div></header>
+<header><div class="top"><div class="brand">⚔ CLASH OF ELDORIA <div class="muted" style="font-size:11px;font-weight:500;letter-spacing:0">Diplomacia · cooperação · guerras</div></div><div class="toolbar"><button class="secondary" id="refresh">↻ Atualizar</button></div></div></header>
 <main>
 <h1 id="title">Alianças do reino</h1><p class="muted" id="subtitle">Conectando ao servidor…</p><div id="status" class="status" role="status"></div>
 <section class="panel" aria-labelledby="globalSearchTitle">
@@ -45,19 +45,48 @@ header{padding:14px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-
 <section class="panel"><h2>🛡️ Membros</h2><div id="members"></div><div id="inviteTools" class="hidden"><label for="inviteName">Convidar reino pelo nome exato</label><div class="row"><input id="inviteName" placeholder="Nome do reino"><button id="inviteBtn">Convidar</button></div></div></section>
 <section class="panel"><h2>📦 Depósito e doações</h2><div id="treasury" class="muted"></div><label for="donateResource">Recurso</label><select id="donateResource"><option value="food">Comida</option><option value="wood">Madeira</option><option value="stone">Pedra</option><option value="iron">Ferro</option><option value="gold">Ouro</option></select><label for="donateAmount">Quantidade (100 a 1.000.000)</label><input id="donateAmount" type="number" min="100" max="1000000" step="1" value="100"><button id="donateBtn">Doar recursos</button></section>
 </div>
-<section class="panel"><h2>💬 Chat da aliança</h2><div id="chat" class="chat"></div><form id="chatForm"><label for="message">Mensagem (até 300 caracteres)</label><div class="row"><input id="message" maxlength="300" required placeholder="Saudações, aliados…"><button type="submit">Enviar</button></div></form></section>
+<section class="panel"><h2>💬 Chat da aliança</h2><div id="chat" class="chat"></div><p id="chatConnection" class="muted" role="status"></p><form id="chatForm"><label for="message">Mensagem (até 300 caracteres)</label><div class="row"><input id="message" maxlength="300" required placeholder="Saudações, aliados…"><button id="chatSend" type="submit">Enviar</button></div></form></section>
 <div class="section-grid"><section class="panel"><h2>⚔️ Guerras</h2><div id="wars"></div><div id="warTools" class="hidden"><label for="enemyTag">Sigla da aliança adversária</label><div class="row"><input id="enemyTag" maxlength="5" placeholder="RIVAL"><button id="warBtn">Declarar guerra</button></div></div></section><section class="panel"><h2>📜 Convites recebidos</h2><div id="allianceInvites"></div></section></div>
 </section>
 <div id="loading" class="notice">Sincronizando com o servidor…</div>
 </main>
 <script>
-const API="/api";let token=null,state=null,busy=false;
+const API="/api";let token=null,state=null,busy=false,chatPolling=false,chatFeedKey=null;
 const $=id=>document.getElementById(id);
 const queryEligible=value=>{const length=Array.from(String(value||"")).length;const cjk=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(String(value||""));return length>=(cjk?1:2);};
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function status(message,error=false){$("status").textContent=message;$("status").classList.toggle("error",error)}
-async function request(path,options={}){const res=await fetch(API+path,{...options,headers:{...(options.headers||{}),...(token?{Authorization:"Bearer "+token}:{})}});const data=await res.json().catch(()=>({}));if(!res.ok){const error=new Error(data.error||"Falha ao comunicar com o servidor.");error.status=res.status;throw error;}return data}
-async function act(payload){if(busy)return;busy=true;status("Enviando ação…");try{await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const synchronized=await load(false);if(synchronized)status("Aliança sincronizada.");}catch(e){status(e.message,true)}finally{busy=false}}
+async function request(path,options={}){
+ // Every foreground request is bounded; the compact chat poll supplies its own deadline.
+ // A timeout after POST is an uncertain outcome, not permission to retry a mutation.
+ const controller=options.signal?null:new AbortController();
+ const deadline=controller?setTimeout(()=>controller.abort(),12000):null;
+ try{
+  const res=await fetch(API+path,{...options,signal:options.signal||controller.signal,headers:{...(options.headers||{}),...(token?{Authorization:"Bearer "+token}:{})}});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok){const error=new Error(data.error||"Falha ao comunicar com o servidor.");error.status=res.status;throw error;}
+  return data;
+ }catch(error){
+  if(controller?.signal.aborted)throw new Error("Tempo de resposta excedido. Confira a conexão e o estado da ação antes de tentar novamente.");
+  throw error;
+ }finally{if(deadline!==null)clearTimeout(deadline);}
+}
+async function act(payload){
+ if(busy)return false;
+ busy=true;
+ let accepted=false;
+ status("Enviando ação…");
+ try{
+  await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  accepted=true;
+  const synchronized=await load(false);if(synchronized)status("Aliança sincronizada.");
+ }catch(e){
+  // A dropped reply or a 5xx can follow a committed POST. Never resend it automatically.
+  const uncertain=payload.type==="alliance_chat"&&!accepted&&(!Number.isInteger(e.status)||e.status>=500);
+  status(uncertain?"Envio não confirmado. Confira o histórico antes de tentar novamente.":e.message,true);
+ }finally{busy=false;}
+ return accepted;
+}
 async function load(first=true){try{if(first){token=localStorage.getItem("coi_game_token")||sessionStorage.getItem("coi_game_token");if(!token){$("worldSearchForm").querySelectorAll("input,select,button").forEach(control=>control.disabled=true);const loading=$("loading");loading.replaceChildren(document.createTextNode("Entre primeiro no seu reino para acessar alianças e buscas. "));const link=document.createElement("a");link.href="/kingdom.html";link.className="btn secondary";link.textContent="Ir ao castelo";loading.append(link);status("Sessão necessária para acessar o mundo.",true);return;}}
 const data=await request("/game/state");state=data.state;render();$("loading").classList.add("hidden");status("● Conectado ao reino");return true;}catch(e){
  const loading=$("loading");
@@ -71,11 +100,11 @@ const data=await request("/game/state");state=data.state;render();$("loading").c
 }}
 function render(){const a=state.alliance,pending=state.pendingInvites||[];$("subtitle").textContent=(state.player?.name||"Comandante")+" · "+(state.kingdom?.kingdom_name||"Seu reino");$("noAlliance").classList.toggle("hidden",!!a);$("alliancePanel").classList.toggle("hidden",!a);
 $("invites").innerHTML=pending.map(i=>'<div class="invite"><b>'+esc(i.name)+' ['+esc(i.tag)+']</b><div class="row"><span class="muted">Convite recebido</span><button data-accept="'+Number(i.id)+'">Aceitar convite</button></div></div>').join("")||'<p class="muted">Nenhum convite pendente.</p>';
-if(!a)return;
+if(!a){paintAllianceChat(null,[]);$("chatConnection").textContent="";return;}
 $("allianceName").textContent=a.name+" ["+a.tag+"]";$("allianceMeta").textContent="Nível "+a.level+" · "+a.member_count+"/"+a.max_members+" membros · "+a.territory_count+" territórios · Cargo: "+a.rank;
 $("members").innerHTML=(a.members||[]).map(m=>'<div class="member"><b>'+esc(m.kingdom_name)+'</b><small>'+esc(m.rank)+' · Poder '+Number(m.power||0).toLocaleString("pt-BR")+' · Contribuição '+Number(m.contribution||0).toLocaleString("pt-BR")+'</small></div>').join("")||'<p class="muted">Sem membros listados.</p>';
 $("treasury").textContent="Comida: "+Number(a.shared_food||0).toLocaleString("pt-BR")+" · Madeira: "+Number(a.shared_wood||0).toLocaleString("pt-BR")+" · Pedra: "+Number(a.shared_stone||0).toLocaleString("pt-BR")+" · Ferro: "+Number(a.shared_iron||0).toLocaleString("pt-BR")+" · Ouro: "+Number(a.shared_gold||0).toLocaleString("pt-BR");
-$("chat").innerHTML=(a.chat||[]).map(m=>'<div class="message"><b>'+esc(m.kingdom_name)+'</b><div>'+esc(m.message)+'</div><small>'+esc(m.created_at)+'</small></div>').join("")||'<p class="muted">O chat ainda está vazio. Dê as boas-vindas aos aliados!</p>';
+paintAllianceChat(a.id,a.chat||[]);$("chatConnection").textContent="";
 $("wars").innerHTML=(a.wars||[]).map(w=>'<div class="war"><b>'+esc(w.alliance_a_name)+' × '+esc(w.alliance_b_name)+'</b><small>'+esc(w.status)+' · '+Number(w.score_a||0)+' × '+Number(w.score_b||0)+'</small></div>').join("")||'<p class="muted">Nenhuma guerra registrada.</p>';
 $("allianceInvites").innerHTML=(a.invites||[]).map(i=>'<div class="invite">'+esc(i.name)+' ['+esc(i.tag)+']</div>').join("")||'<p class="muted">Nenhum convite enviado/pendente.</p>';
 const leadership=["lider","co_lider","oficial"].includes(a.rank);$("inviteTools").classList.toggle("hidden",!leadership);$("warTools").classList.toggle("hidden",!leadership);
@@ -84,7 +113,45 @@ document.querySelectorAll("[data-accept]").forEach(b=>b.addEventListener("click"
 }
 $("createForm").addEventListener("submit",e=>{e.preventDefault();act({type:"alliance_create",name:$("newName").value,tag:$("newTag").value})});
 $("joinForm").addEventListener("submit",e=>{e.preventDefault();act({type:"alliance_join",tag:$("joinTag").value})});
-$("chatForm").addEventListener("submit",e=>{e.preventDefault();const message=$("message").value.trim();if(message)act({type:"alliance_chat",message});$("message").value=""});
+function paintAllianceChat(allianceId,rows){
+ const key=JSON.stringify([allianceId,rows.map(m=>[m.id,m.kingdom_name,m.message,m.created_at])]);
+ if(key===chatFeedKey)return;
+ chatFeedKey=key;
+ $("chat").innerHTML=rows.map(m=>'<div class="message"><b>'+esc(m.kingdom_name)+'</b><div>'+esc(m.message)+'</div><small>'+esc(m.created_at)+'</small></div>').join("")||'<p class="muted">O chat ainda está vazio. Dê as boas-vindas aos aliados!</p>';
+}
+async function refreshAllianceChat(){
+ const alliance=state?.alliance;
+ if(!token||!alliance||chatPolling||busy||document.hidden||navigator.onLine===false)return;
+ const requestedToken=token;
+ const controller=new AbortController();
+ const deadline=setTimeout(()=>controller.abort(),8000);
+ chatPolling=true;
+ try{
+  const feed=await request("/game/alliance/chat",{cache:"no-store",signal:controller.signal});
+  if(document.hidden||busy||token!==requestedToken||state?.alliance!==alliance)return;
+  if(feed.alliance?.id!==alliance.id){
+   paintAllianceChat(null,[]);
+   $("chatConnection").textContent="Acesso ao chat alterado. Atualizando aliança…";
+   void load(false);
+   return;
+  }
+  paintAllianceChat(alliance.id,Array.isArray(feed.chat)?feed.chat:[]);
+  $("chatConnection").textContent="";
+ }catch(e){
+  if(state?.alliance!==alliance||token!==requestedToken)return;
+  if(e.status===401||e.status===403)paintAllianceChat(null,[]);
+  $("chatConnection").textContent="Não foi possível atualizar o chat. A próxima tentativa é automática.";
+ }finally{clearTimeout(deadline);chatPolling=false;}
+}
+$("chatForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const input=$("message"),send=$("chatSend"),draft=input.value,message=draft.trim();
+ if(!message||busy||send.disabled)return;
+ send.disabled=true;
+ try{
+  if(await act({type:"alliance_chat",message})&&input.value===draft)input.value="";
+ }finally{send.disabled=false;}
+});
 $("donateBtn").addEventListener("click",()=>act({type:"alliance_donate",resource:$("donateResource").value,amount:Number($("donateAmount").value)}));
 $("inviteBtn").addEventListener("click",()=>act({type:"alliance_invite",targetName:$("inviteName").value}));
 $("warBtn").addEventListener("click",()=>act({type:"alliance_war_declare",targetTag:$("enemyTag").value}));
@@ -132,6 +199,8 @@ $("worldSearchForm").addEventListener("submit",async event=>{
  }catch(error){output.textContent=error.message;status(error.message,true);}
 });
 $("refresh").addEventListener("click",()=>load(false));
+setInterval(refreshAllianceChat,15000+Math.floor(Math.random()*2500));
+window.addEventListener("coi:app-resume",()=>{void refreshAllianceChat()});
 const initialSearch=new URLSearchParams(location.search);
 load().then(()=>{
  const query=initialSearch.get("search");

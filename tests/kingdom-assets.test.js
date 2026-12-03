@@ -134,3 +134,23 @@ test("siege workshop uses distinct local CC0 art without external dependencies",
   assert.ok([...(g.images || []), ...(g.buffers || [])].every(x => x.uri === undefined));
   assert.equal(Object.values(manifest.files).filter(x => x.sha256 === provenance.sha256).length, 1);
 });
+
+test("high-quality photo material adds bounded shared linear roughness without changing input",async()=>{
+ const {scannedRoughnessResolution,estimateScannedRoughness}=await import("../scripts/city-scanned-materials.js");
+ for(const tier of ["low","balanced"])assert.equal(scannedRoughnessResolution({tier,loadOptionalAssets:true,pbrMaps:true}),0);
+ assert.equal(scannedRoughnessResolution({tier:"high",loadOptionalAssets:false,pbrMaps:true}),0);
+ assert.equal(scannedRoughnessResolution({tier:"high",loadOptionalAssets:true,pbrMaps:true}),256);
+ const pixels=Uint8ClampedArray.from([0,0,0,255,255,255,255,255]);
+ const original=[...pixels];
+ for(const kind of ["stone","wood"]){
+  const map=estimateScannedRoughness(pixels,kind);
+  assert.ok(map[0]>map[4]);assert.equal(map[0],map[1]);assert.equal(map[1],map[2]);
+  assert.ok(map[4]>=Math.round(.65*255)&&map[0]<=Math.round(.98*255));
+  assert.equal(map[3],255);assert.equal(map[7],255);
+ }
+ assert.deepEqual([...pixels],original);
+ assert.throws(()=>estimateScannedRoughness(pixels,"invalid"));
+ const client=await readFile(new URL("../scripts/kingdom-3d.js",import.meta.url),"utf8");
+ assert.match(client,/roughnessMap\.colorSpace=THREE\.NoColorSpace/);
+ assert.match(client,/mat\.roughnessMap=maps\.roughnessMap\|\|null/);
+});

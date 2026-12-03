@@ -1,5 +1,6 @@
 import {worldResourceArt} from "./scripts/kingdom-2d-art-atlas.js";
 import {createServerClock} from "./scripts/march-visual-path.js";
+import {worldPollInterval} from "./scripts/world-state-refresh.js";
 import {visibleResourceMarkerIds} from "./world-map-viewport.js";
 import {clearMarchFormation, focusMapMarker, focusMarchFormation, getMarchFormation, setResourceExpedition, tacticalHome, projectTacticalPoint, pointInMapSector} from "./world-map.js";
 const $=id=>document.getElementById(id);
@@ -481,7 +482,7 @@ function init(){
   :"Entre no seu reino para acessar a guerra.",true);return;}
  $("rallyFormation")?.addEventListener("click",focusMarchFormation);
  refresh();
- window.setInterval(()=>{if(!document.hidden&&!busy)refresh();},12000);
+ window.setInterval(()=>{if(!document.hidden&&!busy&&navigator.onLine!==false)refresh();},worldPollInterval(12000,3000));
  window.setInterval(()=>{if(!document.hidden)updateRallyTimers();},1000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!busy)refresh();});
  window.addEventListener("coi:refresh-resource-nodes",()=>{if(!document.hidden&&!busy)refresh();});
