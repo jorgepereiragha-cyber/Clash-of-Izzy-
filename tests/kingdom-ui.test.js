@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 
 test("homepage redireciona para o portal, sem link para jogar no navegador", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
@@ -12,13 +13,44 @@ test("homepage redireciona para o portal, sem link para jogar no navegador", asy
 test("central do reino consome estado e melhorias pela API autenticada", async () => {
   const html = await readFile(new URL("../kingdom.html", import.meta.url), "utf8");
   assert.match(html, /request\("\/game\/state"\)/);
-  assert.match(html, /type:"upgrade",building/);
   assert.match(html, /localStorage\.getItem\("coi_game_token"\)/);
   assert.match(html, /Seu acesso salvo foi preservado/);
   assert.match(html, /state\.recentEvents/);
   assert.match(html, /state\.territories/);
   assert.match(html, /state\.alliance/);
   assert.doesNotMatch(html, /localStorage\.removeItem\("coi_game_token"\)/);
+});
+
+test("melhoria do castelo envia um único comando e renderiza o estado confirmado", async () => {
+  const html = await readFile(new URL("../kingdom.html", import.meta.url), "utf8");
+  const code = (name, next) => {
+    const start = html.indexOf("async function " + name + "(");
+    const end = html.indexOf("\n" + next, start);
+    assert.ok(start >= 0 && end > start, "função ausente: " + name);
+    return html.slice(start, end);
+  };
+  const calls = [];
+  const rendered = [];
+  const confirmedState = { kingdom: { castle_level: 1 }, queues: [{ queue_type: "construction" }] };
+  const context = {
+    busy: false, state: { kingdom: { castle_level: 1 }, queues: [] },
+    showActionNotice() {}, renderTrainingForm() {},
+    showActionFailure(error) { throw error; },
+    render() { rendered.push(context.state); },
+    async request(path, options) {
+      calls.push({ path, method: options?.method ?? "GET", body: options?.body });
+      return path === "/game/state" ? { state: confirmedState } : {};
+    }
+  };
+  await runInNewContext(code("submitQueue", "function renderTrainingForm") + "\n" +
+    code("upgrade", "async function setNickname") + '\nupgrade("castle")', context, { timeout: 500 });
+  assert.deepEqual(calls, [
+    { path: "/game/action", method: "POST", body: JSON.stringify({ type: "upgrade", building: "castle" }) },
+    { path: "/game/state", method: "GET", body: undefined }
+  ]);
+  assert.equal(context.state, confirmedState);
+  assert.equal(rendered.at(-1), confirmedState);
+  assert.equal(context.busy, false);
 });
 
 test("central do reino mostra filas persistentes, treinamento e pesquisas", async () => {
