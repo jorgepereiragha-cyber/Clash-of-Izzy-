@@ -57,6 +57,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Validar autorizacao de publicacao e identificadores
         shell: bash
@@ -65,6 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" == "$GITHUB_SHA" ]] || { echo "::error::Main avancou ou nao pode ser confirmada; revalidar a release no SHA atual."; exit 1; }
           [[ "$RELEASE_HOMOLOGATED" == "true" ]] || { echo "::error::Homologacao obrigatoria"; exit 1; }
           case "$RELEASE_MODE:$RELEASE_CONFIRMATION" in
             free:PUBLICAR_APK_GRATUITO|commercial:PUBLICAR_APK_OFICIAL) ;;
@@ -215,6 +217,8 @@ jobs:
         run: |
           set -euo pipefail
           tag="v$ANDROID_VERSION_NAME"
+          # Reconfirm main before creating the private draft.
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" == "$GITHUB_SHA" ]] || { echo "::error::Main avancou ou nao pode ser confirmada; revalidar a release no SHA atual."; exit 1; }
           # Only expose the release after checking the bytes served by GitHub.
           gh release create "$tag" \
             "$RUNNER_TEMP/clash-of-izzy-android.apk" \
@@ -232,6 +236,7 @@ jobs:
           # before exposing the verified bytes; on failure keep the draft private.
           node scripts/check-android-release-server.mjs
           node scripts/check-commercial-store.mjs "$RELEASE_MODE"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" == "$GITHUB_SHA" ]] || { echo "::error::Main avancou ou nao pode ser confirmada; revalidar a release no SHA atual."; exit 1; }
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
       - name: Remover chave privada do runner
         if: always()
