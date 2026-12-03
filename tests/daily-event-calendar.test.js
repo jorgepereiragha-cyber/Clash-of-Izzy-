@@ -116,9 +116,11 @@ test("daily objective uses only settled owner-specific training or research insi
   insert.run(4,10,"training","running","2026-12-28T00:00:00.000Z",null);
   insert.run(5,10,"training","completed","2026-12-28T00:00:00.000Z",null);
   insert.run(6,10,"research","completed","2026-12-28T00:00:00.000Z","wrong-type");
+  insert.run(9,10,"training","completed","2026-12-28T12:00:00.001Z","future-training");
+  insert.run(10,10,"research","completed","2026-12-31T12:00:00.001Z","future-research");
   assert.equal(await status("one",monday),"pending");
   assert.equal(await status("two",monday),"completed");
-  insert.run(7,10,"training","completed","2026-12-28T00:00:00.000Z","settled");
+  insert.run(7,10,"training","completed","2026-12-28T12:00:00.000Z","settled");
   const first=await dailyEventPreview(env,"one",monday);
   assert.equal(first.progress.status,"completed");
   assert.equal(first.progress.instanceKey,first.current.instanceKey);
@@ -126,12 +128,12 @@ test("daily objective uses only settled owner-specific training or research insi
   assert.equal(first.combatBonusesEnabled,false);
   assert.equal(first.rewardsEnabled,false);
   assert.equal(await status("one",thursday),"pending");
-  insert.run(8,10,"research","completed","2026-12-31T00:00:00.000Z","tech");
+  insert.run(8,10,"research","completed","2026-12-31T12:00:00.000Z","tech");
   assert.equal(await status("one",thursday),"completed");
   const unavailable=await dailyEventPreview({...env,DB:{prepare(){throw Error("test D1 outage");}}},"one",monday);
   assert.equal(unavailable.progress.status,"unavailable");
   assert.equal(unavailable.combatBonusesEnabled,false);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kingdom_queues").get().n,8);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kingdom_queues").get().n,10);
 });
 
 test("Expedição Real uses only owner-specific settled loaded returns within the effective UTC day",async t=>{
@@ -162,16 +164,17 @@ test("Expedição Real uses only owner-specific settled loaded returns within th
   insert.run("empty",10,"empty","completed",start,null,null,0);
   insert.run("returning",10,"returning","returning",start,start+100,"wood",100);
   insert.run("cancelled",10,"cancelled","cancelled",start,null,null,0);
+  insert.run("future",10,"future","completed",start+43201,null,"wood",100);
   assert.equal(await status("one"),"pending");
   assert.equal(await status("two"),"completed");
-  insert.run("loaded",10,"loaded","completed",start,null,"wood",100);
+  insert.run("loaded",10,"loaded","completed",start+43200,null,"wood",100);
   const result=await dailyEventPreview(env,"one",now);
   assert.equal(result.progress.status,"completed");
   assert.equal(result.progress.instanceKey,result.current.instanceKey);
   assert.deepEqual(await dailyEventPreview(env,"one",now),result);
   assert.equal(result.rewardsEnabled,false);
   assert.equal(result.combatBonusesEnabled,false);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_expeditions").get().n,7);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_expeditions").get().n,8);
   assert.equal(reads,4);
 });
 
@@ -204,16 +207,17 @@ test("Caçada Imperial counts only the owner's atomically settled victories insi
   add(6,10,"marching",start,"not-settled","victory",10);
   add(7,10,"completed",start,"zero","victory",0);
   add(8,10,"completed",start,"unavailable","unavailable",0);
+  add(10,10,"completed","2026-12-29T12:00:00.001Z","future","victory",10);
   assert.equal(await status("one"),"pending");
   assert.equal(await status("two"),"completed");
-  add(9,10,"completed",start,"victory","victory",10);
+  add(9,10,"completed","2026-12-29T12:00:00.000Z","victory","victory",10);
   const result=await dailyEventPreview(env,"one",now);
   assert.equal(result.progress.status,"completed");
   assert.equal(result.progress.instanceKey,result.current.instanceKey);
   assert.deepEqual(await dailyEventPreview(env,"one",now),result);
   assert.equal(result.rewardsEnabled,false);
   assert.equal(result.combatBonusesEnabled,false);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM marches").get().n,9);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM marches").get().n,10);
 });
 
 test("Sunday counts only this weekend's defeated boss and the player's settled contribution", async t=>{
