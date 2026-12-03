@@ -5,7 +5,7 @@ import {runInNewContext} from "node:vm";
 const html=readFileSync(new URL("../public-portal/portal.html",import.meta.url),"utf8");
 const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
 const root="https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases/download/";
-async function render(commercial=null){
+async function render(commercial=null,httpStatus=commercial===null?404:200){
  const nodes=new Map();
  function node(id){
   if(!nodes.has(id)){
@@ -15,9 +15,9 @@ async function render(commercial=null){
   return nodes.get(id);
  }
  runInNewContext(script,{document:{getElementById:node},window:{addEventListener(){}},navigator:{},URL,AbortController,setTimeout,clearTimeout,
-  fetch:async url=>{assert.ok(url.endsWith("/latest"),"somente release oficial");return commercial===null?{ok:false}:{ok:true,json:async()=>commercial}}});
+  fetch:async url=>{assert.ok(url.endsWith("/latest"),"somente release oficial");return {ok:httpStatus===200,status:httpStatus,json:async()=>commercial}}});
  await new Promise(resolve=>setImmediate(resolve));
- return {official:node("download-apk"),officialHash:node("checksum-link"),status:node("download-status"),retry:node("download-retry"),ids:[...nodes.keys()]};
+ return {official:node("download-apk"),officialHash:node("checksum-link"),status:node("download-status"),retry:node("download-retry"),releaseStatus:node("release-status-link"),ids:[...nodes.keys()]};
 }
 const commercialName="clash-of-izzy-android.apk";
 function commercialRelease(){
@@ -55,7 +55,7 @@ test("portal runtime: commercial download fails closed on invalid release metada
 test("portal rejeita versões antigas e não consulta instalador por convite",async()=>{
  const old=commercialRelease(); old.tag_name="v1.9.9";
  for(const asset of old.assets)asset.browser_download_url=asset.browser_download_url.replace("v2.0.0","v1.9.9");
- for(const payload of [null,old]){const r=await render(payload);assert.equal(r.official.href,undefined);assert.equal(r.officialHash.hidden,true);assert.deepEqual(r.ids.sort(),["checksum-link","download-apk","download-retry","download-status"]);}
+ for(const payload of [null,old]){const r=await render(payload);assert.equal(r.official.href,undefined);assert.equal(r.officialHash.hidden,true);assert.deepEqual(r.ids.sort(),["checksum-link","download-apk","download-retry","download-status","release-status-link"]);}
 });
 test("portal bloqueia APK ou checksum homônimo mesmo quando só um arquivo é válido",async()=>{
  for(const index of [0,1])for(const changes of [{state:"new"},{size:0},{browser_download_url:"https://example.invalid/file"}]){
@@ -71,3 +71,20 @@ test("portal bloqueia APK ou checksum homônimo mesmo quando só um arquivo é v
    const r=await render(x);assert.equal(Boolean(r.official.href),accepted,tag);assert.equal(r.officialHash.hidden,!accepted,tag);
   }
  });
+
+
+test("portal distingue indisponibilidade temporária de uma release inexistente",async()=>{
+ for(const code of [403,429,503]){
+  const r=await render(null,code);
+  assert.match(r.status.textContent,/Não foi possível consultar a versão oficial/);
+  assert.equal(r.official.href,undefined);
+  assert.equal(r.officialHash.hidden,true);
+  assert.equal(r.releaseStatus.hidden,false);
+  assert.equal(r.retry.hidden,false);
+ }
+ const missing=await render(null,404);
+ assert.match(missing.status.textContent,/O APK oficial ainda não está disponível/);
+ assert.equal(missing.releaseStatus.hidden,true);
+ const good=await render(commercialRelease());
+ assert.equal(good.releaseStatus.hidden,true);
+});
