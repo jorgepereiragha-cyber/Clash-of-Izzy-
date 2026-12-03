@@ -16,7 +16,10 @@ test("APK debug para instalar e testar e criado automaticamente em alteracoes da
 });
 
 test("Candidato assinado so executa na main com assinatura permanente", () => {
-  assert.match(candidate, /push:\s*\n\s*branches: \[main\]/);
+  assert.match(candidate, /workflow_dispatch:\s*\n\s*inputs:\s*\n\s*approved_sha:/);
+  assert.doesNotMatch(candidate, /^  push:/m);
+  assert.match(candidate, /environment: production/);
+  assert.match(candidate, /"\$main_sha" == "\$QA_APPROVED_SHA"/);
   assert.match(candidate, /github\.ref == 'refs\/heads\/main'/);
   assert.match(candidate, /git ls-remote origin refs\/heads\/main/);
   assert.match(candidate, /npm test/);
@@ -42,7 +45,7 @@ test("Candidato nao promove release comercial, pagamentos ou migracoes", () => {
   assert.doesNotMatch(candidate, /gh release create|wrangler\s+deploy|d1 migrations apply|cloudflare.*deploy/i);
   assert.doesNotMatch(candidate, /ANDROID_RELEASE_KEYSTORE_BASE64\s*=\s*[^{$\n ]+/);
   assert.match(candidate, /NAO publica GitHub Releases/);
-  assert.match(candidate, /versionCode maior que 3/);
+  assert.match(candidate, /scope=physical-qa-only/);
 });
 
 test("Login Google no APK nao tenta interpretar URL ausente do WebView", () => {
@@ -52,10 +55,11 @@ test("Login Google no APK nao tenta interpretar URL ausente do WebView", () => {
 });
 
 
-test("Candidato 0.9.2 incrementa versionCode sem alterar identidade nem certificado", () => {
-  assert.match(candidate, /ANDROID_VERSION_CODE: "3"/);
-  assert.match(candidate, /ANDROID_VERSION_NAME: "0.9.2"/);
-  assert.match(candidate, /versionCode maior que 3/);
+test("Candidato 2.0.1 atualiza 2.0.0 sem alterar identidade nem certificado", () => {
+  assert.match(candidate, /ANDROID_VERSION_CODE: "5"/);
+  assert.match(candidate, /ANDROID_VERSION_NAME: "2.0.1"/);
+  assert.ok(candidate.includes("application-label:'Clash of Izzy'"));
+  assert.match(candidate, /apk\.provenance\.txt/);
   assert.match(candidate, /ANDROID_RELEASE_CERT_SHA256/);
 });
 
@@ -64,4 +68,20 @@ test("Candidato instala Chromium com dependencias antes dos testes de integracao
   const browser = candidate.indexOf("npx playwright install --with-deps chromium");
   const gate = candidate.indexOf("npm test");
   assert.ok(install >= 0 && browser > install && gate > browser, "Chromium deve estar disponivel antes de npm test");
+});
+
+test("QA publica exclusivamente um artefato cifrado para destinatario validado antes da assinatura", () => {
+  const validation = candidate.indexOf("Validar destinatario de QA antes de assinar");
+  const signing = candidate.indexOf("Validar assinatura privada antes do build");
+  const encrypt = candidate.indexOf("Criptografar candidato para QA autorizado");
+  const upload = candidate.indexOf("actions/upload-artifact@v4");
+  assert.ok(validation >= 0 && signing > validation && encrypt > signing && upload > encrypt);
+  assert.ok(candidate.includes("vars.ANDROID_QA_AGE_RECIPIENT"));
+  assert.ok(candidate.includes('age -r "$QA_AGE_RECIPIENT"'));
+  const artifact = candidate.slice(upload, candidate.indexOf("Apagar material temporario", upload));
+  assert.match(artifact, /path: .*clash-of-izzy-qa\.tar\.age/);
+  assert.doesNotMatch(artifact, /\.apk(?:\s|\.|$)/);
+  assert.equal((candidate.match(/actions\/upload-artifact@v4/g) || []).length, 1);
+  assert.match(candidate, /if: always\(\)/);
+  assert.doesNotMatch(candidate, /AGE-SECRET-KEY-/);
 });

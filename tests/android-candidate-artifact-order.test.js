@@ -9,13 +9,14 @@ const step = label => {
   return index;
 };
 
-test("APK assinado so e arquivado depois da verificacao do certificado e checksum", () => {
+test("APK assinado so e arquivado cifrado depois da verificacao do certificado e checksum", () => {
   const validate = step("Validar assinatura privada antes do build");
   const build = step("Compilar candidato com a chave comercial permanente");
   const verify = step("Conferir assinatura, identidade, versao e checksum");
-  const upload = step("Guardar APK interno instalavel por 14 dias");
-  assert.ok(validate < build && build < verify && verify < upload);
-  const verification = workflow.slice(verify, upload);
+  const encrypt = step("Criptografar candidato para QA autorizado");
+  const upload = step("Guardar somente pacote criptografado por 14 dias");
+  assert.ok(validate < build && build < verify && verify < encrypt && encrypt < upload);
+  const verification = workflow.slice(verify, encrypt);
   for (const requirement of [
     "set -euo pipefail",
     "apksigner\" verify --verbose",
@@ -32,6 +33,7 @@ test("Artefato interno nunca e confundido com release publica", () => {
   assert.match(workflow, /permissions:\s*\n\s*contents: read/);
   assert.match(workflow, /if: \$\{\{ github\.ref == 'refs\/heads\/main' \}\}/);
   assert.doesNotMatch(workflow, /gh release (create|upload)|softprops\/action-gh-release|contents: write|gradle[^\n]*assembleDebug/);
+  assert.match(workflow, /path: \$\{\{ runner\.temp \}\}\/clash-of-izzy-qa\.tar\.age/);
   assert.match(workflow, /if-no-files-found: error/);
   assert.match(workflow, /retention-days: 14/);
   assert.match(workflow, /if: always\(\)/);
