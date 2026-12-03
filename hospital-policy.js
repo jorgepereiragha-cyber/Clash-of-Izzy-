@@ -70,14 +70,14 @@ export async function healOnce(db,{kingdomId,requestId,unit,tier,quantity,expect
     stmt(`INSERT INTO kingdom_events(kingdom_id,event_type,payload_json)
       SELECT ?,'hospital_healed',? WHERE ${healGuard}`,kingdomId,result,...g),
     check(),
-    stmt(`SELECT payload_hash,result_json,attempt_token,created_at<=datetime('now','-30 days') AS expired
+    stmt(`SELECT payload_hash,result_json,attempt_token,strftime('%Y-%m-%dT%H:%M:%SZ',created_at) AS completed_at,created_at<=datetime('now','-30 days') AS expired
       FROM hospital_heal_idempotency WHERE kingdom_id=? AND request_id=?`,kingdomId,requestId)
   ]);
   if(batch.some(row=>row.success!==true))throw Error("D1 heal batch failed");
   const prior=batch.at(-1).results?.[0];
   if(!prior)return {status:409,code:"HEAL_STATE_CHANGED"};
+  // Expiration is terminal even for a different valid payload. The key stays occupied.
+  if(prior.expired)return {status:410,code:"HEAL_RECEIPT_EXPIRED",completed_at:prior.completed_at};
   if(prior.payload_hash!==payloadHash)return {status:409,code:"IDEMPOTENCY_PAYLOAD_MISMATCH"};
-  // The key stays occupied permanently, even after its receipt expires.
-  if(prior.expired)return {status:410,code:"HEAL_RECEIPT_EXPIRED"};
   return {status:200,replay:prior.attempt_token!==token,receipt:JSON.parse(prior.result_json)};
 }

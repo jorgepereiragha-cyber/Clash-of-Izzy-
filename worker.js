@@ -1127,7 +1127,7 @@ async function gameAction(env,playerId,body){
     const food=spec?hospitalHealCost(quantity,spec.food):null;
     if(food===null||!Number.isSafeInteger(tier)||tier<1||tier>10||!Number.isSafeInteger(expected)||expected<quantity)return json({error:"Tratamento inválido."},400);
     const result=await healOnce(env.DB,{kingdomId:k.id,requestId:body.requestId,unit,tier,quantity,expected,food});
-    if(result.status!==200)return json({error:"Tratamento não confirmado. Sincronize o reino.",code:result.code},result.status);
+    if(result.status!==200)return json({error:"Tratamento não confirmado. Sincronize o reino.",code:result.code,...(result.code==="HEAL_RECEIPT_EXPIRED"?{completed_at:result.completed_at}:{})},result.status);
     return json({success:true,replay:result.replay,receipt:result.receipt,state:await gameState(env,playerId)});
   }
   await syncHeroSystems(env,k.id);

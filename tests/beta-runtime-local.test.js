@@ -1234,7 +1234,24 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(replenishedReplay.status,200);
     assert.equal(replenishedReplay.data.replay,true);
     assert.deepEqual(await hospitalSnapshot(),replenishedHospital,"new wounded troops must not make an old key executable");
-    await localSql("UPDATE army_units SET quantity=quantity+5,wounded=wounded-5 WHERE kingdom_id="+queueRealm+" AND unit_type='militia' AND tier=1");
+    // Only the disposable local realm is changed to exercise expiry.
+    await localSql("UPDATE hospital_heal_idempotency SET created_at='2000-01-01 00:00:00' WHERE kingdom_id="+queueRealm+" AND request_id='"+heal.requestId+"'");
+    for(const payload of [heal,{...heal,quantity:1}]){
+      const expired=await actionFor(cookie,start.data.token,payload);
+      assert.equal(expired.status,410);
+      assert.equal(expired.data.code,"HEAL_RECEIPT_EXPIRED");
+      assert.equal(expired.data.completed_at,"2000-01-01T00:00:00Z");
+    }
+    assert.deepEqual(await hospitalSnapshot(),replenishedHospital,"expired receipt must not debit or credit again");
+    const newHeal=await actionFor(cookie,start.data.token,{...heal,requestId:randomUUID()});
+    assert.equal(newHeal.status,200);
+    assert.equal(newHeal.data.replay,false);
+    const twoHeals=await hospitalSnapshot();
+    assert.equal(twoHeals.quantity,replenishedHospital.quantity+5);
+    assert.equal(twoHeals.wounded,replenishedHospital.wounded-5);
+    assert.equal(twoHeals.receipts,replenishedHospital.receipts+1);
+    assert.equal(replenishedHospital.food-twoHeals.food,newHeal.data.receipt.food);
+    assert.equal(twoHeals.debits-replenishedHospital.debits,newHeal.data.receipt.food);
     await localSql("UPDATE kingdoms SET last_production_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id="+queueRealm);
     const afterHeal=await getStateFor(cookie,start.data.token);
     assert.equal(afterHeal.hospital.wounded,beforeHeal.hospital.wounded-5);

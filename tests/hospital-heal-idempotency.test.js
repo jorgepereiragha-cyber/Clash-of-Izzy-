@@ -86,10 +86,27 @@ test("0058 is additive and matches the receipt schema without changing an existi
  assert.equal(db.prepare("SELECT food FROM kingdoms WHERE id=1").get().food,1000);
  assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);
 });
-test("expired hospital receipt still reserves the key and cannot mutate the army again",async t=>{
- const f=fixture(t);assert.equal((await f.heal()).status,200);f.replenish();
- f.sql.exec("UPDATE hospital_heal_idempotency SET created_at=datetime('now','-31 days')");
- assert.deepEqual(await f.heal(),{status:410,code:"HEAL_RECEIPT_EXPIRED"});
+test("receipt matrix: new, replay, conflict, expired same/different payload, fresh explicit key",async t=>{
+ const f=fixture(t);
+ const first=await f.heal();
+ assert.equal(first.status,200);assert.equal(first.replay,false);
+ assert.deepEqual(f.state(),[970,5,25]);
+ assert.deepEqual(await f.heal(),{...first,replay:true});
+ assert.equal((await f.heal({quantity:3,food:18})).code,"IDEMPOTENCY_PAYLOAD_MISMATCH");
+ f.replenish();
+ f.sql.exec("UPDATE hospital_heal_idempotency SET created_at='2000-01-01 00:00:00'");
+ const expired={status:410,code:"HEAL_RECEIPT_EXPIRED",completed_at:"2000-01-01T00:00:00Z"};
+ assert.deepEqual(await f.heal(),expired);
+ assert.deepEqual(await f.heal({quantity:3,food:18}),expired);
  assert.equal(f.count("hospital_heal_idempotency"),1);
+ assert.equal(f.count("kingdom_events"),1);
  assert.deepEqual(f.state(),[970,10,20]);
+ // A separate explicit intent, never an automatic replacement for an expired key.
+ const fresh=await f.heal({requestId:randomUUID()});
+ assert.equal(fresh.status,200);assert.equal(fresh.replay,false);
+ assert.deepEqual(f.state(),[940,5,25]);
+ assert.equal(f.count("hospital_heal_idempotency"),2);
+ assert.equal(f.count("kingdom_events"),2);
+ assert.deepEqual(await f.heal(),expired);
+ assert.deepEqual(f.state(),[940,5,25]);
 });
