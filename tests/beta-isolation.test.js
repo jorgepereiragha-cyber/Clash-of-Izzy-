@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { betaAccessGuard, betaPaymentDisabled, normalizeInviteCode } from "../beta-access.js";
+import { betaAccessGuard, betaPaymentDisabled, normalizeInviteCode, betaMaintenanceEnabled, betaMaintenanceResponse } from "../beta-access.js";
 import { checkBetaIsolation } from "../beta/check-isolation.mjs";
 
 globalThis.crypto ??= webcrypto;
@@ -449,4 +449,40 @@ test("expedition activation requires explicit compatible flags and permits drain
     assert.equal(check({[flag]:undefined}).ok, false);
     assert.equal(check({[flag]:true}).ok, false);
   }
+});
+
+test("beta maintenance is fail-closed before access checks and blocks GET side effects, mutations and realtime", async () => {
+  const env = { ENVIRONMENT: "beta", BETA_MAINTENANCE_MODE: "true",
+    get DB() { throw new Error("maintenance must not access D1"); } };
+  for (const [method, path] of [
+    ["GET", "/api/game/state"], ["POST", "/api/game/action"],
+    ["GET", "/api/world/state"], ["GET", "/api/public/stats"],
+    ["GET", "/api/email/verify"], ["POST", "/api/beta/invite/redeem"],
+    ["POST", "/api/beta/access/logout"], ["POST", "/api/realtime/eldoria/ticket"],
+    ["GET", "/api/realtime/eldoria"], ["POST", "/api/store/payment-methods"],
+    ["GET", "/kingdom.html"], ["OPTIONS", "/api/game/state"],
+    ["POST", "/api/health"], ["GET", "/api/health/"]
+  ]) {
+    const res = betaMaintenanceResponse(request(path, { method }), env);
+    assert.equal(res.status, 503, method + " " + path);
+    assert.equal((await res.json()).code, "BETA_MAINTENANCE");
+    assert.equal(res.headers.get("Retry-After"), "60");
+    assert.match(res.headers.get("Cache-Control"), /no-store/);
+  }
+  assert.equal(betaMaintenanceResponse(request("/api/health"), env), null);
+  for (const other of [
+    { ENVIRONMENT: "production", BETA_MAINTENANCE_MODE: "true" },
+    { ENVIRONMENT: "beta", BETA_MAINTENANCE_MODE: "false" },
+    { ENVIRONMENT: "beta" }, {}
+  ]) {
+    assert.equal(betaMaintenanceEnabled(other), false);
+    assert.equal(betaMaintenanceResponse(request("/api/game/state"), other), null);
+  }
+  const source = read("worker.js");
+  const fetchEntry = source.slice(source.indexOf(" async fetch(request,env){"));
+  assert.ok(fetchEntry.indexOf("betaMaintenanceResponse(request,env)") > 0);
+  assert.ok(fetchEntry.indexOf("if(maintenanceResponse)return maintenanceResponse") < fetchEntry.indexOf("await betaAccessGuard(request,env)"));
+  const scheduledEntry = source.slice(source.indexOf(" async scheduled(controller,env){"));
+  assert.match(scheduledEntry, /^ async scheduled\(controller,env\)\{\s*if\(betaMaintenanceEnabled\(env\)\)return;/);
+  assert.ok(source.includes("{maintenance:betaMaintenanceEnabled(env)}"));
 });

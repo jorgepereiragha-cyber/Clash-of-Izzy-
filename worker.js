@@ -51,7 +51,7 @@ import { handleDailyReward } from "./daily-rewards.js";
 import { dailyEventPreview,dailyPveAttackPercent } from "./daily-event-calendar.js";
 import { handleOnboarding } from "./onboarding-bonus.js";
 import { createSupportCheckout } from "./support-orders.js";
-import { betaAccessGuard } from "./beta-access.js";
+import { betaAccessGuard, betaMaintenanceEnabled, betaMaintenanceResponse } from "./beta-access.js";
 import { productionWindow } from "./production-clock.js";
 import {activateCastleShield,castleShieldState,castleShieldsEnabled} from "./castle-shield.js";
 
@@ -2265,6 +2265,7 @@ async function processDueMarches(env){
 
 export default {
  async scheduled(controller,env){
+  if(betaMaintenanceEnabled(env))return; // Beta maintenance: no scheduled D1 writes.
   try{await processDueKingdomQueues(env);}
   catch(error){console.error("scheduled_kingdom_queue_resolution_failed",String(error?.message||error));}
   try{
@@ -2296,6 +2297,9 @@ export default {
   }
  },
  async fetch(request,env){
+  // Before OPTIONS, invite redemption, rate limits, game reads or any storage access.
+  const maintenanceResponse=betaMaintenanceResponse(request,env);
+  if(maintenanceResponse)return maintenanceResponse;
   if(request.method==="OPTIONS")return new Response(null,{status:204});
   const url=new URL(request.url);
   const betaGateResponse=await betaAccessGuard(request,env);
@@ -2394,7 +2398,7 @@ export default {
     const ready=checks.database&&checks.session&&checks.schema;
     // Contrato de lançamento: o APK só pode ser publicado após esta versão de Eldoria estar ativa.
     // O Worker antigo não expõe o marcador e não deve passar no gate de release.
-    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers}:{}),androidApiContract:"eldoria-android-v1",...(env.ENVIRONMENT==="beta"&&typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?{releaseSha:env.ELDORIA_RELEASE_SHA}:{})},ready?200:503);
+    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers}:{}),androidApiContract:"eldoria-android-v1",...(env.ENVIRONMENT==="beta"?{maintenance:betaMaintenanceEnabled(env)}:{}),...(env.ENVIRONMENT==="beta"&&typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?{releaseSha:env.ELDORIA_RELEASE_SHA}:{})},ready?200:503);
   }
   // Contadores publicos verificaveis nao devem depender de tabelas comerciais opcionais.
   // As consultas de contadores são SELECTs; o limitador de taxa existente pode persistir seu estado.
