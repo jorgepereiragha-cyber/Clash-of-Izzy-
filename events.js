@@ -54,7 +54,8 @@ function renderDailyCalendar(){
   typeof event?.name==="string"&&Number.isFinite(Date.parse(event.startsAt))&&
   Number.isFinite(Date.parse(event.endsAt))&&Date.parse(event.endsAt)>Date.parse(event.startsAt)&&
   [3,5].includes(event.attackBonusPercent));
- const key=JSON.stringify(entries.map(event=>[event.name,event.objective,event.startsAt,event.endsAt,event.attackBonusPercent]));
+ const progress=typeof calendar.current.instanceKey==="string"&&calendar.progress?.instanceKey===calendar.current.instanceKey?calendar.progress:null;
+ const key=JSON.stringify([entries.map(event=>[event.name,event.objective,event.startsAt,event.endsAt,event.attackBonusPercent]),progress?.status]);
  if(root&&!root.hidden&&dailyCalendarRenderKey===key)return;
  if(!root){
   root=make("section","panel");
@@ -72,6 +73,12 @@ function renderDailyCalendar(){
   card.append(make("span","",index===0&&event===calendar.current?"Evento atual":"Próximo · "+dateLabel(event.startsAt)),
    make("b","",event.name),make("span","","Objetivo: "+objective),
    make("span","","Bônus de ataque PvE previsto: +"+event.attackBonusPercent+"% · até "+dateLabel(event.endsAt)));
+  if(event===calendar.current&&progress){
+   const label=progress.status==="completed"?"Objetivo concluído no servidor."
+    :progress.status==="pending"?"Objetivo em andamento."
+    :progress.status==="unavailable"?"Progresso temporariamente indisponível.":null;
+   if(label)card.append(make("span","",label));
+  }
   root.append(card);
  }
  dailyCalendarRenderKey=key;

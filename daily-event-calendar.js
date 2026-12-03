@@ -26,6 +26,26 @@ export function dailyEventCalendar(now=new Date()){
   return {current,upcoming:Array.from({length:6},(_,i)=>dailyEventAt(Date.parse(current.startsAt)+(i+1)*DAY)),
     rewardsEnabled:false,combatBonusesEnabled:false};
 }
+// Reuse settled queue history; a GET must not complete a queue or credit benefits.
+const objectivesByQueue = Object.freeze({training_completed:"training",research_completed:"research"});
+export async function dailyEventPreview(env,playerId,now=new Date()){
+  if(!dailyEventsPreviewEnabled(env))return null;
+  const calendar=dailyEventCalendar(now);
+  const queueType=objectivesByQueue[calendar.current.objective];
+  if(!queueType)return calendar;
+  try{
+    const row=await env.DB.prepare(`SELECT 1 AS completed FROM players p
+      JOIN kingdoms k ON k.player_id=p.id
+      JOIN kingdom_queues q ON q.kingdom_id=k.id
+      WHERE p.player_id=? AND q.queue_type=? AND q.status='completed'
+        AND q.completion_token IS NOT NULL AND q.completed_at>=? AND q.completed_at<?
+      LIMIT 1`).bind(playerId,queueType,calendar.current.startsAt,calendar.current.endsAt).first();
+    return {...calendar,progress:{instanceKey:calendar.current.instanceKey,status:row?"completed":"pending"}};
+  }catch{
+    // The existing weekend event must remain usable if the preview query fails.
+    return {...calendar,progress:{instanceKey:calendar.current.instanceKey,status:"unavailable"}};
+  }
+}
 // Only a verified server-side PvE consumer may call this after its own gate.
 // Existing additive attack cap remains 30%; no bonus for PvP, rally or throne.
 export function planDailyAttackBonus({basePercent,scope,now,enabled=false}={}){

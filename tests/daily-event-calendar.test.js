@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {DAILY_EVENTS,dailyEventAt,dailyEventCalendar,dailyEventsPreviewEnabled,planDailyAttackBonus} from "../daily-event-calendar.js";
+import {DAILY_EVENTS,dailyEventAt,dailyEventCalendar,dailyEventsPreviewEnabled,dailyEventPreview,planDailyAttackBonus} from "../daily-event-calendar.js";
 test("seven events rotate once per UTC day, including Sunday and year rollover",()=>{
   const week=dailyEventCalendar("2026-12-28T23:59:59.999Z");
   assert.equal(week.current.key,"ascensao_militar");
@@ -47,6 +47,7 @@ test("Worker exposes the calendar only to authenticated, invited beta sessions; 
             if (query.startsWith("INSERT INTO api_rate_limits")) {writes.push("rate");return {request_count:1,window_started_at:params[1]};}
             if (query.startsWith("SELECT id FROM world_events WHERE event_key=? AND starts_at=?")) return {id:1};
             if (query.startsWith("SELECT id,event_key,starts_at,ends_at,status,boss_hp_total")) return null;
+            if (query.includes("JOIN kingdom_queues q")) {assert.equal(params[0],"qa-calendar");return {completed:1};}
             throw new Error("Unexpected read: "+query);
           },
           async run() {
@@ -87,4 +88,49 @@ test("Worker exposes the calendar only to authenticated, invited beta sessions; 
   assert.equal(dailyCalendar.combatBonusesEnabled,false);
   assert.equal(new Set([dailyCalendar.current,...dailyCalendar.upcoming].map(event=>event.instanceKey)).size,7);
   assert.deepEqual(enabled.writes,unchanged.writes);
+});
+
+test("daily objective uses only settled owner-specific training or research inside the UTC window", async t=>{
+  const {DatabaseSync}=await import("node:sqlite");
+  const db=new DatabaseSync(":memory:");
+  t.after(()=>db.close());
+  db.exec(`CREATE TABLE players(id INTEGER,player_id TEXT);
+    CREATE TABLE kingdoms(id INTEGER,player_id INTEGER);
+    CREATE TABLE kingdom_queues(id INTEGER,kingdom_id INTEGER,queue_type TEXT,status TEXT,completed_at TEXT,completion_token TEXT);
+    INSERT INTO players VALUES(1,'one'),(2,'two');
+    INSERT INTO kingdoms VALUES(10,1),(20,2);`);
+  let queries=0;
+  const env={ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
+    queries++;
+    assert.match(sql,/^SELECT /);
+    return {bind(...params){return {first:async()=>db.prepare(sql).get(...params)||null};}};
+  }}};
+  const insert=db.prepare("INSERT INTO kingdom_queues VALUES(?,?,?,?,?,?)");
+  const monday="2026-12-28T12:00:00Z", thursday="2026-12-31T12:00:00Z";
+  const status=async(owner,when)=>(await dailyEventPreview(env,owner,when)).progress?.status;
+  assert.equal(await dailyEventPreview({...env,ENVIRONMENT:"production"},"one",monday),null);
+  assert.equal(await status("one","2026-12-29T12:00:00Z"),undefined);
+  assert.equal(queries,0);
+  insert.run(1,20,"training","completed","2026-12-28T00:00:00.000Z","other");
+  insert.run(2,10,"training","completed","2026-12-27T23:59:59.999Z","previous");
+  insert.run(3,10,"training","completed","2026-12-29T00:00:00.000Z","next");
+  insert.run(4,10,"training","running","2026-12-28T00:00:00.000Z",null);
+  insert.run(5,10,"training","completed","2026-12-28T00:00:00.000Z",null);
+  insert.run(6,10,"research","completed","2026-12-28T00:00:00.000Z","wrong-type");
+  assert.equal(await status("one",monday),"pending");
+  assert.equal(await status("two",monday),"completed");
+  insert.run(7,10,"training","completed","2026-12-28T00:00:00.000Z","settled");
+  const first=await dailyEventPreview(env,"one",monday);
+  assert.equal(first.progress.status,"completed");
+  assert.equal(first.progress.instanceKey,first.current.instanceKey);
+  assert.deepEqual(await dailyEventPreview(env,"one",monday),first);
+  assert.equal(first.combatBonusesEnabled,false);
+  assert.equal(first.rewardsEnabled,false);
+  assert.equal(await status("one",thursday),"pending");
+  insert.run(8,10,"research","completed","2026-12-31T00:00:00.000Z","tech");
+  assert.equal(await status("one",thursday),"completed");
+  const unavailable=await dailyEventPreview({...env,DB:{prepare(){throw Error("test D1 outage");}}},"one",monday);
+  assert.equal(unavailable.progress.status,"unavailable");
+  assert.equal(unavailable.combatBonusesEnabled,false);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kingdom_queues").get().n,8);
 });

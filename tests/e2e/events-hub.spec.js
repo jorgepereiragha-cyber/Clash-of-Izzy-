@@ -62,9 +62,9 @@ test("calendário diário aparece apenas quando o servidor o fornece e não anun
  await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),SESSION_TOKEN);
  await page.route("**/api/game/state",route=>route.fulfill({json:{state:{troops:[],inventoryItems:[]}}}));
  await page.route("**/api/config/valhalla",route=>route.fulfill({json:{active:false}}));
- const event={name:"Ascensão Militar",objective:"training_completed",startsAt:"2026-12-28T00:00:00Z",endsAt:"2026-12-29T00:00:00Z",attackBonusPercent:3};
- let enabled=true;
- await page.route("**/api/game/event",route=>route.fulfill({json:{event:null,participant:null,leaderboard:[],...(enabled?{dailyCalendar:{current:event,upcoming:[],rewardsEnabled:false,combatBonusesEnabled:false}}:{})}}));
+ const event={name:"Ascensão Militar",instanceKey:"ascensao_militar:2026-12-28",objective:"training_completed",startsAt:"2026-12-28T00:00:00Z",endsAt:"2026-12-29T00:00:00Z",attackBonusPercent:3};
+ let enabled=true, progress="pending";
+ await page.route("**/api/game/event",route=>route.fulfill({json:{event:null,participant:null,leaderboard:[],...(enabled?{dailyCalendar:{current:event,upcoming:[],progress:{instanceKey:event.instanceKey,status:progress},rewardsEnabled:false,combatBonusesEnabled:false}}:{})}}));
  await page.goto("/events.html");
  const calendar=page.locator("#dailyEventCalendar");
  await expect(calendar).toBeVisible();
@@ -76,6 +76,10 @@ test("calendário diário aparece apenas quando o servidor o fornece e não anun
  await page.locator("#refresh").click();
  await expect(calendar.locator("h2")).toHaveAttribute("data-stable","yes");
  await expect(calendar).toContainText("ainda não estão ativos");
+ await expect(calendar).toContainText("Objetivo em andamento.");
+ progress="completed";
+ await page.locator("#refresh").click();
+ await expect(calendar).toContainText("Objetivo concluído no servidor.");
  await expect(page.locator("#worldEventGrid .world-event-card")).toHaveCount(7);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  enabled=false;
