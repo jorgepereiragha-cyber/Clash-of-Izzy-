@@ -96,3 +96,24 @@ test("cada peça dos panteões possui arte vetorial local para a galeria e o mod
     }
   }
 });
+
+test("peças em espaços incorretos não liberam bônus nem divergem da galeria", () => {
+  const set = SKIN_SET_CATALOG[0];
+  const rows = [
+    { item_id: set.items[0].id, equipped_slot: set.items[0].slot },
+    { item_id: set.items[1].id, equipped_slot: "weapon" },
+    { item_id: set.items[2].id, equipped_slot: "relic" },
+    { item_id: "constructor", equipped_slot: "aura" }
+  ];
+  const invalid = getSkinSetBonuses(rows);
+  assert.equal(invalid.activeSets.length, 0);
+  assert.equal(invalid.attackPercent, 0);
+  assert.equal(invalid.defensePercent, 0);
+  assert.equal(buildSkinSetGallery(rows).sets[0].equippedCount, 1);
+  rows[1].equipped_slot = set.items[1].slot;
+  const valid = getSkinSetBonuses(rows);
+  assert.equal(valid.activeSets[0].pieces, 2);
+  assert.equal(valid.defensePercent, 0.5);
+  assert.equal(valid.attackPercent, 0);
+  assert.equal(buildSkinSetGallery(rows).sets[0].equippedCount, 2);
+});

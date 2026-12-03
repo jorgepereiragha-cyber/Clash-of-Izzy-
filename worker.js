@@ -1223,12 +1223,12 @@ async function gameAction(env,playerId,body){
     if(!row)return json({error:"Equipamento não encontrado."},404);
     await env.DB.prepare("UPDATE kingdom_equipment SET is_locked=?,updated_at=CURRENT_TIMESTAMP WHERE kingdom_id=? AND item_key=?").bind(Number(!Number(row.is_locked)),k.id,itemKey).run();
   }else if(type==="skin_set_equip"){
-    const itemId=String(body.itemId||""),skin=PANTHEON_SKIN_ITEMS[itemId];
+    const itemId=String(body.itemId||""),skin=Object.hasOwn(PANTHEON_SKIN_ITEMS,itemId)?PANTHEON_SKIN_ITEMS[itemId]:null;
     if(!skin)return json({error:"Peça de conjunto inválida."},400);
     const owned=await env.DB.prepare("SELECT 1 FROM kingdom_cosmetics WHERE kingdom_id=? AND item_id=?").bind(k.id,itemId).first();
     if(!owned)return json({error:"Você precisa adquirir esta peça antes de equipá-la."},404);
     const result=await env.DB.batch([
-      env.DB.prepare("UPDATE kingdom_cosmetics SET equipped_slot=NULL WHERE kingdom_id=? AND equipped_slot=?").bind(k.id,skin.slot),
+      env.DB.prepare("UPDATE kingdom_cosmetics SET equipped_slot=NULL WHERE kingdom_id=? AND equipped_slot=? AND EXISTS(SELECT 1 FROM kingdom_cosmetics WHERE kingdom_id=? AND item_id=?)").bind(k.id,skin.slot,k.id,itemId),
       env.DB.prepare("UPDATE kingdom_cosmetics SET equipped_slot=? WHERE kingdom_id=? AND item_id=?").bind(skin.slot,k.id,itemId),
       env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE changes()>0").bind(k.id,"skin_set_piece_equipped",JSON.stringify({itemId,slot:skin.slot,setId:skin.setId}))
     ]);
