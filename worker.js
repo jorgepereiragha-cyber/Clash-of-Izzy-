@@ -48,7 +48,7 @@ import { isDailyPackage, DAILY_PACKAGE_COOLDOWN_HOURS } from "./daily-package-of
 import { getLevelPackByName, publicLevelPack, levelPacksEnabledForPlayer, levelPackPriceApproved } from "./level-packs.js";
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
 import { handleDailyReward } from "./daily-rewards.js";
-import { dailyEventPreview } from "./daily-event-calendar.js";
+import { dailyEventPreview,dailyPveAttackPercent } from "./daily-event-calendar.js";
 import { handleOnboarding } from "./onboarding-bonus.js";
 import { createSupportCheckout } from "./support-orders.js";
 import { betaAccessGuard } from "./beta-access.js";
@@ -1925,7 +1925,7 @@ async function gameAction(env,playerId,body){
     if(hunting){
       // Snapshot server-owned combat bonuses at dispatch; later upgrades cannot alter this march.
       const combat=await huntCombatForKingdom(env.DB,k.id);
-      const damage=calculateHuntDamage(selected,combat.hero,combat.dragon);
+      const damage=calculateHuntDamage(selected,combat.hero,combat.dragon,{env,now:started});
       const hunt=await dispatchMonsterHunt(env,{kingdomId:k.id,region,playerId:p.id,monsterId:targetId,generation:body.generation,
         requestId:body.requestId,unitsJson,unitCount:unitTypes.length,maxSlots:slots.max,damage,startedAt:new Date(started).toISOString(),arrivesAt:arrival});
       if(!hunt.ok)return json({error:hunt.error},hunt.status);
@@ -2139,7 +2139,7 @@ async function angelDeathEventAttack(env,playerId,body,now=new Date()){
   const simulation=simulateAngelDeathAttack({
     army:selected,castleLevel:kingdom.castle_level,heroLevel:hero?.level||1,
     dragonLevel:dragon?.level||1,militaryLevel:tech?.level||0,
-    attackBonusPercent:gear.attackPercent+skinBonus.attackPercent+heroCombat.attackPercent,
+    attackBonusPercent:dailyPveAttackPercent(env,gear.attackPercent+skinBonus.attackPercent+heroCombat.attackPercent,now),
     defenseBonusPercent:gear.defensePercent+skinBonus.defensePercent+heroCombat.defensePercent,
     seed
   });
@@ -3033,7 +3033,7 @@ export default {
         if(limited)return limited;
         const kingdom=await env.DB.prepare("SELECT k.id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
         if(!kingdom)return json({error:"Reino não encontrado."},404);
-        const progress=await huntProgressView(env.DB,Number(kingdom.id));
+        const progress=await huntProgressView(env.DB,Number(kingdom.id),Math.floor(Date.now()/1000),env);
         return progress?json({progress,combatEnabled:true}):json({error:"Progresso indisponível."},409);
       }
       if(url.pathname==="/api/game/world-monsters"&&request.method==="GET"){

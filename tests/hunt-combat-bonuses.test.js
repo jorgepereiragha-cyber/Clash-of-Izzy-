@@ -22,3 +22,20 @@ test("real hero and dragon catalog bonuses change damage",()=>{
  assert.ok(calculateHuntDamage(units,hero)>base);
  assert.ok(calculateHuntDamage(units,hero,dragon)>calculateHuntDamage(units,hero));
 });
+
+
+test("hunt preview and dispatch agree at the server's UTC rollover",async()=>{
+ const {huntProgressView}=await import("../monster-hunt-state.js");
+ const db={prepare(sql){return{bind(id){assert.equal(id,1);return{first:async()=>null}}}}};
+ const beta={ENVIRONMENT:"beta",INVITE_ONLY:"true",DAILY_EVENTS_PREVIEW_ENABLED:"true",DAILY_PVE_ATTACK_BONUS_ENABLED:"true"};
+ const units={militia:100},base=calculateHuntDamage(units);
+ for(const [date,bonus] of [["2026-12-28T23:59:59Z",3],["2026-12-29T00:00:00Z",5]]){
+  const now=Date.parse(date);
+  const view=await huntProgressView(db,1,now/1000,beta);
+  const legacy=await huntProgressView(db,1,now/1000,{...beta,ENVIRONMENT:"production"});
+  assert.equal(view.attackBonusPercent,bonus);
+  assert.equal(legacy.attackBonusPercent,0);
+  assert.equal(view.energy,legacy.energy);
+  assert.equal(calculateHuntDamage(units,{},{},{env:beta,now}),Math.floor(base*(1+view.attackBonusPercent/100)));
+ }
+});
