@@ -7,7 +7,7 @@ const fixture = new Map([
   ["public-portal/portal.html", Buffer.from("<html>portal atualizado</html>")],
   ["public-portal/styles/coi-theme.css", Buffer.from("body{color:gold}")],
   ["public-portal/assets/brand/royal-king.webp", Buffer.from([0x52,0x49,0x46,0x46])],
-  ["public-portal/assets/brand/eldoria-keep.webp", Buffer.from("original Eldoria art")],
+  ["public-portal/assets/brand/eldoria-keep-cinematic.webp", Buffer.from("original Eldoria art")],
   ["scripts/kingdom-3d.js", Buffer.from("function createCastleGlbGroup() {}")],
   ["assets/3d/manifest.json", Buffer.from(JSON.stringify({
     models: [{ src: "/assets/3d/castle/tower-square.glb", enabled: true }],
@@ -100,3 +100,35 @@ test("release workflows retry briefly, but fail closed if Cloudflare never serve
  }}),/HTTP 307/);
  assert.equal(calls,1);
  });
+
+test("worker: verifies photo-scan helper and all approved maps, rejecting stale or absent maps",async()=>{
+ const scans={stone:{color:"/assets/3d/materials/stone-color.jpg",normal:"/assets/3d/materials/stone-normal.jpg"},wood:{color:"/assets/3d/materials/wood-color.jpg",normal:"/assets/3d/materials/wood-normal.jpg"}};
+ const manifest=JSON.parse(fixture.get("assets/3d/manifest.json"));
+ const entries=new Map(fixture);
+ entries.set("assets/3d/manifest.json",Buffer.from(JSON.stringify({...manifest,scannedMaterials:scans})));
+ entries.set("scripts/city-scanned-materials.js",Buffer.from("photo renderer helper"));
+ for(const maps of Object.values(scans))for(const src of Object.values(maps))entries.set(src.slice(1),Buffer.from(src));
+ const local=async path=>{assert.ok(entries.has(path),path);return entries.get(path);};
+ const seen=[];
+ let mismatch=null,missing=null;
+ const remote=async(url,options)=>{
+   assert.equal(options.method,"GET");
+   assert.equal(url.origin,TARGETS.worker.origin);
+   const path=decodeURIComponent(url.pathname);
+   seen.push(path);
+   if(path===missing)return new Response("missing",{status:404});
+   return new Response(path===mismatch?Buffer.from("old material"):entries.get(path.slice(1)));
+ };
+ const report=await verifyDeployedAssets({target:"worker",readLocal:local,fetchImpl:remote});
+ assert.equal(report.checked,9);
+ assert.ok(seen.includes("/scripts/city-scanned-materials.js"));
+ for(const maps of Object.values(scans))for(const src of Object.values(maps))assert.ok(seen.includes(src));
+ mismatch=scans.stone.normal;
+ await assert.rejects(verifyDeployedAssets({target:"worker",readLocal:local,fetchImpl:remote}),/asset divergente/);
+ mismatch=null;missing=scans.wood.color;
+ await assert.rejects(verifyDeployedAssets({target:"worker",readLocal:local,fetchImpl:remote}),/HTTP 404/);
+ for(const unsafe of ["/assets/3d/materials/../secret.jpg","/assets/3d/materials/%2e%2e.jpg","https://evil.example/stone.jpg"]){
+   entries.set("assets/3d/manifest.json",Buffer.from(JSON.stringify({...manifest,scannedMaterials:{stone:{color:unsafe,normal:scans.stone.normal}}})));
+   await assert.rejects(verifyDeployedAssets({target:"worker",readLocal:local,fetchImpl:()=>{throw Error("Must not fetch");}}),/caminho inseguro/);
+ }
+});

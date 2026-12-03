@@ -617,6 +617,14 @@ async function connect(){
   kingdomConnectInFlight=false;
  }
 }
+// Keep Canvas available even if WebGL and the shared art module cannot load.
+const cityCastleSkinPalettes={
+  1:["#c7a86f","#9b6627","#8d401f"],2:["#d2d0c5","#264d77","#17385f"],
+  3:["#887767","#5a3828","#5a2724"],4:["#aaa2c8","#5a4b8c","#342d6f"],
+  5:["#9fb8ca","#3e6b91","#264869"],6:["#d29b65","#9e3d27","#7c241f"],
+  7:["#b4e1ec","#38819b","#174e68"],8:["#523d37","#922f1a","#501911"],
+  9:["#38384d","#3a235b","#21142e"],12:["#d6e2f3","#5570a1","#354c78"]
+};
 function drawKingdomScene(buildings,castleSkinId=0){
  const host=document.getElementById("city");if(!host)return;
  let canvas=document.getElementById("kingdomScene");
@@ -638,12 +646,7 @@ function drawKingdomScene(buildings,castleSkinId=0){
  // Stone road crossing the settlement.
  ctx.save();ctx.globalAlpha=.9;ctx.strokeStyle="#c5b58a";ctx.lineWidth=Math.max(13,Math.min(cw,ch)*.15);ctx.lineCap="round";ctx.beginPath();ctx.moveTo(cw*.08,ch*2.52);ctx.bezierCurveTo(cw*.9,ch*2.18,cw*1.6,ch*1.95,cw*2.9,ch*.42);ctx.stroke();ctx.strokeStyle="#e7d9ae";ctx.lineWidth=1.2;ctx.setLineDash([5,8]);ctx.stroke();ctx.restore();
  const palette={castle:["#9b805c","#d6b777","#5a5362"],barracks:["#8e6447","#b18a5d","#4e3940"],farm:["#8c9b59","#c4bd75","#637a45"],quarry:["#858b8a","#c5c9bd","#59646a"],lumber_mill:["#795b3e","#b58a56","#493a31"],iron_mine:["#66727c","#a4aeb1","#394954"],market:["#a27a50","#d4b36c","#9a4f3d"],academy:["#6c7190","#c2b5a0","#4d4b6e"],wall:["#8d9695","#c6c4b3","#626d75"],hospital:["#d0c8b2","#e4d9b8","#a65a50"],watchtower:["#7d827b","#c3b58e","#5b4d3d"],stable:["#946a48","#c4a36d","#51403a"],archery_range:["#a18a58","#d0bd7b","#657c4c"],siege_workshop:["#6f6255","#a58d70","#51433c"],embassy:["#9b8a70","#d7c7a1","#536d81"],warehouse:["#8a7759","#c3a775","#5c4a3a"]};
- const castleSkinPalettes={
-  1:["#c7a86f","#9b6627","#8d401f"],2:["#d2d0c5","#264d77","#17385f"],
-  3:["#887767","#5a3828","#5a2724"],4:["#aaa2c8","#5a4b8c","#342d6f"],
-  5:["#9fb8ca","#3e6b91","#264869"],6:["#d29b65","#9e3d27","#7c241f"]
- };
- const castleSkin=castleSkinPalettes[Number(castleSkinId)]||null;
+ const castleSkin=cityCastleSkinPalettes[Number(castleSkinId)]||null;
  const order=buildings.slice(0,9);
  const buttons=Array.from(host.querySelectorAll(":scope > .building"));
  const canvasRect=canvas.getBoundingClientRect();
@@ -1114,7 +1117,7 @@ document.getElementById("coiCitySelectionDetails").addEventListener("click",()=>
 function cityBuildingArt(type,emoji,skinId,level=1){
  const allowed=["castle","barracks","farm","quarry","lumber_mill","iron_mine","market","academy","wall","hospital","watchtower","stable","archery_range","siege_workshop","embassy","warehouse"];
  if(!allowed.includes(type))return '<span class="emoji">'+esc(emoji)+'</span>';
- const id=type==="castle"&&Number.isInteger(Number(skinId))&&Number(skinId)>=1&&Number(skinId)<=6?"castle-"+Number(skinId):type;
+ const id=type==="castle"&&Object.hasOwn(cityCastleSkinPalettes,Number(skinId))?"castle-"+Number(skinId):type;
  const tier=Math.max(1,Math.floor(Number(level)||1));
  const symbol=id==="castle"?(tier===30?"castle-stage-4":tier>=20&&tier<30?"castle-stage-3":tier>=10&&tier<20?"castle-stage-2":"castle"):id;
  return '<svg class="building-art" viewBox="0 0 100 90" aria-hidden="true" focusable="false" data-entity-art-existing data-entity-art-category="buildings" data-entity-art-id="'+esc(id)+'" data-entity-art-tier="'+esc(String(tier))+'"><use href="/assets/art/buildings/icons.svg#'+esc(symbol)+'"></use></svg>';

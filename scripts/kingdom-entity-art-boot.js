@@ -1,11 +1,11 @@
-import { castleCityArtId } from "./castle-skin-visuals.js";
+import { castleCityArtId, castleSkinPalettes } from "./castle-skin-visuals.js";
 import {loadEntityManifest,resolveEntity2DAsset,createEntityArtElement,resolveQualityFolder,loadEntityCanvasImage,peekEntityCanvasImage,loadCachedImage,imageCacheInfo} from "./kingdom-2d-art-atlas.js";
 export const normalizeQualityProfile=resolveQualityFolder;
 export class KingdomEntityArtController {
   constructor({manifest,quality="balanced"}={}){this.manifest=manifest||{version:2};this.setQuality(quality);}
   setQuality(profile){this.quality=normalizeQualityProfile(profile);}
   getAsset(category,id,tier=1){
-    if (category === "buildings" && /^castle-[1-6]$/.test(id)) {
+    if (category === "buildings" && typeof id === "string" && /^castle-[1-9]\d*$/.test(id) && Object.hasOwn(castleSkinPalettes, id.slice(7))) {
       return {kind:"symbol",src:"/assets/art/buildings/icons.svg#"+id,viewBox:"0 0 100 90"};
     }
     return resolveEntity2DAsset(this.manifest,category,id,{quality:this.quality,tier});
