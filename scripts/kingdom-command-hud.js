@@ -1,4 +1,4 @@
-import { summarizeKingdomCommand } from "./kingdom-command-state.js";
+import { summarizeKingdomCommand, summarizeCommandIdentity } from "./kingdom-command-state.js";
 
 const formatter = new Intl.NumberFormat("pt-BR");
 const byId = id => document.getElementById(id);
@@ -61,9 +61,34 @@ function updateCommanderProfile(profile) {
   gearBonusLine.textContent = modifiers.join(" · ");
 }
 
+function updateCommandIdentity(detail) {
+  const {hero,skin}=summarizeCommandIdentity(detail);
+  const heroText=byId("coiCommandHero");
+  if(heroText){
+    heroText.hidden=!hero;
+    heroText.textContent=hero ? hero.name+(hero.level ? " · Nv. "+formatter.format(hero.level):"") : "";
+  }
+  const portrait=byId("coiCommandPortrait"),fallback=byId("coiCommandFallback");
+  if(portrait&&fallback){
+    const use=portrait.querySelector("use"),href=hero?.portraitHref;
+    if(href&&use.getAttribute("href")!==href)use.setAttribute("href",href);
+    else if(!href)use.removeAttribute("href");
+    portrait.toggleAttribute("hidden",!href);
+    fallback.hidden=Boolean(href);
+  }
+  const skinText=byId("coiHudCastleSkin");
+  if(skinText){
+    skinText.hidden=!skin;
+    const modifiers=skin?[["Atk.",skin.attack],["Def.",skin.defense]]
+      .filter(([,value])=>value>0).map(([label,value])=>label+" +"+formatter.format(value)+"%"):[];
+    skinText.textContent=skin?skin.name+(modifiers.length?" · "+modifiers.join(" · "):""):"";
+  }
+}
+
 function updateCommandDeck(rawDetail) {
   const view = summarizeKingdomCommand(rawDetail);
   updateCommanderProfile(rawDetail?.playerProfile);
+  updateCommandIdentity(rawDetail ?? {});
   setText("coiHudCastle", "Nível " + formatter.format(view.castleLevel || 1));
   setText("coiHudVip", view.vipMaxLevel ? `${formatter.format(view.vipLevel)} / ${formatter.format(view.vipMaxLevel)}` : "—");
   setText("coiHudPower", formatter.format(view.power));

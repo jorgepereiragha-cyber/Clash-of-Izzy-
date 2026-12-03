@@ -54,3 +54,24 @@ export function summarizeKingdomCommand(detail = {}) {
       : "",
   };
 }
+
+
+// Display only the commander selected by the server and the owned, equipped
+// castle skin confirmed by the combat view. Do not infer bonuses from artwork.
+export function summarizeCommandIdentity(detail = {}) {
+  const key = detail.activeCommanderHeroKey;
+  const row = typeof key === "string" && key && Array.isArray(detail.heroInventory)
+    ? detail.heroInventory.find(hero => hero?.hero_key === key) : null;
+  const art = row?.portrait_symbol;
+  const hero = typeof row?.name === "string" && row.name.trim() ? {
+    name: row.name.trim(),
+    level: finiteNonNegativeInteger(row.level),
+    portraitHref: typeof art === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(art)
+      ? "/assets/art/heroes/portraits.svg#" + art : null,
+  } : null;
+  const skinRow = detail.activeCastleSkin;
+  const percent = value => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 2.5 ? value : null;
+  const skin = Number.isSafeInteger(skinRow?.id) && skinRow.id > 0 && typeof skinRow.name === "string" && skinRow.name.trim()
+    ? {name:skinRow.name.trim(),attack:percent(skinRow.attackPercent),defense:percent(skinRow.defensePercent)} : null;
+  return {hero,skin};
+}

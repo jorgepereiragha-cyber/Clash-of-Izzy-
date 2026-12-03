@@ -179,12 +179,13 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 <div id="loading" role="status" aria-live="polite"><img src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="76" height="76" decoding="async"><strong>Preparando Eldoria</strong><span>Conectando com segurança ao seu reino…</span></div>
 <div id="game" hidden>
 <section class="coi-command-deck" aria-label="Comando do reino">
- <button type="button" class="coi-command-identity secondary" id="coiOpenCommander" aria-controls="coiCommanderProfile" aria-expanded="false" disabled>
-  <img class="coi-command-seal" src="/assets/brand/royal-king.webp" alt="" width="44" height="44" decoding="async">
-  <span>Perfil do comandante</span>
+ <button type="button" class="coi-command-identity secondary" id="coiOpenCommander" aria-controls="coiCommanderProfile" aria-expanded="false" aria-label="Perfil do comandante" aria-describedby="coiCommandHero" disabled>
+  <img class="coi-command-seal" id="coiCommandFallback" src="/assets/brand/royal-king.webp" alt="" width="44" height="44" decoding="async">
+  <svg class="coi-command-seal coi-command-portrait" id="coiCommandPortrait" viewBox="0 58 320 320" aria-hidden="true" focusable="false" hidden><use></use></svg>
+  <span class="coi-command-identity-copy"><strong>Perfil do comandante</strong><small id="coiCommandHero" hidden></small></span>
  </button>
  <div class="coi-command-metrics" aria-label="Indicadores do reino">
-  <div><small>Castelo</small><strong id="coiHudCastle">—</strong></div>
+  <div><small>Castelo</small><strong id="coiHudCastle">—</strong><span id="coiHudCastleSkin" class="coi-command-skin" hidden></span></div>
   <div><small>VIP do castelo</small><strong id="coiHudVip">—</strong></div>
   <div><small>Poder real</small><strong id="coiHudPower">—</strong></div>
   <div><small>Exército</small><strong id="coiHudArmy">—</strong></div>
@@ -1154,6 +1155,10 @@ document.querySelectorAll("[data-upgrade]").forEach(el=>el.addEventListener("cli
 const commandSnapshot={
  kingdom:{castle_level:k.castle_level,power:k.power},
  playerProfile:state.playerProfile,castleVip:state.castleVip,
+ activeCommanderHeroKey:state.activeCommanderHeroKey,
+ heroInventory:(state.heroInventory||[]).filter(hero=>hero?.hero_key===state.activeCommanderHeroKey)
+   .map(({hero_key,name,level,portrait_symbol})=>({hero_key,name,level,portrait_symbol})),
+ activeCastleSkin:state.activeCastleSkin,
  queues:state.queues||[],armyCount:state.armyCount??total,troopCapacity:state.troopCapacity||500,
  marches:state.marches||[],readyTroops:state.totalTroops??total,allianceJoined:Boolean(state.alliance)
 };

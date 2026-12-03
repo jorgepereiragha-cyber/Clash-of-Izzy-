@@ -214,6 +214,9 @@ test.describe("Mobile kingdom rendering", () => {
   test("keeps the kingdom usable at a narrower 360px mobile viewport", async ({ page }) => {
     await installApiFixtures(page, {
       castleVip: {level:3, maxLevel:7},
+      activeCommanderHeroKey:"kael_sunwarden",
+      heroInventory:[{hero_key:"kael_sunwarden",name:"Kael",level:12,portrait_symbol:"kael"}],
+      activeCastleSkin:{id:7,name:"Fortaleza Glacial",attackPercent:1.5,defensePercent:2.5},
       playerProfile: {
         level:2, phase:"P2",
         experience:{current:120, required:300},
@@ -228,6 +231,11 @@ test.describe("Mobile kingdom rendering", () => {
     await expect(page.locator("#game")).toBeVisible();
     await expect(page.locator("#resources .resource")).toHaveCount(6);
     await expect(page.locator("#coiHudVip")).toHaveText("3 / 7");
+    await expect(page.locator("#coiCommandPortrait use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#kael");
+    await expect(page.locator("#coiCommandPortrait")).toBeVisible();
+    await expect(page.locator("#coiCommandFallback")).toBeHidden();
+    await expect(page.locator("#coiCommandHero")).toHaveText("Kael · Nv. 12");
+    await expect(page.locator("#coiHudCastleSkin")).toHaveText("Fortaleza Glacial · Atk. +1,5% · Def. +2,5%");
     await expect(page.locator("#city")).toBeInViewport();
     await page.getByRole("button", {name:"Perfil do comandante"}).click();
     await expect(page.locator("#coiCommanderProfile")).toHaveAttribute("open", "");
