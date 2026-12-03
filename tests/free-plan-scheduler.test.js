@@ -96,8 +96,13 @@ test("shop, cosmetics, heroes and pets collapse independent state reads into D1 
   assert.ok(shop.includes("const [rows,inventory]=await env.DB.batch(["));
   assert.ok(cosmetics.includes("const [owned,claims,wallet]=await env.DB.batch(["));
   assert.ok(cosmetics.includes("wallet?.results?.[0]?.shards||0"));
-  assert.ok(heroes.includes("const [,inventory]=await env.DB.batch(["));
-  assert.ok(heroes.includes("await env.DB.batch(statements)"));
+  // Import and authoritative mirror run in one transactional D1 batch.
+  assert.equal((heroes.match(/env\.DB\.batch\(/g)||[]).length,1);
+  assert.equal((heroes.match(/env\.DB\.prepare\(/g)||[]).length,2);
+  assert.ok(heroes.includes("INSERT OR IGNORE INTO hero_inventory"));
+  assert.ok(heroes.includes("SET level=excluded.level,experience=excluded.experience"));
+  assert.ok(!heroes.includes("UPDATE hero_inventory SET level=MAX("));
+  assert.ok(!heroes.includes("Promise.all("));
   assert.ok(petState.includes("const reads = await env.DB.batch(["));
   assert.ok(petState.includes("petBonusesFromRow(reads[2]?.results?.[0] || null)"));
   assert.ok(!shop.includes("Promise.all("));
