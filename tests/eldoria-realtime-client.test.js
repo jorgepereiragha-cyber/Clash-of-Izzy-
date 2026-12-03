@@ -231,7 +231,7 @@ function manualTimers() {
  let next=0; const tasks=new Map();
  const add=(fn,ms,repeat)=>{const id=++next;tasks.set(id,{fn,ms,repeat});return id;};
  return {setTimeout:(fn,ms)=>add(fn,ms,false),setInterval:(fn,ms)=>add(fn,ms,true),clearTimeout:id=>tasks.delete(id),clearInterval:id=>tasks.delete(id),
-  fire(ms){const item=[...tasks].find(([,task])=>typeof ms==="function"?ms(task.ms):task.ms===ms);assert.ok(item,"timer exists: "+ms);const [id,task]=item;if(!task.repeat)tasks.delete(id);task.fn();},size:()=>tasks.size};
+  fire(ms){const item=[...tasks].find(([,task])=>typeof ms==="function"?ms(task.ms):task.ms===ms);assert.ok(item,"timer exists: "+ms);const [id,task]=item;if(!task.repeat)tasks.delete(id);task.fn();},size:()=>tasks.size,has:ms=>[...tasks.values()].some(task=>task.ms===ms)};
 }
 test("ticket and handshake deadlines release stalled connections",async()=>{
  const timers=manualTimers();const pending=[];
@@ -247,9 +247,19 @@ test("heartbeat pong keeps connection alive; missing pong reconnects and refresh
  const timers=manualTimers();let refresh=0;const env=mockPresenceEnvironment(async()=>validTicketResponse(),undefined,{timers,onWorldChanged:()=>refresh++});
  try{
   await flushMicrotasks();const socket=env.sockets[0];socket.readyState=1;socket.listeners.get("open")();assert.equal(refresh,1);
-  timers.fire(ms => ms >= 27000 && ms <= 33000);socket.listeners.get("message")({data:'{"type":"pong"}'});timers.fire(ms => ms >= 27000 && ms <= 33000);assert.equal(socket.closed,false);
-  timers.fire(ms => ms >= 27000 && ms <= 33000);assert.equal(socket.closed,true);assert.match(env.status.textContent,/sem resposta/);
+  timers.fire(ms => ms >= 27000 && ms <= 33000);
+  assert.equal(timers.has(10000),true);
+  socket.listeners.get("message")({data:'{"type":"pong"}'});
+  assert.equal(timers.has(10000),false);
+  timers.fire(ms => ms >= 27000 && ms <= 33000);
+  assert.equal(socket.closed,false);
+  timers.fire(10000);assert.equal(socket.closed,true);assert.match(env.status.textContent,/sem resposta/);
   socket.listeners.get("message")({data:'{"type":"world_changed"}'});assert.equal(refresh,1);
+  timers.fire(ms=>ms>=500&&ms<=1000);await flushMicrotasks();
+  assert.equal(env.sockets.length,2);
+  env.sockets[1].listeners.get("open")();
+  assert.equal(refresh,2);
+  assert.equal(timers.has(10000),false);
  }finally{env.stop();assert.equal(timers.size(),0);}
 });
 

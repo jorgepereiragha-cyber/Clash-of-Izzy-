@@ -99,3 +99,56 @@
   box-shadow:0 0 0 1px var(--hero-rarity-color,#b58b4c),0 0 12px var(--hero-rarity-glow,#b58b4c55)
 }
 .hero-roster-card.is-selected{outline:2px solid #ffe5a3;outline-offset:2px}
+
+/* Individual visual signatures: rarity remains on the frame, aura on the glow.
+   Static CSS only; no new animation, network asset or combat effect. */
+.hero-roster-card[data-hero-aura="aura-eldoria-01"]{--hero-aura-hue:218}
+.hero-roster-card[data-hero-aura="aura-eldoria-02"]{--hero-aura-hue:337}
+.hero-roster-card[data-hero-aura="aura-eldoria-03"]{--hero-aura-hue:48}
+.hero-roster-card[data-hero-aura="aura-eldoria-04"]{--hero-aura-hue:142}
+.hero-roster-card[data-hero-aura="aura-eldoria-05"]{--hero-aura-hue:198}
+.hero-roster-card[data-hero-aura="aura-eldoria-06"]{--hero-aura-hue:39}
+.hero-roster-card[data-hero-aura="aura-eldoria-07"]{--hero-aura-hue:267}
+.hero-roster-card[data-hero-aura="aura-eldoria-08"]{--hero-aura-hue:31}
+.hero-roster-card[data-hero-aura="aura-eldoria-09"]{--hero-aura-hue:53}
+.hero-roster-card[data-hero-aura="aura-eldoria-10"]{--hero-aura-hue:104}
+.hero-roster-card[data-hero-aura="aura-eldoria-11"]{--hero-aura-hue:318}
+.hero-roster-card[data-hero-aura="aura-eldoria-12"]{--hero-aura-hue:196}
+.hero-roster-card[data-hero-aura="aura-eldoria-13"]{--hero-aura-hue:43}
+.hero-roster-card[data-hero-aura="aura-eldoria-14"]{--hero-aura-hue:173}
+.hero-roster-card[data-hero-aura="aura-eldoria-15"]{--hero-aura-hue:210}
+.hero-roster-card[data-hero-aura="aura-eldoria-16"]{--hero-aura-hue:188}
+.hero-roster-card[data-hero-aura="aura-eldoria-17"]{--hero-aura-hue:24}
+.hero-roster-card[data-hero-aura="aura-eldoria-18"]{--hero-aura-hue:15}
+.hero-roster-card[data-hero-aura="aura-eldoria-19"]{--hero-aura-hue:6}
+.hero-roster-card[data-hero-aura="aura-eldoria-20"]{--hero-aura-hue:205}
+.hero-roster-card[data-hero-aura="aura-eldoria-21"]{--hero-aura-hue:352}
+.hero-roster-card[data-hero-aura="aura-eldoria-22"]{--hero-aura-hue:284}
+.hero-roster-card[data-hero-aura="aura-eldoria-23"]{--hero-aura-hue:272}
+.hero-roster-card[data-hero-aura="aura-eldoria-24"]{--hero-aura-hue:226}
+.hero-roster-card[data-hero-aura="aura-eldoria-25"]{--hero-aura-hue:213}
+.hero-roster-card[data-hero-aura="aura-eldoria-26"]{--hero-aura-hue:255}
+.hero-roster-card[data-hero-aura="aura-eldoria-27"]{--hero-aura-hue:293}
+.hero-roster-card[data-hero-aura="aura-eldoria-28"]{--hero-aura-hue:181}
+.hero-roster-card[data-hero-aura="aura-eldoria-29"]{--hero-aura-hue:242}
+.hero-roster-card[data-hero-aura="aura-eldoria-30"]{--hero-aura-hue:28}
+.hero-roster-card[data-hero-aura="aura-eldoria-31"]{--hero-aura-hue:8}
+.hero-roster-card[data-hero-aura="aura-eldoria-32"]{--hero-aura-hue:164}
+.hero-roster-card[data-hero-aura="aura-eldoria-33"]{--hero-aura-hue:46}
+.hero-roster-card[data-hero-aura="aura-eldoria-34"]{--hero-aura-hue:199}
+.hero-roster-card[data-hero-aura="aura-eldoria-35"]{--hero-aura-hue:260}
+.hero-roster-card[data-hero-aura="aura-eldoria-36"]{--hero-aura-hue:155}
+.hero-roster-card[data-hero-aura="aura-eldoria-37"]{--hero-aura-hue:45}
+.hero-roster-card[data-hero-aura="aura-eldoria-38"]{--hero-aura-hue:52}
+.hero-roster-card[data-hero-aura="aura-eldoria-39"]{--hero-aura-hue:281}
+.hero-roster-card[data-hero-aura="aura-eldoria-40"]{--hero-aura-hue:12}
+.hero-roster-card[data-hero-aura="aura-eldoria-41"]{--hero-aura-hue:235}
+.hero-roster-card[data-hero-aura="aura-eldoria-42"]{--hero-aura-hue:305}
+.hero-roster-card[data-hero-aura="aura-eldoria-43"]{--hero-aura-hue:125}
+.hero-roster-card[data-hero-aura="aura-eldoria-44"]{--hero-aura-hue:190}
+.hero-roster-card[data-hero-aura="aura-eldoria-45"]{--hero-aura-hue:330}
+.hero-roster-card[data-hero-aura="aura-eldoria-46"]{--hero-aura-hue:68}
+.hero-roster-card[data-hero-aura="aura-eldoria-47"]{--hero-aura-hue:162}
+.hero-roster-card[data-hero-aura^="aura-eldoria-"] .hero-roster-portrait{
+  box-shadow:0 0 0 1px var(--hero-rarity-color,#b58b4c),0 0 12px hsl(var(--hero-aura-hue,42),72%,65%);
+}
