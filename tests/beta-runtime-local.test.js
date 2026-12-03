@@ -28,16 +28,19 @@ async function command(args, deadlineMs = 120_000) {
       env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", NO_COLOR: "1" },
       stdio: ["ignore", "pipe", "pipe"],
     });
-    let output = "";
+    let output = "", diagnostics = "";
     const capture = bytes => { output = (output + String(bytes)).slice(-25000); };
     child.stdout.on("data", capture);
-    child.stderr.on("data", capture);
+    child.stderr.on("data", bytes => {
+      if (args.includes("--json")) diagnostics = (diagnostics + String(bytes)).slice(-8000);
+      else capture(bytes);
+    });
     const timer = setTimeout(() => child.kill("SIGKILL"), deadlineMs);
     child.once("error", error => { clearTimeout(timer); reject(error); });
     child.once("close", code => {
       clearTimeout(timer);
       if (code === 0) resolve(output);
-      else reject(new Error("Local Wrangler failed (code " + code + "): " + output));
+      else reject(new Error("Local Wrangler failed (code " + code + "): " + output + diagnostics));
     });
   });
 }
@@ -1183,9 +1186,39 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     const patient=beforeHeal.hospital.patients.find(x=>x.unit==="militia"&&x.tier===1);
     assert.ok(patient&&patient.wounded>=5);
     const heal={type:"hospital_heal",unit:"militia",tier:1,quantity:5,expectedWounded:patient.wounded};
+    const hospitalSnapshot=async()=>{
+      const raw=await command([...common,"execute","clash-of-izzy-beta-db","--local",
+        "--persist-to",persist,"--json","--command",
+        "SELECT k.food,u.quantity,u.wounded,(SELECT COUNT(*) FROM kingdom_events e WHERE e.kingdom_id=k.id AND e.event_type='hospital_healed') AS receipts,"+
+        "COALESCE((SELECT SUM(json_extract(e.payload_json,'$.food')) FROM kingdom_events e WHERE e.kingdom_id=k.id AND e.event_type='hospital_healed'),0) AS debits "+
+        "FROM kingdoms k JOIN army_units u ON u.kingdom_id=k.id WHERE k.id="+queueRealm+" AND u.unit_type='militia' AND u.tier=1"]);
+      return JSON.parse(raw.trim())[0].results[0];
+    };
+    // Suppress ambient production while comparing exact food balances.
+    await localSql("UPDATE kingdoms SET last_production_at='9999-01-01T00:00:00.000Z' WHERE id="+queueRealm);
+    const originalHospital=await hospitalSnapshot();
+    const failHospitalSql=path.join(persist,"fail-hospital-local.sql");
+    await writeFile(failHospitalSql,`CREATE TRIGGER fail_hospital_local BEFORE UPDATE OF wounded ON army_units
+      WHEN OLD.kingdom_id=${queueRealm} AND OLD.unit_type='militia' AND OLD.tier=1 AND NEW.wounded<OLD.wounded
+      BEGIN SELECT RAISE(ABORT,'synthetic hospital failure'); END;`);
+    await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--file",failHospitalSql]);
+    try {
+      assert.equal((await actionFor(cookie,start.data.token,heal)).status,500);
+      assert.deepEqual(await hospitalSnapshot(),originalHospital,"failed heal rolls back food, troops and the receipt");
+    } finally {
+      await localSql("DROP TRIGGER fail_hospital_local");
+    }
     const healRace=await Promise.all([actionFor(cookie,start.data.token,heal),actionFor(cookie,start.data.token,heal)]);
     assert.deepEqual(healRace.map(x=>x.status).sort((a,b)=>a-b),[200,409]);
+    const oneHeal=await hospitalSnapshot();
+    assert.equal(oneHeal.quantity,originalHospital.quantity+5);
+    assert.equal(oneHeal.wounded,originalHospital.wounded-5);
+    assert.equal(oneHeal.receipts,originalHospital.receipts+1);
+    assert.ok(oneHeal.debits>originalHospital.debits);
+    assert.equal(originalHospital.food-oneHeal.food,oneHeal.debits-originalHospital.debits);
     assert.equal((await actionFor(cookie,start.data.token,heal)).status,409);
+    assert.deepEqual(await hospitalSnapshot(),oneHeal,"repeating the request cannot debit food or heal troops again");
+    await localSql("UPDATE kingdoms SET last_production_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id="+queueRealm);
     const afterHeal=await getStateFor(cookie,start.data.token);
     assert.equal(afterHeal.hospital.wounded,beforeHeal.hospital.wounded-5);
     assert.equal(afterHeal.totalTroops,beforeHeal.totalTroops+5);
