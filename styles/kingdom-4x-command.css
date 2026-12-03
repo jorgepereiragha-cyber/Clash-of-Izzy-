@@ -333,7 +333,7 @@
    Keep the scene spacious while fitting summary cards on one row. Mobile unchanged. */
 @media(min-width:901px){
  .coi-fourx .coi-city-panel{align-self:start}
- .coi-fourx .coi-city-stage .city{min-height:clamp(390px,36vw,440px)}
+ .coi-fourx .coi-city-stage .city{min-height:clamp(360px,33vw,420px)}
  .coi-fourx #summary{grid-template-columns:repeat(4,minmax(0,1fr))}
  .coi-fourx #summary .stat{min-width:0;overflow-wrap:anywhere;padding:8px}
  .coi-fourx #summary .stat b{font-size:clamp(13px,1.4vw,17px)}
@@ -347,4 +347,18 @@
 
 
 .coi-command-skin{grid-column:1/-1;margin:0;padding:0 3px}
-.coi-city-panel > .coi-command-orders{margin:0 0 10px}
+.coi-city-actions > .coi-command-orders{margin:0 0 10px}
+@media(min-width:901px){
+ .coi-fourx .coi-city-panel{padding:12px}
+ .coi-city-actions{
+   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+   align-items:stretch;gap:8px;margin:0 0 8px;
+ }
+ .coi-city-actions > .coi-city-shortcuts,.coi-city-actions > .coi-command-orders{
+   grid-column:auto;min-width:0;margin:0;
+ }
+ .coi-city-actions > .coi-command-orders{gap:8px;padding:4px 7px}
+ .coi-city-actions .coi-command-orders a{
+   min-height:44px;display:flex;align-items:center;white-space:normal;padding:5px 7px;
+ }
+}

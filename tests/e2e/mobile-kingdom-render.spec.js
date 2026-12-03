@@ -444,6 +444,12 @@ test.describe("Mobile kingdom rendering", () => {
     await expect(page.locator(".coi-city-panel")).toBeVisible();
     const desktopBounds = await page.locator(".coi-city-panel").boundingBox();
     expect(desktopBounds.height).toBeLessThan(1200); // No full-sidebar-height blank panel.
+    const row = await page.locator(".coi-city-actions").evaluate(actions => {
+      const links = actions.querySelector(".coi-city-shortcuts").getBoundingClientRect();
+      const orders = actions.querySelector(".coi-command-orders").getBoundingClientRect();
+      return {sameRow:Math.abs(links.top-orders.top)<2, overlap:links.right>orders.left};
+    });
+    expect(row).toEqual({sameRow:true,overlap:false});
     await page.locator(".coi-city-panel").screenshot({
       path: "test-results/visual-preview/cidade-desktop-equilibrio.png"
     });
