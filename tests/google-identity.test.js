@@ -39,3 +39,33 @@ test("Google validator enforces RS256 signature, audience, nonce, issuer, and ex
   assert.equal(isGoogleWebClientId(clientId),true);
   assert.equal(isGoogleWebClientId("https://google.com"),false);
 });
+
+test("Google signing keys respect cache headers, rotation, no-store and network failure",async()=>{
+  const pair=await cryptoImpl.subtle.generateKey({name:"RSASSA-PKCS1-v1_5",modulusLength:2048,
+    publicExponent:new Uint8Array([1,0,1]),hash:"SHA-256"},true,["sign","verify"]);
+  const jwk=await cryptoImpl.subtle.exportKey("jwk",pair.publicKey);
+  const claims={iss:"https://accounts.google.com",sub:"11223344556677889900",aud:clientId,nonce,iat:now-20,exp:now+3600};
+  const sign=async kid=>{
+    const body=encoded({alg:"RS256",kid})+"."+encoded(claims);
+    return body+"."+base64url(await cryptoImpl.subtle.sign("RSASSA-PKCS1-v1_5",pair.privateKey,encoder.encode(body)));
+  };
+  let calls=0,kid="first",control="public, max-age=3600";
+  const fetchKeys=async()=>{
+    calls++;
+    return new Response(JSON.stringify({keys:[{...jwk,kid,alg:"RS256",use:"sig"}]}),{headers:{"Cache-Control":control}});
+  };
+  const first=await sign("first");
+  await verifyGoogleIdToken(first,clientId,nonce,fetchKeys,now);
+  await verifyGoogleIdToken(first,clientId,nonce,fetchKeys,now);
+  assert.equal(calls,1);
+  kid="rotated";
+  const rotated=await sign(kid);
+  await verifyGoogleIdToken(rotated,clientId,nonce,fetchKeys,now);
+  assert.equal(calls,2);
+  kid="no-cache";control="no-store, max-age=3600";
+  const uncached=await sign(kid);
+  await verifyGoogleIdToken(uncached,clientId,nonce,fetchKeys,now);
+  await verifyGoogleIdToken(uncached,clientId,nonce,fetchKeys,now);
+  assert.equal(calls,4);
+  await assert.rejects(()=>verifyGoogleIdToken(first,clientId,nonce,async()=>{throw Error("offline");},now),/google_keys_unavailable/);
+});

@@ -162,7 +162,7 @@ button:disabled{opacity:.5;cursor:wait}
      googleConfig=config;
      $("googleLoginButton").disabled=!config.enabled;
      $("googleLinkButton").disabled=!config.enabled;
-     googleNotice(config.enabled?"Google disponível. Escolha entrar ou vincular seu reino atual.":"Google ainda não configurado para este jogo.");
+     googleNotice(config.enabled?"Google disponível. Escolha entrar ou vincular seu reino atual.":config.reason==="GOOGLE_SCHEMA_UNAVAILABLE"?"Recuperação Google temporariamente indisponível. Seu reino não foi alterado.":"Google ainda não configurado para este jogo.");
    }catch(error){googleNotice(error.message);}
  }
  $("googleLoginButton").addEventListener("click",()=>{void startGoogle("login");});
