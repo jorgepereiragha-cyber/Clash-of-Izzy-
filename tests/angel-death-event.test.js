@@ -70,7 +70,7 @@ test("event rewards and lifecycle are idempotent and scheduled by the Worker", a
   const migration = await readFile(new URL("../migrations/0014_search_quality_angel_death.sql", import.meta.url), "utf8");
   assert.ok(worker.includes("async function processAngelDeathEventLifecycle"));
   assert.ok(worker.includes("await processAngelDeathEventLifecycle(env)"));
-  assert.ok(worker.includes("INSERT OR IGNORE INTO world_event_rewards"));
+  assert.ok(worker.includes("ON CONFLICT(event_id,kingdom_id) DO NOTHING"));
   assert.ok(worker.includes("rewards_distributed_at"));
   assert.ok(migration.includes("UNIQUE(event_key,starts_at)"));
   assert.ok(migration.includes("UNIQUE(event_id,kingdom_id,request_id)"));
@@ -103,7 +103,7 @@ test("leaderboard ties follow the same stable ordering as final reward payout", 
   assert.ok(worker.includes("kingdom_id<?"));
   assert.ok(worker.includes("ORDER BY ep.score DESC,ep.damage DESC,ep.last_attack_at ASC,ep.kingdom_id ASC"));
   assert.ok(worker.includes("ROW_NUMBER() OVER (ORDER BY ep.score DESC,ep.damage DESC,ep.last_attack_at ASC,ep.kingdom_id ASC) AS final_rank"));
-  assert.ok(worker.includes("ORDER BY ranked.final_rank LIMIT 10"));
+  assert.ok(worker.includes("ORDER BY ranked.final_rank LIMIT 5"));
   assert.ok(worker.includes("Number(participant.final_rank)||index+1"));
 });
 
@@ -263,4 +263,68 @@ test("attack rejects missing or stale event identity before any mutation", async
   assert.equal(reads.length,3);
   const client=await readFile(new URL("../events.js",import.meta.url),"utf8");
   assert.ok(client.includes("requestId:pendingRequestId,eventId:pendingEventId,units:pendingAttackUnits"));
+});
+
+
+test("actual payout SQL rolls back missed credits and finalization, and replays cannot pay twice", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const sqlite=new DatabaseSync(":memory:");
+  try {
+    sqlite.exec(`
+      CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,player_id INTEGER,food INTEGER,wood INTEGER,stone INTEGER,iron INTEGER,gold INTEGER,updated_at TEXT);
+      CREATE TABLE players(id INTEGER PRIMARY KEY,gems INTEGER);
+      CREATE TABLE inventory_items(kingdom_id INTEGER,item_key TEXT,quantity INTEGER,PRIMARY KEY(kingdom_id,item_key));
+      CREATE TABLE world_events(id INTEGER PRIMARY KEY,event_key TEXT,status TEXT,ends_at TEXT,rewards_distributed_at TEXT);
+      CREATE TABLE world_event_participants(event_id INTEGER,kingdom_id INTEGER,score INTEGER,damage INTEGER,last_attack_at TEXT);
+      CREATE TABLE world_event_rewards(id INTEGER PRIMARY KEY,event_id INTEGER,kingdom_id INTEGER,rank INTEGER,score INTEGER,reward_json TEXT,paid_at TEXT,UNIQUE(event_id,kingdom_id));
+      INSERT INTO kingdoms VALUES(1,11,0,0,0,0,0,NULL),(2,22,0,0,0,0,0,NULL),(3,33,0,0,0,0,0,NULL);
+      INSERT INTO players VALUES(11,0),(22,0),(33,0);
+      INSERT INTO world_events VALUES(1,'angel_death','active','2026-01-01T00:00:00Z',NULL);
+      INSERT INTO world_event_participants VALUES(1,1,30,30,'2025-12-31'),(1,2,20,20,'2025-12-31'),(1,3,10,10,'2025-12-31');
+      INSERT INTO world_event_rewards(event_id,kingdom_id,rank,score,reward_json) VALUES(1,1,1,30,'{}');
+    `);
+    const db={prepare(sql){return {bind(...args){return {
+      async all(){return {results:sqlite.prepare(sql).all(...args)};},
+      async first(){return sqlite.prepare(sql).get(...args);},
+      async run(){return {success:true,meta:sqlite.prepare(sql).run(...args)};},
+      execute(){const stmt=sqlite.prepare(sql);return /^SELECT /.test(sql)?{success:true,results:stmt.all(...args)}:{success:true,meta:stmt.run(...args)};}
+    };}};},async batch(statements){
+      sqlite.exec("BEGIN");
+      try{const result=statements.map(s=>s.execute());sqlite.exec("COMMIT");return result;}
+      catch(error){sqlite.exec("ROLLBACK");throw error;}
+    }};
+    const src=await readFile(new URL("../worker.js",import.meta.url),"utf8");
+    const first=src.indexOf("async function distributeAngelDeathRewards("),last=src.indexOf("async function processDueKingdomQueues(",first);
+    assert.ok(first>=0&&last>first);
+    const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+    const payout=new AsyncFunction("env","eventId","now","angelDeathRewardForRank",src.slice(first,last)+"\nreturn distributeAngelDeathRewards(env,eventId,now);");
+    const run=(id=1)=>payout({DB:db},id,new Date("2026-01-02T00:00:00Z"),angelDeathRewardForRank);
+    const read=()=>sqlite.prepare("SELECT id,gems FROM players ORDER BY id").all().map(r=>r.gems);
+    sqlite.exec("CREATE TRIGGER suppress_reward BEFORE UPDATE OF gems ON players WHEN NEW.id=33 BEGIN SELECT RAISE(IGNORE); END");
+    await assert.rejects(run,/overflow/i);
+    assert.deepEqual(read(),[0,0,0]);
+    assert.equal(sqlite.prepare("SELECT SUM(food) AS n FROM kingdoms").get().n,0);
+    assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM world_event_rewards").get().n,1);
+    sqlite.exec("DROP TRIGGER suppress_reward");
+    sqlite.exec("CREATE TRIGGER suppress_receipt BEFORE UPDATE OF paid_at ON world_event_rewards WHEN OLD.kingdom_id=3 BEGIN SELECT RAISE(IGNORE); END");
+    await assert.rejects(run,/overflow/i);
+    assert.deepEqual(read(),[0,0,0]);
+    assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM inventory_items").get().n,0);
+    sqlite.exec("DROP TRIGGER suppress_receipt");
+    await Promise.all([run(),run()]);
+    const expected=[0,angelDeathRewardForRank(2).gems,angelDeathRewardForRank(3).gems];
+    assert.deepEqual(read(),expected);
+    assert.equal(sqlite.prepare("SELECT paid_at FROM world_event_rewards WHERE kingdom_id=1").get().paid_at,null);
+    assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM world_event_rewards WHERE paid_at='2026-01-02T00:00:00.000Z'").get().n,2);
+    assert.equal(sqlite.prepare("SELECT status FROM world_events WHERE id=1").get().status,"active");
+    await run();
+    assert.deepEqual(read(),expected);
+    assert.equal(sqlite.prepare("SELECT SUM(quantity) AS n FROM inventory_items").get().n,angelDeathRewardForRank(2).deathEssence+angelDeathRewardForRank(3).deathEssence);
+    // An unresolved historic receipt must not block subsequent event cycles.
+    sqlite.exec("INSERT INTO world_events VALUES(2,'angel_death','active','2026-01-01T12:00:00Z',NULL); INSERT INTO world_event_participants VALUES(2,2,10,10,'2026-01-01')");
+    const lifecycle=new AsyncFunction("env","now","angelDeathRewardForRank","ensureAngelDeathWeekend","ANGEL_DEATH_EVENT",src.slice(first,last)+"\nreturn processAngelDeathEventLifecycle(env,now);");
+    await lifecycle({DB:db},new Date("2026-01-02T00:00:00Z"),angelDeathRewardForRank,async()=>{}, {key:"angel_death"});
+    assert.equal(sqlite.prepare("SELECT status FROM world_events WHERE id=2").get().status,"completed");
+    assert.deepEqual(read(),[0,expected[1]+angelDeathRewardForRank(1).gems,expected[2]]);
+  } finally {sqlite.close();}
 });
