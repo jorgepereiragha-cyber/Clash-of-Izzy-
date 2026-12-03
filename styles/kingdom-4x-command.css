@@ -91,10 +91,10 @@
 }
 .coi-fourx .layout{grid-template-columns:minmax(0,1.65fr) minmax(265px,.85fr);align-items:start}
 .coi-city-panel{min-width:0}
-.coi-city-heading{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px;margin-bottom:8px}
+.coi-city-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-bottom:8px}
 .coi-fourx .coi-city-heading h2{margin:0}
 .coi-city-heading a{min-height:44px}
-.coi-city-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.coi-city-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 10px}
 .coi-city-shortcuts a{
   display:grid;place-items:center;min-height:44px;padding:4px;
   border:1px solid #9d7a4b;border-radius:7px;background:#102234;
@@ -344,3 +344,7 @@
 .coi-command-identity-copy{display:grid;gap:1px;min-width:0}
 .coi-command-identity-copy strong{line-height:1.2}
 .coi-command-identity-copy small,.coi-command-skin{font-size:11px;color:#d9c299;line-height:1.25;overflow-wrap:anywhere}
+
+
+.coi-command-skin{grid-column:1/-1;margin:0;padding:0 3px}
+.coi-city-panel > .coi-command-orders{margin:0 0 10px}

@@ -185,15 +185,12 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
   <span class="coi-command-identity-copy"><strong>Perfil do comandante</strong><small id="coiCommandHero" hidden></small></span>
  </button>
  <div class="coi-command-metrics" aria-label="Indicadores do reino">
-  <div><small>Castelo</small><strong id="coiHudCastle">—</strong><span id="coiHudCastleSkin" class="coi-command-skin" hidden></span></div>
+  <div><small>Castelo</small><strong id="coiHudCastle">—</strong></div>
   <div><small>VIP do castelo</small><strong id="coiHudVip">—</strong></div>
   <div><small>Poder real</small><strong id="coiHudPower">—</strong></div>
   <div><small>Exército</small><strong id="coiHudArmy">—</strong></div>
  </div>
- <div class="coi-command-orders" id="coiCommandOrders" role="status" aria-live="polite">
-  <span id="coiHudOrderLabel">Sincronizando ordens…</span>
-  <a id="coiHudOrderLink" href="#queues">Ver centro de operações</a>
- </div>
+ <p id="coiHudCastleSkin" class="coi-command-skin" hidden></p>
 </section>
 <details id="coiCommanderProfile" class="panel coi-commander-profile" hidden>
  <summary>Perfil do comandante</summary>
@@ -229,12 +226,6 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  <div class="coi-city-heading">
   <h2>Cidade</h2>
   <a class="linkbtn secondary" href="/world.html">Mapa do reino</a>
-  <nav class="coi-city-shortcuts" aria-label="Atividades da cidade">
-   <a href="#coiRoyalJourney">Diário</a>
-   <a href="/events.html">Eventos</a>
-   <a href="#coiBackpackPanel">Mochila</a>
-   <a href="#coiMailboxPanel">Correio</a>
-  </nav>
  </div>
  <div class="coi-city-stage">
   <div class="city" id="city">
@@ -247,6 +238,16 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
   <button type="button" class="secondary coi-camera-reset" data-city-zoom="center" aria-label="Aproximar o centro da cidade">Centro</button>
   <button type="button" class="secondary" data-city-zoom="in" aria-label="Aproximar câmera da cidade">+</button>
  </div>
+ </div>
+  <nav class="coi-city-shortcuts" aria-label="Atividades da cidade">
+   <a href="#coiRoyalJourney">Diário</a>
+   <a href="/events.html">Eventos</a>
+   <a href="#coiBackpackPanel">Mochila</a>
+   <a href="#coiMailboxPanel">Correio</a>
+  </nav>
+ <div class="coi-command-orders" id="coiCommandOrders" role="status" aria-live="polite">
+  <span id="coiHudOrderLabel">Sincronizando ordens…</span>
+  <a id="coiHudOrderLink" href="#queues">Ver centro de operações</a>
  </div>
  <nav class="coi-military-sites" aria-label="Locais de treinamento de tropas">
   <button type="button" class="secondary" data-training-site="barracks"><svg viewBox="0 0 100 90" aria-hidden="true"><use href="/assets/art/buildings/icons.svg#barracks"></use></svg>Quartel</button>

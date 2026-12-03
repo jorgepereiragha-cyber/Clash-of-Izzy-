@@ -132,9 +132,9 @@ test.describe("Mobile kingdom rendering", () => {
 
     // In-game overlays must never block the main actions or display capture tools.
     await expect(page.locator("#trailer-recorder-panel")).toHaveCount(0);
-    await expect(page.locator(".coi-command-seal")).toBeVisible();
+    await expect(page.locator("#coiCommandFallback")).toBeVisible();
     await expect(page.locator("#coiActionNotice")).toBeHidden();
-    await expect(page.locator(".coi-command-seal")).toHaveAttribute("src", "/assets/brand/royal-king.webp");
+    await expect(page.locator("#coiCommandFallback")).toHaveAttribute("src", "/assets/brand/royal-king.webp");
     await expect(page.locator(".coi-mobile-dock")).toBeVisible();
 
     // The live HUD has five resources plus the server-owned premium currency.
@@ -237,6 +237,12 @@ test.describe("Mobile kingdom rendering", () => {
     await expect(page.locator("#coiCommandHero")).toHaveText("Kael · Nv. 12");
     await expect(page.locator("#coiHudCastleSkin")).toHaveText("Fortaleza Glacial · Atk. +1,5% · Def. +2,5%");
     await expect(page.locator("#city")).toBeInViewport();
+    const cityPixelsAboveDock = await page.evaluate(() => {
+      const dock = document.querySelector(".coi-mobile-dock").getBoundingClientRect();
+      const city = document.querySelector("#city").getBoundingClientRect();
+      return Math.min(dock.top, city.bottom) - Math.max(0, city.top);
+    });
+    expect(cityPixelsAboveDock).toBeGreaterThanOrEqual(32);
     await page.getByRole("button", {name:"Perfil do comandante"}).click();
     await expect(page.locator("#coiCommanderProfile")).toHaveAttribute("open", "");
     await expect(page.locator("#coiProfileLevel")).toHaveText("Nível 2 · P2");
