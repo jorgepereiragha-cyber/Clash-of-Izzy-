@@ -63,13 +63,13 @@ export function canonicalTroopFormation(rows,{maxTier=10}={}){
 
 // Live combat keeps its existing T10 ceiling until the entire lifecycle is ready.
 function canonicalArmy(rows){return canonicalTroopFormation(rows||[]);}
-function makeStack(row, side, index, rulesVersion=1) {
+function makeStack(row, side, index, rulesVersion=1, maxTier=10) {
   const rule = UNIT_RULES[row.unit_type] || UNIT_RULES.militia;
   const quantity = clamp(Math.floor(Number(row.quantity) || 0), 0, rulesVersion===2?200000:LEGACY_SIMULATION_STACK_MAX);
   // Never reinterpret an advanced troop as T10: settlement must retain its real tier.
   // T11–T19 remain unavailable in live combat until all persistence consumers are ready.
-  if (Number(row.tier) > 10) throw new Error("Nível de tropa ainda não homologado para combate.");
-  const tier = clamp(Math.floor(Number(row.tier) || 1), 1, 10);
+  if (Number(row.tier) > maxTier) throw new Error("Nível de tropa ainda não homologado para combate.");
+  const tier = clamp(Math.floor(Number(row.tier) || 1), 1, maxTier);
   const hpPerUnit = rule.hp * tier;
   return {
     key: row.unit_type,
@@ -252,12 +252,23 @@ export function calculateMarchDuration(baseSeconds, speedBonusPercent = 0) {
 // Pure PvP simulation foundation. Caller must load both formations from D1;
 // no client-provided defender state and no persistence in this function.
 // Keep the existing PvE rules unchanged until PvP resolution is transactional.
-export function simulateCastlePvp({ attackerArmy, defenderArmy, attackerBonuses={}, defenderBonuses={}, experimentalAttackerScience=null, experimentalDefenderScience=null } = {}){
+export function simulateCastlePvp(options={}){
+ return simulateCastlePvpWithTierLimit(options,10);
+}
+
+// Offline-only balance tool. The public/live simulator retains its T10 ceiling;
+// no Worker route or client-supplied switch can use this experimental path.
+export function simulateAdvancedTierPreview(options={}){
+ return simulateCastlePvpWithTierLimit(options,TROOP_TIER_CONTRACT_MAX);
+}
+
+function simulateCastlePvpWithTierLimit({ attackerArmy, defenderArmy, attackerBonuses={}, defenderBonuses={}, experimentalAttackerScience=null, experimentalDefenderScience=null },maxTier){
+
  if(!Array.isArray(attackerArmy)||!Array.isArray(defenderArmy))throw new Error("Guarnições obrigatórias.");
- const a=canonicalArmy(attackerArmy),d=canonicalArmy(defenderArmy);
+ const a=canonicalTroopFormation(attackerArmy,{maxTier}),d=canonicalTroopFormation(defenderArmy,{maxTier});
  if(!a.length)throw new Error("Exército atacante vazio.");
  const build=(rows,side,bonuses,science)=>rows.map((row,index)=>{
-  const stack=makeStack(row,side,index,2);
+  const stack=makeStack(row,side,index,2,maxTier);
   const percent=(key,attribute)=>clamp((Number(bonuses?.[key])||0),0,30)/100+specializedScienceAttackPercent(science?.[attribute],stack.key)/100;
   const capped=(key,attribute)=>Math.min(.30,percent(key,attribute));
   stack.power*=1+capped("attackPercent","attack");
