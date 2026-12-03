@@ -26,7 +26,8 @@ test("loja de pacotes: caminho do Mercado ao Pix ou cartão, com retomada após 
  });
  await page.goto("/market.html");
  await page.getByRole("link",{name:"Ver pacotes oficiais e formas de pagamento"}).click();
- await expect(page).toHaveURL(/arena\.html\?loja=1/);
+ // Workers Assets canonicalizes .html URLs to extensionless paths.
+ await expect(page).toHaveURL(/\/arena(?:\.html)?\?loja=1$/);
  await expect(page.getByRole("heading",{name:"Loja de Eldoria"})).toBeVisible();
  const pack=page.getByRole("button",{name:/Pacote Diário de Teste/});
  await expect(page.locator("#purchaseMethod")).toBeEnabled();
@@ -39,5 +40,5 @@ test("loja de pacotes: caminho do Mercado ao Pix ou cartão, com retomada após 
  expect(keys).toHaveLength(2);
  expect(keys[0]).toBe(keys[1]);
  await page.getByRole("button",{name:"Voltar ao Mercado"}).click();
- await expect(page).toHaveURL(/market\.html#official-shop/);
+ await expect(page).toHaveURL(/\/market(?:\.html)?#official-shop$/);
 });
