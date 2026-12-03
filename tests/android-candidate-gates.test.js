@@ -16,7 +16,10 @@ test("APK debug para instalar e testar e criado automaticamente em alteracoes da
 });
 
 test("Candidato assinado so executa na main com assinatura permanente", () => {
-  assert.match(candidate, /push:\s*\n\s*branches: \[main\]/);
+  assert.match(candidate, /workflow_dispatch:\s*\n\s*inputs:\s*\n\s*approved_sha:/);
+  assert.doesNotMatch(candidate, /^  push:/m);
+  assert.match(candidate, /environment: production/);
+  assert.match(candidate, /"\$main_sha" == "\$QA_APPROVED_SHA"/);
   assert.match(candidate, /github\.ref == 'refs\/heads\/main'/);
   assert.match(candidate, /git ls-remote origin refs\/heads\/main/);
   assert.match(candidate, /npm test/);
@@ -42,7 +45,7 @@ test("Candidato nao promove release comercial, pagamentos ou migracoes", () => {
   assert.doesNotMatch(candidate, /gh release create|wrangler\s+deploy|d1 migrations apply|cloudflare.*deploy/i);
   assert.doesNotMatch(candidate, /ANDROID_RELEASE_KEYSTORE_BASE64\s*=\s*[^{$\n ]+/);
   assert.match(candidate, /NAO publica GitHub Releases/);
-  assert.match(candidate, /versionCode maior que 3/);
+  assert.match(candidate, /scope=physical-qa-only/);
 });
 
 test("Login Google no APK nao tenta interpretar URL ausente do WebView", () => {
@@ -52,10 +55,11 @@ test("Login Google no APK nao tenta interpretar URL ausente do WebView", () => {
 });
 
 
-test("Candidato 0.9.2 incrementa versionCode sem alterar identidade nem certificado", () => {
-  assert.match(candidate, /ANDROID_VERSION_CODE: "3"/);
-  assert.match(candidate, /ANDROID_VERSION_NAME: "0.9.2"/);
-  assert.match(candidate, /versionCode maior que 3/);
+test("Candidato 2.0.1 atualiza 2.0.0 sem alterar identidade nem certificado", () => {
+  assert.match(candidate, /ANDROID_VERSION_CODE: "5"/);
+  assert.match(candidate, /ANDROID_VERSION_NAME: "2.0.1"/);
+  assert.ok(candidate.includes("application-label:'Clash of Izzy'"));
+  assert.match(candidate, /apk\.provenance\.txt/);
   assert.match(candidate, /ANDROID_RELEASE_CERT_SHA256/);
 });
 
