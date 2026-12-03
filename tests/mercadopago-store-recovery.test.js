@@ -92,3 +92,20 @@ test("Reino Market offers a direct packages link and Arena suspends 3D updates w
  assert.match(html,/if\(document\.hidden\|\|shopVisible\)\{last=now;return\}/);
  assert.match(html,/location\.assign\('\/market\.html#official-shop'\)/);
 });
+
+test("the checkout starts disabled and sends no purchase when both payment providers are off",async()=>{
+ assert.match(html,/<select id="purchaseMethod"[^>]* disabled>/);
+ let posts=0;
+ const h=harness(async url=>{
+  if(url.endsWith("payment-methods"))return ok({mercadoPago:false,nubankPix:false});
+  posts++;
+  throw Error("unexpected purchase");
+ });
+ await h.methods();
+ assert.equal(h.els.purchaseMethod.disabled,true);
+ assert.equal(h.mp.disabled,true);
+ assert.equal(h.pix.disabled,true);
+ await h.run({id:1},"vip_package",h.button);
+ assert.equal(posts,0);
+ assert.equal(h.els.checkoutContinue.hidden,true);
+});
