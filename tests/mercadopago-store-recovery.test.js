@@ -84,3 +84,11 @@ test("confirming an existing paid order never opens another checkout",async()=>{
  assert.match(h.els.purchaseNotice.textContent,/já confirmado/);
  assert.equal(routes.filter(r=>r.endsWith("checkout")).length,0);
 });
+
+test("Reino Market offers a direct packages link and Arena suspends 3D updates while the checkout is open",()=>{
+ const market=readFileSync(new URL("../market.html",import.meta.url),"utf8");
+ assert.match(market,/<a href="\/arena\.html\?loja=1">Ver pacotes oficiais/);
+ assert.match(html,/if\(openPackagesDirectly\)toggleShop\(true\);else loadCatalog\(\)/);
+ assert.match(html,/if\(document\.hidden\|\|shopVisible\)\{last=now;return\}/);
+ assert.match(html,/location\.assign\('\/market\.html#official-shop'\)/);
+});
