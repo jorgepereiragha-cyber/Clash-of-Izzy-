@@ -443,14 +443,23 @@ const fmt=n=>Number(n||0).toLocaleString("pt-BR");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll(String.fromCharCode(34),"&quot;").replaceAll(String.fromCharCode(39),"&#39;");
 function setStatus(message,error=false){const el=document.getElementById("status");el.textContent=message;el.classList.toggle("error",error)}
 let coiActionNoticeTimer = 0;
-function showActionNotice(message) {
+function showActionNotice(message,kind="success") {
  const notice = document.getElementById("coiActionNotice");
- if (!notice) { setStatus(message); return; }
+ const statusText=kind==="success"?"● Reino sincronizado":message;
+ setStatus(statusText,kind==="error"||kind==="uncertain");
+ if (!notice) return;
  window.clearTimeout(coiActionNoticeTimer);
- notice.textContent = message;
- notice.hidden = false;
- setStatus("● Reino sincronizado");
- coiActionNoticeTimer = window.setTimeout(() => { notice.hidden = true; }, 5000);
+ notice.dataset.kind=kind;
+ notice.textContent=message;
+ notice.hidden=false;
+ if(kind==="success"||kind==="error")coiActionNoticeTimer=window.setTimeout(()=>{notice.hidden=true;},5000);
+}
+// A missing response is not evidence that a mutation failed. Never retry automatically.
+function showActionFailure(error,confirmed=false){
+ const uncertain=confirmed||!Number.isInteger(error?.status)||error.status>=500||error.status===408;
+ if(uncertain){
+  showActionNotice(confirmed?"Ordem recebida; saldo ainda não sincronizado. Atualize o reino antes de repetir.":"Resultado não confirmado. Atualize o reino e confira suas ordens antes de repetir.","uncertain");
+ }else showActionNotice(error.message||"Operação recusada pelo servidor.","error");
 }
 
 async function request(path,options={}){
@@ -824,12 +833,12 @@ function renderKingdomBackpack(){
  }
 }
 async function runKingdomPanelAction(payload,successMessage){
- if(busy)return;busy=true;setStatus("Sincronizando seu reino…");
+ if(busy)return;busy=true;showActionNotice("Sincronizando seu reino…","pending");
  try{
   const result=await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   state=result.state||state;
   showActionNotice(successMessage);
- }catch(error){setStatus(error.message||"Operação não concluída.",true);}
+ }catch(error){showActionFailure(error);}
  finally{busy=false;render();}
 }
 const scienceIconKeys=new Set(["scholarship","conscription","field_logistics","military_medicine","imperial_attack","imperial_defense","imperial_health"]);
@@ -1272,11 +1281,13 @@ async function refreshQueueState(){
 }
 async function submitQueue(type,payload,message){
  if(busy)return;
- busy=true;setStatus("Enviando ordem ao servidor…");
+ busy=true;showActionNotice("Enviando ordem ao servidor…","pending");renderTrainingForm();
+ let confirmed=false;
  try{
    await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type,...payload})});
+   confirmed=true;
    const fresh=await request("/game/state");state=fresh.state;render();showActionNotice(message);
- }catch(error){setStatus(error.message,true);}
+ }catch(error){showActionFailure(error,confirmed);}
  finally{busy=false;render();}
 }
 function renderTrainingForm(){
@@ -1336,7 +1347,7 @@ async function moveCityLayout(payload){
  }finally{busy=false;}
 }
 window.__coiCityLayoutMove=moveCityLayout;
-async function upgrade(building){if(busy)return;busy=true;setStatus("Enviando melhoria…");try{await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"upgrade",building})});const fresh=await request("/game/state");state=fresh.state;busy=false;render();showActionNotice("Construção iniciada. O nível será atualizado ao concluir.");}catch(error){setStatus(error.message,true);}finally{busy=false;}}
+async function upgrade(building){if(busy)return;await submitQueue("upgrade",{building},"Construção iniciada. O nível será atualizado ao concluir.");}
 async function setNickname(event){
  event.preventDefault();
  const input=document.getElementById("nicknameInput"),status=document.getElementById("nicknameStatus");

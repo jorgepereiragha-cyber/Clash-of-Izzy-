@@ -410,3 +410,21 @@ test("2D city paints local atlas art and troop preview follows selection",async(
  await mkdir("test-results/beta-visual",{recursive:true});
  await page.locator("#coiCityGrid").screenshot({path:"test-results/beta-visual/special-landmarks-layout.png"});
  });
+
+test("command feedback remains uncertain after a server error and does not automatically resend",async({page})=>{
+ await installApiFixtures(page);
+ let attempts=0, release;
+ const hold=new Promise(resolve=>{release=resolve;});
+ await page.route("**/api/game/action",async route=>{
+  attempts++;await hold;
+  await route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({error:"Indisponível"})});
+ });
+ await page.goto("/kingdom.html");
+ await expect(page.locator("#game")).toBeVisible();
+ await page.locator('#buildings [data-upgrade="farm"]').click();
+ await expect(page.locator("#coiActionNotice")).toHaveAttribute("data-kind","pending");
+ release();
+ await expect(page.locator("#coiActionNotice")).toHaveAttribute("data-kind","uncertain");
+ await expect(page.locator("#coiActionNotice")).toContainText("Resultado não confirmado");
+ expect(attempts).toBe(1);
+});

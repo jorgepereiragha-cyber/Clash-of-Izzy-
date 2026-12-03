@@ -392,3 +392,16 @@
 @media(prefers-reduced-motion:reduce){
   .coi-fourx button,.coi-mobile-dock a{transition:none!important}
 }
+
+/* Server-confirmed command feedback. No optimistic balance updates. */
+#coiActionNotice[data-kind="pending"]{border-color:#8cb3ff;color:#e5efff}
+#coiActionNotice[data-kind="pending"]::before{
+ content:"";display:inline-block;width:13px;height:13px;margin-right:8px;
+ border:2px solid #7088ad;border-top-color:#e5efff;border-radius:50%;
+ vertical-align:-2px;animation:coi-command-wait .9s linear infinite;
+}
+@keyframes coi-command-wait{to{transform:rotate(360deg)}}
+#coiActionNotice[data-kind="success"]{border-color:#3ecf8e;color:#bcf6d5}
+#coiActionNotice[data-kind="error"]{border-color:#e5484d;color:#ffd3d5}
+#coiActionNotice[data-kind="uncertain"]{border-color:#e8b64c;color:#ffe3a1}
+@media(prefers-reduced-motion:reduce){#coiActionNotice[data-kind="pending"]::before{animation:none}}

@@ -62,3 +62,13 @@ test("Reino Vivo presentation preserves the real command HUD, maintenance state 
  assert.match(html,/hospital\.writesAvailable!==true/);
  assert.doesNotMatch(html,/eldoria_save_v1|cdnjs\.cloudflare\.com\/ajax\/libs\/three/);
 });
+
+test("command notice distinguishes pending, confirmed, rejected and uncertain without automatic retry",async()=>{
+ const [css,html]=await Promise.all([load("../styles/kingdom-4x-command.css"),load("../kingdom.html")]);
+ for(const kind of ["pending","success","error","uncertain"])assert.ok(css.includes('data-kind="'+kind+'"'));
+ assert.match(html,/function showActionFailure\(error,confirmed=false\)/);
+ assert.match(html,/confirmed=true;\s*const fresh=await request\("\/game\/state"\)/);
+ assert.match(html,/Resultado não confirmado\. Atualize o reino/);
+ assert.match(html,/showActionFailure\(error,confirmed\)/);
+ assert.match(html,/await submitQueue\("upgrade",\{building\}/);
+});
