@@ -75,5 +75,23 @@ test("welcome reward is earned once per player and survives a failed credit with
     db.exec("UPDATE kingdom_queues SET status='completed' WHERE kingdom_id=7");
     assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:1,granted:1,errors:0});
     for(const id of [3,4,5,6,7]){assert.equal(gems(id),500);assert.equal(claims(id),1);assert.deepEqual(items(id),WELCOME_BONUS.items);}
+    // Three persistent credit failures must not block subsequent eligible players.
+    db.exec(`INSERT INTO players VALUES(8,'h',0),(9,'i',0),(10,'j',0),(11,'k',0),(12,'l',0),(13,'m',0),(14,'n',0);
+      INSERT INTO kingdoms(id,player_id) SELECT id,id FROM players WHERE id>=8;
+      INSERT INTO player_nicknames SELECT id FROM players WHERE id>=8;
+      INSERT INTO kingdom_queues(kingdom_id,queue_type,target_key,status)
+      SELECT id,'construction','farm','completed' FROM kingdoms WHERE id>=8;
+      INSERT INTO kingdom_queues(kingdom_id,queue_type,target_key,status)
+      SELECT id,'training','militia','completed' FROM kingdoms WHERE id>=8;
+      CREATE TRIGGER fail_first_three BEFORE UPDATE OF gems ON players WHEN NEW.id BETWEEN 8 AND 10
+      BEGIN SELECT RAISE(ABORT,'synthetic persistent failure'); END;`);
+    assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:6,granted:3,errors:3});
+    for(const id of [8,9,10]){assert.equal(gems(id),0);assert.equal(claims(id),0);}
+    for(const id of [11,12,13]){assert.equal(gems(id),500);assert.equal(claims(id),1);}
+    assert.equal(gems(14),0);
+    db.exec("DROP TRIGGER fail_first_three");
+    assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:3,granted:3,errors:0});
+    assert.deepEqual(await processAutomaticWelcome(autoEnv),{attempted:1,granted:1,errors:0});
+    for(const id of [8,9,10,11,12,13,14]){assert.equal(gems(id),500);assert.equal(claims(id),1);assert.deepEqual(items(id),WELCOME_BONUS.items);}
   } finally {db.close();}
 });

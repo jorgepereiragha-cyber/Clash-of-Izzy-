@@ -55,9 +55,11 @@ export async function processAutomaticWelcome(env){
     AND EXISTS(SELECT 1 FROM player_nicknames n WHERE n.player_id=p.id)
     AND EXISTS(SELECT 1 FROM kingdom_queues q WHERE q.kingdom_id=k.id AND q.queue_type='construction' AND q.target_key='farm' AND q.status='completed')
     AND EXISTS(SELECT 1 FROM kingdom_queues q WHERE q.kingdom_id=k.id AND q.queue_type='training' AND q.status='completed')
-    ORDER BY p.id LIMIT 3`).all();
+    ORDER BY p.id LIMIT 12`).all();
   const result={attempted:0,granted:0,errors:0};
   for(const row of rows.results||[]){
+    // Failed candidates must not consume the entire successful-grant budget.
+    if(result.granted>=3||result.attempted>=12)break;
     result.attempted++;
     try{
       const response=await handleOnboarding({method:"POST"},env,row.player_id,(body,status=200)=>({body,status}),{requireCompleted:true});
