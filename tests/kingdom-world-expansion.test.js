@@ -35,7 +35,11 @@ test("Worker maintains per-player castle map markers and caps passive production
   assert.ok(worker.includes("TROOP_CAPACITY_PER_BARRACKS_LEVEL = 500"));
   assert.ok(worker.includes("usedCapacity+quantity>troopCapacity"));
   assert.ok(worker.includes("armyCount,troopCapacity"));
-  assert.ok(worker.includes("json_each(m.units_json)"));
+  const reservation = await read("march-reservation.js");
+  assert.ok(reservation.includes("json_each(m.units_json)"), "legacy march reservations remain counted");
+  assert.ok(reservation.includes("json_each(m.units_json,'$.troops')"), "versioned tier reservations remain counted");
+  assert.equal((worker.match(/SUM\("\+MARCH_RESERVED_TROOPS_SQL\+"\)/g)||[]).length,2,"capacity precheck and atomic training debit must share the tier-aware SQL");
+  assert.ok(worker.includes("reservedMarchTroopCount(row.units_json)"), "displayed army count must include reserved troops");
   assert.ok(worker.includes("commander_name"));
 });
 
