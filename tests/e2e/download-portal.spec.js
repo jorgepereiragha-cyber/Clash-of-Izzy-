@@ -180,3 +180,19 @@ test("Android: a reconnect during an in-flight failure retries the official look
   await expect(page.locator("#download-apk")).toHaveAttribute("href",prefix+apk);
   expect(calls).toBe(2);
 });
+
+test("Android: when JavaScript is unavailable the portal links to official releases without exposing an unverified APK", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    await page.goto(new URL("/portal.html", test.info().project.use.baseURL).href);
+    await expect(page.locator("#download-status")).toHaveText("A versão ainda não foi verificada.");
+    await expect(page.locator("#download-apk")).not.toHaveAttribute("href", /./);
+    await expect(page.locator("#checksum-link")).toBeHidden();
+    const fallback = page.getByRole("link", { name: "Consultar publicações oficiais" });
+    await expect(fallback).toBeVisible();
+    await expect(fallback).toHaveAttribute("href", "https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases");
+  } finally {
+    await context.close();
+  }
+});
