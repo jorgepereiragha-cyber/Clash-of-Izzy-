@@ -88,6 +88,21 @@ test("Worker exposes the calendar only to authenticated, invited beta sessions; 
   assert.equal(dailyCalendar.combatBonusesEnabled,false);
   assert.equal(new Set([dailyCalendar.current,...dailyCalendar.upcoming].map(event=>event.instanceKey)).size,7);
   assert.deepEqual(enabled.writes,unchanged.writes);
+  // Exercise the real Worker route with the extra combat flag, not only the
+  // pure calendar function. A production configuration must never expose it.
+  const active={...beta,DAILY_PVE_ATTACK_BONUS_ENABLED:"true"};
+  assert.deepEqual(await request({...active,ENVIRONMENT:"production"}),unchanged);
+  for(const [options,status] of [[{invite:false},403],[{auth:false},401]]){
+    const denied=await request(active,options);
+    assert.equal(denied.status,status);
+    assert.equal(Object.hasOwn(denied.body,"dailyCalendar"),false);
+    assert.deepEqual(denied.writes,[]);
+  }
+  const confirmed=await request(active);
+  assert.equal(confirmed.status,200);
+  assert.equal(confirmed.body.dailyCalendar.combatBonusesEnabled,true);
+  assert.equal(confirmed.body.dailyCalendar.rewardsEnabled,false);
+  assert.deepEqual(confirmed.writes,unchanged.writes);
 });
 
 test("daily objective uses only settled owner-specific training or research inside the UTC window", async t=>{
