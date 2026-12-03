@@ -31,6 +31,7 @@ const objectivesByQueue = Object.freeze({training_completed:"training",research_
 export async function dailyEventPreview(env,playerId,now=new Date()){
   if(!dailyEventsPreviewEnabled(env))return null;
   const calendar=dailyEventCalendar(now);
+  const nowIso=new Date(now).toISOString();
   const queueType=objectivesByQueue[calendar.current.objective];
   const expedition=calendar.current.objective==="expedition_completed";
   const monster=calendar.current.objective==="monster_defeated";
@@ -48,16 +49,16 @@ export async function dailyEventPreview(env,playerId,now=new Date()){
       JOIN kingdoms k ON k.player_id=p.id
       JOIN resource_expeditions e ON e.kingdom_id=k.id
       WHERE p.player_id=? AND e.phase='completed' AND e.cargo_amount>0
-        AND e.cargo_resource IS NOT NULL AND e.phase_started_at>=? AND e.phase_started_at<?
-      LIMIT 1`).bind(playerId,Date.parse(calendar.current.startsAt)/1000,Date.parse(calendar.current.endsAt)/1000).first():
+        AND e.cargo_resource IS NOT NULL AND e.phase_started_at>=? AND e.phase_started_at<? AND e.phase_started_at<=?
+      LIMIT 1`).bind(playerId,Date.parse(calendar.current.startsAt)/1000,Date.parse(calendar.current.endsAt)/1000,Math.floor(Date.parse(nowIso)/1000)).first():
       monster?await env.DB.prepare(`SELECT 1 AS completed FROM players p
       JOIN kingdoms k ON k.player_id=p.id
       JOIN marches m ON m.kingdom_id=k.id
       JOIN monster_hunt_marches h ON h.march_id=m.id
       WHERE p.player_id=? AND m.status='completed' AND m.resolution_token IS NOT NULL
         AND h.outcome='victory' AND h.damage_dealt>0
-        AND m.resolved_at>=? AND m.resolved_at<?
-      LIMIT 1`).bind(playerId,calendar.current.startsAt,calendar.current.endsAt).first():
+        AND m.resolved_at>=? AND m.resolved_at<? AND m.resolved_at<=?
+      LIMIT 1`).bind(playerId,calendar.current.startsAt,calendar.current.endsAt,nowIso).first():
       // The Sunday card counts contributors to this weekend's boss, even
       // if it was defeated before the Sunday server rollover.
       boss?await env.DB.prepare(`SELECT 1 AS completed FROM players p
@@ -88,8 +89,8 @@ export async function dailyEventPreview(env,playerId,now=new Date()){
       JOIN kingdoms k ON k.player_id=p.id
       JOIN kingdom_queues q ON q.kingdom_id=k.id
       WHERE p.player_id=? AND q.queue_type=? AND q.status='completed'
-        AND q.completion_token IS NOT NULL AND q.completed_at>=? AND q.completed_at<?
-      LIMIT 1`).bind(playerId,queueType,calendar.current.startsAt,calendar.current.endsAt).first();
+        AND q.completion_token IS NOT NULL AND q.completed_at>=? AND q.completed_at<? AND q.completed_at<=?
+      LIMIT 1`).bind(playerId,queueType,calendar.current.startsAt,calendar.current.endsAt,nowIso).first();
     return {...calendar,progress:{instanceKey:calendar.current.instanceKey,status:row?"completed":"pending"}};
   }catch{
     // The existing weekend event must remain usable if the preview query fails.
