@@ -255,3 +255,18 @@ test("commander selection uses consistent deterministic tie break",async()=>{
  assert.doesNotMatch(worker,/ORDER BY hi\.level DESC,hi\.stars DESC,h\.id LIMIT 1/);
  assert.match(worker,/activeCommanderHeroId:activeHeroId/);
 });
+
+
+test("fichas de heróis desconhecidos não confundem propriedades herdadas com retratos ou evolução",()=>{
+ const noBonus={attackPercent:0,defensePercent:0,healthPercent:0,criticalChancePercent:0};
+ for(const key of ["constructor","__proto__","toString","hasOwnProperty","unknown"]){
+  const card=heroView({hero_key:key,hero_name:"Herói legado",rarity:"white",level:1,stars:1});
+  assert.equal(card.name,"Herói legado",key);
+  assert.equal(card.portrait_symbol,"commander",key);
+  assert.equal(card.can_evolve,false,key);
+  assert.equal(card.fragments_to_next,null,key);
+  assert.equal(card.aura_key,null,key);
+  assert.equal(card.talent,null,key);
+  assert.deepEqual(card.combat_bonuses,noBonus,key);
+ }
+});

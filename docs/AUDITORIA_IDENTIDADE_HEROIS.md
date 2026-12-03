@@ -1,10 +1,10 @@
-# Auditoria de identidade dos heróis — Clash of Izzy
+# Auditoria de identidade dos heróis — Clash of Eldoria
 
 Auditoria do catálogo canônico de `hero-catalog.js` e do atlas `assets/art/heroes/portraits.svg`.
 
-**Resultado:** 18 heróis recrutáveis com 18 retratos distintos e 5 personagens sazonais com 5 retratos próprios. Cada uma das 23 chaves possui uma ficha narrativa, afiliação, lema e aura única em `hero-identities.js`. Nomes, títulos e histórias são apresentados nas cartas dos heróis.
+**Inventário atual do código:** 65 heróis recrutáveis (18 brancos, 18 azuis, 18 roxos e 11 dourados) e 5 sazonais, totalizando 70 identidades e 70 símbolos de retrato distintos. Os 47 heróis adicionais preservam as chaves anteriores. Os testes de `hero-presentation.test.js` verificam catálogo, auras, retratos, talentos e limites de combate; a validação visual em Android físico continua obrigatória.
 
-Atenção: retratos vetoriais distintos não equivalem a 23 personagens 3D originais. Os 5 heróis do panteão egípcio e os 4 deuses nórdicos continuam sendo *releituras de figuras mitológicas*, não nomes exclusivos do jogo. A atribuição histórica e cultural pode ser mantida, mas artes e código de terceiros não podem ser copiados.
+Atenção: retratos vetoriais distintos não equivalem a 70 personagens 3D originais. Os 5 heróis do panteão egípcio e os 4 deuses nórdicos continuam sendo *releituras de figuras mitológicas*, não nomes exclusivos do jogo. A atribuição histórica e cultural pode ser mantida, mas artes e código de terceiros não podem ser copiados.
 
 **Renomeações sem alterar `hero_key`:**
 

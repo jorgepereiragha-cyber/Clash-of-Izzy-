@@ -1,5 +1,5 @@
 import { EXPANSION_HERO_IDENTITIES } from "./hero-expansion.js";
-// Identidade narrativa, auras e referências culturais do universo Clash of Izzy.
+// Identidade narrativa, auras e referências culturais do universo Clash of Eldoria.
 // Chaves hero_key permanecem estáveis para preservar inventários já existentes.
 export const HERO_IDENTITIES=Object.freeze({
   soldado_basico:Object.freeze({faction:"Muralha de Arven",aura_label:"Brasa da Muralha",lore:"Darian cresceu entre os ferreiros de Arven e protege os portões do reino.",motto:"A coragem começa em casa.",aura:"aura-ember"}),

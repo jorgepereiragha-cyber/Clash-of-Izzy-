@@ -175,8 +175,8 @@ function normalizedRarity(value) {
  */
 export function heroView(row = {}) {
   const heroKey = String(row.hero_key || "");
-  const template = HERO_TEMPLATES[heroKey] || null;
-  const identity = HERO_IDENTITIES[heroKey] || null;
+  const template = Object.hasOwn(HERO_TEMPLATES, heroKey) ? HERO_TEMPLATES[heroKey] : null;
+  const identity = Object.hasOwn(HERO_IDENTITIES, heroKey) ? HERO_IDENTITIES[heroKey] : null;
   // A ficha usa a raridade canônica do herói conhecido. Dados legados do D1
   // guardam alguns dourados como "legendary", que não deve virá-los roxos.
   const rarityKey = template?.rarity || normalizedRarity(row.rarity);
@@ -201,7 +201,7 @@ export function heroView(row = {}) {
       : rarity.label;
   const name = template?.name || row.seasonal_hero_name || row.hero_name || heroKey || "Herói do Reino";
   const title = template?.title || row.seasonal_description || row.hero_description || "Campeão de Eldoria";
-  const portrait = template?.portrait || SEASONAL_PORTRAITS[heroKey] || "commander";
+  const portrait = template?.portrait || (Object.hasOwn(SEASONAL_PORTRAITS, heroKey) ? SEASONAL_PORTRAITS[heroKey] : "commander");
   const fragments = integerInRange(row.fragments, 0, 0, 100000000);
 
   return {
