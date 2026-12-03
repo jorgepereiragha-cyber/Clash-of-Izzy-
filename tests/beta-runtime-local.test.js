@@ -17,11 +17,61 @@ const testUuid = "0ef0ef0e-0000-4000-8000-000000000001"; // synthetic, local onl
 const testInvite = "IZZY-" + "A".repeat(20);
 const concurrentInvite = "IZZY-" + "B".repeat(20);
 
+// Allow only the exact local D1 CLI forms used by these disposable fixtures.
+// SQL is a single argv value (not shell input) and may contain UPDATE/CREATE/DROP.
+// All extra options, remote targets and production config paths fail closed.
+function assertLocalD1Command(args) {
+  const reject = () => { throw new Error("Remote, deployment or destructive command forbidden in beta smoke"); };
+  if (!Array.isArray(args) || args.some(arg => typeof arg !== "string")) reject();
+  if (args[0] !== "--config" || args[1] !== "wrangler.beta.local-smoke.jsonc" || args[2] !== "d1") reject();
+  const migration = args[3] === "migrations" && args[4] === "apply";
+  if (!migration && args[3] !== "execute") reject();
+  const i = migration ? 5 : 4;
+  if (args[i] !== "clash-of-izzy-beta-db" || args[i+1] !== "--local" || args[i+2] !== "--persist-to") reject();
+  const persist = args[i+3];
+  if (!persist || !path.isAbsolute(persist) || path.dirname(path.resolve(persist)) !== path.resolve(os.tmpdir()) ||
+      !/^coi-(?:beta|expedition)-runtime-[A-Za-z0-9]+$/.test(path.basename(persist)) ||
+      path.resolve(persist) !== persist) reject();
+  let rest = args.slice(i+4);
+  if (migration) { if (rest.length !== 0) reject(); return; }
+  if (rest[0] === "--json") rest = rest.slice(1);
+  if (rest.length !== 2) reject();
+  const [option, value] = rest;
+  if (option === "--command" && value.trim() && !value.trimStart().startsWith("-")) return;
+  if (option === "--file" && (value === "beta/schema.sql" || value === path.join(persist,"fail-hospital-local.sql"))) return;
+  reject();
+}
+
+test("local D1 smoke CLI policy accepts fixture SQL and rejects remote or unexpected arguments", () => {
+  const persist = path.join(os.tmpdir(),"coi-beta-runtime-Ab1234");
+  const common = ["--config","wrangler.beta.local-smoke.jsonc","d1"];
+  const execute = [...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist];
+  const migrate = [...common,"migrations","apply","clash-of-izzy-beta-db","--local","--persist-to",persist];
+  for (const args of [
+    migrate,
+    [...execute,"--command","UPDATE hospital_heal_idempotency SET created_at='2000-01-01 00:00:00'"],
+    [...execute,"--json","--command","SELECT created_at FROM hospital_heal_idempotency"],
+    [...execute,"--command","DROP TRIGGER fail_hospital_local"],
+    [...execute,"--file","beta/schema.sql"],
+    [...execute,"--file",path.join(persist,"fail-hospital-local.sql")]
+  ]) assert.doesNotThrow(() => assertLocalD1Command(args));
+  for (const args of [
+    [...execute,"--remote","--command","SELECT 1"],
+    execute.map(arg => arg === "--local" ? "--remote" : arg).concat("--command","SELECT 1"),
+    execute.map(arg => arg === "wrangler.beta.local-smoke.jsonc" ? "wrangler.jsonc" : arg).concat("--command","SELECT 1"),
+    execute.map(arg => arg === "clash-of-izzy-beta-db" ? "clash-of-izzy-db" : arg).concat("--command","SELECT 1"),
+    execute.map(arg => arg === persist ? root : arg).concat("--command","SELECT 1"),
+    [...execute,"--command","SELECT 1","--remote"],
+    [...execute,"--command","--remote"],
+    [...execute,"--file","wrangler.jsonc"],
+    [...migrate,"--remote"],
+    [...common,"delete","clash-of-izzy-beta-db","--local"],
+    ["--config","wrangler.beta.local-smoke.jsonc","deploy"]
+  ]) assert.throws(() => assertLocalD1Command(args), /forbidden in beta smoke/);
+});
+
 async function command(args, deadlineMs = 120_000) {
-  // Explicit local-only argument policy. A failed check aborts before any CLI is called.
-  if (args.some(arg => /--remote|deploy|secret|publish|delete|create/i.test(String(arg)))) {
-    throw new Error("Remote, deployment or destructive command forbidden in beta smoke");
-  }
+  assertLocalD1Command(args);
   return await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [wrangler, ...args], {
       cwd: root,
