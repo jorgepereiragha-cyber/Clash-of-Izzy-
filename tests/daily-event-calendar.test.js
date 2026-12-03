@@ -47,7 +47,7 @@ test("Worker exposes the calendar only to authenticated, invited beta sessions; 
             if (query.startsWith("INSERT INTO api_rate_limits")) {writes.push("rate");return {request_count:1,window_started_at:params[1]};}
             if (query.startsWith("SELECT id FROM world_events WHERE event_key=? AND starts_at=?")) return {id:1};
             if (query.startsWith("SELECT id,event_key,starts_at,ends_at,status,boss_hp_total")) return null;
-            if (query.includes("JOIN kingdom_queues q")) {assert.equal(params[0],"qa-calendar");return {completed:1};}
+            if (query.includes("JOIN kingdom_queues q") || query.includes("JOIN resource_expeditions e")) {assert.equal(params[0],"qa-calendar");return {completed:1};}
             throw new Error("Unexpected read: "+query);
           },
           async run() {
@@ -133,4 +133,45 @@ test("daily objective uses only settled owner-specific training or research insi
   assert.equal(unavailable.progress.status,"unavailable");
   assert.equal(unavailable.combatBonusesEnabled,false);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kingdom_queues").get().n,8);
+});
+
+test("Expedição Real uses only owner-specific settled loaded returns within the effective UTC day",async t=>{
+  const {DatabaseSync}=await import("node:sqlite");
+  const {readFile}=await import("node:fs/promises");
+  const db=new DatabaseSync(":memory:");
+  t.after(()=>db.close());
+  db.exec(`CREATE TABLE players(id INTEGER PRIMARY KEY,player_id TEXT);
+    CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,player_id INTEGER);
+    CREATE TABLE resource_nodes(id TEXT PRIMARY KEY);
+    INSERT INTO players VALUES(1,'one'),(2,'two');
+    INSERT INTO kingdoms VALUES(10,1),(20,2);
+    INSERT INTO resource_nodes VALUES('node_001');`);
+  db.exec(await readFile(new URL("../migrations/0051_resource_expeditions.sql",import.meta.url),"utf8"));
+  const insert=db.prepare(`INSERT INTO resource_expeditions(id,kingdom_id,node_id,request_id,units_json,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount)
+    VALUES(?,?,'node_001',?,'{}',0,0,1,1,?,?,?,?,?)`);
+  const start=Date.parse("2026-12-30T00:00:00Z")/1000, end=start+86400;
+  let reads=0;
+  const env={ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
+    reads++;assert.match(sql,/^SELECT /);
+    return {bind(...params){return {first:async()=>db.prepare(sql).get(...params)||null};}};
+  }}};
+  const now="2026-12-30T12:00:00Z";
+  const status=async(owner)=>(await dailyEventPreview(env,owner,now)).progress.status;
+  insert.run("other",20,"other","completed",start,null,"food",100);
+  insert.run("previous",10,"previous","completed",start-1,null,"food",100);
+  insert.run("next",10,"next","completed",end,null,"food",100);
+  insert.run("empty",10,"empty","completed",start,null,null,0);
+  insert.run("returning",10,"returning","returning",start,start+100,"wood",100);
+  insert.run("cancelled",10,"cancelled","cancelled",start,null,null,0);
+  assert.equal(await status("one"),"pending");
+  assert.equal(await status("two"),"completed");
+  insert.run("loaded",10,"loaded","completed",start,null,"wood",100);
+  const result=await dailyEventPreview(env,"one",now);
+  assert.equal(result.progress.status,"completed");
+  assert.equal(result.progress.instanceKey,result.current.instanceKey);
+  assert.deepEqual(await dailyEventPreview(env,"one",now),result);
+  assert.equal(result.rewardsEnabled,false);
+  assert.equal(result.combatBonusesEnabled,false);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_expeditions").get().n,7);
+  assert.equal(reads,4);
 });

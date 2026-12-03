@@ -32,9 +32,18 @@ export async function dailyEventPreview(env,playerId,now=new Date()){
   if(!dailyEventsPreviewEnabled(env))return null;
   const calendar=dailyEventCalendar(now);
   const queueType=objectivesByQueue[calendar.current.objective];
-  if(!queueType)return calendar;
+  const expedition=calendar.current.objective==="expedition_completed";
+  if(!queueType&&!expedition)return calendar;
   try{
-    const row=await env.DB.prepare(`SELECT 1 AS completed FROM players p
+    // A loaded return counts only after its atomic settlement. The persisted
+    // phase timestamp is the effective return time in Unix seconds, not ISO text.
+    const row=expedition?await env.DB.prepare(`SELECT 1 AS completed FROM players p
+      JOIN kingdoms k ON k.player_id=p.id
+      JOIN resource_expeditions e ON e.kingdom_id=k.id
+      WHERE p.player_id=? AND e.phase='completed' AND e.cargo_amount>0
+        AND e.cargo_resource IS NOT NULL AND e.phase_started_at>=? AND e.phase_started_at<?
+      LIMIT 1`).bind(playerId,Date.parse(calendar.current.startsAt)/1000,Date.parse(calendar.current.endsAt)/1000).first():
+      await env.DB.prepare(`SELECT 1 AS completed FROM players p
       JOIN kingdoms k ON k.player_id=p.id
       JOIN kingdom_queues q ON q.kingdom_id=k.id
       WHERE p.player_id=? AND q.queue_type=? AND q.status='completed'
