@@ -90,6 +90,15 @@ function addPin(monster,id,hp){
  button.dataset.monsterId=id;
  const badge=element("small");badge.className="monster-readiness";
  button.append(monsterArt(monster.monster_key),element("small","Nv. "+monster.level),badge);
+ // One small sprite for the near 2D map; the tactical portrait stays if it cannot load.
+ if(monster.monster_key==="ember_drake"&&hp>0){
+  const sprite=element("img");
+  sprite.className="monster-map-sprite";sprite.alt="";sprite.decoding="async";
+  sprite.setAttribute("aria-hidden","true");
+  sprite.addEventListener("load",()=>{button.dataset.spriteReady="true";},{once:true});
+  sprite.src="/assets/art/landmarks/draco-das-brasas.webp";
+  button.prepend(sprite);
+ }
  button.title=monster.name+" · Nv. "+monster.level+" · "+hp+" PV";
  button.setAttribute("aria-label",button.title);button.setAttribute("aria-pressed","false");
  button.addEventListener("pointerdown",event=>event.stopPropagation());

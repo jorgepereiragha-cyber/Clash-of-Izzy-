@@ -118,6 +118,11 @@ const overflowPanel=createOverflowPanel({
  session:()=>readWorldSession().token,
  onClaim:()=>{if(!busy)void refreshState().catch(()=>{});}
 });
+function visibleTerritoryName(territory){
+  // Keep the stored throne row/key untouched; correct only its legacy display name.
+  return territory?.territory_kind==="throne"&&territory.name==="Trono Imperial de Eldoria"
+    ? "Trono Imperial de Izzy" : territory?.name;
+}
 function territoryOwner(territory) {
   if (!territory.owner_kingdom_id) return "Território neutro";
   return Number(territory.owner_kingdom_id) === Number(state?.kingdom?.id)
@@ -357,10 +362,11 @@ function renderMap() {
     if(!ready3D||!reused)setMarkerPosition(button,projected);
     if(!reused||previous.key!==contentKey){
     button.replaceChildren();
-    button.setAttribute("aria-label", territory.name + ", " + (isCastle ? "castelo de " + (territory.commander_name || "outro comandante") : terrain.label) + ", " + owner);
+    const territoryName=visibleTerritoryName(territory);
+    button.setAttribute("aria-label", territoryName + ", " + (isCastle ? "castelo de " + (territory.commander_name || "outro comandante") : terrain.label) + ", " + owner);
     button.title = isCastle
-      ? territory.name + " · " + (territory.commander_name || "Comandante") + " · poder " + fmt(territory.power)
-      : territory.name + " · " + resource.label + " · " + owner;
+      ? territoryName + " · " + (territory.commander_name || "Comandante") + " · poder " + fmt(territory.power)
+      : territoryName + " · " + resource.label + " · " + owner;
     if (isCastle) {
       const skinArt=castleCityArtId(territory.castle_skin_id);
       const tier=worldCastleTier(territory.castle_level??territory.level);
@@ -382,7 +388,7 @@ function renderMap() {
     } else {
       button.append((isThrone?imperialThroneArt():worldLandmarkArt(territory.resource_type,document))||make("span", "", resource.icon));
     }
-    const mapLabel = isCastle && territory.alliance_tag ? "["+territory.alliance_tag+"] "+territory.name : territory.name;
+    const mapLabel = isCastle && territory.alliance_tag ? "["+territory.alliance_tag+"] "+territoryName : territoryName;
     button.append(make("small", "", mapLabel));
     }
     if(!reused){
@@ -637,7 +643,7 @@ function renderMapTargetPreview() {
   const monster=selectedHunt?.monster;
   const node=selectedResourceNode;
   const target=monster||node||territory;
-  const name=target?.name||target?.label;
+  const name=target===territory?visibleTerritoryName(territory):target?.name||target?.label;
   preview.hidden=!playerChoseMapTarget||!name;
   if(preview.hidden)return;
   const isCastle=territory?.territory_kind==="castle";
@@ -701,7 +707,7 @@ function renderDetails() {
   const terrain = TERRAIN[territory.terrain] || { icon: "🗺️", label: "Terreno" };
   const title=make("div","territory-title");
   const resourceArt=territory.territory_kind!=="throne"&&territory.territory_kind!=="castle"?worldResourceArt(territory.resource_type,document):null;
-  title.append(territory.territory_kind==="throne"?imperialThroneArt():(resourceArt||make("span","",resource.icon)),document.createTextNode(territory.name));
+  title.append(territory.territory_kind==="throne"?imperialThroneArt():(resourceArt||make("span","",resource.icon)),document.createTextNode(visibleTerritoryName(territory)));
   root.append(title);
   root.append(make("p", "muted", territoryOwner(territory)));
   if(territory.territory_kind==="castle"){
@@ -790,7 +796,7 @@ function renderMarches() {
     root.append(make("div", "muted", "Nenhuma marcha registrada."));
     return;
   }
-  const territories = new Map((state.territories || []).map(item => [Number(item.id), item.name]));
+  const territories = new Map((state.territories || []).map(item => [Number(item.id), visibleTerritoryName(item)]));
   const scoutReports=new Map();
   const gatherReports=new Map();
   for(const event of state.recentEvents||[]){

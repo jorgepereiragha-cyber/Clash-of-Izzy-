@@ -66,3 +66,10 @@
 }
 .world-map:is(:not(.map-3d-ready),.map-3d-fallback) .territory-pin.throne small {max-width:144px}
 .world-map:is(:not(.map-3d-ready),.map-3d-fallback) .world-monster-pin .monster-portrait {width:42px;height:42px}
+
+/* Scale the drawing, not its interactive marker or placement on the server. */
+.world-monster-pin .monster-map-sprite{display:none;width:44px;height:37px;object-fit:contain;pointer-events:none;filter:drop-shadow(2px 3px 1px #171b13af)}
+.world-map[data-presentation="detail"]:is(:not(.map-3d-ready),.map-3d-fallback) .world-monster-pin[data-sprite-ready="true"]:not(.defeated) .monster-map-sprite{display:block}
+.world-map[data-presentation="detail"]:is(:not(.map-3d-ready),.map-3d-fallback) .world-monster-pin[data-sprite-ready="true"]:not(.defeated) .monster-portrait{display:none}
+
+.world-map[data-presentation="detail"] .world-monster-pin:not(.selected):not(:focus-visible) .monster-readiness{visibility:hidden}

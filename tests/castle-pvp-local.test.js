@@ -146,6 +146,25 @@ test("real local castle-to-castle journey resumes safely after going offline", {
    ]);
    const pin=page.locator('.territory-pin[data-territory-id="'+fortress.id+'"]');
    assert.equal(await page.locator("#worldTargetPreview").isVisible(),false);
+   const drake=page.locator('.world-monster-pin[aria-label^="Draco das Brasas"]');
+   await drake.waitFor({state:"attached",timeout:15000});
+   const sprite=drake.locator(".monster-map-sprite");
+   await page.waitForFunction(()=>Boolean(document.querySelector(".monster-map-sprite")?.naturalWidth));
+   assert.equal(await sprite.isVisible(),false,"overview stays a tactical marker");
+   await drake.evaluate(async pin=>{
+    const {focusMapMarker}=await import("/world-map.js");
+    focusMapMarker(pin);
+   });
+   await sprite.waitFor({state:"visible"});
+   assert.equal(await sprite.evaluate(el=>getComputedStyle(el).width),"44px");
+   assert.equal(await drake.locator(".monster-portrait").isVisible(),false);
+   await drake.click({timeout:15000});
+   assert.match(await page.locator("#territoryDetails").textContent(),/Draco das Brasas/);
+   const thronePin=page.locator(".territory-pin.throne");
+   if(await thronePin.count()) assert.match(await thronePin.first().getAttribute("aria-label"),/Trono Imperial de Izzy/);
+   await page.getByRole("button",{name:"Centralizar no castelo",exact:true}).click();
+   assert.equal(await sprite.isVisible(),false,"returning to overview restores the icon");
+
    await pin.click({timeout:15000});
    assert.equal(await page.locator("#worldTargetPreviewName").textContent(),fortress.name);
    assert.match(await page.locator("#worldTargetPreviewMeta").textContent(),/Castelo rival/);

@@ -182,3 +182,16 @@ test("hunt availability distinguishes server-confirmed readiness, energy, level 
  assert.match(html,/id="worldMonsterReadiness"/);
  for(const key of ["ready","energy","locked","respawning","unknown"])assert.ok(html.includes('value="'+key+'"'));
 });
+
+test("full-body drake obeys the close 2D state and preserves its tactical portrait",async()=>{
+ const script=await readFile(new URL("../scripts/world-monster-preview.js",import.meta.url),"utf8");
+ const css=await readFile(new URL("../styles/world-map-terrain.css",import.meta.url),"utf8");
+ const sprite=await readFile(new URL("../assets/art/landmarks/draco-das-brasas.webp",import.meta.url));
+ assert.equal(sprite.toString("ascii",0,4),"RIFF");
+ assert.equal(sprite.toString("ascii",8,12),"WEBP");
+ assert.ok(sprite.length<35*1024);
+ assert.match(script,/monster\.monster_key==="ember_drake"&&hp>0/);
+ assert.match(script,/sprite\.addEventListener\("load",\(\)=>\{button\.dataset\.spriteReady="true"/);
+ assert.match(css,/\.monster-map-sprite\{display:none;width:44px;height:37px/);
+ assert.match(css,/data-presentation="detail"[^\n]+data-sprite-ready="true"[^\n]+\.monster-map-sprite\{display:block\}/);
+});
