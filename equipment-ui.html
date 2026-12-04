@@ -11,42 +11,39 @@
   <link rel="stylesheet" href="/styles/heroes.css">
   <link rel="stylesheet" href="/styles/visual-polish.css">
   <link rel="stylesheet" href="/styles/skin-art.css">
+  <link rel="stylesheet" href="/styles/android-experience.css">
 </head>
-<body style="background:#0f0f1e;padding:10px">
+<body class="hero-armory-page">
   <main class="mobile-equipment-container">
-    <section class="hero-summon-section" aria-labelledby="hero-summon-title">
-      <header class="hero-roster-header">
-        <h2 id="hero-summon-title">Convocar Heróis</h2>
-        <span id="hero-gem-balance" class="hero-roster-count">Diamantes: —</span>
-      </header>
-      <p class="hero-summon-intro">Cada convocação usa o sorteio do servidor. Heróis repetidos são convertidos em fragmentos para evolução.</p>
-      <div id="hero-summon-rates" class="hero-summon-rates" aria-label="Probabilidades de convocação">
-        <p>Carregando probabilidades oficiais do servidor…</p>
+    <section class="hero-command-panel" aria-labelledby="hero-command-heading">
+      <div class="hero-command-kicker"><a href="/kingdom.html">Meu castelo</a><a href="#hero-roster-title">Coleção</a></div>
+      <h1 id="hero-command-heading">Câmara dos Heróis</h1>
+      <label for="hero-select">Comandante</label>
+      <select id="hero-select" aria-label="Selecionar herói" disabled><option>Sincronizando…</option></select>
+      <div class="hero-armory" id="hero-armory" hidden>
+        <div id="hero-loadout-left" class="hero-loadout" aria-label="Espaços de equipamento"></div>
+        <figure class="hero-armory-figure">
+          <img id="hero-armory-art" alt="" width="320" height="480" hidden decoding="async">
+          <svg id="hero-armory-portrait" role="img" viewBox="0 0 320 480" aria-label="Retrato do herói">
+            <use id="hero-armory-image" href="/assets/art/heroes/portraits.svg#commander"></use>
+          </svg>
+          <figcaption id="hero-armory-caption"></figcaption>
+        </figure>
+        <div id="hero-loadout-right" class="hero-loadout" aria-label="Mais espaços de equipamento"></div>
       </div>
-      <div class="hero-summon-actions">
-        <button id="hero-summon-one" type="button">Convocar 1 · 100 diamantes</button>
-        <button id="hero-summon-ten" type="button">Convocar 10 · 900 diamantes</button>
-      </div>
-      <p id="hero-summon-status" class="hero-summon-status" role="status" aria-live="polite">Dourado: 2% por convocação, sem garantia em quantidade fixa. Os cinco heróis sazonais não fazem parte do sorteio comum.</p>
-      <div id="hero-summon-results" class="hero-summon-results" aria-live="polite"></div>
+      <dl id="hero-armory-stats" class="hero-armory-stats" aria-label="Atributos do comandante" hidden></dl>
+      <p id="hero-armory-guide" role="status">Carregando comandante…</p>
     </section>
-    <section class="hero-roster-section" aria-labelledby="hero-roster-title">
-      <header class="hero-roster-header">
-        <h2 id="hero-roster-title">Heróis do Reino</h2>
-        <span id="hero-roster-count" class="hero-roster-count">Sincronizando coleção…</span>
-      </header>
-      <div id="hero-roster-grid" class="hero-roster-grid" aria-live="polite">
-        <p>Carregando heróis e atributos do servidor…</p>
-      </div>
-    </section>
+    <section class="hero-item-workbench" aria-label="Equipamento selecionado">
+      <label for="equipment-select">Peça no inventário</label>
+      <select id="equipment-select" aria-label="Selecionar equipamento" disabled><option>Sincronizando…</option></select>
+      <p id="equipment-status" role="status" aria-live="polite">Sincronizando inventário...</p>
+      <div id="equipment-item-detail" tabindex="-1" hidden>
     <header class="item-header">
       <h2 id="item-name">Carregando...</h2>
       <span id="rarity-badge" class="rarity-badge comum">Comum</span>
       <button class="lock-btn" type="button" id="lock-btn">🔓 Destravado</button>
     </header>
-    <label for="hero-select">Herói que usará o equipamento</label>
-    <select id="hero-select" aria-label="Selecionar herói" style="width:100%;padding:10px;margin:8px 0 14px;border-radius:8px;background:#17283c;color:#fff;border:1px solid #b88b45"></select>
-    <p id="equipment-status" role="status" aria-live="polite">Sincronizando inventário...</p>
     <div class="stats-preview">
       <div class="stat-column current">
         <h3>Nível <span id="current-level">1</span></h3>
@@ -77,6 +74,33 @@
         <small id="fragment-recipe"></small>
       </section>
     </div>
+      </div>
+    </section>
+    <section class="hero-summon-section" aria-labelledby="hero-summon-title">
+      <header class="hero-roster-header">
+        <h2 id="hero-summon-title">Convocar Heróis</h2>
+        <span id="hero-gem-balance" class="hero-roster-count">Diamantes: —</span>
+      </header>
+      <p class="hero-summon-intro">Cada convocação usa o sorteio do servidor. Heróis repetidos são convertidos em fragmentos para evolução.</p>
+      <div id="hero-summon-rates" class="hero-summon-rates" aria-label="Probabilidades de convocação">
+        <p>Carregando probabilidades oficiais do servidor…</p>
+      </div>
+      <div class="hero-summon-actions">
+        <button id="hero-summon-one" type="button">Convocar 1 · 100 diamantes</button>
+        <button id="hero-summon-ten" type="button">Convocar 10 · 900 diamantes</button>
+      </div>
+      <p id="hero-summon-status" class="hero-summon-status" role="status" aria-live="polite">Dourado: 2% por convocação, sem garantia em quantidade fixa. Os cinco heróis sazonais não fazem parte do sorteio comum.</p>
+      <div id="hero-summon-results" class="hero-summon-results" aria-live="polite"></div>
+    </section>
+    <section class="hero-roster-section" aria-labelledby="hero-roster-title">
+      <header class="hero-roster-header">
+        <h2 id="hero-roster-title">Heróis do Reino</h2>
+        <span id="hero-roster-count" class="hero-roster-count">Sincronizando coleção…</span>
+      </header>
+      <div id="hero-roster-grid" class="hero-roster-grid" aria-live="polite">
+        <p>Carregando heróis e atributos do servidor…</p>
+      </div>
+    </section>
       <section class="pantheon-skin-sets" aria-labelledby="pantheon-skin-set-title">
       <header class="pantheon-skin-header">
         <div>

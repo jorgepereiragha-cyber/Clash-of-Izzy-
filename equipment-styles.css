@@ -214,3 +214,38 @@
 .pantheon-set-bonus-summary{padding:10px;border:1px solid #4e7898;border-radius:9px;background:linear-gradient(130deg,#1c344c,#152237);color:#d8ebff;font-weight:700;font-size:12px;line-height:1.5}
 .pantheon-empty-state{padding:12px;color:#c8d3df;font-size:13px}
 @media(max-width:390px){.pantheon-skin-sets{padding:10px}.pantheon-set-card{padding:9px}.pantheon-relic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pantheon-relic-art{width:60px;height:60px}}
+
+/* Hero, gear and actions share the same armory view. */
+.hero-armory-page{margin:0;background:#0b1017;color:#f5eddf;padding-bottom:env(safe-area-inset-bottom)}
+.hero-armory-page .mobile-equipment-container{box-sizing:border-box;width:calc(100% - 16px);max-width:760px;margin:10px auto;padding:clamp(8px,2.5vw,20px)}
+.hero-command-panel,.hero-item-workbench{margin-bottom:16px;border:1px solid #a18450;border-radius:12px;padding:10px;background:linear-gradient(145deg,#253041,#131c2a)}
+.hero-command-kicker{display:flex;justify-content:space-between;gap:8px}
+.hero-command-kicker a{min-height:44px;display:inline-flex;align-items:center;color:#ecd29b}
+.hero-command-panel h1{font:700 clamp(23px,6vw,32px) Georgia,serif;color:#ffdf9a;margin:7px 0 10px}
+.hero-armory-page :is(#hero-select,#equipment-select){display:block;width:100%;margin:5px 0 11px;padding:8px;border:1px solid #8a7656;border-radius:7px;color:#fff0d4;background:#121f2d}
+.hero-armory{display:grid;grid-template-columns:minmax(66px,1fr) minmax(0,2.1fr) minmax(66px,1fr);gap:6px;align-items:center;
+  min-height:220px;padding:8px 4px;border:1px solid #776644;border-radius:9px;background:radial-gradient(ellipse at 50% 35%,#4b4840,#121b27 76%)}
+.hero-armory[hidden],#equipment-item-detail[hidden]{display:none}
+.hero-armory-figure{margin:0;text-align:center;min-width:0}
+.hero-armory-figure svg{display:block;width:min(100%,220px);height:auto;margin:auto;filter:drop-shadow(0 4px 5px #080c10d9)}
+.hero-armory-figure figcaption{margin:3px 0;color:#ffe3ae;font:700 13px/1.3 Georgia,serif;overflow-wrap:anywhere}
+.hero-loadout{display:grid;gap:6px;min-width:0}
+.hero-loadout-slot{display:grid;align-content:center;gap:3px;text-align:left;min-height:49px;max-width:100%;box-sizing:border-box;
+  padding:4px;border:1px solid #63615c;border-radius:6px;background:linear-gradient(160deg,#263341,#121c28);color:#e0dfd6;font:12px/1.12 system-ui,sans-serif}
+.hero-loadout-slot b,.hero-loadout-slot span{overflow-wrap:anywhere}
+.hero-loadout-slot span{color:#e6cca3;font-size:10px}
+.hero-loadout-slot[data-filled=true]{border-color:#a8834d;box-shadow:inset 0 0 6px #d6a24633}
+.hero-loadout-slot[aria-pressed=true]{outline:1px solid #ffdd91}
+.hero-loadout-slot:focus-visible{outline:2px solid #ffdd91;outline-offset:2px}
+.hero-loadout-slot:disabled{opacity:.7}
+#hero-armory-guide{margin:8px 0 1px;color:#ddd0b8;font-size:12px}
+
+.hero-armory-page *, .hero-armory-page *::before, .hero-armory-page *::after{box-sizing:border-box}
+.hero-armory-figure img{display:block;width:min(100%,220px);height:auto;margin:auto;filter:drop-shadow(0 4px 5px #080c10d9)}
+.hero-armory-figure :is(img,svg)[hidden]{display:none}
+.hero-armory-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:7px 0 0}
+.hero-armory-stats[hidden]{display:none}
+.hero-armory-stats div{padding:6px;text-align:center;border:1px solid #65593f;border-radius:6px;background:#111c28}
+.hero-armory-stats dt{font-size:10px;color:#d6c39d}
+.hero-armory-stats dd{margin:2px 0 0;font-size:13px;font-weight:800;color:#ffdfa2}
+@media(max-width:760px){.hero-armory-page .coi-nav-toggle[aria-expanded=false]~.coi-nav-search{display:none}}

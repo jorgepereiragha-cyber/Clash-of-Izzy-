@@ -1,7 +1,7 @@
 // Equipamentos persistentes: inventário e loadout são validados pelo Worker.
 (() => {
   const API="/api";
-  let token=null,state=null,selected="iron_sword",selectedHeroId=null,busy=false,searchFocusApplied=false,lastSummonResults=[];
+  let token=null,state=null,selected="iron_sword",selectedHeroId=null,busy=false,searchFocusApplied=false,lastSummonResults=[],actionFeedback=null;
   function readEquipmentToken() {
     // A blocked localStorage must not hide a valid sessionStorage token.
     for (const getStorage of [() => window.localStorage, () => window.sessionStorage]) {
@@ -21,7 +21,7 @@
     if(key==="health")return (number/25).toFixed(1)+"%";
     return number.toFixed(2).replace(/\.?0+$/,"")+"%";
   }
-  const slotLabels={weapon:"Arma",helmet:"Capacete",armor:"Armadura",boots:"Botas",accessory:"Acessório"};
+  const slotLabels={weapon:"Arma",helmet:"Capacete",armor:"Armadura",boots:"Botas",accessory:"Acessório",leggings:"Grevas",amulet:"Amuleto",insignia:"Insígnia"};
   const rarityLabels={comum:"Comum",raro:"Raro",epico:"Épico",lendario:"Lendário"};
   const summonRarityLabels=Object.freeze({white:"Comum",blue:"Raro",purple:"Épico",gold:"Lendário dourado"});
   function setStatus(message,error=false){
@@ -511,6 +511,77 @@
       root.append(card);
     }
   }
+  function renderHeroArmory(hero,equipment){
+    const armory=$("hero-armory"),guide=$("hero-armory-guide");
+    if(!armory||!guide)return;
+    armory.hidden=!hero;
+    const summary=$("hero-armory-stats");
+    if(summary)summary.hidden=true;
+    if(!hero){guide.textContent="Convoque um herói para ver seus equipamentos.";return;}
+    const profile=(state?.heroInventory||[]).find(row=>row.hero_key===hero.hero_key);
+    const name=profile?.name||hero.hero_name||"Herói do reino";
+    const glyph=/^[a-zA-Z0-9_-]+$/.test(profile?.portrait_symbol||"")?profile.portrait_symbol:"commander";
+    const href="/assets/art/heroes/portraits.svg#"+glyph;
+    if($("hero-armory-image").getAttribute("href")!==href)$("hero-armory-image").setAttribute("href",href);
+    const portrait=$("hero-armory-portrait"),art=$("hero-armory-art");
+    portrait.setAttribute("aria-label",name);
+    const src=hero.hero_key==="kael_sunwarden"?"/assets/art/heroes/kael-vigia-solar.webp":null;
+    if(art&&src&&art.getAttribute("src")!==src){
+      art.hidden=true;portrait.removeAttribute("hidden");
+      art.alt=name;art.setAttribute("src",src);
+    }else if(art&&src&&art.complete&&art.naturalWidth>0){
+      art.hidden=false;portrait.setAttribute("hidden","");
+    }else if(art&&!src){
+      art.hidden=true;portrait.removeAttribute("hidden");art.removeAttribute("src");
+    }
+    $("hero-armory-caption").textContent=name+(Number(hero.level)>0?" · Nv. "+fmt(hero.level):"");
+    if(summary){
+      const stats=[["Ataque","attack"],["Defesa","defense"],["Vida","hp"]].filter(([,key])=>
+        Number.isFinite(profile?.stats?.[key]));
+      summary.replaceChildren(...stats.map(([label,key])=>{
+        const row=document.createElement("div"),term=document.createElement("dt"),value=document.createElement("dd");
+        term.textContent=label;value.textContent=fmt(Math.floor(profile.stats[key]));row.append(term,value);return row;
+      }));
+      summary.hidden=!stats.length;
+    }
+
+    const heroId=Number(hero.id);
+    const equipped=(state?.heroEquipment||[]).filter(row=>Number(row.hero_id)===heroId);
+    const catalog=state?.equipmentCatalog||[];
+    const displaySlots=["weapon","helmet","armor","boots","accessory",...["leggings","amulet","insignia"].filter(slot=>
+      catalog.some(item=>item.slot===slot)||equipped.some(item=>item.slot===slot))];
+    const visualKey=JSON.stringify([heroId,displaySlots,selected,busy,equipped.map(x=>[x.slot,x.item_key]),
+      equipment.map(x=>[x.id,x.slot,x.equippedHeroId,x.name]),catalog.map(x=>[x.id,x.name])]);
+    if(armory.dataset.stateKey===visualKey)return;
+    armory.dataset.stateKey=visualKey;
+    const focused=document.activeElement?.dataset.armorySlot;
+    let restoreFocus=null;
+    for(const id of ["hero-loadout-left","hero-loadout-right"])$(id).replaceChildren();
+    for(const [i,slot] of displaySlots.entries()){
+      const installed=equipped.find(row=>row.slot===slot);
+      const target=installed?equipment.find(row=>row.id===installed.item_key):
+        equipment.find(row=>row.slot===slot&&(!row.equippedHeroId||Number(row.equippedHeroId)===heroId));
+      const installedName=installed&&(catalog.find(row=>row.id===installed.item_key)?.name||
+        equipment.find(row=>row.id===installed.item_key)?.name||"Equipado");
+      const button=document.createElement("button");button.type="button";button.className="hero-loadout-slot";
+      button.dataset.armorySlot=slot;
+      button.dataset.filled=String(Boolean(installed));
+      button.disabled=busy||!target;
+      button.setAttribute("aria-pressed",String(Boolean(target&&target.id===selected)));
+      const title=document.createElement("b");title.textContent=slotLabels[slot];
+      const alt=document.createElement("span");alt.textContent=installedName||(target?"Escolher peça":"Vazio");
+      button.append(title,alt);
+      if(target)button.addEventListener("click",()=>{
+        selected=target.id;actionFeedback=null;render();
+        const detail=$("equipment-item-detail");
+        detail?.scrollIntoView({block:"nearest"});detail?.focus({preventScroll:true});
+      });
+      $(i%2?"hero-loadout-right":"hero-loadout-left").append(button);
+      if(slot===focused)restoreFocus=button;
+    }
+    restoreFocus?.focus({preventScroll:true});
+    guide.textContent="Toque numa peça para ver os atributos. O equipamento só muda após a resposta do servidor.";
+  }
   function render(){
     const container=document.querySelector(".mobile-equipment-container");
     const equipment=Array.isArray(state?.equipment)?state.equipment:[];
@@ -526,10 +597,10 @@
       picker.replaceChildren(...equipment.map(entry=>{const option=document.createElement("option");option.value=entry.id;option.textContent=entry.name+" +"+(entry.enhancement||0)+" · Nv. "+entry.level;option.selected=entry.id===selected;return option;}));
     }
     const item=equipment.find(x=>x.id===selected)||equipment[0];
-    if(!item){setStatus("Nenhum equipamento disponível neste reino.",true);return;}
-    selected=item.id;
+    if(picker)picker.disabled=busy||!item;
+    if(item){selected=item.id;if(picker)picker.value=selected;}
     if(!selectedHeroId||!heroes.some(hero=>Number(hero.id)===selectedHeroId)){
-      selectedHeroId=Number(item.equippedHeroId)||Number(heroes[0]?.id)||null;
+      selectedHeroId=Number(item?.equippedHeroId)||Number(heroes[0]?.id)||null;
     }
     const heroPicker=$("hero-select");
     heroPicker.replaceChildren();
@@ -549,6 +620,14 @@
     renderSummonOdds();
     renderSummonControls();
     renderSummonResults();
+    renderHeroArmory(selectedHero,equipment);
+    const detail=$("equipment-item-detail");
+    if(detail)detail.hidden=!item;
+    if(!item){
+      setStatus("Nenhuma peça disponível neste reino.");
+      renderNorseSkins();renderPantheonSkinSets();focusSearchedSkin();renderForge();
+      return;
+    }
     $("item-name").textContent=item.name+" +"+(item.enhancement||0);
     $("current-level").textContent=item.level;
     $("next-level").textContent=item.level<item.maxLevel?item.level+1:"MÁX.";
@@ -578,7 +657,8 @@
     const equip=$("equip-btn");equip.disabled=busy||!selectedHeroId||Number(item.equippedHeroId)===selectedHeroId;
     equip.textContent=Number(item.equippedHeroId)===selectedHeroId?"EQUIPADO NESTE HERÓI":"EQUIPAR NESTE HERÓI";
     $("unequip-btn").disabled=busy||!item.equippedHeroId;
-    if(!heroes.length)setStatus("Convoque um herói para usar seus equipamentos. O inventário já está salvo.",true);
+    if(actionFeedback)setStatus(actionFeedback.text,actionFeedback.error);
+    else if(!heroes.length)setStatus("Convoque um herói para usar seus equipamentos. O inventário já está salvo.",true);
     else if(selectedHero)setStatus("Herói selecionado: "+(selectedHero.hero_name||selectedHero.hero_key)+". Cada slot aceita um item.");
     renderNorseSkins();
     renderPantheonSkinSets();
@@ -591,7 +671,7 @@
     const response=await request("/game/state");state=response.state;render();
   }
   async function perform(action,success){
-    if(busy)return;busy=true;render();
+    if(busy)return;busy=true;actionFeedback=null;render();
     try{
       const result=await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(action)});
       state=result.state;
@@ -603,12 +683,12 @@
           const duplicateCount=lastSummonResults.length-newCount;
           status.textContent="Convocação concluída: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s).";
         }
-      }else setStatus(success);
+      }else actionFeedback={text:success,error:false};
     }
     catch(error){
       if(action.type==="hero_summon"){
         const status=$("hero-summon-status");if(status)status.textContent=error.message;
-      }else setStatus(error.message,true);
+      }else actionFeedback={text:error.message,error:true};
       try{await refresh()}catch{}
     }
     finally{busy=false;render();}
@@ -625,7 +705,11 @@
   };
   window.claimNorseCollection=()=>perform({type:"cosmetic_claim",collection:"col_norse"},"Recompensa do Panteão de Asgard resgatada.");
   document.addEventListener("DOMContentLoaded",()=>{
-    $("hero-select").addEventListener("change",event=>{selectedHeroId=Number(event.target.value)||null;render();});
+    const heroArt=$("hero-armory-art"),vectorPortrait=$("hero-armory-portrait");
+    heroArt?.addEventListener("load",()=>{if(heroArt.getAttribute("src")){heroArt.hidden=false;vectorPortrait.setAttribute("hidden","");}});
+    heroArt?.addEventListener("error",()=>{heroArt.hidden=true;vectorPortrait.removeAttribute("hidden");});
+    $("equipment-select")?.addEventListener("change",event=>{selected=event.target.value;actionFeedback=null;render();});
+    $("hero-select").addEventListener("change",event=>{selectedHeroId=Number(event.target.value)||null;actionFeedback=null;render();});
     $("upgrade-btn").addEventListener("click",()=>window.upgradeEquipment());
     $("enhance-btn").addEventListener("click",()=>{const item=state?.equipment?.find(x=>x.id===selected);if(item)perform({type:"equipment_enhance",itemId:item.id,expectedEnhancement:item.enhancement},"Reforço aplicado e salvo.");});
     $("fragment-forge-btn").addEventListener("click",()=>{const item=state?.equipment?.find(x=>x.id===selected);if(item)perform({type:"equipment_fragment_forge",rarity:item.rarity},"Fragmentos forjados.");});
