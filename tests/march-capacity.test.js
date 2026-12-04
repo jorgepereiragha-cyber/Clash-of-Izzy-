@@ -73,3 +73,21 @@ test("Worker, rally, cerco e interface usam a mesma fonte autoritativa",async()=
  assert.match(ui,/total>max/);
  assert.ok(ignore.split(/\r?\n/).includes("march-capacity.js"));
 });
+
+test("formação usa apenas capacidade válida do servidor e identifica excesso e filas ocupadas",async()=>{
+ const [ui,page]=await Promise.all([read("world-map.js"),read("world.html")]);
+ const start=ui.indexOf("function marchFormationView("),end=ui.indexOf("function applyMarchPreset(",start);
+ assert.ok(start>=0&&end>start);
+ const view=new Function(ui.slice(start,end)+"\nreturn marchFormationView;")();
+ const state={marchCapacity:{maximum:2400},marchSlots:{active:1,max:2,available:1}};
+ assert.deepEqual(view(state,{militia:600,archer:600}),{total:1200,cap:2400,known:true,exceeded:false,percent:50,remaining:1200,active:1,max:2,available:1,validSlots:true});
+ assert.equal(view(state,{militia:2500}).exceeded,true);
+ assert.equal(view(state,{militia:2500}).percent,100);
+ assert.equal(view(null,{militia:1}).known,false);
+ assert.equal(view(state,{militia:-1}).known,false);
+ assert.equal(view(state,{militia:Infinity}).known,false);
+ assert.equal(view({...state,marchSlots:{active:2,max:2,available:0}},{}).available,0);
+ assert.equal(view({...state,marchSlots:{active:2,max:1,available:0}},{}).validSlots,false);
+ assert.match(page,/id="marchFormationMeter"/);
+ assert.match(ui,/aria-valuetext/);
+});
