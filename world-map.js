@@ -347,16 +347,39 @@ function addStat(root, label, value) {
   stat.append(make("span", "", label), make("b", "", value));
   root.append(stat);
 }
+function marchFormationView(gameState,units){
+ const count=value=>Number.isSafeInteger(value)&&value>=0?value:null;
+ const cap=count(gameState?.marchCapacity?.maximum);
+ const quantities=Object.values(units||{}).map(count);
+ const total=quantities.every(n=>n!==null)?count(quantities.reduce((sum,n)=>sum+n,0)):null;
+ const slots=gameState?.marchSlots;
+ const active=count(slots?.active),max=count(slots?.max),available=count(slots?.available);
+ const validSlots=active!==null&&max!==null&&available!==null&&active<=max&&available<=max&&active+available===max;
+ const known=cap!==null&&total!==null;
+ const exceeded=known&&total>cap;
+ const percent=known&&cap>0?Math.min(100,Math.floor(total/cap*100)):0;
+ const remaining=known?Math.max(0,cap-total):null;
+ return {total,cap,known,exceeded,percent,remaining,active,max,available,validSlots};
+}
 function updateMarchCapacityLabel(){
- const label=$("marchCapacity");
+ const label=$("marchCapacity"),meter=$("marchFormationMeter"),hint=$("marchFormationHint");
  if(!label)return;
- const cap=Math.max(0,Number(state?.marchCapacity?.maximum)||0);
- const total=Object.values(selectedUnits).reduce((sum,value)=>sum+Math.max(0,Math.floor(Number(value)||0)),0);
- const slots=state?.marchSlots||{active:0,max:1,available:1};
- label.textContent="Formação: "+fmt(total)+" / "+fmt(cap)+" tropas. "+fmt(slots.active)+" / "+fmt(slots.max)+" marchas em andamento. "+
-   "Castelo, academia, herói "+(state?.marchCapacity?.heroRarity||"")+
-   " e pesquisa militar aumentam esse limite.";
- label.style.color=total>cap?"#ffc1ac":"#d6e2f0";
+ const v=marchFormationView(state,selectedUnits);
+ const formation=v.known?"Formação: "+fmt(v.total)+" / "+fmt(v.cap)+" tropas.":"Capacidade de formação indisponível.";
+ const marches=v.validSlots?fmt(v.active)+" / "+fmt(v.max)+" marchas em andamento.":"Filas de marcha: aguardando sincronização.";
+ const text=formation+" "+marches;
+ if(label.textContent!==text)label.textContent=text;
+ if(meter){
+  meter.hidden=!v.known||v.cap===0;
+  meter.value=v.percent;
+  meter.dataset.exceeded=String(v.exceeded);
+  meter.setAttribute("aria-valuetext",formation);
+ }
+ if(hint){
+  const status=!v.known?"Sincronize o reino para consultar a capacidade.":v.exceeded?"Limite excedido em "+fmt(v.total-v.cap)+" tropas.":v.validSlots&&v.available===0?"Todas as filas estão ocupadas.":fmt(v.remaining)+" vagas disponíveis na formação.";
+  if(hint.textContent!==status)hint.textContent=status;
+  hint.dataset.exceeded=String(v.exceeded);
+ }
 }
 function applyMarchPreset(mode){
   if(busy||!state)return;
