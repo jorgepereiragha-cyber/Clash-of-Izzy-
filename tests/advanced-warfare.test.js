@@ -1,3 +1,4 @@
+import {travelTimeRemaining} from "../scripts/march-visual-path.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -64,13 +65,14 @@ test("rally countdown presents server deadlines without settling the rally",asyn
  const ui=await read("rally-ui.js");
  const start=ui.indexOf("function rallyTimingLabel("),end=ui.indexOf("const rallyTimerRows",start);
  assert.ok(start>=0&&end>start);
- const label=runInNewContext(ui.slice(start,end)+"\nrallyTimingLabel");
+ const label=runInNewContext(ui.slice(start,end)+"\nrallyTimingLabel",{travelTimeRemaining});
  const rally={status:"gathering",departure_time:1300,arrival_time:1600};
  assert.equal(label(rally,1000000),"Partida prevista em 00:05:00");
  assert.equal(label(rally,1300000),"Aguardando confirmação do servidor");
  assert.equal(rally.status,"gathering");
  assert.equal(label({...rally,status:"marching"},1300000),"Chegada prevista em 00:05:00");
  assert.equal(label({...rally,departure_time:null},1000000),"Horário indisponível");
+ assert.equal(label({...rally,departure_time:99999999999},1000000),"Horário indisponível");
  assert.match(ui,/rallyTimerRows\.length=0/);
  assert.match(ui,/Capacidade de tropas do rally/);
  assert.match(ui,/if\(!document\.hidden\)updateRallyTimers\(\)/);
@@ -81,7 +83,7 @@ test("rally join control expires locally without claiming a server settlement",a
  const ui=await read("rally-ui.js");
  const start=ui.indexOf("function rallyCanJoin("),end=ui.indexOf("const rallyTimerRows",start);
  assert.ok(start>=0&&end>start);
- const canJoin=runInNewContext(ui.slice(start,end)+"\nrallyCanJoin");
+ const canJoin=runInNewContext(ui.slice(start,end)+"\nrallyCanJoin",{travelTimeRemaining});
  const rally={status:"gathering",departure_time:1300,troop_capacity:100,total_troops:90,joined:0};
  assert.equal(canJoin(rally,1299000),true);
  assert.equal(canJoin(rally,1300000),false);

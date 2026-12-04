@@ -1,5 +1,5 @@
 import {worldResourceArt,worldLandmarkArt} from "./scripts/kingdom-2d-art-atlas.js";
-import {createServerClock} from "./scripts/march-visual-path.js";
+import {createServerClock,travelTimeRemaining} from "./scripts/march-visual-path.js";
 import {worldPollInterval} from "./scripts/world-state-refresh.js";
 import {visibleResourceMarkerIds} from "./world-map-viewport.js";
 import {clearMarchFormation, focusMapMarker, focusMarchFormation, getMarchFormation, setResourceExpedition, tacticalHome, projectTacticalPoint, pointInMapSector} from "./world-map.js";
@@ -238,15 +238,17 @@ function renderNodeList(){
 }
 function rallyTimingLabel(rally,now=rallyClock.now()){
  const deadline=rally.status==="gathering"?rally.departure_time:rally.status==="marching"?rally.arrival_time:null;
- if(!Number.isFinite(deadline)||deadline<=0||!Number.isFinite(now))return "Horário indisponível";
- const seconds=Math.max(0,Math.ceil(deadline-now/1000));
+ if(!Number.isSafeInteger(deadline)||deadline<=0)return "Horário indisponível";
+ const seconds=travelTimeRemaining(deadline*1000,now);
+ if(seconds===null)return "Horário indisponível";
  if(seconds===0)return "Aguardando confirmação do servidor";
  const label=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
  return (rally.status==="gathering"?"Partida prevista em ":"Chegada prevista em ")+label;
 }
 function rallyCanJoin(rally,now=rallyClock.now()){
  const capacity=rally.troop_capacity,total=rally.total_troops;
- return rally.status==="gathering"&&!rally.joined&&Number.isFinite(now)&&Number.isFinite(rally.departure_time)&&rally.departure_time>now/1000&&Number.isSafeInteger(capacity)&&capacity>0&&Number.isSafeInteger(total)&&total>=0&&total<capacity;
+ const remaining=Number.isSafeInteger(rally.departure_time)?travelTimeRemaining(rally.departure_time*1000,now):null;
+ return rally.status==="gathering"&&!rally.joined&&remaining!==null&&remaining>0&&Number.isSafeInteger(capacity)&&capacity>0&&Number.isSafeInteger(total)&&total>=0&&total<capacity;
 }
 const rallyTimerRows=[];
 function updateRallyTimers(now=rallyClock.now()){

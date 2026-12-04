@@ -4,6 +4,11 @@ export function marchTimestamp(value){
  // Interpret D1 UTC timestamps consistently, including fractional seconds.
  const input=value.trim().replace(" ","T");
  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/i.test(input))return NaN;
+ // Date.parse normalizes impossible days (e.g. 30 February) in some engines.
+ const [year,month,day]=input.slice(0,10).split("-").map(Number);
+ const leap=year%4===0&&(year%100!==0||year%400===0);
+ const monthDays=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
+ if(month<1||month>12||day<1||day>monthDays[month-1]||Number(input.slice(11,13))>23)return NaN;
  const timestamp=Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(input)?input:input+"Z");
  return timestamp>0?timestamp:NaN;
 }
@@ -67,12 +72,23 @@ export function planMarchRepresentatives(value,budget){
  return result;
 }
 
+// Presentation guard for movement only, not shields, construction or research.
+// Deliberately larger than supported routes; never clamp an implausible value
+// to a fake countdown or use this helper to settle server actions.
+export function travelTimeRemaining(endMs, nowMs){
+ if(!Number.isSafeInteger(endMs)||endMs<=0||!Number.isFinite(nowMs)||nowMs<=0)return null;
+ const delta=endMs-nowMs;
+ if(delta>7*24*60*60*1000)return null;
+ return Math.max(0,Math.ceil(delta/1000));
+}
+
 /** Presentation only: a deadline never settles an expedition on the client. */
 export function marchCountdown(march, now = Date.now()){
  if(march?.status !== "marching" || !Number.isFinite(now))return null;
  const start=marchTimestamp(march.started_at),end=marchTimestamp(march.arrives_at);
  if(!Number.isFinite(end)||(Number.isFinite(start)&&end<=start))return null;
- const seconds=Math.max(0,Math.ceil((end-now)/1000));
+ const seconds=travelTimeRemaining(end,now);
+ if(seconds===null)return null;
  const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds/60)%60;
  const label=[hours,minutes,seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
  return {seconds,label,progress:Number.isFinite(start)&&end>start?marchVisualProgress(now,start,end):null};

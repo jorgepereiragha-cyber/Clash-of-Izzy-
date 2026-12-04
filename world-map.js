@@ -736,7 +736,12 @@ const marchCountdownRows = [];
 function updateMarchCountdowns(now = worldClock.now()){
   for(const {march,label,bar} of marchCountdownRows){
     const countdown=marchCountdown(march,now);
-    if(!countdown)continue;
+    if(!countdown){
+      if(label.textContent!=="Horário indisponível. Aguarde a sincronização.")label.textContent="Horário indisponível. Aguarde a sincronização.";
+      bar.hidden=true;
+      continue;
+    }
+    bar.hidden=false;
     const message=countdown.seconds>0?"Chegada em "+countdown.label:"Aguardando confirmação do servidor";
     if(label.textContent!==message)label.textContent=message;
     if(countdown.progress!==null)bar.value=countdown.progress;
@@ -769,8 +774,8 @@ function renderMarches() {
     card.append(title, make("div", "muted", march.expeditionPhase?({outbound:"A caminho da coleta",gathering:"No ponto de coleta",returning:"Retornando ao castelo"})[march.expeditionPhase]:statuses[march.status]||"Situação indisponível"));
     if(march.expeditionPhase==="returning")card.append(make("div","muted",march.cargoAmount>0?"Carga em transporte: "+fmt(march.cargoAmount)+" "+(RESOURCE[march.cargoResource]?.label||""):"Retorno sem carga"));
     if(march.status==="marching"){
-      card.append(make("div","muted","Chegada prevista: "+(date==="Invalid Date"?"—":date)));
-      if(marchCountdown(march)){
+      if(marchCountdown(march,worldClock.now())){
+        card.append(make("div","muted","Chegada prevista: "+date));
         const label=make("div","muted");
         const bar=make("progress");
         bar.max=1;
@@ -778,6 +783,8 @@ function renderMarches() {
         bar.setAttribute("aria-label","Progresso previsto da marcha");
         card.append(label,bar);
         marchCountdownRows.push({march,label,bar});
+      }else{
+        card.append(make("div","muted","Horário indisponível. Aguarde a sincronização."));
       }
     }
     const composition=readMarchComposition(march.units_json);

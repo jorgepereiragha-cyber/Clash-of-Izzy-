@@ -148,6 +148,19 @@ test("real local castle-to-castle journey resumes safely after going offline", {
    await pin.click({timeout:15000});
    assert.equal(await page.locator("#worldMap").getAttribute("data-presentation"),"overview");
    assert.equal(await pin.getAttribute("aria-pressed"),"true");
+   const originalViewport=page.viewportSize();
+   for(const width of [360,390,430]){
+    await page.setViewportSize({width,height:850});
+    const readable=await page.locator("#marchNotice").evaluate(el=>{
+     const old=el.textContent;
+     el.textContent="Não foi possível confirmar esta marcha. Confira os relatórios antes de enviar outra ordem. "+("ReforçosImperiais".repeat(5));
+     const fits=el.scrollWidth<=el.clientWidth+1&&el.clientHeight>20;
+     el.textContent=old;
+     return fits;
+    });
+    assert.equal(readable,true,"Portuguese status wraps without horizontal overflow at "+width);
+   }
+   await page.setViewportSize(originalViewport);
    const originalPin=await pin.elementHandle();
    const targetLabel=await pin.getAttribute("aria-label");
    await page.getByRole("button",{name:"Aproximar no mapa",exact:true}).click();

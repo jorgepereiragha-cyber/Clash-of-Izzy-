@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {canonicalMarchTarget,createServerClock,marchCountdown,marchTimestamp,marchVisualProgress,marchVisualPoint,planMarchFormation,readMarchComposition,planMarchRepresentatives} from "../scripts/march-visual-path.js";
+import {canonicalMarchTarget,createServerClock,travelTimeRemaining,marchCountdown,marchTimestamp,marchVisualProgress,marchVisualPoint,planMarchFormation,readMarchComposition,planMarchRepresentatives} from "../scripts/march-visual-path.js";
 test("march uses server timing and clamps at endpoints",()=>{
  assert.equal(marchVisualProgress(50,100,200),0);
  assert.equal(marchVisualProgress(150,100,200),.5);
@@ -128,4 +128,16 @@ test("map repaints authoritative march interpolation once after visibility and B
  assert.match(src,/if \(event\.persisted && !disposed\) \{\s*resize\(\);\s*resumeVisibleMarches\(\);/);
  const start=Date.parse("2026-11-28T18:00:00Z"),end=start+60000;
  assert.deepEqual(marchVisualPoint({x:0,z:0},{x:5,z:0},marchVisualProgress(end+5000,start,end)),{x:5,z:0,heading:Math.PI/2});
+});
+
+test("travel timers reject impossible dates and very distant ETAs without resolving the march",()=>{
+ const now=Date.parse("2026-12-04T03:00:00Z");
+ const row={status:"marching",started_at:"2026-12-04 02:59:00",arrives_at:"2094-01-01 03:00:00"};
+ assert.equal(marchCountdown(row,now),null);
+ assert.equal(travelTimeRemaining(now+8*86400000,now),null);
+ assert.equal(travelTimeRemaining(now+600000,now),600);
+ assert.equal(travelTimeRemaining(now-1000,now),0);
+ for(const value of ["2026-02-30 12:00:00","2025-02-29T00:00:00Z","2026-12-04T24:00:00Z"])
+  assert.ok(Number.isNaN(marchTimestamp(value)));
+ assert.ok(Number.isFinite(marchTimestamp("2028-02-29T23:00:00-03:00")));
 });
