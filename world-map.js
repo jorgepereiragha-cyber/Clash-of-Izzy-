@@ -60,6 +60,7 @@ let selectedTerritoryId = null;
 let selectedHunt = null;
 let selectedResourceNode = null;
 let pendingHunt = null;
+let pendingCastleAttack = null;
 let selectedUnits = {};
 let busy = false;
 const worldRefreshGate=createWorldRefreshGate();
@@ -555,10 +556,12 @@ function updateActionButtons() {
     if(targetName)targetShortcut.setAttribute("aria-label","Ações do alvo: "+targetName);
     else targetShortcut.removeAttribute("aria-label");
   }
+  const castleAttack=Boolean(isCastle&&state?.castlePvpEnabled===true&&territoryOwner(territory)==="Outro reino");
   const hideRegular=!territory||hunting||Boolean(selectedResourceNode)||isThrone||isCastle;
   $("gather").hidden=hideRegular||!legacyWorldGatherEnabled()||!["food","wood","stone","iron"].includes(territory?.resource_type);
   $("scout").hidden=hideRegular;
-  $("attack").hidden=hideRegular||Boolean(territory?.owner_kingdom_id);
+  $("attack").hidden=castleAttack?false:hideRegular||Boolean(territory?.owner_kingdom_id);
+  $("attack").textContent=castleAttack?"⚔ Atacar castelo":"⚔ Conquistar território";
   $("hunt").hidden=!hunting;
   $("hunt").disabled=busy||!hasTroops||!marchAvailable||!hunting||Boolean(huntRestriction());
   if(hunting){
@@ -570,7 +573,7 @@ function updateActionButtons() {
   }
   $("gather").disabled = !legacyWorldGatherEnabled() || busy || !canVisit || !["food","wood","stone","iron"].includes(territory?.resource_type) || !hasTroops || !marchAvailable;
   $("scout").disabled = busy || !canVisit || !hasTroops || !marchAvailable;
-  $("attack").disabled = busy || !territory || isCastle || isThrone || Boolean(territory.owner_kingdom_id) || !hasTroops || !marchAvailable;
+  $("attack").disabled = busy || !territory || (isCastle&&!castleAttack) || isThrone || (Boolean(territory.owner_kingdom_id)&&!castleAttack) || !hasTroops || !marchAvailable;
   const siegeTotal=Object.values(selectedUnits).reduce((n,q)=>n+Number(q||0),0);
   $("throneAssault").hidden=!isThrone;
   for(const id of ["presetGather","presetBalanced","presetFill","presetClear"])$(id).disabled=busy;
@@ -655,7 +658,9 @@ function renderDetails() {
       home.href="/kingdom.html";
       root.append(home);
     }else{
-      root.append(make("p","muted","Este painel permite consultar o castelo. Ataques a jogadores não estão disponíveis por aqui."));
+      root.append(make("p","muted",state?.castlePvpEnabled===true?
+        "Combate em teste. O servidor confere escudos e aliança no envio e na chegada. Não há saque nem tomada de castelo.":
+        "Este painel permite consultar o castelo. Ataques a jogadores não estão disponíveis por aqui."));
     }
   }
   const grid = make("div", "detail-grid");
@@ -959,6 +964,11 @@ async function sendThroneAssault(){
 }
 $("throneAssault").addEventListener("click",sendThroneAssault);
 
+function clearCastleAttackDraft(){
+  pendingCastleAttack=null;
+  try{window.sessionStorage.removeItem("coi_castle_march_"+Number(state?.kingdom?.id));}catch{}
+}
+
 async function sendMarch(marchType) {
   if (busy) return;
   const territory = getSelectedTerritory();
@@ -983,6 +993,25 @@ async function sendMarch(marchType) {
   updateActionButtons();
   $("marchNotice").textContent = "Enviando ordem de marcha ao servidor…";
   const draft={type: "march", targetId: target.id, marchType, units};
+  const castleAttack=marchType==="attack"&&territory?.territory_kind==="castle";
+  if(castleAttack){
+    if(state?.castlePvpEnabled!==true||territoryOwner(territory)!=="Outro reino"){
+      busy=false;updateActionButtons();return;
+    }
+    const key=JSON.stringify([target.id,Object.entries(units).sort(([a],[b])=>a.localeCompare(b))]);
+    const storageKey="coi_castle_march_"+Number(state?.kingdom?.id);
+    if(pendingCastleAttack?.key!==key){
+      try{const saved=JSON.parse(window.sessionStorage.getItem(storageKey)||"null");if(saved?.key===key&&typeof saved.id==="string")pendingCastleAttack=saved;}catch{}
+    }
+    if(pendingCastleAttack?.key!==key){
+      if(!window.confirm("Enviar tropas contra este castelo no beta? A batalha pode causar baixas.")){
+        $("marchNotice").textContent="Envio cancelado.";busy=false;updateActionButtons();return;
+      }
+      pendingCastleAttack={key,id:crypto.randomUUID()};
+      try{window.sessionStorage.setItem(storageKey,JSON.stringify(pendingCastleAttack));}catch{}
+    }
+    draft.requestId=pendingCastleAttack.id;
+  }
   if(hunting){
     draft.generation=target.generation;
     const key=JSON.stringify(draft);
@@ -998,10 +1027,12 @@ async function sendMarch(marchType) {
     selectedUnits = {};
     applyWorldState(result);
     if(mapSector)void visitSector(mapSector.x,mapSector.z,mapSector.after,{background:true});
+    if(castleAttack)clearCastleAttackDraft();
     if(hunting){pendingHunt=null;window.dispatchEvent(new Event("coi:refresh-monsters"));}
     $("marchNotice").textContent = hunting?"Expedição de caça enviada.":result.message || "Marcha registrada pelo servidor.";
     setStatus("● Reino sincronizado");
   } catch (error) {
+    if(castleAttack&&error.status>=400&&error.status<500)clearCastleAttackDraft();
     if(hunting&&error.status>=400&&error.status<500){pendingHunt=null;window.dispatchEvent(new Event("coi:refresh-monsters"));}
     $("marchNotice").textContent = error.message;
     setStatus(error.message, true);

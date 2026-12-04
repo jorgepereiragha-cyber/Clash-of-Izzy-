@@ -133,6 +133,8 @@ production-clock.js
 
 # Server-only castle shield policy.
 castle-shield.js
+castle-pvp-policy.js
+castle-pvp-marches.js
 territory-attack-settlement.js
 hospital-policy.js
 castle-science.js

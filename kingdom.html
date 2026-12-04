@@ -1242,6 +1242,17 @@ function renderBattleReports(){
   const date=report.created_at?new Date(report.created_at).toLocaleString("pt-BR"):"";
   const replayId=Number(report.id);
   const power="Força "+fmt(report.attacker_power)+" × "+fmt(report.defender_power);
+  if(report.battle_type==="castle_pvp"){
+   const self=Number(state?.kingdom?.id);
+   const role=Number(report.attacker_kingdom_id)===self?"Ataque":"Defesa";
+   const outcome=report.winner_kingdom_id==null?"Empate":Number(report.winner_kingdom_id)===self?"Vitória":"Derrota";
+   let casualties="";
+   try{
+    const result=JSON.parse(report.losses_json||"{}"),loss=result[role==="Ataque"?"attacker":"defender"];
+    if(Number.isSafeInteger(loss)&&loss>=0)casualties=" · Baixas: "+fmt(loss);
+   }catch{}
+   return '<div class="event"><strong>Guerra de Castelos · '+esc(role)+" · "+esc(outcome)+'</strong><small class="muted" style="display:block">'+esc(date+casualties)+'</small></div>';
+  }
   return '<div class="event" style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><span><strong>#'+fmt(report.id)+' · '+esc(report.battle_type||"Batalha")+'</strong><small class="muted" style="display:block">'+esc(date)+' · '+esc(power)+'</small></span>'+(Number(report.has_replay)===1&&Number.isSafeInteger(replayId)&&replayId>0?'<button class="secondary" data-battle-replay="'+String(replayId)+'">Assistir replay</button>':'<small class="muted">Replay indisponível/expirado</small>')+'</div>';
  }).join("");
  root.querySelectorAll("[data-battle-replay]").forEach(button=>button.addEventListener("click",()=>showBattleReplay(button.dataset.battleReplay)));
