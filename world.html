@@ -85,7 +85,10 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .territory-pin.throne[data-throne-state="shielded"]{border-color:#83cafa}
 .territory-pin.throne[data-throne-state="contest"]{border-color:#ed8b80}
 .territory-pin.throne span{font-size:26px}
-.territory-pin.throne small{background:#2a1c10f0;color:#f5d794}
+.imperial-throne-art{display:block;object-fit:contain;pointer-events:none;flex:none}
+.territory-pin.throne .imperial-throne-art{width:55px;height:55px}
+.territory-title .imperial-throne-art{width:72px;height:72px}
+.territory-pin.throne small{top:calc(100% - 2px);background:#2a1c10f0;color:#f5d794}
 #throneAssault{min-height:48px;border-color:#f8d78d;
  background:linear-gradient(180deg,#ba8747,#75502a);color:#fff4de;font-weight:800}
 #throneAssault:disabled{filter:grayscale(.55);opacity:.55}
@@ -139,7 +142,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle:is(.selected,:focus-visible){outline:2px solid #fff2b5;box-shadow:0 0 0 3px #ffe09a44}
 /* The imperial sanctuary is already drawn in WebGL; keep its interactive phase plate. */
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.throne{min-width:44px;min-height:44px;width:max-content;max-width:136px;padding:0 4px;background:transparent;border:0;box-shadow:none;border-radius:8px;outline-offset:0}
-.world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.throne span{display:none}
+.world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.throne :is(span,.imperial-throne-art){display:none}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.throne small{position:static;transform:none;max-width:128px;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:1.25;padding:4px 7px;border:1px solid #f6d58a;background:#2a1c10f2;color:#fff2cf}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.throne[data-throne-state="shielded"] small{border-color:#83cafa}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.throne[data-throne-state="contest"] small{border-color:#ed8b80}
@@ -253,14 +256,14 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
    <p class="map-hint">Arraste para explorar · use + e − para aproximar · tropas em marcha seguem a rota até o território selecionado.</p>
    <div class="legend"><span><i class="dot"></i> Neutro</span><span><i class="dot owned"></i> Seu território</span><span><i class="dot enemy"></i> Outro reino</span></div>
  <section id="worldMonsterPreview" hidden aria-labelledby="worldMonsterHeading">
-   <h2 id="worldMonsterHeading">Criaturas de Eldoria</h2>
+   <h2 id="worldMonsterHeading">Criaturas do Reino</h2>
    <p id="worldMonsterStatus" class="muted" role="status">Consultando criaturas…</p>
    <div id="worldMonsterProgress" class="stat" role="status"></div>
    <div id="worldMonsterList" class="detail-grid"></div>
    <button id="worldMonsterRefresh" type="button" class="secondary">Atualizar criaturas</button>
  </section>
  <section aria-labelledby="realmHeading">
-  <h2 id="realmHeading">Mundos de Eldoria</h2>
+  <h2 id="realmHeading">Mundos de Izzy</h2>
   <div id="realmStatus" role="status" aria-live="polite" class="realm-notice">Consultando desbloqueio dos mapas…</div>
   <div id="realmGrid" class="realm-strip" role="list" aria-label="Abertura progressiva dos mapas"></div>
   <p id="realmNotice" class="realm-notice">Cada reino permanece em seu mapa. Os novos jogadores entram automaticamente no mapa mais recente desbloqueado.</p>

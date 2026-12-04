@@ -351,7 +351,7 @@ function renderMap() {
         button.append(levelBadge);
       }
     } else {
-      button.append((!isThrone&&worldResourceArt(territory.resource_type,document))||make("span", "", resource.icon));
+      button.append((isThrone?imperialThroneArt():worldResourceArt(territory.resource_type,document))||make("span", "", resource.icon));
     }
     button.append(make("small", "", territory.name));
     }
@@ -570,6 +570,17 @@ function huntRestriction(){
   return "";
 }
 // The server owns the duration; do not display a guessed rule.
+function imperialThroneArt(){
+  const image=make("img","imperial-throne-art");
+  image.alt="";
+  image.width=384;
+  image.height=384;
+  image.decoding="async";
+  image.addEventListener("error",()=>image.replaceWith(make("span","","👑")),{once:true});
+  image.src="/assets/art/landmarks/trono-coroa-partida.webp";
+  return image;
+}
+
 function throneHoldLabel(minutes) {
   return Number.isSafeInteger(minutes) && minutes>0 ? fmt(minutes)+" minutos" : "tempo definido pelo servidor";
 }
@@ -615,7 +626,7 @@ function renderDetails() {
   const terrain = TERRAIN[territory.terrain] || { icon: "🗺️", label: "Terreno" };
   const title=make("div","territory-title");
   const resourceArt=territory.territory_kind!=="throne"&&territory.territory_kind!=="castle"?worldResourceArt(territory.resource_type,document):null;
-  title.append(resourceArt||make("span","",resource.icon),document.createTextNode(territory.name));
+  title.append(territory.territory_kind==="throne"?imperialThroneArt():(resourceArt||make("span","",resource.icon)),document.createTextNode(territory.name));
   root.append(title);
   root.append(make("p", "muted", territoryOwner(territory)));
   const grid = make("div", "detail-grid");
@@ -625,6 +636,7 @@ function renderDetails() {
     const throne=state.throne;
     const phases={shield:"Escudo de proteção",preparation:"Preparação",contest:"Guerra do Trono",recovery:"Recuperação"};
     addStat(grid,"Situação",phases[throne?.phase]||"Consultando o servidor");
+    if(Number.isSafeInteger(throne?.shieldDays))addStat(grid,"Proteção inicial",throne.shieldDays+" dias");
     addStat(grid,"Escudo até",throne?.shieldUntil?new Date(throne.shieldUntil).toLocaleString("pt-BR"):"—");
     addStat(grid,"Aliança ocupante",throne?.occupantAllianceTag||"Nenhuma");
     addStat(grid,"Reino coroado",throne?.reigningKingdom||"Nenhum");
@@ -784,7 +796,7 @@ function renderSectorControls() {
   const enabled=state.worldCoordinateSpace==="absolute-v1";
   $("mapSector").hidden=!enabled;
   if(!enabled)return;
-  $("realmNotice").textContent="Novos castelos entram no mundo principal de Eldoria.";
+  $("realmNotice").textContent="Novos castelos entram no mundo principal de Clash of Izzy.";
   if(!$("mapSectorX").value)$("mapSectorX").value=Math.round(state.kingdom.map_x);
   if(!$("mapSectorZ").value)$("mapSectorZ").value=Math.round(state.kingdom.map_z);
   $("mapSectorHome").hidden=!mapSector;

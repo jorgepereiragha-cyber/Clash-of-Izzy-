@@ -386,7 +386,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   }
 
   function createRoyalThrone(parent,x,z,visualState){
-    // Original imperial sanctuary: a raised throne framed by a ceremonial colonnade.
+    // Original Broken Crown silhouette: an open dais with a split upright crown.
     const group=new THREE.Group();
     group.position.set(x,terrainHeight(x,z)+.2,z);
     group.userData.coIThroneState=visualState;
@@ -401,18 +401,20 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     box(group,1.7,2.6,.45,shared.stone,0,2.45,-.84);
     box(group,1.95,.28,.62,shared.gold,0,3.9,-.84);
     box(group,1.45,.18,1.14,shared.roof,0,1.48,-.12);
-    const columns=[],capitals=[],crowns=[];
-    for(const dx of [-2.1,2.1])for(const dz of [-1.45,1.45]){
-      columns.push([dx,2.1,dz,.48,2.7,.48]);
-      capitals.push([dx,3.52,dz,.70,.26,.70],[dx,.99,dz,.76,.22,.76]);
+    const supports=[],bands=[];
+    for(const dx of [-1.67,1.67]){
+      supports.push([dx,1.52,-.2,.49,1.65,1.35],[dx,1.97,-1.02,.48,2.48,.48]);
+      bands.push([dx,2.37,-.2,.61,.22,1.5],[dx,3.19,-1.02,.64,.24,.58]);
+      box(group,.52,.95,.09,shared.roof,dx,2.62,-.72);
     }
-    castleStonework(group,shared.stoneLight,columns);
-    castleStonework(group,shared.gold,capitals);
-    for(const dx of [-1.1,0,1.1])crowns.push([dx,4.15,-.84,.35,.35,.35]);
-    castleStonework(group,shared.gold,crowns);
-    box(group,5.15,.28,3.75,shared.stoneLight,0,3.82,0);
-    cone(group,3.05,1.35,shared.roof,0,4.65,0,4);
-    cone(group,.47,.9,shared.gold,0,5.62,0,6);
+    castleStonework(group,shared.stoneLight,supports);
+    castleStonework(group,shared.gold,bands);
+    for(const [start,arc] of [[.03,1.19],[1.65,1.42]]){
+      const crown=makeMesh(new THREE.TorusGeometry(1.78,.22,6,17,arc),
+        shared.gold,group,0,3.47,-1.02);
+      crown.rotation.z=start;
+    }
+    box(group,.14,.39,.17,shared.blueTroop,1.48,4.43,-.8).rotation.z=.40;
     // State colors describe only the authoritative throne phase.
     if (visualState !== "idle") {
       const shielded = visualState === "shielded";

@@ -1,7 +1,7 @@
 // Rules for the Throne War. Dates are computed from the per-realm unlock
 // timestamp kept in D1; browser clocks do not authorize combat or coronations.
 import {marchCapacityForKingdom} from "./march-capacity.js";
-export const THRONE_SHIELD_DAYS=35;
+export const THRONE_SHIELD_DAYS=60;
 export const THRONE_PREPARATION_HOURS=24;
 export const THRONE_CONTEST_HOURS=8;
 export const THRONE_CYCLE_DAYS=7;
@@ -19,11 +19,13 @@ export const THRONE_UNIT_POWER=Object.freeze({
   militia:1,swordsman:3,spearman:3,archer:3,cavalry:5,
   knight:8,crossbowman:5,catapult:9,ram:8,trebuchet:12
 });
-export function throneTimeline(openedAt,at=new Date()){
+export function throneTimeline(openedAt,at=new Date(),storedShieldUntil=null){
   const opened=throneTimestamp(openedAt);
   const now=at instanceof Date?at.getTime():new Date(at).getTime();
   if(!Number.isFinite(opened)||!Number.isFinite(now))throw Error("Tempo do trono inválido");
-  const shieldEnd=opened+THRONE_SHIELD_DAYS*DAY;
+  // The persisted deadline keeps the event cycle stable for existing realms.
+  const shieldEnd=storedShieldUntil==null?opened+THRONE_SHIELD_DAYS*DAY:throneTimestamp(storedShieldUntil);
+  if(!Number.isFinite(shieldEnd)||shieldEnd<=opened)throw Error("Prazo de proteção do trono inválido");
   const contestLength=THRONE_CONTEST_HOURS*HOUR;
   const week=THRONE_CYCLE_DAYS*DAY;
   const phase=now<shieldEnd-HOUR*THRONE_PREPARATION_HOURS?"shield":
@@ -34,7 +36,7 @@ export function throneTimeline(openedAt,at=new Date()){
   const nextStageAt=phase==="shield"?shieldEnd-THRONE_PREPARATION_HOURS*HOUR:
     phase==="preparation"?shieldEnd:
     phase==="contest"?contestEnd:shieldEnd+(cycle+1)*week;
-  return {phase,cycle,shieldUntil:new Date(shieldEnd).toISOString(),
+  return {phase,cycle,shieldDays:Math.round((shieldEnd-opened)/DAY),shieldUntil:new Date(shieldEnd).toISOString(),
     contestStartsAt:new Date(contestStart).toISOString(),
     contestEndsAt:new Date(contestEnd).toISOString(),
     nextStageAt:new Date(nextStageAt).toISOString(),
@@ -69,14 +71,16 @@ export function mayCoronate(throne,openedAt,now=new Date()){
      !Number.isSafeInteger(Number(throne?.occupying_alliance_id))||
      Number(throne.occupying_alliance_id)<1) return false;
   const opened=throneTimestamp(openedAt);
-  const contestStart=opened+THRONE_SHIELD_DAYS*DAY+cycle*THRONE_CYCLE_DAYS*DAY;
+  const shieldEnd=throne?.shield_until==null?opened+THRONE_SHIELD_DAYS*DAY:throneTimestamp(throne.shield_until);
+  if(!Number.isFinite(shieldEnd)||shieldEnd<=opened)return false;
+  const contestStart=shieldEnd+cycle*THRONE_CYCLE_DAYS*DAY;
   const contestEnd=contestStart+THRONE_CONTEST_HOURS*HOUR;
   const finish=since+THRONE_HOLD_MINUTES*60000;
   return Number.isFinite(opened)&&since>=contestStart&&finish<=contestEnd&&
     new Date(now).getTime()>=finish&&!(throne.crowned_cycle!=null&&Number(throne.crowned_cycle)===cycle);
 }
 export function thronePublicView(opening,throne,at=new Date()){
-  const timeline=throneTimeline(opening.unlocked_at,at);
+  const timeline=throneTimeline(opening.unlocked_at,at,throne?.shield_until);
   const occupancyCycle=Number(throne?.occupation_cycle);
   const holding=throne?.occupation_cycle!=null&&occupancyCycle===timeline.cycle&&Number(throne?.occupying_alliance_id)>0;
   const winCycle=Number(throne?.crowned_cycle);
@@ -143,7 +147,7 @@ export async function assaultThrone(env,kingdom,body,now=new Date()){
   if(!membership)return {ok:false,status:409,error:"É necessário participar de uma aliança"};
   const state=await getThroneStatus(env,realmId,now);
   if(!state)return {ok:false,status:503,error:"Trono deste mapa ainda não preparado"};
-  const {row}=state,timeline=throneTimeline(row.unlocked_at,now);
+  const {row}=state,timeline=throneTimeline(row.unlocked_at,now,row.shield_until);
   if(timeline.phase!=="contest")return {ok:false,status:409,error:"Trono protegido ou Guerra do Trono fora da disputa",shieldUntil:timeline.shieldUntil};
   if(Number(row.crowned_cycle)===timeline.cycle&&row.crowned_alliance_id!=null)
     return {ok:false,status:409,error:"O trono já foi conquistado nesta guerra"};

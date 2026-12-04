@@ -10,32 +10,43 @@ const origin="2026-11-01T00:00:00Z";
 const day=86400000;
 const at=(days,hours=0)=>new Date(Date.parse(origin)+days*day+hours*3600000);
 
-test("escudo 35 dias por mapa; 24h de preparação ainda protegidas",()=>{
- assert.equal(THRONE_SHIELD_DAYS,35);
+test("escudo 60 dias por mapa; 24h de preparação ainda protegidas",()=>{
+ assert.equal(THRONE_SHIELD_DAYS,60);
  assert.equal(THRONE_PREPARATION_HOURS,24);
  assert.equal(THRONE_CONTEST_HOURS,8);
  assert.equal(THRONE_CYCLE_DAYS,7);
  assert.equal(THRONE_HOLD_MINUTES,150);
- assert.deepEqual([at(0),at(33),at(34,0)].map(t=>throneTimeline(origin,t).phase),["shield","shield","preparation"]);
- assert.equal(throneTimeline(origin,at(34,23)).shielded,true);
- assert.equal(throneTimeline(origin,at(35)).phase,"contest");
- assert.equal(throneTimeline(origin,at(35)).shielded,false);
- assert.equal(throneTimeline(origin,at(35,8)).phase,"recovery");
- assert.equal(throneTimeline(origin,at(42)).phase,"contest");
- assert.equal(throneTimeline(origin,at(42)).cycle,1);
- assert.equal(throneTimeline(origin,at(35)).contestEndsAt,at(35,8).toISOString());
- assert.equal(throneTimeline(origin,at(35)).remainingSeconds,8*3600);
- assert.throws(()=>throneTimeline("invalid",at(35)));
+ assert.deepEqual([at(0),at(58),at(59,0)].map(t=>throneTimeline(origin,t).phase),["shield","shield","preparation"]);
+ assert.equal(throneTimeline(origin,at(59,23)).shielded,true);
+ assert.equal(throneTimeline(origin,at(60)).phase,"contest");
+ assert.equal(throneTimeline(origin,at(60)).shielded,false);
+ assert.equal(throneTimeline(origin,at(60,8)).phase,"recovery");
+ assert.equal(throneTimeline(origin,at(67)).phase,"contest");
+ assert.equal(throneTimeline(origin,at(67)).cycle,1);
+ assert.equal(throneTimeline(origin,at(60)).contestEndsAt,at(60,8).toISOString());
+ assert.equal(throneTimeline(origin,at(60)).remainingSeconds,8*3600);
+ assert.throws(()=>throneTimeline("invalid",at(60)));
+});
+
+test("reinos existentes mantêm a data já salva e a numeração da disputa",()=>{
+ const saved=at(35).toISOString();
+ assert.equal(throneTimeline(origin,at(35),saved).phase,"contest");
+ assert.equal(throneTimeline(origin,at(42),saved).cycle,1);
+ assert.equal(throneTimeline(origin,at(35),saved).shieldDays,35);
+ assert.equal(throneTimeline(origin,at(35)).shieldDays,60);
+ const row={occupied_since:at(42,1).toISOString(),occupying_alliance_id:7,occupation_cycle:1,shield_until:saved};
+ assert.equal(mayCoronate(row,origin,at(42,3.5)),true);
+ assert.throws(()=>throneTimeline(origin,at(35),"invalido"));
 });
 
 test("ocupação contínua de 150 minutos coroa apenas dentro da disputa",()=>{
- const row={occupation_cycle:0,occupying_alliance_id:7,occupied_since:at(35,1).toISOString(),crowned_cycle:null};
- assert.equal(mayCoronate(row,origin,at(35,1.4)),false);
- assert.equal(mayCoronate(row,origin,at(35,1.5)),false);
- assert.equal(mayCoronate(row,origin,at(35,3.5)),true);
- assert.equal(mayCoronate({...row,crowned_cycle:0},origin,at(35,2)),false);
- assert.equal(mayCoronate({...row,occupied_since:at(35,7.8).toISOString()},origin,at(35,8.5)),false);
- assert.equal(mayCoronate({...row,occupying_alliance_id:null},origin,at(35,2)),false);
+ const row={occupation_cycle:0,occupying_alliance_id:7,occupied_since:at(60,1).toISOString(),crowned_cycle:null};
+ assert.equal(mayCoronate(row,origin,at(60,1.4)),false);
+ assert.equal(mayCoronate(row,origin,at(60,1.5)),false);
+ assert.equal(mayCoronate(row,origin,at(60,3.5)),true);
+ assert.equal(mayCoronate({...row,crowned_cycle:0},origin,at(60,2)),false);
+ assert.equal(mayCoronate({...row,occupied_since:at(60,7.8).toISOString()},origin,at(60,8.5)),false);
+ assert.equal(mayCoronate({...row,occupying_alliance_id:null},origin,at(60,2)),false);
 });
 
 test("formação usa somente tipos válidos e limites de 200-10000 tropas",()=>{
@@ -55,10 +66,10 @@ test("formação usa somente tipos válidos e limites de 200-10000 tropas",()=>{
 test("estado público separa mapa protegido, ocupante e monarca sem revelar tokens",()=>{
  const view=thronePublicView({realm_id:2,unlocked_at:origin},{
    territory_id:12,occupation_cycle:0,occupying_alliance_id:4,
-   occupant_alliance_tag:"IZZ",occupied_since:at(35,1).toISOString(),
+   occupant_alliance_tag:"IZZ",occupied_since:at(60,1).toISOString(),
    crowned_cycle:0,crowned_alliance_id:4,king_alliance_tag:"IZZ",
    kingdom_name:"Reino do Rei"
- },at(35,2));
+ },at(60,2));
  assert.equal(view.realmId,2);
  assert.equal(view.phase,"contest");
  assert.equal(view.shielded,false);
@@ -95,24 +106,24 @@ function fakeDb(row,membership={alliance_id:10},captureResult=true){
   }
  };
 }
-test("cerco é bloqueado durante 35 dias e por requisitos de aliança, castelo e tropas",async()=>{
+test("cerco é bloqueado durante 60 dias e por requisitos de aliança, castelo e tropas",async()=>{
  const row={realm_id:1,unlocked_at:origin,territory_id:3,revision:0,crowned_cycle:null,
    crowned_alliance_id:null,occupation_cycle:null,occupying_alliance_id:null};
  const data={units:{militia:200},requestId:"00000000-0000-4000-8000-000000000001"};
  const shield=await assaultThrone(fakeDb(row),{id:8,map_region:1,castle_level:10},data,at(20));
  assert.equal(shield.ok,false);assert.equal(shield.status,409);
  assert.match(shield.error,/protegido/i);
- const low=await assaultThrone(fakeDb(row),{id:8,map_region:1,castle_level:9},data,at(35));
+ const low=await assaultThrone(fakeDb(row),{id:8,map_region:1,castle_level:9},data,at(60));
  assert.equal(low.ok,false);assert.match(low.error,/Castelo nível 10/);
- const noAlliance=await assaultThrone(fakeDb(row,null),{id:8,map_region:1,castle_level:10},data,at(35));
+ const noAlliance=await assaultThrone(fakeDb(row,null),{id:8,map_region:1,castle_level:10},data,at(60));
  assert.equal(noAlliance.ok,false);assert.match(noAlliance.error,/aliança/);
- const badId=await assaultThrone(fakeDb(row),{id:8,map_region:1,castle_level:10},{...data,requestId:"repeat"},at(35));
+ const badId=await assaultThrone(fakeDb(row),{id:8,map_region:1,castle_level:10},{...data,requestId:"repeat"},at(60));
  assert.equal(badId.status,400);
  const occupied=await assaultThrone(fakeDb({...row,occupation_cycle:0,occupying_alliance_id:10}),
-   {id:8,map_region:1,castle_level:10},data,at(35,1));
+   {id:8,map_region:1,castle_level:10},data,at(60,1));
  assert.equal(occupied.ok,false);assert.match(occupied.error,/já ocupa/);
  const crowned=await assaultThrone(fakeDb({...row,crowned_cycle:0,crowned_alliance_id:11}),
-   {id:8,map_region:1,castle_level:10},data,at(35,1));
+   {id:8,map_region:1,castle_level:10},data,at(60,1));
  assert.equal(crowned.ok,false);assert.match(crowned.error,/já foi conquistado/);
 });
 
@@ -121,7 +132,7 @@ test("cerco válido usa um D1 batch transacional de perda, tentativa, ocupação
    crowned_alliance_id:null,occupation_cycle:null,occupying_alliance_id:null};
  const db=fakeDb(row);
  const result=await assaultThrone(db,{id:8,map_region:1,castle_level:10},
-   {units:{knight:200},requestId:"00000000-0000-4000-8000-000000000001"},at(35));
+   {units:{knight:200},requestId:"00000000-0000-4000-8000-000000000001"},at(60));
  assert.equal(result.ok,true);
  assert.equal(result.combat.won,true);
  assert.equal(result.combat.losses.knight,24);
@@ -131,7 +142,7 @@ test("cerco válido usa um D1 batch transacional de perda, tentativa, ocupação
  assert.ok(db.calls.some(sql=>sql.includes("AND t.revision=?")));
  const guarded=await assaultThrone(fakeDb(row,{alliance_id:11},false),
    {id:8,map_region:1,castle_level:10},
-   {units:{militia:200},requestId:"00000000-0000-4000-8000-000000000002"},at(35));
+   {units:{militia:200},requestId:"00000000-0000-4000-8000-000000000002"},at(60));
  assert.equal(guarded.ok,false);
  assert.equal(guarded.status,409);
 });
@@ -169,7 +180,7 @@ test("replay de cerco não autoriza efeitos a partir de tentativa histórica", a
    crowned_alliance_id:null,occupation_cycle:0,occupying_alliance_id:11,occupying_power:1200};
  const db=fakeDb(row,{alliance_id:10},false);
  const result=await assaultThrone(db,{id:8,map_region:1,castle_level:10},
-   {units:{knight:200},requestId:"00000000-0000-4000-8000-000000000001"},at(35,1));
+   {units:{knight:200},requestId:"00000000-0000-4000-8000-000000000001"},at(60,1));
  assert.equal(result.status,409);
  const debit=db.calls.find(sql=>sql.startsWith("UPDATE army_units"));
  assert.match(debit,/EXISTS\(SELECT 1 FROM alliance_members WHERE kingdom_id=\? AND alliance_id=\?\)/);
@@ -183,14 +194,14 @@ test("replay de cerco não autoriza efeitos a partir de tentativa histórica", a
 
 
 test("coronation requires a real cycle and occupancy inside that contest",()=>{
- const row={occupation_cycle:0,occupying_alliance_id:7,occupied_since:at(35).toISOString(),crowned_cycle:null};
- assert.equal(mayCoronate(row,origin,at(35,2.5)),true);
- assert.equal(mayCoronate({...row,occupation_cycle:null},origin,at(35,3)),false);
- assert.equal(mayCoronate({...row,occupied_since:at(34,23).toISOString()},origin,at(35,3)),false);
- assert.equal(mayCoronate({...row,occupation_cycle:1},origin,at(42,3)),false);
- const last={...row,occupied_since:at(35,5.5).toISOString()};
- assert.equal(mayCoronate(last,origin,at(35,8)),true);
- assert.equal(mayCoronate({...last,occupied_since:new Date(at(35,5.5).getTime()+1).toISOString()},origin,at(35,9)),false);
+ const row={occupation_cycle:0,occupying_alliance_id:7,occupied_since:at(60).toISOString(),crowned_cycle:null};
+ assert.equal(mayCoronate(row,origin,at(60,2.5)),true);
+ assert.equal(mayCoronate({...row,occupation_cycle:null},origin,at(60,3)),false);
+ assert.equal(mayCoronate({...row,occupied_since:at(59,23).toISOString()},origin,at(60,3)),false);
+ assert.equal(mayCoronate({...row,occupation_cycle:1},origin,at(67,3)),false);
+ const last={...row,occupied_since:at(60,5.5).toISOString()};
+ assert.equal(mayCoronate(last,origin,at(60,8)),true);
+ assert.equal(mayCoronate({...last,occupied_since:new Date(at(60,5.5).getTime()+1).toISOString()},origin,at(60,9)),false);
 });
 test("map displays the authoritative duration rather than obsolete fixed text",async()=>{
  const ui=await read("world-map.js");
@@ -203,13 +214,24 @@ test("map displays the authoritative duration rather than obsolete fixed text",a
 test("throne dates interpret D1 UTC and explicit offsets as the same instant",()=>{
  const formats=[origin,"2026-11-01 00:00:00","2026-10-31T21:00:00-03:00","2026-11-01T00:00:00.000"];
  for(const format of formats){
-  assert.deepEqual(throneTimeline(format,at(35,1)),throneTimeline(origin,at(35,1)));
-  assert.equal(mayCoronate({occupation_cycle:0,occupying_alliance_id:7,occupied_since:"2026-12-06 01:00:00",crowned_cycle:null},format,at(35,3.5)),true);
+  assert.deepEqual(throneTimeline(format,at(60,1)),throneTimeline(origin,at(60,1)));
+  assert.equal(mayCoronate({occupation_cycle:0,occupying_alliance_id:7,occupied_since:at(60,1).toISOString().slice(0,19).replace("T"," "),crowned_cycle:null},format,at(60,3.5)),true);
  }
- for(const malformed of [null,"","2026-11-01","not-a-date"])assert.throws(()=>throneTimeline(malformed,at(35)));
+ for(const malformed of [null,"","2026-11-01","not-a-date"])assert.throws(()=>throneTimeline(malformed,at(60)));
 });
 test("public throne state never treats null cycle as the first contest",()=>{
- const view=thronePublicView({realm_id:1,unlocked_at:origin},{occupation_cycle:null,occupying_alliance_id:7,crowned_cycle:null,crowned_alliance_id:7},at(35));
+ const view=thronePublicView({realm_id:1,unlocked_at:origin},{occupation_cycle:null,occupying_alliance_id:7,crowned_cycle:null,crowned_alliance_id:7},at(60));
  assert.equal(view.occupantAllianceId,null);
  assert.equal(view.kingAllianceId,null);
+});
+
+test("arte do Trono tem fallback e painel usa dias de proteção do servidor",async()=>{
+ const [ui,html,asset]=await Promise.all([read("world-map.js"),read("world.html"),
+  readFile(new URL("../assets/art/landmarks/trono-coroa-partida.webp",import.meta.url))]);
+ assert.match(ui,/image\.addEventListener\("error",\(\)=>image\.replaceWith/);
+ assert.match(ui,/isThrone\?imperialThroneArt\(\)/);
+ assert.match(ui,/Proteção inicial",throne\.shieldDays/);
+ assert.match(html,/territory-pin\.throne \.imperial-throne-art\{width:55px;height:55px\}/);
+ assert.equal(asset.subarray(8,12).toString(),"WEBP");
+ assert.ok(asset.length<50*1024);
 });

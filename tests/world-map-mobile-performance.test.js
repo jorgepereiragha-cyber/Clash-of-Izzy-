@@ -381,7 +381,7 @@ async function castleTestThree(t){
  class BoxGeometry{constructor(w,h,d){this.height=h;}dispose(){}}
  class ConeGeometry{constructor(r,h,sides){this.height=h;}dispose(){}}
  class CylinderGeometry{constructor(rt,rb,h,sides){this.height=h;}dispose(){}}
- class TorusGeometry{constructor(radius,tube){this.height=2*(radius+tube);}dispose(){}}
+ class TorusGeometry{constructor(radius,tube,radialSegments,tubularSegments,arc){this.height=2*(radius+tube);this.parameters={radius,arc};}dispose(){}}
  class MeshStandardMaterial{dispose(){}}
  class Mesh extends Object3D{constructor(geometry,material){super();Object.assign(this,{geometry,material,isMesh:true});}}
  class InstancedMesh extends Mesh{
@@ -484,7 +484,7 @@ test("3D castle nameplates clear the architecture without weakening 2D touch con
  assert.ok(heights[1]>heights[0]&&heights[1]>heights[2]&&heights[2]>heights[3]);
  assert.equal(heights[3],2.45);
  assert.equal(heights[4],6.65); // Above the imperial sanctuary, not over its model.
- assert.match(html,/\.world-map\.map-3d-ready:not\(\.map-3d-fallback\) \.territory-pin\.throne span\{display:none\}/);
+ assert.match(html,/\.world-map\.map-3d-ready:not\(\.map-3d-fallback\) \.territory-pin\.throne :is\(span,\.imperial-throne-art\)\{display:none\}/);
  assert.match(html,/\.world-map\.map-3d-ready:not\(\.map-3d-fallback\) \.territory-pin\.throne\{min-width:44px;min-height:44px/);
  assert.match(html,/\.territory-pin\.throne\[data-throne-state="shielded"\] small\{border-color:#83cafa\}/);
  assert.match(html,/\.territory-pin\.throne\[data-throne-state="contest"\] small\{border-color:#ed8b80\}/);
@@ -511,9 +511,13 @@ test("imperial throne preserves server phase colors and uses a bounded sanctuary
   const meshes=[];group.traverse(n=>{if(n.isMesh)meshes.push(n);});
   assert.ok(meshes.length>=12&&meshes.length<=18);
   const rings=meshes.filter(n=>n.geometry instanceof THREE.TorusGeometry);
-  assert.equal(rings.length,key?1:0);
-  if(key){assert.equal(rings[0].material,shared[key]);assert.equal(rings[0].castShadow,false);}
-  assert.equal(meshes.filter(n=>n.isInstancedMesh).length,4);
+  const crown=rings.filter(n=>n.geometry.parameters.radius===1.78);
+  assert.equal(crown.length,2);
+  assert.ok(crown.every(n=>n.geometry.parameters.arc<Math.PI&&n.material===shared.gold));
+  const halos=rings.filter(n=>n.geometry.parameters.radius===4.6);
+  assert.equal(halos.length,key?1:0);
+  if(key){assert.equal(halos[0].material,shared[key]);assert.equal(halos[0].castShadow,false);}
+  assert.equal(meshes.filter(n=>n.isInstancedMesh).length,3);
   for(const n of meshes){if(n.isInstancedMesh)n.dispose();n.geometry.dispose();}
  }
  for(const m of Object.values(shared))m.dispose();
