@@ -137,7 +137,23 @@ test("two real local Worker sessions launch, settle once and see the same PvP re
     Object.defineProperty(navigator,"deviceMemory",{get:()=>2});
    },a.bearer);
    await page.goto(base+"/world.html");
-   await page.locator('.territory-pin[data-territory-id="'+fortress.id+'"]').click({timeout:15000});
+   const pin=page.locator('.territory-pin[data-territory-id="'+fortress.id+'"]');
+   await pin.click({timeout:15000});
+   assert.equal(await page.locator("#worldMap").getAttribute("data-presentation"),"overview");
+   assert.equal(await pin.getAttribute("aria-pressed"),"true");
+   const originalPin=await pin.elementHandle();
+   const targetLabel=await pin.getAttribute("aria-label");
+   await page.getByRole("button",{name:"Aproximar no mapa",exact:true}).click();
+   assert.equal(await page.locator("#mapViewMode").textContent(),"Detalhe");
+   assert.equal(await pin.getAttribute("aria-pressed"),"true");
+   assert.equal(await pin.getAttribute("aria-label"),targetLabel);
+   assert.equal(await originalPin.evaluate(node=>node.isConnected),true,"zoom keeps same target button mounted");
+   await page.getByRole("button",{name:"Diminuir zoom",exact:true}).click();
+   assert.equal(await page.locator("#mapViewMode").textContent(),"Detalhe");
+   await page.getByRole("button",{name:"Diminuir zoom",exact:true}).click();
+   assert.equal(await page.locator("#mapViewMode").textContent(),"Visão geral");
+   await page.getByRole("button",{name:"Aproximar no mapa",exact:true}).click();
+   assert.equal(await page.locator("#mapViewMode").textContent(),"Detalhe");
    await page.locator("#march-unit-militia").fill("15");
    page.once("dialog",dialog=>dialog.accept());
    const [ack]=await Promise.all([

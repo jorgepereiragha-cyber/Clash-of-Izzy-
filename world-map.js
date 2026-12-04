@@ -2,7 +2,7 @@ import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from ".
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt, worldLandmarkArt } from "./scripts/kingdom-2d-art-atlas.js";
 import { throneVisualState, worldCastleTier, worldHomePosition } from "./scripts/world-map-visual-state.js";
-import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
+import { clampMapViewport, mapViewportTransform, nextMapZoom, mapPresentation, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
 import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
@@ -186,7 +186,14 @@ function applyMapViewport(patch = {}) {
     height: map.clientHeight,
   });
   content.style.transform = mapViewportTransform(mapViewport);
-  $("mapScale").textContent = Math.round(mapViewport.zoom * 100) + "%";
+  const scale = Math.round(mapViewport.zoom * 100) + "%";
+  if ($("mapScale").textContent !== scale) $("mapScale").textContent = scale;
+  const presentation = mapPresentation(mapViewport.zoom, map.dataset.presentation);
+  if (map.dataset.presentation !== presentation) {
+    map.dataset.presentation = presentation;
+    $("mapViewMode").textContent = presentation === "detail" ? "Detalhe" : "Visão geral";
+    window.dispatchEvent(new Event("coi:map-presentation-changed"));
+  }
   window.dispatchEvent(new Event("coi:map-viewport-changed"));
 }
 function mapGestureAnchor(x, y) {
@@ -202,7 +209,16 @@ function applyAnchoredMapZoom(viewport, zoom, from, to = from) {
   }));
 }
 function changeMapZoom(delta) {
-  applyAnchoredMapZoom(mapViewport, nextMapZoom(mapViewport.zoom, delta), { x: 0, y: 0 });
+  const map = $("worldMap");
+  const selected = $("mapContent").querySelector(".territory-pin.selected,.world-monster-pin.selected,.resource-node-pin.selected");
+  const selectedRect = selected?.getBoundingClientRect();
+  const mapRect = map.getBoundingClientRect();
+  const anchor = selectedRect && selectedRect.width && selectedRect.height &&
+    selectedRect.right > mapRect.left && selectedRect.left < mapRect.right &&
+    selectedRect.bottom > mapRect.top && selectedRect.top < mapRect.bottom
+    ? mapGestureAnchor(selectedRect.left + selectedRect.width / 2, selectedRect.top + selectedRect.height / 2)
+    : { x: 0, y: 0 };
+  applyAnchoredMapZoom(mapViewport, nextMapZoom(mapViewport.zoom, delta), anchor);
 }
 function resetMapViewport() {
   mapViewport = { zoom: 1, panX: 0, panY: 0 };
@@ -325,7 +341,7 @@ function renderMap() {
       (owner === "Seu reino" ? " owned" : owner === "Outro reino" ? " enemy" : "") +
       (isCastle ? " castle" : "") + (isThrone ? " throne" : "") +
       (selected ? " selected" : "");
-    const contentKey=JSON.stringify([territory.territory_kind,territory.resource_type,territory.terrain,owner,territory.name,territory.commander_name,territory.power,territory.castle_skin_id,territory.castle_level??territory.level]);
+    const contentKey=JSON.stringify([territory.territory_kind,territory.resource_type,territory.terrain,owner,territory.name,territory.commander_name,territory.power,territory.alliance_tag,territory.castle_skin_id,territory.castle_level??territory.level]);
     const previous=territoryMarkerPool.get(id);
     const reused=previous?.node.parentNode===root;
     const button=reused?previous.node:make("button",className);
@@ -351,7 +367,9 @@ function renderMap() {
         kind:"symbol",src:"/assets/art/buildings/icons.svg#"+artId,viewBox:"0 0 100 90"
       }, document);
       portrait.classList.add("territory-castle-art");
-      button.append(portrait);
+      const crest = make("span", "territory-castle-crest", "♜");
+      crest.setAttribute("aria-hidden", "true");
+      button.append(crest, portrait);
       const level = Number(territory.castle_level ?? territory.level);
       if (Number.isSafeInteger(level) && level > 0) {
         const levelBadge = make("span", "territory-castle-level", fmt(level));
@@ -362,7 +380,8 @@ function renderMap() {
     } else {
       button.append((isThrone?imperialThroneArt():worldLandmarkArt(territory.resource_type,document))||make("span", "", resource.icon));
     }
-    button.append(make("small", "", territory.name));
+    const mapLabel = isCastle && territory.alliance_tag ? "["+territory.alliance_tag+"] "+territory.name : territory.name;
+    button.append(make("small", "", mapLabel));
     }
     if(!reused){
       button.addEventListener("click", () => {
@@ -653,6 +672,13 @@ function renderDetails() {
   root.append(title);
   root.append(make("p", "muted", territoryOwner(territory)));
   if(territory.territory_kind==="castle"){
+    const inspect = make("button","secondary castle-inspect","Aproximar no mapa");
+    inspect.type = "button";
+    inspect.addEventListener("click", () => {
+      if (Number(getSelectedTerritory()?.id) === Number(territory.id))
+        focusMapMarker(territoryMarkerPool.get(Number(territory.id))?.node);
+    });
+    root.append(inspect);
     if(Number(territory.owner_kingdom_id)===Number(state?.kingdom?.id)){
       const home=make("a","secondary","Entrar no meu castelo");
       home.href="/kingdom.html";
@@ -694,7 +720,11 @@ function renderDetails() {
   $("marchHint").textContent = isThrone
     ? "Guerra do Trono: alianças rivais, cerco de tropas e "+throneHoldLabel(state?.throne?.holdRequiredMinutes)+" de ocupação para coroação."
     : isCastle
-    ? "Castelo de outro comandante detectado. Você pode consultar comandante, poder e aliança; o envio de ataques PvP será ativado na Fase 10."
+    ? territoryOwner(territory) === "Seu reino"
+      ? "Seu castelo é o ponto de partida das marchas."
+      : state?.castlePvpEnabled === true && territoryOwner(territory) === "Outro reino"
+        ? "Escolha as tropas para atacar. O servidor confere os escudos e a aliança."
+        : "Castelo disponível para consulta. Nenhum ataque será enviado."
     : territory.owner_kingdom_id && territoryOwner(territory) === "Outro reino"
       ? "Este território pertence a outro jogador e não está disponível para coleta."
       : !legacyWorldGatherEnabled() && state?.resourceExpeditionDispatchEnabled === true && ["food","wood","stone","iron"].includes(territory.resource_type)

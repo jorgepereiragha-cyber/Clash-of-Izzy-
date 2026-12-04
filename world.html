@@ -170,6 +170,39 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
   }
 }
 
+/* The button and its coordinates stay stable as visual layers cross-fade. */
+.world-map[data-presentation] .resource-node-pin:not(.selected):not(:focus-visible) :is(.resource-node-condition,.resource-node-level){
+ visibility:hidden
+}
+.world-map[data-presentation] .resource-node-pin:not(.selected):not(:focus-visible) .world-landmark-art{
+ transform:scale(.76);opacity:.88
+}
+.world-map[data-presentation="detail"] .territory-pin.castle.selected{
+ z-index:9
+}
+.map-view-mode{font-size:11px;font-weight:800;color:#edce8e;white-space:nowrap}
+.world-map .territory-pin.castle .territory-castle-crest{
+ position:absolute;inset:0;margin:auto;width:26px;height:26px;display:grid;place-items:center;
+ border:1px solid currentColor;border-radius:5px;background:#172132;color:#f4cf80;font:21px/1 Georgia,serif;
+ pointer-events:none;opacity:0;transition:opacity .18s ease
+}
+.world-map .territory-pin.castle.owned .territory-castle-crest{color:#9de2aa}
+.world-map .territory-pin.castle.enemy .territory-castle-crest{color:#ffb3a2}
+.world-map[data-presentation="overview"] .territory-pin.castle .territory-castle-crest{opacity:1}
+.world-map[data-presentation="overview"] .territory-pin.castle .territory-castle-art{opacity:0}
+.world-map[data-presentation="overview"] .territory-pin.castle:not(.selected):not(:focus-visible) small,
+.world-map[data-presentation="overview"] .territory-pin.castle .territory-castle-level,
+.world-map[data-presentation="overview"] .world-monster-pin:not(.selected):not(:focus-visible) .monster-readiness{visibility:hidden}
+.world-map .territory-pin.castle .territory-castle-art{transition:opacity .18s ease,transform .18s ease}
+.world-map[data-presentation="detail"]:not(.map-3d-ready) .territory-pin.castle.selected .territory-castle-art,
+.world-map[data-presentation="detail"].map-3d-fallback .territory-pin.castle.selected .territory-castle-art{
+ transform:scale(1.28);filter:drop-shadow(0 3px 2px #060708b3)
+}
+.castle-inspect{margin:.15rem .5rem .45rem 0;min-height:44px}
+@media(prefers-reduced-motion:reduce){
+ .world-map .territory-pin.castle :is(.territory-castle-crest,.territory-castle-art){transition:none}
+}
+
 @media(max-width:600px){
  header{position:relative;backdrop-filter:none}
  header .top{gap:5px}
@@ -247,12 +280,13 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
    <div class="map-controls" role="group" aria-label="Controles do mapa">
     <button id="zoomOut" type="button" aria-label="Diminuir zoom" title="Diminuir zoom">−</button>
     <output id="mapScale" class="map-scale" aria-live="polite">100%</output>
+    <span id="mapViewMode" class="map-view-mode">Visão geral</span>
     <button id="zoomIn" type="button" aria-label="Aumentar zoom" title="Aumentar zoom">+</button>
     <button id="mapReset" type="button" class="secondary" aria-label="Centralizar no castelo" title="Centralizar no castelo">⌖</button>
     <a class="world-tools" id="worldToolsShortcut" href="#worldExplore">Filtros</a>
 
    </div>
-   <div id="worldMap" class="world-map" role="group" aria-label="Mapa estratégico 3D isométrico. Arraste para navegar, use os controles de zoom e toque em um território para selecioná-lo.">
+   <div id="worldMap" class="world-map" data-presentation="overview" role="group" aria-label="Mapa estratégico 3D isométrico. Arraste para navegar, use os controles de zoom e toque em um território para selecioná-lo.">
     <span class="map-label north">Norte</span><span class="map-label south">Sul</span>
     <div id="mapContent" class="map-content">
      <canvas id="world3d" aria-hidden="true"></canvas>

@@ -119,3 +119,9 @@ export function visibleResourceMarkerIds(markers, {width, height, separation=44}
   }
   return visible;
 }
+
+// Separate thresholds prevent flashing when a pinch hovers at the boundary.
+export function mapPresentation(zoom, previous = "overview") {
+  if (!Number.isFinite(zoom)) return "overview";
+  return zoom >= (previous === "detail" ? 1.5 : 1.7) ? "detail" : "overview";
+}
