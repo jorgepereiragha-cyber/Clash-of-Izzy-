@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clampMapViewport, mapViewportTransform, nextMapZoom } from "../world-map-viewport.js";
+import { clampMapViewport, mapViewportTransform, nextMapZoom, mapPresentation } from "../world-map-viewport.js";
 import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -83,7 +83,7 @@ test("world map exposes pan and zoom controls without enabling PvP", () => {
     'id="mapContent"', 'class="map-controls"', 'Arraste para explorar',
   ]) assert.ok(html.includes(marker), "missing map navigation marker: " + marker);
   for (const marker of [
-    'import { clampMapViewport, mapViewportTransform, nextMapZoom,',
+    'import { clampMapViewport, mapViewportTransform, nextMapZoom, mapPresentation,',
     'setPointerCapture(event.pointerId)', 'pointermove', 'pointerup',
     'addEventListener("wheel"', 'changeMapZoom(0.25)', 'resetMapViewport()',
   ]) assert.ok(script.includes(marker), "missing map navigation behavior: " + marker);
@@ -118,7 +118,7 @@ test("map viewport transform is finite and deterministic", () => {
 test("shared world map applies the local player's equipped skin to the central castle", async () => {
   const scene = await readFile(new URL("../world-map-3d.js", import.meta.url), "utf8");
   assert.ok(script.includes("castleSkinId: Number(state.kingdom?.equipped_skin_id || 0)"));
-  assert.match(scene, /homeCastleGroup=createCastle\(terrainRoot,[^\n]+Number\(worldState.castleSkinId\)\|\|0,worldState.castleLevel\)/);
+  assert.match(scene, /homeCastleGroup=createCastle\(terrainRoot,[^\n]+Number\(worldState.castleSkinId\)\|\|0,worldState.castleLevel,host\.dataset\.presentation === "detail"\)/);
   assert.ok(scene.includes("Number(window.__coiWorldMapState?.castleSkinId)||0"));
 });
 
@@ -228,4 +228,12 @@ test("manual sector return clears remote target and restores home coordinates, b
  assert.equal(ctx.mapSector,null);assert.equal(fields.mapSectorX.value,"-50");assert.equal(fields.mapSectorZ.value,"-45");
  assert.equal(invalidations,2);assert.equal(events,1);
  assert.match(script,/returnToCastleMap\(\{ preserveTarget: true \}\)/);
+});
+
+test("zoom changes visual mode with hysteresis and safe defaults", () => {
+  assert.equal(mapPresentation(1.69, "overview"), "overview");
+  assert.equal(mapPresentation(1.70, "overview"), "detail");
+  assert.equal(mapPresentation(1.51, "detail"), "detail");
+  assert.equal(mapPresentation(1.49, "detail"), "overview");
+  assert.equal(mapPresentation(NaN, "detail"), "overview");
 });

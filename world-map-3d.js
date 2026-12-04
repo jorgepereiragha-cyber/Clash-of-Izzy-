@@ -370,7 +370,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     parent.add(mesh);
   }
 
-  function createCastle(parent, x, z, scale = 1, color = "home", skinId = 0, level = 1) {
+  function createCastle(parent, x, z, scale = 1, color = "home", skinId = 0, level = 1, showDetail = false) {
     const group = new THREE.Group();
     group.position.set(x, terrainHeight(x, z), z);
     group.scale.setScalar(scale);
@@ -423,9 +423,13 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       cone(group,.36,.9,accent,0,roofY+1.05,-.23,6);
       trim.push([0,2.15,2.58,1.7,.13,.15]);
     }
-    castleStonework(group,wallLight,stone);
-    castleStonework(group,wall,trim);
-    castleStonework(group,shared.leather,slits);
+    const detail = new THREE.Group();
+    detail.name = "castle-detail";
+    detail.visible = showDetail;
+    castleStonework(detail,wallLight,stone);
+    castleStonework(detail,wall,trim);
+    castleStonework(detail,shared.leather,slits);
+    group.add(detail);
     box(group,.08,1.45,.08,accent,.55,roofY+1.15,0);
     box(group,1.0,.48,.07,banner,1.02,roofY+1.49,0);
     // Keep an independent faction pennant: cosmetic colors never disguise ownership.
@@ -531,7 +535,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       return;
     }
     if (territory.territory_kind === "castle") {
-      createCastle(parent, x, z, ownership === "enemy" ? .92 : 1.1, ownership === "enemy" ? "enemy" : "home", territory.castle_skin_id, territory.castle_level ?? territory.level);
+      createCastle(parent, x, z, ownership === "enemy" ? .92 : 1.1, ownership === "enemy" ? "enemy" : "home", territory.castle_skin_id, territory.castle_level ?? territory.level, host.dataset.presentation === "detail");
       return;
     }
 
@@ -740,6 +744,18 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     }
   }
 
+  function updateMapPresentation() {
+    if (disposed || contextLost) return;
+    const detail = host.dataset.presentation === "detail";
+    for (const root of [homeCastleGroup, territoryRoot]) {
+      root?.traverse(node => {
+        if (node.name === "castle-detail") node.visible = detail;
+      });
+    }
+    monsterLayer.setDetailVisible(detail);
+    draw();
+  }
+
   function draw() {
     if (disposed || contextLost || !renderer || !scene || !camera) return;
     renderer.render(scene, camera);
@@ -851,7 +867,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
         homeCastleGroup.traverse(node=>{if(node.isInstancedMesh)node.dispose();if(node.geometry)node.geometry.dispose();});
       }
       const home=worldHomePosition(worldState);
-      homeCastleGroup=createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel);
+      homeCastleGroup=createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel,host.dataset.presentation === "detail");
       visualRebuilds.home++;
     }
     if(homeCastleGroup)homeCastleGroup.visible=worldPointVisible(visualHome(),nextState.sectorBounds);
@@ -909,6 +925,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     sceneVisibilityObserver?.disconnect();
     if (visibilityChangeHandler) document.removeEventListener("visibilitychange", visibilityChangeHandler);
     if (resizeHandler) window.removeEventListener("resize", resizeHandler);
+    window.removeEventListener("coi:map-presentation-changed", updateMapPresentation);
     monsterLayer.dispose();
     // Release geometry buffers of the scene on page navigation; all batches are
     // shared by the same renderer and must be disposed only once.
@@ -975,7 +992,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       installGroundDetail();
       installArchitectureDetail();
       createGround();
-      homeCastleGroup=createCastle(terrainRoot,0,0,1.4,"home",Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel);
+      homeCastleGroup=createCastle(terrainRoot,0,0,1.4,"home",Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel,host.dataset.presentation === "detail");
       resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
       resizeObserver?.observe(host);
       resizeHandler = resize;
@@ -1014,6 +1031,8 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
           animationLoop: { active: Boolean(frame), ...marchFrameTiming.snapshot(), session: marchSessionTiming.snapshot() }
         })
       };
+      monsterLayer.setDetailVisible(host.dataset.presentation === "detail");
+      window.addEventListener("coi:map-presentation-changed", updateMapPresentation);
       host.classList.add("map-3d-ready");
       window.dispatchEvent(new CustomEvent("coi:world-map-3d-ready"));
       if (window.__coiWorldMapState) setWorldState(window.__coiWorldMapState);
