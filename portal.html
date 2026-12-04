@@ -155,7 +155,7 @@ h1 .golden{color:inherit;text-shadow:inherit}
       }
       const megabytes = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(apk.size / 1_000_000);
       status.textContent = "Versão " + release.tag_name + " disponível · " + megabytes + " MB" +
-        (release.tag_name === "v2.0.0" ? " · Esta edição ainda aparece como Clash of Eldoria no aparelho." : "");
+        (release.tag_name === "v2.0.0" ? " · Esta edição usa o nome anterior na tela do aparelho." : "");
       checksum.href = hash.browser_download_url;
       checksum.rel = "noopener noreferrer";
       checksum.hidden = false;
