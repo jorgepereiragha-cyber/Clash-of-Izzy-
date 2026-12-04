@@ -15,7 +15,7 @@
   background:radial-gradient(ellipse at 46% 38%,transparent 45%,#181f155e 100%);
 }
 .world-map .world-landmark-art { width:28px;height:26px;pointer-events:none;display:block }
-.world-map .map-content.has-canonical-home-marker .map-center { display:none }
+.world-map .map-content[data-canonical-home=true] .map-center { display:none }
 .world-map:is(:not(.map-3d-ready),.map-3d-fallback) .map-center {
   background:transparent;border:0;box-shadow:none;
 }

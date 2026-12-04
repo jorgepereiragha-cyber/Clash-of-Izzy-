@@ -277,7 +277,8 @@ function renderMap() {
   const hasCanonicalHomeMarker=visualState.territories.some(row=>row.territory_kind==="castle"&&
     Number(row.owner_kingdom_id)>0&&Number(row.owner_kingdom_id)===Number(visualState.kingdomId)&&
     Number(row.x)===homeLocation.x&&Number(row.z)===homeLocation.z);
-  root.classList.toggle("has-canonical-home-marker",hasCanonicalHomeMarker);
+  const canonicalHomeTag=String(hasCanonicalHomeMarker);
+  if(root.dataset.canonicalHome!==canonicalHomeTag)root.dataset.canonicalHome=canonicalHomeTag;
   if(pointInMapSector(homeLocation.x,homeLocation.z)&&projectedHome){
     if(!homeMarker||homeMarker.key!==homeKey||homeMarker.node.parentNode!==root){
       homeMarker?.node.remove();

@@ -133,7 +133,7 @@ test("world map reuses markers, updates visible content, and evicts unloaded ent
  const ctx={state,window,document,Event:class{},mapSector:null,tacticalBounds:null,selectedTerritoryId:1,selectedHunt:null,selectedResourceNode:null,
   $:id=>id==="mapContent"?root:map,make:node,fmt:String,RESOURCE:{wood:{label:"Madeira",icon:"W"}},TERRAIN:{forest:{label:"Floresta"}},
   tacticalHome:()=>({x:0,z:0}),mapTerritories:()=>state.territories,tacticalWorldBounds:()=>({}),projectTacticalPoint:(x,z)=>({left:x,top:z}),pointInMapSector:()=>true,
-  createEntityArtElement:({src})=>{const art=node("art");art.dataset.src=src;return art;},castleCityArtId:id=>Number(id)===0?"castle":String(id),worldCastleTier,worldResourceArt:()=>node("resource-art"),territoryOwner:t=>t.owner_kingdom_id?"Outro reino":"Território neutro",
+  createEntityArtElement:({src})=>{const art=node("art");art.dataset.src=src;return art;},castleCityArtId:id=>Number(id)===0?"castle":String(id),worldCastleTier,worldLandmarkArt:()=>node("resource-art"),territoryOwner:t=>t.owner_kingdom_id?"Outro reino":"Território neutro",
   throneVisualState:()=> "shield",worldRenderMarches:s=>s.marches,expeditionVisualCue:m=>m.cue||null,marchTimestamp:Number,canonicalMarchTarget,worldClock:createServerClock(),
   tacticalMarches(){},applyMapViewport(){},renderDetails(){detailCalls++}};
  runInNewContext(render,ctx);
