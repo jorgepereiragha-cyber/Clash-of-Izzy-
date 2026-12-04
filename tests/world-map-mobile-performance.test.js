@@ -436,8 +436,11 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
    assert.equal(castle.position.x,7);assert.equal(castle.position.z,-4);
    assert.equal(castle.userData.coICastleTier,worldCastleTier(level));
    const meshes=[],batches=[];castle.traverse(n=>{if(n.isMesh)meshes.push(n);if(n.isInstancedMesh)batches.push(n);});
-   assert.ok(meshes.length<=32);
-   assert.ok(batches.length>=2&&batches.length<=3);
+   const detail=castle.children.find(node=>node.name==="castle-detail");
+   assert.ok(detail&&detail.children.length>=2&&detail.children.length<=3);
+   assert.equal(meshes.length,batches.length,"base walls, towers and roofs are batched too");
+   assert.ok(meshes.length<=12,"retain silhouette with a bounded draw count per castle");
+   assert.ok(batches.some(n=>n.count>=5),"repeated tower and wall pieces share a draw");
    assert.ok(batches.every(n=>n.count<=24&&n.castShadow===(quality!=="low")));
    assert.ok(meshes.some(n=>n.material===skin.wall));
    assert.ok(meshes.some(n=>n.material===materials.enemy));

@@ -305,10 +305,11 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     box(parent, .8, .42, .06, shared.banner, x + .61, y + height + 1.82, z);
   }
 
-  // One draw call for repeated stonework per material, even at the highest tier.
-  function castleStonework(parent, material, pieces) {
+  // Keep one draw call per material and primitive for repetitive architecture.
+  function castleStonework(parent, material, pieces, sides = 0) {
     if(!pieces.length)return;
-    const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),material,pieces.length);
+    const geometry=sides?new THREE.ConeGeometry(1,1,sides):new THREE.BoxGeometry(1,1,1);
+    const mesh=new THREE.InstancedMesh(geometry,material,pieces.length);
     const dummy=new THREE.Object3D();
     for(let i=0;i<pieces.length;i++){
       const [x,y,z,w,h,d]=pieces[i];
@@ -335,19 +336,29 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     group.userData.coICastleTier=tier;
     const rise=(tier-1)*.48, towerRise=(tier-1)*.25;
     const stone=[],trim=[],slits=[];
+    const blocks=new Map();
+    const roofs=new Map();
+    const emit=(buckets,material,piece)=>{
+      if(!buckets.has(material))buckets.set(material,[]);
+      buckets.get(material).push(piece);
+    };
+    const block=(w,h,d,material,x,y,z)=>emit(blocks,material,[x,y,z,w,h,d]);
+    const peak=(radius,height,material,x,y,z,sides)=>{
+      if(!roofs.has(sides))roofs.set(sides,new Map());
+      emit(roofs.get(sides),material,[x,y,z,radius,height,radius]);
+    };
     // A stepped foundation, curtain walls, gatehouse and a visibly taller keep.
-    box(group,5.9,.32,4.8,wallLight,0,.16,0);
-    box(group,5.6,1.45,4.5,wall,0,1.02,0);
-    box(group,3.1,2.8+rise,2.7,wallLight,0,2.72+rise/2,-.23);
-    box(group,3.35,.22,2.96,wall,0,4.2+rise,-.23);
-    box(group,1.52,1.65,.64,wallLight,0,1.12,2.27);
-    box(group,1.03,1.26,.15,shared.leather,0,.85,2.64);
-    box(group,1.2,.19,.22,accent,0,1.55,2.65);
+    block(5.9,.32,4.8,wallLight,0,.16,0);
+    block(5.6,1.45,4.5,wall,0,1.02,0);
+    block(3.1,2.8+rise,2.7,wallLight,0,2.72+rise/2,-.23);
+    block(3.35,.22,2.96,wall,0,4.2+rise,-.23);
+    block(1.52,1.65,.64,wallLight,0,1.12,2.27);
+    block(1.03,1.26,.15,shared.leather,0,.85,2.64);
+    block(1.2,.19,.22,accent,0,1.55,2.65);
     for(const [tx,tz] of [[-2.5,-1.9],[2.5,-1.9],[-2.5,1.9],[2.5,1.9]]){
-      const tower=new THREE.Group();tower.position.set(tx,0,tz);group.add(tower);
-      box(tower,1.28,2.7+towerRise,1.28,wall,0,1.35+towerRise/2,0);
-      box(tower,1.48,.23,1.48,wallLight,0,2.72+towerRise,0);
-      cone(tower,1.08,1.45+towerRise*.2,roof,0,3.55+towerRise,4);
+      block(1.28,2.7+towerRise,1.28,wall,tx,1.35+towerRise/2,tz);
+      block(1.48,.23,1.48,wallLight,tx,2.72+towerRise,tz);
+      peak(1.08,1.45+towerRise*.2,roof,tx,3.55+towerRise,tz,4);
       slits.push([tx,1.96+towerRise,tz+.65,.16,.45,.045]);
       if(quality!=="low"){
         trim.push([tx, .55,tz,1.40,.13,1.40],[tx,1.38,tz,1.33,.10,1.33]);
@@ -365,13 +376,13 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     }
     if(tier>=3){
       // The upper tiers gain a separate raised hall and flanking spires.
-      box(group,1.55,.66,1.58,wall,0,4.56+rise,-.23);
-      for(const bx of [-1.05,1.05])cone(group,.55,1.18,roof,bx,4.82+rise,.55,4);
+      block(1.55,.66,1.58,wall,0,4.56+rise,-.23);
+      for(const bx of [-1.05,1.05])peak(.55,1.18,roof,bx,4.82+rise,.55,4);
     }
     const roofY=4.99+rise+(tier>=3?.52:0);
-    cone(group,1.78,1.42,roof,0,roofY,-.23,4);
+    peak(1.78,1.42,roof,0,roofY,-.23,4);
     if(tier>=4){
-      cone(group,.36,.9,accent,0,roofY+1.05,-.23,6);
+      peak(.36,.9,accent,0,roofY+1.05,-.23,6);
       trim.push([0,2.15,2.58,1.7,.13,.15]);
     }
     const detail = new THREE.Group();
@@ -381,10 +392,13 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     castleStonework(detail,wall,trim);
     castleStonework(detail,shared.leather,slits);
     group.add(detail);
-    box(group,.08,1.45,.08,accent,.55,roofY+1.15,0);
-    box(group,1.0,.48,.07,banner,1.02,roofY+1.49,0);
+    block(.08,1.45,.08,accent,.55,roofY+1.15,0);
+    block(1.0,.48,.07,banner,1.02,roofY+1.49,0);
     // Keep an independent faction pennant: cosmetic colors never disguise ownership.
-    box(group,.56,.24,.08,color==="enemy"?shared.enemy:shared.banner,.82,roofY+.97,0);
+    block(.56,.24,.08,color==="enemy"?shared.enemy:shared.banner,.82,roofY+.97,0);
+    for(const [material,pieces] of blocks)castleStonework(group,material,pieces);
+    for(const [sides,buckets] of roofs)for(const [material,pieces] of buckets)
+      castleStonework(group,material,pieces,sides);
     parent.add(group);
     return group;
   }
