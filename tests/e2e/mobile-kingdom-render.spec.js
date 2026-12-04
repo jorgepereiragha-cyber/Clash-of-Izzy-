@@ -490,3 +490,43 @@ test("2D city paints local atlas art and troop preview follows selection",async(
  await mkdir("test-results/beta-visual",{recursive:true});
  await page.locator("#coiCityGrid").screenshot({path:"test-results/beta-visual/special-landmarks-layout.png"});
  });
+
+ 
+// Verify the production CSS, not a synthetic reconstruction of the HUD.
+test("polished HUD retains readable resources and safe mobile navigation at 360, 390 and 430px", async ({ page }, testInfo) => {
+  await installApiFixtures(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/kingdom.html");
+  await expect(page.locator("#game")).toBeVisible();
+  await expect(page.locator("#status")).toContainText("Reino sincronizado");
+  for (const width of [360, 390, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator(".coi-mobile-dock")).toBeVisible();
+    await expect(page.locator("#resources .resource")).toHaveCount(6);
+    await expect(page.locator("#resources .resource b").first()).toHaveCSS("font-variant-numeric", "tabular-nums");
+    const hud = await page.evaluate(() => {
+      const dock = document.querySelector(".coi-mobile-dock");
+      const targets = Array.from(dock.querySelectorAll("a"), a => {
+        const r = a.getBoundingClientRect();
+        return { left: r.left, right: r.right, height: r.height };
+      });
+      const rect = dock.getBoundingClientRect();
+      return { width: innerWidth, documentWidth: document.documentElement.scrollWidth,
+        bottom: rect.bottom, height: innerHeight, targets };
+    });
+    expect(hud.documentWidth).toBeLessThanOrEqual(hud.width + 1);
+    expect(hud.targets).toHaveLength(5);
+    expect(hud.targets.every(t => t.height >= 56 && t.left >= 0 && t.right <= hud.width + 1)).toBe(true);
+    expect(hud.bottom).toBeLessThanOrEqual(hud.height + 1);
+    await expect(page.locator("#resources .resource").filter({hasText:"Diamantes"}).locator("b")).toHaveText("150");
+    await testInfo.attach("kingdom-hud-" + width + "px", {
+      body: await page.locator("header").screenshot({ animations: "disabled" }),
+      contentType: "image/png"
+    });
+    await testInfo.attach("kingdom-dock-" + width + "px", {
+      body: await page.locator(".coi-mobile-dock").screenshot({ animations: "disabled" }),
+      contentType: "image/png"
+    });
+  }
+});
