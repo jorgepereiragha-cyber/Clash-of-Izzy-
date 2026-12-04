@@ -39,3 +39,13 @@ test("mapa e novos registros usam os rótulos oficiais sem alterar chaves de per
  assert.match(await read("apoie.html"),/Apoie a construção de Clash of Izzy/);
  assert.equal(await read("apoie.html"),await read("public-portal/apoie.html"));
 });
+
+test("Android startup, arena, support previews, journey and lore do not show the retired name",async()=>{
+ const paths=["android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java","arena.html","apoie.html","public-portal/apoie.html","scripts/royal-journey-state.js","hero-expansion.js","hero-identities.js"];
+ // Standalone visible word; stable source keys, paths and SVG fragments still work.
+ for(const path of paths) assert.doesNotMatch(await read(path),/(?<![\w-])Eldoria(?![\w-])/,path);
+ assert.equal(await read("apoie.html"),await read("public-portal/apoie.html"));
+ const apk=await read("android-sideload/app/build.gradle");
+ assert.match(apk,/applicationId\s+'com\.clashofizzy\.android'/);
+ assert.match(await read("hero-expansion.js"),/"key": "eldoria_white_01"/);
+});
