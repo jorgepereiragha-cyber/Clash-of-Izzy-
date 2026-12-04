@@ -196,3 +196,23 @@ test("Android: when JavaScript is unavailable the portal links to official relea
     await context.close();
   }
 });
+
+test("suporte de compras só aparece com contato válido e mantém ID e pacote fora do site",async({page})=>{
+ await page.route(releases,route=>route.fulfill({status:404,headers:{"access-control-allow-origin":"*"},json:{}}));
+ await page.route("**/contato-compras.json",route=>route.fulfill({json:{number:"5511900000000"}}));
+ await page.goto("/portal.html");
+ const section=page.getByRole("region",{name:"Equipe de suporte de compras"});
+ await expect(section).toBeVisible();
+ await expect(section).toContainText("+55 11 90000-0000");
+ await expect(section).toContainText("ID do jogador");
+ await expect(section).toContainText("número ou nome do pacote");
+ await expect(section.locator("input,form")).toHaveCount(0);
+ const destination=new URL(await section.getByRole("link",{name:"Falar no WhatsApp"}).getAttribute("href"));
+ expect(destination.origin).toBe("https://wa.me");
+ expect(destination.searchParams.get("text")).toMatch(/ID do jogador: \nNúmero ou nome do pacote: $/);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.unroute("**/contato-compras.json");
+ await page.route("**/contato-compras.json",route=>route.fulfill({status:404,json:{}}));
+ await page.reload();
+ await expect(section).toBeHidden();
+});

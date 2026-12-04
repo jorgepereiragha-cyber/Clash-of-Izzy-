@@ -22,7 +22,7 @@ test("portal isolado redireciona a raiz para a propaganda, sem abrir o jogo", as
   const env=mockEnv();
   const response=await portalWorker.fetch(req("/?utm_source=campanha"),env);
   assert.equal(response.status,302);
-  assert.equal(response.headers.get("location"),"https://promocao.example/portal.html?utm_source=campanha");
+  assert.equal(response.headers.get("location"),"https://promocao.example/portal?utm_source=campanha");
   assert.deepEqual(env.served,[]);
 });
 
@@ -162,4 +162,59 @@ test("HTML promocional sobrescreve cache dos assets para GET, HEAD e redirects",
   })}};
   const asset=await portalWorker.fetch(req("/styles/coi-theme.css"),assetEnv);
   assert.equal(asset.headers.get("cache-control"),"public, max-age=3600");
+});
+
+test("portal canonicaliza links antigos e tira só a atribuição do ChatGPT",async()=>{
+ const env=mockEnv();
+ for(const [path,expected] of [
+  ["/portal?utm_source=chatgpt.com","/portal"],
+  ["/portal.html?utm_source=chatgpt.com","/portal"],
+  ["/?utm_source=CHATGPT.COM","/portal"],
+  ["/index.html?utm_source=chatgpt.com&utm_source=campanha&utm_medium=email","/portal?utm_medium=email&utm_source=campanha"],
+  ["/portal?utm_source=www.chatgpt.com&ref=android","/portal?ref=android"]
+ ]){
+  const res=await portalWorker.fetch(req(path),env);
+  assert.equal(res.status,302,path);
+  assert.equal(res.headers.get("location"),"https://promocao.example"+expected,path);
+  assert.equal(res.headers.get("cache-control"),"no-store");
+ }
+ assert.deepEqual(env.served,[]);
+ for(const path of ["/portal","/portal?utm_source=campanha"]){
+  const res=await portalWorker.fetch(req(path),env); assert.equal(res.status,200,path);
+ }
+ const res=await portalWorker.fetch(req("/api/game/state?utm_source=chatgpt.com"),env);
+ assert.equal(res.status,404);
+});
+
+test("portal não envia o endereço de origem e não habilita recursos sensíveis",async()=>{
+ const env=mockEnv();
+ for(const uri of ["/portal","/portal?utm_source=chatgpt.com","/api/game/state"]){
+  const result=await portalWorker.fetch(req(uri),env);
+  assert.equal(result.headers.get("Referrer-Policy"),"no-referrer");
+  assert.equal(result.headers.get("Permissions-Policy"),"camera=(), microphone=(), geolocation=(), payment=()");
+  assert.equal(result.headers.get("Set-Cookie"),null);
+ }
+ const portal=await readFile(new URL("../portal.html",import.meta.url),"utf8");
+ assert.match(portal,/<meta name="referrer" content="no-referrer">/);
+ assert.match(portal,/referrerPolicy: "no-referrer"/);
+});
+
+test("contato de compras expõe só o número de atendimento validado e não recebe pedidos",async()=>{
+ const env=mockEnv();
+ const address="/contato-compras.json";
+ const missing=await portalWorker.fetch(req(address),env);
+ assert.equal(missing.status,404);
+ env.PORTAL_PURCHASE_WHATSAPP="55 11 0000-0000";
+ assert.equal((await portalWorker.fetch(req(address),env)).status,404);
+ env.PORTAL_PURCHASE_WHATSAPP="5511900000000"; // número sintético, nunca usado para enviar mensagem
+ const result=await portalWorker.fetch(req(address),env);
+ assert.equal(result.status,200);
+ assert.deepEqual(await result.json(),{number:env.PORTAL_PURCHASE_WHATSAPP});
+ assert.equal(result.headers.get("cache-control"),"no-store");
+ assert.equal(result.headers.get("referrer-policy"),"no-referrer");
+ assert.equal((await portalWorker.fetch(req(address,"HEAD"),env)).body,null);
+ assert.equal((await portalWorker.fetch(req(address,"POST"),env)).status,405);
+ assert.equal((await portalWorker.fetch(req(address+"?player=test"),env)).status,404);
+ assert.equal((await portalWorker.fetch(req("/api/game/state"),env)).status,404);
+ assert.deepEqual(env.served,[]);
 });
