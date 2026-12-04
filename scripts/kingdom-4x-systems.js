@@ -7,6 +7,9 @@ if(root){
  const x=document.getElementById("coiDefenseX"),z=document.getElementById("coiDefenseZ");
  const place=document.getElementById("coiDefensePlace");
  const status=document.getElementById("coiDefenseStatus");
+ const wall=document.getElementById("coiDefenseWall"),power=document.getElementById("coiDefensePower");
+ const count=document.getElementById("coiDefenseCount"),quote=document.getElementById("coiDefenseQuote");
+ const eligibility=document.getElementById("coiDefenseEligibility");
  const stock=document.getElementById("coiIndustryStock");
  const progress=document.getElementById("coiProgressionStatus");
  const defenseList=document.getElementById("coiDefenseList");
@@ -39,7 +42,9 @@ if(root){
   return ax<bx+bw && ax+aw>bx && az<bz+bh && az+ah>bz;
  }
  function position(){
-  const s=state(),fp=s?.defenseCatalog?.[type.value],cx=Number(x.value),cz=Number(z.value);
+  const s=state(),fp=s?.defenseCatalog?.[type.value];
+  const cx=x.value.trim()===""?NaN:Number(x.value);
+  const cz=z.value.trim()===""?NaN:Number(z.value);
   if(!fp)return {valid:false};
   const buildings=s?.buildings||[],defenses=s?.cityDefenses||[];
   const valid=Number.isSafeInteger(cx)&&Number.isSafeInteger(cz)&&cx>=-25&&cz>=-25&&
@@ -82,7 +87,24 @@ if(root){
    ctx.fillStyle=p.valid?"rgba(71,218,119,.55)":"rgba(233,75,75,.55)";
    ctx.fillRect((p.cx-min)*unit,(p.cz-min)*unit,p.fp.width*unit,p.fp.height*unit);
   }
-  place.disabled=pending||!p.valid;
+  const k=state()?.kingdom||{};
+  const requirements=p.fp&&[["madeira","wood"],["pedra","stone"],["ferro","iron"]];
+  const missing=requirements&&requirements.filter(([,key])=>!Number.isFinite(Number(k[key]))||Number(k[key])<p.fp[key]);
+  const unlocked=p.fp&&Number(k.castle_level)>=p.fp.minCastleLevel;
+  const ready=Boolean(p.valid&&unlocked&&!missing?.length);
+  const message=!p.fp?"Escolha um tipo de defesa.":!Number.isSafeInteger(p.cx)||!Number.isSafeInteger(p.cz)?"Escolha uma casa no mapa ou informe X e Z inteiros.":
+   !p.valid?"A defesa precisa caber no terreno e não pode ocupar outra construção.":
+   !unlocked?"Melhore o castelo para o nível exigido.":missing.length?"Recursos insuficientes: "+missing.map(([label])=>label).join(", ")+".":"Posição livre na prévia. O servidor fará a validação final.";
+  if(eligibility){
+   if(eligibility.textContent!==message)eligibility.textContent=message;
+   eligibility.dataset.ready=String(ready);
+  }
+  if(quote){
+   const next=p.fp?p.fp.name+" · Castelo Nv. "+f(p.fp.minCastleLevel)+" · "+f(p.fp.wood)+" madeira · "+f(p.fp.stone)+" pedra · "+f(p.fp.iron)+" ferro":"Selecione uma defesa para ver custo e nível exigido.";
+   if(quote.textContent!==next)quote.textContent=next;
+  }
+  place.disabled=pending||!ready;
+
  }
  function renderHeroRoles(s){
   const slot=heroRole.value,allowed=roleTypes[slot]||[];
@@ -115,6 +137,11 @@ if(root){
   const s=state();
   if(!s?.advanced4xEnabled){root.hidden=true;return;}
   root.hidden=false;
+  const k=s.kingdom||{};
+  const number=value=>value!=null&&Number.isFinite(Number(value))?f(value):"—";
+  if(wall)wall.textContent=number(k.wall_hp)+" / "+number(k.wall_max_hp)+" PV";
+  if(power)power.textContent=number(k.defense_power);
+  if(count)count.textContent=f((s.cityDefenses||[]).length);
   const industry=s.intermediateResources||{};
   stock.textContent="Trigo: "+f(industry.wheat)+" · Farinha: "+f(industry.flour)+
    " · Moinho Nv. "+f(industry.mill_level)+" · Padaria Nv. "+f(industry.bakery_level);
@@ -124,7 +151,7 @@ if(root){
    " · VIP do Castelo permanece independente.":"Progressão indisponível.";
   const current=type.value;
   const catalog=s.defenseCatalog||{};
-  if(type.options.length!==Object.keys(catalog).length){
+  if(Array.from(type.options,option=>option.value).join("|")!==Object.keys(catalog).join("|")){
    type.replaceChildren();
    for(const [key,spec] of Object.entries(catalog)){
     const option=document.createElement("option");option.value=key;option.textContent=spec.name;type.append(option);
@@ -171,7 +198,7 @@ if(root){
   const slot=heroRole.value,assigned=(state()?.heroes||[]).find(h=>h.assigned_to===slot);
   if(assigned)void submit({type:"unassign_hero_4x",heroKey:assigned.hero_key},"Posto liberado.",heroFeedback);
  });
- place.addEventListener("click",()=>{const p=position();if(p.valid)void submit({type:"city_defense_place",defense:type.value,gridX:p.cx,gridZ:p.cz},"Defesa registrada e sincronizada.");});
+ place.addEventListener("click",()=>{const p=position();if(!place.disabled&&p.valid)void submit({type:"city_defense_place",defense:type.value,gridX:p.cx,gridZ:p.cz},"Defesa registrada e sincronizada.");});
  for(const button of root.querySelectorAll("[data-coi-industry]"))
   button.addEventListener("click",()=>void submit({type:"industry_upgrade",industry:button.dataset.coiIndustry},"Indústria evoluída."));
  for(const control of [type,x,z])control.addEventListener("input",()=>{positionDirty=true;draw();});

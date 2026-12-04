@@ -47,3 +47,14 @@
 /* Original industry and defense art; keep native action controls and text. */
 .coi-4x-panel .coi-4x-art{display:inline-block;width:36px;height:34px;vertical-align:middle;margin-right:7px;pointer-events:none;flex:none}
 .coi-4x-panel .coi-defense-chip .coi-4x-art{width:28px;height:26px}
+
+.coi-defense-command{margin:16px 0;padding:12px;border:1px solid #b59a62;border-radius:12px;background:linear-gradient(160deg,#26333d,#16222e 70%)}
+.coi-defense-command h3{font:700 clamp(19px,4vw,25px) Georgia,serif}
+.coi-defense-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.coi-defense-overview div{background:#121e2c;border:1px solid #716445;border-radius:8px;padding:7px;min-width:0}
+.coi-defense-overview dt{font-size:11px;color:#cdbd9a;line-height:1.2}
+.coi-defense-overview dd{margin:5px 0 0;color:#ffe0a0;font-size:13px;font-weight:800;overflow-wrap:anywhere}
+.coi-defense-quote{padding:8px 10px;background:#0f1c2b;border-radius:7px;border:1px solid #66614e}
+.coi-defense-command #coiDefenseEligibility{min-height:1.5em;margin:7px 0;font-size:12px}
+.coi-defense-command #coiDefenseEligibility[data-ready=true]{color:#abe8b3}
+.coi-defense-command #coiDefensePlace{width:100%;margin:0}
