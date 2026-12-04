@@ -28,7 +28,7 @@ test("visible event and hero labels use Izzy without changing stable asset ident
 
 test("mapa e novos registros usam os rótulos oficiais sem alterar chaves de persistência",async()=>{
  const world=await read("world.html"), kingdom=await read("kingdom.html"), worker=await read("worker.js");
- assert.match(world,/<h1>Mapa Mundial<\/h1>/);
+ assert.match(world,/<h1 id="worldMapHeading">Mapa Mundial<\/h1>/);
  assert.doesNotMatch(world,/<h1>Mapa de Eldoria<\/h1>/);
  assert.doesNotMatch(kingdom,/k\.kingdom_name\|\|"Reino de Eldoria"/);
  assert.match(worker,/\x27welcome:v1\x27,\x27Boas-vindas ao Clash of Izzy\x27/);

@@ -178,11 +178,57 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
  #eldoriaPresence{font-size:11px}
  .world-map{scroll-margin-top:12px;height:clamp(320px,85vw,460px)}
 }
+
+.world-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.world-heading h1{font-family:Georgia,serif;color:#ffe7a9}
+.world-return,.world-shortcuts a,.world-explore summary,.world-tools{
+ display:flex;align-items:center;justify-content:center;min-height:48px;line-height:1.2;
+ padding:6px 9px;color:#ffe3a6;font-size:12px;font-weight:800;text-align:center;text-decoration:none;
+ border:1px solid #8a7044;border-radius:8px;background:linear-gradient(#24374a,#172638);
+}
+.world-return{background:linear-gradient(#715329,#46321c);border-color:#c3a272;flex:none}
+.world-shortcuts{display:grid;grid-template-columns:1fr 1.25fr 1fr 1fr;gap:6px;margin:7px 0}
+#worldTargetShortcut:before{content:"◎";color:#ffd27b;font-size:17px;line-height:1}
+.world-shortcuts a[data-selected=true]{color:#fff4d8;border-color:#eec875;background:linear-gradient(#624920,#44321f)}
+.world-shortcuts a:focus-visible,.world-return:focus-visible,.world-explore summary:focus-visible{outline:2px solid #ffdf8e;outline-offset:2px}
+.world-shortcuts a span{margin-right:4px;color:#ffd27b;font-size:17px}
+.world-tools:focus-visible{outline:2px solid #ffdf8e;outline-offset:2px}
+.world-explore{margin:7px 0;padding:0}
+.world-explore summary{display:list-item;align-content:center;text-align:left;cursor:pointer}
+.world-explore[open]>*:not(summary){margin-top:8px}
+@media(max-width:760px){
+ .world-command .coi-nav-toggle[aria-expanded=false]~.coi-nav-search{display:none}
+ .world-command>header{position:relative;padding-block:4px;backdrop-filter:none}
+ .world-command>header .brand{display:none}
+ .world-command>header .top{justify-content:flex-start;gap:7px}
+ .world-command>header #status,.world-command>header #eldoriaPresence{font-size:10px;margin:0}
+ .world-command #resources{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .world-command #resources .resource{flex:none;white-space:nowrap}
+ .world-command main{margin-top:8px;padding-inline:8px}
+ .world-command .world-command-main{padding:8px}
+ .world-command .world-heading h1{font-size:21px}
+ .world-command .map-controls{margin-bottom:6px}
+ .world-command .world-return{display:none}
+ .world-command .world-stage{position:relative}
+ .world-command .world-stage .map-controls{position:absolute;z-index:9;top:8px;right:8px;gap:4px;padding:4px;border-radius:10px;background:#10191de6}
+ .world-command .world-stage .map-controls button{min-width:48px}
+ .world-command .world-stage .map-controls output{min-width:37px}
+ .world-command .world-map{min-height:285px;height:clamp(300px,67svh,680px);aspect-ratio:auto}
+ .world-command .world-shortcuts{position:fixed;z-index:10;bottom:0;left:0;right:0;margin:0;
+  padding:6px max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  background:#0e171cf7;border-top:1px solid #9e8050}
+ .world-command main{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+ .world-command .world-shortcuts a{flex-direction:column;white-space:normal;padding-inline:4px}
+ .world-command .world-shortcuts a span{margin:0;line-height:1}
+ .world-command .world-map .map-label.north{top:8px;left:17px;transform:none}
+ .world-command #worldTargetHeading,.world-command #worldMarchHeading,.world-command #worldAllianceHeading{scroll-margin-bottom:72px}
+
+}
 </style>
   <link rel="stylesheet" href="/styles/navigation.css">
   <link rel="stylesheet" href="/styles/android-experience.css">
 </head>
-<body>
+<body class="world-command">
 <header>
  <div class="top">
   <div class="brand">⚔ CLASH OF IZZY <small>Territórios e expedições</small></div>
@@ -194,16 +240,34 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 </header>
 <main>
  <div class="layout">
-  <section class="panel">
-   <h1>Mapa Mundial</h1>
+  <section class="panel world-command-main" aria-labelledby="worldMapHeading">
+   <div class="world-heading"><h1 id="worldMapHeading">Mapa Mundial</h1><a href="/kingdom.html" class="world-return">Meu castelo</a></div>
+   <div class="world-stage">
    <div class="map-controls" role="group" aria-label="Controles do mapa">
     <button id="zoomOut" type="button" aria-label="Diminuir zoom" title="Diminuir zoom">−</button>
     <output id="mapScale" class="map-scale" aria-live="polite">100%</output>
     <button id="zoomIn" type="button" aria-label="Aumentar zoom" title="Aumentar zoom">+</button>
-    <button id="mapReset" type="button" class="secondary">Centralizar</button>
+    <button id="mapReset" type="button" class="secondary" aria-label="Centralizar no castelo" title="Centralizar no castelo">⌖</button>
+    <a class="world-tools" id="worldToolsShortcut" href="#worldExplore">Filtros</a>
+
+   </div>
+   <div id="worldMap" class="world-map" role="group" aria-label="Mapa estratégico 3D isométrico. Arraste para navegar, use os controles de zoom e toque em um território para selecioná-lo.">
+    <span class="map-label north">Norte</span><span class="map-label south">Sul</span>
+    <div id="mapContent" class="map-content">
+     <canvas id="world3d" aria-hidden="true"></canvas>
+    </div>
+   </div>
+   </div>
+   <nav class="world-shortcuts" aria-label="Ações do mapa">
+    <a href="/kingdom.html"><span aria-hidden="true">♜</span>Castelo</a>
+    <a id="worldTargetShortcut" href="#worldTargetHeading">Selecionar alvo</a>
+    <a href="#worldMarchHeading"><span aria-hidden="true">➶</span>Marchas</a>
+    <a href="#worldAllianceHeading"><span aria-hidden="true">⚜</span>Aliança</a>
+   </nav>
+   <details class="world-explore" id="worldExplore">
+    <summary>Filtros e coordenadas</summary>
     <span id="worldGraphicsStatus" class="map-hint" role="status" aria-live="polite">Carregando qualidade gráfica…</span>
     <a class="secondary" href="/kingdom.html#coiGraphicsPreset">Ajustes de imagem</a>
-   </div>
    <div class="map-discovery" role="group" aria-label="Localizar nós de coleta">
     <label for="resourceMapFilter">Coleta</label>
     <select id="resourceMapFilter" aria-label="Situação dos pontos de coleta">
@@ -246,14 +310,9 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
      <button id="mapSectorNext" class="secondary" type="button" hidden>Próximos castelos</button>
     </div>
    </details>
-   <div id="worldMap" class="world-map" role="group" aria-label="Mapa estratégico 3D isométrico. Arraste para navegar, use os controles de zoom e toque em um território para selecioná-lo.">
-    <span class="map-label north">Norte</span><span class="map-label south">Sul</span>
-    <div id="mapContent" class="map-content">
-     <canvas id="world3d" aria-hidden="true"></canvas>
-    </div>
-   </div>
+   </details>
    <p id="mapHomeSummary" class="map-home-summary" hidden></p>
-   <p class="map-hint">Arraste para explorar · use + e − para aproximar · tropas em marcha seguem a rota até o território selecionado.</p>
+   <p class="map-hint">Arraste para explorar. Toque no castelo, criatura ou território para selecionar o alvo.</p>
    <div class="legend"><span><i class="dot"></i> Neutro</span><span><i class="dot owned"></i> Seu território</span><span><i class="dot enemy"></i> Outro reino</span></div>
  <section id="worldMonsterPreview" hidden aria-labelledby="worldMonsterHeading">
    <h2 id="worldMonsterHeading">Criaturas do Reino</h2>
@@ -271,7 +330,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
   </section>
   <aside class="stack">
    <section class="panel" id="worldTargetPanel" aria-labelledby="worldTargetHeading">
-    <h2 id="worldTargetHeading" tabindex="-1">📍 Destino da expedição</h2>
+    <h2 id="worldTargetHeading" tabindex="-1">Alvo selecionado</h2>
     <div id="territoryDetails"><div id="empty">Escolha um ponto no mapa.</div></div>
     <p id="marchCapacity" class="muted" role="status" aria-live="polite">Calculando capacidade de marcha…</p>
     <div class="formation-presets" aria-label="Formações rápidas">
@@ -284,7 +343,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
     <div class="actions">
      <button id="gather" disabled>🌾 Coletar</button>
      <button id="scout" disabled>🔭 Explorar</button>
-     <button id="attack" disabled>⚔ Conquistar</button>
+     <button id="attack" disabled>⚔ Conquistar território</button>
      <button id="hunt" type="button" hidden disabled>Caçar</button>
      <button id="throneAssault" type="button" hidden disabled>⚔️ Assaltar Trono Imperial</button>
     </div>
@@ -292,7 +351,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
     <p class="muted" id="marchNotice" aria-live="polite"></p>
    </section>
    <section class="panel">
-    <h2>🚶 Marchas recentes</h2>
+    <h2 id="worldMarchHeading" tabindex="-1">Marchas recentes</h2>
     <div id="marches" class="march-list"><div class="muted">Carregando marchas…</div></div>
    </section>
    <section class="panel" id="expedition-overflow-panel" hidden>
@@ -306,7 +365,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
    </section>
    <section class="panel rally-panel" id="rally-ui-panel">
     <div class="rally-section">
-     <h2>⚔️ Rallies da aliança</h2>
+     <h2 id="worldAllianceHeading" tabindex="-1">Rallies da aliança</h2>
      <p id="rally-status" class="rally-status" role="status">Sincronizando guerra…</p>
      <button id="rallyFormation" type="button" class="secondary">Escolher formação</button>
      <div id="rally-active-list" class="rally-active-list"><p class="rally-empty">Carregando rallies…</p></div>

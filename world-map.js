@@ -10,6 +10,7 @@ import { createOverflowPanel } from "./scripts/expedition-overflow-panel.js";
 
 const API = "/api";
 const $ = id => document.getElementById(id);
+$("worldToolsShortcut")?.addEventListener("click",()=>{const tools=$("worldExplore");if(tools)tools.open=true;});
 function readWorldSession() {
   let readable = false;
   // Accessing a browser storage property may throw before getItem can run.
@@ -538,7 +539,19 @@ function updateActionButtons() {
   const isThrone = territory?.territory_kind === "throne";
   const canVisit = Boolean(territory && !isCastle && !isThrone && territoryOwner(territory) !== "Outro reino");
   const hunting=Boolean(selectedHunt);
-  for(const id of ["gather","scout","attack"])$(id).hidden=hunting||Boolean(selectedResourceNode)||(id==="gather"&&!legacyWorldGatherEnabled());
+  const targetShortcut=$("worldTargetShortcut");
+  if(targetShortcut){
+    const targetName=territory?.name||selectedHunt?.monster?.name||selectedResourceNode?.label;
+    const targetLabel=targetName?"Ações do alvo":"Selecionar alvo";
+    if(targetShortcut.textContent!==targetLabel)targetShortcut.textContent=targetLabel;
+    targetShortcut.dataset.selected=String(Boolean(targetName));
+    if(targetName)targetShortcut.setAttribute("aria-label","Ações do alvo: "+targetName);
+    else targetShortcut.removeAttribute("aria-label");
+  }
+  const hideRegular=!territory||hunting||Boolean(selectedResourceNode)||isThrone||isCastle;
+  $("gather").hidden=hideRegular||!legacyWorldGatherEnabled()||!["food","wood","stone","iron"].includes(territory?.resource_type);
+  $("scout").hidden=hideRegular;
+  $("attack").hidden=hideRegular||Boolean(territory?.owner_kingdom_id);
   $("hunt").hidden=!hunting;
   $("hunt").disabled=busy||!hasTroops||!marchAvailable||!hunting||Boolean(huntRestriction());
   if(hunting){
@@ -629,6 +642,15 @@ function renderDetails() {
   title.append(territory.territory_kind==="throne"?imperialThroneArt():(resourceArt||make("span","",resource.icon)),document.createTextNode(territory.name));
   root.append(title);
   root.append(make("p", "muted", territoryOwner(territory)));
+  if(territory.territory_kind==="castle"){
+    if(Number(territory.owner_kingdom_id)===Number(state?.kingdom?.id)){
+      const home=make("a","secondary","Entrar no meu castelo");
+      home.href="/kingdom.html";
+      root.append(home);
+    }else{
+      root.append(make("p","muted","Este painel permite consultar o castelo. Ataques a jogadores não estão disponíveis por aqui."));
+    }
+  }
   const grid = make("div", "detail-grid");
   const isCastle = territory.territory_kind === "castle";
   const isThrone = territory.territory_kind === "throne";
