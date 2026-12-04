@@ -1,0 +1,68 @@
+/* Tactical fallback: the terrain is decorative. Markers and hit areas use original map coordinates. */
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) {
+  background:#40502d url("/assets/art/landmarks/campo-de-izzy.webp") center/540px 540px repeat;
+  border-color:#786f47;
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback)::before {
+  opacity:1;
+  background:radial-gradient(ellipse at 48% 40%,#e7d8a809 16%,#19261444 92%);
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .map-content {
+  background: url("/assets/art/landmarks/campo-de-izzy.webp") center/540px 540px repeat;
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .map-content::before {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 46% 38%,transparent 45%,#181f155e 100%);
+}
+.world-map .world-landmark-art { width:28px;height:26px;pointer-events:none;display:block }
+.world-map .map-content.has-canonical-home-marker .map-center { display:none }
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .map-center {
+  background:transparent;border:0;box-shadow:none;
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .map-center svg {
+  width:65px;height:57px;filter:drop-shadow(2px 4px 2px #171c12ad);
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) :is(.territory-pin,.resource-node-pin,.world-monster-pin) {
+  --landmark-border:#daca98;
+  width:56px;min-width:48px;height:50px;min-height:48px;padding:0;
+  isolation:isolate;
+  color:#ffeed0;background:transparent;border:0;border-radius:8px;box-shadow:none;
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .territory-pin.owned { --landmark-border:#8de2a3 }
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) :is(.territory-pin.enemy,.resource-node-pin.foreign) { --landmark-border:#ffab92 }
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .territory-pin.throne[data-throne-state=shielded] { --landmark-border:#9cdefe }
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .territory-pin.throne[data-throne-state=contest] { --landmark-border:#ffab92 }
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) :is(.territory-pin,.resource-node-pin,.world-monster-pin)::before {
+  content:"";position:absolute;z-index:-1;bottom:-2%;left:8%;right:8%;height:28%;border-radius:50%;
+  background:#1b231881;box-shadow:0 2px 5px #151b1469;pointer-events:none;
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) :is(.territory-pin,.resource-node-pin,.world-monster-pin):is(.selected,:focus-visible) {
+  outline:none;
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) :is(.territory-pin,.resource-node-pin,.world-monster-pin):is(.selected,:focus-visible)::before {
+  outline:2px solid var(--landmark-border);outline-offset:2px;background:#303727da;
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) :is(.territory-castle-art,.imperial-throne-art,.world-landmark-art,.monster-portrait) {
+  width:100%;height:100%;object-fit:contain;filter:drop-shadow(2px 3px 1px #171b13af);
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .territory-pin.throne {width:66px;height:64px}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .territory-pin small {
+  top:100%;max-width:112px;padding:2px 6px;border-radius:3px;font-size:10px;line-height:1.2;
+  background:#1c231beb;color:#fff0d3;border-bottom:1px solid var(--landmark-border);
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .territory-pin.castle small {display:block}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .world-monster-pin .monster-readiness {
+  font-size:9px;padding:2px 3px;background:#1c231beb;border-radius:3px;
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .territory-castle-level {
+  display:grid;position:absolute;bottom:1px;right:0;place-items:center;min-width:19px;height:17px;
+  font-size:9px;background:#22291ded;border:1px solid var(--landmark-border);border-radius:4px;color:#ffe9b6;
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .resource-node-pin { height:47px }
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .resource-node-pin[data-condition=regenerating] .world-landmark-art { opacity:.7 }
+@media(max-width:760px){
+  .world-command .world-stage .map-controls { background:#131a18ad;border:1px solid #dcc18c44;padding:2px;gap:2px }
+  .world-command .world-stage .map-controls :is(button,.world-tools) { background:#17201ce6;border-color:#cfb48166 }
+}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .territory-pin.throne small {max-width:144px}
+.world-map:is(:not(.map-3d-ready),.map-3d-fallback) .world-monster-pin .monster-portrait {width:42px;height:42px}

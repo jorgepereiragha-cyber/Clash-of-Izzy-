@@ -107,3 +107,11 @@ export function worldResourceArt(key,doc=globalThis.document){
   const art=createEntityArtElement({kind:"symbol",src:"/assets/art/eldoria/hud.svg#resource-"+key,viewBox:"0 0 100 100"},doc);
   art?.classList.add("world-resource-art");return art;
 }
+
+// Landscape sprites are separate from inventory and HUD icons.
+export function worldLandmarkArt(key,doc=globalThis.document){
+  if(!["food","wood","stone","iron"].includes(key))return worldResourceArt(key,doc);
+  const art=createEntityArtElement({kind:"symbol",src:"/assets/art/landmarks/recursos-do-reino.svg#"+key,viewBox:"0 0 100 76"},doc);
+  art?.classList.add("world-landmark-art");
+  return art;
+}

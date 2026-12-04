@@ -1,6 +1,6 @@
 import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
-import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
+import { createEntityArtElement, worldResourceArt, worldLandmarkArt } from "./scripts/kingdom-2d-art-atlas.js";
 import { throneVisualState, worldCastleTier, worldHomePosition } from "./scripts/world-map-visual-state.js";
 import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
 import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
@@ -274,6 +274,10 @@ function renderMap() {
   const homeLevel=Number.isSafeInteger(visualState.castleLevel)&&visualState.castleLevel>0?visualState.castleLevel:1;
   const homeKey=JSON.stringify([visualState.castleSkinId,homeName,homeLevel]);
   const homeSummary=$("mapHomeSummary");
+  const hasCanonicalHomeMarker=visualState.territories.some(row=>row.territory_kind==="castle"&&
+    Number(row.owner_kingdom_id)>0&&Number(row.owner_kingdom_id)===Number(visualState.kingdomId)&&
+    Number(row.x)===homeLocation.x&&Number(row.z)===homeLocation.z);
+  root.classList.toggle("has-canonical-home-marker",hasCanonicalHomeMarker);
   if(pointInMapSector(homeLocation.x,homeLocation.z)&&projectedHome){
     if(!homeMarker||homeMarker.key!==homeKey||homeMarker.node.parentNode!==root){
       homeMarker?.node.remove();
@@ -338,7 +342,9 @@ function renderMap() {
       ? territory.name + " · " + (territory.commander_name || "Comandante") + " · poder " + fmt(territory.power)
       : territory.name + " · " + resource.label + " · " + owner;
     if (isCastle) {
-      const artId = castleCityArtId(territory.castle_skin_id);
+      const skinArt=castleCityArtId(territory.castle_skin_id);
+      const tier=worldCastleTier(territory.castle_level??territory.level);
+      const artId=skinArt==="castle"&&tier>1?"castle-stage-"+tier:skinArt;
       const portrait = createEntityArtElement({
         kind:"symbol",src:"/assets/art/buildings/icons.svg#"+artId,viewBox:"0 0 100 90"
       }, document);
@@ -352,7 +358,7 @@ function renderMap() {
         button.append(levelBadge);
       }
     } else {
-      button.append((isThrone?imperialThroneArt():worldResourceArt(territory.resource_type,document))||make("span", "", resource.icon));
+      button.append((isThrone?imperialThroneArt():worldLandmarkArt(territory.resource_type,document))||make("span", "", resource.icon));
     }
     button.append(make("small", "", territory.name));
     }

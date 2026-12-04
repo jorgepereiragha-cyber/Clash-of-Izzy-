@@ -1,4 +1,4 @@
-import {worldResourceArt} from "./scripts/kingdom-2d-art-atlas.js";
+import {worldResourceArt,worldLandmarkArt} from "./scripts/kingdom-2d-art-atlas.js";
 import {createServerClock} from "./scripts/march-visual-path.js";
 import {worldPollInterval} from "./scripts/world-state-refresh.js";
 import {visibleResourceMarkerIds} from "./world-map-viewport.js";
@@ -60,9 +60,9 @@ function expeditionTroops(){
 function nodeAvailability(node){
  return node.is_mine?"Sua ocupação":node.occupied_by?"Ocupado por outro reino":node.reserved_by_rally?"Reservado para rally":"Livre para ocupação";
 }
-function nodeResourceArt(node){
+function nodeResourceArt(node,map=false){
  const key=Object.hasOwn(NODE_TYPES,node.node_type)?({mine:"iron",forest:"wood",farm:"food",quarry:"stone"})[node.node_type]:null;
- return worldResourceArt(key,document)||make("span","","◆");
+ return (map?worldLandmarkArt(key,document):worldResourceArt(key,document))||make("span","","◆");
 }
 function nodeLabel(node){
  const type=NODE_TYPES[node.node_type]||{icon:"📍",name:"Nó",resource:"recurso"};
@@ -406,7 +406,7 @@ function renderMapNodes(){
   button.type="button";button.dataset.nodeId=node.id;
   button.dataset.mapX=String(node.map_x);button.dataset.mapZ=String(node.map_y);
   if(node.occupied_by&&!node.is_mine)button.classList.add("foreign");
-  button.append(nodeResourceArt(node));
+  button.append(nodeResourceArt(node,true));
   button.append(make("small","resource-node-level",String(node.level)));
   if(node.reserved_by_rally&&!node.occupied_by)button.style.borderStyle="dashed";
   const condition=node.is_mine?"own":node.occupied_by?"foreign":node.reserved_by_rally?"reserved":collectableNodeAmount(node)>0?"ready":"regenerating";

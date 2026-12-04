@@ -151,7 +151,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .territory-castle-level,.map-home-summary{display:none}
 @media(max-width:600px){
   .world-map.map-3d-fallback .map-center small{display:none}
-  .world-map.map-3d-fallback + .map-home-summary:not([hidden]){
+  .world-stage:has(.world-map.map-3d-fallback) ~ .map-home-summary:not([hidden]){
     display:block;margin:.45rem 0 0;color:#f5d797;font-size:.78rem;overflow-wrap:anywhere
   }
   .world-map .territory-pin{min-width:44px;min-height:44px}
@@ -227,6 +227,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 </style>
   <link rel="stylesheet" href="/styles/navigation.css">
   <link rel="stylesheet" href="/styles/android-experience.css">
+  <link rel="stylesheet" href="/styles/world-map-terrain.css">
 </head>
 <body class="world-command">
 <header>
@@ -385,7 +386,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 <style>
 /* Very low-end devices use the existing tactical 2D map without WebGL. */
 .force-2d-map .world-map #world3d { display: none !important; }
-.force-2d-map .world-map { background: radial-gradient(ellipse at 50% 50%, #78945a, #476b4b 58%, #243f3b); }
+
 </style>
 <script>
 (function () {

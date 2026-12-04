@@ -225,9 +225,10 @@ test("resource filters preserve distinct collection states and use shared isomet
 });
 
 
-test("map collection markers and resource HUD reuse the canonical local art",async()=>{
- const {worldResourceArt}=await import("../scripts/kingdom-2d-art-atlas.js");
+test("map landmarks use scenery while HUD and item details retain resource icons",async()=>{
+ const {worldResourceArt,worldLandmarkArt}=await import("../scripts/kingdom-2d-art-atlas.js");
  const atlas=await read("assets/art/eldoria/hud.svg");
+ const landscape=await read("assets/art/landmarks/recursos-do-reino.svg");
  const node=()=>({attrs:{},children:[],classList:{add(){}},setAttribute(k,v){this.attrs[k]=v;},append(v){this.children.push(v);}});
  const doc={createElementNS:()=>node()};
  for(const key of ["food","wood","stone","iron","gold","gems"]){
@@ -236,12 +237,21 @@ test("map collection markers and resource HUD reuse the canonical local art",asy
   assert.equal(icon.children[0].attrs.href,"/assets/art/eldoria/hud.svg#resource-"+key);
   assert.equal(icon.attrs["aria-hidden"],"true");
  }
- for(const key of ["__proto__","unknown","../wood",null])assert.equal(worldResourceArt(key,doc),null);
+ for(const key of ["food","wood","stone","iron"]){
+  const sprite=worldLandmarkArt(key,doc);
+  assert.ok(landscape.includes('id="'+key+'"'));
+  assert.equal(sprite.children[0].attrs.href,"/assets/art/landmarks/recursos-do-reino.svg#"+key);
+  assert.equal(sprite.attrs["aria-hidden"],"true");
+ }
+ for(const key of ["__proto__","unknown","../wood",null]){
+  assert.equal(worldResourceArt(key,doc),null);
+  assert.equal(worldLandmarkArt(key,doc),null);
+ }
  const [map,rally,css]=await Promise.all([read("world-map.js"),read("rally-ui.js"),read("styles/rally.css")]);
  assert.match(map,/worldResourceArt\(key,document\)/);
  assert.match(map,/worldResourceArt\(territory\.resource_type,document\)/);
  assert.match(rally,/mine:"iron",forest:"wood",farm:"food",quarry:"stone"/);
- assert.match(rally,/button\.append\(nodeResourceArt\(node\)\)/);
+ assert.match(rally,/button\.append\(nodeResourceArt\(node,true\)\)/);
  assert.match(rally,/resource-node-level/);
  assert.match(css,/min-height:36px;touch-action:manipulation/);
 });
