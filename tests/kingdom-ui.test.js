@@ -81,7 +81,42 @@ test("queue progress uses D1 timestamps and updates the accessible progress bar 
   assert.match(html, /data-started=/);
   assert.match(html, /data-progress/);
   assert.match(html, /role="progressbar"/);
-  assert.match(html, /queueProgressPercent\(el\.dataset\.started,el\.dataset\.completes,now\)/);
+  const start = html.indexOf("function formatDuration(seconds){");
+  const end = html.indexOf("function renderQueues(){", start);
+  const clockStart = html.indexOf("function updateQueueClock()");
+  const clockEnd = html.indexOf("function stopQueueTimers()", clockStart);
+  assert.ok(start >= 0 && end > start && clockStart >= 0 && clockEnd > clockStart);
+  const from = "2026-12-01T12:00:00Z", to = "2026-12-01T12:10:00Z";
+  const attributes = {};
+  const bar = {style:{},parentElement:{setAttribute(name,value){attributes[name]=value;}}};
+  const el = {dataset:{started:from,completes:to},textContent:"",closest(){return {querySelector(){return bar;}};}};
+  const doc = {hidden:false,querySelectorAll(selector){
+    assert.equal(selector,"#queues .queue-remaining[data-completes]");
+    return [el];
+  }};
+  const clock = new Function("document","Date",html.slice(start,end)+html.slice(clockStart,clockEnd)+"\nreturn updateQueueClock;");
+  let now = Date.parse(from)+300000;
+  const FakeDate = class extends Date {static now(){return now;}};
+  const update = clock(doc,FakeDate);
+  update();
+  assert.equal(el.textContent,"5m 00s");
+  assert.equal(bar.style.width,"50%");
+  assert.equal(attributes["aria-valuenow"],"50");
+  assert.equal(attributes["aria-valuetext"],"5m 00s");
+  now = Date.parse(to);
+  update();
+  assert.equal(el.textContent,"Aguardando confirmação");
+  assert.equal(el.dataset.queueStatus,"pending");
+  assert.equal(attributes["aria-valuenow"],"100");
+  assert.equal(attributes["aria-valuetext"],"Aguardando confirmação");
+  el.dataset.completes = "invalid";
+  update();
+  assert.equal(el.textContent,"Horário indisponível");
+  assert.equal(attributes["aria-valuenow"],"0");
+  doc.hidden = true;
+  el.textContent = "preservado";
+  update();
+  assert.equal(el.textContent,"preservado");
 });
 
 test("central do reino envia feedback e registra analytics da sessão", async () => {
