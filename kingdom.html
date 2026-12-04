@@ -153,6 +153,21 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 .city.has-3d .building:hover{transform:translate(-50%,-18%)}
 @media(max-width:760px){.coi-city-stage-label{padding:4px 8px!important;pointer-events:none}.coi-city-stage-label small{display:none}.coi-city-stage-corner{display:none}.city:not(.has-3d) .building{padding:3px 2px}}
 
+/* Battle report: readable comparison, explicit labels and native accessible disclosure. */
+.battle-report-section,.battle-power-comparison{border:1px solid #6d624a;border-radius:9px;padding:12px;background:#101e30}
+.battle-report-section>summary{min-height:44px;cursor:pointer;display:list-item;align-content:center;color:var(--gold);font-weight:700}
+.battle-report-section>summary:focus-visible{outline:2px solid #f1c467;outline-offset:3px}
+.battle-report-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.battle-report-metrics>div{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.battle-power-comparison{display:grid;gap:10px}
+.battle-power-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 10px;font-variant-numeric:tabular-nums}
+.battle-power-row>strong{overflow-wrap:anywhere}
+.battle-power-rank{font-size:.78rem;font-weight:700}
+.battle-power-rank.higher{color:#8be0ae}.battle-power-rank.lower{color:#ffb3a5}.battle-power-rank.equal{color:#d4ddea}
+.battle-power-track{grid-column:1/-1;height:7px;border-radius:6px;background:#29394f;overflow:hidden}
+.battle-power-track>span{display:block;height:100%;border-radius:6px;background:#c2cfdf}
+.battle-power-track>span.higher{background:#55bf89}.battle-power-track>span.lower{background:#d98271}
+@media(max-width:360px){.battle-power-row{grid-template-columns:minmax(0,1fr) auto}.battle-power-rank{grid-column:1/-1}.battle-report-metrics{gap:8px}}
 </style>  <link rel="stylesheet" href="/styles/navigation.css">
   <link rel="stylesheet" href="/styles/android-experience.css">
 <link rel="stylesheet" href="/styles/kingdom-4x-command.css">
@@ -1210,11 +1225,27 @@ function battleReportSummary(data){
   if(!amounts.length||amounts.some(n=>!Number.isSafeInteger(n)||n<0))return null;
   const total=amounts.reduce((sum,n)=>sum+n,0);return Number.isSafeInteger(total)?total:null;
  };
- const group=(label,items)=>'<div class="event"><strong>'+label+'</strong><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px">'+(items.filter(Boolean).join("")||'<small class="muted">Não registrado neste replay.</small>')+'</div></div>';
- const bonus=(label,values,keys)=>group(label,keys.map(([name,key])=>metric(name,values?.[key],"%")));
+ const group=(label,items,expandable=false)=>{
+  const content='<div class="battle-report-metrics">'+(items.filter(Boolean).join("")||'<small class="muted">Não registrado neste replay.</small>')+'</div>';
+  return expandable?'<details class="event battle-report-section"><summary>'+label+'</summary>'+content+'</details>':'<div class="event battle-report-section"><strong>'+label+'</strong>'+content+'</div>';
+ };
+ const bonus=(label,values,keys)=>group(label,keys.map(([name,key])=>metric(name,values?.[key],"%")),true);
+ const attacker=numeric(outcome.attacker_power)??numeric(result.attacker_power);
+ const defender=numeric(outcome.defender_power)??numeric(result.defender_power);
+ const comparison=()=>{
+  if(attacker===null||defender===null)return "";
+  const max=Math.max(attacker,defender,1);
+  const line=(label,value,other)=>{
+   const rank=value===other?"equal":value>other?"higher":"lower";
+   const caption=rank==="equal"?"Igual":rank==="higher"?"Maior":"Menor";
+   const width=Math.round(value/max*100);
+   return '<div class="battle-power-row"><span>'+label+'</span><strong>'+fmt(value)+'</strong><span class="battle-power-rank '+rank+'">'+caption+'</span><div class="battle-power-track" aria-hidden="true"><span class="'+rank+'" style="width:'+width+'%"></span></div></div>';
+  };
+  return '<div class="event battle-power-comparison"><strong>Comparação de poder</strong>'+line("Atacante",attacker,defender)+line("Defensor",defender,attacker)+'<small class="muted">Poder registrado; não determina sozinho o vencedor.</small></div>';
+ };
  const heroKeys=[["Ataque","attackPercent"],["Defesa","defensePercent"],["Vida","healthPercent"],["Chance crítica","criticalChancePercent"]];
  const equipmentKeys=[["Ataque","attack"],["Defesa","defense"],["Vida","health"],["Chance crítica","critical"]];
- return group("Visão geral",[
+ return comparison()+group("Visão geral",[
   metric("Poder atacante",numeric(outcome.attacker_power)??result.attacker_power),
   metric("Poder defensor",numeric(outcome.defender_power)??result.defender_power),
   metric("Rodadas",outcome.rounds),
@@ -1241,7 +1272,7 @@ async function showBattleReplay(battleId){
    return '<div class="event"><small>Rodada '+fmt(frame.round||0)+' · '+side+'</small><div>'+action+(frame.critical?' · CRÍTICO':'')+'</div></div>';
   }).join("");
   view.innerHTML=header+battleReportSummary(data)+'<details class="event"><summary>Eventos de combate ('+fmt(frames.length)+')</summary>'+(rows||'<div class="muted">Este replay não contém quadros detalhados.</div>')+'</details>';
-  view.scrollIntoView({behavior:"smooth",block:"nearest"});
+  view.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"nearest"});
  }catch(error){if(requestId===battleReplayRequest)view.innerHTML='<div class="event">'+esc(error.message||"Replay indisponível.")+'</div>';}
 }
 

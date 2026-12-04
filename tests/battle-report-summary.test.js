@@ -19,3 +19,20 @@ test("replay requests use raw IDs and only the latest response renders",()=>{
  assert.match(html,/if\(requestId!==battleReplayRequest\)return/);
  assert.match(html,/Vitória do atacante/);
 });
+
+ test("recorded attacker and defender powers compare with text and bounded bars; progression is expandable",()=>{
+ const result=summary({result:{attacker_power:120,defender_power:60},replay:{modifiers:{hero:{attackPercent:2}}}});
+ assert.match(result,/Comparação de poder/);
+ assert.match(result,/battle-power-rank higher">Maior/);
+ assert.match(result,/battle-power-rank lower">Menor/);
+ assert.match(result,/width:100%/);assert.match(result,/width:50%/);
+ assert.match(result,/<details class="event battle-report-section"><summary>Herói/);
+ assert.match(result,/não determina sozinho o vencedor/);
+ const tied=summary({result:{attacker_power:0,defender_power:0}});
+ assert.equal((tied.match(/battle-power-rank equal">Igual/g)||[]).length,2);
+ const absent=summary({result:{attacker_power:120,defender_power:"<img onerror=x>"}});
+ assert.doesNotMatch(absent,/Comparação de poder|onerror|NaN|Infinity/);
+ const extreme=summary({result:{attacker_power:Number.MAX_VALUE,defender_power:Number.MAX_VALUE}});
+ assert.doesNotMatch(extreme,/NaN|Infinity/);
+ assert.match(extreme,/width:100%/);
+});
