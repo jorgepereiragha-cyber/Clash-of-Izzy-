@@ -417,3 +417,67 @@
 @media(prefers-reduced-motion:reduce){
  .coi-fourx header .resources .resource.bump{animation:none;transition:none}
 }
+
+/* Mobile polish: stable economy figures, readable labels and lightweight input.
+   Do not change canvas geometry, 3D hit targets, balances or store layout. */
+.coi-fourx:not(.valhalla-mode-active) .resource b,
+.coi-fourx:not(.valhalla-mode-active) .stat b,
+.coi-fourx:not(.valhalla-mode-active) .queue-remaining{
+ font-variant-numeric:tabular-nums;
+}
+.coi-fourx:not(.valhalla-mode-active) .building-row .info{
+ overflow-wrap:anywhere;
+}
+.coi-fourx:not(.valhalla-mode-active) .coi-city-shortcuts a{
+ line-height:1.25;text-align:center;padding:6px 4px;
+}
+.coi-fourx:not(.valhalla-mode-active) .coi-mobile-dock a:focus-visible{
+ outline-offset:-3px;outline-color:#ffe5a9;
+}
+@media(max-width:760px){
+ .coi-fourx:not(.valhalla-mode-active) header{
+  backdrop-filter:none;
+  background:linear-gradient(180deg,#112638,#091521);
+  box-shadow:0 3px 10px #0005;
+ }
+ .coi-fourx:not(.valhalla-mode-active) header .brand img.brand-royal-seal{
+  flex:0 0 34px;width:34px;height:34px;object-fit:cover;
+ }
+ .coi-fourx:not(.valhalla-mode-active) header .resources .resource{
+  border-color:#967a4c;background:linear-gradient(160deg,#283a40,#142331);
+ }
+ .coi-fourx:not(.valhalla-mode-active) header .resources .coi-resource-label{
+  color:#e9dfcc;font-size:10px;
+ }
+ .coi-fourx:not(.valhalla-mode-active) .coi-mobile-dock a{
+  min-height:56px;line-height:1.15;font-size:11px;text-align:center;
+ }
+ .coi-fourx:not(.valhalla-mode-active) .coi-mobile-dock a:active{
+  background:#46513c;border-color:#ffe5a9;
+ }
+ .coi-fourx:not(.valhalla-mode-active) .coi-city-shortcuts a,
+ .coi-fourx:not(.valhalla-mode-active) .building-row button,
+ .coi-fourx:not(.valhalla-mode-active) .coi-command-orders a{
+  min-height:48px;
+ }
+ .coi-fourx:not(.valhalla-mode-active) .coi-command-orders span{
+  display:block;overflow:visible;overflow-wrap:anywhere;
+ }
+ .coi-fourx:not(.valhalla-mode-active) main{
+  padding-left:max(9px,env(safe-area-inset-left));
+  padding-right:max(9px,env(safe-area-inset-right));
+  padding-bottom:calc(96px + env(safe-area-inset-bottom));
+ }
+}
+@media(max-width:760px) and (hover:none){
+ .coi-fourx:not(.valhalla-mode-active) .building:hover::after{
+  animation:none;opacity:0;
+ }
+ .coi-fourx:not(.valhalla-mode-active) .queue-progress span{
+  animation:none;opacity:1;
+ }
+}
+@media(max-width:380px){
+ .coi-fourx:not(.valhalla-mode-active) .coi-mobile-dock a{font-size:10px}
+ .coi-fourx:not(.valhalla-mode-active) .coi-city-shortcuts a{font-size:11px}
+}
