@@ -237,3 +237,131 @@ test("falha no catálogo opcional não impede atualização do placar após ataq
  await expect(page.locator("#message")).toContainText("Dano: 5");
  await expect(page.locator("#attack")).toBeDisabled();
 });
+
+test("dossiê de 360px abre sem prometer saque ou perder leitura no refresh", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.addInitScript(token => localStorage.setItem("coi_game_token", token), SESSION_TOKEN);
+  await page.route("**/api/game/state", route => route.fulfill({ json: { state: { troops: [] } } }));
+  await page.route("**/api/game/event", route => route.fulfill({ json: { event: { status: "active", boss_hp_remaining: 9, boss_hp_total: 10 } } }));
+  await page.route("**/api/config/valhalla", route => route.fulfill({ json: { active: false } }));
+  await page.goto("/events.html");
+  const fenrir = page.locator('[data-event-key="wild_hunt"]');
+  const dossier = fenrir.locator("details");
+  await dossier.locator("summary").click();
+  await expect(dossier.getByText("Conceito · não jogável")).toBeVisible();
+  await expect(dossier).toContainText("três clareiras");
+  await expect(fenrir.locator("a.world-event-action")).toHaveCount(0);
+  await page.locator("#refresh").click();
+  await expect(dossier).toHaveAttribute("open", "");
+  await expect(dossier.getByText("Conceito · não jogável")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
+
+test("Anjo exige vida confirmada e formação válida antes de enviar o ataque", async ({ page }) => {
+  await page.addInitScript(token => localStorage.setItem("coi_game_token", token), SESSION_TOKEN);
+  let hp="indisponível", score=0;
+  const requests=[];
+  await page.route("**/api/game/state", route => route.fulfill({json:{state:{player:{player_id:"boss-fixture"},troops:[{unit_type:"militia",tier:1,quantity:60000}]}}}));
+  await page.route("**/api/game/event", route => route.fulfill({json:{event:{id:7,status:"active",boss_hp_remaining:hp,boss_hp_total:10},participant:{score}}}));
+  await page.route("**/api/config/valhalla", route => route.fulfill({json:{active:false}}));
+  await page.route("**/api/game/event/attack", route => {
+    requests.push(route.request().postDataJSON());
+    score=5;
+    return route.fulfill({json:{damage:5,troopsLost:1,losses:{militia_1:1}}});
+  });
+  page.on("dialog", dialog => dialog.accept());
+  await page.goto("/events.html");
+  const troops=page.getByRole("spinbutton",{name:"Quantidade de Milícia nível 1"});
+  const attack=page.locator("#attack");
+  await troops.fill("50");
+  await expect(attack).toBeDisabled();
+  await expect(page.locator("#bossHpText")).toContainText("Vida do chefe indisponível");
+  hp=9;
+  await page.locator("#refresh").click();
+  await expect(attack).toBeEnabled();
+  await troops.fill("50001");
+  await expect(attack).toBeDisabled();
+  await expect(page.locator("#attackCapacity")).toContainText("Reduza a formação");
+  expect(requests).toHaveLength(0);
+  await troops.fill("50");
+  await attack.click();
+  await expect.poll(()=>requests.length).toBe(1);
+  expect(requests[0]).toMatchObject({eventId:7,units:{militia_1:50}});
+  await expect(page.locator("#myScore")).toHaveText("5");
+  await expect(page.locator("#message")).toContainText("Tropas perdidas: 1");
+});
+
+test("artes cinematográficas carregam e a coleção não promete skin equipável", async ({ page }) => {
+  await page.setViewportSize({width:360,height:780});
+  await page.addInitScript(token => {
+    localStorage.setItem("coi_game_token", token);
+    Object.defineProperty(navigator,"userAgent",{value:navigator.userAgent+" ClashOfIzzyAndroid/1"});
+  }, SESSION_TOKEN);
+  await page.route("**/api/game/state", route => route.fulfill({json:{state:{troops:[]}}}));
+  await page.route("**/api/game/event", route => route.fulfill({json:{event:{status:"active",boss_hp_remaining:9,boss_hp_total:10}}}));
+  await page.route("**/api/config/valhalla", route => route.fulfill({json:{active:false}}));
+  await page.goto("/events.html");
+  await expect(page.locator(".world-event-cinematic")).toHaveCount(4);
+  const cosmetics=page.locator(".vigilia-collection");
+  await expect(cosmetics.locator("figure")).toHaveCount(6);
+  await expect(cosmetics).toContainText("ainda não podem ser equipadas");
+  const assets=page.locator(".world-event-cinematic img, .vigilia-gallery img");
+  const dimensions=await assets.evaluateAll(nodes=>Promise.all(nodes.map(async image=>{
+    image.loading="eager"; await image.decode(); return [image.naturalWidth,image.naturalHeight];
+  })));
+  expect(dimensions).toEqual(Array(10).fill([720,480]));
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.locator("#angel-event").scrollIntoViewIfNeeded();
+  await expect(page.locator("#angel-event .boss-art")).toHaveClass(/has-key-art/);
+  const focusTarget=cosmetics.getByRole("button",{name:"Ampliar Brasa de Arven"});
+  await focusTarget.click();
+  const zoom=page.getByRole("dialog",{name:"Brasa de Arven"});
+  await expect(zoom).toBeVisible();
+  await expect(zoom.getByRole("img")).toHaveAttribute("src","/assets/art/vigilia/brasa-de-arven.webp");
+  await expect(zoom.getByRole("button",{name:"Fechar"})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(zoom).toBeHidden();
+  await expect(focusTarget).toBeFocused();
+  if(process.env.IZZY_VISUAL_EVIDENCE) await cosmetics.screenshot({path:process.env.IZZY_VISUAL_EVIDENCE+"/colecao-no-apk.png",animations:"disabled"});
+  const previews = [
+    ["wild_hunt", "fenrir-rastro", "wild-hunt", /círculo de pedra/],
+    ["shiva", "circulo-aurora", "shiva", /fragmentos/],
+    ["khali", "khali-espelhos", "khali", /três espelhos/],
+  ];
+  for (const [key, name, , alt] of previews) {
+    const card = page.locator('[data-event-key="'+key+'"]');
+    await expect(card.locator("img")).toHaveAttribute("alt",alt);
+    await expect(card.locator(".world-event-status")).toHaveText("Em preparação");
+    await expect(card.locator("a.world-event-action")).toHaveCount(0);
+    if(process.env.IZZY_VISUAL_EVIDENCE) {
+      await card.screenshot({path:process.env.IZZY_VISUAL_EVIDENCE+"/"+name+"-na-interface.png",animations:"disabled"});
+    }
+  }
+  if(process.env.IZZY_VISUAL_EVIDENCE) {
+    await page.locator('[data-event-key="angel_of_death"]').screenshot({path:process.env.IZZY_VISUAL_EVIDENCE+"/anjo-na-interface.png",animations:"disabled"});
+  }
+  for (const [,name] of previews) await page.route("**/"+name+".webp",route=>route.abort());
+  await page.reload();
+  for (const [key,,fallback,alt] of previews) {
+    const art=page.locator('[data-event-key="'+key+'"] img');
+    await art.scrollIntoViewIfNeeded();
+    await expect(art).toHaveAttribute("src","/assets/art/events/"+fallback+".svg");
+    await expect.poll(()=>art.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+    await expect(art).not.toHaveAttribute("alt",alt);
+  }
+});
+
+
+test("navegador comum não exibe a coleção do APK nem baixa suas artes", async ({page}) => {
+  const exclusiveRequests=[];
+  page.on("request", request=>{if(/angel-eclipse|fenrir-rastro|circulo-aurora|khali-espelhos|\/vigilia\//.test(request.url()))exclusiveRequests.push(request.url());});
+  await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),SESSION_TOKEN);
+  await page.route("**/api/game/state",route=>route.fulfill({json:{state:{troops:[]}}}));
+  await page.route("**/api/game/event",route=>route.fulfill({json:{event:{status:"active",boss_hp_remaining:9,boss_hp_total:10}}}));
+  await page.route("**/api/config/valhalla",route=>route.fulfill({json:{active:false}}));
+  await page.goto("/events.html");
+  await expect(page.locator("[data-event-key=angel_of_death] img")).toHaveAttribute("src","/assets/art/events/angel-of-death-cinematic.webp");
+  await expect(page.locator(".vigilia-collection")).toBeHidden();
+  expect(await page.locator("#angelKeyArt").getAttribute("src")).toBeNull();
+  expect(exclusiveRequests).toEqual([]);
+});

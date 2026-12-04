@@ -1,7 +1,47 @@
-import { renderWorldEventCards, loadValhallaEventConfig } from "./event-catalog.js";
+import { renderWorldEventCards, loadValhallaEventConfig, eventHp, isIzzyAndroidApp } from "./event-catalog.js";
 
 const API="/api";
+const MAX_EVENT_TROOPS=50000;
 const $=id=>document.getElementById(id);
+const androidArt=isIzzyAndroidApp(navigator.userAgent);
+const angelKeyArt=androidArt?$("angelKeyArt"):null;
+if(angelKeyArt){
+ const reveal=()=>{if(angelKeyArt.naturalWidth>0)angelKeyArt.closest(".boss-art")?.classList.add("has-key-art");};
+ angelKeyArt.addEventListener("load",reveal,{once:true});
+ angelKeyArt.src=angelKeyArt.dataset.src;
+ if(angelKeyArt.complete)reveal();
+}
+if(androidArt){
+ const collection=document.querySelector(".vigilia-collection");
+ if(collection){
+  collection.hidden=false;
+  for(const image of collection.querySelectorAll("img[data-src]"))image.src=image.dataset.src;
+  const dialog=$("vigilia-zoom"), fullArt=$("vigilia-zoom-art"), title=$("vigilia-zoom-title");
+  const close=$("vigilia-zoom-close");
+  if(dialog && fullArt && title && close && typeof dialog.showModal==="function"){
+   let opener=null;
+   collection.addEventListener("click",event=>{
+    const button=event.target.closest(".vigilia-open");
+    const card=button?.closest("figure");
+    const image=button?.querySelector("img[data-src]");
+    if(!card||!image?.dataset.src||dialog.open)return;
+    opener=button;
+    title.textContent=button.getAttribute("aria-label").replace(/^Ampliar /,"");
+    fullArt.alt=image.alt;
+    fullArt.src=image.dataset.src;
+    dialog.showModal();
+    close.focus();
+   });
+   close.addEventListener("click",()=>dialog.close());
+   dialog.addEventListener("close",()=>{
+    fullArt.removeAttribute("src");
+    opener?.focus({preventScroll:true});
+    opener=null;
+   });
+  }
+ }
+}
+
 function readEventSession(){
  let readable=false;
  try{const saved=localStorage.getItem("coi_game_token");readable=true;if(saved)return {token:saved,readable};}catch{}
@@ -57,7 +97,9 @@ function dateLabel(value){return value?new Date(value).toLocaleString("pt-BR",{t
 function renderCountdown(){const event=eventState?.event;if(!event){$("countdown").textContent="Próximo ciclo será criado automaticamente.";return;}const start=Date.parse(event.starts_at),end=Date.parse(event.ends_at),now=Date.now();const target=event.status==="scheduled"?start:end;const seconds=Math.max(0,Math.floor((target-now)/1000));const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60),secs=seconds%60;const left=[days?days+"d":"",hours+"h",minutes+"m",secs+"s"].filter(Boolean).join(" ");$("countdown").textContent=event.status==="scheduled"?"Começa em "+left:event.status==="completed"?"Evento encerrado":"Termina em "+left;}
 function renderTroops(){const root=$("troops");root.replaceChildren();const troops=(state?.troops||[]).filter(row=>Number(row.quantity)>0);/* Reconcile editable selection with the latest server state; pendingAttackUnits remains immutable for retries. */selected=Object.fromEntries(troops.map(unit=>{const key=unit.unit_type+"_"+unit.tier;return [key,Math.max(0,Math.min(Number(unit.quantity),Math.floor(Number(selected[key])||0)))];}));if(!troops.length){root.append(make("div","muted","Você não possui tropas disponíveis. Treine tropas no seu reino antes do evento."));return;}for(const unit of troops){const key=unit.unit_type+"_"+unit.tier;const row=make("div","troop");const label=make("label","",(unitNames[unit.unit_type]||unit.unit_type)+" · T"+unit.tier);label.append(make("small","","Disponíveis: "+fmt(unit.quantity)));const input=make("input");input.type="number";input.min="0";input.max=String(unit.quantity);input.step="1";input.inputMode="numeric";input.setAttribute("aria-label","Quantidade de "+(unitNames[unit.unit_type]||unit.unit_type)+" nível "+unit.tier);input.value=String(Math.min(Number(selected[key]||0),Number(unit.quantity)));input.addEventListener("input",()=>{selected[key]=Math.max(0,Math.min(Number(unit.quantity),Math.floor(Number(input.value)||0)));input.value=String(selected[key]);updateAttackButton();});row.append(label,input);root.append(row);}}
 function renderLeaderboard(){const root=$("leaderboard");root.replaceChildren();const rows=eventState?.leaderboard||[];if(!rows.length){root.append(make("div","muted","Ainda não há pontuação. Seja o primeiro a enfrentar o Anjo da Morte."));return;}const table=make("table","leaderboard"),head=make("thead"),hr=make("tr");for(const label of ["Pos.","Jogador / Reino","Pontuação"]){hr.append(make("th","",label));}head.append(hr);table.append(head);const body=make("tbody");rows.forEach((player,index)=>{const tr=make("tr"),position=make("td","",index+1+"º"),name=make("td","",player.display_name+" · "+player.kingdom_name),score=make("td","",fmt(player.score));tr.append(position,name,score);body.append(tr);});table.append(body);root.append(table);}
-function updateAttackButton(){const event=eventState?.event;const retry=Boolean(pendingRequestId&&pendingAttackUnits);const legacy=Boolean(pendingRequestId&&!pendingMatches());const units=retry?pendingAttackUnits:selected;const selectedCount=Object.values(units).reduce((sum,value)=>sum+Number(value||0),0);$("attack").textContent=legacy?"⚠️ CONFIRA TENTATIVA ANTERIOR":retry?"↻ REENVIAR ATAQUE PENDENTE":"⚔️ ATACAR O ANJO DA MORTE";$("attack").disabled=busy||legacy||!currentOwner||!sessionMatches()||!event||event.status!=="active"||Number(event.boss_hp_remaining)<=0||selectedCount<1;$("discardPendingAttack").hidden=!pendingRequestId;$("discardPendingAttack").disabled=busy;}
+function updateAttackButton(){const event=eventState?.event;const retry=Boolean(pendingRequestId&&pendingAttackUnits);const legacy=Boolean(pendingRequestId&&!pendingMatches());const units=retry?pendingAttackUnits:selected;const selectedCount=Object.values(units).reduce((sum,value)=>sum+Number(value||0),0);$("attack").textContent=legacy?"⚠️ CONFIRA TENTATIVA ANTERIOR":retry?"↻ REENVIAR ATAQUE PENDENTE":"⚔️ ATACAR O ANJO DA MORTE";const hp=eventHp(event?.boss_hp_remaining);const overLimit=selectedCount>MAX_EVENT_TROOPS;
+$("attackCapacity").textContent=fmt(selectedCount)+" / "+fmt(MAX_EVENT_TROOPS)+" tropas"+(overLimit?" · Reduza a formação para atacar.":"");
+$("attack").disabled=busy||legacy||!currentOwner||!sessionMatches()||!event||event.status!=="active"||hp===null||hp===0||!Number.isSafeInteger(selectedCount)||selectedCount<1||overLimit;$("discardPendingAttack").hidden=!pendingRequestId;$("discardPendingAttack").disabled=busy;}
 const DAILY_OBJECTIVE_LABELS=Object.freeze({
  training_completed:"Concluir treinamentos de tropas",
  monster_defeated:"Derrotar monstros",
@@ -114,7 +156,12 @@ function renderDailyCalendar(){
  }
  dailyCalendarRenderKey=key;
 }
-function render(){renderDailyCalendar();renderWorldEventCards({eventState,valhallaConfig});const event=eventState?.event;if(!event){$("eventStatus").textContent="Evento aguardando calendário";$("bossHpText").textContent="O calendário mundial será sincronizado em instantes.";updateAttackButton();return;}const active=event.status==="active"&&Number(event.boss_hp_remaining)>0;const status=event.status==="scheduled"?"AGENDADO":event.status==="completed"?"ENCERRADO":Number(event.boss_hp_remaining)<=0?"CHEFE DERROTADO":"EM ANDAMENTO";$("eventStatus").textContent=status;$("schedule").textContent=dateLabel(event.starts_at)+" até "+dateLabel(event.ends_at)+" · Horário de Brasília";const hp=Math.max(0,Number(event.boss_hp_remaining||0)),max=Math.max(1,Number(event.boss_hp_total||1)),percent=Math.max(0,Math.min(100,hp/max*100));$("bossHpBar").style.width=percent+"%";$("bossHpText").textContent=fmt(hp)+" / "+fmt(max)+" pontos de vida · "+percent.toFixed(4).replace(".",",")+"% restantes";const p=eventState.participant||{};$("myScore").textContent=fmt(p.score);$("myRank").textContent=p.rank?fmt(p.rank)+"º":"—";$("myAttacks").textContent=fmt(p.attacks);$("myLosses").textContent=fmt(p.troops_lost);const essence=(state?.inventoryItems||[]).find(item=>item.item_key==="death_essence");$("myEssence").textContent=fmt(essence?.quantity);renderLeaderboard();renderCountdown();renderTroops();updateAttackButton();if(!active&&event.status==="active")message("O chefe foi derrotado. A classificação permanece aberta até o encerramento do fim de semana.");}
+function render(){renderDailyCalendar();renderWorldEventCards({eventState,valhallaConfig,androidArt});const event=eventState?.event;if(!event){$("eventStatus").textContent="Evento aguardando calendário";$("bossHpText").textContent="O calendário mundial será sincronizado em instantes.";updateAttackButton();return;}const hp=eventHp(event.boss_hp_remaining),max=eventHp(event.boss_hp_total);
+const status=event.status==="scheduled"?"AGENDADO":event.status==="completed"?"ENCERRADO":event.status!=="active"||hp===null?"AGUARDANDO SINCRONIZAÇÃO":hp===0?"CHEFE DERROTADO":"EM ANDAMENTO";
+$("eventStatus").textContent=status;$("schedule").textContent=dateLabel(event.starts_at)+" até "+dateLabel(event.ends_at)+" · Horário de Brasília";
+const percent=hp!==null&&max>0&&hp<=max?hp/max*100:null;
+$("bossHpBar").style.width=(percent??0)+"%";
+$("bossHpText").textContent=percent===null?"Vida do chefe indisponível. Atualize para conferir.":fmt(hp)+" / "+fmt(max)+" pontos de vida · "+percent.toFixed(4).replace(".",",")+"% restantes";const p=eventState.participant||{};$("myScore").textContent=fmt(p.score);$("myRank").textContent=p.rank?fmt(p.rank)+"º":"—";$("myAttacks").textContent=fmt(p.attacks);$("myLosses").textContent=fmt(p.troops_lost);const essence=(state?.inventoryItems||[]).find(item=>item.item_key==="death_essence");$("myEssence").textContent=fmt(essence?.quantity);renderLeaderboard();renderCountdown();renderTroops();updateAttackButton();if(hp===0&&event.status==="active")message("O chefe foi derrotado. A classificação permanece aberta até o encerramento do fim de semana.");}
 async function refresh(force=false){if(busy&&!force)return;if(!sessionMatches()){currentOwner=null;updateAttackButton();message("Sessão alterada. Reabra os eventos com sua conta atual.",true);return false;}const generation=++refreshGeneration;try{const [game,event,seasonConfig]=await Promise.all([request("/game/state"),request("/game/event"),withEventDeadline(signal=>loadValhallaEventConfig({signal})).catch(()=>valhallaConfig)]);if(generation!==refreshGeneration)return;state=game.state||game;if(!sessionMatches()){currentOwner=null;updateAttackButton();return false;}currentOwner=ownerOf(state);eventState=event;valhallaConfig=seasonConfig;dailyCalendarStale=false;
  const currentEventId=Number(eventState?.event?.id);
  if(pendingMatches()&&Number.isSafeInteger(currentEventId)&&currentEventId>0&&currentEventId!==pendingEventId){
@@ -130,6 +177,7 @@ async function attack(){
  const units=pendingReplay?pendingAttackUnits:Object.fromEntries(Object.entries(selected).filter(([,quantity])=>Number(quantity)>0));
  if(!Object.keys(units).length)return;
  const total=Object.values(units).reduce((sum,value)=>sum+Number(value),0);
+ if(!Number.isSafeInteger(total)||total<1||total>MAX_EVENT_TROOPS)return;
  const explanation=pendingReplay
   ?"Há uma tentativa anterior de "+fmt(total)+" tropas sem confirmação. Reenviar a MESMA composição? Se o ataque já foi registrado, ele não será duplicado. Caso contrário, poderá ser executado agora e causar perdas permanentes."
   :"Você enviará "+fmt(total)+" tropas. As baixas deste evento são permanentes. Deseja confirmar o ataque?";

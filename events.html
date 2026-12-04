@@ -69,6 +69,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
  </section>
  <section class="panel boss" id="angel-event" aria-labelledby="angel-event-title">
   <div class="boss-art">
+  <img id="angelKeyArt" class="boss-key-art" data-src="/assets/art/events/angel-eclipse.webp" alt="" width="720" height="480" loading="lazy" decoding="async">
   <svg viewBox="0 0 240 240" role="img" aria-label="Anjo da Morte, chefe lendário com asas negras e foice">
    <defs>
     <radialGradient id="death-aura"><stop offset="0" stop-color="#ff6b67" stop-opacity=".62"/><stop offset=".55" stop-color="#8e3558" stop-opacity=".25"/><stop offset="1" stop-color="#1b1427" stop-opacity="0"/></radialGradient>
@@ -130,6 +131,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
    <p class="muted">Escolha as tropas que deseja arriscar. O servidor calcula dano, pontuação e baixas. Não é possível recuperar tropas perdidas neste evento.</p>
    <div id="troops" class="troops"><div class="muted">Carregando tropas disponíveis…</div></div>
    <div class="actions">
+    <p class="muted" id="attackCapacity" aria-live="polite"></p>
     <button id="attack" type="button" disabled>⚔️ ATACAR O ANJO DA MORTE</button>
     <button id="discardPendingAttack" type="button" hidden>Descartar tentativa pendente</button>
     <button id="refresh" type="button">↻ Atualizar</button>
@@ -156,6 +158,55 @@ button:disabled{opacity:.4;cursor:not-allowed}
    <div class="reward"><b>Participação</b><small>100 diamantes · 500 mil de ouro · 30 Essências</small></div>
    <div class="reward"><b>Todos os colocados</b><small>Comida, madeira, pedra e ferro conforme sua posição</small></div>
   </div>
+ </section>
+ <section class="panel vigilia-collection" hidden aria-labelledby="vigilia-title">
+  <h2 id="vigilia-title">Coleção Vigília do Eclipse</h2>
+  <p class="muted">Prévias de heróis, castelos e dragões. As novas artes não alteram atributos. As skins desta galeria ainda não podem ser equipadas.</p>
+  <div class="vigilia-gallery">
+   <figure>
+    <button type="button" class="vigilia-open" aria-label="Ampliar Guardiã do Eclipse">
+     <img data-src="/assets/art/vigilia/guardia-eclipse.webp" alt="Guardiã de corpo inteiro, em armadura de bronze escuro com manto rubro" width="720" height="480" loading="lazy" decoding="async">
+    </button>
+    <figcaption><span>Heroína</span>Guardiã do Eclipse</figcaption>
+   </figure>
+   <figure>
+    <button type="button" class="vigilia-open" aria-label="Ampliar Marechal da Aurora">
+     <img data-src="/assets/art/vigilia/marechal-aurora.webp" alt="Marechal de corpo inteiro em armadura clara com um escudo de bronze" width="720" height="480" loading="lazy" decoding="async">
+    </button>
+    <figcaption><span>Herói</span>Marechal da Aurora</figcaption>
+   </figure>
+   <figure>
+    <button type="button" class="vigilia-open" aria-label="Ampliar Bastião do Eclipse">
+     <img data-src="/assets/art/vigilia/bastiao-eclipse.webp" alt="Fortaleza inteira em vista elevada, com muralhas escuras e telhados rubros" width="720" height="480" loading="lazy" decoding="async">
+    </button>
+    <figcaption><span>Castelo</span>Bastião do Eclipse</figcaption>
+   </figure>
+   <figure>
+    <button type="button" class="vigilia-open" aria-label="Ampliar Cidadela da Aurora">
+     <img data-src="/assets/art/vigilia/cidadela-aurora.webp" alt="Cidadela inteira em vista elevada, de pedra clara e telhados azulados" width="720" height="480" loading="lazy" decoding="async">
+    </button>
+    <figcaption><span>Castelo</span>Cidadela da Aurora</figcaption>
+   </figure>
+   <figure>
+    <button type="button" class="vigilia-open" aria-label="Ampliar Brasa de Arven">
+     <img data-src="/assets/art/vigilia/brasa-de-arven.webp" alt="Dragão robusto de escamas de cobre com asas cor de brasa" width="720" height="480" loading="lazy" decoding="async">
+    </button>
+    <figcaption><span>Dragão · Fogo</span>Brasa de Arven</figcaption>
+   </figure>
+   <figure>
+    <button type="button" class="vigilia-open" aria-label="Ampliar Aurora Glacial">
+     <img data-src="/assets/art/vigilia/aurora-glacial.webp" alt="Dragão de escamas azuis com cristas de gelo e cauda comprida" width="720" height="480" loading="lazy" decoding="async">
+    </button>
+    <figcaption><span>Dragão · Gelo</span>Aurora Glacial</figcaption>
+   </figure>
+  </div>
+  <dialog id="vigilia-zoom" aria-labelledby="vigilia-zoom-title">
+   <div class="vigilia-zoom-head">
+    <h3 id="vigilia-zoom-title"></h3>
+    <button type="button" id="vigilia-zoom-close">Fechar</button>
+   </div>
+   <img id="vigilia-zoom-art" alt="" width="720" height="480">
+  </dialog>
  </section>
 </main>
 <script type="module" src="/events.js"></script>
