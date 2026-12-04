@@ -22,7 +22,7 @@ test("portal isolado redireciona a raiz para a propaganda, sem abrir o jogo", as
   const env=mockEnv();
   const response=await portalWorker.fetch(req("/?utm_source=campanha"),env);
   assert.equal(response.status,302);
-  assert.equal(response.headers.get("location"),"https://promocao.example/portal.html?utm_source=campanha");
+  assert.equal(response.headers.get("location"),"https://promocao.example/portal?utm_source=campanha");
   assert.deepEqual(env.served,[]);
 });
 
@@ -162,4 +162,26 @@ test("HTML promocional sobrescreve cache dos assets para GET, HEAD e redirects",
   })}};
   const asset=await portalWorker.fetch(req("/styles/coi-theme.css"),assetEnv);
   assert.equal(asset.headers.get("cache-control"),"public, max-age=3600");
+});
+
+test("portal canonicaliza links antigos e tira só a atribuição do ChatGPT",async()=>{
+ const env=mockEnv();
+ for(const [path,expected] of [
+  ["/portal?utm_source=chatgpt.com","/portal"],
+  ["/portal.html?utm_source=chatgpt.com","/portal"],
+  ["/?utm_source=CHATGPT.COM","/portal"],
+  ["/index.html?utm_source=chatgpt.com&utm_source=campanha&utm_medium=email","/portal?utm_medium=email&utm_source=campanha"],
+  ["/portal?utm_source=www.chatgpt.com&ref=android","/portal?ref=android"]
+ ]){
+  const res=await portalWorker.fetch(req(path),env);
+  assert.equal(res.status,302,path);
+  assert.equal(res.headers.get("location"),"https://promocao.example"+expected,path);
+  assert.equal(res.headers.get("cache-control"),"no-store");
+ }
+ assert.deepEqual(env.served,[]);
+ for(const path of ["/portal","/portal?utm_source=campanha"]){
+  const res=await portalWorker.fetch(req(path),env); assert.equal(res.status,200,path);
+ }
+ const res=await portalWorker.fetch(req("/api/game/state?utm_source=chatgpt.com"),env);
+ assert.equal(res.status,404);
 });

@@ -32,6 +32,7 @@ test("portal runtime: official APK and checksum must be an exact unique pair",as
  assert.equal(r.officialHash.hidden,false);
  assert.equal(r.retry.hidden,true);
  assert.equal(r.official.getAttribute("aria-disabled"),undefined);
+ assert.match(r.status.textContent,/ainda aparece como Clash of Eldoria/);
 });
 test("portal runtime: commercial download fails closed on invalid release metadata or assets",async()=>{
  const cases=[];

@@ -10,7 +10,8 @@ test("official and isolated portal display exactly the same social launch metada
   assert.match(portal,/twitter:card/);
   assert.match(portal,/rel="canonical"/);
   assert.match(portal,/og:image/);
-  assert.match(portal,/O APK será oferecido quando a release oficial estiver publicada/);
+  assert.match(portal,/Portal oficial de download para Android/);
+  assert.match(portal,/rel="canonical" href="https:\/\/clash-of-izzy-portal\.jorgepereiragha\.workers\.dev\/portal"/);
 });
 test("minimal portal preserves sharing metadata without visible social menus or payment links",()=>{
  const portal=read("public-portal/portal.html");

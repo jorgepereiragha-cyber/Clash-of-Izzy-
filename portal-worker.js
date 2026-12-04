@@ -15,9 +15,18 @@ export default {
         status: 405, headers: { ...publicHeaders, "Allow": "GET, HEAD" }
       });
     }
-    if (url.pathname === "/" || url.pathname === "/index.html") {
-      const target = new URL("/portal.html", url);
-      target.search = url.search; // Preservar parâmetros UTM das campanhas.
+    const rootEntry = url.pathname === "/" || url.pathname === "/index.html";
+    const portalEntry = url.pathname === "/portal" || url.pathname === "/portal.html";
+    const chatSource = value => /^(?:www\.)?chatgpt\.com$/i.test(value.trim());
+    const sources = url.searchParams.getAll("utm_source");
+    const cleanTracking = (rootEntry || portalEntry) && sources.some(chatSource);
+    if (rootEntry || cleanTracking) {
+      const target = new URL(url);
+      target.pathname = "/portal";
+      if (cleanTracking) {
+        target.searchParams.delete("utm_source");
+        for (const value of sources) if (!chatSource(value)) target.searchParams.append("utm_source", value);
+      }
       return new Response(null, {
         status: 302,
         headers: { ...publicHeaders, "Location": target.toString() }
