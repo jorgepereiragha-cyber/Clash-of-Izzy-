@@ -80,7 +80,7 @@ async function http(base, endpoint, { method = "GET", body, cookie, bearer, orig
     data: await response.json().catch(() => ({})) };
 }
 
-test("two real local Worker sessions launch, settle once and see the same PvP report", {timeout:180000}, async()=>{
+test("real local castle-to-castle journey resumes safely after going offline", {timeout:180000}, async()=>{
  const persist=await mkdtemp(path.join(os.tmpdir(),"coi-pvp-local-"));
  const cfgFile=path.join(root,"wrangler.pvp.local-"+randomUUID()+".jsonc");
  let worker,out="";
@@ -133,10 +133,17 @@ test("two real local Worker sessions launch, settle once and see the same PvP re
    await ctx.addCookies([{name,value,url:base.replace(/^http:/,"https:")+"/",secure:true,httpOnly:true,sameSite:"Lax"}]);
    const page=await ctx.newPage();
    await page.addInitScript(token=>{
-    localStorage.setItem("coi_game_token",token);
+    if(!sessionStorage.getItem("pvp_fixture_initialized")){
+     localStorage.setItem("coi_game_token",token);
+     sessionStorage.setItem("pvp_fixture_initialized","yes");
+    }
     Object.defineProperty(navigator,"deviceMemory",{get:()=>2});
    },a.bearer);
-   await page.goto(base+"/world.html");
+   await page.goto(base+"/kingdom.html");
+   await Promise.all([
+    page.waitForURL("**/world.html"),
+    page.locator("#goMap").click({timeout:15000})
+   ]);
    const pin=page.locator('.territory-pin[data-territory-id="'+fortress.id+'"]');
    await pin.click({timeout:15000});
    assert.equal(await page.locator("#worldMap").getAttribute("data-presentation"),"overview");
@@ -164,15 +171,16 @@ test("two real local Worker sessions launch, settle once and see the same PvP re
    order=ack.request().postDataJSON();
    assert.equal(order.targetId,fortress.id);
    assert.match(order.requestId,/^[a-f0-9-]{36}$/i);
-   await ctx.close();
-  }finally{await browser.close();}
-  const post=(actor,body)=>http(base,"/api/game/action",{...actor,method:"POST",body});
+   const post=(actor,body)=>http(base,"/api/game/action",{...actor,method:"POST",body});
   const replayed=await Promise.all([post(a,order),post(a,order)]);
   assert.deepEqual(replayed.map(x=>x.status),[200,200],replayed.map(x=>JSON.stringify(x.data).slice(0,300)).join("\n"));
   const inFlight=await stateFor(a);
   assert.equal(total(inFlight),preA-15);
   const active=inFlight.marches.filter(x=>x.march_type==="attack"&&x.status==="marching");
   assert.equal(active.length,1,"retry must not debit or dispatch twice");
+  // Lose the mobile browser connection only; this isolated Worker and its clock keep running.
+  await ctx.setOffline(true);
+  await page.waitForFunction(()=>navigator.onLine===false);
   await execute("--command","UPDATE marches SET arrives_at='2000-01-01T00:00:00.000Z' WHERE id="+Number(active[0].id));
   await Promise.all([stateFor(a),stateFor(a)]);
   const afterA=await stateFor(a),afterB=await stateFor(b);
@@ -186,6 +194,15 @@ test("two real local Worker sessions launch, settle once and see the same PvP re
   assert.equal(total(afterA)+losses.attacker,preA);
   assert.equal(total(afterB)+losses.defender,preB);
   assert.equal(reportsA[0].rewards_json,"{}");
+  const reconnected=page.waitForResponse(r=>r.url().endsWith("/api/game/state")&&r.ok(),{timeout:20000});
+  await ctx.setOffline(false);
+  await reconnected;
+  await page.getByRole("link",{name:"Relatórios de batalha",exact:true}).click();
+  await page.waitForURL("**/kingdom.html#kingdomBattleHeading");
+  const report=page.locator("#battleReplayList .event").filter({hasText:"Guerra de Castelos · Ataque"});
+  await report.waitFor({state:"visible",timeout:15000});
+  assert.equal(await report.count(),1);
+  await page.waitForFunction(()=>document.activeElement?.id==="kingdomBattleHeading");
   assert.equal((await post(a,order)).status,200,"retry after settlement returns same dispatch receipt");
   assert.equal((await stateFor(a)).battleReports.filter(r=>r.battle_type==="castle_pvp").length,1);
   if(total(afterA)>0){
@@ -203,7 +220,9 @@ test("two real local Worker sessions launch, settle once and see the same PvP re
    assert.equal(returned.marches.find(x=>x.id===march.id).status,"cancelled");
    assert.equal(returned.battleReports.filter(r=>r.battle_type==="castle_pvp").length,1);
   }
-  console.log("PvP local proof: mobile map + three authenticated realms, one debit/order/report, isolated report visibility, conservation and idempotent receipts.");
+  console.log("PvP local proof: city → map → attack → offline → reconnect → one authoritative report; three authenticated realms, conservation and receipts.");
+  await ctx.close();
+  }finally{await browser.close();}
  }finally{
   if(worker&&worker.exitCode==null){worker.kill("SIGTERM");await new Promise(resolve=>{worker.once("close",resolve);setTimeout(resolve,1500).unref();});}
   await rm(cfgFile,{force:true});await rm(persist,{recursive:true,force:true});

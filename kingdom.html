@@ -422,7 +422,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 <section class="panel" id="coiMailboxPanel"><h2>✉️ Caixa de mensagens</h2><p class="muted">Mensagens, recompensas e confirmações do reino.</p><div id="kingdomMailbox" class="events" aria-live="polite"></div></section>
 <section class="panel" id="coiBackpackPanel"><h2>🎒 Mochila do reino</h2><p class="muted">Materiais do castelo, itens e recursos conquistados. Inventário salvo no servidor.</p><div id="kingdomBackpack" class="events" aria-live="polite"></div></section>
 <section class="panel"><h2>🐾 Companhia de mascotes</h2><p class="muted">Desbloqueie, ative e evolua um mascote. As habilidades passivas são aplicadas pelo servidor.</p><div class="events" id="petsList"></div><div class="muted" id="petStatus" role="status" aria-live="polite"></div></section>
-<section class="panel"><h2>📜 Relatórios e replays de batalha</h2><div class="events" id="battleReplayList"></div><div class="events" id="battleReplayView" aria-live="polite"></div></section>
+<section class="panel"><h2 id="kingdomBattleHeading" tabindex="-1">📜 Relatórios e replays de batalha</h2><div class="events" id="battleReplayList"></div><div class="events" id="battleReplayView" aria-live="polite"></div></section>
 </div></div>
 <section class="panel" style="margin-top:14px">
 <h2>👥 Jogadores do mundo</h2>
@@ -553,6 +553,7 @@ function canPersistKingdomGameToken(){
 }
 let kingdomConnectInFlight=false;
 let guestCreationUncertain=false;
+let openedBattleReportsFromLink=false;
 async function connect(){
  if(kingdomConnectInFlight)return;
  kingdomConnectInFlight=true;
@@ -603,6 +604,12 @@ async function connect(){
   game.hidden=false;
   render();
   loading.hidden=true;
+  if(!openedBattleReportsFromLink&&location.hash==="#kingdomBattleHeading"){
+   openedBattleReportsFromLink=true;
+   const heading=document.getElementById("kingdomBattleHeading");
+   heading.scrollIntoView({block:"start"});
+   heading.focus({preventScroll:true});
+  }
   setStatus(tokenPersisted?"● Reino sincronizado":"● Reino sincronizado nesta aba. Autorize o armazenamento para preservar o acesso.");
   if(!analyticsStarted){
    analyticsStarted=true;

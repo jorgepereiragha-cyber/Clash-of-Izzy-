@@ -1064,7 +1064,9 @@ async function sendMarch(marchType) {
   } catch (error) {
     if(castleAttack&&error.status>=400&&error.status<500)clearCastleAttackDraft();
     if(hunting&&error.status>=400&&error.status<500){pendingHunt=null;window.dispatchEvent(new Event("coi:refresh-monsters"));}
-    $("marchNotice").textContent = error.message;
+    $("marchNotice").textContent = castleAttack && (!error.status||error.status>=500)
+      ? "Não foi possível confirmar o ataque. Reconecte e confira as marchas e os relatórios antes de enviar outra ordem."
+      : error.message;
     setStatus(error.message, true);
   } finally {
     busy = false;
