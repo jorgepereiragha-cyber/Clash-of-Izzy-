@@ -106,3 +106,9 @@ export function worldPointVisible(point,bounds){
  if(!Number.isFinite(point?.x)||!Number.isFinite(point?.z))return false;
  return !bounds||(point.x>=bounds.minX&&point.x<=bounds.maxX&&point.z>=bounds.minZ&&point.z<=bounds.maxZ);
 }
+
+// Separate thresholds prevent flashing when a pinch hovers at the boundary.
+export function mapPresentation(zoom, previous = "overview") {
+  if (!Number.isFinite(zoom)) return "overview";
+  return zoom >= (previous === "detail" ? 1.5 : 1.7) ? "detail" : "overview";
+}

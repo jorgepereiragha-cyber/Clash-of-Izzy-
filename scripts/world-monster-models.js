@@ -67,5 +67,5 @@ export function createWorldMonsterLayer(THREE,parent,terrainHeight){
   }
   return true;
  }
- return {update,dispose(){if(disposed)return;disposed=true;clear();parent.remove(group);if(geometries)for(const geometry of Object.values(geometries))geometry.dispose();material?.dispose();}};
+ return {update,setDetailVisible(visible){group.visible=visible===true;},dispose(){if(disposed)return;disposed=true;clear();parent.remove(group);if(geometries)for(const geometry of Object.values(geometries))geometry.dispose();material?.dispose();}};
 }

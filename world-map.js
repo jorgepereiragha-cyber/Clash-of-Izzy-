@@ -2,7 +2,7 @@ import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from ".
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
 import { throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
-import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
+import { clampMapViewport, mapViewportTransform, nextMapZoom, mapPresentation, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
 import { marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
@@ -174,7 +174,14 @@ function applyMapViewport(patch = {}) {
     height: map.clientHeight,
   });
   content.style.transform = mapViewportTransform(mapViewport);
-  $("mapScale").textContent = Math.round(mapViewport.zoom * 100) + "%";
+  const scale = Math.round(mapViewport.zoom * 100) + "%";
+  if ($("mapScale").textContent !== scale) $("mapScale").textContent = scale;
+  const presentation = mapPresentation(mapViewport.zoom, map.dataset.presentation);
+  if (map.dataset.presentation !== presentation) {
+    map.dataset.presentation = presentation;
+    $("mapViewMode").textContent = presentation === "detail" ? "Detalhe" : "Visão geral";
+    window.dispatchEvent(new Event("coi:map-presentation-changed"));
+  }
 }
 function mapGestureAnchor(x, y) {
   const map = $("worldMap");
@@ -189,7 +196,16 @@ function applyAnchoredMapZoom(viewport, zoom, from, to = from) {
   }));
 }
 function changeMapZoom(delta) {
-  applyAnchoredMapZoom(mapViewport, nextMapZoom(mapViewport.zoom, delta), { x: 0, y: 0 });
+  const map = $("worldMap");
+  const selected = $("mapContent").querySelector(".territory-pin.selected,.world-monster-pin.selected,.resource-node-pin.selected");
+  const selectedRect = selected?.getBoundingClientRect();
+  const mapRect = map.getBoundingClientRect();
+  const anchor = selectedRect && selectedRect.width && selectedRect.height &&
+    selectedRect.right > mapRect.left && selectedRect.left < mapRect.right &&
+    selectedRect.bottom > mapRect.top && selectedRect.top < mapRect.bottom
+    ? mapGestureAnchor(selectedRect.left + selectedRect.width / 2, selectedRect.top + selectedRect.height / 2)
+    : { x: 0, y: 0 };
+  applyAnchoredMapZoom(mapViewport, nextMapZoom(mapViewport.zoom, delta), anchor);
 }
 function resetMapViewport() {
   mapViewport = { zoom: 1, panX: 0, panY: 0 };
@@ -276,7 +292,9 @@ function renderMap() {
         kind:"symbol",src:"/assets/art/buildings/icons.svg#"+artId,viewBox:"0 0 100 90"
       }, document);
       portrait.classList.add("territory-castle-art");
-      button.append(portrait);
+      const crest = make("span", "territory-castle-crest", "♜");
+      crest.setAttribute("aria-hidden", "true");
+      button.append(crest, portrait);
       const level = Number(territory.castle_level ?? territory.level);
       if (Number.isSafeInteger(level) && level > 0) {
         const levelBadge = make("span", "territory-castle-level", fmt(level));
@@ -287,7 +305,8 @@ function renderMap() {
     } else {
       button.append((!isThrone&&worldResourceArt(territory.resource_type,document))||make("span", "", resource.icon));
     }
-    button.append(make("small", "", territory.name));
+    const mapLabel = isCastle && territory.alliance_tag ? "["+territory.alliance_tag+"] "+territory.name : territory.name;
+    button.append(make("small", "", mapLabel));
     button.addEventListener("click", () => {
       selectedTerritoryId = territory.id;
       selectedHunt = null;
@@ -545,6 +564,13 @@ function renderDetails() {
     addStat(grid,"Requisito","Aliança · Castelo 10 · 200 tropas");
     if(throne?.phase==="contest")addStat(grid,"Ocupação para vencer",throneHoldLabel(throne.holdRequiredMinutes)+" de ocupação contínua");
   }else if (isCastle) {
+    const inspect = make("button","secondary castle-inspect","Aproximar no mapa");
+    inspect.type = "button";
+    inspect.addEventListener("click", () => {
+      if (Number(getSelectedTerritory()?.id) === Number(territory.id))
+        focusMapMarker(window.__coiWorldMapButtons?.get(Number(territory.id)));
+    });
+    root.append(inspect);
     addStat(grid, "Comandante", territory.commander_name || "Comandante");
     addStat(grid, "Poder", fmt(territory.power));
     addStat(grid, "Nível do castelo", fmt(territory.castle_level || territory.level || 1));
@@ -562,7 +588,8 @@ function renderDetails() {
   $("marchHint").textContent = isThrone
     ? "Guerra do Trono: alianças rivais, cerco de tropas e "+throneHoldLabel(state?.throne?.holdRequiredMinutes)+" de ocupação para coroação."
     : isCastle
-    ? "Castelo de outro comandante detectado. Você pode consultar comandante, poder e aliança; o envio de ataques PvP será ativado na Fase 10."
+    ? territoryOwner(territory) === "Seu reino" ? "Seu castelo é o ponto de partida das marchas." :
+      "Castelo disponível para consulta. Ataque entre castelos não está disponível nesta versão."
     : territory.owner_kingdom_id && territoryOwner(territory) === "Outro reino"
       ? "Este território pertence a outro jogador e não está disponível para coleta."
       : "Escolha as tropas e uma ação. O servidor confirma custos, disponibilidade e resultado.";
