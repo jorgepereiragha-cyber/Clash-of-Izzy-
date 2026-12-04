@@ -20,6 +20,7 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
+import android.webkit.CookieManager;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
@@ -107,6 +108,7 @@ public final class MainActivity extends Activity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(8, 24, 49));
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true); // O motor web do jogo requer JavaScript.
         // The trusted site detects the Android shell and requests Credential Manager,
