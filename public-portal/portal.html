@@ -43,6 +43,10 @@ h1 .golden{color:var(--gold);text-shadow:0 1px 0 #ffe7a8,0 5px 24px #050a16}
 .download-panel{margin-inline:auto;width:min(100%,450px);padding:clamp(12px,3vw,20px);border:1px solid #dfbf785e;border-radius:16px;background:#0a1324f2;box-shadow:0 12px 32px #0007}
 .install-note{margin:0;color:#dcd6c7;font-size:13px;text-wrap:balance}
 .portal-edition{margin:0;color:#f3ddb4;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.purchase-support{width:min(100%,450px);margin:12px auto 0;padding:12px 16px;border:1px solid #dfbf785e;border-radius:12px;background:#0a1324f2}
+.purchase-support h2{font-size:17px;margin:0 0 5px;color:#fff1d7}.purchase-support p{font-size:13px;margin:5px 0;color:#e5d8c2}
+.purchase-support a{min-height:44px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #a6d9b4;border-radius:10px;padding:8px 14px;color:#e6ffec;background:#143626;font-weight:750;text-decoration:none}
+.purchase-support a:focus-visible{outline:3px solid #fff4dd;outline-offset:3px}
 [hidden]{display:none!important}
 @media(max-width:800px){
  .royal-hero{gap:24px}
@@ -86,6 +90,13 @@ h1 .golden{color:inherit;text-shadow:inherit}
       <a id="checksum-link" hidden class="checksum">Verificar SHA-256 do APK oficial</a>
       <p class="install-note">Canal oficial de download. O jogo é no aplicativo Android e requer internet.</p>
     </div>
+    <section id="purchase-support" class="purchase-support" hidden aria-labelledby="purchase-support-title">
+      <h2 id="purchase-support-title">Equipe de suporte de compras</h2>
+      <p>Para solicitar um pacote, informe o <strong>ID do jogador</strong> e o <strong>número ou nome do pacote</strong> na conversa.</p>
+      <a id="purchase-support-link" rel="noopener noreferrer" referrerpolicy="no-referrer" target="_blank">Falar no WhatsApp</a>
+      <p id="purchase-support-number"></p>
+      <p>O site não recebe pagamentos. Nunca envie senha, código de acesso ou dados do cartão.</p>
+    </section>
   </section>
 </main>
 <script>
@@ -190,6 +201,22 @@ h1 .golden{color:inherit;text-shadow:inherit}
     void findOfficialApk();
   });
   void findOfficialApk();
+})();
+</script>
+<script id="purchase-contact-script">
+(async () => {
+  try {
+    const response = await fetch("/contato-compras.json", { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+    if (!response.ok) return;
+    const config = await response.json();
+    if (typeof config?.number !== "string") return;
+    const match = /^55([1-9]\d)(\d{4,5})(\d{4})$/.exec(config.number);
+    if (!match) return;
+    const message = "Olá, equipe de suporte de compras do Clash of Izzy!\nID do jogador: \nNúmero ou nome do pacote: ";
+    document.getElementById("purchase-support-link").href = "https://wa.me/" + match[0] + "?text=" + encodeURIComponent(message);
+    document.getElementById("purchase-support-number").textContent = "+55 " + match[1] + " " + match[2] + "-" + match[3];
+    document.getElementById("purchase-support").hidden = false;
+  } catch { /* Download permanece disponível sem contato configurado. */ }
 })();
 </script>
 </body>

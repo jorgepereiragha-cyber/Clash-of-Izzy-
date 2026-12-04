@@ -45,7 +45,7 @@ jobs:
         if: steps.available.outputs.ready == 'true'
         run: |
           node --check portal-worker.js
-          node --test tests/portal-isolation.test.js tests/portal-access-runtime.test.mjs
+          node --test tests/portal-isolation.test.js tests/portal-access-runtime.test.mjs tests/portal-contact-runtime.test.mjs
           python3 - <<'PY'
           from pathlib import Path
           root = Path("public-portal")
@@ -79,7 +79,19 @@ jobs:
           PY
       - name: Publicar somente o Worker promocional, sem banco D1
         if: steps.available.outputs.ready == 'true'
-        run: npx wrangler --config wrangler.portal.jsonc deploy
+        shell: bash
+        env:
+          PORTAL_PURCHASE_WHATSAPP: ${{ secrets.PORTAL_PURCHASE_WHATSAPP }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ -n "${PORTAL_PURCHASE_WHATSAPP:-}" ]]; then
+            [[ "$PORTAL_PURCHASE_WHATSAPP" =~ ^55[1-9][0-9][0-9]{8,9}$ ]] || {
+              echo "::error::Contato do portal inválido. A implantação não foi iniciada."; exit 1;
+            }
+            args+=(--var "PORTAL_PURCHASE_WHATSAPP:$PORTAL_PURCHASE_WHATSAPP")
+          fi
+          npx wrangler --config wrangler.portal.jsonc deploy "${args[@]}"
       - name: Verificar pagina e bloquear rotas internas no host promocional
         if: steps.available.outputs.ready == 'true'
         shell: bash
@@ -104,6 +116,26 @@ jobs:
             test "$status" = "404" || { echo "::error::$path respondeu $status, esperado 404"; exit 1; }
           done
           echo "Portal publicado e URLs internas bloqueadas no host de propaganda."
+      - name: Conferir contato de compras se configurado, sem registrar o número
+        shell: bash
+        env:
+          PORTAL_PURCHASE_WHATSAPP: ${{ secrets.PORTAL_PURCHASE_WHATSAPP }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PORTAL_PURCHASE_WHATSAPP:-}" ]]; then exit 0; fi
+          address="https://clash-of-izzy-portal.jorgepereiragha.workers.dev/contato-compras.json"
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 15 "$address" | node -e '
+              const fs=require("node:fs");
+              try { const x=JSON.parse(fs.readFileSync(0,"utf8"));
+                if(x.number===process.env.PORTAL_PURCHASE_WHATSAPP) process.exit(0);
+              } catch {}
+              process.exit(1);
+            '; then echo "Contato de compras conferido."; exit 0; fi
+            if [[ "$attempt" -lt 3 ]]; then sleep 4; fi
+          done
+          echo "::error::O contato publicado não corresponde à configuração aprovada."
+          exit 1
       - name: Comprovar hashes dos assets promocionais publicados (somente GET)
         shell: bash
         run: |

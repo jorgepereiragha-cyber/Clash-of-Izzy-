@@ -1,4 +1,4 @@
-// Apenas marketing e downloads: sem rotas de jogo, login, pagamentos ou APIs.
+// Marketing, download e contato público. Sem login, gameplay ou recebimento de pagamento.
 // Deploy separado do Worker principal que atende o aplicativo Android.
 const PUBLIC_FILES = new Set([
   "/portal", "/portal.html", "/apoie", "/apoie.html", "/favicon.svg",
@@ -36,6 +36,13 @@ export default {
         status: 302,
         headers: { ...publicHeaders, "Location": target.toString() }
       });
+    }
+    if (url.pathname === "/contato-compras.json") {
+      // Configuração pública de contato. Nunca aceita nem persiste dados de jogador.
+      const digits = /^[5]5([1-9]\d)(\d{4,5})(\d{4})$/.exec(env.PORTAL_PURCHASE_WHATSAPP || "");
+      const contact = !url.search && digits ? { number: digits[0] } : null;
+      const response = { status: contact ? 200 : 404, headers: { ...publicHeaders, "Content-Type": "application/json; charset=utf-8" } };
+      return new Response(request.method === "HEAD" ? null : JSON.stringify(contact ?? { error: "Contato não configurado." }), response);
     }
     if (!PUBLIC_FILES.has(url.pathname)) {
       return new Response("Página indisponível neste endereço. Instale o app Android pelo portal oficial.", {

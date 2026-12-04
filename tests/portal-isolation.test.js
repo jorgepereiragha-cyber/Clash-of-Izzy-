@@ -198,3 +198,23 @@ test("portal não envia o endereço de origem e não habilita recursos sensívei
  assert.match(portal,/<meta name="referrer" content="no-referrer">/);
  assert.match(portal,/referrerPolicy: "no-referrer"/);
 });
+
+test("contato de compras expõe só o número de atendimento validado e não recebe pedidos",async()=>{
+ const env=mockEnv();
+ const address="/contato-compras.json";
+ const missing=await portalWorker.fetch(req(address),env);
+ assert.equal(missing.status,404);
+ env.PORTAL_PURCHASE_WHATSAPP="55 11 0000-0000";
+ assert.equal((await portalWorker.fetch(req(address),env)).status,404);
+ env.PORTAL_PURCHASE_WHATSAPP="5511900000000"; // número sintético, nunca usado para enviar mensagem
+ const result=await portalWorker.fetch(req(address),env);
+ assert.equal(result.status,200);
+ assert.deepEqual(await result.json(),{number:env.PORTAL_PURCHASE_WHATSAPP});
+ assert.equal(result.headers.get("cache-control"),"no-store");
+ assert.equal(result.headers.get("referrer-policy"),"no-referrer");
+ assert.equal((await portalWorker.fetch(req(address,"HEAD"),env)).body,null);
+ assert.equal((await portalWorker.fetch(req(address,"POST"),env)).status,405);
+ assert.equal((await portalWorker.fetch(req(address+"?player=test"),env)).status,404);
+ assert.equal((await portalWorker.fetch(req("/api/game/state"),env)).status,404);
+ assert.deepEqual(env.served,[]);
+});
