@@ -174,16 +174,49 @@ test("real local castle-to-castle journey resumes safely after going offline", {
    assert.equal(await page.locator("#mapViewMode").textContent(),"Visão geral");
    await page.getByRole("button",{name:"Aproximar no mapa",exact:true}).click();
    assert.equal(await page.locator("#mapViewMode").textContent(),"Detalhe");
+   const beforeDispatch=await stateFor(a);
+   const activeAttacks=s=>s.marches.filter(m=>m.march_type==="attack"&&m.status==="marching");
+   assert.equal(activeAttacks(beforeDispatch).length,0);
+   const actionPattern="**/api/game/action";
+   let dropped=null, firstServerStatus=null;
+   const loseResponse=async route=>{
+    // Forward the real request to the isolated Worker, then drop only its reply.
+    dropped=route.request().postDataJSON();
+    try{
+     const processed=await route.fetch({timeout:10000});
+     firstServerStatus=processed.status();
+    }finally{await route.abort("connectionreset");}
+   };
+   await page.route(actionPattern,loseResponse,{times:1});
    await page.locator("#march-unit-militia").fill("15");
+   const attack=page.getByRole("button",{name:"⚔ Atacar castelo",exact:true});
    page.once("dialog",dialog=>dialog.accept());
+   await attack.click({timeout:15000});
+   await page.waitForFunction(()=>document.getElementById("marchNotice").textContent.includes("Não foi possível confirmar o ataque"));
+   assert.equal(firstServerStatus,200,"Worker accepted before the phone lost the response");
+   assert.equal(dropped.targetId,fortress.id);
+   assert.match(dropped.requestId,/^[a-f0-9-]{36}$/i);
+   const committed=await stateFor(a);
+   assert.equal(activeAttacks(committed).length,1);
+   assert.equal(total(committed),total(beforeDispatch)-15);
+   const beforeStack=beforeDispatch.troops.find(t=>t.unit_type==="militia"&&t.tier===1);
+   const committedStack=committed.troops.find(t=>t.unit_type==="militia"&&t.tier===1);
+   assert.equal(Number(committedStack.quantity),Number(beforeStack.quantity)-15);
+   assert.equal(committedStack.wounded,beforeStack.wounded);
+   const committedId=activeAttacks(committed)[0].id;
    const [ack]=await Promise.all([
     page.waitForResponse(r=>r.url().endsWith("/api/game/action")&&r.request().method()==="POST",{timeout:15000}),
-    page.getByRole("button",{name:"⚔ Atacar castelo",exact:true}).click({timeout:15000})
+    attack.click({timeout:15000})
    ]);
-   assert.equal(ack.status(),200);
    order=ack.request().postDataJSON();
-   assert.equal(order.targetId,fortress.id);
-   assert.match(order.requestId,/^[a-f0-9-]{36}$/i);
+   assert.deepEqual(order,dropped,"the UI retries the same formation using the same key");
+   assert.equal(ack.status(),200);
+   assert.equal(activeAttacks((await ack.json()).state)[0].id,committedId);
+   await page.waitForFunction(()=>document.getElementById("marchNotice").textContent.includes("Marcha registrada"));
+   const confirmed=await stateFor(a);
+   assert.deepEqual(activeAttacks(confirmed).map(m=>m.id),[committedId]);
+   assert.deepEqual(confirmed.troops,committed.troops);
+   console.log("Resposta perdida: antes 0 marchas; após gravação 1 marcha e 15 milícias reservadas; reenvio confirmou a mesma marcha sem novo débito.");
    const post=(actor,body)=>http(base,"/api/game/action",{...actor,method:"POST",body});
   const replayed=await Promise.all([post(a,order),post(a,order)]);
   assert.deepEqual(replayed.map(x=>x.status),[200,200],replayed.map(x=>JSON.stringify(x.data).slice(0,300)).join("\n"));
