@@ -141,3 +141,44 @@ test("beta opens a clear row when every candidate slot is occupied",async()=>{
   assert.equal(await ensureKingdom(env,"overflow_a"),ids[0]);
  }finally{sql.close()}
 });
+
+
+test("welcome shield is granted once on fresh beta foundation and never renewed",async()=>{
+ const {sql,env}=fixture();
+ try{
+  env.ENVIRONMENT="beta";
+  const legacy=await ensureKingdom(env,"shield_legacy");
+  const read=id=>sql.prepare("SELECT shield_until FROM world_territories WHERE territory_key=?").get("kingdom_castle_"+id).shield_until;
+  assert.equal(read(legacy),null);
+  env.CASTLE_PVP_ENABLED="true";
+  env.CASTLE_SHIELDS_ENABLED="true";
+  assert.equal(await ensureKingdom(env,"shield_legacy"),legacy);
+  assert.equal(read(legacy),null);
+  const [a,b]=await Promise.all([ensureKingdom(env,"shield_new"),ensureKingdom(env,"shield_new")]);
+  assert.equal(a,b);
+  const until=read(a);
+  assert.ok(Math.abs(Date.parse(until)-Date.now()-28800000)<5000);
+  assert.equal(await ensureKingdom(env,"shield_new"),a);
+  assert.equal(read(a),until);
+  sql.prepare("UPDATE world_territories SET shield_until=? WHERE territory_key=?").run("2000-01-01T00:00:00Z","kingdom_castle_"+a);
+  await ensureKingdom(env,"shield_new");
+  assert.equal(read(a),"2000-01-01T00:00:00Z");
+  env.ENVIRONMENT="production";
+  const prod=await ensureKingdom(env,"shield_prod");
+  assert.equal(read(prod),null);
+ }finally{sql.close()}
+});
+
+test("failed foundation rolls back welcome protection with the new kingdom",async()=>{
+ const {sql,env,fail,recover}=fixture();
+ try{
+  Object.assign(env,{ENVIRONMENT:"beta",CASTLE_PVP_ENABLED:"true",CASTLE_SHIELDS_ENABLED:"true"});
+  fail();
+  await assert.rejects(()=>ensureKingdom(env,"shield_rollback"),/Injected foundation failure/);
+  assert.equal(count(sql,"kingdoms"),0);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM world_territories WHERE territory_kind='castle'").get().n,0);
+  recover();
+  const id=await ensureKingdom(env,"shield_rollback");
+  assert.ok(Math.abs(Date.parse(sql.prepare("SELECT shield_until FROM world_territories WHERE territory_key=?").get("kingdom_castle_"+id).shield_until)-Date.now()-28800000)<5000);
+ }finally{sql.close()}
+});
