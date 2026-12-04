@@ -5,7 +5,12 @@ const PUBLIC_FILES = new Set([
   "/styles/coi-theme.css", "/assets/brand/hero-emblem.svg", "/assets/brand/royal-king.webp",
   "/assets/brand/eldoria-keep.webp", "/assets/brand/eldoria-keep-cinematic.webp"
 ]);
-const publicHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+const publicHeaders = {
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()"
+};
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);

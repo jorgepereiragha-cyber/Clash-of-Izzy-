@@ -185,3 +185,16 @@ test("portal canonicaliza links antigos e tira só a atribuição do ChatGPT",as
  const res=await portalWorker.fetch(req("/api/game/state?utm_source=chatgpt.com"),env);
  assert.equal(res.status,404);
 });
+
+test("portal não envia o endereço de origem e não habilita recursos sensíveis",async()=>{
+ const env=mockEnv();
+ for(const uri of ["/portal","/portal?utm_source=chatgpt.com","/api/game/state"]){
+  const result=await portalWorker.fetch(req(uri),env);
+  assert.equal(result.headers.get("Referrer-Policy"),"no-referrer");
+  assert.equal(result.headers.get("Permissions-Policy"),"camera=(), microphone=(), geolocation=(), payment=()");
+  assert.equal(result.headers.get("Set-Cookie"),null);
+ }
+ const portal=await readFile(new URL("../portal.html",import.meta.url),"utf8");
+ assert.match(portal,/<meta name="referrer" content="no-referrer">/);
+ assert.match(portal,/referrerPolicy: "no-referrer"/);
+});
