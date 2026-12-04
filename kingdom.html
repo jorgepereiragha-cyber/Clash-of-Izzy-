@@ -32,7 +32,9 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 .queue-card strong{color:#f5edda}.queue-card small{color:var(--muted)}
 .queue-progress{height:7px;overflow:hidden;border-radius:999px;background:#26394d}
 .queue-progress span{display:block;height:100%;background:linear-gradient(90deg,#9a682d,#e7bd68);width:0%;transition:width .9s linear;animation:queue-pulse 1.7s ease-in-out infinite alternate}
-.queue-remaining{color:#f1c46a;font-weight:800;font-variant-numeric:tabular-nums}
+.queue-remaining{color:#f1c46a;font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.queue-remaining[data-queue-status="pending"],.queue-remaining[data-queue-status="unknown"]{color:var(--muted)}
+.queue-card:has(.queue-remaining[data-queue-status="pending"]) .queue-progress span,.queue-card:has(.queue-remaining[data-queue-status="unknown"]) .queue-progress span{animation:none;transition:none;background:#71839a}
 .queue-form{display:grid;gap:8px;margin-top:10px}
 .queue-form label{font-size:12px;color:var(--muted)}
 .queue-form button{width:100%}
@@ -1289,20 +1291,32 @@ function queueProgressPercent(startedAt,completesAt,now=Date.now()){
  if(!Number.isFinite(started)||!Number.isFinite(completes)||completes<=started)return 0;
  return Math.round(Math.max(0,Math.min(100,((now-started)/(completes-started))*100)));
 }
+// A countdown is only a visual estimate. A running order remains pending
+// until the server returns the new state; invalid timestamps are not completion.
+function queueTimingView(startedAt,completesAt,now=Date.now()){
+ const started=Date.parse(startedAt||""),completionTime=Date.parse(completesAt||"");
+ if(!Number.isFinite(now)||!Number.isFinite(started)||!Number.isFinite(completionTime)||completionTime<=started)
+  return {progress:0,label:"Horário indisponível",status:"unknown",arrival:"Previsão indisponível"};
+ const remaining=Math.max(0,Math.ceil((completionTime-now)/1000));
+ return {progress:queueProgressPercent(startedAt,completesAt,now),
+  label:remaining===0?"Aguardando confirmação":formatDuration(remaining),
+  status:remaining===0?"pending":"running",
+  arrival:"Previsão: "+new Date(completionTime).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})};
+}
 function renderQueues(){
  const root=document.getElementById("queues");
  const active=(state?.queues||[]).filter(q=>q.status==="running");
+ const now=Date.now();
  const labels={construction:"Construção",training:"Treinamento",research:"Pesquisa"};
  const targets={castle:"Castelo",barracks:"Quartel",farm:"Fazenda",quarry:"Pedreira",lumber_mill:"Serraria",iron_mine:"Mina de ferro",academy:"Academia",militia:"Milícia",swordsman:"Espadachim",spearman:"Lanceiro",archer:"Arqueiro",crossbowman:"Besteiro",cavalry:"Cavalaria",knight:"Cavaleiro",mage:"Mago",catapult:"Catapulta",ram:"Aríete",trebuchet:"Trabuquete",economy:"Economia",military:"Doutrina militar",construction:"Engenharia",defense:"Defesa",gear_forging:"Metalurgia rúnica",gear_ward:"Runas de proteção",gear_vitality:"Forja vital",gear_logistics:"Logística rúnica"};
  if(!active.length){root.innerHTML='<div class="muted">Nenhuma ordem em andamento. Construção, treinamento e pesquisa podem funcionar em paralelo.</div>';return;}
  root.innerHTML=active.map(q=>{
-   const completionTime=Date.parse(q.completes_at||"");
-   const remaining=Number.isFinite(completionTime)?Math.max(0,Math.ceil((completionTime-Date.now())/1000)):0;
+   const timing=queueTimingView(q.started_at,q.completes_at,now);
    const target=targets[q.target_key]||q.target_key;
    const queueLabel=labels[q.queue_type]||q.queue_type;
    const detail=q.queue_type==="construction"?"Nível "+q.to_level:q.queue_type==="training"?"Quantidade: "+fmt(q.quantity):"Nível "+q.to_level;
-   const progress=queueProgressPercent(q.started_at,q.completes_at);
-   return '<div class="queue-card"><strong>'+esc(queueLabel)+' · '+esc(target)+(q.queue_slot?' · Fila '+q.queue_slot:'')+'</strong><small>'+esc(detail)+' · termina em '+new Date(q.completes_at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+'</small><span class="queue-remaining" data-started="'+esc(q.started_at)+'" data-completes="'+esc(q.completes_at)+'">'+formatDuration(remaining)+'</span><div class="queue-progress" role="progressbar" aria-label="Progresso: '+esc(queueLabel)+' - '+esc(target)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><span data-progress style="width:'+progress+'%"></span></div></div>';
+   const progress=timing.progress;
+   return '<div class="queue-card"><strong>'+esc(queueLabel)+' · '+esc(target)+(q.queue_slot?' · Fila '+esc(q.queue_slot):'')+'</strong><small>'+esc(detail)+' · '+esc(timing.arrival)+'</small><span class="queue-remaining" data-queue-status="'+timing.status+'" data-started="'+esc(q.started_at)+'" data-completes="'+esc(q.completes_at)+'">'+esc(timing.label)+'</span><div class="queue-progress" role="progressbar" aria-label="Progresso: '+esc(queueLabel)+' - '+esc(target)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'" aria-valuetext="'+esc(timing.label)+'"><span data-progress style="width:'+progress+'%"></span></div></div>';
  }).join("");
 }
 async function refreshQueueState(){
@@ -1429,14 +1443,17 @@ let queueRefreshTimer = null;
 function updateQueueClock() {
  if (document.hidden) return;
  const now=Date.now();
- document.querySelectorAll("[data-completes]").forEach(el=>{
-  const completionTime=Date.parse(el.dataset.completes||"");
-  const remaining=Number.isFinite(completionTime)?Math.max(0,Math.ceil((completionTime-now)/1000)):0;
-  el.textContent=formatDuration(remaining);
-  const progress=queueProgressPercent(el.dataset.started,el.dataset.completes,now);
+ document.querySelectorAll("#queues .queue-remaining[data-completes]").forEach(el=>{
+  const timing=queueTimingView(el.dataset.started,el.dataset.completes,now);
+  if(el.textContent!==timing.label)el.textContent=timing.label;
+  el.dataset.queueStatus=timing.status;
+  const progress=timing.progress;
   const bar=el.closest(".queue-card")?.querySelector("[data-progress]");
   if(bar)bar.style.width=progress+"%";
-  if(bar?.parentElement)bar.parentElement.setAttribute("aria-valuenow",String(progress));
+  if(bar?.parentElement){
+   bar.parentElement.setAttribute("aria-valuenow",String(progress));
+   bar.parentElement.setAttribute("aria-valuetext",timing.label);
+  }
  });
 }
 function stopQueueTimers() {
