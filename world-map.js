@@ -75,6 +75,7 @@ let mapPanStart = null;
 let mapPinchStart = null;
 const requestedTerritorySearch = new URLSearchParams(location.search).get("search") || "";
 let requestedTerritoryApplied = false;
+let playerChoseMapTarget = false;
 const normalizeTerritorySearch = value => String(value || "").normalize("NFKD").replace(/[\p{M}]/gu, "").toLocaleLowerCase("pt-BR").trim();
 
 function setStatus(message, error = false) {
@@ -155,6 +156,7 @@ export function focusMapMarker(marker) {
 export function setResourceExpedition(node) {
   selectedResourceNode = node;
   if (node) {
+    playerChoseMapTarget = true;
     selectedTerritoryId = null;
     selectedHunt = null;
     window.dispatchEvent(new Event("coi:resource-node-selected"));
@@ -385,6 +387,7 @@ function renderMap() {
     }
     if(!reused){
       button.addEventListener("click", () => {
+        playerChoseMapTarget = true;
         selectedTerritoryId = id;
         selectedHunt = null;
         selectedResourceNode = null;
@@ -446,6 +449,7 @@ window.addEventListener("coi:monster-selected",({detail})=>{
   selectedHunt=detail.monster?detail:null;
   if(!state)return;
   if(selectedHunt){
+    playerChoseMapTarget=true;
     selectedTerritoryId=null;
     selectedResourceNode=null;
   }
@@ -626,7 +630,36 @@ function imperialThroneArt(){
 function throneHoldLabel(minutes) {
   return Number.isSafeInteger(minutes) && minutes>0 ? fmt(minutes)+" minutos" : "tempo definido pelo servidor";
 }
+function renderMapTargetPreview() {
+  const preview=$("worldTargetPreview");
+  if(!preview)return;
+  const territory=getSelectedTerritory();
+  const monster=selectedHunt?.monster;
+  const node=selectedResourceNode;
+  const target=monster||node||territory;
+  const name=target?.name||target?.label;
+  preview.hidden=!playerChoseMapTarget||!name;
+  if(preview.hidden)return;
+  const isCastle=territory?.territory_kind==="castle";
+  const rival=Boolean(isCastle&&territoryOwner(territory)==="Outro reino");
+  const label=monster?"Criatura":node?"Ponto de coleta":rival?"Castelo rival":isCastle?"Castelo":territory?.territory_kind==="throne"?"Trono Imperial":"Território";
+  const level=Number(target.level??target.castle_level);
+  const x=target.x??target.map_x,z=target.z??target.map_y;
+  const meta=[label,Number.isSafeInteger(level)&&level>0?"Nível "+fmt(level):null,
+    Number.isSafeInteger(x)&&Number.isSafeInteger(z)?"X "+fmt(x)+" · Z "+fmt(z):null].filter(Boolean).join(" · ");
+  const action=rival&&state?.castlePvpEnabled===true?"Preparar ataque":monster?"Ver caçada":"Ver ações";
+  for(const [id,value] of [["worldTargetPreviewName",name],["worldTargetPreviewMeta",meta],["worldTargetPreviewAction",action]]){
+    const element=$(id);
+    if(element.textContent!==value)element.textContent=value;
+  }
+}
+$("worldTargetPreviewAction")?.addEventListener("click",()=>{
+  $("worldTargetHeading").scrollIntoView({block:"start"});
+  $("worldTargetHeading").focus({preventScroll:true});
+});
+
 function renderDetails() {
+  renderMapTargetPreview();
   const root = $("territoryDetails");
   root.replaceChildren();
   const territory = getSelectedTerritory();
@@ -878,6 +911,7 @@ function returnToCastleMap({ preserveTarget = false } = {}) {
   sectorRefreshGate.invalidate();
   mapSector=null;
   if(!preserveTarget){
+    playerChoseMapTarget=false;
     selectedTerritoryId=null;
     selectedHunt=null;
     selectedResourceNode=null;
@@ -901,6 +935,7 @@ async function visitSector(x,z,after=0,{background=false}={}) {
       if(sector.region!==state.kingdom.map_region)return;
       mapSector={...sector,after};
       if(!background){
+        playerChoseMapTarget=false;
         selectedTerritoryId=null;
         selectedHunt=null;
         selectedResourceNode=null;
@@ -944,6 +979,7 @@ function applyWorldState(response){
     realmRefreshGate.invalidate();
     sectorRefreshGate.invalidate();
     mapSector=null;
+    playerChoseMapTarget=false;
   }
   if(oldThrone&&Number(oldThrone.realmId)===Number(state?.kingdom?.map_region||1))
     state.throne=oldThrone;
@@ -953,7 +989,7 @@ function applyWorldState(response){
     const match = territories.find(item => normalizeTerritorySearch(item.name) === query)
       || territories.find(item => normalizeTerritorySearch(item.name).startsWith(query))
       || territories.find(item => normalizeTerritorySearch(item.name).includes(query));
-    if (match) selectedTerritoryId = match.id;
+    if (match){ selectedTerritoryId = match.id; playerChoseMapTarget=true; }
     requestedTerritoryApplied = true;
   }
   if (!mapSector&&!selectedHunt&&!selectedResourceNode&&!getSelectedTerritory()&&state.territories?.length) selectedTerritoryId = state.territories[0].id;

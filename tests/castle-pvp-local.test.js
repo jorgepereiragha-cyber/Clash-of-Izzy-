@@ -145,7 +145,13 @@ test("real local castle-to-castle journey resumes safely after going offline", {
     page.locator("#goMap").click({timeout:15000})
    ]);
    const pin=page.locator('.territory-pin[data-territory-id="'+fortress.id+'"]');
+   assert.equal(await page.locator("#worldTargetPreview").isVisible(),false);
    await pin.click({timeout:15000});
+   assert.equal(await page.locator("#worldTargetPreviewName").textContent(),fortress.name);
+   assert.match(await page.locator("#worldTargetPreviewMeta").textContent(),/Castelo rival/);
+   await page.getByRole("button",{name:"Preparar ataque",exact:true}).click();
+   assert.equal(await page.locator("#worldTargetHeading").evaluate(el=>document.activeElement===el),true);
+   assert.equal((await stateFor(a)).marches.filter(m=>m.march_type==="attack").length,0,"opening the target must not send troops");
    assert.equal(await page.locator("#worldMap").getAttribute("data-presentation"),"overview");
    assert.equal(await pin.getAttribute("aria-pressed"),"true");
    const originalViewport=page.viewportSize();
