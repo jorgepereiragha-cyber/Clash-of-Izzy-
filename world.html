@@ -175,6 +175,34 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
  #eldoriaPresence{font-size:11px}
  .world-map{scroll-margin-top:12px;height:clamp(320px,85vw,460px)}
 }
+
+/* Tactical HUD: keep map coordinates and hit targets independent of presentation. */
+body:not(.valhalla-mode-active) .map-scale,
+body:not(.valhalla-mode-active) .resource b,
+body:not(.valhalla-mode-active) .stat b{font-variant-numeric:tabular-nums}
+body:not(.valhalla-mode-active) .map-controls button{min-width:48px;min-height:48px}
+body:not(.valhalla-mode-active) .map-hint{font-size:12px;line-height:1.45}
+body:not(.valhalla-mode-active) .legend{line-height:1.4;gap:8px 12px}
+body:not(.valhalla-mode-active) .legend span{color:#e0e7eb}
+@media(max-width:600px){
+ body:not(.valhalla-mode-active) main{
+  padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));
+  padding-bottom:calc(30px + env(safe-area-inset-bottom));
+ }
+ body:not(.valhalla-mode-active) header{
+  padding-top:max(10px,env(safe-area-inset-top));
+  background:linear-gradient(180deg,#112638,#091521);
+ }
+ body:not(.valhalla-mode-active) .map-controls{gap:6px}
+ body:not(.valhalla-mode-active) .map-discovery select,
+ body:not(.valhalla-mode-active) .map-discovery button,
+ body:not(.valhalla-mode-active) .map-sector button{min-height:48px}
+ body:not(.valhalla-mode-active) .realm-tile{padding:10px}
+ body:not(.valhalla-mode-active) .troop-row label{min-width:0;overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce){
+ body:not(.valhalla-mode-active) .map-content{transition:none}
+}
 </style>
   <link rel="stylesheet" href="/styles/navigation.css">
   <link rel="stylesheet" href="/styles/android-experience.css">
