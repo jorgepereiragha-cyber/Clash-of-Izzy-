@@ -520,8 +520,11 @@ test("polished HUD retains readable resources and safe mobile navigation at 360,
     expect(hud.targets.every(t => t.height >= 56 && t.left >= 0 && t.right <= hud.width + 1)).toBe(true);
     expect(hud.bottom).toBeLessThanOrEqual(hud.height + 1);
     await expect(page.locator("#resources .resource").filter({hasText:"Diamantes"}).locator("b")).toHaveText("150");
+    const kingdomHeader = page.locator("header").filter({ has: page.locator("#resources") });
+    await expect(kingdomHeader).toHaveCount(1);
+    await expect(kingdomHeader).toBeVisible();
     await testInfo.attach("kingdom-hud-" + width + "px", {
-      body: await page.locator("header").screenshot({ animations: "disabled" }),
+      body: await kingdomHeader.screenshot({ animations: "disabled" }),
       contentType: "image/png"
     });
     await testInfo.attach("kingdom-dock-" + width + "px", {
