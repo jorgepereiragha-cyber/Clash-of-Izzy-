@@ -12,6 +12,18 @@ test("portal art loads in the real mobile UI and throne card only appears for th
   await page.route("**/api/game/throne/status**",route=>route.fulfill({json:{realmId:1,phase:"shield",shielded:true}}));
   await page.goto("/world.html");
   await hasArt(page,page.locator(".goat23-scene--world"),"world");
+  const ground=page.locator("#mapContent canvas[data-tactical-ground]");
+  await expect(ground).toHaveCount(1);
+  await expect(ground).toBeVisible();
+  expect(await ground.evaluate(c=>{
+    const ctx=c.getContext("2d");
+    const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+    const colors=new Set();
+    for(let i=0;i<pixels.length;i+=64)colors.add(pixels[i]+","+pixels[i+1]+","+pixels[i+2]);
+    return colors.size;
+  })).toBeGreaterThan(40);
+  await page.locator("#worldMap").screenshot({path:"test-results/visual-preview/goat23-mapa-terreno-360.png"});
+
   await expect(page.locator(".goat23-scene--throne")).toHaveCount(0);
   await page.locator(".territory-pin.throne").click();
   await hasArt(page,page.locator(".goat23-scene--throne"),"throne");
