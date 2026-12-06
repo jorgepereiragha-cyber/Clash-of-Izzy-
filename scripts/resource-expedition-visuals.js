@@ -1,5 +1,6 @@
 // Presentation-only adapter for the authenticated private expedition snapshot.
 // The same absolute origin/destination feed 2D, WebGL and the march panel.
+import {readMarchComposition} from "./march-visual-path.js";
 const phases=new Set(["outbound","gathering","returning"]);
 function point(value){return value&&Number.isSafeInteger(value.x)&&Number.isSafeInteger(value.z)?{x:value.x,z:value.z}:null;}
 function iso(value){if(!Number.isSafeInteger(value)||value<=0||value>8640000000000)return null;return new Date(value*1000).toISOString();}
@@ -11,8 +12,10 @@ export function expeditionVisualRows(state){
   const origin=point(row.origin),target=point(row.destination),start=iso(row.startedAt);
   const gathering=row.phase==="gathering",end=gathering?start:iso(row.dueAt);
   if(!origin||!target||!start||!end||(!gathering&&row.dueAt<=row.startedAt)||(gathering&&(origin.x!==target.x||origin.z!==target.z)))continue;
+  const formation=readMarchComposition(row.units);
+  const units=formation.length?Object.fromEntries(formation.map(({type,count})=>[type,count])):null;
   seen.add(row.id);
-  result.push({id:"expedition:"+row.id,expeditionId:row.id,expeditionPhase:row.phase,march_type:row.phase==="returning"?"return":"gather",status:gathering?"arrived":"marching",started_at:start,arrives_at:end,expeditionOrigin:origin,expeditionTarget:target,nodeId:typeof row.nodeId==="string"?row.nodeId:"",cargoAmount:Number.isSafeInteger(row.cargoAmount)&&row.cargoAmount>=0?row.cargoAmount:0,cargoResource:["food","wood","stone","iron"].includes(row.cargoResource)?row.cargoResource:null});
+  result.push({id:"expedition:"+row.id,expeditionId:row.id,expeditionPhase:row.phase,march_type:row.phase==="returning"?"return":"gather",status:gathering?"arrived":"marching",started_at:start,arrives_at:end,units_json:units,expeditionOrigin:origin,expeditionTarget:target,nodeId:typeof row.nodeId==="string"?row.nodeId:"",cargoAmount:Number.isSafeInteger(row.cargoAmount)&&row.cargoAmount>=0?row.cargoAmount:0,cargoResource:["food","wood","stone","iron"].includes(row.cargoResource)?row.cargoResource:null});
  }
  return result;
 }

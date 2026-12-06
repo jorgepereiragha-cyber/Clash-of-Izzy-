@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {expeditionVisualRows,worldRenderMarches,expeditionVisualCue} from "../scripts/resource-expedition-visuals.js";
 import {worldVisualKeys} from "../scripts/world-map-visual-state.js";
-import {marchVisualPoint,marchVisualProgress,marchTimestamp} from "../scripts/march-visual-path.js";
+import {marchVisualPoint,marchVisualProgress,marchTimestamp,planMarchRepresentatives} from "../scripts/march-visual-path.js";
 const home={x:1000,z:20},node={x:0,z:0};
 const row={id:"1:request",nodeId:"node_001",phase:"outbound",origin:home,destination:node,startedAt:100,dueAt:200,cargoAmount:0};
 const state=(...resourceExpeditions)=>({worldCoordinateSpace:"absolute-v1",homeX:home.x,homeZ:home.z,resourceExpeditions,marches:[{id:9,status:"completed"}]});
@@ -50,4 +50,20 @@ test("both map renderers use shared phase cues without changing authoritative st
  assert.ok(gl.includes("const cue=expeditionVisualCue(march)"));
  assert.ok(gl.includes("if(cue?.loaded)"));
  assert.ok(html.includes('data-phase="returning"'));
+});
+
+test("only confirmed expedition troops reach the bounded formation renderer and invalidate it",async()=>{
+ const populated={...row,units:{archer:7,cavalry:2}};
+ const march=expeditionVisualRows(state(populated))[0];
+ assert.deepEqual(march.units_json,{archer:7,cavalry:2});
+ assert.deepEqual(planMarchRepresentatives(march.units_json,3),["archer","cavalry","archer"]);
+ assert.notEqual(worldVisualKeys(state(row)).marches,worldVisualKeys(state(populated)).marches);
+ const missing=expeditionVisualRows(state(row))[0];
+ assert.equal(missing.units_json,null);
+ assert.deepEqual(planMarchRepresentatives(missing.units_json,3),[]);
+ const malformed=expeditionVisualRows(state({...row,units:{forged:99,archer:-1}}))[0];
+ assert.equal(malformed.units_json,null);
+ const gl=await readFile(new URL("../world-map-3d.js",import.meta.url),"utf8");
+ assert.match(gl,/const soldiers=representatives\.map/);
+ assert.doesNotMatch(gl,/representatives\[index\]\s*\|\|/);
 });

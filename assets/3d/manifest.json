@@ -1121,6 +1121,29 @@
           "atlas": "art/eldoria/hud.svg",
           "symbol": "dragon-jade_guardian",
           "viewBox": "0 0 100 100"
+        },
+        "tiers": {
+          "2": {
+            "canvas2d": {
+              "atlas": "art/eldoria/hud.svg",
+              "symbol": "dragon-jade_guardian-awakened",
+              "viewBox": "0 0 100 100"
+            }
+          },
+          "3": {
+            "canvas2d": {
+              "atlas": "art/eldoria/hud.svg",
+              "symbol": "dragon-jade_guardian-warden",
+              "viewBox": "0 0 100 100"
+            }
+          },
+          "4": {
+            "canvas2d": {
+              "atlas": "art/eldoria/hud.svg",
+              "symbol": "dragon-jade_guardian-elder",
+              "viewBox": "0 0 100 100"
+            }
+          }
         }
       },
       "abyss_wing": {

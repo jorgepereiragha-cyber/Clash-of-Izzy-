@@ -847,6 +847,7 @@ function renderMarches() {
     }
     const composition=readMarchComposition(march.units_json);
     if(composition.length)card.append(make("div","muted","Formação: "+composition.map(u=>UNIT_NAMES[u.type]+" × "+fmt(u.count)).join(" · ")));
+    else if(march.expeditionPhase)card.append(make("div","muted","Formação indisponível"));
     const report=scoutReports.get(Number(march.id));
     if(march.march_type==="scout"&&report){
       const label=RESOURCE[report.resourceType]?.label||"Sem recurso";

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { getDragonCollectionView } from "../../dragon-catalog.js";
 
 const SESSION_TOKEN = "playwright-mobile-fixture-session";
 
@@ -114,7 +115,7 @@ async function installApiFixtures(page, overrides = {}) {
     });
   });
 
-  return { actions, stateRequests };
+  return { actions, stateRequests, state };
 }
 
 test.describe("Mobile kingdom rendering", () => {
@@ -496,3 +497,20 @@ test("2D city paints local atlas art and troop preview follows selection",async(
  await mkdir("test-results/beta-visual",{recursive:true});
  await page.locator("#coiCityGrid").screenshot({path:"test-results/beta-visual/special-landmarks-layout.png"});
  });
+
+test("Esmeralda's portrait follows server affinity instead of a larger copy", async ({page}) => {
+  await page.setViewportSize({width:360,height:760});
+  await page.addInitScript(()=>localStorage.setItem("coi_graphics_preference","2d"));
+  const dragonKey = "jade_guardian";
+  const {state} = await installApiFixtures(page);
+  for (const [level,bond,stage,suffix] of [
+    [19,100,"Afinidade inicial",""],[20,20,"Afinidade I","-awakened"],
+    [50,50,"Afinidade II","-warden"],[80,80,"Afinidade III","-elder"],
+  ]) {
+    state.dragonCollection = getDragonCollectionView([dragonKey],dragonKey,level,bond);
+    await page.goto("/kingdom.html");
+    const card=page.locator('#dragonCollection [data-entity-art-id="jade_guardian"]');
+    await expect(card.locator(".coi-dragon-affinity")).toHaveText(stage);
+    await expect(card.locator(".coi-entity-art use")).toHaveAttribute("href", "/assets/art/eldoria/hud.svg#dragon-jade_guardian"+suffix);
+  }
+});

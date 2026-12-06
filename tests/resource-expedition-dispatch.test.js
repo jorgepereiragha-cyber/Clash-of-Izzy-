@@ -259,6 +259,7 @@ test("private expedition projection reverses return routes and excludes other re
   assert.equal((await dispatch(db,{kingdomId:2,nodeId:"node_002",requestId:req2})).ok,true);
   const outgoing=await listKingdomResourceExpeditions(db,{kingdomId:1});
   assert.equal(outgoing.length,1);assert.equal(outgoing[0].id,a.id);
+  assert.deepEqual(outgoing[0].units,{militia:5});
   assert.deepEqual(outgoing[0].origin,{x:1000,z:0});assert.deepEqual(outgoing[0].destination,{x:0,z:0});
   for(const key of ["request_id","units_json","kingdom_id","reserved_by_rally"])assert.equal(Object.hasOwn(outgoing[0],key),false);
   await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:200});
@@ -268,9 +269,14 @@ test("private expedition projection reverses return routes and excludes other re
   const [returning]=await listKingdomResourceExpeditions(db,{kingdomId:1});
   assert.deepEqual(returning.origin,{x:0,z:0});assert.deepEqual(returning.destination,{x:1000,z:0});assert.equal(returning.cargoAmount,5000000);
   assert.equal(returning.dueAt,300);
+  assert.deepEqual(returning.units,{militia:5});
   await reconcileKingdomResourceExpeditions(db,{kingdomId:1,now:300});
   assert.deepEqual(await listKingdomResourceExpeditions(db,{kingdomId:1}),[]);
-  assert.equal((await listKingdomResourceExpeditions(db,{kingdomId:2})).length,1);
+  const other=await listKingdomResourceExpeditions(db,{kingdomId:2});
+  assert.equal(other.length,1);assert.notEqual(other[0].id,a.id);
+  sql.prepare("UPDATE resource_expeditions SET units_json=? WHERE kingdom_id=2").run('{"forged":999}');
+  const [invalidFormation]=await listKingdomResourceExpeditions(db,{kingdomId:2});
+  assert.equal(invalidFormation.units,null);assert.equal(invalidFormation.id,other[0].id);
   await assert.rejects(listKingdomResourceExpeditions(db,{kingdomId:0}),/Invalid expedition/);
   await assert.rejects(listKingdomResourceExpeditions(db,{kingdomId:1,limit:21}),/Invalid expedition/);
  }finally{sql.close();}

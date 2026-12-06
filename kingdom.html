@@ -137,6 +137,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 .city .building-art{display:block;width:clamp(38px,12vw,76px);height:clamp(36px,11vw,68px);filter:drop-shadow(0 3px 2px #0007);flex:none}
 .city.has-3d .building-art{display:none}
 .resource-icon .coi-entity-art{display:inline-block;width:22px;height:22px;vertical-align:middle}
+.coi-dragon-affinity{display:table;margin:0 0 6px;padding:3px 8px;background:#192c2b;color:#d7f1dc;border:1px solid #579875;border-radius:6px;font-size:.75rem;font-weight:700;overflow-wrap:anywhere}
 .coi-dragon-art-card>.coi-entity-art{display:block;width:88px;height:88px;max-width:100%;margin:0 auto 8px;filter:drop-shadow(0 3px 3px #0007)}
 .city:not(.has-3d) .building.canvas-art-ready{background:linear-gradient(180deg,transparent 0 68%,#102820c2 100%);backdrop-filter:none}
 .city:not(.has-3d) .building.canvas-art-ready .building-art{visibility:hidden}
@@ -781,6 +782,13 @@ function renderDragonCollection(){
  for(const dragon of dragons){
   const card=document.createElement("div");card.className="event";
   card.dataset.entityArtCategory="dragons";card.dataset.entityArtId=dragon.key;card.classList.add("coi-dragon-art-card");
+  const rank=dragon.elementalSkill?.rank;
+  if(dragon.owned===true&&Number.isInteger(rank)&&rank>=0&&rank<=3){
+   card.dataset.entityArtTier=String(rank+1);
+   const stage=document.createElement("small");stage.className="coi-dragon-affinity";
+   stage.textContent=rank===0?"Afinidade inicial":"Afinidade "+["","I","II","III"][rank];
+   card.append(stage);
+  }
   card.style.borderLeft=dragon.rarity==="gold"?"4px solid #eac571":dragon.rarity==="purple"?"4px solid #b386ed":"4px solid #68a9e2";
   const name=document.createElement("strong");name.textContent=dragon.name+" · "+colors[dragon.rarity];
   const stats=document.createElement("p");stats.className="muted";

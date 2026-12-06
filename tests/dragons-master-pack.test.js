@@ -146,3 +146,21 @@ test("a interface consome o custo autoritativo e o Worker reutiliza a mesma regr
  assert.match(page,/const next=dragon\.nextUpgrade/);
  assert.doesNotMatch(page,/const costs=\{food:250\*level/);
 });
+
+test("Guardião Esmeralda usa quatro artes por afinidade canônica",async()=>{
+ const read=p=>readFile(new URL("../"+p,import.meta.url),"utf8");
+ const [m,h,atlas]=await Promise.all([read("assets/3d/manifest.json"),read("kingdom.html"),read("assets/art/eldoria/hud.svg")]);
+ const {resolveEntity2DAsset}=await import("../scripts/kingdom-2d-art-atlas.js");
+ const manifest=JSON.parse(m),key="jade_guardian",seen=new Set();
+ assert.match(h,/card\.dataset\.entityArtTier=String\(rank\+1\)/);
+ for(const [level,bond,want] of [[19,100,0],[20,20,1],[50,49,1],[50,50,2],[80,79,2],[80,80,3]]){
+  const {elementalSkill:{rank}}=getDragonCollectionView([key],key,level,bond).find(d=>d.key===key);
+  assert.equal(rank,want);
+  const {src}=resolveEntity2DAsset(manifest,"dragons",key,{tier:rank+1});
+  const symbol=src.split("#")[1];
+  const markup=atlas.match(new RegExp('<symbol id="'+symbol+'"[^>]*>([\\s\\S]*?)</symbol>'));
+  assert.ok(markup,symbol);
+  seen.add(markup[1].match(/d="[^"]+"/g)?.join("|")??markup[1]);
+ }
+ assert.equal(seen.size,4);
+});

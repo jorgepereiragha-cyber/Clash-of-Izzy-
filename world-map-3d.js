@@ -615,8 +615,10 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     const material = tint === "red" ? shared.redTroop :
       tint === "green" ? shared.forest : tint === "gold" ? shared.neutral : shared.blueTroop;
     const representatives=planMarchRepresentatives(march.units_json,formation.positions.length);
-    const positions=representatives.length?formation.positions.slice(0,representatives.length):formation.positions;
-    const soldiers=positions.map(([x,z],index)=>createSoldier(group,material,x,z,index,representatives[index]||"spearman",geometryCache));
+    const soldiers=representatives.map((type,index)=>{
+      const [x,z]=formation.positions[index];
+      return createSoldier(group,material,x,z,index,type,geometryCache);
+    });
     const flagPole = box(group, .07, 1.45, .07, shared.gold, 0, 1.25, -.72);
     flagPole.castShadow = false;
     box(group, .67, .35, .06, material, .3, 1.73, -.72);

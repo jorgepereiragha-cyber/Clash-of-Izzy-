@@ -264,18 +264,23 @@ export async function reconcileKingdomResourceExpeditions(db,{kingdomId,now=Math
  return summary;
 }
 
-// Read model for the future authenticated map/panel. Coordinates are absolute;
+// Read model for the authenticated owner’s map/panel. Coordinates are absolute;
 // returning journeys reverse the route. Never expose another kingdom's request
 // keys, reservation tokens or troop composition through a public world snapshot.
 export async function listKingdomResourceExpeditions(db,{kingdomId,limit=10}={}){
  if(!Number.isSafeInteger(kingdomId)||kingdomId<1||!Number.isSafeInteger(limit)||limit<1||limit>20)throw new RangeError("Invalid expedition list");
- const rows=await db.prepare(`SELECT id,node_id,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount,revision
+ const rows=await db.prepare(`SELECT id,node_id,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount,revision,units_json
   FROM resource_expeditions WHERE kingdom_id=? AND phase IN ('outbound','gathering','returning')
   ORDER BY phase_started_at,id LIMIT ?`).bind(kingdomId,limit).all();
  return (rows.results||[]).map(r=>{
   const home={x:r.origin_x,z:r.origin_z},node={x:r.target_x,z:r.target_z};
   const returning=r.phase==="returning",gathering=r.phase==="gathering";
-  return {id:r.id,nodeId:r.node_id,phase:r.phase,origin:returning||gathering?node:home,destination:returning?home:node,
+  let units=null;
+  try{
+   const formation=canonicalExpeditionUnits(JSON.parse(r.units_json),MAX_MARCH_CAPACITY);
+   if(formation)units=JSON.parse(formation.json);
+  }catch{/* Older or corrupt rows still show route and cargo, without an invented formation. */}
+  return {id:r.id,nodeId:r.node_id,phase:r.phase,origin:returning||gathering?node:home,destination:returning?home:node,units,
    startedAt:r.phase_started_at,dueAt:r.phase_due_at,cargoResource:r.cargo_resource,cargoAmount:r.cargo_amount,revision:r.revision};
  });
 }
