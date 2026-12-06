@@ -2,7 +2,7 @@ import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from ".
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
 import { throneVisualState, worldCastleTier, worldHomePosition } from "./scripts/world-map-visual-state.js";
-import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom, WORLD_MAP_ZOOM_LEVELS } from "./world-map-viewport.js";
+import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom, tacticalWorldCoordinate, WORLD_MAP_ZOOM_LEVELS } from "./world-map-viewport.js";
 import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
@@ -200,6 +200,7 @@ function renderTacticalHud() {
   const absolute = state.worldCoordinateSpace === "absolute-v1";
   const home = tacticalHome(), rows = mapTerritories();
   const center = mapSector ? {x:mapSector.x,z:mapSector.z} : home;
+  canvas.style.cursor = absolute ? "crosshair" : "default";
   const coordinateText = absolute && Number.isFinite(center?.x) && Number.isFinite(center?.z)
     ? "X " + Math.round(center.x) + " · Z " + Math.round(center.z) + (mapSector ? " · setor" : " · castelo")
     : "Coordenadas locais";
@@ -229,6 +230,22 @@ function renderTacticalHud() {
   summary.textContent = visible.length + " de " + rows.length + " territórios carregados";
 }
 $("mapMiniMapFilter")?.addEventListener("change",renderTacticalHud);
+const miniMap = $("mapMiniMap");
+function navigateMiniMap(event) {
+  if(state?.worldCoordinateSpace!=="absolute-v1" || !state?.kingdom || !miniMap) return;
+  const rect=miniMap.getBoundingClientRect();
+  const w=miniMap.clientWidth,h=miniMap.clientHeight;
+  if(!(w>0&&h>0))return;
+  const target=tacticalWorldCoordinate(
+    100*(event.clientX-rect.left-miniMap.clientLeft)/w,
+    100*(event.clientY-rect.top-miniMap.clientTop)/h,tacticalBounds);
+  if(!target || Math.abs(target.x)>1000000 || Math.abs(target.z)>1000000)return;
+  $("mapSectorX").value=String(target.x);
+  $("mapSectorZ").value=String(target.z);
+  void visitSector(target.x,target.z);
+}
+miniMap?.addEventListener("click",navigateMiniMap);
+
 function mapGestureAnchor(x, y) {
   const map = $("worldMap");
   const rect = map.getBoundingClientRect();
