@@ -110,5 +110,9 @@ test("beta publication accepts the definitive brand and rejects a stale or mixed
  assert.doesNotThrow(()=>verify(page,newLabel+"\n"+newLabel));
  assert.throws(()=>verify(page,oldLabel),/Identidade publica legada/);
  assert.throws(()=>verify(page,newLabel+"\n"+oldLabel),/Identidade publica legada/);
- assert.throws(()=>verify(page.replaceAll("GOAT 23","Clash of Izzy"),newLabel),/Identidade publica legada/);
+ const labels=newLabel+"\n"+newLabel;
+ assert.throws(()=>verify(page,newLabel),/Identidade publica legada/);
+ assert.throws(()=>verify(page,newLabel+"\n"+newLabel.replace("GOAT 23","Clash of Izzy")),/Identidade publica legada/);
+ for(const old of ["Clash of Izzy","Clash of Eldoria"])
+  assert.throws(()=>verify(page.replaceAll("GOAT 23",old),labels),/Identidade publica legada/);
 });

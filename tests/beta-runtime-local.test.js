@@ -28,16 +28,16 @@ async function command(args, deadlineMs = 120_000) {
       env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", NO_COLOR: "1" },
       stdio: ["ignore", "pipe", "pipe"],
     });
-    let output = "";
-    const capture = bytes => { output = (output + String(bytes)).slice(-25000); };
-    child.stdout.on("data", capture);
-    child.stderr.on("data", capture);
+    let stdout = "", stderr = "";
+    child.stdout.on("data", bytes => { stdout += String(bytes); });
+    child.stderr.on("data", bytes => { stderr = (stderr + String(bytes)).slice(-25000); });
     const timer = setTimeout(() => child.kill("SIGKILL"), deadlineMs);
     child.once("error", error => { clearTimeout(timer); reject(error); });
     child.once("close", code => {
       clearTimeout(timer);
-      if (code === 0) resolve(output);
-      else reject(new Error("Local Wrangler failed (code " + code + "): " + output));
+      // Wrangler diagnostics on stderr are not part of D1's --json response.
+      if (code === 0) resolve(stdout);
+      else reject(new Error("Local Wrangler failed (code " + code + "): " + (stdout + "\n" + stderr).slice(-25000)));
     });
   });
 }
@@ -84,7 +84,7 @@ async function http(base, endpoint, { method = "GET", body, cookie, bearer, orig
 
 test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run locally", { timeout: 300_000 }, async () => {
   const persist = await mkdtemp(path.join(os.tmpdir(), "coi-beta-runtime-"));
-  const cfgFile = path.join(root, "wrangler.beta.local-smoke.jsonc");
+  const cfgFile = path.join(root, `wrangler.beta.local-smoke.${randomUUID()}.jsonc`);
   let processWorker;
   let output = "";
   try {
@@ -562,7 +562,8 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     // An occupied, ready node may be harvested and released in one transaction.
     const nextNode=(await rallyCall("world")).data.nodes.find(node=>!node.occupied_by&&!node.reserved_by_rally&&node.collection_amount===5000000&&node.id!==rallyNode.id);
     assert.ok(nextNode);
-    assert.equal((await rallyCall("occupy",{node_id:nextNode.id,troops:{militia:1}})).status,200);
+    const occupancy=await rallyCall("occupy",{node_id:nextNode.id,troops:{militia:1}});
+    assert.equal(occupancy.status,200,JSON.stringify({node:nextNode.id,result:occupancy.data}));
     const combined=await Promise.all([rallyCall("collect-return",{node_id:nextNode.id}),rallyCall("collect-return",{node_id:nextNode.id})]);
     assert.equal(combined.filter(result=>result.status===200).length,1);
     assert.ok(combined.some(result=>[403,409].includes(result.status)));
@@ -1673,8 +1674,8 @@ test("construction preview reports only missing resources and special materials"
 
 for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["preview",false],["preview",true],["production",true]]) test("actual local "+environment+" Worker and D1 settle individual expeditions with feature flags enabled"+(overflowEnabled?" and protected overflow":""), {timeout:180_000}, async()=>{
  const persist=await mkdtemp(path.join(os.tmpdir(),"coi-expedition-runtime-"));
- // Use the same ignored local config name as the preceding serial test.
- const cfgFile=path.join(root,"wrangler.beta.local-smoke.jsonc");
+ // A concurrent QA process must not overwrite our environment flags.
+ const cfgFile=path.join(root,`wrangler.beta.local-smoke.${randomUUID()}.jsonc`);
  let child;
  let output="";
  try{

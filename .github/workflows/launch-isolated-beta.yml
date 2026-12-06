@@ -93,7 +93,7 @@ jobs:
           const appLabels=[...gradle.matchAll(/appLabel:\s*['"]([^'"]+)['"]/g)].map((match)=>match[1]);
           if(!page.includes("<title>GOAT 23 | Acesso por convite</title>")||
             !page.includes("<h1>GOAT 23</h1>")||
-            !appLabels.length||appLabels.some((label)=>label!=="GOAT 23"))
+            appLabels.length!==2||appLabels.some((label)=>label!=="GOAT 23"))
             throw Error("Identidade publica legada; nada aplicado");
           for(const key of ["BETA_GATHERING_5M_ENABLED","BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED",
             "BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED",

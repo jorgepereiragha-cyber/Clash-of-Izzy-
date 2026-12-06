@@ -125,6 +125,7 @@ test("GOAT 23 preserves mirrored portals and official installer validation",asyn
  assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
  assert.match(a,/Baixar APK Android<\/a>/);
  assert.match(index,/<h1>GOAT 23<\/h1>/);
+ assert.match(await read("logo.svg"),/>GOAT<\/text>/);
  assert.match(activity,/loadingTitle\.setText\("GOAT 23"\)/);
 });
 

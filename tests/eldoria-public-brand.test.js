@@ -11,7 +11,7 @@ test("public GOAT 23 brand replaces old and third-party game names",async()=>{
  for(const path of ["arena.html","alliance.html","equipment-ui.html","portal.html","manifest.json"])
   assert.match(await read(path),/GOAT 23/i,path);
  const android=await read("android-sideload/app/build.gradle");
- assert.match(android,/appLabel:\s*'GOAT 23'/);
+ assert.equal((android.match(/appLabel:\s*'GOAT 23'/g)||[]).length,2,'release and beta Android labels');
  assert.match(android,/applicationId\s+'com\.clashofizzy\.android'/);
  assert.equal(await read("favicon.svg"),await read("public-portal/favicon.svg"));
 });
