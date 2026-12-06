@@ -100,15 +100,15 @@ test("reconciled candidate preserves nickname asset isolation and SHA for beta",
 });
 
 test("beta publication accepts the definitive brand and rejects a stale or mixed app label",()=>{
- const start=workflow.indexOf('          if(!page.includes("<title>Clash of Izzy | Acesso por convite</title>")');
+ const start=workflow.indexOf("          const appLabels=");
  const end=workflow.indexOf('          for(const key of', start);
  assert.ok(start>=0&&end>start);
  const verify=new Function("page","gradle",workflow.slice(start,end));
- const page="<title>Clash of Izzy | Acesso por convite</title><h1>Clash of Izzy</h1>";
- const newLabel="manifestPlaceholders = [appLabel: 'Clash of Izzy']";
- const oldLabel=newLabel.replace("Izzy","Eldoria");
+ const page="<title>GOAT 23 | Acesso por convite</title><h1>GOAT 23</h1>";
+ const newLabel="manifestPlaceholders = [appLabel: 'GOAT 23']";
+ const oldLabel=newLabel.replace("GOAT 23","Clash of Eldoria");
  assert.doesNotThrow(()=>verify(page,newLabel+"\n"+newLabel));
  assert.throws(()=>verify(page,oldLabel),/Identidade publica legada/);
  assert.throws(()=>verify(page,newLabel+"\n"+oldLabel),/Identidade publica legada/);
- assert.throws(()=>verify(page.replaceAll("Izzy","Eldoria"),newLabel),/Identidade publica legada/);
+ assert.throws(()=>verify(page.replaceAll("GOAT 23","Clash of Izzy"),newLabel),/Identidade publica legada/);
 });
