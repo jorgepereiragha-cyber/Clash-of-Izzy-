@@ -1,3 +1,4 @@
+import { worldTerrainHeight, worldTerrainBlend, worldRiverDistance } from "./scripts/world-map-terrain.js";
 import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
@@ -286,9 +287,55 @@ function removeStaleMarkers(previous, next) {
     if (next.get(id)?.node !== entry.node) entry.node.remove();
   }
 }
+// The lightweight tactical renderer uses the same procedural geography as WebGL.
+ // One non-interactive raster per sector; no timers, asset downloads or extra contexts.
+let tacticalGroundKey = "";
+function paintTacticalGround(root) {
+  const absolute = state?.worldCoordinateSpace === "absolute-v1";
+  const bounds = absolute ? tacticalBounds : {minX:-50/.9,maxX:50/.9,minZ:-50/.9,maxZ:50/.9};
+  const key = JSON.stringify([absolute,bounds]);
+  let canvas = root.querySelector("canvas[data-tactical-ground]");
+  if (canvas && tacticalGroundKey === key) return;
+  if (!canvas) {
+    canvas = document.createElement("canvas");
+    canvas.dataset.tacticalGround = "";
+    canvas.setAttribute("aria-hidden","true");
+    Object.assign(canvas.style,{position:"absolute",inset:"0",width:"100%",height:"100%",pointerEvents:"none",zIndex:"0"});
+    root.prepend(canvas);
+  }
+  const size = 384;
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d", {alpha:false});
+  if (!ctx) { canvas.remove(); return; }
+  const image = ctx.createImageData(size,size);
+  const dx = (bounds.maxX-bounds.minX)/size, dz = (bounds.maxZ-bounds.minZ)/size;
+  for(let row=0;row<size;row++) {
+    const z = bounds.maxZ-(row+.5)*dz;
+    for(let col=0;col<size;col++) {
+      const x = bounds.minX+(col+.5)*dx;
+      const {edge,meadow,bank} = worldTerrainBlend(x,z);
+      const slope = worldTerrainHeight(x-.6,z+.6)-worldTerrainHeight(x+.6,z-.6);
+      const grain = Math.sin(x*7.7+z*5.1)*Math.cos(z*8.3-x*2.3);
+      const shade = 1+slope*.5+grain*.045-edge*.12;
+      let r=65+meadow*55,g=93+meadow*45,b=47+meadow*28;
+      const shore = bank*.75;
+      r=r*(1-shore)+156*shore;g=g*(1-shore)+141*shore;b=b*(1-shore)+95*shore;
+      const water = worldRiverDistance(x,z);
+      if(water<.82) {
+        const light = .5+.5*Math.sin(x*3+z*10);
+        r=35+12*light;g=82+23*light;b=96+22*light;
+      }
+      const i=(row*size+col)*4;
+      image.data[i]=r*shade;image.data[i+1]=g*shade;image.data[i+2]=b*shade;image.data[i+3]=255;
+    }
+  }
+  ctx.putImageData(image,0,0);
+  tacticalGroundKey=key;
+}
 function renderMap() {
   tacticalBounds=tacticalWorldBounds(tacticalHome(),mapTerritories(),mapSector?.bounds);
   const root = $("mapContent");
+  paintTacticalGround(root);
   const focusedTerritory = document.activeElement?.dataset.territoryId;
   const nextTerritoryPool = new Map(), nextMarchPool = new Map();
   const newMarkers = document.createDocumentFragment();
