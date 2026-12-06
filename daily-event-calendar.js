@@ -7,7 +7,7 @@ const rows=[
   ["era_tecnologia","Era da Tecnologia","research_completed",3],
   ["legiao_herois","Legião dos Heróis","hero_or_equipment_progress",5],
   ["gloria_alianca","Glória da Aliança","alliance_contribution",5],
-  ["supremacia_eldoria","Supremacia de Izzy","pve_boss_defeated",5]
+  ["supremacia_eldoria","Supremacia do Reino","pve_boss_defeated",5]
 ];
 export const DAILY_EVENTS=Object.freeze(rows.map(([key,name,objective,attackBonusPercent],index)=>
   Object.freeze({key,name,objective,attackBonusPercent,weekday:index+1})));
