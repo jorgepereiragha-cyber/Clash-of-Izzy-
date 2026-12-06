@@ -655,7 +655,7 @@ function renderDetails() {
   }
   const resource = territory.territory_kind==="throne"?{icon:"👑",label:"Trono Imperial"}:(RESOURCE[territory.resource_type] || { icon: "📍", label: "Recurso" });
   const terrain = TERRAIN[territory.terrain] || { icon: "🗺️", label: "Terreno" };
-  const title=make("div","territory-title");
+  const title=make("div",territory.territory_kind === "throne" ? "territory-title goat23-scene goat23-scene--throne" : "territory-title");
   const resourceArt=territory.territory_kind!=="throne"&&territory.territory_kind!=="castle"?worldResourceArt(territory.resource_type,document):null;
   title.append(resourceArt||make("span","",resource.icon),document.createTextNode(territory.name));
   root.append(title);
