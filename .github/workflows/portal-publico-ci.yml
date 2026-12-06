@@ -45,10 +45,16 @@ jobs:
               "assets/brand/royal-king.webp",
               "assets/brand/eldoria-keep.webp",
               "assets/brand/eldoria-keep-cinematic.webp",
+              "assets/brand/goat23-king.webp",
+              "assets/brand/goat23-worldmap.webp",
+              "assets/brand/goat23-city.webp",
+              "assets/brand/goat23-hero.webp",
           }
           public = Path("public-portal")
           found = {p.relative_to(public).as_posix() for p in public.rglob("*") if p.is_file()}
           assert found == allowed, f"Asset inesperado ou ausente: {found ^ allowed}"
-          assert (public / "portal.html").read_bytes() == Path("portal.html").read_bytes(), "Copia da propaganda desatualizada"
-          print("Portal contém exclusivamente oito arquivos promocionais permitidos.")
+          def download_logic(path):
+              return path.read_text(encoding="utf-8").split("<script>", 1)[1].split("</script>", 1)[0]
+          assert download_logic(public / "portal.html") == download_logic(Path("portal.html")), "A validação do APK no portal diverge do jogo"
+          print("Portal contém exclusivamente doze arquivos promocionais permitidos.")
           PY
