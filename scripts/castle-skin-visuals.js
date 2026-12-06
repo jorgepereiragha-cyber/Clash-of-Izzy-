@@ -15,3 +15,36 @@ export function castleCityArtId(skinId) {
   const id = Number(skinId);
   return Object.hasOwn(castleSkinPalettes, id) ? "castle-" + id : "castle";
 }
+
+// Silhouettes follow the approved 2D atlas. These dimensions affect only
+// render meshes; the city's plot, map location and server data stay unchanged.
+const baseSilhouette = Object.freeze({keep:1, tower:1, rise:1, roof:"gable", towerSides:0});
+const profiles = Object.freeze(Object.fromEntries([
+  [1, 1.03, .99, 1.03, "gable", 10],
+  [2, .93, 1.17, .89, "gable", 4],
+  [3, .91, .93, .40, "terrace", 4],
+  [4, 1.00, 1.04, .96, "dome", 8],
+  [5, .97, 1.10, .62, "terrace", 8],
+  [6, .94, .96, .76, "terrace", 6],
+  [7, 1.02, 1.05, 1.23, "spire", 6],
+  [8, .88, 1.20, .89, "dome", 10],
+  [9, .96, .91, .96, "gable", 6],
+  [12, 1.12, 1.09, 1.34, "spire", 4],
+].map(([id,keep,tower,rise,roof,towerSides])=>[id,Object.freeze({keep,tower,rise,roof,towerSides})])));
+
+export function castleVisualProfile(skinId) {
+  const id=Number(skinId);
+  return Object.hasOwn(profiles,id) ? profiles[id] : baseSilhouette;
+}
+
+// Shared by the city and world map so an equipped skin keeps its silhouette.
+export function castleRoofGeometry(THREE, profile, radius, height, compact) {
+  if (profile.roof==="dome") {
+    const shape=new THREE.SphereGeometry(1,compact?8:12,compact?4:6,0,Math.PI*2,0,Math.PI/2);
+    shape.scale(radius,height,radius);
+    shape.translate(0,-height/2,0);
+    return shape;
+  }
+  if (profile.roof==="terrace") return new THREE.CylinderGeometry(radius*.61,radius,height,4);
+  return new THREE.ConeGeometry(radius,height,profile.roof==="spire"?6:4);
+}

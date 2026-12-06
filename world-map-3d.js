@@ -1,6 +1,6 @@
 import { worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import {createWorldMonsterLayer} from "./scripts/world-monster-models.js";
-import { castleSkinPalettes } from "./scripts/castle-skin-visuals.js";
+import { castleSkinPalettes, castleVisualProfile, castleRoofGeometry } from "./scripts/castle-skin-visuals.js";
 import {worldTerrainHeight,worldTerrainBlend,worldRiverRibbon,worldGroundUV,createWorldGroundDetail,createWorldArchitectureDetail} from "./scripts/world-map-terrain.js";
 import * as THREE from "three";
 import { readGraphicsChoice } from "./scripts/kingdom-visual-preferences.js";
@@ -332,8 +332,9 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     const banner=theme?.banner||(color==="enemy"?shared.enemy:shared.banner);
     const accent=theme?.accent||shared.gold;
     const tier=worldCastleTier(level);
+    const profile=castleVisualProfile(skinId);
     group.userData.coICastleTier=tier;
-    const rise=(tier-1)*.48, towerRise=(tier-1)*.25;
+    const rise=(tier-1)*.48+(profile.keep-1)*2.4, towerRise=(tier-1)*.25+(profile.tower-1)*2.4;
     const stone=[],trim=[],slits=[];
     // A stepped foundation, curtain walls, gatehouse and a visibly taller keep.
     box(group,5.9,.32,4.8,wallLight,0,.16,0);
@@ -345,9 +346,15 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     box(group,1.2,.19,.22,accent,0,1.55,2.65);
     for(const [tx,tz] of [[-2.5,-1.9],[2.5,-1.9],[-2.5,1.9],[2.5,1.9]]){
       const tower=new THREE.Group();tower.position.set(tx,0,tz);group.add(tower);
-      box(tower,1.28,2.7+towerRise,1.28,wall,0,1.35+towerRise/2,0);
+      if(profile.towerSides>4){
+        makeMesh(new THREE.CylinderGeometry(.64,.68,2.7+towerRise,quality==="low"?6:profile.towerSides),wall,tower,0,1.35+towerRise/2,0);
+      }else{
+        box(tower,1.28,2.7+towerRise,1.28,wall,0,1.35+towerRise/2,0);
+      }
       box(tower,1.48,.23,1.48,wallLight,0,2.72+towerRise,0);
-      cone(tower,1.08,1.45+towerRise*.2,roof,0,3.55+towerRise,4);
+      const baseTowerRoof=1.45+towerRise*.2, actualTowerRoof=baseTowerRoof*profile.rise;
+      makeMesh(castleRoofGeometry(THREE,profile,1.08,actualTowerRoof,quality==="low"),
+        roof,tower,0,3.55+towerRise+(actualTowerRoof-baseTowerRoof)/2,0);
       slits.push([tx,1.96+towerRise,tz+.65,.16,.45,.045]);
       if(quality!=="low"){
         trim.push([tx, .55,tz,1.40,.13,1.40],[tx,1.38,tz,1.33,.10,1.33]);
@@ -368,19 +375,22 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       box(group,1.55,.66,1.58,wall,0,4.56+rise,-.23);
       for(const bx of [-1.05,1.05])cone(group,.55,1.18,roof,bx,4.82+rise,.55,4);
     }
-    const roofY=4.99+rise+(tier>=3?.52:0);
-    cone(group,1.78,1.42,roof,0,roofY,-.23,4);
+    // Preserve the seat of the roof; a flatter skin never floats over its keep.
+    const roofHeight=1.42*profile.rise;
+    const roofY=4.99+rise+(tier>=3?.52:0)+(roofHeight-1.42)/2;
+    const roofTopDelta=(roofHeight-1.42)/2;
+    makeMesh(castleRoofGeometry(THREE,profile,1.78,roofHeight,quality==="low"),roof,group,0,roofY,-.23);
     if(tier>=4){
-      cone(group,.36,.9,accent,0,roofY+1.05,-.23,6);
+      cone(group,.36,.9,accent,0,roofY+roofTopDelta+1.05,-.23,6);
       trim.push([0,2.15,2.58,1.7,.13,.15]);
     }
     castleStonework(group,wallLight,stone);
     castleStonework(group,wall,trim);
     castleStonework(group,shared.leather,slits);
-    box(group,.08,1.45,.08,accent,.55,roofY+1.15,0);
-    box(group,1.0,.48,.07,banner,1.02,roofY+1.49,0);
+    box(group,.08,1.45,.08,accent,.55,roofY+roofTopDelta+1.15,0);
+    box(group,1.0,.48,.07,banner,1.02,roofY+roofTopDelta+1.49,0);
     // Keep an independent faction pennant: cosmetic colors never disguise ownership.
-    box(group,.56,.24,.08,color==="enemy"?shared.enemy:shared.banner,.82,roofY+.97,0);
+    box(group,.56,.24,.08,color==="enemy"?shared.enemy:shared.banner,.82,roofY+roofTopDelta+.97,0);
     parent.add(group);
     return group;
   }

@@ -1,4 +1,4 @@
-import { castleSkinPalettes } from "./castle-skin-visuals.js";
+import { castleSkinPalettes, castleVisualProfile, castleRoofGeometry } from "./castle-skin-visuals.js";
 /* Progressive Three.js kingdom renderer. Canvas art remains as offline/WebGL fallback. */
 import * as THREE from "three";
 import { loadEntityManifest } from "./kingdom-2d-art-atlas.js";
@@ -498,11 +498,12 @@ if (host && "WebGLRenderingContext" in window) {
     siege_workshop:[1.48,.96,1.12,.55],embassy:[1.40,1.16,1.03,.54],
     warehouse:[1.46,.9,1.1,.52]
   });
-  function addEldoriaCastle(group,level,skin,wall,roof,stone,accent){
+  function addEldoriaCastle(group,level,skin,wall,roof,stone,accent,profile){
     const tier=level>=30?4:level>=20?3:level>=10?2:1;
     const low=qualityProfile?.tier==="low";
-    const keepHeight=1.92+(tier-1)*.27;
-    const towerHeight=1.52+(tier-1)*.20;
+    const keepHeight=(1.92+(tier-1)*.27)*profile.keep;
+    const towerHeight=(1.52+(tier-1)*.20)*profile.tower;
+    const roofHeight=(.68+(tier-1)*.07)*profile.rise;
     group.userData.coIArchitecture="eldoria-imperial-v1";
     group.userData.coIArchitectureTier=tier;
     box(group,1.75,.15,1.52,mats.darkStone,0,.075,0);
@@ -510,8 +511,8 @@ if (host && "WebGLRenderingContext" in window) {
     // The central inhabited keep remains visible even in balanced mode.
     box(group,.94,keepHeight, .85,wall,0,.25+keepHeight/2,-.12);
     box(group,1.04,.14,.95,stone,0,.25+keepHeight,-.12);
-    const mainRoof=new THREE.Mesh(new THREE.ConeGeometry(.73,.68+(tier-1)*.07,4),roof);
-    mainRoof.rotation.y=Math.PI/4;mainRoof.position.set(0,.32+keepHeight+(.68+(tier-1)*.07)/2,-.12);group.add(mainRoof);
+    const mainRoof=new THREE.Mesh(castleRoofGeometry(THREE,profile,.73,roofHeight,low),roof);
+    mainRoof.rotation.y=Math.PI/4;mainRoof.position.set(0,.32+keepHeight+roofHeight/2,-.12);group.add(mainRoof);
     // Layered royal citadel silhouette: raised stone courses, a tall central
     // lantern and arched windows on both camera-facing sides. Remains in plot.
     const archShape=(w,h)=>{
@@ -542,7 +543,7 @@ if (host && "WebGLRenderingContext" in window) {
         for(const x of [-.26,0,.26])archWindow(x,y,.311,0,.145,.28);
         for(const z of [-.36,-.10,.16])archWindow(.479,y,z,Math.PI/2,.145,.28);
       }
-      const lanternY=.32+keepHeight+(.68+(tier-1)*.07)*.68;
+      const lanternY=.32+keepHeight+roofHeight*.68;
       addCylinder(group,.145,.19,.34,stone,0,lanternY,-.12,8);
       addCylinder(group,0,.19,.36,roof,0,lanternY+.32,-.12,8);
       addCylinder(group,.018,.025,.16,accent,0,lanternY+.55,-.12,6);
@@ -593,12 +594,13 @@ if (host && "WebGLRenderingContext" in window) {
       const royalRearTower=z<0&&tier>=3;
       const cornerHeight=towerHeight+(royalRearTower?(tier===4?.46:.25):0);
       const spireHeight=.47+(tier-1)*.035+(royalRearTower&&tier===4?.16:0);
-      addCylinder(group,.22,.26,cornerHeight,stone,x,.25+cornerHeight/2,z,low?6:10);
+      const towerSides=low?Math.min(profile.towerSides||6,6):(profile.towerSides||10);
+      addCylinder(group,.22,.26,cornerHeight,stone,x,.25+cornerHeight/2,z,towerSides);
       const capHeight=.13;
       const capCenter=.25+cornerHeight;
       const roofBase=capCenter+capHeight/2;
       const roofPeak=roofBase+spireHeight;
-      addCylinder(group,.29,.25,capHeight,stone,x,capCenter,z,low?6:10);
+      addCylinder(group,.29,.25,capHeight,stone,x,capCenter,z,towerSides);
       // Front towers are military battlements; royal rear towers gain spires.
       if(z>0){
         addCylinder(group,.25,.27,.075,stone,x,roofBase+.025,z,low?6:10);
@@ -609,7 +611,11 @@ if (host && "WebGLRenderingContext" in window) {
           merlon.rotation.y=-a;
         }
       }else{
-        addCylinder(group,0,.30,spireHeight,roof,x,roofBase+spireHeight/2,z,low?6:10);
+        const roofGeometry=profile.towerSides===0
+          ?new THREE.CylinderGeometry(0,.30,spireHeight,low?6:10)
+          :castleRoofGeometry(THREE,profile,.30,spireHeight,low);
+        const towerRoof=new THREE.Mesh(roofGeometry,roof);
+        towerRoof.position.set(x,roofBase+spireHeight/2,z);group.add(towerRoof);
       }
       if(royalRearTower&&tier===4){
         addCylinder(group,.025,.035,.16,accent,x,roofPeak+.08,z,6);
@@ -810,7 +816,7 @@ if (host && "WebGLRenderingContext" in window) {
     const castleAccent=castleSkin?material(castleSkin.accent,.52):mats.gold;
     const safeLevel=Math.min(30,Math.max(1,Math.floor(Number(level)||1)));
     if(type==="castle"){
-      addEldoriaCastle(group,safeLevel,castleSkin,wall,roof,castleStone,castleAccent);
+      addEldoriaCastle(group,safeLevel,castleSkin,wall,roof,castleStone,castleAccent,castleVisualProfile(castleSkinId));
       return group;
     }
     if(ruralTypes.has(type)){
