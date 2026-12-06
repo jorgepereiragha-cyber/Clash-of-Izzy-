@@ -95,6 +95,19 @@ test("overflow read derives kingdom from session; wrong-owner claims never query
  assert.equal((await handleResourceExpedition(request("POST"),enabled,"player-7","overflow-claim",{id:"8:e1",amount:1})).status,404);
  assert.equal(calls.length,before+1);
 });
-test("protected storage code is excluded from both public asset bundles",async()=>{
- for(const p of [".assetsignore",".assetsignore.beta"])assert.ok((await readFile(new URL("../"+p,import.meta.url),"utf8")).split(/\r?\n/).includes("resource-expedition-overflow.js"));
+test("protected storage code is excluded from the effective beta public asset bundle",async()=>{
+ const config=JSON.parse(await readFile(new URL("../wrangler.beta.jsonc",import.meta.url),"utf8"));
+ assert.equal(config.assets.directory,".","beta assets must use the audited repository root");
+ const root=await readFile(new URL("../.assetsignore",import.meta.url),"utf8");
+ // The isolated beta launcher copies the optional override onto .assetsignore when present.
+ let override=null;
+ try{override=await readFile(new URL("../.assetsignore.beta",import.meta.url),"utf8");}
+ catch(error){if(error.code!=="ENOENT")throw error;}
+ for(const [name,content] of [[".assetsignore",root],...(override===null?[]:[[".assetsignore.beta",override]])]){
+  const entries=content.split(/\r?\n/);
+  for(const module of ["resource-expedition-overflow.js","expedition-schema-health.js","resource-expedition-api.js","resource-expedition-accounting.js"]){
+   assert.ok(entries.includes(module),`${name}: server-only ${module} must not be served`);
+   assert.ok(!entries.some(line=>line.startsWith("!")&&(line.slice(1)===module||line.slice(1)==="**"||line.slice(1)==="*.js")),`${name}: server-only exclusion must not be negated`);
+  }
+ }
 });
