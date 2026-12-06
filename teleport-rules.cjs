@@ -54,14 +54,22 @@ function validateDestination(x, z) {
  * @returns {{ ok: boolean, reasons: string[] }}
  */
 function validateTeleport(req) {
+  if (!req || typeof req !== 'object' || Array.isArray(req)) {
+    return { ok: false, reasons: ['pedido-invalido'] };
+  }
   const reasons = [];
-  if (!req.hasTeleportItem) reasons.push('sem-item-de-teletransporte');
+  if (req.hasTeleportItem !== true) reasons.push('sem-item-de-teletransporte');
   const destError = validateDestination(req.destinationX, req.destinationZ);
   if (destError) reasons.push(destError);
   if (req.destinationFree === false) reasons.push('destino-ocupado');
-  if (req.lastTeleportAtMs != null) {
-    const cooldownMs = (req.cooldownHours ?? PROPOSED_COOLDOWN_HOURS) * 3600 * 1000;
-    if (req.nowMs - req.lastTeleportAtMs < cooldownMs) reasons.push('em-cooldown');
+  else if (req.destinationFree !== true) reasons.push('destino-nao-verificado');
+  const cooldownHours = req.cooldownHours ?? PROPOSED_COOLDOWN_HOURS;
+  const cooldownMs = typeof cooldownHours === 'number' ? cooldownHours * 3600 * 1000 : NaN;
+  if (!Number.isSafeInteger(req.nowMs) || req.nowMs < 0) reasons.push('relogio-invalido');
+  if (typeof cooldownHours !== 'number' || !Number.isFinite(cooldownHours) || cooldownHours < 0 || !Number.isFinite(cooldownMs)) reasons.push('cooldown-invalido');
+  if (req.lastTeleportAtMs !== null) {
+    if (!Number.isSafeInteger(req.lastTeleportAtMs) || req.lastTeleportAtMs < 0 || req.lastTeleportAtMs > req.nowMs) reasons.push('historico-invalido');
+    else if (req.nowMs - req.lastTeleportAtMs < cooldownMs) reasons.push('em-cooldown');
   }
   // Travas propostas a confirmar (Fase 6, §4, decisão 2).
   if (req.marchInProgress) reasons.push('marcha-em-andamento');
