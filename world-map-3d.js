@@ -1,6 +1,7 @@
 import { worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import {createWorldMonsterLayer} from "./scripts/world-monster-models.js";
 import { castleSkinPalettes } from "./scripts/castle-skin-visuals.js";
+import { CITY_SCANNED_MATERIALS, neutralizeScanColor } from "./scripts/city-scanned-materials.js";
 import {worldTerrainHeight,worldTerrainBlend,worldRiverRibbon,worldGroundUV,createWorldGroundDetail,createWorldArchitectureDetail} from "./scripts/world-map-terrain.js";
 import * as THREE from "three";
 import { readGraphicsChoice } from "./scripts/kingdom-visual-preferences.js";
@@ -216,8 +217,53 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       }
     }
   }
+  // Shared, optional photo-scanned masonry. Keep the neutral color tint so
+  // each equipped skin retains its own identity. No downloads in low/balanced.
+  async function loadWorldScannedStone(){
+    if(quality!=="high"||disposed||contextLost||!renderer)return;
+    let map,normalMap;
+    try{
+      const loader=new THREE.ImageLoader();
+      const {color,normal}=CITY_SCANNED_MATERIALS.stone;
+      const images=await Promise.all([loader.loadAsync(color),loader.loadAsync(normal)]);
+      if(disposed||contextLost||quality!=="high"||!renderer||!architectureTextures.size)return;
+      const createMap=(image,isColor)=>{
+        const canvas=document.createElement("canvas");
+        canvas.width=canvas.height=256;
+        const ctx=canvas.getContext("2d");
+        if(!ctx)throw Error("Canvas indisponível");
+        ctx.drawImage(image,0,0,256,256);
+        if(isColor){
+          const pixels=ctx.getImageData(0,0,256,256);
+          neutralizeScanColor(pixels.data);
+          ctx.putImageData(pixels,0,0);
+        }
+        const texture=new THREE.CanvasTexture(canvas);
+        texture.colorSpace=isColor?THREE.SRGBColorSpace:THREE.NoColorSpace;
+        texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+        texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+        texture.needsUpdate=true;
+        return texture;
+      };
+      map=createMap(images[0],true);
+      normalMap=createMap(images[1],false);
+    }catch{
+      map?.dispose();normalMap?.dispose();
+      return; // Original bounded procedural masonry remains intact.
+    }
+    const materials=[shared.stone,shared.stoneLight,...Object.values(castleSkinMaterials).flatMap(t=>[t.wall,t.wallLight])];
+    const previous=new Set(materials.map(m=>m.map));
+    architectureTextures.add(map);architectureTextures.add(normalMap);
+    for(const material of materials){
+      material.map=map;material.bumpMap=null;material.normalMap=normalMap;
+      material.normalScale.set(.65,.65);material.needsUpdate=true;
+    }
+    for(const old of previous)if(architectureTextures.delete(old))old.dispose();
+    draw();
+  }
   function releaseArchitectureDetail(){
     for(const material of [...Object.values(shared),...Object.values(castleSkinMaterials).flatMap(theme=>Object.values(theme))]){
+      if(architectureTextures.has(material.normalMap)){material.normalMap=null;material.needsUpdate=true;}
       if(architectureTextures.has(material.bumpMap)){material.bumpMap=null;material.needsUpdate=true;}
       if(architectureTextures.has(material.map)){material.map=null;material.needsUpdate=true;}
     }
@@ -983,6 +1029,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       worldRoot.add(terrainRoot, routeRoot, territoryRoot, armyRoot);
       installGroundDetail();
       installArchitectureDetail();
+      void loadWorldScannedStone();
       createGround();
       homeCastleGroup=createCastle(terrainRoot,0,0,1.4,"home",Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel);
       resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;

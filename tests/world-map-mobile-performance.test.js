@@ -779,3 +779,38 @@ test("high map quality reuses bounded architecture textures for relief and relea
    if(quality!=="low")assert.equal(shared.stone.map,null);
  }
 });
+
+test("world high tier shares scanned stone between castle skins and throne, with safe fallback",async()=>{
+ const scene=await read("world-map-3d.js");
+ const start=scene.indexOf("const architectureTextures=new Set()"),end=scene.indexOf("function installGroundDetail()",start);
+ const {createWorldArchitectureDetail}=await import("../scripts/world-map-terrain.js");
+ const {CITY_SCANNED_MATERIALS,neutralizeScanColor}=await import("../scripts/city-scanned-materials.js");
+ for(const mode of ["success","missing","downgrade","balanced"]){
+  let loads=0,draws=0,disposedTextures=0,created=0,unblock;
+  const pending=new Promise(resolve=>{unblock=resolve});
+  class Texture{constructor(){created++}dispose(){disposedTextures++}}
+  class ImageLoader{async loadAsync(url){loads++;if(mode==="missing"&&url===CITY_SCANNED_MATERIALS.stone.normal)throw Error("missing");await pending;return {};}}
+  const THREE={DataTexture:Texture,CanvasTexture:Texture,ImageLoader,RGBAFormat:1,NoColorSpace:2,RepeatWrapping:3,LinearFilter:4,LinearMipmapLinearFilter:5,SRGBColorSpace:6};
+  const material=()=>({normalScale:{set(){}}});
+  const shared={stone:material(),stoneLight:material(),roof:material()};
+  const castleSkinMaterials={1:{wall:material(),wallLight:material(),roof:material()}};
+  const context={THREE,quality:mode==="balanced"?"balanced":"high",disposed:false,contextLost:false,shared,castleSkinMaterials,createWorldArchitectureDetail,CITY_SCANNED_MATERIALS,neutralizeScanColor,renderer:{capabilities:{getMaxAnisotropy:()=>4}},draw:()=>draws++,document:{createElement:()=>({getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8ClampedArray(4)}),putImageData(){}})})}};
+  const api=runInNewContext(scene.slice(start,end)+"\n({installArchitectureDetail,loadWorldScannedStone,releaseArchitectureDetail})",context);
+  api.installArchitectureDetail();
+  const old=shared.stone.map,roof=shared.roof.map;
+  const task=api.loadWorldScannedStone();
+  if(mode==="downgrade"){context.quality="low";api.releaseArchitectureDetail();}
+  unblock();await task;
+  if(mode==="success"){
+   assert.equal(loads,2);assert.equal(draws,1);assert.notEqual(shared.stone.map,old);
+   assert.equal(shared.stone.map,castleSkinMaterials[1].wall.map);
+   assert.equal(shared.stone.normalMap,castleSkinMaterials[1].wallLight.normalMap);
+   assert.equal(shared.stone.bumpMap,null);assert.equal(shared.roof.map,roof);
+  }else if(mode==="downgrade"){assert.equal(shared.stone.map,null);assert.equal(created,2);assert.equal(draws,0);}
+  else{assert.equal(shared.stone.map,old);assert.equal(created,2);assert.equal(draws,0);}
+  if(mode==="balanced")assert.equal(loads,0);
+  api.releaseArchitectureDetail();
+  assert.equal(disposedTextures,created);
+  if(mode==="success")assert.equal(shared.stone.normalMap,null);
+ }
+});
