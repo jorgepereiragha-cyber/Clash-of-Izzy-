@@ -382,6 +382,7 @@ async function castleTestThree(t){
  class ConeGeometry{constructor(r,h,sides){this.height=h;}dispose(){}}
  class CylinderGeometry{constructor(rt,rb,h,sides){this.height=h;}dispose(){}}
  class TorusGeometry{constructor(radius,tube){this.height=2*(radius+tube);}dispose(){}}
+ class OctahedronGeometry{constructor(radius){this.height=2*radius;}dispose(){}}
  class MeshStandardMaterial{dispose(){}}
  class Mesh extends Object3D{constructor(geometry,material){super();Object.assign(this,{geometry,material,isMesh:true});}}
  class InstancedMesh extends Mesh{
@@ -403,12 +404,12 @@ async function castleTestThree(t){
    visit(root);this.max={y:max};return this;
   }
  }
- return {Object3D,Group,BoxGeometry,ConeGeometry,CylinderGeometry,TorusGeometry,MeshStandardMaterial,Mesh,InstancedMesh,Box3};
+ return {Object3D,Group,BoxGeometry,ConeGeometry,CylinderGeometry,TorusGeometry,OctahedronGeometry,MeshStandardMaterial,Mesh,InstancedMesh,Box3};
 }
 test("map citadels gain four distinct silhouettes with bounded batched stonework",async(t)=>{
  const THREE=await castleTestThree(t);
  const {runInNewContext}=await import("node:vm");
- const {worldCastleTier}=await import("../scripts/world-map-visual-state.js");
+ const {worldCastleTier,worldCastlePrestige}=await import("../scripts/world-map-visual-state.js");
  const {castleSkinSilhouette}=await import("../scripts/castle-skin-visuals.js");
  const scene=await read("world-map-3d.js");
  const start=scene.indexOf("function castleStonework("),end=scene.indexOf("function createRoyalThrone(",start);
@@ -417,7 +418,7 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
  const skin={wall:new THREE.MeshStandardMaterial(),wallLight:materials.stoneLight,roof:materials.roof,banner:materials.banner,accent:materials.gold};
  const mesh=(geometry,material,parent,x,y,z)=>{const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m;};
  for(const quality of ["low","balanced","high"]){
-  const create=runInNewContext(scene.slice(start,end)+"\ncreateCastle",{THREE,quality,worldCastleTier,castleSkinSilhouette,terrainHeight:()=>0,shared:materials,castleSkinMaterials:{2:skin},box:(p,w,h,d,m,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,p,x,y,z),cone:(p,r,h,m,x,y,z,n)=>mesh(new THREE.ConeGeometry(r,h,n),m,p,x,y,z)});
+  const create=runInNewContext(scene.slice(start,end)+"\ncreateCastle",{THREE,quality,worldCastleTier,worldCastlePrestige,castleSkinSilhouette,terrainHeight:()=>0,shared:materials,castleSkinMaterials:{2:skin},box:(p,w,h,d,m,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,p,x,y,z),cone:(p,r,h,m,x,y,z,n)=>mesh(new THREE.ConeGeometry(r,h,n),m,p,x,y,z)});
   let lastHeight=0;
   for(const level of [1,10,20,30]){
    const root=new THREE.Group();
@@ -426,12 +427,34 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
    assert.ok(bounds.max.y>lastHeight);lastHeight=bounds.max.y;
    assert.equal(castle.position.x,7);assert.equal(castle.position.z,-4);
    assert.equal(castle.userData.coICastleTier,worldCastleTier(level));
+   assert.equal(castle.userData.coICastlePrestige,0);
    const meshes=[],batches=[];castle.traverse(n=>{if(n.isMesh)meshes.push(n);if(n.isInstancedMesh)batches.push(n);});
    assert.ok(meshes.length<=32);
    assert.ok(batches.length>=2&&batches.length<=3);
    assert.ok(batches.every(n=>n.count<=24&&n.castShadow===(quality!=="low")));
    assert.ok(meshes.some(n=>n.material===skin.wall));
    assert.ok(meshes.some(n=>n.material===materials.enemy));
+   for(const n of meshes){if(n.isInstancedMesh)n.dispose();n.geometry.dispose();}
+  }
+  for(const [value,expectedRank] of [[1,1],[7,7],[8,0],[2.5,0]]){
+   const root=new THREE.Group();
+   const castle=create(root,7,-4,1,"enemy",2,30,value);
+   assert.equal(castle.userData.coICastlePrestige,expectedRank);
+   assert.equal(castle.position.x,7);assert.equal(castle.position.z,-4);
+   const meshes=[];castle.traverse(n=>{if(n.isMesh)meshes.push(n);});
+   assert.ok(meshes.length<=32+Number(expectedRank>0));
+   assert.ok(meshes.some(n=>n.material===skin.wall));
+   assert.ok(meshes.some(n=>n.material===materials.enemy));
+   const markers=meshes.filter(n=>n.name==="coi-world-prestige");
+   assert.equal(markers.length,Number(expectedRank>0));
+   if(expectedRank){
+    const [marker]=markers;
+    assert.ok(marker.isInstancedMesh);
+    assert.equal(marker.count,expectedRank);
+    assert.equal(marker.material,materials.gold);
+    assert.equal(marker.castShadow,false);
+    assert.equal(marker.receiveShadow,false);
+   }
    for(const n of meshes){if(n.isInstancedMesh)n.dispose();n.geometry.dispose();}
   }
  }
