@@ -7,6 +7,8 @@ const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
 const ORIGIN = "https://clash-of-izzy.example";
 const SHELL_CACHE = source.match(/const CACHE_NAME="([^"]+)"/)?.[1];
 assert.ok(SHELL_CACHE, "Service Worker shell cache identifier missing");
+const RUNTIME_CACHE = source.match(/const RUNTIME_CACHE_NAME = "([^"]+)"/)?.[1];
+assert.ok(RUNTIME_CACHE, "Service Worker runtime cache identifier missing");
 
 function makeResponse({ status = 200, headers = {}, type = "basic", url = "" } = {}) {
   return {
@@ -181,10 +183,10 @@ test("PWA never stores potentially personalized HTML even if headers hide Set-Co
 test("PWA only adds approved static assets without query strings", async () => {
   const h = makeHarness();
   assert.equal((await h.dispatch("/assets/3d/model.glb")).handled, true);
-  assert.equal(h.stores.get("clash-of-izzy-runtime-v1").has("/assets/3d/model.glb"), true);
+  assert.equal(h.stores.get(RUNTIME_CACHE).has("/assets/3d/model.glb"), true);
   assert.equal((await h.dispatch("/assets/3d/model.glb?token=secret")).handled, false);
   assert.equal((await h.dispatch("/vendor/three/examples/jsm/loaders/GLTFLoader.js")).handled, true);
-  assert.equal(h.stores.get("clash-of-izzy-runtime-v1").has("/vendor/three/examples/jsm/loaders/GLTFLoader.js"), true);
+  assert.equal(h.stores.get(RUNTIME_CACHE).has("/vendor/three/examples/jsm/loaders/GLTFLoader.js"), true);
   assert.equal((await h.dispatch("/vendor/three/examples/jsm/loaders/GLTFLoader.js?key=secret")).handled, false);
   assert.equal((await h.dispatch("/vendor/unsafe/private-data.js")).handled, false);
   assert.equal((await h.dispatch("/account/status")).handled, false);
@@ -205,7 +207,7 @@ test("PWA never stores private, no-store, error, cookie-bearing or opaque respon
     const h = makeHarness(() => variant);
     const result = await h.dispatch("/assets/3d/house.glb");
     assert.equal(result.handled, true);
-    assert.equal(h.stores.get("clash-of-izzy-runtime-v1")?.size ?? 0, 0);
+    assert.equal(h.stores.get(RUNTIME_CACHE)?.size ?? 0, 0);
   }
 });
 
@@ -214,15 +216,15 @@ test("PWA bounds its runtime asset cache and retires older named caches", async 
   for (let i = 0; i < 70; i += 1) {
     await h.dispatch("/assets/3d/model-" + i + ".glb");
   }
-  assert.equal(h.stores.get("clash-of-izzy-runtime-v1").size, 64);
-  assert.equal(h.stores.get("clash-of-izzy-runtime-v1").has("/assets/3d/model-0.glb"), false);
-  assert.equal(h.stores.get("clash-of-izzy-runtime-v1").has("/assets/3d/model-69.glb"), true);
+  assert.equal(h.stores.get(RUNTIME_CACHE).size, 64);
+  assert.equal(h.stores.get(RUNTIME_CACHE).has("/assets/3d/model-0.glb"), false);
+  assert.equal(h.stores.get(RUNTIME_CACHE).has("/assets/3d/model-69.glb"), true);
   await h.caches.open("clash-of-izzy-shell-v26");
   await h.caches.open("clash-of-izzy-runtime-v0");
   await h.lifecycle("activate");
   assert.equal(h.stores.has("clash-of-izzy-shell-v26"), false);
   assert.equal(h.stores.has("clash-of-izzy-runtime-v0"), false);
-  assert.equal(h.stores.has("clash-of-izzy-runtime-v1"), true);
+  assert.equal(h.stores.has(RUNTIME_CACHE), true);
 });
 
 test("network success is returned even when cache storage rejects writes", async () => {
@@ -292,4 +294,18 @@ test("shell v53 mantém fallback se o manifesto 3D estiver indisponível", async
   await h.lifecycle("install");
   assert.equal(h.stores.get(SHELL_CACHE).has("/kingdom.html"), true);
   assert.equal(h.stores.get(SHELL_CACHE).has("/offline.html"), true);
+});
+
+test("GOAT 23 visual revision replaces old shell and runtime assets together", async () => {
+ const h=makeHarness();
+ await (await h.caches.open("clash-of-izzy-shell-v88")).put("/world-map-3d.js",makeResponse({status:418}));
+ await (await h.caches.open("clash-of-izzy-runtime-v1")).put("/assets/art/skins/castle-previews.svg",makeResponse({status:418}));
+ await h.lifecycle("install");
+ await h.lifecycle("activate");
+ assert.equal(h.stores.has("clash-of-izzy-shell-v88"),false);
+ assert.equal(h.stores.has("clash-of-izzy-runtime-v1"),false);
+ for(const path of ["/styles/goat23-game-art.css","/scripts/kingdom-entity-art-boot.js","/scripts/world-map-terrain.js","/styles/skin-art.css","/scripts/skin-art.js","/assets/art/skins/castle-previews.svg"]){
+   assert.ok(h.stores.get(SHELL_CACHE).has(path),path);
+   assert.equal((await h.dispatch(path)).result.status,200,path);
+ }
 });
