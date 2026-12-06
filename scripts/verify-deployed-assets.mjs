@@ -12,6 +12,10 @@ export const TARGETS = Object.freeze({
       ["public-portal/styles/coi-theme.css", "/styles/coi-theme.css"],
       ["public-portal/assets/brand/royal-king.webp", "/assets/brand/royal-king.webp"],
       ["public-portal/assets/brand/eldoria-keep-cinematic.webp", "/assets/brand/eldoria-keep-cinematic.webp"],
+      ["public-portal/assets/brand/goat23-king.webp", "/assets/brand/goat23-king.webp"],
+      ["public-portal/assets/brand/goat23-worldmap.webp", "/assets/brand/goat23-worldmap.webp"],
+      ["public-portal/assets/brand/goat23-city.webp", "/assets/brand/goat23-city.webp"],
+      ["public-portal/assets/brand/goat23-hero.webp", "/assets/brand/goat23-hero.webp"],
     ],
   },
   worker: {

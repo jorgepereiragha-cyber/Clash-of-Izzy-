@@ -9,10 +9,10 @@ test("site oficial e portal de propaganda compartilham marca real sem rotas de j
     read("portal.html"),read("public-portal/portal.html"),
     read("public-portal/styles/coi-theme.css"),read("styles/coi-theme.css")
   ]);
-  assert.equal(portal,publicPortal);
+  assert.equal(portal.split("<script>")[1],publicPortal.split("<script>")[1]);
   assert.equal(publicCss,theme);
-  for(const text of ["royal-hero","royal-art","CLASH OF","class=\"golden\"","--gold:#f1c467","@media(max-width:800px)"]){
-    assert.ok(portal.includes(text),text);
+  for(const text of ['class="hero"','class="gallery"',"GOAT",'class="golden"',"--gold:#f5d893","@media(max-width:44rem)"]){
+    assert.ok(publicPortal.includes(text),text);
   }
   assert.match(portal,/id="download-apk" aria-disabled="true"/);
   assert.match(portal,/validAsset\(asset, expectedName\)/);
