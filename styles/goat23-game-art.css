@@ -84,3 +84,25 @@
   background: var(--goat-panel);
   overflow: hidden;
 }
+
+/* In-game asset framing: existing portraits and equipment, never marketing banners. */
+.goat23-game-art .goat23-gear-art {
+  display: block; width: 64px; height: 64px; flex: none; margin: 0 auto;
+  filter: drop-shadow(0 3px 4px #0008); pointer-events: none;
+}
+.goat23-game-art .item-header > .goat23-gear-art { margin: 0; }
+.goat23-game-art .equipment-tier-card .goat23-gear-art { width: 56px; height: 56px; }
+.goat23-game-art .coi-dragon-art-card {
+  background: radial-gradient(ellipse at 18% 12%,#49614a55,transparent 62%),linear-gradient(145deg,#243829,#121f1b);
+  border-color: var(--goat-edge);
+}
+.goat23-game-art .coi-dragon-art-card > .coi-entity-art {
+  display: block; width: min(100%,180px); height: 122px; object-fit: contain;
+  margin: 0 auto .6rem; filter: drop-shadow(0 4px 6px #0009);
+}
+.goat23-game-art .coi-dragon-art-card > strong { color: var(--goat-parchment); }
+.goat23-game-art .hero-roster-portrait { border-color: var(--goat-edge); }
+.goat23-game-art .hero-roster-portrait svg,
+.goat23-game-art .hero-roster-portrait img { filter: drop-shadow(0 2px 4px #0008); }
+.goat23-game-art .coi-dragon-art-card button,
+.goat23-game-art .equipment-tier-card button { min-height: 44px; }
