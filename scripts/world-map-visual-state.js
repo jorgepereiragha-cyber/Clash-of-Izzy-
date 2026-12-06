@@ -12,15 +12,19 @@ export function throneVisualState(state) {
  if (state?.throneClaimed === true) return "claimed";
  return state?.thronePhase === "contest" ? "contest" : "idle";
 }
-// Beta coordinates are server-authoritative. Legacy clients retain their old display anchor.
+// An incomplete canonical snapshot is not a legacy map. Never invent its home.
+const canonicalCoordinate = value => Number.isSafeInteger(value) && Math.abs(value) <= 1000000;
 export function worldHomePosition(state) {
- if(state?.worldCoordinateSpace==="absolute-v1"&&Number.isFinite(state.homeX)&&Number.isFinite(state.homeZ))return {x:state.homeX,z:state.homeZ};
+ if(state?.worldCoordinateSpace==="absolute-v1"){
+  return canonicalCoordinate(state.homeX)&&canonicalCoordinate(state.homeZ)?{x:state.homeX,z:state.homeZ}:null;
+ }
  const throne=rows(state?.territories).some(r=>r.territory_kind==="throne");
  return {x:throne?13:0,z:throne?-11:0};
 }
 export function worldVisualKeys(state) {
  const territories=rows(state?.territories), throne=territories.some(r=>r.territory_kind==="throne");
  const anchor=worldHomePosition(state);
+ if(!anchor)return null;
  const home=JSON.stringify([anchor.x,anchor.z,number(state?.castleSkinId),worldCastleTier(state?.castleLevel)]);
  const coordinates=territories.map(r=>[number(r.id),number(r.x),number(r.z)]);
  const landmarks=territories.map(r=>[number(r.id),number(r.x),number(r.z),number(r.owner_kingdom_id),r.territory_kind,r.terrain,r.resource_type,number(r.castle_skin_id),r.territory_kind==="castle"?worldCastleTier(r.castle_level??r.level):0]);

@@ -879,6 +879,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   function setWorldState(nextState) {
     if (disposed || contextLost || !nextState || !Array.isArray(nextState.territories)) return;
     const keys = worldVisualKeys(nextState);
+    if(!keys)return; // Retain the last authoritative scene.
     const previous = visualKeys;
     worldState = nextState;
     const nextBounds=nextState.worldCoordinateSpace==="absolute-v1"?worldSceneBounds(worldHomePosition(nextState),nextState.territories,nextState.sectorBounds):null;

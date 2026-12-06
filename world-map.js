@@ -61,6 +61,7 @@ let selectedResourceNode = null;
 let pendingHunt = null;
 let selectedUnits = {};
 let busy = false;
+let mapCoordinateSyncFailed = false;
 const worldRefreshGate=createWorldRefreshGate();
 const realmRefreshGate=createWorldRefreshGate();
 const sectorRefreshGate=createWorldRefreshGate();
@@ -77,7 +78,7 @@ let requestedTerritoryApplied = false;
 const normalizeTerritorySearch = value => String(value || "").normalize("NFKD").replace(/[\p{M}]/gu, "").toLocaleLowerCase("pt-BR").trim();
 
 function setStatus(message, error = false) {
-  $("status").textContent = message;
+  if($("status").textContent !== message)$("status").textContent = message;
   $("status").classList.toggle("error", error);
 }
 function make(tag, className, text) {
@@ -591,6 +592,7 @@ function renderTroops() {
 }
 function legacyWorldGatherEnabled(){return state?.legacyWorldGatherEnabled!==false;}
 function updateActionButtons() {
+  const unavailable=busy||mapCoordinateSyncFailed;
   const territory = getSelectedTerritory();
   const total=Object.values(selectedUnits).reduce((sum,value)=>sum+Math.max(0,Math.floor(Number(value)||0)),0);
   const hasTroops=total>0&&total<=Number(state?.marchCapacity?.maximum||0);
@@ -601,7 +603,7 @@ function updateActionButtons() {
   const hunting=Boolean(selectedHunt);
   for(const id of ["gather","scout","attack"])$(id).hidden=hunting||Boolean(selectedResourceNode)||(id==="gather"&&!legacyWorldGatherEnabled());
   $("hunt").hidden=!hunting;
-  $("hunt").disabled=busy||!hasTroops||!marchAvailable||!hunting||Boolean(huntRestriction());
+  $("hunt").disabled=unavailable||!hasTroops||!marchAvailable||!hunting||Boolean(huntRestriction());
   if(hunting){
     const baseDamage=Object.entries(selectedUnits).reduce((sum,[type,count])=>sum+(selectedHunt.progress?.unitDamage?.[type]||0)*count,0);
     const attackBonus=Number(selectedHunt.progress?.attackBonusPercent)||0;
@@ -609,13 +611,13 @@ function updateActionButtons() {
     $("marchHint").textContent=huntRestriction()||
       (damage?"Dano previsto: "+fmt(Math.min(damage,selectedHunt.monster.hp))+" PV. ":"Escolha a formação. ")+"As tropas retornam após a expedição.";
   }
-  $("gather").disabled = !legacyWorldGatherEnabled() || busy || !canVisit || !["food","wood","stone","iron"].includes(territory?.resource_type) || !hasTroops || !marchAvailable;
-  $("scout").disabled = busy || !canVisit || !hasTroops || !marchAvailable;
-  $("attack").disabled = busy || !territory || isCastle || isThrone || Boolean(territory.owner_kingdom_id) || !hasTroops || !marchAvailable;
+  $("gather").disabled = !legacyWorldGatherEnabled() || unavailable || !canVisit || !["food","wood","stone","iron"].includes(territory?.resource_type) || !hasTroops || !marchAvailable;
+  $("scout").disabled = unavailable || !canVisit || !hasTroops || !marchAvailable;
+  $("attack").disabled = unavailable || !territory || isCastle || isThrone || Boolean(territory.owner_kingdom_id) || !hasTroops || !marchAvailable;
   const siegeTotal=Object.values(selectedUnits).reduce((n,q)=>n+Number(q||0),0);
   $("throneAssault").hidden=!isThrone;
-  for(const id of ["presetGather","presetBalanced","presetFill","presetClear"])$(id).disabled=busy;
-  $("throneAssault").disabled=busy||!isThrone||state?.throne?.phase!=="contest"||
+  for(const id of ["presetGather","presetBalanced","presetFill","presetClear"])$(id).disabled=unavailable;
+  $("throneAssault").disabled=unavailable||!isThrone||state?.throne?.phase!=="contest"||
     Boolean(state?.throne?.kingAllianceId)||
     !state?.alliance?.id||Number(state?.kingdom?.castle_level||0)<10||
     siegeTotal<200||siegeTotal>10000;
@@ -781,10 +783,10 @@ function renderMarches() {
     }
     if(march.expeditionId&&["outbound","gathering"].includes(march.expeditionPhase)){
       if(march.expeditionPhase==="gathering"){
-        const collect=make("button","secondary","Coletar e iniciar retorno");collect.type="button";collect.disabled=busy;
+        const collect=make("button","secondary","Coletar e iniciar retorno");collect.type="button";collect.disabled=busy||mapCoordinateSyncFailed;
         collect.addEventListener("click",()=>void sendExpeditionAction("harvest",march.expeditionId));card.append(collect);
       }
-      const recall=make("button","secondary","Recolher tropas");recall.type="button";recall.disabled=busy;
+      const recall=make("button","secondary","Recolher tropas");recall.type="button";recall.disabled=busy||mapCoordinateSyncFailed;
       recall.addEventListener("click",()=>void sendExpeditionAction("recall",march.expeditionId));card.append(recall);
     }
     root.append(card);
@@ -913,6 +915,19 @@ async function refreshState({background=false}={}) {
 function applyWorldState(response){
   const nextState=response.state || response;
   if (!nextState.kingdom) throw new Error("O servidor não retornou o reino.");
+  if(nextState.worldCoordinateSpace==="absolute-v1"&&!worldHomePosition({
+    worldCoordinateSpace:nextState.worldCoordinateSpace,
+    homeX:nextState.kingdom.map_x,homeZ:nextState.kingdom.map_z
+  })){
+    if(!mapCoordinateSyncFailed){
+      mapCoordinateSyncFailed=true;
+      if(state){updateActionButtons();renderMarches();}
+      setStatus("Posição do castelo ainda não confirmada. Aguardando sincronização do mapa.",true);
+    }
+    throw new Error("Posição do castelo ainda não confirmada. Aguardando sincronização do mapa.");
+  }
+  const recoveringMap=mapCoordinateSyncFailed;
+  mapCoordinateSyncFailed=false;
   const oldThrone=state?.throne||null;
   const previousRealm=Number(state?.kingdom?.map_region||1);
   worldClock.sync(nextState.serverTimeMs);
@@ -937,9 +952,11 @@ function applyWorldState(response){
   if (!mapSector&&!selectedHunt&&!selectedResourceNode&&!getSelectedTerritory()&&state.territories?.length) selectedTerritoryId = state.territories[0].id;
   renderSectorControls();
   render();
+  if(recoveringMap)setStatus("● Reino sincronizado");
 }
 async function sendExpeditionAction(action,id){
  if(busy||!token||readWorldSession().token!==token||!["harvest","recall"].includes(action))return;
+ if(mapCoordinateSyncFailed)return;
  const row=expeditionVisualRows(state).find(item=>item.expeditionId===id);
  if(!row||!["outbound","gathering"].includes(row.expeditionPhase)||(action==="harvest"&&row.expeditionPhase!=="gathering"))return;
  busy=true;worldRefreshGate.invalidate();updateActionButtons();renderMarches();
@@ -954,7 +971,7 @@ async function sendExpeditionAction(action,id){
  finally{busy=false;if(readWorldSession().token===token){updateActionButtons();renderMarches();}}
 }
 async function sendThroneAssault(){
-  if(busy||getSelectedTerritory()?.territory_kind!=="throne"||state?.throne?.phase!=="contest")return;
+  if(mapCoordinateSyncFailed||busy||getSelectedTerritory()?.territory_kind!=="throne"||state?.throne?.phase!=="contest")return;
   const units=Object.fromEntries(Object.entries(selectedUnits).filter(([,qty])=>Number(qty)>0));
   const count=Object.values(units).reduce((n,q)=>n+Number(q),0);
   if(count<200||count>10000)return;
@@ -980,7 +997,7 @@ async function sendThroneAssault(){
 $("throneAssault").addEventListener("click",sendThroneAssault);
 
 async function sendMarch(marchType) {
-  if (busy) return;
+  if (busy||mapCoordinateSyncFailed) return;
   const territory = getSelectedTerritory();
   const hunting=marchType==="hunt";
   const target=hunting?selectedHunt?.monster:territory;
