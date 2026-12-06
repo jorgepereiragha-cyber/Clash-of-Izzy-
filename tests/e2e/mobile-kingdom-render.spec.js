@@ -388,6 +388,12 @@ test.describe("Mobile kingdom rendering", () => {
     const archers = page.locator('#city .building[data-building="archery_range"]');
     await expect(archers).toHaveAttribute("aria-label", /Campo de arqueiros, nível/);
     await expect(archers.locator("strong")).toHaveAttribute("data-compact", "Arqueiros");
+    const embassy = page.locator('#city .building[data-building="embassy"]');
+    await expect(embassy).toHaveAttribute("aria-label", /Embaixada, nível/);
+    await expect(embassy.locator("strong")).toHaveAttribute("data-compact", "Embaix.");
+    await embassy.click();
+    await expect(page.locator("#coiCitySelectionName")).toHaveText("Embaixada");
+    await page.locator("#coiCitySelectionClose").click();
     // Even a sixteenth building can be selected without placing a game order.
     await page.locator('#city .building[data-building="warehouse"]').click();
     await expect(page.locator("#coiCitySelectionName")).toHaveText("Armazém");
