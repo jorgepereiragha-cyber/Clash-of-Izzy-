@@ -1761,6 +1761,21 @@ for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["previ
   assert.equal(world.status,200);
   const node=world.data.nodes.find(n=>!n.occupied_by&&!n.reserved_by_rally&&n.collection_amount===5000000);
   assert.ok(node);assert.match(node.id,/^node_\d{3}$/);
+  const home={x:before.kingdom.map_x,z:before.kingdom.map_z};
+  const destination={x:node.map_x,z:node.map_y};
+  assert.ok([home.x,home.z,destination.x,destination.z].every(Number.isSafeInteger));
+  const peerWorld=await http(base,"/api/game/rally/world",b.auth);
+  assert.equal(peerWorld.status,200);
+  const peerNode=peerWorld.data.nodes.find(n=>n.id===node.id);
+  assert.deepEqual([peerNode?.map_x,peerNode?.map_y,peerNode?.resource_type],
+    [destination.x,destination.z,node.resource_type],"two kingdoms see the same canonical resource node");
+  const sector="/api/game/world-sector?x="+home.x+"&z="+home.z;
+  const [aSector,bSector]=await Promise.all([http(base,sector,a.auth),http(base,sector,b.auth)]);
+  assert.equal(aSector.status,200);
+  assert.equal(bSector.status,200);
+  assert.deepEqual([aSector.data.region,aSector.data.bounds],[bSector.data.region,bSector.data.bounds]);
+  const castle=bSector.data.territories.find(t=>t.territory_kind==="castle"&&t.kingdom_id===a.kingdomId);
+  assert.deepEqual([castle?.x,castle?.z],[home.x,home.z],"peer sector and march use the same castle coordinates");
   const requestId=randomUUID();
   const payload={nodeId:node.id,requestId,units:{militia:1}};
   const dispatched=await call(a,"dispatch",payload);
@@ -1771,7 +1786,9 @@ for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["previ
   assert.equal((await call(b,"harvest",{id})).status,404);
   const outbound=await state(a);
   assert.equal(army(outbound),army(before)-1);
-  assert.ok(outbound.resourceExpeditions.some(e=>e.id===id&&e.phase==="outbound"));
+  const outboundRoute=outbound.resourceExpeditions.find(e=>e.id===id);
+  assert.equal(outboundRoute?.phase,"outbound");
+  assert.deepEqual([outboundRoute.origin,outboundRoute.destination],[home,destination]);
   assert.deepEqual((await call(b,"list")).data.expeditions,[]);
   assert.equal((await call(a,"harvest",{id})).status,409);
   const ledger=async()=> (await sql("SELECT COUNT(*) AS n,COALESCE(SUM(amount),0) AS total FROM resource_ledger WHERE kingdom_id="+a.kingdomId+" AND reason='expedition:"+id+"'"))[0];
@@ -1786,7 +1803,9 @@ for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["previ
   assert.deepEqual(await ledger(),{n:0,total:0});
   const returning=await state(a);
   assert.equal(army(returning),army(before)-1);
-  assert.ok(returning.resourceExpeditions.some(e=>e.id===id&&e.phase==="returning"));
+  const returnRoute=returning.resourceExpeditions.find(e=>e.id===id);
+  assert.equal(returnRoute?.phase,"returning");
+  assert.deepEqual([returnRoute.origin,returnRoute.destination],[destination,home]);
   await sql("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id='"+id+"' AND phase='returning'");
   // The normal early-game warehouse cannot hold a 5M shipment. Verify the
   // production guard preserves both cargo and troops instead of clipping credit.
