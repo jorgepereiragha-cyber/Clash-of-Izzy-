@@ -659,6 +659,16 @@ function renderDetails() {
   const resourceArt=territory.territory_kind!=="throne"&&territory.territory_kind!=="castle"?worldResourceArt(territory.resource_type,document):null;
   title.append(resourceArt||make("span","",resource.icon),document.createTextNode(territory.name));
   root.append(title);
+  if (territory.territory_kind === "castle") {
+    const artId = castleCityArtId(territory.castle_skin_id);
+    if (artId !== "castle") {
+      const art = createEntityArtElement({
+        kind: "symbol", src: "/assets/art/skins/castle-previews.svg#" + artId, viewBox: "0 0 320 200"
+      }, document);
+      art.classList.add("goat23-target-castle-art");
+      root.append(art);
+    }
+  }
   root.append(make("p", "muted", territoryOwner(territory)));
   const grid = make("div", "detail-grid");
   const isCastle = territory.territory_kind === "castle";

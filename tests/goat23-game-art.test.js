@@ -29,3 +29,14 @@ test("city, tactical map, roster and skins retain their real interaction hooks",
   }
   assert.match(source("world-map.js"), /territory\.territory_kind === "throne" \? "territory-title goat23-scene goat23-scene--throne"/);
 });
+
+test("the ten castle previews retain distinct approved geometries under existing catalog IDs", () => {
+  const shipped = source("assets/art/skins/castle-previews.svg");
+  const original = source("docs/goat23-jarvas/goat23-skins-unicas/arte/castelos-unicos.svg");
+  const symbols = (svg, prefix) => new Map([...svg.matchAll(new RegExp('<symbol id="' + prefix + '-(\\d+)"[^>]*>([\\s\\S]*?)</symbol>',"g"))].map(([,id,body])=>[id,body]));
+  const shippedArt = symbols(shipped,"castle");
+  assert.deepEqual(shippedArt, symbols(original,"goat23-skin"));
+  assert.deepEqual([...shippedArt.keys()].map(Number),[1,2,3,4,5,6,7,8,9,12]);
+  const geometry = [...shippedArt.values()].map(x=>x.replace(/<title>.*?<\/title>/g,"").replace(/(?:fill|stroke|opacity)="[^"]*"/g,"").replace(/\s/g,""));
+  assert.equal(new Set(geometry).size,10);
+});

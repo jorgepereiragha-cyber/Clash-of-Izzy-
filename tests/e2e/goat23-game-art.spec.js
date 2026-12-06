@@ -8,7 +8,7 @@ async function hasArt(page, locator, id) {
 test("portal art loads in the real mobile UI and throne card only appears for the throne",async({page})=>{
   await page.setViewportSize({width:360,height:760});
   await page.addInitScript(()=>{ localStorage.setItem("coi_game_token","goat23-art-test");localStorage.setItem("coi_graphics_preference","2d"); });
-  await page.route("**/api/game/state",route=>route.fulfill({json:{state:{kingdom:{id:77,kingdom_name:"GOAT QA",food:2000,wood:1500,stone:1300,iron:1000,gold:500},player:{name:"QA",gems:0},troops:[],territories:[{id:10,name:"Bosque do Norte",x:-18,z:24,terrain:"forest",resource_type:"wood"},{id:11,name:"Trono Imperial",x:40,z:28,terrain:"plains",territory_kind:"throne"}],marches:[],queues:[]}}}));
+  await page.route("**/api/game/state",route=>route.fulfill({json:{state:{kingdom:{id:77,kingdom_name:"GOAT QA",food:2000,wood:1500,stone:1300,iron:1000,gold:500},player:{name:"QA",gems:0},troops:[],territories:[{id:10,name:"Bosque do Norte",x:-18,z:24,terrain:"forest",resource_type:"wood"},{id:11,name:"Trono Imperial",x:40,z:28,terrain:"plains",territory_kind:"throne"},{id:12,name:"Castelo do Norte",x:15,z:-22,terrain:"plains",territory_kind:"castle",castle_skin_id:2}],marches:[],queues:[]}}}));
   await page.route("**/api/game/throne/status**",route=>route.fulfill({json:{realmId:1,phase:"shield",shielded:true}}));
   await page.goto("/world.html");
   await hasArt(page,page.locator(".goat23-scene--world"),"world");
@@ -18,6 +18,9 @@ test("portal art loads in the real mobile UI and throne card only appears for th
   await expect(page.locator("#throneAssault")).toBeDisabled();
   await page.locator(".goat23-scene--throne").screenshot({path:"test-results/visual-preview/goat23-trono-360.png"});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
+  await page.getByRole("button",{name:/Castelo do Norte/}).click();
+  await expect(page.locator(".goat23-target-castle-art use")).toHaveAttribute("href","/assets/art/skins/castle-previews.svg#castle-2");
+  expect(await page.locator(".goat23-target-castle-art use").evaluate(e=>e.getBBox().width)).toBeGreaterThan(0);
   await page.goto("/equipment-ui.html");
   await hasArt(page,page.locator(".goat23-scene--heroes"),"heroes");
   await hasArt(page,page.locator(".goat23-scene--skins"),"city");
