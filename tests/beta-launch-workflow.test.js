@@ -67,7 +67,7 @@ test("remote deployment requires latest successful push CI in all three suites o
  }
 });
 test("deployment rejects off-origin or modified invitation redirects and rechecks beta head before deploy",()=>{
- assert.ok(workflow.includes('new URL(kingdom.headers.get("location")||"/",origin).href!==origin+"/beta-access.html"'));
+ assert.ok(workflow.includes('new URL(screen.headers.get("location")||"/",origin).href!==origin+"/beta-access.html"'));
  const deploy=workflow.split("      - name: Deploy beta Worker")[1].split("      - name: Require live beta")[0];
  assert.ok(deploy.includes('git ls-remote origin refs/heads/beta'));
 });
@@ -115,4 +115,24 @@ test("beta publication accepts the definitive brand and rejects a stale or mixed
  assert.throws(()=>verify(page,newLabel+"\n"+newLabel.replace("GOAT 23","Clash of Izzy")),/Identidade publica legada/);
  for(const old of ["Clash of Izzy","Clash of Eldoria"])
   assert.throws(()=>verify(page.replaceAll("GOAT 23",old),labels),/Identidade publica legada/);
+});
+
+
+test("entradas com e sem .html exigem o mesmo convite local, sem aceitar 200 de uma tela pública",async()=>{
+ const section=workflow.slice(workflow.indexOf("          const privatePages="),workflow.indexOf("          const expectedPage="));
+ assert.ok(section.length>0);
+ const origin="https://beta.example.invalid", invite=origin+"/beta-access.html";
+ const routes=["/kingdom.html","/kingdom","/world.html","/world","/market.html","/market"];
+ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+ const run=new AsyncFunction("get","origin",section);
+ const response=(status,location)=>({status,headers:{get:key=>key==="location"?location:null},json:async()=>({code:"BETA_INVITE_REQUIRED"})});
+ const get=(badPath,bad)=>async path=>path===badPath?bad:
+  path==="/beta-access.html"?response(200):path==="/api/game/state"?response(403):response(302,invite);
+ await run(get(),origin);
+ for(const route of routes){
+  await assert.rejects(run(get(route,response(200)),origin),/Rota beta não isolada/);
+  await assert.rejects(run(get(route,response(307,route.replace(".html",""))),origin),/Rota beta não isolada/);
+  await assert.rejects(run(get(route,response(302,"https://other.example.invalid/beta-access.html")),origin),/Rota beta não isolada/);
+ }
+ await assert.rejects(run(get("/beta-access.html",response(404)),origin),/Página de convite/);
 });
