@@ -171,8 +171,9 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 @media(max-width:750px){.coi-daily-days{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:390px){.coi-daily-days{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
+<link rel="stylesheet" href="/styles/goat23-game-art.css">
 </head>
-<body class="coi-fourx">
+<body class="coi-fourx goat23-game-art">
 <header><div class="top"><div class="brand"><img class="brand-royal-seal" src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="44" height="44" loading="eager" decoding="async"><strong style="font-size:clamp(1rem,4vw,1.6rem);letter-spacing:.06em">GOAT 23</strong></div><div id="status" role="status">Conectando ao reino…</div></div><div class="resources" id="resources"><div class="resource" aria-label="Comida: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="food" aria-hidden="true">🌾</span><b>—</b><span class="coi-resource-label">Comida</span></div><div class="resource" aria-label="Madeira: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="wood" aria-hidden="true">🪵</span><b>—</b><span class="coi-resource-label">Madeira</span></div><div class="resource" aria-label="Pedra: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="stone" aria-hidden="true">🪨</span><b>—</b><span class="coi-resource-label">Pedra</span></div><div class="resource" aria-label="Ferro: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="iron" aria-hidden="true">⛓️</span><b>—</b><span class="coi-resource-label">Ferro</span></div><div class="resource" aria-label="Ouro: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="gold" aria-hidden="true">🪙</span><b>—</b><span class="coi-resource-label">Ouro</span></div><div class="resource" aria-label="Diamantes: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="gems" aria-hidden="true">💎</span><b>—</b><span class="coi-resource-label">Diamantes</span></div></div></header>
 <main>
 <div class="hero"><div><h1 id="kingdomName">Seu Reino</h1><div class="muted" id="playerName">Carregando comandante…</div></div><div class="toolbar"><button class="secondary" id="refresh">↻ Atualizar</button></div></div>
@@ -223,7 +224,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 </nav>
 <div class="layout">
 <section class="panel coi-city-panel">
- <div class="coi-city-heading">
+ <div class="coi-city-heading goat23-scene goat23-scene--city">
   <h2>Cidade</h2>
   <a class="linkbtn secondary" href="/world.html">Mapa do reino</a>
  </div>
@@ -748,10 +749,10 @@ function renderCastleSkins(){
  const equippedId=Number(state?.kingdom?.equipped_skin_id||0);
  const title=document.createElement("strong");title.textContent="👑 Aparência do castelo";root.append(title);
  const hint=document.createElement("div");hint.className="muted";hint.textContent="Somente skins que pertencem a este jogador podem ser equipadas. A aparência também aparece no mapa compartilhado.";root.append(hint);
- if(!skins.length){const empty=document.createElement("div");empty.className="event";empty.textContent="Você ainda não possui skins de castelo. As seis opções iniciais aparecem na Loja oficial.";root.append(empty);return;}
+ if(!skins.length){const empty=document.createElement("div");empty.className="event";empty.textContent="Você ainda não possui skins de castelo.";root.append(empty);return;}
  const grid=document.createElement("div");grid.className="grid2";
  for(const skin of skins){
-  const card=document.createElement("div");card.className="event";
+  const card=document.createElement("div");card.className="event goat23-castle-skin-card";
   const name=document.createElement("strong");name.textContent=skin.name;
   const detail=document.createElement("div");detail.className="muted";detail.textContent="R$ "+Number(skin.price_brl||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+" · Ataque +"+Number(skin.attack_bonus_percent||0).toFixed(2)+"% · Defesa +"+Number(skin.defense_bonus_percent||0).toFixed(2)+"%";
   const button=document.createElement("button");button.type="button";button.textContent=Number(skin.id)===equippedId?"✓ Equipada":"Equipar";button.disabled=busy||Number(skin.id)===equippedId;
