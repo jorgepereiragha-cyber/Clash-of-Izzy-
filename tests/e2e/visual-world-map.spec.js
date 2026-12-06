@@ -155,7 +155,16 @@ test("mobile map frames remote coordinates and returns to the player's castle", 
     } });
   });
   await page.goto("/world.html");
-  await page.getByText("Coordenadas do mapa", { exact: true }).click();
+  const sectorPanel = page.locator("#mapSector");
+  const sectorSummary = sectorPanel.locator("summary");
+  await expect(sectorPanel).toBeVisible();
+  await expect(sectorPanel).toHaveJSProperty("open", true);
+  await expect(page.getByLabel("X", { exact: true })).toBeVisible();
+  await sectorSummary.click();
+  await expect(sectorPanel).toHaveJSProperty("open", false);
+  await expect(page.getByLabel("X", { exact: true })).toBeHidden();
+  await sectorSummary.click();
+  await expect(sectorPanel).toHaveJSProperty("open", true);
   await page.getByLabel("X", { exact: true }).fill("10");
   await page.getByLabel("Z", { exact: true }).fill("2300");
   await page.getByRole("button", { name: "Ir para o setor" }).click();

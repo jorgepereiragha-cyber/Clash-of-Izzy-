@@ -1,9 +1,9 @@
-export function clampMapViewport({ zoom = 1, panX = 0, panY = 0, width = 0, height = 0 } = {}) {
+export function clampMapViewport({ zoom = 1, panX = 0, panY = 0, width = 0, height = 0, maxZoom = 3 } = {}) {
   const finite = (value, fallback = 0) => {
     const number = Number(value);
     return Number.isFinite(number) ? number : fallback;
   };
-  const safeZoom = Math.max(1, Math.min(3, finite(zoom, 1)));
+  const safeZoom = Math.max(1, Math.min(Math.max(1, finite(maxZoom, 3)), finite(zoom, 1)));
   const safeWidth = Math.max(0, finite(width));
   const safeHeight = Math.max(0, finite(height));
   const maxX = safeWidth * (safeZoom - 1) / 2;
@@ -15,22 +15,22 @@ export function clampMapViewport({ zoom = 1, panX = 0, panY = 0, width = 0, heig
   };
 }
 
-export function nextMapZoom(currentZoom, delta) {
+export function nextMapZoom(currentZoom, delta, maxZoom = 3) {
   const current = Number.isFinite(Number(currentZoom)) ? Number(currentZoom) : 1;
   const change = Number.isFinite(Number(delta)) ? Number(delta) : 0;
-  return Math.max(1, Math.min(3, current + change));
+  return Math.max(1, Math.min(Number.isFinite(maxZoom) ? Math.max(1, maxZoom) : 3, current + change));
 }
 
 function normalizeZero(value) {
   return Object.is(value, -0) ? 0 : value;
 }
-export function mapViewportTransform({ zoom = 1, panX = 0, panY = 0 } = {}) {
+export function mapViewportTransform({ zoom = 1, panX = 0, panY = 0, maxZoom = 3 } = {}) {
   const safeCoordinate = value => {
     const number = Number(value);
     return normalizeZero(Number.isFinite(number) ? Math.round(number * 100) / 100 : 0);
   };
   const rawZoom = Number(zoom);
-  const safeZoom = Number.isFinite(rawZoom) ? Math.max(1, Math.min(3, rawZoom)) : 1;
+  const safeZoom = Number.isFinite(rawZoom) ? Math.max(1, Math.min(Number.isFinite(maxZoom) ? Math.max(1, maxZoom) : 3, rawZoom)) : 1;
   return "translate3d(" + safeCoordinate(panX) + "px, " + safeCoordinate(panY) + "px, 0) scale(" + safeZoom + ")";
 }
 
@@ -73,13 +73,13 @@ export function worldSceneFrame(bounds,aspect=1,sector=false){
  * Anchors are CSS pixels relative to the viewport center (transform-origin 50%).
  * Clamp after applying the zoom ratio so no empty map edge is exposed.
  */
-export function anchoredMapZoom({ viewport = {}, zoom = 1, from = {}, to = from, width = 0, height = 0 } = {}) {
-  const current = clampMapViewport({ ...viewport, width, height });
-  const target = clampMapViewport({ zoom, width, height }).zoom;
+export function anchoredMapZoom({ viewport = {}, zoom = 1, from = {}, to = from, width = 0, height = 0, maxZoom = 3 } = {}) {
+  const current = clampMapViewport({ ...viewport, width, height, maxZoom });
+  const target = clampMapViewport({ zoom, width, height, maxZoom }).zoom;
   const finite = value => Number.isFinite(value) ? value : 0;
   const ratio = target / current.zoom;
   return clampMapViewport({
-    zoom: target, width, height,
+    zoom: target, width, height, maxZoom,
     panX: finite(to.x) - (finite(from.x) - current.panX) * ratio,
     panY: finite(to.y) - (finite(from.y) - current.panY) * ratio,
   });
@@ -118,4 +118,12 @@ export function visibleResourceMarkerIds(markers, {width, height, separation=44}
     visible.add(m.id);accepted.push(m);
   }
   return visible;
+}
+
+/** Explicit tactical zoom presets; legacy callers retain their 3x limit. */
+export const WORLD_MAP_ZOOM_LEVELS = Object.freeze([1, 1.5, 2, 3, 5]);
+export function tacticalWorldCoordinate(left, top, bounds) {
+  if (![left, top, bounds?.minX, bounds?.maxX, bounds?.minZ, bounds?.maxZ].every(Number.isFinite)) return null;
+  if (left < 0 || left > 100 || top < 0 || top > 100 || bounds.maxX <= bounds.minX || bounds.maxZ <= bounds.minZ) return null;
+  return { x: Math.round(bounds.minX + left / 100 * (bounds.maxX - bounds.minX)), z: Math.round(bounds.maxZ - top / 100 * (bounds.maxZ - bounds.minZ)) };
 }
