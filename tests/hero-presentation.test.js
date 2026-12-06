@@ -301,3 +301,26 @@ test("70 hero keys resolve the same portrait in the server card and playable man
   for(const attr of ["hp","attack","defense","speed"])assert.ok(Number.isFinite(card.stats[attr])&&card.stats[attr]>0,card.hero_key+":"+attr);
  }
 });
+
+test("Valhalla cards expose their canonical roles and individual identity without new combat effects",()=>{
+ const expected=[
+  ["odin_awakened","infantaria","Corvos do Destino"],
+  ["thor_ragnarok","infantaria","Trovão Antigo"],
+  ["freya_vanir","suporte","Aurora Vanir"],
+  ["loki_chaos","arqueiro","Sombra do Ardil"],
+  ["valhalla_king","cavalaria","Trono Estelar"]
+ ];
+ for(const [hero_key,role,skill] of expected){
+  const row={hero_key,rarity:"purple",level:5,stars:1};
+  const card=heroView(row);
+  assert.equal(card.type,role);
+  assert.equal(card.skill,skill);
+  assert.equal(card.skill_power,1);
+  assert.equal(card.talent.role,role);
+  assert.deepEqual(card.combat_bonuses,getHeroCombatBonuses(row));
+ }
+ const unknown=heroView({hero_key:"not_registered"});
+ assert.equal(unknown.skill,"Habilidade não catalogada");
+ assert.equal(unknown.talent,null);
+ assert.deepEqual(unknown.stats,{});
+});
