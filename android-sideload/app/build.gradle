@@ -27,7 +27,10 @@ android {
     }
 
     defaultConfig {
-        applicationId (goat23BetaCandidate ? 'com.goat23.android' : 'com.clashofizzy.android')
+        applicationId 'com.clashofizzy.android'
+        if (goat23BetaCandidate) {
+            applicationId 'com.goat23.android'
+        }
         manifestPlaceholders = [appLabel: 'GOAT 23']
         minSdk 24
         targetSdk 35
