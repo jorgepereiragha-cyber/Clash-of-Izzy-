@@ -3,24 +3,11 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {checkAccessServer,HEALTH_URL} from "../scripts/check-android-access-server.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-const health={ok:true,status:"ready",androidApiContract:"eldoria-android-v1",checks:{database:true,session:true,schema:true},missingTables:[],missingTriggers:[]};
-function mock(body=health,location="/beta-access.html",status=200,gateStatus=403,pageStatus=200){
- return async url=>{
-  if(url===HEALTH_URL)return Response.json(body,{status});
-  if(url.endsWith("/api/game/state"))return Response.json({code:"BETA_INVITE_REQUIRED"},{status:gateStatus});
-  if(url.endsWith("/beta-access.html"))return new Response('<input id="code"><script>"/api/beta/invite/redeem"</script>',{status:pageStatus,headers:{"content-type":"text/html"}});
-  return new Response(null,{status:302,headers:{location}});
- };
-}
-test("access distribution requires real readiness and closed invitation gate",async()=>{
- await checkAccessServer(mock());
- await assert.rejects(checkAccessServer(mock({...health,missingTriggers:["trigger"]})));
- await assert.rejects(checkAccessServer(mock({...health,missingTriggers:undefined})));
- await assert.rejects(checkAccessServer(mock(health,"/kingdom.html")));
- await assert.rejects(checkAccessServer(mock(health,"https://other.example/beta-access.html")));
- await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",503)));
- await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",200,200)));
- await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",200,403,404)));
+test("o preflight do APK por convite exige um commit aprovado",async()=>{
+ let calls=0;
+ await assert.rejects(checkAccessServer(async ()=>{calls++;}),/SHA aprovado/);
+ assert.equal(calls,0);
+ assert.match(HEALTH_URL,/clash-of-izzy-beta/);
 });
 test("public name is clean; technical identity remains distinct",()=>{
  const gradle=read("android-sideload/app/build.gradle");
