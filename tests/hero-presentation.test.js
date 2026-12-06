@@ -269,11 +269,11 @@ test("commander selection uses consistent deterministic tie break",async()=>{
 
 
 test("cartões rejeitam chaves herdadas sem permitir evolução ou retrato inválido",()=>{
- for(const hero_key of ["__proto__","constructor","toString","unknown"]){
+ for(const hero_key of ["__proto__","constructor","toString","unknown","assassino_silencioso"]){
   const card=heroView({hero_key,level:1,stars:1,seasonal_rarity:"mythic"});
   assert.equal(card.can_evolve,false,hero_key);
   assert.equal(card.fragments_to_next,null,hero_key);
-  assert.equal(card.portrait_symbol,"commander",hero_key);
+  assert.equal(card.portrait_symbol,null,hero_key);
   assert.equal(card.rarity_label,HERO_RARITY.white.label,hero_key);
   assert.equal(card.talent,null,hero_key);
   assert.deepEqual(card.combat_bonuses,{attackPercent:0,defensePercent:0,healthPercent:0,criticalChancePercent:0},hero_key);

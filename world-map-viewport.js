@@ -127,3 +127,38 @@ export function tacticalWorldCoordinate(left, top, bounds) {
   if (left < 0 || left > 100 || top < 0 || top > 100 || bounds.maxX <= bounds.minX || bounds.maxZ <= bounds.minZ) return null;
   return { x: Math.round(bounds.minX + left / 100 * (bounds.maxX - bounds.minX)), z: Math.round(bounds.maxZ - top / 100 * (bounds.maxZ - bounds.minZ)) };
 }
+
+/** Separate 2D tap targets without moving their game or terrain coordinates. */
+export function separateTacticalPins(pins, width, height, gap = 6) {
+  if (!Array.isArray(pins) || !(width > 0 && height > 0)) return [];
+  const placed = [];
+  const offsets = [];
+  const directions = [[0,-1],[1,0],[0,1],[-1,0],[1,-1],[1,1],[-1,1],[-1,-1]];
+  const rings = [16, 28, 40, 52, 64, 80, 96, 120];
+  const keepInside = (v, r, size) => Math.min(size - r, Math.max(r, v));
+  for (const pin of pins) {
+    const { x, y, w, h, locked } = pin;
+    if (![x,y,w,h].every(Number.isFinite) || !(w > 0 && h > 0)) {
+      offsets.push({ x:0, y:0 });
+      continue;
+    }
+    const collision = (px, py) => placed.some(other =>
+      Math.abs(px-other.x) < (w+other.w)/2+gap &&
+      Math.abs(py-other.y) < (h+other.h)/2+gap
+    );
+    let center = {x,y};
+    if (!locked && w <= width && h <= height && collision(x,y)) {
+      find: for (const dist of rings) {
+        for (const [dx,dy] of directions) {
+          const scale = dx && dy ? dist / Math.SQRT2 : dist;
+          const px = keepInside(x + dx*scale, w/2, width);
+          const py = keepInside(y + dy*scale, h/2, height);
+          if (!collision(px,py)) { center={x:px,y:py}; break find; }
+        }
+      }
+    }
+    placed.push({ ...center, w, h });
+    offsets.push({ x:center.x-x, y:center.y-y });
+  }
+  return offsets;
+}

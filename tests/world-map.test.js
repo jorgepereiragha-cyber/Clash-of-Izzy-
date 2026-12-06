@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clampMapViewport, mapViewportTransform, nextMapZoom } from "../world-map-viewport.js";
+import { clampMapViewport, mapViewportTransform, nextMapZoom, separateTacticalPins } from "../world-map-viewport.js";
 import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -233,4 +233,22 @@ test("wood resource markers use logs rather than decorative tree icons",async()=
  assert.doesNotMatch(map,/🌲/);
  assert.match(map,/wood: \{ icon: "🪵", label: "Madeira"/);
  assert.match(rally,/forest:\{icon:"🪵",name:"Madeireira",resource:"Madeira"\}/);
+});
+
+
+test("2D tap targets separate crowded territory pins while the castle keeps its anchor", () => {
+  const input=[{x:150,y:150,w:58,h:58,locked:true},{x:155,y:153,w:54,h:54},
+    {x:153,y:156,w:48,h:48},{x:240,y:210,w:44,h:44}];
+  const result=separateTacticalPins(input,300,290);
+  assert.deepEqual(result[0],{x:0,y:0});
+  assert.deepEqual(result[3],{x:0,y:0});
+  for(let i=0;i<result.length;i++){
+    const a=input[i],ax=a.x+result[i].x,ay=a.y+result[i].y;
+    assert.ok(ax>=a.w/2&&ax<=300-a.w/2&&ay>=a.h/2&&ay<=290-a.h/2);
+    for(let j=0;j<i;j++){
+      const b=input[j],bx=b.x+result[j].x,by=b.y+result[j].y;
+      assert.ok(Math.abs(ax-bx)>=(a.w+b.w)/2+6||Math.abs(ay-by)>=(a.h+b.h)/2+6);
+    }
+  }
+  assert.deepEqual(input.map(p=>[p.x,p.y]),[[150,150],[155,153],[153,156],[240,210]]);
 });

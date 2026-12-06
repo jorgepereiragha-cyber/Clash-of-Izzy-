@@ -22,7 +22,23 @@ test("portal art loads in the real mobile UI and throne card only appears for th
     for(let i=0;i<pixels.length;i+=64)colors.add(pixels[i]+","+pixels[i+1]+","+pixels[i+2]);
     return colors.size;
   })).toBeGreaterThan(40);
+  const home=page.locator("#worldMap .map-center");
+  const rival=page.getByRole("button",{name:/Castelo do Norte/});
+  await expect(home).toBeVisible();
+  await expect.poll(async()=>{
+    const a=await home.boundingBox(),b=await rival.boundingBox();
+    if(!a||!b)return Infinity;
+    return Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x))
+      *Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y));
+  }).toBeLessThanOrEqual(1);
   await page.locator("#worldMap").screenshot({path:"test-results/visual-preview/goat23-mapa-terreno-360.png"});
+  const minimap=page.getByRole("button",{name:/Minimapa do setor carregado/});
+  await minimap.click({position:{x:30,y:25}});
+  await expect(page.locator("#mapScale")).toHaveText("200%");
+  await page.locator("#mapZoomPreset").selectOption("1");
+  await minimap.press("Enter");
+  await expect(page.locator("#mapScale")).toHaveText("200%");
+  await page.locator("#mapZoomPreset").selectOption("1");
 
   await expect(page.locator(".goat23-scene--throne")).toHaveCount(0);
   await page.locator(".territory-pin.throne").click();

@@ -3,7 +3,7 @@ import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from ".
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
 import { throneVisualState, worldCastleTier, worldHomePosition } from "./scripts/world-map-visual-state.js";
-import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom, WORLD_MAP_ZOOM_LEVELS } from "./world-map-viewport.js";
+import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom, WORLD_MAP_ZOOM_LEVELS, separateTacticalPins } from "./world-map-viewport.js";
 import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
@@ -146,8 +146,11 @@ export function focusMapMarker(marker) {
   const map = $("worldMap");
   const { clientWidth:width, clientHeight:height } = map;
   const zoom = Math.max(mapViewport.zoom, 1.75);
-  const left = marker.offsetLeft - width / 2;
-  const top = marker.offsetTop - height / 2;
+  const [dx=0,dy=0]=map.classList.contains("map-3d-fallback")
+    ? marker.style.getPropertyValue("--tactical-pin-offset").split(/\s+/).filter(Boolean).map(parseFloat)
+    : [];
+  const left = marker.offsetLeft + dx - width / 2;
+  const top = marker.offsetTop + dy - height / 2;
   applyMapViewport({ zoom, panX: -left * zoom, panY: -top * zoom });
   map.scrollIntoView({ block: "nearest" });
   marker.focus({ preventScroll: true });
@@ -230,6 +233,26 @@ function renderTacticalHud() {
   summary.textContent = visible.length + " de " + rows.length + " territórios carregados";
 }
 $("mapMiniMapFilter")?.addEventListener("change",renderTacticalHud);
+const miniMapCanvas=$("mapMiniMap");
+function focusLoadedMiniMapPoint(x,y) {
+  if(!state?.kingdom)return;
+  const map=$("worldMap");
+  const zoom=Math.max(mapViewport.zoom,2);
+  applyMapViewport({zoom,panX:(.5-x)*map.clientWidth*zoom,panY:(.5-y)*map.clientHeight*zoom});
+}
+miniMapCanvas?.addEventListener("click",event=>{
+  const r=miniMapCanvas.getBoundingClientRect();
+  if(r.width&&r.height)focusLoadedMiniMapPoint(
+    Math.max(0,Math.min(1,(event.clientX-r.left)/r.width)),
+    Math.max(0,Math.min(1,(event.clientY-r.top)/r.height))
+  );
+});
+miniMapCanvas?.addEventListener("keydown",event=>{
+  if(event.key!=="Enter"&&event.key!==" ")return;
+  event.preventDefault();
+  focusLoadedMiniMapPoint(.5,.5);
+});
+
 function mapGestureAnchor(x, y) {
   const map = $("worldMap");
   const rect = map.getBoundingClientRect();
@@ -331,6 +354,24 @@ function paintTacticalGround(root) {
   }
   ctx.putImageData(image,0,0);
   tacticalGroundKey=key;
+}
+// The marker remains anchored at its exact tactical coordinate. Only its hit
+// target is offset in 2D, and no marching or 3D projection uses these offsets.
+function layoutFallbackPins() {
+  const root=$("mapContent");
+  const width=root.clientWidth,height=root.clientHeight;
+  if(!width||!height)return;
+  const nodes=[...(homeMarker?[homeMarker.node]:[]),...Array.from(territoryMarkerPool.values(),e=>e.node)];
+  const pins=nodes.map(node=>({
+    x:parseFloat(node.style.left)*width/100,y:parseFloat(node.style.top)*height/100,
+    w:node.offsetWidth,h:node.offsetHeight,locked:node===homeMarker?.node
+  }));
+  const offsets=separateTacticalPins(pins,width,height);
+  nodes.forEach((node,i)=>{
+    const {x,y}=offsets[i];
+    if(x||y)node.style.setProperty("--tactical-pin-offset",x+"px "+y+"px");
+    else node.style.removeProperty("--tactical-pin-offset");
+  });
 }
 function renderMap() {
   tacticalBounds=tacticalWorldBounds(tacticalHome(),mapTerritories(),mapSector?.bounds);
@@ -489,6 +530,7 @@ function renderMap() {
   removeStaleMarkers(tacticalMarchPool,nextMarchPool);
   tacticalMarchPool=nextMarchPool;
   root.append(newMarkers);
+  if (!ready3D || $("worldMap").classList.contains("map-3d-fallback")) layoutFallbackPins();
   window.dispatchEvent(new Event("coi:tactical-bounds-changed"));
   if (window.__coiWorldMap3D) {
     window.__coiWorldMap3D.setProjectionButtons(buttonRefs);
@@ -1170,7 +1212,7 @@ $("worldMap").addEventListener("wheel", event => {
   applyAnchoredMapZoom(mapViewport, nextMapZoom(mapViewport.zoom, event.deltaY < 0 ? 0.1 : -0.1, mapMaxZoom),
     mapGestureAnchor(event.clientX, event.clientY));
 }, { passive: false });
-window.addEventListener("resize", () => applyMapViewport());
+window.addEventListener("resize", () => { applyMapViewport(); if ($("worldMap").classList.contains("map-3d-fallback")) layoutFallbackPins(); });
 window.addEventListener("coi:refresh-world",()=>{
   if(state&&!busy)void refreshState().catch(error=>setStatus(error.message,true));
 });
