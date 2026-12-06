@@ -182,3 +182,8 @@ scripts/*.py
 *.pfx
 *.pem
 *.key
+
+# GOAT 23: proposals and server-side policy modules are not browser assets.
+maintenance-window.cjs
+teleport-rules.cjs
+troop-tier-bonuses.cjs
