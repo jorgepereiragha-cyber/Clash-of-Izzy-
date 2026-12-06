@@ -409,6 +409,7 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
  const THREE=await castleTestThree(t);
  const {runInNewContext}=await import("node:vm");
  const {worldCastleTier}=await import("../scripts/world-map-visual-state.js");
+ const {castleSkinSilhouette}=await import("../scripts/castle-skin-visuals.js");
  const scene=await read("world-map-3d.js");
  const start=scene.indexOf("function castleStonework("),end=scene.indexOf("function createRoyalThrone(",start);
  assert.ok(start>=0&&end>start);
@@ -416,7 +417,7 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
  const skin={wall:new THREE.MeshStandardMaterial(),wallLight:materials.stoneLight,roof:materials.roof,banner:materials.banner,accent:materials.gold};
  const mesh=(geometry,material,parent,x,y,z)=>{const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m;};
  for(const quality of ["low","balanced","high"]){
-  const create=runInNewContext(scene.slice(start,end)+"\ncreateCastle",{THREE,quality,worldCastleTier,terrainHeight:()=>0,shared:materials,castleSkinMaterials:{2:skin},box:(p,w,h,d,m,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,p,x,y,z),cone:(p,r,h,m,x,y,z,n)=>mesh(new THREE.ConeGeometry(r,h,n),m,p,x,y,z)});
+  const create=runInNewContext(scene.slice(start,end)+"\ncreateCastle",{THREE,quality,worldCastleTier,castleSkinSilhouette,terrainHeight:()=>0,shared:materials,castleSkinMaterials:{2:skin},box:(p,w,h,d,m,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,p,x,y,z),cone:(p,r,h,m,x,y,z,n)=>mesh(new THREE.ConeGeometry(r,h,n),m,p,x,y,z)});
   let lastHeight=0;
   for(const level of [1,10,20,30]){
    const root=new THREE.Group();
