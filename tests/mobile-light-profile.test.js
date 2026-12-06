@@ -157,6 +157,18 @@ test("world map reuses markers, updates visible content, and evicts unloaded ent
  state.territories[1].castle_level=4;state.territories[1].power=20;
  ctx.renderMap();assert.equal(window.__coiWorldMapButtons.get(2),castle);
  assert.notEqual(castle.children[0],castleArt);assert.match(castle.getAttribute("aria-label"),/nível 4/);
+ // Rival castles must follow the same unskinned 1/10/20/30 stages as home.
+ state.territories[1].castle_skin_id=0;
+ for(const [level,symbol] of [[1,"castle"],[10,"castle-stage-2"],[20,"castle-stage-3"],[30,"castle-stage-4"]]){
+  state.territories[1].castle_level=level;ctx.renderMap();
+  assert.equal(window.__coiWorldMapButtons.get(2),castle);
+  assert.equal(castle.children[0].dataset.src,"/assets/art/buildings/icons.svg#"+symbol);
+  assert.match(castle.getAttribute("aria-label"),new RegExp("nível "+level));
+ }
+ state.territories[1].castle_skin_id=5;ctx.renderMap();
+ assert.equal(castle.children[0].dataset.src,"/assets/art/buildings/icons.svg#5");
+ const retained=castle.children[0];ctx.renderMap();
+ assert.equal(castle.children[0],retained,"unchanged snapshot retains the same artwork");
  ready3D=true;first.style.left="99px";ctx.renderMap();assert.equal(first.style.left,"99px");
  ready3D=false;state.territories[0].x=7;ctx.renderMap();assert.equal(first.style.left,"7%");assert.equal(march.dataset.x,7);
  state.marches[0].cue={glyph:"▣",phase:"returning",loaded:true};state.marches[0].expeditionOrigin={x:2,z:3};
