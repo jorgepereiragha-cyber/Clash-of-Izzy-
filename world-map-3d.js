@@ -9,7 +9,7 @@ import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
 import { createAdaptivePixelScaleController, createFrameTimingSampler, createFrameSessionSampler } from "./scripts/kingdom-quality.js";
 import { canonicalMarchTarget, marchTimestamp, marchVisualProgress, marchVisualPoint, planMarchFormation, planMarchRepresentatives } from "./scripts/march-visual-path.js";
 import {worldSceneBounds,worldSceneFrame,clipWorldRoute,worldPointVisible} from "./world-map-viewport.js";
-import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
+import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
 
 /*
  * Strategic world map for Clash of Izzy.
@@ -374,7 +374,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     parent.add(mesh);
   }
 
-  function createCastle(parent, x, z, scale = 1, color = "home", skinId = 0, level = 1) {
+  function createCastle(parent, x, z, scale = 1, color = "home", skinId = 0, level = 1, prestige = 0) {
     const group = new THREE.Group();
     group.position.set(x, terrainHeight(x, z), z);
     group.scale.setScalar(scale);
@@ -442,6 +442,25 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     castleStonework(group,shared.leather,slits);
     box(group,.08,1.45,.08,accent,.55,roofY+1.15,0);
     box(group,1.0,.48,.07,banner,1.02,roofY+1.49,0);
+    // A single instanced batch depicts the earned Prestige rank without affecting
+    // ownership, skin or coordinates. Shared gold is released by renderer disposal.
+    const rank=worldCastlePrestige(prestige);
+    group.userData.coICastlePrestige=rank;
+    if(rank){
+      const jewels=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.16,0),shared.gold,rank);
+      jewels.name="coi-world-prestige";
+      const marker=new THREE.Object3D();
+      for(let i=0;i<rank;i++){
+        marker.position.set((i-(rank-1)/2)*.31,2.38,2.72);
+        marker.updateMatrix();
+        jewels.setMatrixAt(i,marker.matrix);
+      }
+      jewels.instanceMatrix.needsUpdate=true;
+      jewels.computeBoundingSphere();
+      jewels.castShadow=false;
+      jewels.receiveShadow=false;
+      group.add(jewels);
+    }
     // Keep an independent faction pennant: cosmetic colors never disguise ownership.
     box(group,.56,.24,.08,color==="enemy"?shared.enemy:shared.banner,.82,roofY+.97,0);
     parent.add(group);
@@ -892,7 +911,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
         homeCastleGroup.traverse(node=>{if(node.isInstancedMesh)node.dispose();if(node.geometry)node.geometry.dispose();});
       }
       const home=worldHomePosition(worldState);
-      homeCastleGroup=createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel);
+      homeCastleGroup=createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel,worldState.castlePrestige);
       visualRebuilds.home++;
     }
     const homeVisibleBefore=homeCastleGroup?.visible;
@@ -1035,7 +1054,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       installArchitectureDetail();
       void loadWorldScannedStone();
       createGround();
-      homeCastleGroup=createCastle(terrainRoot,0,0,1.4,"home",Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel);
+      homeCastleGroup=createCastle(terrainRoot,0,0,1.4,"home",Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel,window.__coiWorldMapState?.castlePrestige);
       resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
       resizeObserver?.observe(host);
       resizeHandler = resize;
