@@ -101,6 +101,10 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.notEqual(testUuid, production.previews.d1_databases[0].database_id);
     // The placeholder is replaced ONLY in this disposable local config.
     original.d1_databases[0].database_id = testUuid;
+    // This suite exercises the legacy individual occupation contract. The
+    // separate expedition suites below exercise the new accounting contract.
+    // Never change the checked-in or remote beta configuration.
+    for(const flag of ["BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED","BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"])original.vars[flag]="false";
     await writeFile(cfgFile, JSON.stringify(original, null, 2));
 
     const config = path.basename(cfgFile);
@@ -1651,8 +1655,9 @@ for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["previ
   const config=JSON.parse(await readFile(path.join(root,"wrangler.beta.jsonc"),"utf8"));
   const production=JSON.parse(await readFile(path.join(root,"wrangler.jsonc"),"utf8"));
   assert.equal(config.vars.ENVIRONMENT,"beta");
-  assert.equal(config.vars.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED,"false");
-  assert.equal(config.vars.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED,"false");
+  // The source beta can intentionally enable expeditions; explicitly set
+  // the desired profile on the disposable local configuration below.
+  assert.equal(config.vars.INVITE_ONLY,"true");
   assert.equal(config.vars.BETA_LIVE_PAYMENTS_APPROVED,"false");
   assert.notEqual(testUuid,production.d1_databases[0].database_id);
   assert.notEqual(testUuid,production.previews.d1_databases[0].database_id);
@@ -1666,11 +1671,9 @@ for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["previ
    // Production semantics only: disposable UUID, local loopback, no live credentials or remote commands.
    config.vars={ENVIRONMENT:"production",GAME_4X_SYSTEMS_ENABLED:"true",CITY_SPECIAL_BUILDINGS_ENABLED:"true",PRODUCTION_CANONICAL_WORLD_ENABLED:"true",PRODUCTION_WORLD_COORDINATES_VERIFIED:"true",PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED:"true",PRODUCTION_MONSTER_HUNTS_ENABLED:"true",PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true",PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"true",PRODUCTION_GATHERING_5M_ENABLED:"true",WORLD_REALTIME_INVALIDATION_ENABLED:"true",ELDORIA_RELEASE_SHA:"a".repeat(40),PAYMENTS_LIVE_ENABLED:"false",MP_PAYMENTS_ENABLED:"false",LEVEL_PACKS_ENABLED:"false",COMMERCIAL_SALES_ENABLED:"false",NUBANK_PIX_ENABLED:"false"};
   }
-  if(overflowEnabled){
-   const prefix=environment.toUpperCase();
-   config.vars[prefix+"_EXPEDITION_OVERFLOW_ACCESS_ENABLED"]="true";
-   config.vars[prefix+"_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"]="true";
-  }
+  const prefix=environment.toUpperCase();
+  config.vars[prefix+"_EXPEDITION_OVERFLOW_ACCESS_ENABLED"]=String(overflowEnabled);
+  config.vars[prefix+"_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"]=String(overflowEnabled);
   await writeFile(cfgFile,JSON.stringify(config));
   const common=["--config",path.basename(cfgFile),"d1"];
   await command([...common,"migrations","apply","clash-of-izzy-beta-db","--local","--persist-to",persist]);
