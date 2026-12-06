@@ -1020,7 +1020,21 @@ if (host && "WebGLRenderingContext" in window) {
     if(count)contactShadowBatch.computeBoundingSphere();
   }
   function buildGround() {
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(96, 96), mats.grass);
+    // Large-scale meadow variation over the existing shared grass texture.
+    // Keep plots flat and coordinates unchanged; static geometry, one draw call.
+    const groundGeometry = new THREE.PlaneGeometry(96, 96, 48, 48);
+    const groundPositions = groundGeometry.attributes.position;
+    const groundColors = [];
+    for (let i = 0; i < groundPositions.count; i++) {
+      const x = groundPositions.getX(i), z = -groundPositions.getY(i);
+      const meadow = .5 + .25 * Math.sin(x*.27+z*.13) + .15 * Math.cos(z*.34-x*.16);
+      const shade = .87 + .13 * meadow;
+      groundColors.push(shade, .90+.10*meadow, .81+.19*meadow);
+    }
+    groundGeometry.setAttribute("color", new THREE.Float32BufferAttribute(groundColors, 3));
+    const groundMaterial = mats.grass.clone();
+    groundMaterial.vertexColors = true;
+    const ground = new THREE.Mesh(groundGeometry, groundMaterial);
     ground.rotation.x = -Math.PI / 2; ground.position.y = -.08; ground.receiveShadow = true; scene.add(ground);
     const grid = new THREE.GridHelper(32, 50, "#91a36d", "#91a36d");
     grid.position.y = -.055; grid.material.transparent = true; grid.material.opacity = .025;
