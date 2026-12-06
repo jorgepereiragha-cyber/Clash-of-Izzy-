@@ -331,7 +331,11 @@ function renderMap() {
   const projectedHome=projectTacticalPoint(homeLocation.x,homeLocation.z);
   const homeName=state.kingdom.kingdom_name||"Seu castelo";
   const homeLevel=Number.isSafeInteger(visualState.castleLevel)&&visualState.castleLevel>0?visualState.castleLevel:1;
-  const homeKey=JSON.stringify([visualState.castleSkinId,homeName,homeLevel]);
+  const persistedPrestige=Number(state.castleVip?.level ?? state.kingdom?.prestige ?? 0);
+  const homePrestige=Number.isInteger(persistedPrestige)&&persistedPrestige>=1&&persistedPrestige<=7?persistedPrestige:0;
+  visualState.castlePrestige=homePrestige;
+  const prestigeSuffix=homePrestige?" · P"+fmt(homePrestige):"";
+  const homeKey=JSON.stringify([visualState.castleSkinId,homeName,homeLevel,homePrestige]);
   const homeSummary=$("mapHomeSummary");
   if(pointInMapSector(homeLocation.x,homeLocation.z)&&projectedHome){
     if(!homeMarker||homeMarker.key!==homeKey||homeMarker.node.parentNode!==root){
@@ -343,15 +347,16 @@ function renderMap() {
       const homeArt=createEntityArtElement({kind:"symbol",src:"/assets/art/buildings/icons.svg#"+homeArtId,viewBox:"0 0 100 90"},document);
       const homeCaption=make("small","",homeName+" · ");
       homeCaption.append(make("span","home-castle-level","Nv. "+fmt(homeLevel)));
+      if(homePrestige)homeCaption.append(make("span","home-castle-prestige",prestigeSuffix));
       home.setAttribute("role","img");
-      home.setAttribute("aria-label",homeName+", castelo nível "+fmt(homeLevel));
+      home.setAttribute("aria-label",homeName+", castelo nível "+fmt(homeLevel)+(homePrestige?", Prestígio P"+fmt(homePrestige):""));
       home.append(homeArt,homeCaption);
       homeMarker={key:homeKey,node:home};
       newMarkers.append(home);
     }
     setMarkerPosition(homeMarker.node,projectedHome);
     if(homeSummary){
-      const caption="Seu castelo: "+homeName+" · Nv. "+fmt(homeLevel);
+      const caption="Seu castelo: "+homeName+" · Nv. "+fmt(homeLevel)+prestigeSuffix;
       if(homeSummary.textContent!==caption)homeSummary.textContent=caption;
       homeSummary.hidden=false;
     }
