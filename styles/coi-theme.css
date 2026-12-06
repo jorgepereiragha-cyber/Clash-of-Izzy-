@@ -25,3 +25,40 @@
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* GOAT 23: reuse the official portal artwork on non-interactive title surfaces.
+ * Never use the illustrations as a substitute for the actual map, city or hero assets. */
+body.coi-fourx main > .hero,
+body.coi-fourx .coi-city-heading,
+body .hero-roster-section > .hero-roster-header,
+body .layout > .panel > h1:has(+ .map-controls){
+  background-color:#111810;
+  background-image:linear-gradient(90deg,#0c130cfa 0%,#0c130ce0 48%,#0c130c70 100%),var(--goat23-section-art);
+  background-size:cover;
+  background-position:center,center 38%;
+  color:#f3efdf;
+  border:1px solid #8b7547;
+  border-radius:12px;
+  padding:12px 14px;
+  min-width:0;
+}
+body.coi-fourx main > .hero{--goat23-section-art:url("/assets/brand/goat23-king.webp")}
+body.coi-fourx .coi-city-heading{--goat23-section-art:url("/assets/brand/goat23-city.webp")}
+body .hero-roster-section > .hero-roster-header{--goat23-section-art:url("/assets/brand/goat23-hero.webp")}
+body .layout > .panel > h1:has(+ .map-controls){--goat23-section-art:url("/assets/brand/goat23-worldmap.webp");margin:0 0 10px}
+body.coi-fourx main > .hero h1,
+body.coi-fourx .coi-city-heading h2,
+body .hero-roster-section > .hero-roster-header h2,
+body .layout > .panel > h1:has(+ .map-controls){
+  color:#f5d893;
+  font-family:Georgia,"Times New Roman",serif;
+  text-shadow:0 1px 3px #0c130c;
+}
+body.coi-fourx main > .hero .muted,
+body .hero-roster-section > .hero-roster-header .hero-roster-count{color:#f3efdf}
+@media(max-width:440px){
+  body.coi-fourx main > .hero,
+  body.coi-fourx .coi-city-heading,
+  body .hero-roster-section > .hero-roster-header,
+  body .layout > .panel > h1:has(+ .map-controls){padding:10px; background-position:center,65% 38%}
+}
