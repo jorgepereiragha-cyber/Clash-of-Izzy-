@@ -153,6 +153,20 @@ test("world map reuses markers, updates visible content, and evicts unloaded ent
  assert.notEqual(upgradedHome,home);assert.equal(home.parentNode,null);
  assert.match(upgradedHome.children[0].dataset.src,/#castle-stage-2$/);
  assert.match(upgradedHome.getAttribute("aria-label"),/nível 10/);
+ // Use only the player's persisted Prestige, never a commercial VIP tier.
+ state.kingdom.castle_level=30;state.kingdom.prestige=7;ctx.renderMap();
+ const prestigiousHome=root.children.find(n=>n.className==="map-center");
+ assert.equal(window.__coiWorldMapState.castlePrestige,7);
+ assert.match(prestigiousHome.getAttribute("aria-label"),/Prestígio P7/);
+ assert.equal(prestigiousHome.children[1].children[1].textContent," · P7");
+ ctx.renderMap();
+ assert.equal(root.children.find(n=>n.className==="map-center"),prestigiousHome);
+ state.castleVip={level:2};ctx.renderMap();
+ assert.equal(window.__coiWorldMapState.castlePrestige,2);
+ assert.match(root.children.find(n=>n.className==="map-center").getAttribute("aria-label"),/Prestígio P2/);
+ state.castleVip={level:8};ctx.renderMap();
+ assert.equal(window.__coiWorldMapState.castlePrestige,0);
+ assert.doesNotMatch(root.children.find(n=>n.className==="map-center").getAttribute("aria-label"),/Prestígio/);
  first.listeners.get("click")();assert.equal(detailCalls,1);
  state.territories[1].castle_level=4;state.territories[1].power=20;
  ctx.renderMap();assert.equal(window.__coiWorldMapButtons.get(2),castle);
