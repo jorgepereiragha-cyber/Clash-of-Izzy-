@@ -7,6 +7,7 @@
 .hero-roster-card.is-selected{border-color:#e7c16f;box-shadow:inset 0 0 0 1px #e7c16f55}
 .hero-roster-portrait{display:block;width:82px;aspect-ratio:2/3;overflow:hidden;border-radius:8px;background:#0b1726;border:1px solid #b58b4c}
 .hero-roster-portrait svg{display:block;width:100%;height:100%}
+.hero-roster-portrait.hero-roster-portrait--unavailable{display:grid;place-items:center;color:#f0d397;border-style:dashed;font-weight:700;font-size:1.25rem;animation:none;filter:none}
 .hero-roster-copy{min-width:0;display:flex;flex-direction:column;gap:4px}
 .hero-roster-name{margin:0;color:#fff0c8;font-size:15px;line-height:1.2;overflow-wrap:anywhere}
 .hero-roster-title{margin:0;color:#c8d3df;font-size:11px;line-height:1.3}

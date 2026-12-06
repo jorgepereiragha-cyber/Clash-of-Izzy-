@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { buildSkinSetGallery } from "../../skin-sets.js";
+import { HERO_TEMPLATES, heroView } from "../../hero-catalog.js";
 
 const TOKEN = "playwright-hero-fixture-token";
 
@@ -199,4 +200,73 @@ test("summon result keeps white, blue, purple and gold labels and matching visua
   }
   await expect(page.locator(".hero-summon-result.rarity-gold")).toHaveCSS("border-top-color", "rgb(255, 215, 0)");
   await expect(page.locator("#hero-summon-status")).toContainText("4 herói(s) novo(s)");
+});
+
+test("all 70 canonical hero portraits render on the mobile equipment page", async ({ page }) => {
+  const state = makeHeroState();
+  const seasonal = ["odin_awakened", "thor_ragnarok", "freya_vanir", "loki_chaos", "valhalla_king"];
+  state.heroInventory = [
+    ...Object.entries(HERO_TEMPLATES).map(([hero_key, def]) => heroView({ hero_key, rarity: def.rarity })),
+    ...seasonal.map(hero_key => heroView({ hero_key, rarity: "purple", seasonal_rarity: "mythic" })),
+  ];
+  await page.addInitScript(token => localStorage.setItem("coi_game_token", token), TOKEN);
+  await page.route("**/api/game/state", route => route.fulfill({ json: { state } }));
+  await page.setViewportSize({ width: 360, height: 760 });
+  await page.goto("/equipment-ui.html");
+  const portraits = page.locator(".hero-roster-portrait");
+  await expect(portraits).toHaveCount(70);
+  await expect.poll(() => portraits.evaluateAll(nodes => nodes.filter(node => {
+    const box = node.getBBox();
+    return box.width > 0 && box.height > 0;
+  }).length)).toBe(70);
+  const sources = await portraits.evaluateAll(nodes => nodes.map(node => node.querySelector("use").getAttribute("href")));
+  expect(new Set(sources).size).toBe(70);
+  for (const width of [360, 390, 430]) {
+    await page.setViewportSize({ width, height: 760 });
+    await expect.poll(() => page.locator("#hero-roster-grid").evaluate(grid => grid.scrollWidth - grid.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
+test("five Egyptian commanders have their own artwork and readable cards", async ({ page }) => {
+  const expected = [
+    ["amun_ra_solar", "Amon-Rá", "amun-ra"], ["anubis_duat", "Anúbis", "anubis"],
+    ["isis_eternal_wings", "Ísis", "isis"], ["horus_eternal_eye", "Hórus", "horus"],
+    ["sekhmet_crimson_lioness", "Sekhmet", "sekhmet"],
+  ];
+  const state = makeHeroState();
+  state.heroInventory = expected.map(([hero_key]) => heroView({ hero_key, rarity: "purple" }));
+  await page.setViewportSize({ width: 360, height: 760 });
+  await page.addInitScript(token => localStorage.setItem("coi_game_token", token), TOKEN);
+  await page.route("**/api/game/state", route => route.fulfill({ json: { state } }));
+  await page.goto("/equipment-ui.html");
+  for (const [id, name, portrait] of expected) {
+    const card = page.locator(".hero-roster-card").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    await expect(card).toHaveCount(1);
+    await expect(card.locator("svg[data-entity-art-id='" + id + "'] use")).toHaveAttribute("href", "/assets/art/heroes/portraits.svg#" + portrait);
+    await expect(card.locator(".hero-roster-stats")).toContainText("Ataque");
+    await expect(card).toContainText(HERO_TEMPLATES[id].skill);
+  }
+  const grid = page.locator("#hero-roster-grid");
+  await expect.poll(() => grid.locator(".hero-roster-portrait").evaluateAll(nodes =>
+    nodes.filter(node => node.getBBox().width > 0 && node.getBBox().height > 0).length)).toBe(5);
+  await grid.screenshot({ path: "test-results/visual-preview/goat23-panteao-egipcio-360.png" });
+});
+
+test("missing and shared portrait references do not impersonate another hero", async ({ page }) => {
+  const expected = [
+    ["amun_ra_solar", "Amon-Rá"], ["anubis_duat", "Anúbis"], ["isis_eternal_wings", "Ísis"],
+  ];
+  const state = makeHeroState();
+  state.heroInventory = expected.map(([hero_key], i) => ({
+    ...heroView({ hero_key, rarity: "purple" }), portrait_symbol: i === 2 ? null : "amun-ra",
+  }));
+  await page.addInitScript(token => localStorage.setItem("coi_game_token", token), TOKEN);
+  await page.route("**/api/game/state", route => route.fulfill({ json: { state } }));
+  await page.goto("/equipment-ui.html");
+  for (const [id, name] of expected) {
+    const card = page.locator(".hero-roster-card").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    await expect(card.getByRole("img", { name: "Retrato indisponível: " + name })).toBeVisible();
+    await expect(card.locator(".hero-roster-portrait use")).toHaveCount(0);
+    await expect(card).toContainText(HERO_TEMPLATES[id].skill);
+  }
 });

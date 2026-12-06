@@ -144,14 +144,25 @@ test("catálogo contém exatamente 70 identidades distintas: 65 invocáveis e ci
  assert.deepEqual(Object.fromEntries(Object.entries(rarityCount).map(([key,v])=>[key,v.length])),{white:18,blue:18,purple:18,gold:11});
  assert.equal(HERO_SUMMON_RARITY_ODDS.white+HERO_SUMMON_RARITY_ODDS.blue+HERO_SUMMON_RARITY_ODDS.purple+HERO_SUMMON_RARITY_ODDS.gold,100);
 });
-test("atlas SVG contém 70 símbolos de retratos sem IDs repetidos ou referências quebradas",async()=>{
- const source=await readFile(new URL("../assets/art/heroes/portraits.svg",import.meta.url),"utf8");
- const symbols=[...source.matchAll(/<symbol\s+id="([^"]+)"/g)].map(match=>match[1]);
- assert.equal(new Set(symbols).size,symbols.length);
- const selected=[...Object.values(HERO_TEMPLATES).map(hero=>hero.portrait),"odin","thor","freya","loki","valhalla-king"];
- assert.equal(selected.length,70);
- assert.equal(new Set(selected).size,70);
- for(const symbol of selected)assert.ok(symbols.includes(symbol),"Falta retrato "+symbol);
+test("os 70 retratos do atlas têm símbolos e desenhos distintos", async () => {
+  const source = await readFile(new URL("../assets/art/heroes/portraits.svg", import.meta.url), "utf8");
+  const symbols = [...source.matchAll(/<symbol\s+id="([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g)];
+  const atlas = new Map(symbols.map(([, id, drawing]) => [id, drawing]));
+  assert.equal(atlas.size, symbols.length, "IDs duplicados no atlas");
+  const selected = [...Object.values(HERO_TEMPLATES).map(hero => hero.portrait), "odin", "thor", "freya", "loki", "valhalla-king"];
+  assert.equal(selected.length, 70);
+  assert.equal(new Set(selected).size, selected.length);
+  const signatures = new Map();
+  for (const id of selected) {
+    const drawing = atlas.get(id);
+    assert.ok(drawing, "Falta retrato " + id);
+    // Ignore gradients and names: changing only an ID or a palette must not make a copied drawing pass.
+    const paths = [...drawing.matchAll(/\sd="([^"]+)"/g)].map(([, data]) => data.trim().replace(/\s+/g, " "));
+    assert.ok(paths.length, "Retrato vetorial vazio: " + id);
+    const signature = JSON.stringify(paths);
+    assert.ok(!signatures.has(signature), id + " repete o desenho de " + signatures.get(signature));
+    signatures.set(signature, id);
+  }
 });
 test("raridade dourada sempre supera a roxa em ataque e defesa em qualquer nível",()=>{
  const purple=Object.entries(HERO_TEMPLATES).find(([,hero])=>hero.rarity==="purple")[0];
