@@ -79,7 +79,7 @@ test("Android: reject incorrect asset paths and duplicated release assets", asyn
   await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
 });
 
-test("Android: compact responsive hero with title above emblem and no secondary menus",async({page})=>{
+test("Android: capa responsiva e botão acima da galeria, sem menus secundários",async({page})=>{
   // Real portal markup, with mocked release metadata; evidence is not a production screenshot.
   const evidenceDir = join(process.cwd(), "test-results", "visual-preview", "portal");
   await mkdir(evidenceDir, {recursive:true});
@@ -90,13 +90,13 @@ test("Android: compact responsive hero with title above emblem and no secondary 
     await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
     await expect(page.locator("#download-apk")).toBeInViewport({ratio:0.9});
     await expect(page.locator("h1")).toBeInViewport({ratio:0.9});
-    await expect.poll(()=>page.locator(".crest").evaluate(img=>img.complete && img.naturalWidth>0)).toBe(true);
-    await expect.poll(()=>page.locator(".eldoria-cover").evaluate(img=>img.complete && img.naturalWidth===1440)).toBe(true);
+    await expect.poll(()=>page.locator(".hero img").evaluate(img=>img.complete && img.naturalWidth>700)).toBe(true);
+    await expect(page.locator(".gallery img")).toHaveCount(3);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:join(evidenceDir,`portal-${width}x${height}-downloads-indisponiveis.png`),animations:"disabled"});
-    const [title,crest,cta]=await Promise.all(["h1",".crest","#download-apk"].map(selector=>page.locator(selector).boundingBox()));
-    expect(title.y+title.height).toBeLessThanOrEqual(crest.y);
-    expect(crest.y+crest.height).toBeLessThan(cta.y);
+    const [title,cta,gallery]=await Promise.all(["h1","#download-apk",".gallery"].map(selector=>page.locator(selector).boundingBox()));
+    expect(title.y+title.height).toBeLessThan(cta.y);
+    expect(cta.y+cta.height).toBeLessThan(gallery.y);
     await expect(page.locator(".download:visible")).toHaveCount(1);
     await expect(page.locator("details, .share-row")).toHaveCount(0);
   }
