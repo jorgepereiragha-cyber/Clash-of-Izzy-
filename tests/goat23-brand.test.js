@@ -30,3 +30,18 @@ test("android package stays com.clashofizzy.android in this phase", async () => 
   const gradle = await read("android-sideload/app/build.gradle");
   assert.ok(gradle.includes("com.clashofizzy.android"));
 });
+
+test("a entrada pública não carrega a navegação interna do jogo", async () => {
+  const index = await read("index.html");
+  assert.doesNotMatch(index, /navigation\.(?:js|css)/);
+  assert.match(index, /href="\/portal\.html"/);
+});
+
+test("a campanha usa marca única, arte ilustrativa e apenas o portal local", async () => {
+  const page = await read("docs/goat23-site-raiz/index.html");
+  assert.match(page, /<h1>GOAT 23<\/h1>/);
+  assert.doesNotMatch(page, /izzy|eldoria|ozzy|vip|pix|t19|workers\.dev|https?:|<script\b|<nav\b|<!--/i);
+  assert.deepEqual([...page.matchAll(/\bhref="([^"]+)"/g)].map(m => m[1]), ["/portal"]);
+  assert.deepEqual([...page.matchAll(/\bsrc="([^"]+)"/g)].map(m => m[1]),
+    ["/assets/king.webp", "/assets/worldmap.webp", "/assets/city.webp", "/assets/hero.webp"]);
+});
