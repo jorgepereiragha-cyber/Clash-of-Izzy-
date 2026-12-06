@@ -81,3 +81,31 @@
 @media (prefers-reduced-motion: reduce) {
   .goat23-game-art .hero-roster-portrait { animation: none; }
 }
+
+/* The merchant uses the same art direction without changing server offers,
+   purchase controls, rarity outlines or the accessible mobile layout. */
+body.goat23-market {
+  background: radial-gradient(ellipse at 50% -20%, #344c36, var(--goat-ink) 58%, #080f0b);
+  --market-panel: var(--goat-panel);
+  --market-line: var(--goat-edge);
+  --market-gold: var(--goat-gold);
+  --market-muted: #d1dbc9;
+}
+.goat23-market .market-heading.goat23-scene { min-height: 132px; padding: clamp(14px, 4vw, 26px); }
+.goat23-market .goat23-scene--heroes p { color: var(--goat-parchment); }
+.goat23-market .market-section { background: linear-gradient(145deg, #243728, #111e17); }
+.goat23-market .market-tabs { background: #101a15f5; }
+.goat23-market .market-card:not([data-hero-rarity]) {
+  border-color: var(--goat-edge);
+  background: linear-gradient(145deg, #26372a, #101c16);
+}
+.goat23-market .wallet-card {
+  border-color: #88724a;
+  background: linear-gradient(145deg, #293b2d, #16241b);
+}
+.goat23-market .market-portrait { background: radial-gradient(ellipse, #42513b, #101a15 78%); }
+.goat23-market .market-back:focus-visible,
+.goat23-market #market-refresh:focus-visible {
+  outline: 2px solid var(--goat-parchment);
+  outline-offset: 3px;
+}
