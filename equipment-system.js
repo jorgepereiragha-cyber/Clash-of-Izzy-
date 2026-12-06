@@ -23,6 +23,34 @@
   }
   const slotLabels={weapon:"Arma",helmet:"Capacete",armor:"Armadura",boots:"Botas",accessory:"Acessório"};
   const rarityLabels={comum:"Comum",raro:"Raro",epico:"Épico",lendario:"Lendário"};
+  // Original slot illustrations. They describe the existing server item, not a new item or bonus.
+  const gearSilhouettes=Object.freeze({
+    weapon:"M44 7 54 4 56 14 29 43 24 38Z M18 37 28 47 24 51 14 41Z M17 46 21 50 9 62 4 57Z",
+    helmet:"M10 32Q8 8 32 6Q56 8 54 32L48 53 38 56 35 38 29 38 26 56 16 53Z M14 30H50L47 37H17Z",
+    armor:"M21 8 32 15 43 8 57 20 48 36 44 33 46 57 32 61 18 57 20 33 16 36 7 20Z M22 27 32 31 42 27 32 42Z",
+    boots:"M10 7H29L27 37 35 44 34 55H6L5 47 12 40Z M38 9H54L52 36 60 44 59 54H38L36 47 40 38Z",
+    accessory:"M32 5 46 18 39 32 25 32 18 18Z M32 33A13 13 0 1 0 32 59A13 13 0 1 0 32 33Z",
+    shield:"M32 5 55 12V32Q52 49 32 60Q12 49 9 32V12Z M32 13V50M17 26H47",
+    gloves:"M13 30 12 12 18 9 22 25 24 5 30 5 33 24 37 7 43 10 42 27 49 16 54 20 47 43 40 57H22L15 43Z",
+    ring:"M32 6 45 16 39 28H25L19 16Z M32 28A16 16 0 1 0 32 60A16 16 0 1 0 32 28Z",
+    necklace:"M8 8Q10 42 32 48Q54 42 56 8M32 38 43 49 32 61 21 49Z",
+    belt:"M4 25H60V43H4Z M25 20H39V48H25Z M29 29H35V39H29Z"
+  });
+  const gearColors=Object.freeze({comum:["#8796a1","#e1e7eb"],raro:["#285b88","#8ed3f5"],epico:["#553477","#d6afff"],lendario:["#95612a","#ffe2a0"]});
+  function createGearArt(item, fallbackSlot){
+    const slot=String(item.slot||fallbackSlot||"");
+    const shape=Object.hasOwn(gearSilhouettes,slot)?gearSilhouettes[slot]:null;
+    if(!shape)return null;
+    const colors=Object.hasOwn(gearColors,item.rarity)?gearColors[item.rarity]:gearColors.comum;
+    const ns="http://www.w3.org/2000/svg";
+    const svg=document.createElementNS(ns,"svg");
+    svg.setAttribute("viewBox","0 0 64 64");svg.setAttribute("aria-hidden","true");svg.classList.add("goat23-gear-art");
+    const plate=document.createElementNS(ns,"circle");
+    plate.setAttribute("cx","32");plate.setAttribute("cy","32");plate.setAttribute("r","30");plate.setAttribute("fill","#111d22");plate.setAttribute("stroke",colors[0]);plate.setAttribute("stroke-width","1.5");
+    const art=document.createElementNS(ns,"path");
+    art.setAttribute("d",shape);art.setAttribute("fill",colors[0]);art.setAttribute("stroke",colors[1]);art.setAttribute("stroke-width","1.8");art.setAttribute("stroke-linejoin","round");art.setAttribute("fill-rule","evenodd");
+    svg.append(plate,art);return svg;
+  }
   const summonRarityLabels=Object.freeze({white:"Comum",blue:"Raro",purple:"Épico",gold:"Lendário dourado"});
   function setStatus(message,error=false){
     const node=$("equipment-status");
@@ -70,6 +98,7 @@
           const stats=document.createElement("p");
           const base=stage.base||{};
           stats.textContent="Ataque "+formatGearStat("attack",base.attack||0)+" · Defesa "+formatGearStat("defense",base.defense||0)+" · Vida "+formatGearStat("health",base.health||0);
+          const art=createGearArt(stage,path.slot);if(art)card.append(art);
           card.append(rarity,title,status,stats);
           if(!stage.owned&&stage.available&&stage.craft){
             const requirements=Object.entries(stage.requiredResearch||{});
@@ -121,6 +150,7 @@
         button.disabled=busy||missing.length>0||!enough||missingPredecessor;
         button.textContent=missingPredecessor?"FORJE A PEÇA ANTERIOR":!enough?"RECURSOS INSUFICIENTES":missing.length?"PESQUISE PRIMEIRO":"⚒️ FORJAR";
         button.addEventListener("click",()=>perform({type:"equipment_craft",itemId:item.id},"Equipamento "+item.name+" forjado."));
+        const art=createGearArt(item);if(art)card.append(art);
         card.append(title,rarity,description,stats,requirementText,cost,button);return card;
       }):[(()=>{const empty=document.createElement("p");empty.textContent="Nenhum projeto alternativo disponível.";return empty;})()]));
     }
@@ -550,6 +580,8 @@
     renderSummonControls();
     renderSummonResults();
     $("item-name").textContent=item.name+" +"+(item.enhancement||0);
+    const header=$("item-name").parentElement;header.querySelector(".goat23-gear-art")?.remove();
+    const itemArt=createGearArt(item);if(itemArt)header.prepend(itemArt);
     $("current-level").textContent=item.level;
     $("next-level").textContent=item.level<item.maxLevel?item.level+1:"MÁX.";
     const current=item.stats||{},next=item.nextLevelStats||{};
