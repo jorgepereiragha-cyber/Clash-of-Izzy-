@@ -3,6 +3,8 @@
 import * as THREE from "three";
 
 const ownedRoots = new WeakMap();
+// Prestige is independent of commercial VIP and is bounded to the server range 0..7.
+const validPrestige = value => Number.isFinite(Number(value)) ? Math.max(0, Math.min(7, Math.floor(Number(value)))) : 0;
 const validLevel = value => Number.isFinite(Number(value)) ? Math.max(1, Math.min(80, Math.floor(Number(value)))) : 1;
 
 export function disposeCastleVisualUpgrades(castle) {
@@ -27,8 +29,8 @@ export function applyCastleVisualUpgrades(castle, castleLevel, castleVipLevel = 
   if (!castle?.isObject3D) return;
   disposeCastleVisualUpgrades(castle);
   const level = validLevel(castleLevel);
-  const vip = validLevel(castleVipLevel);
-  if (level < 20 && vip < 8) return;
+  const vip = validPrestige(castleVipLevel);
+  if (level < 20 && vip === 0) return;
 
   const bounds = new THREE.Box3().setFromObject(castle);
   const dimensions = bounds.getSize(new THREE.Vector3());
@@ -43,9 +45,9 @@ export function applyCastleVisualUpgrades(castle, castleLevel, castleVipLevel = 
     color: 0xf8ce63, emissive: 0x7a4c08, emissiveIntensity: 0.24,
     metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide
   });
-  const royal = new THREE.MeshStandardMaterial({
+  const royal = level >= 20 ? new THREE.MeshStandardMaterial({
     color: 0x741d26, metalness: 0.35, roughness: 0.65
-  });
+  }) : null;
   const addMesh = (geometry, material, x, y, z) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
@@ -78,10 +80,25 @@ export function applyCastleVisualUpgrades(castle, castleLevel, castleVipLevel = 
       wing.scale.x = side;
     }
   }
-  if (level >= 30 || vip >= 8) {
+  if (level >= 30 || vip > 0) {
     // Coroa dourada independente da skin equipada e dos materiais GLB.
     const crown = addMesh(new THREE.TorusGeometry(0.64, 0.045, 5, 20), gold, 0, 0.06, 0);
     crown.rotation.x = Math.PI / 2;
+  }
+  // One visible jewel for each persisted Prestige rank. Shared geometry and
+  // material keep this bounded (at most seven meshes, no animation or shadows).
+  // Legacy kingdoms retain their earned rank even below castle level 30.
+  if (vip > 0) {
+    const gemGeometry = new THREE.OctahedronGeometry(0.075, 0);
+    const gemMaterial = new THREE.MeshStandardMaterial({
+      color: 0x73d8ff, emissive: 0x235f80, emissiveIntensity: 0.4,
+      metalness: 0.35, roughness: 0.28
+    });
+    for (let rank = 1; rank <= vip; rank++) {
+      const angle = (rank - (vip + 1) / 2) * 0.26;
+      const jewel = addMesh(gemGeometry, gemMaterial, Math.sin(angle) * 0.58, 0.19, Math.cos(angle) * 0.58);
+      jewel.name = "coi-prestige-jewel-" + rank;
+    }
   }
   castle.add(extras);
   ownedRoots.set(castle, extras);
