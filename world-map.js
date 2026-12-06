@@ -396,7 +396,9 @@ function renderMap() {
       ? territory.name + " · " + (territory.commander_name || "Comandante") + " · poder " + fmt(territory.power)
       : territory.name + " · " + resource.label + " · " + owner;
     if (isCastle) {
-      const artId = castleCityArtId(territory.castle_skin_id);
+      const skinArt = castleCityArtId(territory.castle_skin_id);
+      const tier = worldCastleTier(territory.castle_level ?? territory.level);
+      const artId = skinArt === "castle" && tier > 1 ? "castle-stage-" + tier : skinArt;
       const portrait = createEntityArtElement({
         kind:"symbol",src:"/assets/art/buildings/icons.svg#"+artId,viewBox:"0 0 100 90"
       }, document);
