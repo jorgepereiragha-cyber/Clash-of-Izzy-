@@ -1781,7 +1781,7 @@ for(const protectedDeposit of [false,true]) test("actual local Worker and D1 set
    assert.equal(results.filter(result=>result.data.replayed===true).length,4);
    assert.equal((await call(a,"overflow-claim",{...claim,amount:2})).status,409);
    assert.equal((await call(a,"overflow-list")).data.entries[0].remaining,4000000);
-   const credited=async()=> (await sql("SELECT COUNT(*) AS n,COALESCE(SUM(amount),0) AS total FROM resource_ledger WHERE kingdom_id="+a.kingdomId+" AND reason LIKE 'expedition-overflow:"+id+":%'"))[0];
+   const credited=async()=> (await sql("SELECT COUNT(*) AS n,COALESCE(SUM(amount),0) AS total FROM resource_ledger WHERE kingdom_id="+a.kingdomId+" AND substr(reason,1,length('expedition-overflow:"+id+":'))='expedition-overflow:"+id+":'"))[0];
    assert.deepEqual(await credited(),{n:1,total:1000000});
    assert.equal((await call(a,"overflow-claim",{id,requestId:randomUUID(),amount:4000000})).status,200);
    assert.deepEqual((await call(a,"overflow-list")).data.entries,[]);
