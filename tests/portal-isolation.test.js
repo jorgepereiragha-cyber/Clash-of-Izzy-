@@ -120,11 +120,11 @@ test("Eldoria 2.0 preserves mirrored portals and official installer validation",
  assert.match(a,/aria-disabled="true"/);
  assert.equal(JSON.parse(manifest).name,"Clash of Izzy");
  assert.ok(android.includes('android:label="\${appLabel}"'.replace("\\","")));
- assert.match(gradle,/appLabel: 'Clash of Izzy'/);
+ assert.match(gradle,/appLabel: 'GOAT 23'/);
  assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
  assert.match(a,/Baixar APK Android<\/a>/);
  assert.match(index,/CLASH OF IZZY/);
- assert.match(activity,/loadingTitle\.setText\("CLASH OF IZZY"\)/);
+ assert.match(activity,/loadingTitle\.setText\("GOAT 23"\)/);
  assert.match(logo,/>IZZY<\/text>/);
 });
 

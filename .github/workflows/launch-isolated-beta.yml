@@ -92,7 +92,8 @@ jobs:
           const gradle=readFileSync("beta-source/android-sideload/app/build.gradle","utf8");
           if(!page.includes("<title>Clash of Izzy | Acesso por convite</title>")||
             !page.includes("<h1>Clash of Izzy</h1>")||
-            !gradle.includes("appLabel: 'Clash of Izzy'")||
+            !gradle.includes("appLabel: 'GOAT 23'")||
+            gradle.includes("appLabel: 'Clash of Izzy'")||
             gradle.includes("appLabel: 'Clash of Eldoria'"))
             throw Error("Identidade publica legada; nada aplicado");
           for(const key of ["BETA_GATHERING_5M_ENABLED","BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED",

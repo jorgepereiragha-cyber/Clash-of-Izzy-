@@ -11,7 +11,7 @@ test("public Clash of Izzy brand replaces old and third-party game names",async(
  for(const path of ["arena.html","alliance.html","equipment-ui.html","favicon.svg","public-portal/favicon.svg","portal.html","manifest.json"])
   assert.match(await read(path),/Clash of Izzy/i,path);
  const android=await read("android-sideload/app/build.gradle");
- assert.match(android,/appLabel:\s*'Clash of Izzy'/);
+ assert.equal((android.match(/appLabel:\s*'GOAT 23'/g)||[]).length,2,'release and beta Android labels');
  assert.match(android,/applicationId\s+'com\.clashofizzy\.android'/);
  assert.equal(await read("favicon.svg"),await read("public-portal/favicon.svg"));
 });
