@@ -1,0 +1,59 @@
+name: GOAT 23 - beta 2.0.1 sem assinatura
+on:
+  push:
+    branches: [goat23/apk-beta-2.0.1-candidato]
+    paths:
+      - 'android-sideload/**'
+      - '.github/workflows/goat23-beta-unsigned.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+          cache-disabled: true
+      - name: Instalar Android SDK 35
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Gerar APK exclusivamente para o beta
+        working-directory: android-sideload
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: '2.0.1'
+        run: gradle --no-daemon -Pgoat23BetaCandidate=true assembleBeta
+      - name: Conferir pacote, versão, alinhamento e ausência de assinatura
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          src=android-sideload/app/build/outputs/apk/beta/app-beta-unsigned.apk
+          test -s "$src"
+          mkdir handoff
+          out=handoff/goat23-beta-2.0.1-unsigned.apk
+          "$tools/zipalign" -P 16 -f 4 "$src" "$out"
+          "$tools/zipalign" -c -P 16 4 "$out"
+          badging="$("$tools/aapt" dump badging "$out")"
+          grep -F "package: name='com.goat23.android.beta'" <<< "$badging"
+          grep -F "versionName='2.0.1'" <<< "$badging"
+          if "$tools/apksigner" verify "$out"; then
+            echo 'APK candidato deve estar sem assinatura.' >&2
+            exit 1
+          fi
+          git rev-parse HEAD > handoff/COMMIT.txt
+          (cd handoff && sha256sum goat23-beta-2.0.1-unsigned.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goat23-beta-2.0.1-unsigned
+          path: handoff/
+          if-no-files-found: error
+          retention-days: 7

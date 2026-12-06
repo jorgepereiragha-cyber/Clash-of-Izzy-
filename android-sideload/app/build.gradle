@@ -14,6 +14,7 @@ def betaSigningAlias = System.getenv('ANDROID_BETA_KEY_ALIAS')
 def betaSigningKeyPassword = System.getenv('ANDROID_BETA_KEY_PASSWORD')
 def betaSigningAvailable = betaSigningStore && betaSigningPassword && betaSigningAlias && betaSigningKeyPassword
 // Preserve signing key and increment the version code for install-over updates.
+def goat23BetaCandidate = providers.gradleProperty('goat23BetaCandidate').map { it == 'true' }.orElse(false).get()
 def androidVersionCode = (System.getenv('ANDROID_VERSION_CODE') ?: '1').toInteger()
 def androidVersionName = System.getenv('ANDROID_VERSION_NAME') ?: '1.0.0'
 
@@ -26,7 +27,7 @@ android {
     }
 
     defaultConfig {
-        applicationId 'com.clashofizzy.android'
+        applicationId (goat23BetaCandidate ? 'com.goat23.android' : 'com.clashofizzy.android')
         manifestPlaceholders = [appLabel: 'GOAT 23']
         minSdk 24
         targetSdk 35
@@ -70,7 +71,7 @@ android {
         beta {
             initWith release
             applicationIdSuffix '.beta'
-            versionNameSuffix '-acesso'
+            versionNameSuffix (goat23BetaCandidate ? '' : '-acesso')
             manifestPlaceholders = [appLabel: 'GOAT 23']
             buildConfigField 'boolean', 'BETA', 'true'
             // Unsigned when beta credentials are absent: never fall back to release signing.
