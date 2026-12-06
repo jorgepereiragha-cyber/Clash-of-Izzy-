@@ -177,6 +177,7 @@ export function heroView(row = {}) {
   const heroKey = String(row.hero_key || "");
   const template = Object.hasOwn(HERO_TEMPLATES, heroKey) ? HERO_TEMPLATES[heroKey] : null;
   const identity = Object.hasOwn(HERO_IDENTITIES, heroKey) ? HERO_IDENTITIES[heroKey] : null;
+  const seasonalRole = Object.hasOwn(SEASONAL_TALENT_ROLES, heroKey) ? SEASONAL_TALENT_ROLES[heroKey] : null;
   // A ficha usa a raridade canônica do herói conhecido. Dados legados do D1
   // guardam alguns dourados como "legendary", que não deve virá-los roxos.
   const rarityKey = template?.rarity || normalizedRarity(row.rarity);
@@ -209,7 +210,7 @@ export function heroView(row = {}) {
     ...row,
     name,
     title,
-    type: template?.type || row.hero_type || "campeão",
+    type: template?.type || seasonalRole || row.hero_type || "campeão",
     rarity_key: rarityKey,
     rarity_label: rarityLabel,
     max_level: rarity.maxLevel,
@@ -218,8 +219,10 @@ export function heroView(row = {}) {
     stars,
     fragments,
     stats,
-    skill: template?.skill || "Talento de Valhalla",
-    skill_description: template?.skillDesc || row.seasonal_description || "Poder ancestral do reino.",
+    // Use the seasonal identity already approved in the catalog; this does not
+    // add a new combat effect or modify the existing authoritative bonuses.
+    skill: template?.skill || (seasonalRole ? identity?.aura_label || "Talento de Valhalla" : "Habilidade não catalogada"),
+    skill_description: template?.skillDesc || (seasonalRole ? "Passivos de comandante e talento de especialização já apresentados na ficha." : "Descrição indisponível."),
     skill_power: Number(template?.skillPower || 1),
     fragments_to_next: template && stars < rarity.maxStars ? HERO_STAR_COST[stars + 1] || null : null,
     can_evolve: Boolean(template && stars < rarity.maxStars && HERO_STAR_COST[stars + 1]),
