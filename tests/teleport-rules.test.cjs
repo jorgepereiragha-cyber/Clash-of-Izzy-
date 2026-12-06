@@ -51,3 +51,25 @@ describe('GOAT 23 — Fase 6: regras do teletransporte', () => {
     assert.ok(validateTeleport({ ...base, throneDisputeActive: true }).reasons.includes('disputa-do-trono-ativa'));
   });
 });
+
+describe('GOAT 23 — teletransporte falha fechado diante de estado desconhecido', () => {
+  it('rejeita pedido ausente ou malformado', () => {
+    for (const req of [null, undefined, [], 'pedido']) assert.equal(validateTeleport(req).ok, false);
+  });
+  it('exige item e disponibilidade confirmados por booleano', () => {
+    for (const value of [undefined, null, 1, 'true', {}]) {
+      assert.equal(validateTeleport({...base, hasTeleportItem: value}).ok, false);
+      assert.equal(validateTeleport({...base, destinationFree: value}).ok, false);
+    }
+  });
+  it('rejeita relógio, histórico e cooldown inválidos', () => {
+    for (const value of [undefined, NaN, Infinity, -1, '123']) {
+      assert.equal(validateTeleport({...base, nowMs: value}).ok, false);
+      assert.equal(validateTeleport({...base, lastTeleportAtMs: value}).ok, false);
+    }
+    for (const value of [NaN, Infinity, -1, '24', Number.MAX_VALUE]) {
+      assert.equal(validateTeleport({...base, cooldownHours: value}).ok, false);
+    }
+    assert.equal(validateTeleport({...base, lastTeleportAtMs: NOW+1}).ok, false);
+  });
+});
