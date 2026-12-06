@@ -93,6 +93,7 @@ test("mobile world labels keep full target names available without covering adja
   const forest = page.getByRole("button", { name: /Bosque do Norte/ });
   await expect(castle.locator("small")).toBeHidden();
   await expect(castle.locator(".territory-castle-art")).toBeVisible();
+  await expect(castle.locator(".territory-castle-art use")).toHaveAttribute("href","/assets/art/buildings/icons.svg#castle-stage-3");
   await castle.click();
   await expect(castle).toHaveAttribute("aria-pressed", "true");
   await expect(castle.locator("small")).toBeVisible();
