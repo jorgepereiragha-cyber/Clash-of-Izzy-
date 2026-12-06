@@ -757,3 +757,25 @@ test("mixed slow and fast world-map frames trigger the existing GPU downgrade us
   assert.equal(stable.resizes,0);
   assert.equal(stable.events.length,0);
 });
+
+test("high map quality reuses bounded architecture textures for relief and releases both references",async()=>{
+ const scene=await read("world-map-3d.js");
+ const start=scene.indexOf("const architectureTextures=new Set()"),end=scene.indexOf("function installGroundDetail()",start);
+ assert.ok(start>=0&&end>start);
+ const {createWorldArchitectureDetail}=await import("../scripts/world-map-terrain.js");
+ for(const quality of ["low","balanced","high"]){
+   let allocated=0,disposed=0;
+   class DataTexture{constructor(){allocated++}dispose(){disposed++}}
+   const THREE={DataTexture,RGBAFormat:1,NoColorSpace:2,RepeatWrapping:3,LinearFilter:4,LinearMipmapLinearFilter:5};
+   const shared={stone:{},stoneLight:{},roof:{}},castleSkinMaterials={1:{wall:{},wallLight:{},roof:{}}};
+   const {installArchitectureDetail,releaseArchitectureDetail}=runInNewContext(scene.slice(start,end)+"\n({installArchitectureDetail,releaseArchitectureDetail})",{THREE,quality,shared,castleSkinMaterials,createWorldArchitectureDetail,renderer:{capabilities:{getMaxAnisotropy:()=>4}}});
+   installArchitectureDetail();installArchitectureDetail();
+   assert.equal(allocated,quality==="low"?0:2);
+   if(quality==="high"){assert.equal(shared.stone.bumpMap,shared.stone.map);assert.equal(shared.roof.bumpMap,shared.roof.map);}
+   else assert.equal(shared.stone.bumpMap,undefined);
+   releaseArchitectureDetail();releaseArchitectureDetail();
+   assert.equal(disposed,allocated);
+   if(quality==="high")assert.equal(shared.stone.bumpMap,null);
+   if(quality!=="low")assert.equal(shared.stone.map,null);
+ }
+});

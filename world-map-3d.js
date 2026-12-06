@@ -207,11 +207,18 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
       map.needsUpdate=true;
       architectureTextures.add(map);
-      for(const material of materials){material.map=map;material.needsUpdate=true;}
+      for(const material of materials){
+        material.map=map;
+        // Reuse the bounded masonry atlas for relief in the highest tier.
+        // No additional textures or per-castle allocations.
+        if(quality==="high"){material.bumpMap=map;material.bumpScale=kind==="stone"?.085:.045;}
+        material.needsUpdate=true;
+      }
     }
   }
   function releaseArchitectureDetail(){
     for(const material of [...Object.values(shared),...Object.values(castleSkinMaterials).flatMap(theme=>Object.values(theme))]){
+      if(architectureTextures.has(material.bumpMap)){material.bumpMap=null;material.needsUpdate=true;}
       if(architectureTextures.has(material.map)){material.map=null;material.needsUpdate=true;}
     }
     for(const map of architectureTextures)map.dispose();
@@ -374,6 +381,13 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       cone(group,.36,.9,accent,0,roofY+1.05,-.23,6);
       trim.push([0,2.15,2.58,1.7,.13,.15]);
     }
+    if(quality==="high"){
+      // Portal-inspired gate jambs, cornice and raised stone window surrounds.
+      // They join the existing instanced batches and stay inside the footprint.
+      for(const bx of [-.71,.71])stone.push([bx,.98,2.62,.18,1.52,.19]);
+      trim.push([0,1.9,2.58,1.62,.14,.18]);
+      for(const bx of [-.92,0,.92])trim.push([bx,3.2+rise*.5,1.15,.36,.13,.11]);
+    }
     castleStonework(group,wallLight,stone);
     castleStonework(group,wall,trim);
     castleStonework(group,shared.leather,slits);
@@ -405,6 +419,13 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     for(const dx of [-2.1,2.1])for(const dz of [-1.45,1.45]){
       columns.push([dx,2.1,dz,.48,2.7,.48]);
       capitals.push([dx,3.52,dz,.70,.26,.70],[dx,.99,dz,.76,.22,.76]);
+    }
+    if(quality==="high"){
+      // Secondary pillars and gold bands make the imperial structure distinct.
+      for(const dx of [-2.1,2.1]){
+        columns.push([dx,2.1,0,.33,2.7,.33]);
+        capitals.push([dx,3.52,0,.55,.22,.55],[dx,.99,0,.58,.20,.58]);
+      }
     }
     castleStonework(group,shared.stoneLight,columns);
     castleStonework(group,shared.gold,capitals);
