@@ -179,6 +179,16 @@ test("mobile map frames remote coordinates and returns to the player's castle", 
   await expect(castle).toHaveCount(0);
   await page.getByRole("button", { name: /Fortaleza do Norte/ }).click();
   await expect(page.locator("#territoryDetails")).toContainText("Fortaleza do Norte");
+  const miniMap=page.locator("#mapMiniMap");
+  await expect(miniMap).toBeVisible();
+  const box=await miniMap.boundingBox();
+  expect(box).not.toBeNull();
+  await miniMap.click({position:{x:box.width/2,y:box.height/2}});
+  await expect(castle).toBeVisible();
+  await expect(page.getByRole("button", {name:/Fortaleza do Norte/})).toHaveCount(0);
+  await expect(page.getByLabel("X", {exact:true})).toHaveValue("10");
+  await expect(page.getByLabel("Z", {exact:true})).toHaveValue("2300");
+  await expect(page.locator("#attack")).toBeDisabled();
   await page.getByRole("button", { name: "Voltar ao castelo" }).click();
   await expect(page.locator(".map-center")).toBeVisible();
   await expect(page.getByRole("button", { name: /Bosque Local/ })).toBeVisible();
