@@ -29,3 +29,28 @@ test("city, tactical map, roster and skins retain their real interaction hooks",
   }
   assert.match(source("world-map.js"), /territory\.territory_kind === "throne" \? "territory-title goat23-scene goat23-scene--throne"/);
 });
+
+test("playable heroes, dragons, troops and castle stages resolve distinct existing artwork", () => {
+  const manifest=JSON.parse(source("assets/3d/manifest.json"));
+  const atlases=new Map();
+  function resolve(spec) {
+    assert.ok(spec?.atlas && spec?.symbol, "entity must have a concrete atlas symbol");
+    if(!atlases.has(spec.atlas)){
+      const rows=[...source("assets/"+spec.atlas).matchAll(/<symbol\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g)];
+      assert.equal(new Set(rows.map(row=>row[1])).size,rows.length,"duplicate atlas symbol IDs");
+      atlases.set(spec.atlas,new Map(rows.map(row=>[row[1],row[2].trim()])));
+    }
+    const body=atlases.get(spec.atlas).get(spec.symbol);
+    assert.ok(body, spec.atlas+"#"+spec.symbol+" is absent or empty");
+    return body;
+  }
+  for(const [category,minimum] of [["heroes",70],["dragons",9],["troops",11]]){
+    const entities=Object.values(manifest.entityArt[category]);
+    assert.ok(entities.length>=minimum,category+" catalog lost entries");
+    const bodies=entities.map(entry=>resolve(entry.canvas2d));
+    assert.equal(new Set(bodies).size,bodies.length,category+" contains duplicated art bodies");
+  }
+  const castle=manifest.entityArt.buildings.castle;
+  const stages=[castle.canvas2d,...[10,20,30].map(level=>castle.tiers[level]?.canvas2d)];
+  assert.equal(new Set(stages.map(resolve)).size,4,"castle needs distinct art at the four stage boundaries");
+});
