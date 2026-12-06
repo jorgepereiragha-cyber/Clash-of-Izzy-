@@ -815,3 +815,25 @@ test("world high tier shares scanned stone between castle skins and throne, with
   if(mode==="success")assert.equal(shared.stone.normalMap,null);
  }
 });
+
+test("world Prestige changes only the own castle layer and has a bounded instanced ornament",async()=>{
+ const {worldCastlePrestige,worldVisualKeys}=await import("../scripts/world-map-visual-state.js");
+ const baseline={worldCoordinateSpace:"absolute-v1",homeX:8,homeZ:3,castleLevel:30,castleSkinId:7,territories:[],marches:[]};
+ const original=worldVisualKeys(baseline);
+ assert.equal(new Set(Array.from({length:8},(_,rank)=>worldVisualKeys({...baseline,castlePrestige:rank}).home)).size,8);
+ for(const value of [undefined,null,NaN,-1,0,8,999,1.5,Infinity]){
+  assert.equal(worldCastlePrestige(value),0);
+  assert.equal(worldVisualKeys({...baseline,castlePrestige:value}).home,original.home);
+ }
+ for(let rank=1;rank<=7;rank++){
+  assert.equal(worldCastlePrestige(rank),rank);
+  const changed=worldVisualKeys({...baseline,castlePrestige:rank});
+  for(const key of ["features","routes","marches"])assert.equal(changed[key],original[key],key);
+ }
+ const scene=await read("world-map-3d.js");
+ assert.ok(scene.includes("new THREE.InstancedMesh(new THREE.OctahedronGeometry(.16,0),shared.gold,rank)"));
+ assert.ok(scene.includes("worldState.castleLevel,worldState.castlePrestige"));
+ assert.ok(scene.includes("jewels.castShadow=false"));
+ assert.ok(scene.includes("jewels.receiveShadow=false"));
+ assert.ok(scene.includes("if(node.isInstancedMesh)node.dispose()"));
+});
