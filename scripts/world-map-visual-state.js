@@ -7,6 +7,11 @@ export function worldCastleTier(value) {
  const level=Number(value);
  return !Number.isFinite(level)?1:level>=30?4:level>=20?3:level>=10?2:1;
 }
+// Only persisted, valid ranks influence presentation. Invalid snapshots grant no rank.
+export function worldCastlePrestige(value) {
+ const rank=Number(value);
+ return Number.isInteger(rank)&&rank>=1&&rank<=7?rank:0;
+}
 export function throneVisualState(state) {
  if (state?.throneShielded === true) return "shielded";
  if (state?.throneClaimed === true) return "claimed";
@@ -25,7 +30,7 @@ export function worldVisualKeys(state) {
  const territories=rows(state?.territories), throne=territories.some(r=>r.territory_kind==="throne");
  const anchor=worldHomePosition(state);
  if(!anchor)return null;
- const home=JSON.stringify([anchor.x,anchor.z,number(state?.castleSkinId),worldCastleTier(state?.castleLevel)]);
+ const home=JSON.stringify([anchor.x,anchor.z,number(state?.castleSkinId),worldCastleTier(state?.castleLevel),worldCastlePrestige(state?.castlePrestige)]);
  const coordinates=territories.map(r=>[number(r.id),number(r.x),number(r.z)]);
  const landmarks=territories.map(r=>[number(r.id),number(r.x),number(r.z),number(r.owner_kingdom_id),r.territory_kind,r.terrain,r.resource_type,number(r.castle_skin_id),r.territory_kind==="castle"?worldCastleTier(r.castle_level??r.level):0]);
  const routes=JSON.stringify([throne,anchor.x,anchor.z,coordinates,state?.sectorBounds??null]);
