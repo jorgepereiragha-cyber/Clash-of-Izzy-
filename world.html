@@ -175,6 +175,15 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
  #eldoriaPresence{font-size:11px}
  .world-map{scroll-margin-top:12px;height:clamp(320px,85vw,460px)}
 }
+/* Tactical HUD */
+.map-tactical-hud{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,160px);gap:10px;align-items:center;margin:8px 0;padding:10px;background:#101c2d;border:1px solid #80643b;border-radius:10px}
+.map-tactical-hud label{display:grid;gap:4px;color:#e9d4a7}
+.map-tactical-hud select{min-height:48px;max-width:100%;background:#142237;color:#fff;border:1px solid #71839a;border-radius:6px;padding:6px;font:inherit}
+.map-tactical-hud output{display:block;margin:6px 0;color:#f6e2b6;font-variant-numeric:tabular-nums}
+.map-tactical-hud canvas{display:block;width:100%;height:auto;border:1px solid #71839a;border-radius:6px;background:#192d2a}
+.map-tactical-hud small{display:block;color:#b9c5d4;margin-top:4px}
+.map-sector input,.map-sector button,.map-controls button{min-height:48px}
+@media(max-width:360px){.map-tactical-hud{grid-template-columns:minmax(0,1fr) 100px;gap:6px;padding:8px}}
 </style>
   <link rel="stylesheet" href="/styles/navigation.css">
   <link rel="stylesheet" href="/styles/android-experience.css">
@@ -229,7 +238,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
     <button id="worldMonsterLocate" class="secondary" type="button" disabled>Localizar criatura</button>
     <output id="worldMonsterSearchStatus" aria-live="polite"></output>
    </div>
-   <details id="mapSector" class="map-sector" hidden>
+   <details id="mapSector" class="map-sector" open hidden>
     <summary>Coordenadas do mapa</summary>
     <form id="mapSectorForm">
      <label>X <input id="mapSectorX" type="number" min="-1000000" max="1000000" step="1" required></label>
@@ -243,6 +252,15 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
      <button id="mapSectorNext" class="secondary" type="button" hidden>Próximos castelos</button>
     </div>
    </details>
+   <div class="map-tactical-hud" aria-label="Painel de navegação tática">
+    <div>
+     <label for="mapZoomPreset">Escala estratégica</label>
+     <select id="mapZoomPreset"><option value="1">Reino · 1×</option><option value="1.5">Região · 1,5×</option><option value="2">Setor · 2×</option><option value="3">Tático · 3×</option><option value="5">Detalhe · 5×</option><option value="" disabled>Zoom livre</option></select>
+     <output id="mapCoordinateReadout">Coordenadas indisponíveis</output>
+     <small id="mapMiniMapSummary">Aguardando sincronização</small>
+    </div>
+    <div><canvas id="mapMiniMap" width="240" height="160" aria-label="Minimapa tático dos territórios carregados" role="img"></canvas><small>Setor carregado · norte acima</small></div>
+   </div>
    <div id="worldMap" class="world-map" role="group" aria-label="Mapa estratégico 3D isométrico. Arraste para navegar, use os controles de zoom e toque em um território para selecioná-lo.">
     <span class="map-label north">Norte</span><span class="map-label south">Sul</span>
     <div id="mapContent" class="map-content">
