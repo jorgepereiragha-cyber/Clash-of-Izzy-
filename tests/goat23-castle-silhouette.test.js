@@ -23,3 +23,18 @@ test("both playable 3D renderers consume the shared profile",()=>{
     assert.match(src,/silhouette\.spireHeight/);
   }
 });
+
+test("each castle skin has its own roof geometry in the city/map atlas and matching gallery",()=>{
+  const atlas=readFileSync(new URL("../assets/art/buildings/icons.svg",import.meta.url),"utf8");
+  const gallery=readFileSync(new URL("../assets/art/skins/castle-previews.svg",import.meta.url),"utf8");
+  const signatures=new Set();
+  for(const id of Object.keys(castleSkinPalettes)){
+    const body=atlas.split('<symbol id="castle-'+id+'" viewBox="0 0 100 90">')[1]?.split("</symbol>")[0];
+    const preview=gallery.split('<symbol id="castle-'+id+'" viewBox="0 0 320 200">')[1]?.split("</symbol>")[0];
+    assert.ok(body&&preview?.includes(body),id);
+    const roofPaths=[...body.matchAll(/<path d="([^"]+)" fill="var\(--castle-roof,/g)].map(m=>m[1]);
+    assert.equal(roofPaths.length,4,id);
+    signatures.add(roofPaths.join("|"));
+  }
+  assert.equal(signatures.size,10);
+});
