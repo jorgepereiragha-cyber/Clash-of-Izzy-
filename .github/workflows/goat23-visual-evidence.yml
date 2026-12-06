@@ -12,6 +12,14 @@ on:
       - 'world-map*.js'
       - 'equipment-ui.html'
       - 'equipment-system.js'
+      - 'market.html'
+      - 'hero-catalog.js'
+      - 'hero-expansion.js'
+      - 'hero-identities.js'
+      - 'dragon-catalog.js'
+      - 'equipment-styles.css'
+      - 'package.json'
+      - 'package-lock.json'
       - 'tests/e2e/**'
 permissions:
   contents: read
@@ -30,7 +38,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install --ignore-scripts
+        run: npm ci --ignore-scripts --no-audit
       - name: Verify asset integrity and licensing
         run: npm run assets:validate
       - name: Install Chromium
@@ -38,7 +46,7 @@ jobs:
       - name: Prepare disposable local database
         run: npm run db:migrate:local
       - name: Capture real game UI using synthetic player fixtures
-        run: npm run test:e2e -- tests/e2e/goat23-game-art.spec.js tests/e2e/visual-world-map.spec.js tests/e2e/mobile-kingdom-render.spec.js tests/e2e/hero-gallery.spec.js
+        run: npm run test:e2e -- tests/e2e/goat23-game-art.spec.js tests/e2e/visual-world-map.spec.js tests/e2e/mobile-kingdom-render.spec.js tests/e2e/hero-gallery.spec.js tests/e2e/marketplace.spec.js
       - name: Archive actual browser evidence, including failures
         if: always()
         uses: actions/upload-artifact@v4
