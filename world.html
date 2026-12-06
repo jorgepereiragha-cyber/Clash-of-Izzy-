@@ -62,6 +62,20 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .monster-card-readiness{font-weight:700;color:#ffe0a2}
 .world-monster-pin[data-readiness="respawning"] .monster-readiness{color:#f0c0ab}
 
+/* Tactical labels stay clear of the portrait; the bestiary carries the larger artwork and full state. */
+#worldMonsterList .monster-record {
+  min-width:0;border:1px solid #8a754e;border-radius:10px;
+  background:linear-gradient(155deg,#27382b,#13211b 70%);color:#fff0cd;
+}
+#worldMonsterList .monster-heading .monster-portrait {
+  width:50px;height:50px;flex-basis:50px;padding:3px;box-sizing:border-box;
+  background:radial-gradient(ellipse at 48% 37%,#544b34,#17241a 72%);
+  border:1px solid #a48b56;border-radius:50%;
+}
+#worldMonsterList .monster-record button{min-height:44px}
+.world-monster-pin{min-width:44px;min-height:44px;background:linear-gradient(#3e3a2a,#231f20)}
+.world-monster-pin[data-readiness="ready"]{background:linear-gradient(#384635,#232a23)}
+
 .world-map.is-dragging .map-content{transition:none}
 .map-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
 .map-controls button{min-width:44px;min-height:44px;padding:8px 11px}

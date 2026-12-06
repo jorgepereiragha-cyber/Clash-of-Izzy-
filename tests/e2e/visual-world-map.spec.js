@@ -210,3 +210,35 @@ for(const blocked of [false,true])test("legacy collection visibility: "+blocked,
   await expect(page.locator("#territoryDetails")).toContainText("Coleta por marcha");
  }
 });
+
+test("mobile bestiary paints live species art and keeps full hunt state when filters change", async ({ page }) => {
+  await page.setViewportSize({width:360,height:760});
+  await page.addInitScript(()=>{
+    localStorage.setItem("coi_game_token","goat23-hunt-art-fixture");
+    localStorage.setItem("coi_graphics_preference","2d");
+  });
+  await page.route("**/api/game/state",route=>route.fulfill({json:{state:{
+    kingdom:{id:1,kingdom_name:"GOAT QA",map_x:0,map_z:0},player:{name:"QA"},
+    territories:[],marches:[],troops:[],queues:[]
+  }}}));
+  await page.route("**/api/game/world-monsters",route=>route.fulfill({json:{
+    enabled:true,combatEnabled:true,
+    progress:{energy:10,maxEnergy:20,unlockedLevel:1,energyCosts:{1:2,3:6},recoverySeconds:60},
+    monsters:[
+      {id:1,monster_key:"ash_wolf",name:"Lobo das Cinzas",level:1,x:-12,z:24,hp:120,max_hp:240},
+      {id:2,monster_key:"iron_boar",name:"Javali de Ferro",level:3,x:22,z:-8,hp:720,max_hp:720}
+    ]
+  }}));
+  await page.goto("/world.html");
+  const wolf=page.locator("#worldMonsterList article").filter({hasText:"Lobo das Cinzas"});
+  const wolfPin=page.locator(".world-monster-pin[data-monster-id='1']");
+  await expect(wolf).toContainText("120 / 240 PV");
+  await expect(wolf).toContainText("Custo previsto: 2 energia");
+  await expect(wolfPin).toHaveAttribute("data-readiness","ready");
+  await expect(wolfPin.locator("use")).toHaveAttribute("href","/assets/art/eldoria/monsters.svg#ash_wolf");
+  await expect.poll(()=>wolf.locator("svg").evaluate(svg=>svg.getBBox().width)).toBeGreaterThan(30);
+  await page.locator("#worldMonsterReadiness").selectOption("ready");
+  await expect(page.locator("#worldMonsterList article").filter({hasText:"Javali de Ferro"})).toBeHidden();
+  await expect(wolf).toBeVisible();
+  await wolf.screenshot({path:"test-results/visual-preview/goat23-lobo-360.png"});
+});

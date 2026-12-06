@@ -214,3 +214,18 @@
 .pantheon-set-bonus-summary{padding:10px;border:1px solid #4e7898;border-radius:9px;background:linear-gradient(130deg,#1c344c,#152237);color:#d8ebff;font-weight:700;font-size:12px;line-height:1.5}
 .pantheon-empty-state{padding:12px;color:#c8d3df;font-size:13px}
 @media(max-width:390px){.pantheon-skin-sets{padding:10px}.pantheon-set-card{padding:9px}.pantheon-relic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pantheon-relic-art{width:60px;height:60px}}
+
+
+/* Original illustrations for the existing legendary forge tier, not commercial products. */
+.legendary-gear-art {
+  display: block;
+  width: min(68px,100%);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  padding: 3px;
+  box-sizing: border-box;
+  border: 1px solid #b88e49;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 35%,#65532e,#2c3021 55%,#111b17);
+}
+.item-header #item-legendary-art[hidden] { display: none; }

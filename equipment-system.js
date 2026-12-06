@@ -22,6 +22,15 @@
     return number.toFixed(2).replace(/\.?0+$/,"")+"%";
   }
   const slotLabels={weapon:"Arma",helmet:"Capacete",armor:"Armadura",boots:"Botas",accessory:"Acessório"};
+  const legendaryArtIds=new Set(["mjolnir_fragment","coroa_izzy","aegis_asgard","asgardian_greaves","valkyrie_charm"]);
+  function legendaryArt(item){
+    if(!legendaryArtIds.has(item?.id)||item.rarity!=="lendario")return null;
+    const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),art=document.createElementNS(ns,"use");
+    svg.classList.add("legendary-gear-art");svg.setAttribute("viewBox","0 0 96 96");
+    svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
+    art.setAttribute("href","/assets/art/eldoria/legendary-forge.svg#"+item.id);svg.append(art);
+    return svg;
+  }
   const rarityLabels={comum:"Comum",raro:"Raro",epico:"Épico",lendario:"Lendário"};
   const summonRarityLabels=Object.freeze({white:"Comum",blue:"Raro",purple:"Épico",gold:"Lendário dourado"});
   function setStatus(message,error=false){
@@ -70,6 +79,7 @@
           const stats=document.createElement("p");
           const base=stage.base||{};
           stats.textContent="Ataque "+formatGearStat("attack",base.attack||0)+" · Defesa "+formatGearStat("defense",base.defense||0)+" · Vida "+formatGearStat("health",base.health||0);
+          const stageArt=legendaryArt(stage);if(stageArt)card.append(stageArt);
           card.append(rarity,title,status,stats);
           if(!stage.owned&&stage.available&&stage.craft){
             const requirements=Object.entries(stage.requiredResearch||{});
@@ -526,6 +536,8 @@
       picker.replaceChildren(...equipment.map(entry=>{const option=document.createElement("option");option.value=entry.id;option.textContent=entry.name+" +"+(entry.enhancement||0)+" · Nv. "+entry.level;option.selected=entry.id===selected;return option;}));
     }
     const item=equipment.find(x=>x.id===selected)||equipment[0];
+    const artHost=$("item-legendary-art"),art=legendaryArt(item);
+    if(artHost){artHost.replaceChildren(...(art?[art]:[]));artHost.hidden=!art;}
     if(!item){setStatus("Nenhum equipamento disponível neste reino.",true);return;}
     selected=item.id;
     if(!selectedHeroId||!heroes.some(hero=>Number(hero.id)===selectedHeroId)){
