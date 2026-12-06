@@ -1,11 +1,13 @@
 // Apenas marketing e downloads: sem rotas de jogo, login, pagamentos ou APIs.
 // Deploy separado do Worker principal que atende o aplicativo Android.
-const PUBLIC_FILES = new Set([
-  "/portal", "/portal.html", "/apoie", "/apoie.html", "/favicon.svg",
+// Canonical asset allowlist, shared with the CI and protected deployment audit.
+export const PORTAL_ASSET_PATHS = Object.freeze([
+  "/portal.html", "/apoie.html", "/favicon.svg",
   "/styles/coi-theme.css", "/assets/brand/hero-emblem.svg", "/assets/brand/royal-king.webp",
   "/assets/brand/eldoria-keep.webp", "/assets/brand/eldoria-keep-cinematic.webp",
   "/assets/brand/goat23-king.webp", "/assets/brand/goat23-worldmap.webp", "/assets/brand/goat23-city.webp", "/assets/brand/goat23-hero.webp"
 ]);
+const PUBLIC_FILES = new Set([...PORTAL_ASSET_PATHS, "/portal", "/apoie"]);
 const publicHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 export default {
   async fetch(request, env) {
