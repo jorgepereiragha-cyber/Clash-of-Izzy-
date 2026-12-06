@@ -1,6 +1,6 @@
 import { worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import {createWorldMonsterLayer} from "./scripts/world-monster-models.js";
-import { castleSkinPalettes } from "./scripts/castle-skin-visuals.js";
+import { castleSkinPalettes, castleSkinSilhouette } from "./scripts/castle-skin-visuals.js";
 import { CITY_SCANNED_MATERIALS, neutralizeScanColor } from "./scripts/city-scanned-materials.js";
 import {worldTerrainHeight,worldTerrainBlend,worldRiverRibbon,worldGroundUV,createWorldGroundDetail,createWorldArchitectureDetail} from "./scripts/world-map-terrain.js";
 import * as THREE from "three";
@@ -379,6 +379,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     group.position.set(x, terrainHeight(x, z), z);
     group.scale.setScalar(scale);
     const theme=castleSkinMaterials[Number(skinId)]||null;
+    const silhouette=castleSkinSilhouette(skinId);
     const wall=theme?.wall||(color==="enemy"?shared.enemy:shared.stone);
     const wallLight=theme?.wallLight||shared.stoneLight;
     const roof=theme?.roof||shared.roof;
@@ -400,7 +401,8 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       const tower=new THREE.Group();tower.position.set(tx,0,tz);group.add(tower);
       box(tower,1.28,2.7+towerRise,1.28,wall,0,1.35+towerRise/2,0);
       box(tower,1.48,.23,1.48,wallLight,0,2.72+towerRise,0);
-      cone(tower,1.08,1.45+towerRise*.2,roof,0,3.55+towerRise,4);
+      const spireHeight=(1.45+towerRise*.2)*silhouette.spireHeight;
+      cone(tower,1.08,spireHeight,roof,0,3.55+towerRise+(spireHeight-(1.45+towerRise*.2))/2,Math.min(quality==="low"?6:12,silhouette.spireSides??4));
       slits.push([tx,1.96+towerRise,tz+.65,.16,.45,.045]);
       if(quality!=="low"){
         trim.push([tx, .55,tz,1.40,.13,1.40],[tx,1.38,tz,1.33,.10,1.33]);
@@ -421,8 +423,9 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       box(group,1.55,.66,1.58,wall,0,4.56+rise,-.23);
       for(const bx of [-1.05,1.05])cone(group,.55,1.18,roof,bx,4.82+rise,.55,4);
     }
-    const roofY=4.99+rise+(tier>=3?.52:0);
-    cone(group,1.78,1.42,roof,0,roofY,-.23,4);
+    const roofHeight=1.42*silhouette.roofHeight;
+    const roofY=4.99+rise+(tier>=3?.52:0)+(roofHeight-1.42)/2;
+    cone(group,1.78,roofHeight,roof,0,roofY,-.23,silhouette.roofSides);
     if(tier>=4){
       cone(group,.36,.9,accent,0,roofY+1.05,-.23,6);
       trim.push([0,2.15,2.58,1.7,.13,.15]);
