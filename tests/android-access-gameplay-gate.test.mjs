@@ -5,7 +5,7 @@ import {checkAccessServer, HEALTH_URL} from "../scripts/check-android-access-ser
 const sha="a".repeat(40);
 const invite=readFileSync(new URL("../beta-access.html",import.meta.url),"utf8");
 const health=()=>({
- ok:true,status:"ready",androidApiContract:"eldoria-android-v1",releaseSha:sha,
+ ok:true,status:"ready",androidApiContract:"eldoria-android-v1",releaseSha:sha,maintenance:false,
  checks:{database:true,session:true,schema:true,expeditionSchema:true,overflowSchema:true},
  gameplayReadiness:{expeditionDispatch:true,expeditionOverflow:true},missingTables:[],missingTriggers:[]
 });
@@ -37,7 +37,7 @@ test("o APK beta usa o mesmo SHA publicado, o HTML exato e todas as rotas privad
 });
 test("health 200 não substitui SHA, depósito ou esquema válidos",async()=>{
  for(const mutate of [
-  b=>b.releaseSha="b".repeat(40),b=>b.checks.expeditionSchema=false,b=>b.checks.overflowSchema=false,
+  b=>b.releaseSha="b".repeat(40),b=>b.maintenance=true,b=>delete b.maintenance,b=>b.checks.expeditionSchema=false,b=>b.checks.overflowSchema=false,
   b=>b.gameplayReadiness.expeditionDispatch=false,b=>b.gameplayReadiness.expeditionOverflow=false,
   b=>b.missingTriggers=["beta_claim_invite_for_session"],b=>b.checks.session=false,
  ]){

@@ -126,6 +126,22 @@ async function redeemInvite(request, env, url) {
   });
 }
 
+// Opt in only via the isolated beta Worker deployment variable. Production ignores it.
+export function betaMaintenanceEnabled(env) {
+  return env?.ENVIRONMENT === "beta" && env.BETA_MAINTENANCE_MODE === "true";
+}
+
+export function betaMaintenanceResponse(request, env) {
+  if (!betaMaintenanceEnabled(env)) return null;
+  if (request.method === "GET" && new URL(request.url).pathname === "/api/health") return null;
+  // Deny by default, including game GETs with side effects, auth, API aliases,
+  // upgrades and static pages. Health is the only read-only exception.
+  return responseJson({ error: "Beta em manutenção temporária.", code: "BETA_MAINTENANCE", maintenance: true }, 503, {
+    "Retry-After": "60",
+    "Cache-Control": "no-store"
+  });
+}
+
 export async function betaAccessGuard(request, env) {
   if (env?.ENVIRONMENT !== "beta") {
     if (/^\/beta-access(?:\.html)?\/?$/.test(new URL(request.url).pathname)) {

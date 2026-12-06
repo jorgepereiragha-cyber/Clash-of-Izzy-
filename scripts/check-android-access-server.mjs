@@ -17,6 +17,7 @@ export async function checkAccessServer(fetchImpl = fetch, expectedSha) {
   const body = await response.json().catch(() => null);
   if (response.status !== 200 || body?.ok !== true || body.status !== "ready" ||
       body.androidApiContract !== "eldoria-android-v1" || body.releaseSha !== expectedSha ||
+      body.maintenance !== false ||
       !["database","session","schema","expeditionSchema","overflowSchema"].every(k => body.checks?.[k] === true) ||
       !["expeditionDispatch","expeditionOverflow"].every(k => body.gameplayReadiness?.[k] === true) ||
       !Array.isArray(body.missingTables) || body.missingTables.length !== 0 ||

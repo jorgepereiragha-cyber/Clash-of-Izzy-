@@ -63,6 +63,17 @@ export function checkBetaIsolation(beta, production, { requireProvisioned = fals
   expect(vars.ENVIRONMENT === "beta" && vars.INVITE_ONLY === "true",
     "ENVIRONMENT/INVITE_ONLY devem fechar o beta por convite");
   expect(vars.GAME_4X_SYSTEMS_ENABLED === "true", "Reutilizacao 4X precisa estar habilitada no beta");
+  // A dispatch switch without accounting or the gathering contract is a silent
+  // partial activation. Accounting alone is valid while draining existing marches.
+  const expeditionFlags = ["BETA_GATHERING_5M_ENABLED", "BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED", "BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED"];
+  for (const flag of expeditionFlags) {
+    expect(vars[flag] === "true" || vars[flag] === "false", flag + " deve ser true ou false explicitamente");
+  }
+  if (vars.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED === "true") {
+    expect(vars.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED === "true" &&
+      vars.BETA_GATHERING_5M_ENABLED === "true",
+      "Despacho de expedicoes exige contabilizacao e coleta 5M habilitadas");
+  }
   for (const flag of REQUIRED_DISABLED) {
     expect(vars[flag] === "false", flag + " deve continuar false; sem cobranca real");
   }
