@@ -64,6 +64,15 @@
 .goat23-game-art .norse-skin-card { background: linear-gradient(145deg, #2a3a2b, #16251c); }
 .goat23-game-art .goat23-castle-skin-card button:focus-visible,
 .goat23-game-art .coi-city-heading a:focus-visible { outline: 2px solid var(--goat-parchment); outline-offset: 2px; }
+/* In the desktop two-column layout, keep the heading compact so it
+   doesn't push the playable city and command controls down the page. */
+@media (min-width: 901px) {
+  .goat23-game-art .goat23-scene--city {
+    box-sizing: border-box;
+    min-height: 100px;
+    padding: 12px 16px;
+  }
+}
 @media (max-width: 420px) {
   .goat23-game-art .goat23-scene { min-height: 82px; padding: 10px; gap: 6px; }
   .goat23-game-art .goat23-scene--city a { min-height: 44px; display: inline-flex; align-items: center; }

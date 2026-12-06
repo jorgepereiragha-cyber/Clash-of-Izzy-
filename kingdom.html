@@ -474,7 +474,7 @@ function renderResourceHud(kingdom){
 const names={castle:["Castelo","🏰"],barracks:["Quartel","⚔️"],farm:["Fazenda","🌾"],quarry:["Pedreira","🪨"],lumber_mill:["Serraria","🪵"],iron_mine:["Mina de ferro","⛓️"],market:["Mercado","🏪"],academy:["Academia","📚"],wall:["Muralha","🧱"],hospital:["Hospital","🏥"],watchtower:["Torre de vigia","🔭"],stable:["Estábulo","🐎"],archery_range:["Campo de arqueiros","🏹"],siege_workshop:["Oficina de cerco","🛠️"],embassy:["Embaixada","🏳️"],warehouse:["Armazém","📦"]};
 // Compact one-word captions avoid covering the neighboring buildings in 4x4 mode.
 // Full names remain in the DOM and in each button's accessible label.
-const compactBuildingNames={castle:"Castelo",barracks:"Quartel",farm:"Fazenda",quarry:"Pedreira",lumber_mill:"Serraria",iron_mine:"Mina",market:"Mercado",academy:"Academia",wall:"Muralha",hospital:"Hospital",watchtower:"Torre",stable:"Estábulo",archery_range:"Arqueiros",siege_workshop:"Cerco",embassy:"Embaixada",warehouse:"Armazém"};
+const compactBuildingNames={castle:"Castelo",barracks:"Quartel",farm:"Fazenda",quarry:"Pedreira",lumber_mill:"Serraria",iron_mine:"Mina",market:"Mercado",academy:"Academia",wall:"Muralha",hospital:"Hospital",watchtower:"Torre",stable:"Estábulo",archery_range:"Arqueiros",siege_workshop:"Cerco",embassy:"Embaix.",warehouse:"Armazém"};
 window.__coiCityLayoutState=()=>state;
 window.__coiCityBuildingNames=Object.fromEntries(Object.entries(names).map(([key,value])=>[key,value[0]]));
 const fmt=n=>Number(n||0).toLocaleString("pt-BR");
