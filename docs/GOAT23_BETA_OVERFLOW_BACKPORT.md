@@ -1,0 +1,3 @@
+# Candidata isolada — depósito protegido
+
+Base beta 4391aed; reaproveita a PR #668 e os módulos da main 5111b34. Não publicar. Flags de acesso e liquidação permanecem false até CI, revisão do D1 beta, teste autenticado de 5M, replay, concorrência, rollback e Android físico. O workflow protegido da main deve continuar bloqueando o deploy enquanto não houver autorização e provas. Nenhuma alteração na produção, comércio ou certificado Android. O teste de integração Worker/D1 local existente ainda precisa ser adaptado ao cenário de depósito, sem substituir suas outras regressões. Este commit não constitui homologação.

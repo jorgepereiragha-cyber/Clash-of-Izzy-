@@ -233,7 +233,7 @@ async function recoverOrphanedResourceExpedition(db,row,now){
 // Bounded, realm-scoped reconciliation for an authenticated state read.
 // Not called by any route or cron until the shared capacity and feature gates
 // are integrated. A failed settlement leaves the original phase intact.
-export async function reconcileKingdomResourceExpeditions(db,{kingdomId,now=Math.floor(Date.now()/1000),limit=5}={}){
+export async function reconcileKingdomResourceExpeditions(db,{kingdomId,now=Math.floor(Date.now()/1000),limit=5,settleLoaded=settleLoadedResourceExpedition}={}){
  if(!Number.isSafeInteger(kingdomId)||kingdomId<1||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(limit)||limit<1||limit>10)throw new RangeError("Invalid expedition reconciliation batch");
  const arrivals=await advanceResourceExpeditionArrivals(db,{kingdomId,now,limit});
  const remaining=limit-arrivals;
@@ -242,7 +242,7 @@ export async function reconcileKingdomResourceExpeditions(db,{kingdomId,now=Math
  const due=await db.prepare("SELECT id,cargo_amount FROM resource_expeditions WHERE kingdom_id=? AND phase='returning' AND phase_due_at<=? ORDER BY phase_due_at,id LIMIT ?").bind(kingdomId,now,remaining).all();
  for(const row of due.results||[]){
   try{
-   const settle=row.cargo_amount===0?settleEmptyResourceExpedition:settleLoadedResourceExpedition;
+   const settle=row.cargo_amount===0?settleEmptyResourceExpedition:settleLoaded;
    const result=await settle(db,{kingdomId,id:row.id,now});
    if(result.ok){if(!result.replayed)summary.completed++;}
    else summary.deferred++;
@@ -282,7 +282,7 @@ export async function listKingdomResourceExpeditions(db,{kingdomId,limit=10}={})
 // Bounded recovery for scheduled invocations. Closed beta does not configure cron;
 // the authenticated state/list requests are the primary progress mechanism there.
 // A failed kingdom cannot abort reconciliation of the remaining selected kingdoms.
-export async function reconcileDueResourceExpeditions(db,{now=Math.floor(Date.now()/1000),kingdomLimit=2,perKingdom=3}={}){
+export async function reconcileDueResourceExpeditions(db,{now=Math.floor(Date.now()/1000),kingdomLimit=2,perKingdom=3,settleLoaded=settleLoadedResourceExpedition}={}){
  if(!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(kingdomLimit)||kingdomLimit<1||kingdomLimit>5||!Number.isSafeInteger(perKingdom)||perKingdom<1||perKingdom>5)throw new RangeError("Invalid scheduled expedition batch");
  const due=await db.prepare(`SELECT e.kingdom_id,MIN(COALESCE(e.phase_due_at,e.phase_started_at)) AS due_at FROM resource_expeditions e
  WHERE (e.phase IN ('outbound','returning') AND e.phase_due_at<=?)
@@ -291,7 +291,7 @@ export async function reconcileDueResourceExpeditions(db,{now=Math.floor(Date.no
  const total={kingdoms:0,arrivals:0,completed:0,recovered:0,deferred:0,errors:0};
  for(const row of due.results||[]){
   total.kingdoms++;
-  try{const result=await reconcileKingdomResourceExpeditions(db,{kingdomId:row.kingdom_id,now,limit:perKingdom});for(const key of ["arrivals","completed","recovered","deferred","errors"])total[key]+=result[key];}
+  try{const result=await reconcileKingdomResourceExpeditions(db,{kingdomId:row.kingdom_id,now,limit:perKingdom,settleLoaded});for(const key of ["arrivals","completed","recovered","deferred","errors"])total[key]+=result[key];}
   catch{total.errors++;}
  }
  return total;
