@@ -1,0 +1,54 @@
+/* GOAT 23 — Mapa do mundo: HUD melhorado (novo arquivo).
+ *
+ * Incluir em `world.html` depois de `/styles/coi-theme.css`:
+ *   <link rel="stylesheet" href="/styles/world-map-hud.css">
+ *
+ * Só apresentação: minimapa, salto por coordenada, filtros, rótulos de zona
+ * e alvos de toque maiores. Nenhuma regra de jogo muda aqui. Arte original:
+ * os pins continuam a usar `kingdom-2d-art-atlas.js`; nada aqui copia arte,
+ * logo ou marca do Clash of Kings — o padrão de referência é só layout:
+ * losango do mapa, etiquetas de "Zona de Recursos" à direita, HUD no topo
+ * e menu em baixo (captura 32213_0_23se.jpg do Jorge).
+ */
+
+/* --- Barra de coordenadas + salto --- */
+.map-coordbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.map-coordbar label{font-size:12px;color:#ced9e7}
+.map-coordbar input{width:76px;padding:9px 8px;border:1px solid #52677d;border-radius:8px;background:#071321;color:#fff;text-align:center;font-variant-numeric:tabular-nums}
+.map-coordbar .map-coord-readout{font-size:12px;font-weight:800;color:#ffe2a0;font-variant-numeric:tabular-nums}
+.map-coordbar button{min-height:44px}
+
+/* --- Filtros do mapa (chips) --- */
+.map-filters{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 10px}
+.map-filters button{min-height:40px;padding:8px 12px;border-radius:999px;background:#19344f;border:1px solid #8196aa;color:#f6efe1;font-weight:700}
+.map-filters button[aria-pressed="true"]{background:#8c5c2b;border-color:#e1b85f;color:#fff}
+.map-filters button:focus-visible{outline:3px solid #ffda91;outline-offset:2px}
+
+/* --- Minimapa --- */
+.map-minimap{position:absolute;right:10px;bottom:10px;z-index:7;width:132px;height:104px;border:2px solid #e7bd68;border-radius:10px;background:#101d30e6;box-shadow:0 4px 14px #000a;cursor:pointer}
+.map-minimap canvas{width:100%;height:100%;display:block;border-radius:8px}
+.map-minimap .map-minimap-label{position:absolute;left:6px;top:4px;font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#ffe2a0;pointer-events:none}
+/* Em tela pequena o minimapa encolhe para não tapar os pins. */
+@media(max-width:600px){.map-minimap{width:96px;height:76px}}
+
+/* --- Rótulos de zona (visão aberta, zoom 1) --- */
+/* Mesma ideia da referência: etiquetas à direita com o nível da zona.
+   O texto vem do servidor (nível do nó); o CSS só posiciona e lê. */
+.map-zone-label{position:absolute;z-index:2;right:8px;transform:translateY(-50%);max-width:46%;padding:6px 10px;border-radius:8px;background:#f5eddaee;color:#3a2c14;font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.map-zone-label small{display:block;font-size:10px;font-weight:700;color:#6b5636}
+
+/* --- Pins: alvo de toque maior e leitura por zoom --- */
+/* O pin continua 46px, mas a área de toque passa a 48px (padrão Android). */
+.territory-pin,.world-monster-pin{min-width:48px;min-height:48px}
+.territory-pin .map-pin-coord{position:absolute;top:46px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#101a2be8;padding:2px 5px;border-radius:4px;font-size:9px;color:#ffe2a0;font-weight:800;font-variant-numeric:tabular-nums}
+/* Estado de proteção do próprio castelo, como na referência
+   ("Estado de proteção 65:47:05"): faixa rosa sob o pin. */
+.territory-pin.owned[data-shielded="true"]{border-color:#79d49a;box-shadow:0 0 0 3px #f27fb055,0 4px 12px #0008}
+.territory-pin .map-pin-shield{position:absolute;top:46px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#ff9ecf;font-size:9px;font-weight:800}
+/* Agrupamento de nós em zoom 1: o pin mostra quantos nós há ali. */
+.territory-pin.map-cluster small{font-size:11px}
+
+/* --- Legenda estendida (filtros espelham a legenda) --- */
+.legend .dot.monster{background:#b75341}
+.legend .dot.resource{background:#e7bd68}
+.legend .dot.throne{background:#f6d58a}

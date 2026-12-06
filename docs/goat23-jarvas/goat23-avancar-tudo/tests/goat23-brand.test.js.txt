@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
+
+// GOAT 23 — Fase 1: nome visível é GOAT 23 em portal e entrada.
+// URLs oficiais, nomes de arquivos de arte e o pacote Android
+// (com.clashofizzy.android) NÃO mudam nesta fase — só o nome que o jogador vê.
+
+test("portal shows GOAT 23 as the visible game name", async () => {
+  const portal = await read("portal.html");
+  const title = portal.match(/<title>([^<]*)<\/title>/)[1];
+  assert.match(title, /^GOAT 23/);
+  assert.match(portal, /<h1>GOAT <span class="golden">23<\/span><\/h1>/);
+  assert.doesNotMatch(portal, /CLASH OF IZZY/);
+  assert.doesNotMatch(portal, /Clash of Izzy/);
+  // Links oficiais continuam apontando para o portal publicado.
+  assert.ok(portal.includes("clash-of-izzy-portal.jorgepereiragha.workers.dev"));
+});
+
+test("index entry page shows GOAT 23", async () => {
+  const index = await read("index.html");
+  assert.match(index, /<title>GOAT 23/);
+  assert.match(index, /<h1>GOAT 23<\/h1>/);
+  assert.doesNotMatch(index, /Clash of Izzy/);
+});
+
+test("android package stays com.clashofizzy.android in this phase", async () => {
+  const gradle = await read("android-sideload/app/build.gradle");
+  assert.ok(gradle.includes("com.clashofizzy.android"));
+});
