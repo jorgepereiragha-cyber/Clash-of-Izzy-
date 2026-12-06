@@ -1700,11 +1700,11 @@ async function gameAction(env,playerId,body){
     if(!result[2]?.meta?.changes||!result[3]?.meta?.changes)return json({error:"Não foi possível sincronizar o treinamento do herói."},409);
   }else if(type==="castle_vip_upgrade"||type==="prestige"){
     const current=Number(k.prestige||0),castle=await env.DB.prepare("SELECT level FROM kingdom_buildings WHERE kingdom_id=? AND building_type='castle'").bind(k.id).first();
-    if(!castle||Number(castle.level)!==CASTLE_MAX_LEVEL||Number(k.castle_level)!==CASTLE_MAX_LEVEL)return json({error:"Alcance o castelo nível 30 para iniciar ou continuar o VIP do Castelo."},409);
-    if(current>=CASTLE_VIP_MAX_LEVEL)return json({error:"VIP 7 já alcançado: evolução máxima do castelo."},409);
+    if(!castle||Number(castle.level)!==CASTLE_MAX_LEVEL||Number(k.castle_level)!==CASTLE_MAX_LEVEL)return json({error:"Alcance o castelo nível 30 para iniciar ou continuar o Prestígio do castelo."},409);
+    if(current>=CASTLE_VIP_MAX_LEVEL)return json({error:"P7 já alcançado: evolução máxima do castelo."},409);
     // O cliente envia o nível que viu. Repetição, clique duplo ou estado antigo não compra outro VIP.
     const expected=Number(body.expectedVipLevel);
-    if(!Number.isSafeInteger(expected)||expected!==current)return json({error:"Nível VIP desatualizado. Atualize o castelo antes de confirmar."},409);
+    if(!Number.isSafeInteger(expected)||expected!==current)return json({error:"Estágio de Prestígio desatualizado. Atualize o castelo antes de confirmar."},409);
     const state=getCastleVipState(k),cost=state.next.gemCost,target=current+1;
     const result=await env.DB.batch([
       env.DB.prepare("UPDATE kingdoms SET prestige=prestige+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND prestige=? AND castle_level=30 AND EXISTS(SELECT 1 FROM kingdom_buildings WHERE kingdom_id=? AND building_type='castle' AND level=30) AND EXISTS(SELECT 1 FROM players WHERE id=? AND gems>=?)")
@@ -1713,7 +1713,7 @@ async function gameAction(env,playerId,body){
       env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE changes()=1")
         .bind(k.id,"castle_vip_upgraded",JSON.stringify({vipLevel:target,gemsSpent:cost,bonuses:getCastleVipBonuses(target),castleLevel:CASTLE_MAX_LEVEL}))
     ]);
-    if(!result[0]?.meta?.changes||!result[1]?.meta?.changes||!result[2]?.meta?.changes)return json({error:"Evolução VIP não concluída: diamantes insuficientes ou estado alterado."},409);
+    if(!result[0]?.meta?.changes||!result[1]?.meta?.changes||!result[2]?.meta?.changes)return json({error:"Evolução de Prestígio não concluída: diamantes insuficientes ou estado alterado."},409);
   }else if(type==="assign_hero_to_building"||type==="assign_hero_to_defense"||type==="unassign_hero_4x"){
     if(!advanced4xEnabled(env))return json({error:"Sistemas 4X ainda não habilitados no servidor."},503);
     const heroKey=typeof body.heroKey==="string"?body.heroKey:"";

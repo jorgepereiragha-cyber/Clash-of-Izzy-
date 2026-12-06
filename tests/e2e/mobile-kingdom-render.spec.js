@@ -230,7 +230,7 @@ test.describe("Mobile kingdom rendering", () => {
 
     await expect(page.locator("#game")).toBeVisible();
     await expect(page.locator("#resources .resource")).toHaveCount(6);
-    await expect(page.locator("#coiHudVip")).toHaveText("3 / 7");
+    await expect(page.locator("#coiHudVip")).toHaveText("P3 / P7");
     await expect(page.locator("#coiCommandPortrait use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#kael");
     await expect(page.locator("#coiCommandPortrait")).toBeVisible();
     await expect(page.locator("#coiCommandFallback")).toBeHidden();

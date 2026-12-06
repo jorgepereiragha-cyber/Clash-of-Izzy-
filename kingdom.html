@@ -187,7 +187,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  </button>
  <div class="coi-command-metrics" aria-label="Indicadores do reino">
   <div><small>Castelo</small><strong id="coiHudCastle">—</strong></div>
-  <div><small>VIP do castelo</small><strong id="coiHudVip">—</strong></div>
+  <div><small>Prestígio do castelo</small><strong id="coiHudVip">—</strong></div>
   <div><small>Poder real</small><strong id="coiHudPower">—</strong></div>
   <div><small>Exército</small><strong id="coiHudArmy">—</strong></div>
  </div>
@@ -291,7 +291,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
   <p id="coiIndustryStock" role="status">Aguardando estoque...</p>
   <div class="toolbar"><button type="button" data-coi-industry="mill">Evoluir moinho</button><button type="button" data-coi-industry="bakery">Evoluir padaria</button></div>
   <h3>Heróis em postos 4X</h3>
-  <p>Heróis de suporte melhoram o moinho; arqueiros e infantaria reforçam torres construídas. Os benefícios não alteram o VIP.</p>
+  <p>Heróis de suporte melhoram o moinho; arqueiros e infantaria reforçam torres construídas. Os benefícios não alteram o Prestígio do castelo.</p>
   <div class="coi-hero-controls">
    <label for="coiHeroRole">Posto<select id="coiHeroRole"><option value="industry:mill">Moinho</option><option value="defense:tower">Torres defensivas</option></select></label>
    <label for="coiHeroCandidate">Herói disponível<select id="coiHeroCandidate"></select></label>
@@ -335,8 +335,8 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  </div>
  <div class="grid2" id="summary"></div>
  <div class="events" id="castleSkins" aria-live="polite"></div>
-<section class="coi-castle-vip" aria-label="Evolução VIP do Castelo">
-<h3>Castelo VIP · Até nível 7</h3><p class="muted">A partir do castelo nível 30. Evolução permanente sem reiniciar edifícios.</p><div id="castleVipProgress" class="events" aria-live="polite"></div>
+<section class="coi-castle-vip" aria-label="Prestígio do castelo">
+<h3>Prestígio do castelo · P1 a P7</h3><p class="muted">Libera no castelo nível 30. Usa diamantes do jogo, preserva os edifícios e não é um pacote VIP da loja.</p><div id="castleVipProgress" class="events" aria-live="polite"></div>
 </section>
 </section>
 <div class="stack">
@@ -892,7 +892,7 @@ function renderScienceCards(rows,selectedKey){
  scienceCardSignature=signature;
  const focusKey=root.contains(document.activeElement)?document.activeElement.dataset.scienceKey:null;
  const fragment=document.createDocumentFragment();
- const statusLabels={max_level:"Concluída",vip:"Bloqueada por VIP",academy:"Exige Academia",prerequisite:"Exige pesquisa anterior"};
+ const statusLabels={max_level:"Concluída",vip:"Bloqueada por Prestígio",academy:"Exige Academia",prerequisite:"Exige pesquisa anterior"};
  for(const row of visible){
   const card=document.createElement("button");card.type="button";card.className="coi-science-card";
   card.dataset.scienceKey=row.key;
@@ -932,7 +932,7 @@ function renderAcademyScience(){
  const imperialRows=rows.filter(x=>x.imperial);
  const imperialGroup=select.querySelector("optgroup[data-imperial]");
  if(imperialRows.length&&!imperialGroup){
-   const group=document.createElement("optgroup");group.label="Ciências imperiais · Castelo 30 / VIP 1+";group.dataset.imperial="true";
+   const group=document.createElement("optgroup");group.label="Ciências imperiais · Castelo 30 / P1+";group.dataset.imperial="true";
    for(const row of imperialRows){const opt=document.createElement("option");opt.value=row.key;opt.textContent=row.name;group.append(opt);}select.append(group);
  }else if(!imperialRows.length&&imperialGroup)imperialGroup.remove();
  renderScienceCards(rows,select.value);
@@ -940,9 +940,9 @@ function renderAcademyScience(){
  const activeResearch=(state?.queues||[]).some(q=>q.queue_type==="research"&&q.status==="running");
  if(row){
   const names={economy:"Economia",military:"Doutrina militar",defense:"Defesa"};
-  const lockText={max_level:"Nível máximo concluído.",vip:"Limite da progressão VIP atingido.",academy:"Melhore a Academia.",prerequisite:"Conclua a pesquisa anterior."}[row.lockedReason]||"";
+  const lockText={max_level:"Nível máximo concluído.",vip:"Limite do Prestígio atingido.",academy:"Melhore a Academia.",prerequisite:"Conclua a pesquisa anterior."}[row.lockedReason]||"";
   const nextBonus=Number.isFinite(row.nextBonusPercent)?" · Próximo nível: "+row.nextBonusPercent+"%":"";
-  details.textContent=row.category+" · Nv. "+row.level+"/"+row.maxLevel+" · "+row.effect+": "+row.bonusPercent+"%"+nextBonus+(row.imperial?" · Limite VIP atual: "+row.unlockedMax+(row.level>=row.unlockedMax&&row.nextVip?" · Exige Castelo 30 / VIP "+row.nextVip:""):"")+" · Academia "+row.academyLevel+"/"+row.requiredAcademy+" · "+(names[row.requiredKey]||row.requiredKey)+" "+row.prerequisiteLevel+"/"+row.requiredLevel+(row.nextCost?" · Custo: "+fmt(row.nextCost.wood)+" madeira, "+fmt(row.nextCost.stone)+" pedra, "+fmt(row.nextCost.iron)+" ferro":" · Máximo")+(lockText?" · "+lockText:"");
+  details.textContent=row.category+" · Nv. "+row.level+"/"+row.maxLevel+" · "+row.effect+": "+row.bonusPercent+"%"+nextBonus+(row.imperial?" · Limite atual por Prestígio: "+row.unlockedMax+(row.level>=row.unlockedMax&&row.nextVip?" · Exige Castelo 30 / VIP "+row.nextVip:""):"")+" · Academia "+row.academyLevel+"/"+row.requiredAcademy+" · "+(names[row.requiredKey]||row.requiredKey)+" "+row.prerequisiteLevel+"/"+row.requiredLevel+(row.nextCost?" · Custo: "+fmt(row.nextCost.wood)+" madeira, "+fmt(row.nextCost.stone)+" pedra, "+fmt(row.nextCost.iron)+" ferro":" · Máximo")+(lockText?" · "+lockText:"");
   if(row.nextCost){
    const resourceNames={wood:"madeira",stone:"pedra",iron:"ferro"};
    const missing=Object.entries(row.resourceShortfall||{}).filter(([,n])=>Number.isSafeInteger(n)&&n>0).map(([key,n])=>fmt(n)+" "+(resourceNames[key]||key));
@@ -972,11 +972,11 @@ function renderCastleVip(){
  const root=document.getElementById("castleVipProgress");if(!root)return;
  root.replaceChildren();
  const vip=state?.castleVip;
- if(!vip){const msg=document.createElement("p");msg.textContent="Progressão VIP indisponível. Atualize seu reino.";root.append(msg);return;}
+ if(!vip){const msg=document.createElement("p");msg.textContent="Prestígio indisponível. Atualize seu reino.";root.append(msg);return;}
  const level=Math.max(0,Math.min(7,Number(vip.level)||0));
- const badge=document.createElement("strong");badge.className="coi-vip-badge";badge.textContent=level>0?"Castelo VIP "+level:"Castelo normal";
- const progress=document.createElement("div");progress.className="coi-vip-steps";
- for(let n=1;n<=7;n++){const step=document.createElement("span");step.className="coi-vip-step"+(n<=level?" completed":"");step.textContent="VIP "+n;progress.append(step);}
+ const badge=document.createElement("strong");badge.className="coi-vip-badge";badge.textContent=level>0?"Prestígio P"+level:"Prestígio não iniciado";
+ const progress=document.createElement("div");progress.className="coi-vip-steps";progress.setAttribute("role","group");progress.setAttribute("aria-label","Etapas do Prestígio");
+ for(let n=1;n<=7;n++){const step=document.createElement("span");step.className="coi-vip-step"+(n<=level?" completed":"");step.textContent="P"+n;if(n===level)step.setAttribute("aria-current","step");progress.append(step);}
  const values=document.createElement("p");values.className="coi-vip-detail";
  const buffs=vip.bonuses||{};
  values.textContent="Bônus permanentes: produção +"+Number(buffs.productionPercent||0).toFixed(0)+"% · ataque +"+Number(buffs.attackPercent||0).toFixed(1)+"% · defesa +"+Number(buffs.defensePercent||0).toFixed(1)+"%.";
@@ -984,11 +984,11 @@ function renderCastleVip(){
  root.append(badge,progress,values,note);
  if(vip.next){
   const next=document.createElement("p");next.className="coi-vip-detail";
-  next.textContent="Próximo VIP "+Number(vip.next.level)+" · "+fmt(vip.next.gemCost)+" diamantes · produção +"+Number(vip.next.bonuses?.productionPercent||0)+"% · ataque +"+Number(vip.next.bonuses?.attackPercent||0).toFixed(1)+"% · defesa +"+Number(vip.next.bonuses?.defensePercent||0).toFixed(1)+"%.";
+  next.textContent="Próximo: P"+Number(vip.next.level)+" · "+fmt(vip.next.gemCost)+" diamantes · produção +"+Number(vip.next.bonuses?.productionPercent||0)+"% · ataque +"+Number(vip.next.bonuses?.attackPercent||0).toFixed(1)+"% · defesa +"+Number(vip.next.bonuses?.defensePercent||0).toFixed(1)+"%.";
   const action=document.createElement("button");action.type="button";
   const enough=Number(state?.player?.gems||0)>=Number(vip.next.gemCost||0);
   action.disabled=busy||!vip.eligible||!enough;
-  action.textContent=!vip.eligible?"Libera no castelo 30":!enough?"Diamantes insuficientes":"Evoluir para VIP "+Number(vip.next.level);
+  action.textContent=!vip.eligible?"Libera no castelo 30":!enough?"Diamantes insuficientes":"Evoluir para P"+Number(vip.next.level);
   if(vip.eligible&&enough)action.addEventListener("click",()=>upgradeCastleVip(level));
   root.append(next,action);
  }
@@ -997,17 +997,17 @@ async function upgradeCastleVip(expectedVipLevel){
  if(busy)return;
  const vip=state?.castleVip;
  if(!vip?.eligible||Number(vip.level)!==expectedVipLevel)return;
- busy=true;renderCastleVip();setStatus("Confirmando a ascensão VIP do castelo…");
+ busy=true;renderCastleVip();setStatus("Confirmando o Prestígio do castelo…");
  try{
   const result=await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"castle_vip_upgrade",expectedVipLevel})});
   state=result.state||state;
-  showActionNotice("Castelo VIP "+Number(state.castleVip?.level||0)+" alcançado. Edifícios preservados.");
- }catch(error){setStatus(error.message||"Não foi possível evoluir o VIP.",true);}
+  showActionNotice("Prestígio P"+Number(state.castleVip?.level||0)+" alcançado. Edifícios preservados.");
+ }catch(error){setStatus(error.message||"Não foi possível evoluir o Prestígio.",true);}
  finally{busy=false;render();}
 }
 // Contextual navigation only: server rules, resource costs and queues remain unchanged.
 const buildingFunctions=Object.freeze({
- castle:{role:"Progressão do reino e ascensão VIP",target:"castleVipProgress",action:"Ver VIP"},
+ castle:{role:"Progressão do reino e Prestígio",target:"castleVipProgress",action:"Ver Prestígio"},
  barracks:{role:"Infantaria e capacidade total do exército",units:["militia","swordsman","spearman"]},
  farm:{role:"Produção alimentar",resource:"food",target:"coiFourXPanel",action:"Indústrias"},
  quarry:{role:"Produção de pedra",resource:"stone"},
@@ -1030,7 +1030,7 @@ function buildingRoleText(type,definition){
  if(type==="barracks")return definition.role+" · "+number(state.armyCount)+" / "+number(state.troopCapacity);
  if(type==="hospital")return state.hospital?definition.role+" · "+number(state.hospital.wounded)+" / "+number(state.hospital.capacity):"Tratamento indisponível neste servidor";
  if(type==="wall")return definition.role+" · "+number(k.wall_hp)+" / "+number(k.wall_max_hp)+" PV";
- if(type==="castle")return definition.role+" · VIP "+number(state.castleVip?.level??k.prestige);
+ if(type==="castle")return definition.role+" · "+(Number(state.castleVip?.level??k.prestige)>0?"P"+number(state.castleVip?.level??k.prestige):"Não iniciado");
  if(definition.resource)return definition.role+" · Estoque: "+number(k[definition.resource])+" / "+number(k[definition.resource+"_capacity"]);
  return definition.role;
 }
@@ -1142,7 +1142,7 @@ function render(){const k=state.kingdom;document.getElementById("kingdomName").t
 const buildings=state.buildings||[];const city=document.getElementById("city");
 city.querySelectorAll(":scope > .building").forEach(button=>button.remove());
 city.insertAdjacentHTML("beforeend",buildings.slice(0,16).map((b,i)=>{const [name,emoji]=names[b.building_type]||[b.building_type,"🏘️"];return '<button class="building '+(b.building_type==="castle"?"castle":"")+'"'+(i>=9?' hidden':'')+' data-building="'+esc(b.building_type)+'" aria-label="'+esc(name+", nível "+fmt(b.level)+". Ver melhorias")+'">'+cityBuildingArt(b.building_type,emoji,k.equipped_skin_id,b.level)+'<strong data-compact="'+esc(compactBuildingNames[b.building_type]||name)+'">'+esc(name)+'</strong><small>Nível '+fmt(b.level)+'</small></button>'}).join(""));drawKingdomScene(buildings,Number(k.equipped_skin_id||0));watchKingdomScene();window.__coiKingdomBuildings=buildings;window.__coiKingdomTroops=state.troops||[];window.__coiKingdomDragon=state.dragon?{dragon_key:state.dragon.dragon_key,level:state.dragon.level}:null;window.__coiKingdomDefenses=state.cityDefenses||[];window.__coiKingdomSpecialBuildings=state.specialCityBuildings||[];window.__coiKingdomHeroAssignments=state.advanced4xEnabled?(state.heroes||[]):[];window.__coiKingdomCastleSkin=Number(k.equipped_skin_id||0);window.__coiKingdomCastleVipLevel=Number(state.castleVip?.level??k.prestige??0);window.dispatchEvent(new CustomEvent("coi:kingdom-render",{detail:{buildings,troops:state.troops||[],defenses:state.cityDefenses||[],heroes:window.__coiKingdomHeroAssignments,castleSkinId:Number(k.equipped_skin_id||0),castleVipLevel:window.__coiKingdomCastleVipLevel}}));
-document.getElementById("summary").innerHTML=[["⭐ Poder",fmt(k.power)],["💎 Diamantes",fmt(state.player?.gems)],["👑 VIP do Castelo",fmt(state.castleVip?.level??k.prestige)],["🐉 Dragão",state.dragon?.dragon_name||"Ainda não despertado"]].map(([a,b])=>'<div class="stat"><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>').join("");
+document.getElementById("summary").innerHTML=[["⭐ Poder",fmt(k.power)],["💎 Diamantes",fmt(state.player?.gems)],["👑 Prestígio do castelo",Number(state.castleVip?.level??k.prestige)>0?"P"+fmt(state.castleVip?.level??k.prestige):"Não iniciado"],["🐉 Dragão",state.dragon?.dragon_name||"Ainda não despertado"]].map(([a,b])=>'<div class="stat"><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>').join("");
 const activeConstructionCount=(state.queues||[]).filter(q=>q.queue_type==="construction"&&q.status==="running").length;
 const constructionResourceLabels={wood:"Madeira",stone:"Pedra",food:"Comida",iron:"Ferro"};
 document.getElementById("buildings").innerHTML=buildings.map(b=>{const [name,emoji]=names[b.building_type]||[b.building_type,"🏘️"];const maxed=b.level>=30;const alreadyQueued=(state.queues||[]).some(q=>q.queue_type==="construction"&&q.status==="running"&&q.target_key===b.building_type);const option=state.buildingUpgradeOptions?.[b.building_type];const needsCastle=option?.requiredCastleLevel>Number(k.castle_level);const costText=option?Object.entries(option.cost).filter(([,amount])=>amount>0).map(([resource,amount])=>constructionResourceLabels[resource]+": "+fmt(amount)).join(" · "):"";const materialText=option?Object.entries(option.materials).map(([item,amount])=>(state.castleMaterials?.[item]?.name||item)+": "+fmt(amount)).join(" · "):"";const shortages=constructionShortages(option,k,state.inventoryItems);const missingText=shortages.map(item=>(item.material?(state.castleMaterials?.[item.key]?.name||item.key):constructionResourceLabels[item.key])+": "+fmt(item.missing)).join(" · ");const blocked=maxed||activeConstructionCount>=2||alreadyQueued||needsCastle||shortages.length>0||busy;const label=maxed?"MÁXIMO":alreadyQueued?"EM CONSTRUÇÃO":activeConstructionCount>=2?"2 FILAS OCUPADAS":needsCastle?"CASTELO "+option.requiredCastleLevel:shortages.length?"FALTAM RECURSOS":"Evoluir";return '<div class="building-row"><div class="info"><strong>'+esc(emoji)+' '+esc(name)+'</strong><small>Nível '+fmt(b.level)+(b.building_type==="castle"?" · Centro do reino":"")+'</small>'+(option?'<small style="display:block;margin-top:4px">Nível '+fmt(option.nextLevel)+' · '+esc(costText)+'</small>':"")+(materialText?'<small style="display:block;margin-top:4px">Materiais: '+esc(materialText)+'</small>':"")+(missingText?'<small style="display:block;margin-top:4px;color:#ffc1ac">Faltam: '+esc(missingText)+'</small>':"")+'</div><button data-upgrade="'+esc(b.building_type)+'" '+(blocked?"disabled":"")+'>'+label+'</button></div>'}).join("");

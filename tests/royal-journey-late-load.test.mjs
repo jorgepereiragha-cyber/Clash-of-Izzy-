@@ -38,7 +38,7 @@ test("royal journey and command HUD recover an event sent before module load", a
     assert.equal(elements.get("coiJourneyAction").href, "#buildings");
     assert.equal(elements.get("coiJourneyAction").dataset.phase, "castle");
     assert.equal(elements.get("coiHudCastle").textContent, "Nível 2");
-    assert.equal(elements.get("coiHudVip").textContent, "0 / 7");
+    assert.equal(elements.get("coiHudVip").textContent, "Não iniciado");
     assert.equal(elements.get("coiHudPower").textContent, "550");
     assert.equal(elements.get("coiHudArmy").textContent, "12 / 300");
 
