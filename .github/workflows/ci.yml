@@ -33,8 +33,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install dependencies
-        run: npm install --ignore-scripts
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit
+      - name: Block high and critical npm advisories
+        run: npm audit --audit-level=high
       - name: Reject duplicate modern D1 migration prefixes
         run: node --test tests/modern-d1-migration-order.test.js
       - name: Validate D1 migrations locally

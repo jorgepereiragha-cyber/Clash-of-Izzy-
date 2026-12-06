@@ -21,8 +21,8 @@
     "assets:audit": "node scripts/audit-art-licenses.mjs"
   },
   "devDependencies": {
-    "wrangler": "4.161.0",
     "@playwright/test": "1.65.1",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "wrangler": "4.171.0"
   }
 }
