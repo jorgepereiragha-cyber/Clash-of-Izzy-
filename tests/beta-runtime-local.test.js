@@ -225,6 +225,32 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     await checkAsset("/vendor/three/build/three.module.js", /javascript/i);
     await checkAsset("/vendor/three/examples/jsm/loaders/GLTFLoader.js", /javascript/i);
     await checkAsset("/assets/3d/manifest.json", /json/i);
+
+    // Match the actual playable GOAT 23 client to the reviewed website art.
+    // The fixture checks MIME, privacy, and exact HTTP bytes, not just file existence.
+    await checkAsset("/world.html", /text\/html/i);
+    await checkAsset("/equipment-ui.html", /text\/html/i);
+    await checkAsset("/styles/goat23-game-art.css", /text\/css/i);
+    await checkAsset("/scripts/castle-skin-visuals.js", /javascript/i);
+    await checkAsset("/scripts/world-monster-preview.js", /javascript/i);
+    await checkAsset("/equipment-system.js", /javascript/i);
+    for (const name of ["city", "worldmap", "hero", "king"]) {
+      await checkAsset("/assets/brand/goat23-" + name + ".webp", /image\/webp/i);
+    }
+    for (const asset of [
+      "/assets/art/heroes/portraits.svg",
+      "/assets/art/buildings/icons.svg",
+      "/assets/art/skins/castle-previews.svg",
+      "/assets/art/eldoria/monsters.svg",
+      "/assets/art/eldoria/legendary-forge.svg"
+    ]) {
+      await checkAsset(asset, /image\/svg\+xml/i);
+    }
+    // Never distribute server-only draft rules as public or authenticated assets.
+    for (const name of ["maintenance-window.cjs", "teleport-rules.cjs", "troop-tier-bonuses.cjs"]) {
+      const response = await http(base, "/" + name, {cookie});
+      assert.equal(response.status, 404, name + " must not be shipped as an asset");
+    }
     const legacyManifest = await http(base, "/manifest.json", {cookie});
     assert.equal(legacyManifest.status, 404, "official PWA manifest remains disabled");
     assert.equal(legacyManifest.data.code, "BETA_LEGACY_PWA_DISABLED");
