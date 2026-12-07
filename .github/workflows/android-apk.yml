@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout da versao solicitada
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Nao assinar release fora da branch principal
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.tipo == 'assinado' }}
         shell: bash

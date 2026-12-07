@@ -46,14 +46,14 @@ jobs:
     environment: beta-infrastructure
     steps:
       - name: Checkout trusted main (reference data)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           path: trusted-main
           persist-credentials: false
 
       - name: Checkout pinned beta SHA
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.beta_sha }}
           path: beta-source

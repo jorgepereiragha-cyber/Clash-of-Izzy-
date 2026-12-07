@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: python3 .github/scripts/d1_free_production_0047_0053.py --self-test
@@ -60,7 +60,7 @@ jobs:
       CONFIRM_APPLY: ${{ inputs.confirm_apply }}
       CONFIRM_QUIESCENT: ${{ inputs.confirm_quiescent }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
