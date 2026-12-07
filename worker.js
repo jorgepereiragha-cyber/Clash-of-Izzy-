@@ -57,6 +57,7 @@ import { dailyEventPreview } from "./daily-event-calendar.js";
 import { handleOnboarding } from "./onboarding-bonus.js";
 import { createSupportCheckout } from "./support-orders.js";
 import { betaAccessGuard, betaMaintenanceEnabled, betaMaintenanceResponse } from "./beta-access.js";
+import { productionMaintenanceEnabled, productionMaintenanceResponse } from "./production-maintenance.js";
 import { productionWindow } from "./production-clock.js";
 import {activateCastleShield,castleShieldState,castleShieldsEnabled,containsCastleShield} from "./castle-shield.js";
 
@@ -2311,7 +2312,7 @@ async function processDueMarches(env){
 
 export default {
  async scheduled(controller,env){
-  if(betaMaintenanceEnabled(env))return; // No beta D1 writes while paused.
+  if(betaMaintenanceEnabled(env)||productionMaintenanceEnabled(env))return; // No scheduled gameplay writes while paused.
   try{await processDueKingdomQueues(env);}
   catch(error){console.error("scheduled_kingdom_queue_resolution_failed",String(error?.message||error));}
   try{
@@ -2343,7 +2344,7 @@ export default {
   }
  },
  async fetch(request,env){
-  const maintenanceResponse=betaMaintenanceResponse(request,env);
+  const maintenanceResponse=productionMaintenanceResponse(request,env)||betaMaintenanceResponse(request,env);
   if(maintenanceResponse)return maintenanceResponse;
   if(request.method==="OPTIONS")return new Response(null,{status:204});
   const url=new URL(request.url);
@@ -2452,7 +2453,7 @@ export default {
     const ready=checks.database&&checks.session&&checks.schema;
     // Contrato de lançamento: o APK só pode ser publicado após esta versão de Eldoria estar ativa.
     // O Worker antigo não expõe o marcador e não deve passar no gate de release.
-    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers,...{maintenance:betaMaintenanceEnabled(env)}}:{}),androidApiContract:"eldoria-android-v1",releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?env.ELDORIA_RELEASE_SHA:null,commercialReadiness:{salesDisabled:env.COMMERCIAL_SALES_ENABLED==="false",mercadoPagoDisabled:env.MP_PAYMENTS_ENABLED==="false",nubankPixDisabled:env.NUBANK_PIX_ENABLED==="false"},gameplayReadiness:{advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),expeditionDispatch:expeditionDispatchEnabled(env),expeditionOverflow:ready&&expeditionOverflowAccessEnabled(env)&&expeditionOverflowSettlementEnabled(env)&&checks.overflowSchema===true,monsterHunts:ready&&worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&Boolean(env.ELDORIA_ROOM)}},ready?200:503);
+    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers,maintenance:betaMaintenanceEnabled(env)}:{maintenance:productionMaintenanceEnabled(env)}),androidApiContract:"eldoria-android-v1",releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?env.ELDORIA_RELEASE_SHA:null,commercialReadiness:{salesDisabled:env.COMMERCIAL_SALES_ENABLED==="false",mercadoPagoDisabled:env.MP_PAYMENTS_ENABLED==="false",nubankPixDisabled:env.NUBANK_PIX_ENABLED==="false"},gameplayReadiness:{advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),expeditionDispatch:expeditionDispatchEnabled(env),expeditionOverflow:ready&&expeditionOverflowAccessEnabled(env)&&expeditionOverflowSettlementEnabled(env)&&checks.overflowSchema===true,monsterHunts:ready&&worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&Boolean(env.ELDORIA_ROOM)}},ready?200:503);
   }
   // Contadores publicos verificaveis nao devem depender de tabelas comerciais opcionais.
   // As consultas de contadores são SELECTs; o limitador de taxa existente pode persistir seu estado.
