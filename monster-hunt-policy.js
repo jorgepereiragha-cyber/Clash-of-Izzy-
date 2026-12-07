@@ -14,16 +14,24 @@ export function calculateHuntDamage(units,hero={},dragon={}){
  const base=Object.entries(units).reduce((sum,[type,count])=>sum+HUNT_UNIT_DAMAGE[type]*count,0);
  return Math.floor(base*(1+huntAttackBonusPercent(hero,dragon)/100));
 }
-export const HUNT_LEVELS=Object.freeze([1,3,5,8,12,18]);
+export const HUNT_LEVELS=Object.freeze([1,3,5,8,12,18,20,22,24,26,28,30]);
+// Teto anti-fazenda: no máximo 3 abates de formas Anciãs (nível 20+) por reino e por dia.
+export const HUNT_ELDER_DAILY_CAP=3;
 export const HUNT_ENERGY_MAX=120;
 export const HUNT_ENERGY_RECOVERY_SECONDS=300;
 export const HUNT_RULES=Object.freeze({
- 1:Object.freeze({energy:10,respawnSeconds:120,rewardFood:180,rewardWood:120}),
- 3:Object.freeze({energy:12,respawnSeconds:180,rewardFood:420,rewardWood:280}),
- 5:Object.freeze({energy:15,respawnSeconds:240,rewardFood:750,rewardWood:500}),
- 8:Object.freeze({energy:20,respawnSeconds:300,rewardFood:1200,rewardWood:800}),
- 12:Object.freeze({energy:25,respawnSeconds:420,rewardFood:2100,rewardWood:1400}),
- 18:Object.freeze({energy:30,respawnSeconds:600,rewardFood:3600,rewardWood:2400})
+ 1:Object.freeze({energy:10,respawnSeconds:120,rewardFood:180,rewardWood:120,rewardStone:0,rewardGems:0,rewardFragments:0,rewardEssence:0}),
+ 3:Object.freeze({energy:12,respawnSeconds:180,rewardFood:420,rewardWood:280,rewardStone:0,rewardGems:0,rewardFragments:0,rewardEssence:0}),
+ 5:Object.freeze({energy:15,respawnSeconds:240,rewardFood:750,rewardWood:500,rewardStone:0,rewardGems:0,rewardFragments:0,rewardEssence:0}),
+ 8:Object.freeze({energy:20,respawnSeconds:300,rewardFood:1200,rewardWood:800,rewardStone:0,rewardGems:0,rewardFragments:0,rewardEssence:0}),
+ 12:Object.freeze({energy:25,respawnSeconds:420,rewardFood:2100,rewardWood:1400,rewardStone:0,rewardGems:0,rewardFragments:0,rewardEssence:0}),
+ 18:Object.freeze({energy:30,respawnSeconds:600,rewardFood:3600,rewardWood:2400,rewardStone:0,rewardGems:0,rewardFragments:0,rewardEssence:0}),
+ 20:Object.freeze({energy:35,respawnSeconds:720,rewardFood:5600,rewardWood:3700,rewardStone:2000,rewardGems:25,rewardFragments:5,rewardEssence:1}),
+ 22:Object.freeze({energy:38,respawnSeconds:840,rewardFood:8700,rewardWood:5800,rewardStone:3500,rewardGems:40,rewardFragments:15,rewardEssence:2}),
+ 24:Object.freeze({energy:42,respawnSeconds:960,rewardFood:13500,rewardWood:9000,rewardStone:6000,rewardGems:60,rewardFragments:15,rewardEssence:3}),
+ 26:Object.freeze({energy:46,respawnSeconds:1080,rewardFood:21000,rewardWood:14000,rewardStone:10000,rewardGems:90,rewardFragments:40,rewardEssence:4}),
+ 28:Object.freeze({energy:50,respawnSeconds:1200,rewardFood:32500,rewardWood:21700,rewardStone:17000,rewardGems:130,rewardFragments:40,rewardEssence:5}),
+ 30:Object.freeze({energy:55,respawnSeconds:1440,rewardFood:50000,rewardWood:33500,rewardStone:28000,rewardGems:200,rewardFragments:65,rewardEssence:6})
 });
 export function huntEnergyAt(row,now){
  if(!Number.isSafeInteger(now)||now<1)return null;
