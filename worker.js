@@ -57,6 +57,7 @@ import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleV
 import { handleDailyReward } from "./daily-rewards.js";
 import { dailyEventPreview } from "./daily-event-calendar.js";
 import { handleOnboarding } from "./onboarding-bonus.js";
+import { handleWelcomePackage, handleFounderSkin, isFounderSkinActive, FOUNDER_BONUSES, sweepExpiredFounderSkinStatements } from "./new-player-package.js";
 import { createSupportCheckout } from "./support-orders.js";
 import { betaAccessGuard, betaMaintenanceEnabled, betaMaintenanceResponse } from "./beta-access.js";
 import { productionWindow } from "./production-clock.js";
@@ -145,6 +146,9 @@ async function ensureCosmeticDefaults(env,kingdomId){
  }
 }
 async function getCosmeticState(env,kingdomId){
+ // Expiração da skin de fundador (30 dias): varre na leitura do state.
+ // Tolerante: se a migração 0060 ainda não rodou neste D1, o state segue.
+ try{ await env.DB.batch(sweepExpiredFounderSkinStatements(env.DB,kingdomId,new Date().toISOString())); }catch{}
  await ensureCosmeticDefaults(env,kingdomId);
  const [owned,claims,wallet]=await env.DB.batch([
   env.DB.prepare("SELECT item_id,kind,acquired_at,equipped_slot FROM kingdom_cosmetics WHERE kingdom_id=? ORDER BY acquired_at").bind(kingdomId),
@@ -912,20 +916,35 @@ function buildEquipmentProgression(ownedRows=[]){
 }
 
 function castleSkinCombatView(row){
- if(!row)return {id:null,name:null,attackPercent:0,defensePercent:0};
- return {id:Number(row.id)||null,name:String(row.name||"Skin de Castelo"),attackPercent:Math.max(0,Math.min(2.5,Number(row.attack_bonus_percent)||0)),defensePercent:Math.max(0,Math.min(2.5,Number(row.defense_bonus_percent)||0))};
+ if(!row)return {id:null,name:null,attackPercent:0,defensePercent:0,healthPercent:0};
+ return {id:Number(row.id)||null,name:String(row.name||"Skin de Castelo"),attackPercent:Math.max(0,Math.min(2.5,Number(row.attack_bonus_percent)||0)),defensePercent:Math.max(0,Math.min(2.5,Number(row.defense_bonus_percent)||0)),healthPercent:0};
 }
 
 async function getEquippedCastleSkinCombatBonuses(env,kingdomId,skinId){
  const id=Number(skinId);
- if(!Number.isSafeInteger(id)||id<1)return castleSkinCombatView(null);
- const row=await env.DB.prepare(
-  "SELECT s.id,s.name,s.attack_bonus_percent,s.defense_bonus_percent " +
-  "FROM skins s JOIN player_skins ps ON ps.skin_id=s.id " +
-  "JOIN players p ON p.id=ps.player_id JOIN kingdoms k ON k.player_id=p.id " +
-  "WHERE k.id=? AND s.id=? LIMIT 1"
- ).bind(kingdomId,id).first();
- return castleSkinCombatView(row);
+ let row=null;
+ if(Number.isSafeInteger(id)&&id>=1){
+  row=await env.DB.prepare(
+   "SELECT s.id,s.name,s.attack_bonus_percent,s.defense_bonus_percent " +
+   "FROM skins s JOIN player_skins ps ON ps.skin_id=s.id " +
+   "JOIN players p ON p.id=ps.player_id JOIN kingdoms k ON k.player_id=p.id " +
+   "WHERE k.id=? AND s.id=? LIMIT 1"
+  ).bind(kingdomId,id).first();
+ }
+ const view=castleSkinCombatView(row);
+ // Skin de fundador (Aurora dos Fundadores): +0,5% ATQ/DEF/Vida enquanto
+ // ativa (30 dias a partir da entrega), com teto 2,5%. Vale mesmo sem skin
+ // paga equipada. A consulta é tolerante: se a migração 0060 ainda não
+ // rodou neste D1, o combate segue sem o bônus em vez de quebrar.
+ try{
+  const grant=await env.DB.prepare("SELECT granted_at,expires_at FROM founder_skin_grants WHERE kingdom_id=?").bind(kingdomId).first();
+  if(grant&&isFounderSkinActive(grant,new Date().toISOString())){
+   view.attackPercent=Math.min(2.5,Number(view.attackPercent||0)+FOUNDER_BONUSES.attackPercent);
+   view.defensePercent=Math.min(2.5,Number(view.defensePercent||0)+FOUNDER_BONUSES.defensePercent);
+   view.healthPercent=Math.min(2,Number(view.healthPercent||0)+FOUNDER_BONUSES.healthPercent);
+  }
+ }catch{}
+ return view;
 }
 
 export async function syncHeroSystems(env,kingdomId){
@@ -1078,8 +1097,9 @@ async function gameState(env,playerId){
   const activeGearRows=heroEquipment.filter(item=>Number(item.hero_id)===activeHeroId).map(item=>equipmentRows.find(row=>row.item_key===item.item_key)).filter(Boolean);
   const activeGear=equipmentBonuses(activeGearRows,research.results||[]);
   const equipmentProgression=buildEquipmentProgression(equipmentRows);
-  const activeCastleSkinRow=(castleSkins.results||[]).find(row=>Number(row.id)===Number(fresh?.equipped_skin_id))||null;
-  const activeCastleSkin=castleSkinCombatView(activeCastleSkinRow);
+  // Skin de castelo ativa pelo mesmo cálculo do combate (inclui o bônus
+  // da Aurora dos Fundadores enquanto ativa) — state e combate concordam.
+  const activeCastleSkin=await getEquippedCastleSkinCombatBonuses(env,kingdom.id,fresh?.equipped_skin_id);
   const petState=await getPetsState(env,kingdom.id);
   const [dragonOwnedRows,mailRows,huntRows]=await env.DB.batch([
     env.DB.prepare("SELECT dragon_key,level,experience,bond FROM kingdom_dragons WHERE kingdom_id=? ORDER BY dragon_key").bind(kingdom.id),
@@ -1101,7 +1121,7 @@ async function gameState(env,playerId){
   return {serverTimeMs:Date.now(),
     resourceExpeditions,resourceExpeditionOverflowEnabled:expeditionOverflowAccessEnabled(env),resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:canonicalWorldEnabled(env)?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),legacyWorldGatherEnabled:!legacyGatherAdmissionBlocked(env),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
     cityDefenses:advancedState?.[1]?.results||[],playerProgression:advancedState?.[2]||null,
-    defenseCatalog:advancedState?DEFENSE_CATALOG:null,castleVip:getCastleVipState(fresh),equipmentFragments,dragonCollection,mailbox:mailRows.results||[],equipment,heroEquipment,equipmentCatalog,equipmentResearch,equipmentProgression,equipmentBonuses:activeGear,activeCastleSkin,cosmetics,castleSkins:castleSkins.results||[],heroShop,player:{player_id:p.player_id,name:p.name,nickname:p.nickname||null,gems:p.gems},pets:petState.pets,petBonuses:petState.bonuses,petGold:petState.gold,kingdom:fresh,shop,castleMaterials:CASTLE_MATERIALS,recentEvents:recentEvents.results||[],inventoryItems:inventoryItems.results||[],cityLayout:cityLayoutConfig(),buildings:buildings.results||[],troops:troops.results||[],heroes:heroes.results||[],heroInventory:(heroInventory.results||[]).map(heroView),heroSummonOdds:getHeroSummonOdds(),heroSummonPity:heroSummonPityState(heroSummonPity),heroSummonHistory:heroHistory.results||[],dragon,research:research.results||[],researchBonuses:{troopDefensePercent:Math.min(30,Math.max(0,Number((research.results||[]).find(x=>x.research_key==="defense")?.level||0)))},combatBonuses:{castlePowerPercent:Math.min(30,Math.max(0,Number(fresh?.castle_level||1))),castleSkinAttackPercent:activeCastleSkin.attackPercent,castleSkinDefensePercent:activeCastleSkin.defensePercent,legendarySetActive:activeGear.legendarySetActive===true},territories:territories.results||[],marches:marches.results||[],battleReports:reports.results||[],alliance:allianceDetails,pendingInvites:pendingInvites.results||[],queues:queues.results||[],totalTroops,fieldTroops,rallyTroops,queuedTraining,armyCount,troopCapacity,marchCapacity:marchLimit,marchSlots:marchQueues,playerProfile};
+    defenseCatalog:advancedState?DEFENSE_CATALOG:null,castleVip:getCastleVipState(fresh),equipmentFragments,dragonCollection,mailbox:mailRows.results||[],equipment,heroEquipment,equipmentCatalog,equipmentResearch,equipmentProgression,equipmentBonuses:activeGear,activeCastleSkin,cosmetics,castleSkins:castleSkins.results||[],heroShop,player:{player_id:p.player_id,name:p.name,nickname:p.nickname||null,gems:p.gems},pets:petState.pets,petBonuses:petState.bonuses,petGold:petState.gold,kingdom:fresh,shop,castleMaterials:CASTLE_MATERIALS,recentEvents:recentEvents.results||[],inventoryItems:inventoryItems.results||[],cityLayout:cityLayoutConfig(),buildings:buildings.results||[],troops:troops.results||[],heroes:heroes.results||[],heroInventory:(heroInventory.results||[]).map(heroView),heroSummonOdds:getHeroSummonOdds(),heroSummonPity:heroSummonPityState(heroSummonPity),heroSummonHistory:heroHistory.results||[],dragon,research:research.results||[],researchBonuses:{troopDefensePercent:Math.min(30,Math.max(0,Number((research.results||[]).find(x=>x.research_key==="defense")?.level||0)))},combatBonuses:{castlePowerPercent:Math.min(30,Math.max(0,Number(fresh?.castle_level||1))),castleSkinAttackPercent:activeCastleSkin.attackPercent,castleSkinDefensePercent:activeCastleSkin.defensePercent,castleSkinHealthPercent:activeCastleSkin.healthPercent,legendarySetActive:activeGear.legendarySetActive===true},territories:territories.results||[],marches:marches.results||[],battleReports:reports.results||[],alliance:allianceDetails,pendingInvites:pendingInvites.results||[],queues:queues.results||[],totalTroops,fieldTroops,rallyTroops,queuedTraining,armyCount,troopCapacity,marchCapacity:marchLimit,marchSlots:marchQueues,playerProfile};
 }
 async function gameAction(env,playerId,body){
   const p=await env.DB.prepare("SELECT id FROM players WHERE player_id=?").bind(playerId).first();
@@ -2796,6 +2816,16 @@ async function handleFetch(request,env){
     }
     const created=await env.DB.prepare("SELECT id,status,product_name,price_brl,currency,payment_method,payment_reference,created_at FROM purchase_requests WHERE player_id=? AND request_key=?").bind(player.id,requestKey).first();
     return json({success:true,request:created,message:paymentMethod==="mercadopago_link"?"Pedido registrado. Finalize o pagamento no checkout seguro.":paymentMethod==="pix"?"Pedido Pix Nubank registrado e ainda não pago. Solicite cobrança no suporte e aguarde a conciliação bancária.":"Pedido registrado para conferência manual."},201);
+  }
+  // Pacote de Boas-Vindas de Izzy + Aurora dos Fundadores (migração 0060).
+  // Grátis, nunca vendido; elegibilidade e expiração no servidor.
+  if(url.pathname==="/api/welcome-package"||url.pathname==="/api/founder-skin"){
+    const playerId=await gameIdentity(request,env);
+    if(!playerId)return json({error:"Sessão do jogador inválida."},401);
+    const limited=await rateLimitDecision(env,url.pathname==="/api/welcome-package"?"welcome-package-player":"founder-skin-player",playerId,request.method==="POST"?10:40,3600);
+    if(limited)return limited;
+    if(url.pathname==="/api/welcome-package")return await handleWelcomePackage(request,env,playerId,json);
+    return await handleFounderSkin(request,env,playerId,json);
   }
   const isGamePath=url.pathname.startsWith("/api/game/");
   if(isGamePath){
