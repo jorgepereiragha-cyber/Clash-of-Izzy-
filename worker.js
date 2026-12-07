@@ -2449,6 +2449,8 @@ async function handleFetch(request,env){
     return await env.ELDORIA_ROOM.get(roomId).fetch(new Request(request,{headers}));
   }
   if(url.pathname==="/api/email/verify"&&request.method==="GET")return await verifyEmailToken(env,url.searchParams.get("token"));
+  // Documentos internos nunca são públicos: /docs/* não existe para o jogador.
+  if(url.pathname==="/docs"||url.pathname.startsWith("/docs/"))return new Response("Not Found",{status:404});
   if(!url.pathname.startsWith("/api/")){
     const asset=await env.ASSETS.fetch(request);
     if(env.ENVIRONMENT!=="beta")return asset;
