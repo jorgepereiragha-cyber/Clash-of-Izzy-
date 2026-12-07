@@ -40,7 +40,25 @@ test("portal art loads in the real mobile UI and throne card only appears for th
   await expect(rival.locator(".territory-castle-art use")).toHaveAttribute("href","/assets/art/buildings/icons.svg#castle-stage-4");
   await expect(page.locator(".world-monster-pin[data-monster-id='1'] use")).toHaveAttribute("href","/assets/art/eldoria/monsters.svg#ash_wolf");
   await expect(page.locator(".world-monster-pin[data-monster-id='2']")).toBeVisible();
+  // Every visible pin keeps an independent tap target in the crowded mobile sector.
+  const crowdedPins=page.locator("#mapContent :is(.territory-pin,.world-monster-pin):visible");
+  await expect(crowdedPins).toHaveCount(6);
+  await expect.poll(()=>crowdedPins.evaluateAll(pins=>pins.flatMap((pin,i)=>{
+    const a=pin.getBoundingClientRect();
+    return pins.slice(i+1).filter(other=>{
+      const b=other.getBoundingClientRect();
+      return a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top;
+    }).map(other=>[pin.getAttribute("aria-label"),other.getAttribute("aria-label")]);
+  }))).toEqual([]);
+  expect(await crowdedPins.evaluateAll(pins=>pins.every(pin=>
+    pin.style.left.endsWith("%") && pin.style.top.endsWith("%")
+  ))).toBe(true);
   await page.locator("#worldMap").screenshot({path:"test-results/visual-preview/goat23-mapa-povoado-fixture-360.png",animations:"disabled"});
+  for (const pin of [
+    page.getByRole("button",{name:/Bosque do Norte/}),
+    page.locator(".world-monster-pin[data-monster-id='1']"),
+    page.locator(".world-monster-pin[data-monster-id='2']"),
+  ]) await pin.click({trial:true});
   await page.locator(".territory-pin.throne").click();
   await hasArt(page,page.locator(".goat23-scene--throne"),"throne");
   await expect(page.locator("#throneAssault")).toBeDisabled();
