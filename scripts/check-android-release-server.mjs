@@ -48,6 +48,13 @@ export function assertAndroidReleaseServer(health, httpStatus, expectedSha) {
   if (Object.hasOwn(health, "maintenance") && health.maintenance !== false) {
     throw new Error("APK oficial bloqueado: jogo em manutenção ou estado de manutenção inválido.");
   }
+  assertGameplayConfiguration(health,httpStatus,expectedSha);
+  return { compatible: true, contract: REQUIRED_ANDROID_CONTRACT };
+}
+
+// Configuration proof only: never authorizes APK release during maintenance.
+export function assertGameplayConfiguration(health,httpStatus,expectedSha) {
+  assertBaseReadiness(health,httpStatus);
   const checks=health.checks;
   // A healthy legacy server can still have the actual 2.0 gameplay disabled.
   const required = ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow","monsterHunts","worldInvalidation"];
@@ -62,7 +69,7 @@ export function assertAndroidReleaseServer(health, httpStatus, expectedSha) {
     throw new Error("APK oficial bloqueado: schema D1 do depósito protegido não confirmado.");
   }
   assertPublishedSha(health, expectedSha);
-  return { compatible: true, contract: REQUIRED_ANDROID_CONTRACT };
+  return { gameplayConfigured: true };
 }
 
 export async function checkAndroidReleaseServer(fetchImpl = fetch, options = {}) {

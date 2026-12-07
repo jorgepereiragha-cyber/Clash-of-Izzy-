@@ -189,3 +189,12 @@ test("health 200 em manutenção não autoriza release nem preflight de jogo",as
   }
   assert.equal(assertAndroidReleaseServer({...ready(),releaseSha:sha,maintenance:false},200,sha).compatible,true);
 });
+
+import { assertGameplayConfiguration } from "../scripts/check-android-release-server.mjs";
+test("frozen gameplay configuration is not Android release authorization",()=>{
+  const sha="a".repeat(40);
+  const health={...ready(),releaseSha:sha,maintenance:true};
+  assert.deepEqual(assertGameplayConfiguration(health,200,sha),{gameplayConfigured:true});
+  assert.throws(()=>assertAndroidReleaseServer(health,200,sha),/jogo em manutenção/);
+  assert.throws(()=>assertGameplayConfiguration({...health,gameplayReadiness:{}},200,sha),/funcionalidades/);
+});

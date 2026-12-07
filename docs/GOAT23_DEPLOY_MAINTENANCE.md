@@ -13,7 +13,11 @@ Este patch não ativa manutenção, não migra D1, não publica Worker e não al
 2. Preparar o fluxo protegido de troca para preservar a flag ligada na próxima versão. Exigir `maintenance:true` antes e depois do deploy, confirmar ambiente/banco e ausência de deploys concorrentes. Nunca inferir pausa de uma resposta 200 ou de zero marchas.
 3. Registrar versão anterior para retorno e preparar reabertura separada, sem mexer no D1. Monitorar durante 24 horas após reabrir.
 
-Esta PR é só a base da trava. O fluxo protegido atual ainda não garante que a flag será preservada entre versões.
+## Integração ao fluxo protegido
+
+A promoção 4X exige prova remota no SHA alvo, com o job `Provar pausa e retomada com cron real (somente Preview)` do workflow `4x-preview-http-smoke.yml`, incluindo preparação, ensaio e limpeza comprovados. O executor exige confirmação explícita de D1 descartável e SHA aprovado. A prova pós-merge no SHA exato da main é obrigatória; a prova da branch não é suficiente. Na ausência de execução bem-sucedida, a promoção falha fechada. A instrumentação QA escreve apenas em tabelas de controle/observação, excluídas da comparação dos dados do jogo. Não substituir prova por CI local.
+
+A troca exige SHA anterior e verificador de pausa antes do deploy; o bundle é gerado com `PRODUCTION_MAINTENANCE_MODE=true` e o SHA novo é verificado ainda congelado. A auditoria Cloudflare tem modo explícito de pausa, sem aceitar 503 genérico nem dispensar identidade D1/Time Travel. Reabertura é uma operação separada, ainda não automatizada: deve validar assets, smoke funcional, pagamentos desativados e APK após a retirada da trava. Não executar a primeira instalação da trava em produção por este fluxo: ela exige plano e autorização próprios, já que o Worker anterior não conhece a flag.
 
 ### Checagem antes e depois da troca
 

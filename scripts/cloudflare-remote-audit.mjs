@@ -2,6 +2,7 @@
 // Never expose tokens, private account data, or Time Travel bookmarks in logs.
 import {readFile,appendFile} from "node:fs/promises";
 import {pathToFileURL} from "node:url";
+import {verifyFrozenWorker} from "./check-frozen-worker-cutover.mjs";
 const API="https://api.cloudflare.com/client/v4";
 const PUBLIC="https://clash-of-izzy.jorgepereiragha.workers.dev";
 export function normalizeToken(raw){
@@ -36,7 +37,7 @@ async function req(url,{fetchImpl,token=""}={}){
   if(token&&value?.success!==true)throw Error("API Cloudflare não confirmou sucesso");
   return value;
 }
-export async function audit({fetchImpl=fetch,production,staging,token="",accountId="",allowPending0030=false,allowPending0033=false,allowPending0034=false,allowPending0035=false,allowPending0037to0039=false}={}){
+export async function audit({fetchImpl=fetch,production,staging,token="",accountId="",allowPending0030=false,allowPending0033=false,allowPending0034=false,allowPending0035=false,allowPending0037to0039=false,expectedFrozenSha=undefined}={}){
   const result=[];
   const normalizedAccountId=normalizeAccountId(accountId);
   const run=async(name,fn,required=true)=>{
@@ -47,6 +48,13 @@ export async function audit({fetchImpl=fetch,production,staging,token="",account
   const valid=await run("Configuração D1 isolada",()=>{
     ids=validateIds(production,staging);return "UUIDs distintos";
   });
+  if(expectedFrozenSha!==undefined){
+    await run("Worker congelado, D1 e rotas protegidas",async()=>{
+      if(allowPending0030||allowPending0033||allowPending0034||allowPending0035||allowPending0037to0039)throw Error("Não combinar pausa com exceções de schema.");
+      await verifyFrozenWorker({expectedSha:expectedFrozenSha,fetchImpl});
+      return "SHA, saúde, manutenção e quatro rotas comprovados";
+    });
+  }else{
   await run("Worker público e D1",async()=>{
     if(allowPending0030||allowPending0033||allowPending0034||allowPending0035||allowPending0037to0039){
       // Somente pré-deploy protegido: aceitar grupos exatos de tabelas pendentes autorizadas.
@@ -100,6 +108,7 @@ export async function audit({fetchImpl=fetch,production,staging,token="",account
     if(r.status!==401)throw Error("Esperado 401; retornou "+r.status);
     return "HTTP 401";
   });
+  }
   const credentials=await run("Secrets GitHub",()=>{
     if(!token.trim())throw Error("CLOUDFLARE_API_TOKEN ausente ou inválido");
     if(!/^[a-f0-9]{32}$/.test(normalizedAccountId))
@@ -157,6 +166,7 @@ async function main(){
     ]);
     report=await audit({production:JSON.parse(production),staging:JSON.parse(staging),
       token:normalizeToken(process.env.CLOUDFLARE_API_TOKEN),accountId:process.env.CLOUDFLARE_ACCOUNT_ID||"",
+      expectedFrozenSha:process.env.COI_EXPECTED_FROZEN_SHA,
       allowPending0030:process.env.COI_ALLOW_PENDING_0030==="true",
       allowPending0033:process.env.COI_ALLOW_PENDING_0033==="true",
       allowPending0034:process.env.COI_ALLOW_PENDING_0034==="true",

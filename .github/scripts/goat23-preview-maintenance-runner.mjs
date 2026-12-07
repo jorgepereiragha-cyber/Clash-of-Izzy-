@@ -4,9 +4,11 @@ import { writeFile,readFile,rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
-const WORKER = "clash-of-izzy-4x-api-smoke";
+const run=process.env.GITHUB_RUN_ID,attempt=process.env.GITHUB_RUN_ATTEMPT;
+// Per-attempt service: never overwrite a previous QA Worker or the shared smoke service.
+const WORKER = "goat23-p811-preview-"+run+"-"+attempt;
 const ORIGIN = "https://"+WORKER+".jorgepereiragha.workers.dev";
-const BRANCH = "refs/heads/goat23/deploy-maintenance-guard";
+const BRANCHES = new Set(["refs/heads/goat23/deploy-maintenance-guard","refs/heads/main"]);
 const CFG = "wrangler.beta.local-smoke.maintenance-proof.jsonc";
 const STATE = process.env.RUNNER_TEMP+"/goat23-preview-proof-state.json";
 const WORKER_PATH="/workers/scripts/"+WORKER;
@@ -15,16 +17,16 @@ const BLOCKED_DATABASES=new Set(["7e63af59-d9ff-4159-a9cf-b02e35b92605","858f895
 const account=(process.env.CLOUDFLARE_ACCOUNT_ID??"").trim();
 const token=(process.env.CLOUDFLARE_API_TOKEN??"").trim().replace(/^bearer\s+/i,"").replace(/^(['"])(.*)\1$/,"$2");
 const sha=process.env.GITHUB_SHA;
-const run=process.env.GITHUB_RUN_ID,attempt=process.env.GITHUB_RUN_ATTEMPT;
 const dbName="goat23-preview-p811-"+run+"-"+attempt;
 
 function assertScope(){
  assert.equal(process.env.GITHUB_REPOSITORY,"jorgepereiragha-cyber/Clash-of-Izzy-");
- assert.equal(process.env.GITHUB_REF,BRANCH);
+ assert.ok(BRANCHES.has(process.env.GITHUB_REF));
  assert.equal(process.env.GITHUB_EVENT_NAME,"workflow_dispatch");
  assert.equal(process.env.CONFIRM_DISPOSABLE,"true");
  assert.match(sha??"",/^[a-f0-9]{40}$/);assert.equal(sha,process.env.APPROVED_CANDIDATE_SHA);
  assert.match(run??"",/^[0-9]+$/);assert.match(attempt??"",/^[0-9]+$/);
+ assert.match(WORKER,/^goat23-p811-preview-[0-9]+-[0-9]+$/);assert.ok(WORKER.length<=63);
  assert.match(account,/^[a-f0-9]{32}$/i);assert.match(token,/^[^\s]+$/);
  console.log("::add-mask::"+token);
 }
@@ -125,7 +127,7 @@ async function main(){
  };
  const openSocket=async bearer=>{
    const ws=new WebSocket(ORIGIN.replace("https:","wss:")+"/api/realtime/eldoria",
-     ["coi-eldoria","coi-realtime-ticket."+await ticket(bearer),"qa."+key]);
+     ["coi-eldoria","coi-ticket."+await ticket(bearer),"qa."+key]);
    await event(ws,"open",()=>true);return ws;
  };
  function event(ws,type,predicate){
@@ -150,7 +152,15 @@ async function main(){
  const bearer=start.data?.token,kingdom=Number(start.data?.state?.kingdom?.id);
  assert.ok(bearer&&Number.isSafeInteger(kingdom)&&kingdom>0);
  const action={type:"upgrade",building:"castle"};
- assert.equal((await get("/api/game/action",{method:"POST",bearer,body:action})).status,200);
+ const construction=await get("/api/game/action",{method:"POST",bearer,body:action});assert.equal(construction.status,200);
+ const stateBefore=construction.data?.state;
+ const militiaCount=state=>Number(state?.troops?.find(u=>u.unit_type==="militia"&&Number(u.tier)===1)?.quantity||0);
+ const initialMilitia=militiaCount(stateBefore);assert.ok(initialMilitia>=3);
+ const target=stateBefore.territories.find(t=>!t.owner_kingdom_id&&t.territory_kind!=="castle"&&t.territory_kind!=="throne"&&!String(t.territory_key).startsWith("royal_throne_"));assert.ok(target);
+ const scout=await get("/api/game/action",{method:"POST",bearer,body:{type:"march",marchType:"scout",targetId:target.id,units:{militia:3}}});
+ assert.equal(scout.status,200);assert.equal(militiaCount(scout.data.state),initialMilitia-3);
+ const marchId=Number(scout.data.state.marches.find(m=>m.status==="marching"&&m.march_type==="scout"&&Number(m.target_territory_id)===Number(target.id))?.id);
+ assert.ok(Number.isSafeInteger(marchId)&&marchId>0);
  const ws=await openSocket(bearer);
  try{
   await ping(ws);
@@ -166,7 +176,10 @@ async function main(){
   const where="kingdom_id=? AND queue_type='construction' AND target_key='castle'";
   await query(id,"UPDATE kingdom_queues SET started_at=datetime('now','-2 minutes'), completes_at=datetime('now','-1 minute') WHERE "+where+" AND status='running'",[kingdom]);
   const snap=()=>query(id,"SELECT castle_level,food,wood,stone,iron,gold,(SELECT COUNT(*) FROM kingdom_queues WHERE "+where+" AND status='running') AS running,(SELECT COUNT(*) FROM resource_ledger WHERE kingdom_id=?) AS ledger FROM kingdoms WHERE id=?",[kingdom,kingdom,kingdom]).then(rows=>rows[0]);
+  await query(id,"UPDATE marches SET arrives_at=datetime('now','-1 minute') WHERE id=? AND kingdom_id=? AND status='marching'",[marchId,kingdom]);
+  const marchSnapshot=async()=>({march:(await query(id,"SELECT * FROM marches WHERE id=? AND kingdom_id=?",[marchId,kingdom]))[0],militia:Number((await query(id,"SELECT COALESCE(SUM(quantity),0) AS n FROM army_units WHERE kingdom_id=? AND unit_type='militia' AND tier=1",[kingdom]))[0].n)});
   const before=await snap();assert.equal(before.castle_level,1);assert.equal(before.running,1);
+  const marchBefore=await marchSnapshot();assert.equal(marchBefore.march.status,"marching");assert.equal(marchBefore.militia,initialMilitia-3);
   const ticketCount=async()=>{
     const r=await get("/__preview-ticket-count");assert.equal(r.status,200);return r.data?.tickets;
   };
@@ -174,6 +187,7 @@ async function main(){
   const marker=await latest();
   await until(async()=>(await ticks(1,marker)).length>=2,200000,"Fewer than two real paused cron ticks");
   assert.deepEqual(await snap(),before,"Game data changed during pause");
+  assert.deepEqual(await marchSnapshot(),marchBefore,"Scout or troops changed during pause");
   assert.equal(await ticketCount(),savedTickets,"Realtime alarm mutated tickets during pause");
   await ping(ws);
   console.log("PREVIEW_PAUSE: two real cron ticks; game ledger and open realtime session preserved");
@@ -182,11 +196,13 @@ async function main(){
   await health(false);
   await until(async()=>(await ticks(0,reopenMarker)).length>=1,135000,"Reopened cron did not execute");
   const reopened=await snap();assert.equal(reopened.castle_level,2);assert.equal(reopened.running,0);
+  const marchReopened=await marchSnapshot();assert.notEqual(marchReopened.march?.status,"marching");assert.equal(marchReopened.militia,initialMilitia);
   await until(async()=>(await ticks(0,reopenMarker)).length>=2,135000,"Second reopened cron did not execute");
   const repeated=await snap();assert.equal(repeated.castle_level,2);assert.equal(repeated.running,0);
   assert.equal(repeated.ledger,reopened.ledger,"Second tick changed construction ledger");
+  assert.deepEqual(await marchSnapshot(),marchReopened,"Second resumed tick changed scout or duplicated troops");
   assert.equal((await get("/api/game/action",{method:"POST",bearer,body:action})).status,200);
-  console.log("PREVIEW_RESUME: castle completed once; second tick unchanged; new write accepted");
+  console.log("PREVIEW_RESUME: castle and scout completed once; second tick unchanged; new write accepted");
  }finally{ws.close();}
 }
 assertScope();

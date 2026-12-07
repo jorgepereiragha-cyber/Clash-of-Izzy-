@@ -28,6 +28,10 @@ on:
         description: "Run de homologacao HTTP 4X Preview aprovado no SHA atual (obrigatorio em deploy)"
         type: string
         required: false
+      maintenance_proof_run_id:
+        description: "Run P1-P8 remoto com cron real aprovado no SHA alvo (obrigatorio em deploy)"
+        type: string
+        required: false
       relocation_proof_run_id:
         description: "Run de prova canonica somente leitura aprovado no SHA atual (obrigatorio em deploy)"
         type: string
@@ -48,7 +52,7 @@ jobs:
           node-version: "22"
       - name: Validar auditor e sintaxe dos scripts de promocao sem credenciais
         run: |
-          node --test tests/canonical-world-snapshot.test.mjs
+          node --test tests/canonical-world-snapshot.test.mjs tests/frozen-worker-cutover.test.mjs tests/android-release-readiness.test.js tests/cloudflare-remote-audit.test.js
           python3 - <<'PY'
           import ast,json,pathlib,re,sqlite3
           p=pathlib.Path(".github/workflows/eldoria-4x-code-only-promotion.yml")
@@ -62,8 +66,8 @@ jobs:
           assert not re.search(r"^\s*npx.*d1 migrations apply.*--remote",s,re.M)
           # Preflight checks prior infrastructure; only post-deploy may require the target SHA.
           pre=s.rsplit("- name: Registrar versao anterior",1)[1].split("- name: Publicar apenas Worker",1)[0]
-          assert "assertInfrastructureOnlyServer(health,response.status)" in pre and "EXPECTED_ELDORIA_SHA" not in pre
-          assert 'assertAndroidReleaseServer(health,response.status,approvedPreviousSha)' in pre
+          assert "assertInfrastructureOnlyServer(health,response.status)" in pre and "assertFrozenHealth(health,response.status,approvedPreviousSha)" in pre
+          assert 'assertGameplayConfiguration(health,response.status,approvedPreviousSha)' in pre
           assert 'previousSha!==approvedPreviousSha' in pre and 'APPROVED_PREVIOUS_SHA' in pre
           assert '^[a-f0-9]{40}$' in pre
           assert 'previousSha===process.env.TARGET_SHA' in pre
@@ -75,8 +79,12 @@ jobs:
           assert 'steps.get(name)=="success"' in s and 'steps.get(readonly_guard)=="skipped"' in s
           proof=s.rsplit("\n      - name: Exigir provas aprovadas",1)[1].split("\n      - name: Preparar exclusivamente",1)[0]
           assert ("inputs.audit_only == false") in proof and "GH_TOKEN" in proof
-          post=s.rsplit("- name: Verificar 4X, SHA, pagamentos e assets publicados",1)[1]
-          assert 'EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs' in post
+          post=s.rsplit("- name: Verificar troca congelada sem reabrir o jogo",1)[1]
+          assert 'EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-frozen-worker-cutover.mjs' in post
+          assert 'EXPECTED_ELDORIA_SHA="$APPROVED_PREVIOUS_SHA" node scripts/check-frozen-worker-cutover.mjs' in s
+          assert 'c["vars"]["PRODUCTION_MAINTENANCE_MODE"]="true"' in s
+          assert 'require_proof("MAINTENANCE_PROOF_RUN_ID","4x-preview-http-smoke.yml","Provar pausa e retomada com cron real (somente Preview)"' in s
+          assert "scripts/check-android-release-server.mjs &&" not in post
           # GITHUB_ENV only becomes available in subsequent runner steps.
           assert re.search(r"^          PY\n      - name: Validar auditoria Cloudflare e pagamentos com ambiente normalizado\n        run: \|\n          set -euo pipefail\n          node scripts/cloudflare-remote-audit\.mjs\n",s,re.M)
           db=sqlite3.connect(":memory:")
@@ -117,6 +125,7 @@ jobs:
           APPROVED_TARGET_SHA: ${{ inputs.approved_target_sha }}
           PREVIEW_PROOF_RUN_ID: ${{ inputs.preview_proof_run_id }}
           RELOCATION_PROOF_RUN_ID: ${{ inputs.relocation_proof_run_id }}
+          MAINTENANCE_PROOF_RUN_ID: ${{ inputs.maintenance_proof_run_id }}
         run: |
           python3 - <<'PY'
           import json,os,re,urllib.request
@@ -150,6 +159,10 @@ jobs:
               "Confirmar schema gratuito 0053 e ausencia de jogadores antes de testar",
               "Provar coleta e retorno com perfil de producao em D1 local isolado",
               "Iniciar Worker remotamente, testar API real e encerrar o runner"])
+          require_proof("MAINTENANCE_PROOF_RUN_ID","4x-preview-http-smoke.yml","Provar pausa e retomada com cron real (somente Preview)",[
+              "Verificar a candidata e preparar dependencias",
+              "Ensaiar no Worker dedicado e desligar cron e URL no final",
+              "Verificacao de limpeza mesmo em falha"])
           require_proof("RELOCATION_PROOF_RUN_ID","eldoria-canonical-relocation-readonly.yml","prove",[
               "Provar planejador, lote atomico e identidade em SQLite isolado",
               "Auditar identidades, simular e aplicar somente quando autorizado"],
@@ -186,6 +199,7 @@ jobs:
               c["vars"][k]="true"
           for k in """COMMERCIAL_SALES_ENABLED MP_PAYMENTS_ENABLED LEVEL_PACKS_ENABLED LEVEL_PACKS_PUBLIC_ENABLED LEVEL_PACKS_PROPOSED_PRICES_APPROVED NUBANK_PIX_ENABLED NUBANK_PIX_RECEIVER_VERIFIED""".split():
               assert c["vars"][k]=="false"
+          c["vars"]["PRODUCTION_MAINTENANCE_MODE"]="true"
           c["vars"]["ELDORIA_RELEASE_SHA"]=os.environ["TARGET_SHA"]
           with open(p,"w") as f:json.dump(c,f,indent=2)
           PY
@@ -262,6 +276,14 @@ jobs:
           set -euo pipefail
           node scripts/cloudflare-remote-audit.mjs
           node scripts/check-worker-only-payment-state.mjs
+        if: ${{ inputs.audit_only == true }}
+      - name: Validar auditoria Cloudflare em manutencao comprovada
+        if: ${{ inputs.audit_only == false }}
+        env:
+          COI_EXPECTED_FROZEN_SHA: ${{ inputs.approved_previous_sha }}
+        run: |
+          set -euo pipefail
+          node scripts/cloudflare-remote-audit.mjs
       - name: Registrar versao anterior e confirmar estado 4X e comercial
         if: ${{ inputs.audit_only == false }}
         env:
@@ -271,15 +293,17 @@ jobs:
           # Before deployment, validate the existing infrastructure, not the future release SHA.
           # The exact approved SHA remains mandatory after deployment.
           node --input-type=module - <<'JS'
-          import { LIVE_API_URL, assertInfrastructureOnlyServer, assertAndroidReleaseServer } from "./scripts/check-android-release-server.mjs";
+          import { LIVE_API_URL, assertInfrastructureOnlyServer, assertGameplayConfiguration } from "./scripts/check-android-release-server.mjs";
+          import { assertFrozenHealth } from "./scripts/check-frozen-worker-cutover.mjs";
           const response=await fetch(LIVE_API_URL,{redirect:"error",cache:"no-store",headers:{Accept:"application/json","Cache-Control":"no-cache"},signal:AbortSignal.timeout(12000)});
           const health=await response.json();
           const previousSha=typeof health.releaseSha==="string" && /^[a-f0-9]{40}$/.test(health.releaseSha) ? health.releaseSha : "not-reported";
           if(previousSha===process.env.TARGET_SHA)throw Error("SHA alvo ja publicado; auditar sem novo deploy");
+          const approvedPreviousSha=process.env.APPROVED_PREVIOUS_SHA || "";
+          if(!/^[a-f0-9]{40}$/.test(approvedPreviousSha)||previousSha!==approvedPreviousSha)throw Error("SHA anterior deve corresponder a versao explicitamente aprovada");
+          assertFrozenHealth(health,response.status,approvedPreviousSha);
           if(health.gameplayReadiness?.advanced4x===true){
-            const approvedPreviousSha=process.env.APPROVED_PREVIOUS_SHA || "";
-            if(!/^[a-f0-9]{40}$/.test(approvedPreviousSha)||previousSha!==approvedPreviousSha)throw Error("SHA 4X anterior deve corresponder a versao explicitamente aprovada");
-            assertAndroidReleaseServer(health,response.status,approvedPreviousSha);
+            assertGameplayConfiguration(health,response.status,approvedPreviousSha);
             console.log("Previous public release SHA: "+previousSha+"; existing 4X release verified; preserve gameplay");
           }else{
             assertInfrastructureOnlyServer(health,response.status);
@@ -306,6 +330,7 @@ jobs:
         if: ${{ inputs.audit_only == false }}
         env:
           GH_TOKEN: ${{ github.token }}
+          APPROVED_PREVIOUS_SHA: ${{ inputs.approved_previous_sha }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$TARGET_SHA"
@@ -316,24 +341,26 @@ jobs:
           with urllib.request.urlopen(req,timeout=25) as response: current=json.load(response)["object"]["sha"]
           assert current==os.environ["TARGET_SHA"],"Main mudou durante preflight; nenhuma publicacao executada"
           PY
+          EXPECTED_ELDORIA_SHA="$APPROVED_PREVIOUS_SHA" node scripts/check-frozen-worker-cutover.mjs
           npx --no-install wrangler --config wrangler.jsonc deploy
-      - name: Verificar 4X, SHA, pagamentos e assets publicados
+      - name: Verificar troca congelada sem reabrir o jogo
         if: ${{ inputs.audit_only == false }}
-        env:
-          WORKER_BASE_URL: https://clash-of-izzy.jorgepereiragha.workers.dev
         run: |
           set -euo pipefail
           for attempt in 1 2 3 4 5; do
-            if EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-android-release-server.mjs && node scripts/check-worker-only-payment-state.mjs && GITHUB_SHA="$TARGET_SHA" node scripts/verify-deployed-assets.mjs worker; then
-              node scripts/production-smoke.js
+            if EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-frozen-worker-cutover.mjs; then
               node --input-type=module - <<'JS'
-          const res=await fetch(process.env.WORKER_BASE_URL+"/api/health",{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
-          const h=await res.json();
-          if(!res.ok||h.releaseSha!==process.env.TARGET_SHA||["salesDisabled","mercadoPagoDisabled","nubankPixDisabled"].some(k=>h.commercialReadiness?.[k]!==true))throw Error("Commercial gates or release SHA not confirmed");
+          import { LIVE_API_URL, assertGameplayConfiguration } from "./scripts/check-android-release-server.mjs";
+          import { assertFrozenHealth } from "./scripts/check-frozen-worker-cutover.mjs";
+          const response=await fetch(LIVE_API_URL,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
+          const health=await response.json();
+          assertFrozenHealth(health,response.status,process.env.TARGET_SHA);
+          assertGameplayConfiguration(health,response.status,process.env.TARGET_SHA);
           JS
+              echo "Versao trocada com pausa preservada. Reabertura, assets, smoke real e APK exigem etapa separada." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             if [[ "$attempt" -lt 5 ]]; then sleep 6; fi
           done
-          echo "::error::Publicacao nao homologada. Consultar versao anterior e avaliar estado D1 antes de qualquer rollback."
+          echo "::error::Troca congelada nao comprovada. Nao reabrir nem publicar APK. Avaliar versao anterior e D1."
           exit 1
