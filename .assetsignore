@@ -21,6 +21,7 @@ package.json
 public-portal/**
 
 # Worker-only modules are bundled by worker.js and must not be published as browser assets.
+deployment-maintenance.js
 portal-worker.js
 angel-death-event.js
 api-rate-limit.js

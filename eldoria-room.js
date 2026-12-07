@@ -1,3 +1,4 @@
+import { deploymentMaintenanceEnabled } from "./deployment-maintenance.js";
 import { worldInvalidationEnabled } from "./scripts/eldoria-realtime-routing.js";
 // Sala realtime compartilhada de Eldoria. D1/Worker continuam autoritativos para o estado do jogo.
 const MAX_CONNECTIONS = 200;
@@ -58,6 +59,7 @@ export class EldoriaRoom {
   }
 
   async fetch(request) {
+    if (deploymentMaintenanceEnabled(this.env)) return json({code:"GAME_MAINTENANCE",maintenance:true},503);
     const url = new URL(request.url);
     if (url.pathname === "/ticket") return this.issueTicket(request);
     if (url.hostname === "eldoria.internal" && url.pathname === "/world-changed" && request.method === "POST" && worldInvalidationEnabled(this.env)) {
@@ -105,6 +107,7 @@ export class EldoriaRoom {
   }
 
   async alarm() {
+    if (deploymentMaintenanceEnabled(this.env)) return;
     const now = Date.now();
     const tickets = await this.ctx.storage.list({ prefix: "realtime-ticket:" });
     let nextExpiry = null;
