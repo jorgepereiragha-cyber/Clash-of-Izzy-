@@ -1,6 +1,10 @@
 name: Diagnostico de saude sem dados pessoais do Worker
 
 on:
+  push:
+    branches: [goat23/auditoria-operacional-readonly]
+    paths:
+      - ".github/workflows/diagnostico-health-worker.yml"
   pull_request:
     paths:
       - ".github/workflows/diagnostico-health-worker.yml"
@@ -13,16 +17,28 @@ jobs:
   health:
     name: Diagnosticar contrato Android e esquema remoto (somente leitura)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        endpoint:
+          - https://clash-of-izzy.jorgepereiragha.workers.dev/api/health
+          - https://clash-of-izzy-beta.jorgepereiragha.workers.dev/api/health
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Consultar apenas endpoint publico de saude
+        env:
+          HEALTH_URL: ${{ matrix.endpoint }}
         shell: bash
         run: |
           set -euo pipefail
-          url="https://clash-of-izzy.jorgepereiragha.workers.dev/api/health"
+          url="$HEALTH_URL"
+          case "$url" in
+            https://clash-of-izzy.jorgepereiragha.workers.dev/api/health|https://clash-of-izzy-beta.jorgepereiragha.workers.dev/api/health) ;;
+            *) exit 1 ;;
+          esac
           status="$(curl --silent --show-error --max-time 20 --max-redirs 0 -H 'Cache-Control: no-cache' -H 'Accept: application/json' -o "$RUNNER_TEMP/coi-health.json" -w '%{http_code}' "$url")"
           HTTP_STATUS="$status" python3 - <<'PY'
           import json, os, re, pathlib
@@ -89,7 +105,7 @@ jobs:
               "releaseSha": sha if valid_sha else None,
               "releaseShaState": sha_state,
               "releaseShaMatchesCheckout": valid_sha and sha == os.environ.get("GITHUB_SHA"),
-              "healthUrl": "https://clash-of-izzy.jorgepereiragha.workers.dev/api/health",
+              "healthUrl": os.environ["HEALTH_URL"],
               "androidContractValid": data.get("androidApiContract") == "eldoria-android-v1",
               "checks": safe_checks,
               "missingTables": safe_tables,
