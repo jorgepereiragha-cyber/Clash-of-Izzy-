@@ -37,14 +37,19 @@ const flags=[
  'PRODUCTION_WORLD_COORDINATES_VERIFIED','WORLD_REALTIME_INVALIDATION_ENABLED',
 ];
 const payments=['COMMERCIAL_SALES_ENABLED','MP_PAYMENTS_ENABLED','NUBANK_PIX_ENABLED'];
-const routes=['/scripts/kingdom-3d.js','/scripts/world-map.js','/manifest.webmanifest'];
+const routes=['/scripts/kingdom-3d.js','/world-map.js','/manifest.json','/assets/art/buildings/icons.svg','/assets/art/heroes/portraits.svg'];
 async function publicGet(path,attempt){
  const r=await request(origin+path+'?release_baseline='+e.GITHUB_RUN_ID+'-'+attempt,{'Cache-Control':'no-cache'});
  if(!r.ok)throw Error('Public GET '+path+' HTTP '+r.status);
  return r;
 }
 const before=await traffic(), latestBefore=await latest();
-const v=await api('/versions/'+before.version);
+const [v,subdomain]=await Promise.all([api('/versions/'+before.version),api('/subdomain')]);
+assert.equal(typeof subdomain?.previews_enabled,'boolean','Preview URL settings missing');
+// Never disclose bindings, returned tokens, raw IDs, or undocumented field values in CI logs.
+const containers=[v,v?.resources,v?.resources?.script,v?.resources?.script_runtime];
+const knownAssetMetadataFields=['assets','asset_manifest','assets_manifest','asset_manifest_id','assets_manifest_id','asset_manifest_hash','assets_manifest_hash','asset_manifest_digest','assets_manifest_digest'];
+const assetMetadataFields=knownAssetMetadataFields.filter(k=>containers.some(obj=>obj&&Object.hasOwn(obj,k)));
 assert.equal(v.id,before.version);
 const bindings=v.resources?.bindings;
 assert.ok(Array.isArray(bindings)&&bindings.length>0,'Deployed bindings missing');
@@ -75,8 +80,10 @@ assert.match(health2.releaseSha??'',/^[a-f0-9]{40}$/i);
 assert.deepEqual(await traffic(),before,'Serving version changed during sample');
 assert.equal(await latest(),latestBefore,'Latest upload changed during sample');
 const runtime=v.resources?.script_runtime;
+assert.equal((await api('/subdomain')).previews_enabled,subdomain.previews_enabled,'Preview setting changed during audit');
+assert.equal(Object.values(sample).filter(Boolean).length,routes.length,'Public sample incomplete');
 const report={
- event:'P9_PRODUCTION_READ_ONLY_BASELINE',releaseSha:health2.releaseSha,deploymentSha256:hash(before.deployment),activeVersionSha256:hash(before.version),
+ event:'P10_PRODUCTION_ASSET_METADATA_READ_ONLY',assetMetadataFields,previewUrlsEnabled:subdomain.previews_enabled,releaseSha:health2.releaseSha,deploymentSha256:hash(before.deployment),activeVersionSha256:hash(before.version),
  latestIsServing:latestBefore===before.version, healthy:health2.status==='ready',
  flagsOn:flags.filter(k=>flagSnapshot[k]==='true').length,flagsMissing:flags.filter(k=>flagSnapshot[k]===null),
  paymentsOff:payments.every(k=>flagSnapshot[k]==='false'),
