@@ -60,7 +60,7 @@
   "previews": {
     "vars": {
       "ENVIRONMENT": "preview",
-      "COMMERCIAL_SALES_ENABLED": "false",
+      "COMMERCIAL_SALES_ENABLED": "true",
       "MP_PAYMENTS_ENABLED": "false",
       "GAME_4X_SYSTEMS_ENABLED": "true",
       "PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED": "true",
@@ -69,7 +69,9 @@
       "PREVIEW_CANONICAL_WORLD_ENABLED": "true",
       "PREVIEW_CITY_SPECIAL_BUILDINGS_ENABLED": "true",
       "PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED": "true",
-      "PREVIEW_DEPLOYMENT_MAINTENANCE_MODE": "false"
+      "PREVIEW_DEPLOYMENT_MAINTENANCE_MODE": "false",
+      "NUBANK_PIX_ENABLED": "true",
+      "NUBANK_PIX_RECEIVER_VERIFIED": "true"
     },
     "d1_databases": [
       {
