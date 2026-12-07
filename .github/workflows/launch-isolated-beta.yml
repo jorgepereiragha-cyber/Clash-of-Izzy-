@@ -21,6 +21,14 @@ on:
         required: true
         type: boolean
         default: false
+      confirm_beta_map_only:
+        description: "Implantar somente interface do mapa beta, sem migrations ou escritas no D1"
+        type: boolean
+        default: false
+      live_beta_sha:
+        description: "SHA completo servido no beta antes da atualização visual (obrigatorio no modo sem D1)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -32,7 +40,7 @@ concurrency:
 
 jobs:
   launch:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_beta_only == true && inputs.confirm_beta_migrations == true }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_beta_only == true && ((inputs.confirm_beta_migrations == true && inputs.confirm_beta_map_only == false) || (inputs.confirm_beta_migrations == false && inputs.confirm_beta_map_only == true)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: beta-infrastructure
@@ -173,7 +181,21 @@ jobs:
           console.log("D1 remoto beta exclusivo comprovado");
           JS
 
+      - name: Require unchanged database, healthy live beta and map-only delta
+        if: ${{ inputs.confirm_beta_map_only }}
+        env:
+          EXPECTED_SHA: ${{ inputs.beta_sha }}
+          LIVE_BETA_SHA: ${{ inputs.live_beta_sha }}
+        run: |
+          set -euo pipefail
+          node --input-type=module - <<'JS'
+          import { verifyBetaMapOnly } from "./trusted-main/scripts/verify-beta-map-only.mjs";
+          await verifyBetaMapOnly({source:"beta-source", candidate:process.env.EXPECTED_SHA,
+            live:process.env.LIVE_BETA_SHA});
+          JS
+
       - name: Apply migrations only to the verified beta D1
+        if: ${{ inputs.confirm_beta_migrations }}
         working-directory: beta-source
         shell: bash
         env:
@@ -195,10 +217,19 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BETA_WORKER_TOKEN }}
           SESSION_SECRET: ${{ secrets.CLOUDFLARE_BETA_SESSION_SECRET }}
           EXPECTED_SHA: ${{ inputs.beta_sha }}
+          LIVE_BETA_SHA: ${{ inputs.live_beta_sha }}
+          MAP_ONLY: ${{ inputs.confirm_beta_map_only }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test "$(git ls-remote origin refs/heads/beta | cut -f1)" = "$EXPECTED_SHA"
+          if test "$MAP_ONLY" = true; then
+            node --input-type=module - <<'JS'
+          import { verifyBetaMapOnly } from "../trusted-main/scripts/verify-beta-map-only.mjs";
+          await verifyBetaMapOnly({source:".",candidate:process.env.EXPECTED_SHA,
+            live:process.env.LIVE_BETA_SHA,fetchBase:false});
+          JS
+          fi
           # Keep this file OUTSIDE the assets root and remove it even if deployment fails.
           umask 077
           secret_file="$(mktemp --suffix=.json "$RUNNER_TEMP/izzy-beta-secrets.XXXXXX")"
