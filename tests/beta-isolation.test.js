@@ -495,5 +495,7 @@ test("beta maintenance is fail-closed before access checks and blocks GET side e
   assert.ok(fetchEntry.indexOf("if(maintenanceResponse)return maintenanceResponse") < fetchEntry.indexOf("await betaAccessGuard(request,env)"));
   const scheduledEntry = source.slice(source.indexOf(" async scheduled(controller,env){"));
   assert.match(scheduledEntry, /^ async scheduled\(controller,env\)\{\s*if\(betaMaintenanceEnabled\(env\)\)return;/);
-  assert.ok(source.includes("{maintenance:betaMaintenanceEnabled(env)}"));
+  const healthReturn = fetchEntry.split("\n").find(line=>line.includes("androidApiContract:") && line.includes("missingTables"));
+  assert.match(healthReturn ?? "", /env\.ENVIRONMENT\s*===\s*"beta"\s*\?\s*\{[^{}]*\bmaintenance\s*:\s*betaMaintenanceEnabled\(env\)[^{}]*\}\s*:\s*\{\}/,
+    "beta health must report its own maintenance state independently of the production/Preview gate");
 });
