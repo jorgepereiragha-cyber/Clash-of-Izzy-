@@ -48,9 +48,6 @@ function makeKingdomState() {
       },
     ],
     troops: [{ unit_type: "militia", tier: 1, quantity: 15 }],
-    // Mirror the quote returned by the Worker; the UI deliberately disables
-    // training rather than guessing costs if the server omits trainingOptions.
-    trainingOptions: { militia: { building: "barracks", cost: { food: 12, wood: 2, iron: 0 } } },
     armyCount: 15,
     troopCapacity: 1000,
     research: [],
