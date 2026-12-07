@@ -215,3 +215,28 @@ test("core-only production D1 workflow stages exclusively 0037-0039 and records 
   assert.ok(fullDeploy.indexOf("Bloquear migrations comerciais pendentes")<
     fullDeploy.indexOf("Apply D1 migrations remotely"));
 });
+
+test("explicit frozen audit preserves D1 identity checks and rejects generic 503",async()=>{
+  const sha="a".repeat(40);
+  const ids=validateIds(prod,staging);
+  const healthy={ok:true,status:"ready",releaseSha:sha,maintenance:true,checks:{database:true,schema:true,session:true},missingTables:[],commercialReadiness:{salesDisabled:true,mercadoPagoDisabled:true,nubankPixDisabled:true}};
+  const makeFetch=bad=>async(url,options)=>{
+    assert.equal(options.method,"GET");
+    const path=new URL(url).pathname;
+    const reply=(data,status=200)=>new Response(JSON.stringify(data),{status});
+    if(path==="/api/health")return reply(healthy);
+    if(path.startsWith("/api/"))return reply({code:bad?"NOT_READY":"GAME_MAINTENANCE",maintenance:!bad},503);
+    if(path.endsWith("/user/tokens/verify"))return reply({success:true,result:{status:"active"}});
+    if(path.endsWith("/time_travel/bookmark"))return reply({success:true,result:{bookmark:"test-bookmark"}});
+    if(path.endsWith("/subscriptions"))return reply({success:true,result:[]});
+    for(const db of [ids.prod,ids.preview])if(path.endsWith("/d1/database/"+db.database_id))return reply({success:true,result:{uuid:db.database_id,name:db.database_name}});
+    return reply({},404);
+  };
+  const args={production:prod,staging,token:"test-token",accountId:"a".repeat(32),expectedFrozenSha:sha};
+  const accepted=await audit({...args,fetchImpl:makeFetch(false)});
+  assert.equal(accepted.ready,true,JSON.stringify(accepted.checks));
+  assert.ok(accepted.checks.some(x=>x.name==="D1 produção"&&x.ok));
+  assert.equal((await audit({...args,fetchImpl:makeFetch(true)})).ready,false);
+  assert.equal((await audit({...args,expectedFrozenSha:"b".repeat(40),fetchImpl:makeFetch(false)})).ready,false);
+  assert.equal((await audit({...args,allowPending0030:true,fetchImpl:makeFetch(false)})).ready,false);
+});
