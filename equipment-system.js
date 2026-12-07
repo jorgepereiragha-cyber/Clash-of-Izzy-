@@ -538,10 +538,9 @@
     const item=equipment.find(x=>x.id===selected)||equipment[0];
     const artHost=$("item-legendary-art"),art=legendaryArt(item);
     if(artHost){artHost.replaceChildren(...(art?[art]:[]));artHost.hidden=!art;}
-    if(!item){setStatus("Nenhum equipamento disponível neste reino.",true);return;}
-    selected=item.id;
+    selected=item?.id||null;
     if(!selectedHeroId||!heroes.some(hero=>Number(hero.id)===selectedHeroId)){
-      selectedHeroId=Number(item.equippedHeroId)||Number(heroes[0]?.id)||null;
+      selectedHeroId=Number(item?.equippedHeroId)||Number(heroes[0]?.id)||null;
     }
     const heroPicker=$("hero-select");
     heroPicker.replaceChildren();
@@ -561,6 +560,15 @@
     renderSummonOdds();
     renderSummonControls();
     renderSummonResults();
+    // Hero collection and summons are independent of equipment ownership.
+    if(!item){
+      for(const id of ["lock-btn","upgrade-btn","enhance-btn","fragment-forge-btn","equip-btn","unequip-btn"]){
+        const control=$(id);if(control)control.disabled=true;
+      }
+      setStatus("Nenhum equipamento disponível neste reino.",true);
+      return;
+    }
+    $("lock-btn").disabled=busy;
     $("item-name").textContent=item.name+" +"+(item.enhancement||0);
     $("current-level").textContent=item.level;
     $("next-level").textContent=item.level<item.maxLevel?item.level+1:"MÁX.";
