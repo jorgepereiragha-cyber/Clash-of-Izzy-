@@ -1,0 +1,32 @@
+name: GOAT 23 - P9 production baseline (GET only)
+on:
+  push:
+    branches: [goat23/readonly-p9-production-baseline]
+    paths:
+      - .github/workflows/goat23-p9-readonly.yml
+      - .github/scripts/goat23-p9-readonly.mjs
+permissions:
+  contents: read
+concurrency:
+  group: goat23-p9-production-baseline
+  cancel-in-progress: false
+jobs:
+  snapshot-read-only:
+    if: github.repository == 'jorgepereiragha-cyber/Clash-of-Izzy-' && github.ref == 'refs/heads/goat23/readonly-p9-production-baseline' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Read active deployment, bindings, flags and public samples
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check .github/scripts/goat23-p9-readonly.mjs
+          node .github/scripts/goat23-p9-readonly.mjs
