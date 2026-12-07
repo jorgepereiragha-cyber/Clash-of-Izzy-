@@ -129,14 +129,26 @@ test("world map reuses markers, updates visible content, and evicts unloaded ent
  let ready3D=false;
  const map={classList:{contains(name){return name==="map-3d-ready"&&ready3D;}}};
  const state={kingdom:{id:1,kingdom_name:"Eldoria"},territories:[{id:1,name:"Floresta",x:1,z:2,resource_type:"wood",terrain:"forest"},{id:2,name:"Castelo",x:3,z:4,territory_kind:"castle",owner_kingdom_id:2,castle_level:3,castle_skin_id:5,power:10}],marches:[{id:20,status:"marching",march_type:"gather",target_territory_id:1,started_at:1,arrives_at:2}]};
- const window={dispatchEvent(){}};
- const ctx={state,window,document,Event:class{},mapSector:null,tacticalBounds:null,selectedTerritoryId:1,selectedHunt:null,selectedResourceNode:null,
+ // This VM tests marker pooling, not browser geometry. Capture the browser observer registration;
+ // actual collision layout is exercised by the Chromium visual suite.
+ const observerRegistrations=[],windowEvents=new Map();
+ class MutationObserver {
+  constructor(callback){assert.equal(typeof callback,"function");this.callback=callback;}
+  observe(target,options){observerRegistrations.push({target,options});}
+ }
+ const window={dispatchEvent(){},addEventListener(name,callback){windowEvents.set(name,callback);}};
+ const ctx={state,window,document,MutationObserver,Event:class{},mapSector:null,tacticalBounds:null,selectedTerritoryId:1,selectedHunt:null,selectedResourceNode:null,
   $:id=>id==="mapContent"?root:map,make:node,fmt:String,RESOURCE:{wood:{label:"Madeira",icon:"W"}},TERRAIN:{forest:{label:"Floresta"}},
   tacticalHome:()=>({x:0,z:0}),mapTerritories:()=>state.territories,tacticalWorldBounds:()=>({}),projectTacticalPoint:(x,z)=>({left:x,top:z}),pointInMapSector:()=>true,
   createEntityArtElement:({src})=>{const art=node("art");art.dataset.src=src;return art;},castleCityArtId:id=>Number(id)===0?"castle":String(id),worldCastleTier,worldResourceArt:()=>node("resource-art"),territoryOwner:t=>t.owner_kingdom_id?"Outro reino":"Território neutro",
   throneVisualState:()=> "shield",worldRenderMarches:s=>s.marches,expeditionVisualCue:m=>m.cue||null,marchTimestamp:Number,canonicalMarchTarget,worldClock:createServerClock(),
   tacticalMarches(){},applyMapViewport(){},renderDetails(){detailCalls++}};
  runInNewContext(render,ctx);
+ assert.equal(observerRegistrations.length,1);
+ assert.equal(observerRegistrations[0].target,map);
+ assert.equal(observerRegistrations[0].options.subtree,true);
+ assert.equal(observerRegistrations[0].options.attributes,true);
+ assert.equal(typeof windowEvents.get("coi:world-map-2d-fallback"),"function");
  const markers=()=>root.children.filter(n=>n.className.includes("tactical-march"));
  ctx.renderMap();
  const first=window.__coiWorldMapButtons.get(1),castle=window.__coiWorldMapButtons.get(2),march=markers()[0],home=root.children.find(n=>n.className==="map-center");
