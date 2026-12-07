@@ -9,18 +9,20 @@
   <link rel="stylesheet" href="/equipment-styles.css">
   <link rel="stylesheet" href="/styles/navigation.css">
   <link rel="stylesheet" href="/styles/heroes.css">
+  <link rel="stylesheet" href="/styles/goat23-recrutamento.css">
   <link rel="stylesheet" href="/styles/visual-polish.css">
   <link rel="stylesheet" href="/styles/skin-art.css">
 <link rel="stylesheet" href="/styles/goat23-game-art.css">
 </head>
 <body class="goat23-game-art" style="padding:10px">
   <main class="mobile-equipment-container">
-    <section class="hero-summon-section" aria-labelledby="hero-summon-title">
+    <section class="hero-summon-section" aria-labelledby="hero-summon-title" style="background-image:url('/assets/art/goat23-altar-convocacao.webp');background-size:cover;background-position:center">
       <header class="hero-roster-header">
         <h2 id="hero-summon-title">Convocar Heróis</h2>
         <span id="hero-gem-balance" class="hero-roster-count">Diamantes: —</span>
       </header>
       <p class="hero-summon-intro">Cada convocação usa o sorteio do servidor. Heróis repetidos são convertidos em fragmentos para evolução.</p>
+      <div id="banners" class="goat23-banners" role="group" aria-label="Banner de convocação" hidden></div>
       <div id="hero-summon-rates" class="hero-summon-rates" aria-label="Probabilidades de convocação">
         <p>Carregando probabilidades oficiais do servidor…</p>
       </div>
@@ -29,7 +31,18 @@
         <button id="hero-summon-ten" type="button">Convocar 10 · 900 diamantes</button>
       </div>
       <p id="hero-summon-status" class="hero-summon-status" role="status" aria-live="polite">Dourado: 2% por convocação, sem garantia em quantidade fixa. Os cinco heróis sazonais não fazem parte do sorteio comum.</p>
+      <section class="goat23-pity" aria-label="Medidor de garantia (pity)" hidden>
+        <h2>Garantia (pity)</h2>
+        <p id="pity-text" aria-live="polite"></p>
+        <div class="goat23-pity-bar" aria-hidden="true"><i id="pity-bar" style="width:0%"></i></div>
+      </section>
       <div id="hero-summon-results" class="hero-summon-results" aria-live="polite"></div>
+      <div class="goat23-reveal" id="reveal" hidden>
+        <div class="goat23-reveal-card" id="reveal-card">
+          <div class="goat23-reveal-bg" id="reveal-bg"></div>
+          <div class="goat23-reveal-body" id="reveal-body"></div>
+        </div>
+      </div>
     </section>
     <section class="hero-roster-section" aria-labelledby="hero-roster-title">
       <header class="hero-roster-header goat23-scene goat23-scene--heroes">
