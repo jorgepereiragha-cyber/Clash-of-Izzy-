@@ -3,6 +3,7 @@
 export const DRAGON_CATALOG=Object.freeze([
   {
     "key": "ember_wyrm",
+    "art": "/assets/art/dragons/goat23-dragao-brasa-de-arven.webp",
     "name": "Brasa de Arven",
     "rarity": "blue",
     "attack": 1.1,
@@ -17,6 +18,7 @@ export const DRAGON_CATALOG=Object.freeze([
   },
   {
     "key": "mist_talon",
+    "art": "/assets/art/dragons/goat23-dragao-garra-da-nevoa.webp",
     "name": "Garra da Névoa",
     "rarity": "blue",
     "attack": 1.5,
@@ -31,6 +33,7 @@ export const DRAGON_CATALOG=Object.freeze([
   },
   {
     "key": "frost_glimmer",
+    "art": "/assets/art/dragons/goat23-dragao-aurora-glacial.webp",
     "name": "Aurora Glacial",
     "rarity": "blue",
     "attack": 1.3,
@@ -45,6 +48,7 @@ export const DRAGON_CATALOG=Object.freeze([
   },
   {
     "key": "storm_rune",
+    "art": "/assets/art/dragons/goat23-dragao-furia-runica.webp",
     "name": "Fúria Rúnica",
     "rarity": "purple",
     "attack": 2.9,
@@ -59,6 +63,7 @@ export const DRAGON_CATALOG=Object.freeze([
   },
   {
     "key": "jade_guardian",
+    "art": "/assets/art/dragons/goat23-dragao-guardiao-esmeralda.webp",
     "name": "Guardião Esmeralda",
     "rarity": "purple",
     "attack": 2.2,
@@ -73,6 +78,7 @@ export const DRAGON_CATALOG=Object.freeze([
   },
   {
     "key": "abyss_wing",
+    "art": "/assets/art/dragons/goat23-dragao-asa-do-abismo.webp",
     "name": "Asa do Abismo",
     "rarity": "purple",
     "attack": 2.7,
@@ -87,6 +93,7 @@ export const DRAGON_CATALOG=Object.freeze([
   },
   {
     "key": "sun_ascendant",
+    "art": "/assets/art/dragons/goat23-dragao-ascendente-solar.webp",
     "name": "Ascendente Solar",
     "rarity": "gold",
     "attack": 5.4,
@@ -97,6 +104,7 @@ export const DRAGON_CATALOG=Object.freeze([
   },
   {
     "key": "astral_aegis",
+    "art": "/assets/art/dragons/goat23-dragao-egide-astral.webp",
     "name": "Égide Astral",
     "rarity": "gold",
     "attack": 4.2,
@@ -107,6 +115,7 @@ export const DRAGON_CATALOG=Object.freeze([
   },
   {
     "key": "imperial_drake",
+    "art": "/assets/art/dragons/goat23-dragao-da-coroa.webp",
     "name": "Dragão da Coroa",
     "rarity": "gold",
     "attack": 5,
