@@ -2,14 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
-test("public Clash of Izzy brand replaces old and third-party game names",async()=>{
+test("public portal uses GOAT 23 while existing game labels retain their contract",async()=>{
  const paths=["arena.html","alliance.html","equipment-ui.html","landing.js","email-system.js","favicon.svg","public-portal/favicon.svg","portal.html","public-portal/portal.html","index.html","manifest.json","events.html","kingdom.html","world.html","market.html","account.html"];
  for(const path of paths){
   const source=await read(path);
   assert.doesNotMatch(source,/Clash of Eldoria|Clash of Kings|\bCoK\b/i,path);
  }
- for(const path of ["arena.html","alliance.html","equipment-ui.html","favicon.svg","public-portal/favicon.svg","portal.html","manifest.json"])
+ for(const path of ["arena.html","alliance.html","equipment-ui.html"])
   assert.match(await read(path),/Clash of Izzy/i,path);
+ for(const path of ["favicon.svg","public-portal/favicon.svg","portal.html","public-portal/portal.html","manifest.json","index.html"])
+  assert.match(await read(path),/GOAT 23/i,path);
  const android=await read("android-sideload/app/build.gradle");
  assert.equal((android.match(/appLabel:\s*'GOAT 23'/g)||[]).length,2,'release and beta Android labels');
  assert.match(android,/applicationId\s+'com\.clashofizzy\.android'/);
@@ -36,6 +38,6 @@ test("mapa e novos registros usam os rótulos oficiais sem alterar chaves de per
  assert.match(worker,/\.bind\("Reino de Izzy",5000\+1000,5000\+500/);
  assert.doesNotMatch(await read("market.html"),/Mercador de Eldoria/);
  assert.doesNotMatch(await read("scripts/royal-journey-state.js"),/Explore o mapa de Eldoria/);
- assert.match(await read("apoie.html"),/Apoie a construção de Clash of Izzy/);
+ assert.match(await read("apoie.html"),/Apoie a construção de GOAT 23/);
  assert.equal(await read("apoie.html"),await read("public-portal/apoie.html"));
 });
