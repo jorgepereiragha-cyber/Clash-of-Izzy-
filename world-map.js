@@ -2,7 +2,7 @@ import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from ".
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
 import { throneVisualState, worldCastleTier, worldHomePosition } from "./scripts/world-map-visual-state.js";
-import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
+import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom, WORLD_MAP_ZOOM_LEVELS } from "./world-map-viewport.js";
 import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
@@ -67,6 +67,7 @@ const sectorRefreshGate=createWorldRefreshGate();
 const worldClock=createServerClock();
 let mapSector=null;
 let mapViewport = { zoom: 1, panX: 0, panY: 0 };
+const mapMaxZoom = 5;
 let tacticalBounds=tacticalWorldBounds(null);
 const activeMapPointers = new Map();
 let mapPanStart = null;
@@ -180,13 +181,54 @@ function applyMapViewport(patch = {}) {
   mapViewport = clampMapViewport({
     ...mapViewport,
     ...patch,
+    maxZoom: mapMaxZoom,
     width: map.clientWidth,
     height: map.clientHeight,
   });
-  content.style.transform = mapViewportTransform(mapViewport);
+  content.style.transform = mapViewportTransform({ ...mapViewport, maxZoom: mapMaxZoom });
   $("mapScale").textContent = Math.round(mapViewport.zoom * 100) + "%";
+  const preset = $("mapZoomPreset");
+  if (preset) preset.value = WORLD_MAP_ZOOM_LEVELS.includes(mapViewport.zoom) ? String(mapViewport.zoom) : "";
+  renderTacticalHud();
   window.dispatchEvent(new Event("coi:map-viewport-changed"));
 }
+// A schematic overview of the loaded data, not a second 3D renderer.
+let hudSnapshot = "";
+function renderTacticalHud() {
+  const canvas = $("mapMiniMap"), readout = $("mapCoordinateReadout"), summary = $("mapMiniMapSummary");
+  if (!canvas || !readout || !summary || !state?.kingdom) return;
+  const absolute = state.worldCoordinateSpace === "absolute-v1";
+  const home = tacticalHome(), rows = mapTerritories();
+  const center = mapSector ? {x:mapSector.x,z:mapSector.z} : home;
+  const coordinateText = absolute && Number.isFinite(center?.x) && Number.isFinite(center?.z)
+    ? "X " + Math.round(center.x) + " · Z " + Math.round(center.z) + (mapSector ? " · setor" : " · castelo")
+    : "Coordenadas locais";
+  if (readout.textContent !== coordinateText) readout.textContent = coordinateText;
+  const filter = $("mapMiniMapFilter")?.value || "all";
+  const visible = rows.filter(row => filter === "all" || (filter === "castle" ? row.territory_kind === "castle" : filter === "throne" ? row.territory_kind === "throne" : row.territory_kind !== "castle" && row.territory_kind !== "throne" && Boolean(RESOURCE[row.resource_type])));
+  const snapshot = JSON.stringify([absolute,tacticalBounds,home,visible.map(row=>[row.id,row.x,row.z,row.territory_kind,row.resource_type]),filter]);
+  if (snapshot === hudSnapshot) return;
+  hudSnapshot = snapshot;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle="#192d2a";ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle="#385149";
+  for (let i=1;i<5;i++){ctx.beginPath();ctx.moveTo(i*w/5,0);ctx.lineTo(i*w/5,h);ctx.moveTo(0,i*h/5);ctx.lineTo(w,i*h/5);ctx.stroke();}
+  const point = (x,z) => projectTacticalPoint(Number(x),Number(z));
+  function draw(p,color,size) {
+    if(!p || p.left<0 || p.left>100 || p.top<0 || p.top>100) return;
+    ctx.fillStyle=color;ctx.fillRect(p.left*w/100-size/2,p.top*h/100-size/2,size,size);
+  }
+  for(const row of visible){
+    if(row.x==null||row.z==null||!pointInMapSector(Number(row.x),Number(row.z)))continue;
+    draw(point(row.x,row.z),row.territory_kind==="throne"?"#f5ce62":row.territory_kind==="castle"?"#b8d3ec":"#77c5a0",row.territory_kind==="throne"?8:4);
+  }
+  if(home && pointInMapSector(home.x,home.z))draw(point(home.x,home.z),"#ffffff",7);
+  summary.textContent = visible.length + " de " + rows.length + " territórios carregados";
+}
+$("mapMiniMapFilter")?.addEventListener("change",renderTacticalHud);
 function mapGestureAnchor(x, y) {
   const map = $("worldMap");
   const rect = map.getBoundingClientRect();
@@ -196,11 +238,11 @@ function mapGestureAnchor(x, y) {
 function applyAnchoredMapZoom(viewport, zoom, from, to = from) {
   const map = $("worldMap");
   applyMapViewport(anchoredMapZoom({
-    viewport, zoom, from, to, width: map.clientWidth, height: map.clientHeight,
+    viewport, zoom, from, to, width: map.clientWidth, height: map.clientHeight, maxZoom: mapMaxZoom,
   }));
 }
 function changeMapZoom(delta) {
-  applyAnchoredMapZoom(mapViewport, nextMapZoom(mapViewport.zoom, delta), { x: 0, y: 0 });
+  applyAnchoredMapZoom(mapViewport, (delta > 0 ? WORLD_MAP_ZOOM_LEVELS.find(level => level > mapViewport.zoom) ?? mapMaxZoom : [...WORLD_MAP_ZOOM_LEVELS].reverse().find(level => level < mapViewport.zoom) ?? 1), { x: 0, y: 0 });
 }
 function resetMapViewport() {
   mapViewport = { zoom: 1, panX: 0, panY: 0 };
@@ -976,6 +1018,10 @@ $("hunt").addEventListener("click", () => sendMarch("hunt"));
 $("zoomIn").addEventListener("click", () => changeMapZoom(0.25));
 $("zoomOut").addEventListener("click", () => changeMapZoom(-0.25));
 $("mapReset").addEventListener("click", resetMapViewport);
+$("mapZoomPreset").addEventListener("change", event => {
+  const zoom = Number(event.target.value);
+  if (WORLD_MAP_ZOOM_LEVELS.includes(zoom)) applyAnchoredMapZoom(mapViewport, zoom, { x: 0, y: 0 });
+});
 
 $("worldMap").addEventListener("pointerdown", event => {
   if (event.button !== 0 || activeMapPointers.size >= 2 || event.target.closest(".territory-pin,.resource-node-pin,.world-monster-pin")) return;
@@ -1064,7 +1110,7 @@ $("worldMap").addEventListener("lostpointercapture", endMapPan);
 $("worldMap").addEventListener("wheel", event => {
   event.preventDefault();
   if (!event.deltaY) return;
-  applyAnchoredMapZoom(mapViewport, nextMapZoom(mapViewport.zoom, event.deltaY < 0 ? 0.1 : -0.1),
+  applyAnchoredMapZoom(mapViewport, nextMapZoom(mapViewport.zoom, event.deltaY < 0 ? 0.1 : -0.1, mapMaxZoom),
     mapGestureAnchor(event.clientX, event.clientY));
 }, { passive: false });
 window.addEventListener("resize", () => applyMapViewport());

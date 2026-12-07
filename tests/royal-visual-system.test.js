@@ -9,10 +9,10 @@ test("site oficial e portal de propaganda compartilham marca real sem rotas de j
     read("portal.html"),read("public-portal/portal.html"),
     read("public-portal/styles/coi-theme.css"),read("styles/coi-theme.css")
   ]);
-  assert.equal(portal.split("<script>")[1],publicPortal.split("<script>")[1]);
+  assert.equal(portal,publicPortal);
   assert.equal(publicCss,theme);
   for(const text of ['class="hero"','class="gallery"',"GOAT",'class="golden"',"--gold:#f5d893","@media(max-width:44rem)"]){
-    assert.ok(publicPortal.includes(text),text);
+    assert.ok(portal.includes(text),text);
   }
   assert.match(portal,/id="download-apk" aria-disabled="true"/);
   assert.match(portal,/validAsset\(asset, expectedName\)/);
@@ -55,16 +55,16 @@ test("arte real é embutida nos três ambientes em WebP leve e idêntico",async(
   read("android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java"),
   read("portal-worker.js")
  ]);
- assert.match(portal,/src="\/assets\/brand\/royal-king\.webp"/);
+ assert.match(portal,/src="\/assets\/brand\/goat23-king\.webp"/);
  assert.match(kingdom,/class="brand-royal-seal"/);
  assert.match(java,/heroEmblem\.setImageResource\(R\.drawable\.royal_king\)/);
  assert.match(worker,/assets\/brand\/royal-king\.webp/);
 });
 
-test("telas internas exibem apenas a marca Eldoria", async () => {
+test("telas internas exibem a marca GOAT 23", async () => {
   for (const path of ["admin.html","events.html","market.html","apoie.html","public-portal/apoie.html"]) {
     const html=await read(path);
-    assert.match(html,/Clash of Izzy/i,path);
-    assert.doesNotMatch(html,/Clash of Eldoria/i,path);
+    assert.match(html,/GOAT 23/i,path);
+    assert.doesNotMatch(html,/Clash of (?:Eldoria|Izzy)/i,path);
   }
 });

@@ -98,8 +98,17 @@ test("Android world map supports one-finger pan and two-finger pinch zoom", asyn
   // Layout and browser scroll can change when the zoom toolbar is clicked.
   // Measure after scrolling the actual map into the touch viewport.
   // At 100% the map exactly fills its viewport, so no pan range exists yet.
+  await expect(page.locator("#mapScale")).toHaveText("100%");
+  for (const [scale, preset] of [["150%", "1.5"], ["200%", "2"], ["300%", "3"], ["500%", "5"]]) {
+    await page.locator("#zoomIn").click();
+    await expect(page.locator("#mapScale")).toHaveText(scale);
+    await expect(page.locator("#mapZoomPreset")).toHaveValue(preset);
+  }
   await page.locator("#zoomIn").click();
-  await page.locator("#zoomIn").click();
+  await expect(page.locator("#mapScale")).toHaveText("500%");
+  await page.locator("#zoomOut").click();
+  await expect(page.locator("#mapScale")).toHaveText("300%");
+  await page.locator("#mapZoomPreset").selectOption("1.5");
   await expect(page.locator("#mapScale")).toHaveText("150%");
 
   await map.scrollIntoViewIfNeeded();

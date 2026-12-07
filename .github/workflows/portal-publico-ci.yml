@@ -6,6 +6,9 @@ on:
   pull_request:
     paths:
       - portal-worker.js
+      - scripts/check-public-portal-assets.mjs
+      - tests/public-portal-assets.test.mjs
+      - portal.html
       - wrangler.portal.jsonc
       - public-portal/**
       - tests/portal-isolation.test.js
@@ -30,31 +33,6 @@ jobs:
       - name: Sintaxe do Worker promocional
         run: node --check portal-worker.js
       - name: Testes de isolamento e seguranca
-        run: node --test tests/portal-isolation.test.js tests/portal-access-runtime.test.mjs
+        run: node --test tests/portal-isolation.test.js tests/portal-access-runtime.test.mjs tests/public-portal-assets.test.mjs
       - name: Auditar arquivos publicados
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          allowed = {
-              "portal.html",
-              "apoie.html",
-              "favicon.svg",
-              "styles/coi-theme.css",
-              "assets/brand/hero-emblem.svg",
-              "assets/brand/royal-king.webp",
-              "assets/brand/eldoria-keep.webp",
-              "assets/brand/eldoria-keep-cinematic.webp",
-              "assets/brand/goat23-king.webp",
-              "assets/brand/goat23-worldmap.webp",
-              "assets/brand/goat23-city.webp",
-              "assets/brand/goat23-hero.webp",
-          }
-          public = Path("public-portal")
-          found = {p.relative_to(public).as_posix() for p in public.rglob("*") if p.is_file()}
-          assert found == allowed, f"Asset inesperado ou ausente: {found ^ allowed}"
-          def download_logic(path):
-              return path.read_text(encoding="utf-8").split("<script>", 1)[1].split("</script>", 1)[0]
-          assert download_logic(public / "portal.html") == download_logic(Path("portal.html")), "A validação do APK no portal diverge do jogo"
-          print("Portal contém exclusivamente doze arquivos promocionais permitidos.")
-          PY
+        run: node scripts/check-public-portal-assets.mjs
