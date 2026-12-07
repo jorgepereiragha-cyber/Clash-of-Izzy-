@@ -71,10 +71,15 @@ async function cleanup({verifyOnly=false}={}){
   ]);
   for(const o of outcomes)if(o.status==="rejected")throw Error("QA cleanup incomplete: "+o.reason.message);
   }
-  const schedules=await api(WORKER_PATH+"/schedules","GET",undefined,true);
-  const subdomain=await api(WORKER_PATH+"/subdomain","GET",undefined,true);
-  assert.ok(schedules===null||Array.isArray(schedules.schedules)&&schedules.schedules.length===0,"QA cron still enabled");
-  assert.ok(subdomain===null||subdomain.enabled===false&&subdomain.previews_enabled===false,"QA route still enabled");
+  // The control plane can return the old state briefly after both writes succeed.
+  // Require observed shutdown, not just an accepted update or a successful retry.
+  await until(async()=>{
+   const schedules=await api(WORKER_PATH+"/schedules","GET",undefined,true);
+   const subdomain=await api(WORKER_PATH+"/subdomain","GET",undefined,true);
+   const cronOff=schedules===null||Array.isArray(schedules.schedules)&&schedules.schedules.length===0;
+   const routeOff=subdomain===null||subdomain.enabled===false&&subdomain.previews_enabled===false;
+   return cronOff&&routeOff;
+  },45000,"QA cron or route shutdown not confirmed within 45s");
   console.log("PREVIEW_CLEANUP: cron stopped and test URL disabled");
  }
  await rm(CFG,{force:true});
