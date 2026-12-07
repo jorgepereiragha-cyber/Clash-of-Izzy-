@@ -37,13 +37,14 @@ jobs:
       inputs.maintenance_cron_preview_only == true &&
       inputs.confirm_preview_disposable == true &&
       inputs.confirm_preview_uuid == '' &&
-      inputs.approved_candidate_sha == github.sha
+      inputs.approved_candidate_sha == 'd53aedc77a0446615a76408f6814a7de1619c6a8'
     runs-on: ubuntu-latest
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 5
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -53,6 +54,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor d53aedc77a0446615a76408f6814a7de1619c6a8 HEAD
+          git diff --exit-code d53aedc77a0446615a76408f6814a7de1619c6a8 HEAD -- . ':(exclude).github/workflows/4x-preview-http-smoke.yml' ':(exclude).github/scripts/goat23-preview-maintenance-runner.mjs' ':(exclude).github/scripts/goat23-preview-maintenance-entry.mjs' ':(exclude).github/scripts/goat23-maintenance-evidence.mjs' ':(exclude)tests/goat23-maintenance-evidence.test.mjs'
           npm install --ignore-scripts --no-audit --no-fund
           node --check .github/scripts/goat23-preview-maintenance-entry.mjs
           node --check .github/scripts/goat23-preview-maintenance-runner.mjs

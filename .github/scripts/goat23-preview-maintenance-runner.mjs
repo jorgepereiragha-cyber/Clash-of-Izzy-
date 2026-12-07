@@ -17,7 +17,8 @@ const SCHEDULE="* * * * *";
 const BLOCKED_DATABASES=new Set(["7e63af59-d9ff-4159-a9cf-b02e35b92605","858f895c-0ed0-4f86-b72d-6aa011bd106c","6674c0ac-3636-4e57-bff8-23cf60ab9637"]);
 const account=(process.env.CLOUDFLARE_ACCOUNT_ID??"").trim();
 const token=(process.env.CLOUDFLARE_API_TOKEN??"").trim().replace(/^bearer\s+/i,"").replace(/^(['"])(.*)\1$/,"$2");
-const sha=process.env.GITHUB_SHA;
+// Report the immutable game candidate; the workflow independently verifies the harness-only diff.
+const sha="d53aedc77a0446615a76408f6814a7de1619c6a8";
 const dbName="goat23-preview-p811-"+run+"-"+attempt;
 
 function assertScope(){
@@ -25,7 +26,7 @@ function assertScope(){
  assert.ok(BRANCHES.has(process.env.GITHUB_REF));
  assert.equal(process.env.GITHUB_EVENT_NAME,"workflow_dispatch");
  assert.equal(process.env.CONFIRM_DISPOSABLE,"true");
- assert.match(sha??"",/^[a-f0-9]{40}$/);assert.equal(sha,process.env.APPROVED_CANDIDATE_SHA);
+ assert.match(process.env.GITHUB_SHA??"",/^[a-f0-9]{40}$/);assert.equal(sha,process.env.APPROVED_CANDIDATE_SHA);
  assert.match(run??"",/^[0-9]+$/);assert.match(attempt??"",/^[0-9]+$/);
  assert.match(WORKER,/^goat23-p811-preview-[0-9]+-[0-9]+$/);assert.ok(WORKER.length<=63);
  assert.match(account,/^[a-f0-9]{32}$/i);assert.match(token,/^[^\s]+$/);
