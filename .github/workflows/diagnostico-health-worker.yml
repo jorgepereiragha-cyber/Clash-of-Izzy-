@@ -197,21 +197,31 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import urllib.request, urllib.error, json
+          import json, subprocess, tempfile, pathlib
           base="https://clash-of-izzy-beta.jorgepereiragha.workers.dev"
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, req, fp, code, msg, headers, newurl):
-                  return None
-          opener=urllib.request.build_opener(NoRedirect())
           results={}
-          for path in ("/beta-access.html","/beta-access","/api/beta/access/status","/api/beta/invite/redeem","/kingdom.html"):
-              req=urllib.request.Request(base+path,method="GET",headers={"Cache-Control":"no-cache"})
-              try:
-                  with opener.open(req,timeout=15) as res:
-                      status=res.status
-              except urllib.error.HTTPError as res:
-                  status=res.code
-              results[path]=status
+          with tempfile.TemporaryDirectory() as tmp:
+              for path in ("/api/health","/beta-access.html","/beta-access","/api/beta/access/status","/api/beta/invite/redeem","/kingdom.html"):
+                  body=pathlib.Path(tmp)/"body"
+                  headers=pathlib.Path(tmp)/"headers"
+                  status=int(subprocess.check_output(["curl","--silent","--show-error","--max-time","15","--max-redirs","0","-H","Cache-Control: no-cache","-D",str(headers),"-o",str(body),"-w","%{http_code}",base+path],text=True))
+                  results[path]=status
+                  # No body, cookies, redirect URLs or arbitrary headers enter logs.
+                  h={}
+                  for line in headers.read_text(errors="replace").splitlines():
+                      if ":" in line:
+                          k,v=line.split(":",1);h[k.lower()]=v.strip().lower()
+                  raw=body.read_bytes()[:16000]
+                  content_type=h.get("content-type","")
+                  kind="json" if "application/json" in content_type else "html" if "text/html" in content_type else "other"
+                  safe_code=None
+                  if kind=="json":
+                      try:
+                          parsed=json.loads(raw)
+                          code=parsed.get("code") if isinstance(parsed,dict) else None
+                          if code in ("BETA_INVITE_REQUIRED","BETA_MAINTENANCE","BETA_LEGACY_SIGNUP_DISABLED","BETA_ACCESS_UNAVAILABLE"):safe_code=code
+                      except (ValueError,UnicodeError):pass
+                  print("BETA_ROUTE_CLASS="+json.dumps({"path":path,"status":status,"kind":kind,"cloudflareChallenge":h.get("cf-mitigated")=="challenge","knownCode":safe_code},sort_keys=True))
           print("BETA_INVITE_READONLY="+json.dumps(results,sort_keys=True))
           page_ok=results["/beta-access.html"]==200 or (results["/beta-access.html"] in (307,308) and results["/beta-access"]==200)
           if not (page_ok and results["/api/beta/access/status"]==401 and results["/api/beta/invite/redeem"]==405 and results["/kingdom.html"]==302):
