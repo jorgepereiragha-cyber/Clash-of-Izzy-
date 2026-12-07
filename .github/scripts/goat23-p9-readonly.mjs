@@ -51,6 +51,15 @@ const containers=[v,v?.resources,v?.resources?.script,v?.resources?.script_runti
 const knownAssetMetadataFields=['assets','asset_manifest','assets_manifest','asset_manifest_id','assets_manifest_id','asset_manifest_hash','assets_manifest_hash','asset_manifest_digest','assets_manifest_digest'];
 const assetMetadataFields=knownAssetMetadataFields.filter(k=>containers.some(obj=>obj&&Object.hasOwn(obj,k)));
 assert.equal(v.id,before.version);
+const knownKeys=['config','html_handling','not_found_handling','run_worker_first','binding','manifest','manifest_id','manifest_hash','manifest_digest','files','file_count','count'];
+const assetsShape=containers.flatMap((obj,container)=>{
+ const a=obj?.assets;if(a===undefined||a===null)return [];
+ return [{container,type:Array.isArray(a)?'array':typeof a,entries:Array.isArray(a)?a.length:null,
+ knownKeys:typeof a==='object'?knownKeys.filter(k=>Object.hasOwn(a,k)):[],
+ otherKeyCount:typeof a==='object'&&!Array.isArray(a)?Object.keys(a).filter(k=>!knownKeys.includes(k)).length:null,
+ manifestEntries:a?.manifest&&typeof a.manifest==='object'?Object.keys(a.manifest).length:null,
+ filesEntries:a?.files&&typeof a.files==='object'?Object.keys(a.files).length:null}];
+});
 const bindings=v.resources?.bindings;
 assert.ok(Array.isArray(bindings)&&bindings.length>0,'Deployed bindings missing');
 const byName=new Map(bindings.map(b=>[b.name,b]));
@@ -83,7 +92,7 @@ const runtime=v.resources?.script_runtime;
 assert.equal((await api('/subdomain')).previews_enabled,subdomain.previews_enabled,'Preview setting changed during audit');
 assert.equal(Object.values(sample).filter(Boolean).length,routes.length,'Public sample incomplete');
 const report={
- event:'P10_PRODUCTION_ASSET_METADATA_READ_ONLY',assetMetadataFields,previewUrlsEnabled:subdomain.previews_enabled,releaseSha:health2.releaseSha,deploymentSha256:hash(before.deployment),activeVersionSha256:hash(before.version),
+ event:'P10_PRODUCTION_ASSET_METADATA_READ_ONLY',assetMetadataFields,assetsShape,previewUrlsEnabled:subdomain.previews_enabled,releaseSha:health2.releaseSha,deploymentSha256:hash(before.deployment),activeVersionSha256:hash(before.version),
  latestIsServing:latestBefore===before.version, healthy:health2.status==='ready',
  flagsOn:flags.filter(k=>flagSnapshot[k]==='true').length,flagsMissing:flags.filter(k=>flagSnapshot[k]===null),
  paymentsOff:payments.every(k=>flagSnapshot[k]==='false'),
