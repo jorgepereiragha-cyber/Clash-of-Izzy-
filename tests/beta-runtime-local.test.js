@@ -538,6 +538,16 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(createdRally.status,201);
     const rallyId=createdRally.data.rally_id;
     assert.match(rallyId,/^[0-9a-f-]{36}$/i);
+    // A second authenticated member joins the same rally, not a parallel mock.
+    const allyRally=(path,body)=>http(base,"/api/game/rally/"+path,{
+      cookie:claimedCookie,bearer:second.data.token,method:body?"POST":"GET",body
+    });
+    const allyArmyBefore=militiaCount(await getStateFor(claimedCookie,second.data.token));
+    assert.ok(allyArmyBefore>=1);
+    const joinPayload={rally_id:rallyId,troops:{militia:1}};
+    const joins=await Promise.all([allyRally("join",joinPayload),allyRally("join",joinPayload)]);
+    assert.deepEqual(joins.map(r=>r.status).sort((a,b)=>a-b),[200,409],"one reinforcement per ally despite concurrent join");
+    assert.equal(militiaCount(await getStateFor(claimedCookie,second.data.token)),allyArmyBefore-1);
     const gatheringRally=await rallyCall("world");
     assert.ok(gatheringRally.data.rallies.some(rally=>rally.id===rallyId&&rally.status==="gathering"));
     assert.equal(gatheringRally.data.nodes.find(node=>node.id===rallyNode.id).reserved_by_rally,rallyId);
@@ -556,7 +566,13 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     const exhausted=(await rallyCall("world")).data.nodes.find(node=>node.id===rallyNode.id);
     assert.equal(exhausted.collection_amount,0);
     assert.ok(exhausted.collection_ready_at>exhausted.server_time);
-    assert.equal((await rallyCall("recall",{node_id:rallyNode.id})).data.returned,1);
+    const recall=await rallyCall("recall",{node_id:rallyNode.id});
+    assert.equal(recall.status,200);
+    assert.equal(recall.data.returned,1);
+    assert.equal(recall.data.returned_allies,1,"rally returns reinforcement to its original owner");
+    assert.equal((await rallyCall("recall",{node_id:rallyNode.id})).status,404);
+    assert.equal(militiaCount(await getStateFor(claimedCookie,second.data.token)),allyArmyBefore);
+    console.log("Local cooperative rally: two real sessions, exactly-once reinforcement and return to each owner.");
     const rallyArmyAfter=(await getStateFor(cookie,start.data.token)).troops.find(unit=>unit.unit_type==="militia"&&unit.tier===1).quantity;
     assert.equal(rallyArmyAfter,rallyArmyBefore);
     // An occupied, ready node may be harvested and released in one transaction.
