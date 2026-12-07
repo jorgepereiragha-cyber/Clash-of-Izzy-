@@ -21,7 +21,7 @@ const NODE_TYPES={
  quarry:{icon:"🪨",name:"Pedreira",resource:"Pedra"}
 };
 let nodes=[],rallies=[],inAlliance=false,collectReturnEnabled=false,selectedNodeId=null,busy=false,refreshing=null,lastMapNodes="";
-let rallySnapshotFresh=false,individualExpeditions=false,expeditionDispatchEnabled=false;
+let rallySnapshotFresh=false,individualExpeditions=false,expeditionDispatchEnabled=false,legacyGatherClosed=false;
 let pendingExpedition=null;
 function make(tag,className,text){
  const el=document.createElement(tag);
@@ -208,7 +208,7 @@ function renderNodeList(){
   if(node.is_mine){
    const amount=collectableNodeAmount(node);
    card.append(make("p","resource-node-yield",amount>0?"Coleta estimada: "+fmt(amount)+" "+type.resource.toLowerCase():nodeReadyLabel(node)));
-   addAction(actions,"Coletar",()=>runNodeAction("collect",node),busy||!rallySnapshotFresh||amount<1);
+   if(!legacyGatherClosed)addAction(actions,"Coletar",()=>runNodeAction("collect",node),busy||!rallySnapshotFresh||amount<1);
    if(collectReturnEnabled)addAction(actions,"Coletar e retornar",()=>runNodeAction("collect-return",node),busy||!rallySnapshotFresh||amount<1||Boolean(node.reserved_by_rally));
    addAction(actions,"Recolher tropas",()=>runNodeAction("recall",node),busy||!rallySnapshotFresh||Boolean(node.reserved_by_rally));
   }else if(node.occupied_by){
@@ -457,6 +457,7 @@ async function loadRallyState(successMessage){
   collectReturnEnabled=data.collect_return_enabled===true;
   individualExpeditions=data.individual_expeditions===true;
   expeditionDispatchEnabled=data.expedition_dispatch_enabled===true;
+  legacyGatherClosed=data.legacy_gather_closed===true;
   rallySnapshotFresh=true;
   if(selectedNodeId&&!filteredNodes().some(node=>node.id===selectedNodeId))selectNode(null);
   renderMapNodes();renderNodeList();renderRallies();
@@ -467,7 +468,7 @@ async function loadRallyState(successMessage){
   if(readRallySession().token!==token)return;
   rallySnapshotFresh=false;
   if(error.status===401||error.status===403){
-   nodes=[];rallies=[];inAlliance=false;collectReturnEnabled=false;individualExpeditions=false;expeditionDispatchEnabled=false;pendingExpedition=null;
+   nodes=[];rallies=[];inAlliance=false;collectReturnEnabled=false;individualExpeditions=false;expeditionDispatchEnabled=false;legacyGatherClosed=false;pendingExpedition=null;
    updateResourceLevels();
    if(selectedNodeId)selectNode(null);
    renderMapNodes();

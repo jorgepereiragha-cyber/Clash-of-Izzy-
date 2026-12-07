@@ -12,6 +12,16 @@ export function worldCastlePrestige(value) {
  const rank=Number(value);
  return Number.isInteger(rank)&&rank>=1&&rank<=7?rank:0;
 }
+// Relação de um território com o reino do jogador, a partir de dados do servidor.
+// "ally" = o dono pertence à mesma aliança (alliance_tag do território igual à
+// tag da aliança do jogador). Sem inventar dono: tag vazia nunca é aliado.
+export function territoryRelation(territory, kingdomId, allianceTag) {
+  const owner = Number(territory?.owner_kingdom_id || 0);
+  if (!owner) return "neutral";
+  if (owner === Number(kingdomId)) return "owned";
+  if (allianceTag && territory.alliance_tag === allianceTag) return "ally";
+  return "enemy";
+}
 export function throneVisualState(state) {
  if (state?.throneShielded === true) return "shielded";
  if (state?.throneClaimed === true) return "claimed";
@@ -30,9 +40,9 @@ export function worldVisualKeys(state) {
  const territories=rows(state?.territories), throne=territories.some(r=>r.territory_kind==="throne");
  const anchor=worldHomePosition(state);
  if(!anchor)return null;
- const home=JSON.stringify([anchor.x,anchor.z,number(state?.castleSkinId),worldCastleTier(state?.castleLevel),worldCastlePrestige(state?.castlePrestige)]);
+ const home=JSON.stringify([anchor.x,anchor.z,number(state?.castleSkinId),worldCastleTier(state?.castleLevel),worldCastlePrestige(state?.castlePrestige),state?.dragon?.dragon_key||"",number(state?.dragon?.level)]);
  const coordinates=territories.map(r=>[number(r.id),number(r.x),number(r.z)]);
- const landmarks=territories.map(r=>[number(r.id),number(r.x),number(r.z),number(r.owner_kingdom_id),r.territory_kind,r.terrain,r.resource_type,number(r.castle_skin_id),r.territory_kind==="castle"?worldCastleTier(r.castle_level??r.level):0]);
+ const landmarks=territories.map(r=>[number(r.id),number(r.x),number(r.z),number(r.owner_kingdom_id),r.territory_kind,r.terrain,r.resource_type,number(r.castle_skin_id),r.territory_kind==="castle"?worldCastleTier(r.castle_level??r.level):0,r.alliance_tag||""]);
  const routes=JSON.stringify([throne,anchor.x,anchor.z,coordinates,state?.sectorBounds??null]);
  const features=JSON.stringify([number(state?.kingdomId),throneVisualState(state),landmarks]);
  const marches=JSON.stringify([anchor.x,anchor.z,worldRenderMarches(state).filter(r=>(r.status==="marching"||r.expeditionPhase==="gathering")&&Number.isFinite(marchTimestamp(r.arrives_at))).slice(0,8)

@@ -1,7 +1,7 @@
 import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
-import { throneVisualState, worldCastleTier, worldHomePosition } from "./scripts/world-map-visual-state.js";
+import { throneVisualState, worldCastleTier, worldHomePosition, territoryRelation } from "./scripts/world-map-visual-state.js";
 import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom, tacticalWorldCoordinate, layoutTacticalMarkers, WORLD_MAP_ZOOM_LEVELS } from "./world-map-viewport.js";
 import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
@@ -121,7 +121,16 @@ function territoryOwner(territory) {
   if (!territory.owner_kingdom_id) return "Território neutro";
   return Number(territory.owner_kingdom_id) === Number(state?.kingdom?.id)
     ? "Seu reino"
-    : "Outro reino";
+    : territoryRelation(territory,state?.kingdom?.id,state?.alliance?.tag)==="ally" ? "Reino aliado" : "Outro reino";
+}
+// Níveis em algarismos romanos no mapa, padrão CoK MOD (XX, XXX, XLVII).
+// Só apresentação: o nível canônico continua arábico no aria-label e no servidor.
+function toRoman(value) {
+  if (!Number.isSafeInteger(value) || value < 1 || value > 3999) return "";
+  const table = [[1000,"M"],[900,"CM"],[500,"D"],[400,"CD"],[100,"C"],[90,"XC"],[50,"L"],[40,"XL"],[10,"X"],[9,"IX"],[5,"V"],[4,"IV"],[1,"I"]];
+  let rest = value, out = "";
+  for (const [num, sym] of table) while (rest >= num) { out += sym; rest -= num; }
+  return out;
 }
 function getSelectedTerritory() {
   return mapTerritories().find(item => Number(item.id) === Number(selectedTerritoryId)) || null;
@@ -208,7 +217,7 @@ function renderTacticalHud() {
   if (readout.textContent !== coordinateText) readout.textContent = coordinateText;
   const filter = $("mapMiniMapFilter")?.value || "all";
   const visible = rows.filter(row => filter === "all" || (filter === "castle" ? row.territory_kind === "castle" : filter === "throne" ? row.territory_kind === "throne" : row.territory_kind !== "castle" && row.territory_kind !== "throne" && Boolean(RESOURCE[row.resource_type])));
-  const snapshot = JSON.stringify([absolute,tacticalBounds,home,visible.map(row=>[row.id,row.x,row.z,row.territory_kind,row.resource_type]),filter]);
+  const snapshot = JSON.stringify([absolute,tacticalBounds,home,visible.map(row=>[row.id,row.x,row.z,row.territory_kind,row.resource_type,row.owner_kingdom_id,row.alliance_tag]),filter]);
   if (snapshot === hudSnapshot) return;
   hudSnapshot = snapshot;
   const ctx = canvas.getContext("2d");
@@ -225,7 +234,13 @@ function renderTacticalHud() {
   }
   for(const row of visible){
     if(row.x==null||row.z==null||!pointInMapSector(Number(row.x),Number(row.z)))continue;
-    draw(point(row.x,row.z),row.territory_kind==="throne"?"#f5ce62":row.territory_kind==="castle"?"#b8d3ec":"#77c5a0",row.territory_kind==="throne"?8:4);
+    // Minimapa por relação, padrão CoK MOD: ouro do trono, verde do próprio
+    // reino, teal do aliado, vermelho do inimigo, azul do neutro.
+    const relation=territoryRelation(row,state?.kingdom?.id,state?.alliance?.tag);
+    const color=row.territory_kind==="throne"?"#f5ce62":row.territory_kind==="castle"
+      ?(relation==="owned"?"#79d49a":relation==="ally"?"#2dd4bf":relation==="enemy"?"#ef4444":"#b8d3ec")
+      :relation==="ally"?"#2dd4bf":"#77c5a0";
+    draw(point(row.x,row.z),color,row.territory_kind==="throne"?8:4);
   }
   if(home && pointInMapSector(home.x,home.z))draw(point(home.x,home.z),"#ffffff",7);
   summary.textContent = visible.length + " de " + rows.length + " territórios carregados";
@@ -383,10 +398,12 @@ function renderMap() {
     marchNow: worldClock.now,
     resourceExpeditions:state.resourceExpeditions||[],
     kingdomId: state.kingdom?.id || 0,
+    allianceTag: state.alliance?.tag || "",
     worldCoordinateSpace:state.worldCoordinateSpace,
     homeX:state.kingdom?.map_x,homeZ:state.kingdom?.map_z,
     castleSkinId: Number(state.kingdom?.equipped_skin_id || 0),
     castleLevel: Number(state.kingdom?.castle_level || 1),
+    dragon: state.dragon || null,
     throneShielded:state.throne?.shielded===true,
     thronePhase:state.throne?.phase,
     throneClaimed:Boolean(state.throne?.kingAllianceId || state.throne?.occupantAllianceId)
@@ -440,15 +457,23 @@ function renderMap() {
     const terrain = TERRAIN[territory.terrain] || { icon: "🗺️", label: "Terreno" };
     const owner = territoryOwner(territory);
     const id=Number(territory.id);
+    // Castelo em chamas: a própria marcha de ataque do jogador a caminho do
+    // castelo. Marchas inimigas não chegam ao cliente (state.marches só traz
+    // as do próprio reino) — ver o README da melhoria 3.
+    const underAttack = isCastle && (state.marches || []).some(march =>
+      march.status === "marching" && march.march_type === "attack" &&
+      Number(march.target_territory_id) === id);
     if(nextTerritoryPool.has(id))continue;
     const projected=projectTacticalPoint(Number(territory.x||0),Number(territory.z||0));
     if(!projected)continue;
     const selected=id===Number(selectedTerritoryId);
+    const relation = territoryRelation(territory, state?.kingdom?.id, state?.alliance?.tag);
     const className="territory-pin" +
-      (owner === "Seu reino" ? " owned" : owner === "Outro reino" ? " enemy" : "") +
+      (relation === "owned" ? " owned" : relation === "ally" ? " ally" : relation === "enemy" ? " enemy" : "") +
       (isCastle ? " castle" : "") + (isThrone ? " throne" : "") +
-      (selected ? " selected" : "");
-    const contentKey=JSON.stringify([territory.territory_kind,territory.resource_type,territory.terrain,owner,territory.name,territory.commander_name,territory.power,territory.castle_skin_id,territory.castle_level??territory.level]);
+      (selected ? " selected" : "") +
+      (underAttack ? " under-attack" : "");
+    const contentKey=JSON.stringify([territory.territory_kind,territory.resource_type,territory.terrain,owner,territory.name,territory.commander_name,territory.power,territory.castle_skin_id,territory.castle_level??territory.level,underAttack]);
     const previous=territoryMarkerPool.get(id);
     const reused=previous?.node.parentNode===root;
     const button=reused?previous.node:make("button",className);
@@ -477,10 +502,16 @@ function renderMap() {
       button.append(portrait);
       const level = Number(territory.castle_level ?? territory.level);
       if (Number.isSafeInteger(level) && level > 0) {
-        const levelBadge = make("span", "territory-castle-level", fmt(level));
+        const levelBadge = make("span", "territory-castle-level", toRoman(level));
         levelBadge.setAttribute("aria-hidden", "true");
         button.setAttribute("aria-label", button.getAttribute("aria-label") + ", nível " + fmt(level));
         button.append(levelBadge);
+      }
+      if (underAttack) {
+        const fire = make("span", "territory-castle-fire", "🔥");
+        fire.setAttribute("aria-hidden", "true");
+        button.append(fire);
+        button.setAttribute("aria-label", button.getAttribute("aria-label") + ", ataque a caminho");
       }
     } else {
       button.append((!isThrone&&worldResourceArt(territory.resource_type,document))||make("span", "", resource.icon));
