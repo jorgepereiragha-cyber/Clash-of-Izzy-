@@ -67,7 +67,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 .github/scripts/d1_free_preview_0047_0053.py --prepare
       - name: Archive checkpoint before any write
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eldoria-free-preview-checkpoint-${{ github.run_id }}
           path: ${{ runner.temp }}/eldoria-d1-free-preview/before.json
@@ -79,7 +79,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 .github/scripts/d1_free_preview_0047_0053.py --apply
       - name: Archive verified Preview result
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eldoria-free-preview-verified-${{ github.run_id }}
           path: ${{ runner.temp }}/eldoria-d1-free-preview/after.json

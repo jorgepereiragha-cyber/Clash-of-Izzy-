@@ -46,7 +46,7 @@ jobs:
           npm audit --json --audit-level=high > "$RUNNER_TEMP/goat23-audit/npm-audit.json"
       - name: Archive candidate lockfile and advisory evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: goat23-dependency-audit
           path: ${{ runner.temp }}/goat23-audit/

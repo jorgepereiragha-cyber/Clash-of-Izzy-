@@ -57,7 +57,7 @@ jobs:
         run: npm run test:e2e
       - name: Archive Playwright diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-mobile-kingdom-diagnostics
           path: |
@@ -67,7 +67,7 @@ jobs:
           retention-days: 7
       - name: Archive visual previews from synthetic mobile fixture
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: clash-of-izzy-visual-preview
           path: test-results/visual-preview/

@@ -84,7 +84,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 .github/scripts/d1_selective_recovery_0045_0046.py --prepare
       - name: Archive rollback checkpoint before writes
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eldoria-d1-checkpoint-${{ inputs.target }}-${{ github.run_id }}
           path: ${{ runner.temp }}/eldoria-d1-recovery/before.json
@@ -97,7 +97,7 @@ jobs:
         run: python3 .github/scripts/d1_selective_recovery_0045_0046.py --apply
       - name: Archive verified post-migration metadata
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eldoria-d1-after-${{ inputs.target }}-${{ github.run_id }}
           path: ${{ runner.temp }}/eldoria-d1-recovery/after.json

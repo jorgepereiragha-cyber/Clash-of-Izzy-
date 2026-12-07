@@ -90,7 +90,7 @@ jobs:
                                         "checkpoints": evidence}, indent=2))
           PY
       - name: Archive D1 recovery bookmarks (no log disclosure)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eldoria-d1-readonly-checkpoints-${{ github.run_id }}
           path: ${{ runner.temp }}/eldoria-d1-readonly-checkpoints.json

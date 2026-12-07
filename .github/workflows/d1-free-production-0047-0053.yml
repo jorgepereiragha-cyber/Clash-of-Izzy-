@@ -75,7 +75,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 .github/scripts/d1_free_production_0047_0053.py --prepare
       - name: Archive production checkpoint before any write
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eldoria-free-production-checkpoint-${{ github.run_id }}
           path: ${{ runner.temp }}/eldoria-d1-free-production/before.json
@@ -88,7 +88,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 .github/scripts/d1_free_production_0047_0053.py --apply
       - name: Archive verified production result
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eldoria-free-production-verified-${{ github.run_id }}
           path: ${{ runner.temp }}/eldoria-d1-free-production/after.json
