@@ -46,7 +46,7 @@ test("bad health, unexpected live SHA, missing schema and stale checkout abort",
 });
 test("the protected workflow gates both D1 commands behind a different mode",()=>{
   const workflow=readFileSync(new URL("../.github/workflows/launch-isolated-beta.yml",import.meta.url),"utf8");
-  assert.match(workflow,/inputs\.confirm_beta_migrations != inputs\.confirm_beta_map_only/);
+  assert.match(workflow,/\(\(inputs\.confirm_beta_migrations == true && inputs\.confirm_beta_map_only == false\) \|\| \(inputs\.confirm_beta_migrations == false && inputs\.confirm_beta_map_only == true\)\)/);
   assert.match(workflow,/environment: beta-infrastructure/);
   assert.match(workflow,/name: Apply migrations[^\n]+\n\s+if: \$\{\{ inputs\.confirm_beta_migrations \}\}/);
   const deploy=workflow.split("name: Deploy beta Worker")[1].split("name: Require live beta")[0];

@@ -40,7 +40,7 @@ concurrency:
 
 jobs:
   launch:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_beta_only == true && (inputs.confirm_beta_migrations != inputs.confirm_beta_map_only) }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_beta_only == true && ((inputs.confirm_beta_migrations == true && inputs.confirm_beta_map_only == false) || (inputs.confirm_beta_migrations == false && inputs.confirm_beta_map_only == true)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: beta-infrastructure
