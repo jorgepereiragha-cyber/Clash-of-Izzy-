@@ -1,4 +1,4 @@
-import { evaluateMonsterHunt, HUNT_ENERGY_MAX, HUNT_RULES } from "./monster-hunt-policy.js";
+import { evaluateMonsterHunt, HUNT_ELDER_DAILY_CAP, HUNT_ENERGY_MAX, HUNT_RULES } from "./monster-hunt-policy.js";
 import { respawnDueMonsters } from "./world-monsters.js";
 import {withExpeditionSlotGuard} from "./resource-expedition-accounting.js";
 
@@ -32,6 +32,12 @@ export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, mo
   if (target.generation !== generation) return { status: 409, error: "A criatura reapareceu. Selecione-a novamente." };
   const hunt = evaluateMonsterHunt({ monster: target, kingdomRegion: region, clearedLevel: prior?.cleared_level, energyRow: prior, now });
   if (!hunt.ok) return { status: 409, error: eligibilityErrors[hunt.code] || "Criatura indisponível para caça." };
+  // Teto anti-fazenda: formas Anciãs (nível 20+) têm no máximo 3 abates por reino e por dia.
+  if (hunt.level >= 20) {
+    const today = new Date(now * 1000).toISOString().slice(0, 10);
+    const cap = await db.prepare("SELECT elder_kills FROM monster_hunt_daily WHERE kingdom_id=? AND day=?").bind(kingdomId, today).first();
+    if ((cap?.elder_kills ?? 0) >= HUNT_ELDER_DAILY_CAP) return { status: 409, error: "Limite diário de caças Anciãs atingido (3 por dia)." };
+  }
 
   // A precondição de versão vincula o gasto de energia ao mesmo lote do destacamento.
   const result = await db.batch([
@@ -68,7 +74,7 @@ export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, mo
 
 export function monsterHuntSettlement(db, march, { kingdomId, token, resolvedAt, guard }) {
   const { id, monster_id: monsterId, hunt_level: level } = march;
-  const { rewardFood, rewardWood, respawnSeconds } = HUNT_RULES[level];
+  const { rewardFood, rewardWood, rewardStone, rewardGems, rewardFragments, rewardEssence, respawnSeconds } = HUNT_RULES[level];
   const claimed = [id, kingdomId, token];
   const outcome = "(SELECT outcome FROM monster_hunt_marches WHERE march_id=?)";
   const won = `${outcome}='victory' AND ${guard}`;
@@ -91,9 +97,24 @@ export function monsterHuntSettlement(db, march, { kingdomId, token, resolvedAt,
       .bind(HUNT_ENERGY_MAX, id, kingdomId, id, ...claimed),
     db.prepare(`UPDATE kingdoms SET food=food+?,wood=wood+? WHERE id=? AND ${won}`)
       .bind(rewardFood, rewardWood, kingdomId, id, ...claimed),
+    db.prepare(`UPDATE kingdoms SET stone=stone+? WHERE id=? AND ${won}`)
+      .bind(rewardStone, kingdomId, id, ...claimed),
+    db.prepare(`UPDATE players SET gems=gems+? WHERE id=(SELECT player_id FROM kingdoms WHERE id=?) AND ${won}`)
+      .bind(rewardGems, kingdomId, id, ...claimed),
+    db.prepare(`INSERT INTO kingdom_monster_materials(kingdom_id,essence,hero_fragments)
+      SELECT ?,?,? WHERE ${won} ON CONFLICT(kingdom_id) DO UPDATE SET
+      essence=essence+excluded.essence,hero_fragments=hero_fragments+excluded.hero_fragments`)
+      .bind(kingdomId, rewardEssence, rewardFragments, id, ...claimed),
+    db.prepare(`INSERT INTO monster_hunt_daily(kingdom_id,day,elder_kills)
+      SELECT ?,strftime('%Y-%m-%d','now'),1 WHERE ${won} AND ? >= 20
+      ON CONFLICT(kingdom_id,day) DO UPDATE SET elder_kills=elder_kills+1`)
+      .bind(kingdomId, level, id, ...claimed),
     db.prepare(`INSERT INTO resource_ledger(kingdom_id,resource,amount,reason)
       SELECT ?,'food',?,'caça de Eldoria' WHERE ${won} UNION ALL
-      SELECT ?,'wood',?,'caça de Eldoria' WHERE ${won}`)
-      .bind(kingdomId, rewardFood, id, ...claimed, kingdomId, rewardWood, id, ...claimed),
+      SELECT ?,'wood',?,'caça de Eldoria' WHERE ${won} UNION ALL
+      SELECT ?,'stone',?,'caça de Eldoria' WHERE ${won} UNION ALL
+      SELECT ?,'gems',?,'caça de Eldoria' WHERE ${won}`)
+      .bind(kingdomId, rewardFood, id, ...claimed, kingdomId, rewardWood, id, ...claimed,
+        kingdomId, rewardStone, id, ...claimed, kingdomId, rewardGems, id, ...claimed),
   ];
 }
