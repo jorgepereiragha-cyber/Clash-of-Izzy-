@@ -30,7 +30,7 @@ jobs:
       name: production
     steps:
       - name: Checkout SHA aprovado na branch main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
