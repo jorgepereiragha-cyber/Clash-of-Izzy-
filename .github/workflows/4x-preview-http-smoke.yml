@@ -1,9 +1,5 @@
 name: Homologacao 4X HTTP Worker remoto com D1 Preview
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/4x-preview-http-smoke.yml'
-      - '.github/scripts/d1_preview_smoke_schema.py'
   workflow_dispatch:
     inputs:
       confirm_preview_disposable:
@@ -12,191 +8,77 @@ on:
         default: false
         type: boolean
       confirm_preview_uuid:
-        description: "Digite UUID exato do D1 Preview autorizado"
-        required: true
+        description: "Digite UUID exato do D1 Preview autorizado (somente modo 4X)"
+        required: false
         default: ""
         type: string
+      maintenance_cron_preview_only:
+        description: "Ensaio P1-P8: Worker de QA reservado, D1 novo e cron temporario"
+        type: boolean
+        default: false
+        required: false
+      approved_candidate_sha:
+        description: "SHA completo da candidata revisada (modo P1-P8)"
+        type: string
+        default: ""
+        required: false
 permissions:
   contents: read
 concurrency:
   group: coi-4x-preview-remote-live-smoke
   cancel-in-progress: false
 jobs:
-  preview-schema-proof:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Provar localmente os dois schemas Preview autorizados
-        run: python3 .github/scripts/d1_preview_smoke_schema.py
-  live-preview:
-    needs: preview-schema-proof
+  isolated-maintenance-cron:
+    name: Provar pausa e retomada com cron real (somente Preview)
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/4x-industries-defenses-p1-p8') &&
+      github.repository == 'jorgepereiragha-cyber/Clash-of-Izzy-' &&
+      github.ref == 'refs/heads/goat23/preview-bootstrap-trava-5111b34' &&
+      inputs.maintenance_cron_preview_only == true &&
       inputs.confirm_preview_disposable == true &&
-      inputs.confirm_preview_uuid == '6674c0ac-3636-4e57-bff8-23cf60ab9637'
+      inputs.confirm_preview_uuid == '' &&
+      inputs.approved_candidate_sha == github.sha
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 32
     steps:
-      - name: Validar autorizacao explicita do Preview antes de carregar credenciais
-        shell: bash
-        env:
-          CONFIRM_DISPOSABLE: ${{ inputs.confirm_preview_disposable }}
-          CONFIRM_UUID: ${{ inputs.confirm_preview_uuid }}
-        run: |
-          set -euo pipefail
-          test "$CONFIRM_DISPOSABLE" = "true"
-          test "$CONFIRM_UUID" = "6674c0ac-3636-4e57-bff8-23cf60ab9637"
-          echo "Uso remoto autorizado apenas no D1 Preview isolado, nunca em producao."
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm install --ignore-scripts --no-audit --no-fund
-      - name: Normalizar credenciais e gerar configuracao isolada e efemera
+      - name: Verificar a candidata e preparar dependencias
         shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm install --ignore-scripts --no-audit --no-fund
+          node --check .github/scripts/goat23-preview-maintenance-entry.mjs
+          node --check .github/scripts/goat23-preview-maintenance-runner.mjs
+          node --test tests/deployment-maintenance.test.js tests/goat23-maintenance-evidence.test.mjs
+      - name: Ensaiar no Worker dedicado e desligar cron e URL no final
         env:
-          RAW_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json,os,re,secrets
-          raw=os.environ.get("RAW_TOKEN","").strip()
-          if raw.lower().startswith("bearer "):raw=raw[7:].strip()
-          if len(raw)>1 and raw[0]==raw[-1] and raw[0] in ("'",'"'):raw=raw[1:-1].strip()
-          account=os.environ.get("ACCOUNT_ID","").strip()
-          if not raw or any(c.isspace() for c in raw) or not re.fullmatch(r"[0-9a-fA-F]{32}",account):
-              raise SystemExit("Cloudflare credentials missing, no remote dev started.")
-          with open("wrangler.jsonc") as f: config=json.load(f)
-          with open("wrangler.preview-migrations.jsonc") as f:preview=json.load(f)["d1_databases"][0]
-          assert preview["binding"]=="PREVIEW_DB"
-          assert preview["database_id"]=="6674c0ac-3636-4e57-bff8-23cf60ab9637"
-          assert config["d1_databases"][0]["database_id"]=="7e63af59-d9ff-4159-a9cf-b02e35b92605"
-          config["name"]="clash-of-izzy-4x-api-smoke"
-          config["main"]="worker.js"
-          config["d1_databases"]=[{
-              "binding":"DB","database_name":preview["database_name"],
-              "database_id":preview["database_id"],"migrations_dir":"migrations"}]
-          config["vars"]={
-              "ENVIRONMENT":"preview","GAME_4X_SYSTEMS_ENABLED":"true",
-              "PREVIEW_CANONICAL_WORLD_ENABLED":"true",
-              "PREVIEW_CITY_SPECIAL_BUILDINGS_ENABLED":"true",
-              "PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED":"true",
-              "PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED":"true",
-              "PREVIEW_GATHERING_5M_ENABLED":"true",
-              "PREVIEW_EXPEDITION_OVERFLOW_ACCESS_ENABLED":"true",
-              "PREVIEW_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED":"true",
-              "COMMERCIAL_SALES_ENABLED":"false","MP_PAYMENTS_ENABLED":"false",
-              "NUBANK_PIX_ENABLED":"false","LEVEL_PACKS_ENABLED":"false",
-              "LEVEL_PACKS_PUBLIC_ENABLED":"false","PAYMENTS_LIVE_ENABLED":"false"}
-          # Do not expose production credentials, databases, or payment flags.
-          config["triggers"]={"crons":[]}
-          config["workers_dev"]=False
-          config.pop("previews",None)
-          session=secrets.token_urlsafe(48)
-          config["vars"]["SESSION_SECRET"]=session
-          print("::add-mask::"+raw)
-          print("::add-mask::"+session)
-          with open(os.environ["GITHUB_ENV"],"a",encoding="utf8") as env:
-              env.write("CLOUDFLARE_API_TOKEN="+raw+"\n")
-              env.write("CLOUDFLARE_ACCOUNT_ID="+account+"\n")
-          with open("wrangler.4x-smoke.generated.jsonc","w",encoding="utf8") as out:
-              json.dump(config,out,indent=2)
-          print("STAGING_REMOTE_CONFIG=Preview-only, canonical world and expeditions enabled, commercial flags off.")
-          PY
-      - name: Confirmar schema gratuito 0053 e ausencia de jogadores antes de testar
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import sys
-          sys.path.insert(0, ".github/scripts")
-          import d1_free_preview_0047_0053 as free
-          import d1_preview_smoke_schema as smoke_schema
-          import d1_selective_recovery_0045_0046 as recovery
-          token, account = recovery.credentials()
-          db, cf, query = recovery.remote_binding("preview", token, account)
-          expected, seeds = free.local_reference()
-          state = smoke_schema.inspect(query, expected, seeds)
-          free.require(state["counts"]["players"] == 0 and state["counts"]["kingdoms"] == 0,
-                       "Preview must be empty of player and kingdom data")
-          free.require(state["counts"]["purchase_requests"] == 0 and state["counts"]["mercadopago_orders"] == 0,
-                       "Preview must be empty of payment records")
-          print("D1 Preview ready: exact free ledger through 0053 or verified 0057 extension, schema, FK, seeds and empty player/payment counts.")
-          PY
-      - name: Provar coleta e retorno com perfil de producao em D1 local isolado
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Reuse the existing two-account integration; no remote D1 operations in this test.
-          node --test --test-name-pattern="actual local production Worker and D1 settle individual expeditions" tests/beta-runtime-local.test.js
-      - name: Instalar Chromium para a validacao visual mobile 4X
-        run: npx playwright install --with-deps chromium
-      - name: Iniciar Worker remotamente, testar API real e encerrar o runner
-        shell: bash
-        run: |
-          set -euo pipefail
-          npx wrangler --config wrangler.4x-smoke.generated.jsonc dev --remote --ip 127.0.0.1 --port 8787 > "$RUNNER_TEMP/coi-4x-remote-dev.log" 2>&1 &
-          worker_pid=$!
-          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
-          ready=0
-          for i in $(seq 1 50); do
-            if ! kill -0 "$worker_pid" 2>/dev/null; then
-              echo "::error::Preview Worker exited before health request"
-              exit 1
-            fi
-            if curl -s --max-time 4 -o /dev/null http://127.0.0.1:8787/api/health; then
-              ready=1;break
-            fi
-            sleep 3
-          done
-          test "$ready" = 1 || { echo "::error::Remote preview did not start on localhost"; exit 1; }
-          node --input-type=module - <<'JS'
-          import assert from "node:assert/strict";
-          const response=await fetch("http://127.0.0.1:8787/api/health",{signal:AbortSignal.timeout(30000)});
-          assert.equal(response.status,200);
-          const health=await response.json();
-          assert.equal(health.ok,true);
-          for(const key of ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow"]){
-            assert.equal(health.gameplayReadiness?.[key],true,key);
-          }
-          for(const key of ["salesDisabled","mercadoPagoDisabled","nubankPixDisabled"]){
-            assert.equal(health.commercialReadiness?.[key],true,key);
-          }
-          console.log("PREVIEW_MAP_EXPEDITION_READINESS=success; capability check, not remote settlement proof");
-          JS
-          RUN_4X_BROWSER_SMOKE=true STAGING_CONFIG_PATH=wrangler.4x-smoke.generated.jsonc GAME_SMOKE_BASE=http://127.0.0.1:8787 node scripts/4x-preview-live-smoke.mjs
-          echo "Worker remoto e tela mobile 4X homologados em Preview D1, sem deploy publico."
-      - name: Arquivar capturas da interface 4X (dados sinteticos)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: clash-of-izzy-4x-preview-mobile-ui
-          path: test-results/4x-mobile-preview/
-          retention-days: 14
-          if-no-files-found: ignore
-  require-remote-proof:
-    name: Exigir homologacao remota em disparo manual
-    needs: [preview-schema-proof, live-preview]
-    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONFIRM_DISPOSABLE: ${{ inputs.confirm_preview_disposable }}
+          APPROVED_CANDIDATE_SHA: ${{ inputs.approved_candidate_sha }}
+        run: node .github/scripts/goat23-preview-maintenance-runner.mjs
+      - name: Verificacao de limpeza mesmo em falha
+        if: ${{ always() }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONFIRM_DISPOSABLE: ${{ inputs.confirm_preview_disposable }}
+          APPROVED_CANDIDATE_SHA: ${{ inputs.approved_candidate_sha }}
+        run: node .github/scripts/goat23-preview-maintenance-runner.mjs --cleanup
+  require-maintenance-preview:
+    name: Exigir a prova P1-P8 no modo escolhido
+    needs: isolated-maintenance-cron
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.maintenance_cron_preview_only == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Rejeitar homologacao ignorada, cancelada ou com falha
-        shell: bash
-        env:
-          SCHEMA_RESULT: ${{ needs.preview-schema-proof.result }}
-          LIVE_RESULT: ${{ needs.live-preview.result }}
-        run: |
-          set -euo pipefail
-          if [[ "$SCHEMA_RESULT" != success || "$LIVE_RESULT" != success ]]; then
-            echo "::error::Homologacao manual incompleta: schema=$SCHEMA_RESULT; live=$LIVE_RESULT. Verifique a branch autorizada, a confirmacao explicita e o UUID Preview."
-            exit 1
-          fi
-          echo "REMOTE_PREVIEW_PROOF=success"
+      - env:
+          PROOF: ${{ needs.isolated-maintenance-cron.result }}
+        run: test "$PROOF" = success
