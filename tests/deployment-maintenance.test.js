@@ -68,3 +68,29 @@ test("P8: health reports maintenance without weakening existing checks", () => {
   assert.match(workerSource,/const ready=checks\.database&&checks\.session&&checks\.schema;/);
   assert.match(workerSource,/\}\},ready\?200:503\)/);
 });
+
+test("P8 realtime: existing socket can pong but paused room cannot mutate ticket storage", async()=>{
+  const {EldoriaRoom}=await import("../eldoria-room.js");
+  const writes=[];
+  const messages=[];
+  const socket={send:value=>messages.push(JSON.parse(value)),close(){}};
+  const storage={
+    list:async()=>new Map([["expired",{expiresAt:1}]]),
+    delete:async key=>writes.push(["delete",key]),
+    setAlarm:async at=>writes.push(["setAlarm",at]),
+    put:async()=>assert.fail("unexpected ticket write"),
+    transaction:async()=>assert.fail("unexpected ticket consume")
+  };
+  const env={...preview};
+  const room=new EldoriaRoom({storage,getWebSockets:()=>[socket]},env);
+  await room.alarm();
+  await room.alarm();
+  const blocked=await room.fetch(new Request(origin+"/ticket",{method:"POST",headers:{"X-COI-Player-Id":"izzy_"+"a".repeat(32)}}));
+  assert.equal(blocked.status,503);
+  await room.webSocketMessage(socket,'{"type":"ping"}');
+  assert.equal(messages.at(-1).type,"pong");
+  assert.deepEqual(writes,[]);
+  env.PREVIEW_DEPLOYMENT_MAINTENANCE_MODE="false";
+  await room.alarm();
+  assert.deepEqual(writes,[["delete","expired"]]);
+});

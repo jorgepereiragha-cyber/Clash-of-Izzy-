@@ -5,7 +5,7 @@ Este patch não ativa manutenção, não migra D1, não publica Worker e não al
 - Ausente ou diferente de `"true"`: modo normal. Preview e produção usam variáveis distintas; o beta não muda.
 - Em manutenção: apenas `GET /api/health` é aceito na entrada dinâmica do Worker. Assets estáticos servidos diretamente por Cloudflare são leitura. A saúde real não é mascarada: 200 quando o banco está pronto, 503 se não estiver, sempre com `maintenance:true` no ambiente pausado.
 - Bloqueia entradas dinâmicas antes de autenticação, limites, sessões e conciliação. A função agendada retorna antes de acessar D1. Versões de Worker anteriores em voo não são canceladas: aguardar a drenagem e medir escritas depois.
-- Ensaiar com D1 descartável de Preview: ligar, verificar health e os 503, avançar pelo menos dois ciclos de cron com dados sintéticos vencidos e conferir que não houve escrita; desligar e provar retomada e quitação única. O teste local não substitui esse ensaio.
+- Ensaiar com D1 descartável de Preview: ligar, verificar health e os 503, avançar pelo menos dois ciclos de cron com dados sintéticos vencidos e conferir que não houve escrita; desligar e provar retomada e quitação única. O teste local não substitui esse ensaio. Incluir uma sessão realtime já aberta e tickets pendentes: o alarme da sala deve ficar sem escritas na pausa; pings existentes não escrevem estado. Após reabrir, o próximo ticket agenda a limpeza acumulada.
 
 ## Antes de abrir a janela real
 
