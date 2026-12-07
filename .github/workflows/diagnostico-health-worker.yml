@@ -227,3 +227,43 @@ jobs:
           if not (page_ok and results["/api/beta/access/status"]==401 and results["/api/beta/invite/redeem"]==405 and results["/kingdom.html"]==302):
               raise SystemExit("Contrato de acesso beta divergente; nenhuma escrita realizada.")
           PY
+
+      - name: Diagnosticar contrato publico de distribuicao Android (somente GET)
+        if: ${{ github.event_name == 'push' && matrix.endpoint == 'https://clash-of-izzy.jorgepereiragha.workers.dev/api/health' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, subprocess, tempfile, pathlib, re
+          from urllib.parse import urljoin
+          worker="https://clash-of-izzy.jorgepereiragha.workers.dev"
+          portal="https://clash-of-izzy-portal.jorgepereiragha.workers.dev"
+          with tempfile.TemporaryDirectory() as tmp:
+              for base in (worker,portal):
+                  for path in ("/","/index.html","/portal.html","/releases/latest"):
+                      body=pathlib.Path(tmp)/"body"
+                      headers=pathlib.Path(tmp)/"headers"
+                      status=int(subprocess.check_output(["curl","--silent","--show-error","--max-time","15","--max-redirs","0","-A","Clash-of-Izzy-production-smoke/1.0","-H","Cache-Control: no-cache","-D",str(headers),"-o",str(body),"-w","%{http_code}",base+path],text=True))
+                      h={}
+                      for line in headers.read_text(errors="replace").splitlines():
+                          if ":" in line:
+                              k,v=line.split(":",1);h[k.lower()]=v.strip()
+                      raw=body.read_bytes()[:2000000].decode("utf-8",errors="replace")
+                      dest=urljoin(base+path,h.get("location","")) if h.get("location") else None
+                      allowed=[b+p for b in (worker,portal) for p in ("/","/index.html","/portal.html","/portal")]
+                      result={"target":"worker" if base==worker else "portal","path":path,"status":status,
+                        "redirect":dest if dest in allowed else "other" if dest else None,
+                        "html":"text/html" in h.get("content-type","").lower(),
+                        "goat23":"GOAT 23" in raw,"legacyIzzy":"CLASH OF IZZY" in raw.upper(),
+                        "portalLink":'href="/portal.html"' in raw,"apkButton":'id="download-apk"' in raw,
+                        "releaseLookup":"releases/latest" in raw,"sha256":".sha256" in raw,
+                        "legacySignup":'id="beta-signup-form"' in raw}
+                      if path=="/releases/latest" and status==200:
+                          try:
+                              data=json.loads(raw)
+                              assets=data.get("assets",[]) if isinstance(data,dict) else []
+                              result["apkAssetCount"]=sum(isinstance(a,dict) and str(a.get("name","")).endswith(".apk") for a in assets)
+                              result["checksumAssetCount"]=sum(isinstance(a,dict) and str(a.get("name","")).endswith(".sha256") for a in assets)
+                          except (ValueError,TypeError):result["releaseJsonInvalid"]=True
+                      print("PUBLIC_DISTRIBUTION="+json.dumps(result,sort_keys=True))
+          PY
