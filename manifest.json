@@ -1,8 +1,8 @@
 {
   "id": "/kingdom.html",
-  "name": "GOAT 23",
-  "short_name": "GOAT 23",
-  "description": "Construa seu reino, fortaleça seu exército e dispute territórios em GOAT 23.",
+  "name": "Clash of Izzy",
+  "short_name": "Izzy",
+  "description": "Construa seu reino, fortaleça seu exército e dispute o Trono em Clash of Izzy.",
   "start_url": "/kingdom.html",
   "scope": "/",
   "display": "standalone",
