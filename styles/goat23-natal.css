@@ -1,0 +1,40 @@
+/* Festa das Luzes de Inverno — Clash of Izzy. Paleta: azul-noite, aurora e dourado.
+   Mesma linguagem do pacote visual (HUD escuro, dourado, rótulos legíveis em 390 px). */
+:root {
+  --natal-noite: #0b1530;
+  --natal-aurora: #4de3b1;
+  --natal-gelo: #9fd8ff;
+  --natal-ouro: #f5c542;
+  --natal-texto: #f4f1e6;
+  --natal-fundo: #101c3a;
+}
+.natal-banner {
+  width: 100%;
+  border-radius: 12px;
+  display: block;
+  border: 1px solid rgba(245, 197, 66, .45);
+}
+.natal-painel {
+  background: var(--natal-fundo);
+  color: var(--natal-texto);
+  border: 1px solid rgba(159, 216, 255, .25);
+  border-radius: 12px;
+  padding: 16px;
+  font-family: system-ui, sans-serif;
+}
+.natal-titulo { color: var(--natal-ouro); margin: 0 0 4px; font-size: 20px; }
+.natal-subtitulo { color: var(--natal-gelo); margin: 0 0 12px; font-size: 13px; }
+.natal-barra { height: 10px; border-radius: 6px; background: #0b1530; overflow: hidden; }
+.natal-barra > span { display: block; height: 100%; background: linear-gradient(90deg, var(--natal-aurora), var(--natal-ouro)); }
+.natal-marcos { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.natal-marcos li {
+  display: flex; justify-content: space-between; gap: 12px;
+  border: 1px solid rgba(159, 216, 255, .2); border-radius: 8px; padding: 8px 10px;
+  font-size: 14px;
+}
+.natal-marcos li.resgatado { opacity: .55; }
+.natal-estrelas { color: var(--natal-ouro); font-weight: 700; white-space: nowrap; }
+@media (max-width: 390px) {
+  .natal-titulo { font-size: 18px; }
+  .natal-marcos li { font-size: 13px; }
+}
