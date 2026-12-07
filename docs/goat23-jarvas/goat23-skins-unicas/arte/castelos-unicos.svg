@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+<!-- GOAT 23 — Castelos únicos: 1 símbolo por skin de castelo (ids 1-9 e 12).
+     Arte original, desenhada para este pacote. Cada skin tem GEOMETRIA própria
+     (torres, telhado, portão, bandeiras, props) — não é só troca de paleta.
+     Uso: <svg><use href="castelos-unicos.svg#goat23-skin-1"/></svg>
+     viewBox de cada símbolo: 0 0 320 200. -->
+<defs>
+  <linearGradient id="ceu1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2d9a0"/><stop offset="1" stop-color="#e8b96a"/></linearGradient>
+  <linearGradient id="ceu7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe9f5"/><stop offset="1" stop-color="#e8fbff"/></linearGradient>
+  <linearGradient id="ceu9" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2350"/><stop offset="1" stop-color="#6b4fa3"/></linearGradient>
+</defs>
+
+<!-- skin 1 — Castelo clássico: torreão central, 4 torres redondas, bandeiras douradas -->
+<symbol id="goat23-skin-1" viewBox="0 0 320 200">
+  <title>GOAT 23 — Skin 1: Castelo Clássico</title>
+  <rect width="320" height="200" fill="url(#ceu1)"/>
+  <path d="M0 170 L320 170 L320 200 L0 200 Z" fill="#7a9b4f"/>
+  <rect x="40" y="90" width="240" height="80" fill="#c7a86f"/>
+  <path d="M40 90 h30 v-14 h14 v14 h16 v-14 h14 v14 h16 v-14 h14 v14 h16 v-14 h14 v14 h16 v-14 h14 v14 h16 v-14 h14 v14 h16 v-14 h14 v14 Z" fill="#ead5a3"/>
+  <circle cx="60" cy="70" r="22" fill="#c7a86f"/><path d="M38 70 L82 70 L72 40 L48 40 Z" fill="#9b6627"/>
+  <circle cx="260" cy="70" r="22" fill="#c7a86f"/><path d="M238 70 L282 70 L272 40 L248 40 Z" fill="#9b6627"/>
+  <rect x="130" y="30" width="60" height="140" fill="#c7a86f"/><path d="M130 30 L190 30 L160 4 Z" fill="#9b6627"/>
+  <rect x="150" y="120" width="20" height="50" fill="#5a3828"/><path d="M150 120 a10 10 0 0 1 20 0 Z" fill="#5a3828"/>
+  <rect x="155" y="0" width="3" height="18" fill="#8d401f"/><path d="M158 2 L182 8 L158 14 Z" fill="#f1d078"/>
+  <circle cx="100" cy="120" r="8" fill="#f6dc92"/><circle cx="220" cy="120" r="8" fill="#f6dc92"/>
+</symbol>
+
+<!-- skin 2 — Torres quadradas de vigia, telhado azul-ardósia, estandarte azul -->
+<symbol id="goat23-skin-2" viewBox="0 0 320 200">
+  <title>GOAT 23 — Skin 2: Vigia Azul</title>
+  <rect width="320" height="200" fill="#cfe3f2"/>
+  <path d="M0 170 L320 170 L320 200 L0 200 Z" fill="#5f7f95"/>
+  <rect x="30" y="60" width="34" height="110" fill="#d2d0c5"/><path d="M30 60 L64 60 L58 34 L36 34 Z" fill="#264d77"/>
+  <rect x="256" y="60" width="34" height="110" fill="#d2d0c5"/><path d="M256 60 L290 60 L284 34 L262 34 Z" fill="#264d77"/>
+  <rect x="90" y="100" width="140" height="70" fill="#d2d0c5"/>
+  <path d="M90 100 L230 100 L230 92 L90 92 Z" fill="#f1ead4"/>
+  <rect x="120" y="46" width="80" height="124" fill="#d2d0c5"/><path d="M120 46 L200 46 L186 14 L134 14 Z" fill="#264d77"/>
+  <rect x="152" y="128" width="16" height="42" fill="#17385f"/>
+  <rect x="158" y="0" width="3" height="16" fill="#17385f"/><path d="M161 2 L186 8 L161 14 Z" fill="#e4bd68"/>
+  <rect x="36" y="80" width="22" height="14" fill="#264d77"/><rect x="262" y="80" width="22" height="14" fill="#264d77"/>
+</symbol>
+
+<!-- skin 3 — Muralha de pedra bruta, portão de madeira reforçada, tochas -->
+<symbol id="goat23-skin-3" viewBox="0 0 320 200">
+  <title>GOAT 23 — Skin 3: Pedra Bruta</title>
+  <rect width="320" height="200" fill="#d8c9a8"/>
+  <path d="M0 172 L320 172 L320 200 L0 200 Z" fill="#6f7a4a"/>
+  <path d="M20 172 L20 96 L60 84 L60 172 Z" fill="#887767"/>
+  <path d="M260 172 L260 96 L300 84 L300 172 Z" fill="#887767"/>
+  <rect x="60" y="110" width="200" height="62" fill="#887767"/>
+  <path d="M60 110 l10 -8 10 8 10 -8 10 8 10 -8 10 8 10 -8 10 8 10 -8 10 8 10 -8 10 8 10 -8 10 8 10 -8 10 8 10 -8 10 8 10 -8 10 8 10 -8 10 8 Z" fill="#b69b75"/>
+  <rect x="140" y="118" width="40" height="54" fill="#5a3828"/><path d="M140 118 L180 118 L180 126 L140 126 Z" fill="#3a2418"/>
+  <circle cx="120" cy="100" r="5" fill="#f5a623"/><path d="M120 92 L124 84 L128 92 Z" fill="#f5a623"/>
+  <circle cx="200" cy="100" r="5" fill="#f5a623"/><path d="M200 92 L204 84 L208 92 Z" fill="#f5a623"/>
+  <path d="M30 96 L50 96 L40 78 Z" fill="#5a2724"/><path d="M270 96 L290 96 L280 78 Z" fill="#5a2724"/>
+</symbol>
+
+<!-- skin 4 — Torres com cúpulas violeta, vitrais, bandeira lilás -->
+<symbol id="goat23-skin-4" viewBox="0 0 320 200">
+  <title>GOAT 23 — Skin 4: Cúpulas Violeta</title>
+  <rect width="320" height="200" fill="#e6dcf5"/>
+  <path d="M0 170 L320 170 L320 200 L0 200 Z" fill="#8a7fb8"/>
+  <rect x="70" y="90" width="180" height="80" fill="#aaa2c8"/>
+  <rect x="80" y="60" width="26" height="110" fill="#aaa2c8"/><path d="M80 60 a13 16 0 0 1 26 0 Z" fill="#5a4b8c"/>
+  <rect x="214" y="60" width="26" height="110" fill="#aaa2c8"/><path d="M214 60 a13 16 0 0 1 26 0 Z" fill="#5a4b8c"/>
+  <rect x="140" y="40" width="40" height="130" fill="#aaa2c8"/><path d="M140 40 a20 24 0 0 1 40 0 Z" fill="#5a4b8c"/>
+  <circle cx="160" cy="16" r="4" fill="#e2caef"/>
+  <path d="M152 128 a8 12 0 0 1 16 0 Z" fill="#342d6f"/>
+  <rect x="100" y="110" width="14" height="20" fill="#e8d7f4"/><rect x="206" y="110" width="14" height="20" fill="#e8d7f4"/>
+  <rect x="158" y="0" width="3" height="14" fill="#342d6f"/><path d="M161 2 L180 6 L161 12 Z" fill="#e2caef"/>
+</symbol>
+
+<!-- skin 5 — Castelo costeiro: ameias claras, farol pequeno, cordas e âncoras -->
+<symbol id="goat23-skin-5" viewBox="0 0 320 200">
+  <title>GOAT 23 — Skin 5: Castelo Costeiro</title>
+  <rect width="320" height="200" fill="#bfe0ea"/>
+  <path d="M0 168 L320 168 L320 200 L0 200 Z" fill="#3e6b91"/>
+  <path d="M0 176 q40 -8 80 0 t80 0 t80 0 t80 0 L320 200 L0 200 Z" fill="#7fb3d5"/>
+  <rect x="90" y="100" width="140" height="68" fill="#9fb8ca"/>
+  <path d="M90 100 h20 v-10 h14 v10 h16 v-10 h14 v10 h16 v-10 h14 v10 h16 v-10 h14 v10 h16 v-10 h14 v10 Z" fill="#d9e8ee"/>
+  <rect x="40" y="70" width="22" height="98" fill="#d9e8ee"/><circle cx="51" cy="62" r="10" fill="#f5d76e"/>
+  <rect x="258" y="70" width="22" height="98" fill="#d9e8ee"/><circle cx="269" cy="62" r="10" fill="#f5d76e"/>
+  <rect x="148" y="126" width="24" height="42" fill="#264869"/>
+  <path d="M100 140 q20 14 40 0" stroke="#264869" stroke-width="3" fill="none"/>
+  <circle cx="200" cy="140" r="7" fill="none" stroke="#c2e1ec" stroke-width="3"/>
+</symbol>
+
+<!-- skin 6 — Fortaleza do deserto: telhado terracota, brasas, estandarte vermelho -->
+<symbol id="goat23-skin-6" viewBox="0 0 320 200">
+  <title>GOAT 23 — Skin 6: Fortaleza do Deserto</title>
+  <rect width="320" height="200" fill="#f2c68a"/>
+  <circle cx="270" cy="36" r="22" fill="#f5cf63"/>
+  <path d="M0 170 L320 170 L320 200 L0 200 Z" fill="#c98a4b"/>
+  <path d="M30 170 L30 100 L90 100 L90 170 Z" fill="#d29b65"/>
+  <path d="M230 170 L230 100 L290 100 L290 170 Z" fill="#d29b65"/>
+  <path d="M30 100 L90 100 L80 76 L40 76 Z" fill="#9e3d27"/>
+  <path d="M230 100 L290 100 L280 76 L240 76 Z" fill="#9e3d27"/>
+  <rect x="110" y="80" width="100" height="90" fill="#d29b65"/><path d="M110 80 L210 80 L190 44 L130 44 Z" fill="#9e3d27"/>
+  <rect x="150" y="128" width="20" height="42" fill="#7c241f"/>
+  <path d="M60 84 q6 -10 0 -18 q-6 8 0 18 Z" fill="#f5a623"/><path d="M260 84 q6 -10 0 -18 q-6 8 0 18 Z" fill="#f5a623"/>
+  <rect x="158" y="22" width="3" height="24" fill="#7c241f"/><path d="M161 24 L184 30 L161 38 Z" fill="#ffe3a1"/>
+</symbol>
+
+<!-- skin 7 — Castelo de gelo: torres cristalinas, telhado azul-gelo, flâmulas brancas -->
+<symbol id="goat23-skin-7" viewBox="0 0 320 200">
+  <title>GOAT 23 — Skin 7: Castelo de Gelo</title>
+  <rect width="320" height="200" fill="url(#ceu7)"/>
+  <path d="M0 172 L320 172 L320 200 L0 200 Z" fill="#a8d8e8"/>
+  <path d="M60 172 L60 90 L90 60 L120 90 L120 172 Z" fill="#b4e1ec"/>
+  <path d="M200 172 L200 90 L230 60 L260 90 L260 172 Z" fill="#b4e1ec"/>
+  <path d="M120 172 L120 70 L160 30 L200 70 L200 172 Z" fill="#e8fbff"/>
+  <path d="M160 30 L176 62 L160 54 L144 62 Z" fill="#38819b"/>
+  <path d="M90 60 L104 84 L90 76 L76 84 Z" fill="#38819b"/>
+  <path d="M230 60 L244 84 L230 76 L216 84 Z" fill="#38819b"/>
+  <rect x="150" y="130" width="20" height="42" fill="#174e68"/>
+  <path d="M40 172 l14 -18 14 18 Z" fill="#d7fbff"/><path d="M266 172 l14 -18 14 18 Z" fill="#d7fbff"/>
+</symbol>
+
+<!-- skin 8 — (paleta verificada no repo) Castelo da aurora: torres gêmeas com telhado em leque -->
+<symbol id="goat23-skin-8" viewBox="0 0 320 200">
+  <title>GOAT 23 — Skin 8: Torres da Aurora</title>
+  <rect width="320" height="200" fill="#f7e3c8"/>
+  <path d="M0 170 L320 170 L320 200 L0 200 Z" fill="#7a9b6f"/>
+  <path d="M70 170 L70 70 L100 40 L130 70 L130 170 Z" fill="#c9a06a"/>
+  <path d="M190 170 L190 70 L220 40 L250 70 L250 170 Z" fill="#c9a06a"/>
+  <path d="M70 70 L100 40 L130 70 L118 70 L100 52 L82 70 Z" fill="#8a5a2b"/>
+  <path d="M190 70 L220 40 L250 70 L238 70 L220 52 L202 70 Z" fill="#8a5a2b"/>
+  <rect x="110" y="110" width="100" height="60" fill="#c9a06a"/>
+  <path d="M110 110 a25 25 0 0 1 50 0 Z" fill="#e8c88a"/>
+  <path d="M160 110 a25 25 0 0 1 50 0 Z" fill="#e8c88a" opacity="0.7"/>
+  <rect x="152" y="130" width="16" height="40" fill="#5a3a20"/>
+  <circle cx="100" cy="100" r="6" fill="#f1d078"/><circle cx="220" cy="100" r="6" fill="#f1d078"/>
+</symbol>
+
+<!-- skin 9 — (paleta verificada no repo) Castelo do bosque: paliçada e telhado de folha -->
+<symbol id="goat23-skin-9" viewBox="0 0 320 200">
+  <title>GOAT 23 — Skin 9: Fortaleza do Bosque</title>
+  <rect width="320" height="200" fill="#cfe8b8"/>
+  <path d="M0 170 L320 170 L320 200 L0 200 Z" fill="#5a7a3a"/>
+  <circle cx="30" cy="120" r="26" fill="#4a7a2e"/><circle cx="292" cy="120" r="26" fill="#4a7a2e"/>
+  <rect x="60" y="100" width="200" height="70" fill="#8a6a42"/>
+  <path d="M60 100 h14 v-12 h12 v12 h14 v-12 h12 v12 h14 v-12 h12 v12 h14 v-12 h12 v12 h14 v-12 h12 v12 h14 v-12 h12 v12 h14 v-12 h12 v12 Z" fill="#6a4e2e"/>
+  <path d="M110 100 L210 100 L190 60 L130 60 Z" fill="#3f7a2e"/>
+  <path d="M130 60 L190 60 L160 34 Z" fill="#2e5a20"/>
+  <rect x="148" y="126" width="24" height="44" fill="#3a2a18"/>
+  <path d="M90 130 q10 -16 20 0" stroke="#2e5a20" stroke-width="3" fill="none"/>
+  <path d="M210 130 q10 -16 20 0" stroke="#2e5a20" stroke-width="3" fill="none"/>
+</symbol>
+
+<!-- skin 12 — Cidadela sombria: 3 torres pontudas, janelas roxas, lua (reusa tema de goat23-comparacao-cok, com geometria própria) -->
+<symbol id="goat23-skin-12" viewBox="0 0 320 200">
+  <title>GOAT 23 — Skin 12: Cidadela Sombria</title>
+  <rect width="320" height="200" fill="url(#ceu9)"/>
+  <circle cx="268" cy="34" r="18" fill="#e8d7f4"/>
+  <path d="M0 172 L320 172 L320 200 L0 200 Z" fill="#241a3a"/>
+  <path d="M50 172 L50 80 L80 40 L110 80 L110 172 Z" fill="#1c1430"/>
+  <path d="M130 172 L130 50 L160 10 L190 50 L190 172 Z" fill="#241a3a"/>
+  <path d="M210 172 L210 80 L240 40 L270 80 L270 172 Z" fill="#1c1430"/>
+  <rect x="72" y="110" width="10" height="18" fill="#b06fd6"/>
+  <rect x="155" y="90" width="10" height="18" fill="#b06fd6"/>
+  <rect x="232" y="110" width="10" height="18" fill="#b06fd6"/>
+  <rect x="148" y="132" width="24" height="40" fill="#0e0a1c"/>
+  <path d="M100 172 q20 -14 40 0" stroke="#6b4fa3" stroke-width="3" fill="none"/>
+  <path d="M180 172 q20 -14 40 0" stroke="#6b4fa3" stroke-width="3" fill="none"/>
+</symbol>
+</svg>

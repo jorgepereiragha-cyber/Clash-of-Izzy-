@@ -69,7 +69,7 @@ test("tema compartilhado define tokens da marca e acessibilidade básica", async
 });
 
 
-test("portal de download apresenta o emblema original com herói e espada", async () => {
+test("portal de download apresenta a arte GOAT 23 e preserva o emblema original", async () => {
   const portal = await readFile(new URL("../portal.html", import.meta.url), "utf8");
   const art = await readFile(new URL("../assets/brand/hero-emblem.svg", import.meta.url), "utf8");
   assert.match(portal, /src="\/assets\/brand\/goat23-king\.webp"/);

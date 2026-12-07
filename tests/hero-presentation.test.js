@@ -280,3 +280,47 @@ test("metadados sazonais não sobrescrevem a raridade do catálogo normal",()=>{
  const card=heroView({hero_key:"kael_sunwarden",rarity:"blue",seasonal_rarity:"mythic"});
  assert.equal(card.rarity_label,HERO_RARITY.blue.label);
 });
+
+test("70 hero keys resolve the same portrait in the server card and playable manifest; seasonal stats use D1 seeds",async()=>{
+ const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
+ const manifest=JSON.parse(await read("assets/3d/manifest.json")).entityArt.heroes;
+ const sql=await read("migrations/0019_valhalla_mode.sql");
+ const rows=[...sql.matchAll(/^\s*\('(odin_awakened|thor_ragnarok|freya_vanir|loki_chaos|valhalla_king)','([^']+)','([^']+)','([^']+)','(\{[^']+\})',(\d+)\)[,;]/gm)];
+ assert.equal(rows.length,5);
+ const cards=Object.entries(HERO_TEMPLATES).map(([hero_key,template])=>heroView({hero_key,rarity:template.rarity,level:1,stars:1}));
+ for(const [,hero_key,name,rarity,description,stats,baseLevel] of rows){
+  const card=heroView({hero_key,rarity:"purple",level:Number(baseLevel),stars:1,seasonal_hero_name:name,seasonal_rarity:rarity,seasonal_description:description,seasonal_stats_json:stats,seasonal_base_level:Number(baseLevel)});
+  assert.deepEqual(card.stats,JSON.parse(stats),hero_key+" must use authoritative seed values");
+  cards.push(card);
+ }
+ assert.equal(cards.length,70);
+ assert.deepEqual(cards.map(c=>c.hero_key).sort(),Object.keys(manifest).sort());
+ assert.equal(new Set(cards.map(c=>c.portrait_symbol)).size,70);
+ for(const card of cards){
+  assert.equal(manifest[card.hero_key].canvas2d.symbol,card.portrait_symbol,card.hero_key);
+  for(const attr of ["hp","attack","defense","speed"])assert.ok(Number.isFinite(card.stats[attr])&&card.stats[attr]>0,card.hero_key+":"+attr);
+ }
+});
+
+test("Valhalla cards expose their canonical roles and individual identity without new combat effects",()=>{
+ const expected=[
+  ["odin_awakened","infantaria","Corvos do Destino"],
+  ["thor_ragnarok","infantaria","Trovão Antigo"],
+  ["freya_vanir","suporte","Aurora Vanir"],
+  ["loki_chaos","arqueiro","Sombra do Ardil"],
+  ["valhalla_king","cavalaria","Trono Estelar"]
+ ];
+ for(const [hero_key,role,skill] of expected){
+  const row={hero_key,rarity:"purple",level:5,stars:1};
+  const card=heroView(row);
+  assert.equal(card.type,role);
+  assert.equal(card.skill,skill);
+  assert.equal(card.skill_power,1);
+  assert.equal(card.talent.role,role);
+  assert.deepEqual(card.combat_bonuses,getHeroCombatBonuses(row));
+ }
+ const unknown=heroView({hero_key:"not_registered"});
+ assert.equal(unknown.skill,"Habilidade não catalogada");
+ assert.equal(unknown.talent,null);
+ assert.deepEqual(unknown.stats,{});
+});

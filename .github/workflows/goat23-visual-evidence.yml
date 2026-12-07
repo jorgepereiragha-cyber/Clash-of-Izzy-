@@ -1,0 +1,59 @@
+name: GOAT 23 visual evidence (local only)
+on:
+  push:
+    branches: [goat23/avancar-tudo]
+    paths:
+      - '.github/workflows/goat23-visual-evidence.yml'
+      - 'assets/**'
+      - 'styles/**'
+      - 'scripts/**'
+      - 'kingdom.html'
+      - 'world.html'
+      - 'world-map*.js'
+      - 'equipment-ui.html'
+      - 'equipment-system.js'
+      - 'market.html'
+      - 'hero-catalog.js'
+      - 'hero-expansion.js'
+      - 'hero-identities.js'
+      - 'dragon-catalog.js'
+      - 'equipment-styles.css'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/e2e/**'
+permissions:
+  contents: read
+concurrency:
+  group: goat23-visual-evidence
+  cancel-in-progress: true
+jobs:
+  mobile-visual-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit
+      - name: Verify asset integrity and licensing
+        run: npm run assets:validate
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Prepare disposable local database
+        run: npm run db:migrate:local
+      - name: Capture real game UI using synthetic player fixtures
+        run: npm run test:e2e -- tests/e2e/goat23-game-art.spec.js tests/e2e/visual-world-map.spec.js tests/e2e/mobile-kingdom-render.spec.js tests/e2e/hero-gallery.spec.js tests/e2e/marketplace.spec.js
+      - name: Archive actual browser evidence, including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goat23-visual-evidence
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 7

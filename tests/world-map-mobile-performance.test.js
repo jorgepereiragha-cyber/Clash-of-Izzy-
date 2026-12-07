@@ -382,6 +382,7 @@ async function castleTestThree(t){
  class ConeGeometry{constructor(r,h,sides){this.height=h;}dispose(){}}
  class CylinderGeometry{constructor(rt,rb,h,sides){this.height=h;}dispose(){}}
  class TorusGeometry{constructor(radius,tube){this.height=2*(radius+tube);}dispose(){}}
+ class OctahedronGeometry{constructor(radius){this.height=2*radius;}dispose(){}}
  class MeshStandardMaterial{dispose(){}}
  class Mesh extends Object3D{constructor(geometry,material){super();Object.assign(this,{geometry,material,isMesh:true});}}
  class InstancedMesh extends Mesh{
@@ -403,12 +404,13 @@ async function castleTestThree(t){
    visit(root);this.max={y:max};return this;
   }
  }
- return {Object3D,Group,BoxGeometry,ConeGeometry,CylinderGeometry,TorusGeometry,MeshStandardMaterial,Mesh,InstancedMesh,Box3};
+ return {Object3D,Group,BoxGeometry,ConeGeometry,CylinderGeometry,TorusGeometry,OctahedronGeometry,MeshStandardMaterial,Mesh,InstancedMesh,Box3};
 }
 test("map citadels gain four distinct silhouettes with bounded batched stonework",async(t)=>{
  const THREE=await castleTestThree(t);
  const {runInNewContext}=await import("node:vm");
- const {worldCastleTier}=await import("../scripts/world-map-visual-state.js");
+ const {worldCastleTier,worldCastlePrestige}=await import("../scripts/world-map-visual-state.js");
+ const {castleSkinSilhouette}=await import("../scripts/castle-skin-visuals.js");
  const scene=await read("world-map-3d.js");
  const start=scene.indexOf("function castleStonework("),end=scene.indexOf("function createRoyalThrone(",start);
  assert.ok(start>=0&&end>start);
@@ -416,7 +418,7 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
  const skin={wall:new THREE.MeshStandardMaterial(),wallLight:materials.stoneLight,roof:materials.roof,banner:materials.banner,accent:materials.gold};
  const mesh=(geometry,material,parent,x,y,z)=>{const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m;};
  for(const quality of ["low","balanced","high"]){
-  const create=runInNewContext(scene.slice(start,end)+"\ncreateCastle",{THREE,quality,worldCastleTier,terrainHeight:()=>0,shared:materials,castleSkinMaterials:{2:skin},box:(p,w,h,d,m,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,p,x,y,z),cone:(p,r,h,m,x,y,z,n)=>mesh(new THREE.ConeGeometry(r,h,n),m,p,x,y,z)});
+  const create=runInNewContext(scene.slice(start,end)+"\ncreateCastle",{THREE,quality,worldCastleTier,worldCastlePrestige,castleSkinSilhouette,terrainHeight:()=>0,shared:materials,castleSkinMaterials:{2:skin},box:(p,w,h,d,m,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,p,x,y,z),cone:(p,r,h,m,x,y,z,n)=>mesh(new THREE.ConeGeometry(r,h,n),m,p,x,y,z)});
   let lastHeight=0;
   for(const level of [1,10,20,30]){
    const root=new THREE.Group();
@@ -425,12 +427,34 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
    assert.ok(bounds.max.y>lastHeight);lastHeight=bounds.max.y;
    assert.equal(castle.position.x,7);assert.equal(castle.position.z,-4);
    assert.equal(castle.userData.coICastleTier,worldCastleTier(level));
+   assert.equal(castle.userData.coICastlePrestige,0);
    const meshes=[],batches=[];castle.traverse(n=>{if(n.isMesh)meshes.push(n);if(n.isInstancedMesh)batches.push(n);});
    assert.ok(meshes.length<=32);
    assert.ok(batches.length>=2&&batches.length<=3);
    assert.ok(batches.every(n=>n.count<=24&&n.castShadow===(quality!=="low")));
    assert.ok(meshes.some(n=>n.material===skin.wall));
    assert.ok(meshes.some(n=>n.material===materials.enemy));
+   for(const n of meshes){if(n.isInstancedMesh)n.dispose();n.geometry.dispose();}
+  }
+  for(const [value,expectedRank] of [[1,1],[7,7],[8,0],[2.5,0]]){
+   const root=new THREE.Group();
+   const castle=create(root,7,-4,1,"enemy",2,30,value);
+   assert.equal(castle.userData.coICastlePrestige,expectedRank);
+   assert.equal(castle.position.x,7);assert.equal(castle.position.z,-4);
+   const meshes=[];castle.traverse(n=>{if(n.isMesh)meshes.push(n);});
+   assert.ok(meshes.length<=32+Number(expectedRank>0));
+   assert.ok(meshes.some(n=>n.material===skin.wall));
+   assert.ok(meshes.some(n=>n.material===materials.enemy));
+   const markers=meshes.filter(n=>n.name==="coi-world-prestige");
+   assert.equal(markers.length,Number(expectedRank>0));
+   if(expectedRank){
+    const [marker]=markers;
+    assert.ok(marker.isInstancedMesh);
+    assert.equal(marker.count,expectedRank);
+    assert.equal(marker.material,materials.gold);
+    assert.equal(marker.castShadow,false);
+    assert.equal(marker.receiveShadow,false);
+   }
    for(const n of meshes){if(n.isInstancedMesh)n.dispose();n.geometry.dispose();}
   }
  }
@@ -756,4 +780,83 @@ test("mixed slow and fast world-map frames trigger the existing GPU downgrade us
   assert.equal(stable.ctx.quality,"balanced");
   assert.equal(stable.resizes,0);
   assert.equal(stable.events.length,0);
+});
+
+test("high map quality reuses bounded architecture textures for relief and releases both references",async()=>{
+ const scene=await read("world-map-3d.js");
+ const start=scene.indexOf("const architectureTextures=new Set()"),end=scene.indexOf("function installGroundDetail()",start);
+ assert.ok(start>=0&&end>start);
+ const {createWorldArchitectureDetail}=await import("../scripts/world-map-terrain.js");
+ for(const quality of ["low","balanced","high"]){
+   let allocated=0,disposed=0;
+   class DataTexture{constructor(){allocated++}dispose(){disposed++}}
+   const THREE={DataTexture,RGBAFormat:1,NoColorSpace:2,RepeatWrapping:3,LinearFilter:4,LinearMipmapLinearFilter:5};
+   const shared={stone:{},stoneLight:{},roof:{}},castleSkinMaterials={1:{wall:{},wallLight:{},roof:{}}};
+   const {installArchitectureDetail,releaseArchitectureDetail}=runInNewContext(scene.slice(start,end)+"\n({installArchitectureDetail,releaseArchitectureDetail})",{THREE,quality,shared,castleSkinMaterials,createWorldArchitectureDetail,renderer:{capabilities:{getMaxAnisotropy:()=>4}}});
+   installArchitectureDetail();installArchitectureDetail();
+   assert.equal(allocated,quality==="low"?0:2);
+   if(quality==="high"){assert.equal(shared.stone.bumpMap,shared.stone.map);assert.equal(shared.roof.bumpMap,shared.roof.map);}
+   else assert.equal(shared.stone.bumpMap,undefined);
+   releaseArchitectureDetail();releaseArchitectureDetail();
+   assert.equal(disposed,allocated);
+   if(quality==="high")assert.equal(shared.stone.bumpMap,null);
+   if(quality!=="low")assert.equal(shared.stone.map,null);
+ }
+});
+
+test("world high tier shares scanned stone between castle skins and throne, with safe fallback",async()=>{
+ const scene=await read("world-map-3d.js");
+ const start=scene.indexOf("const architectureTextures=new Set()"),end=scene.indexOf("function installGroundDetail()",start);
+ const {createWorldArchitectureDetail}=await import("../scripts/world-map-terrain.js");
+ const {CITY_SCANNED_MATERIALS,neutralizeScanColor}=await import("../scripts/city-scanned-materials.js");
+ for(const mode of ["success","missing","downgrade","balanced"]){
+  let loads=0,draws=0,disposedTextures=0,created=0,unblock;
+  const pending=new Promise(resolve=>{unblock=resolve});
+  class Texture{constructor(){created++}dispose(){disposedTextures++}}
+  class ImageLoader{async loadAsync(url){loads++;if(mode==="missing"&&url===CITY_SCANNED_MATERIALS.stone.normal)throw Error("missing");await pending;return {};}}
+  const THREE={DataTexture:Texture,CanvasTexture:Texture,ImageLoader,RGBAFormat:1,NoColorSpace:2,RepeatWrapping:3,LinearFilter:4,LinearMipmapLinearFilter:5,SRGBColorSpace:6};
+  const material=()=>({normalScale:{set(){}}});
+  const shared={stone:material(),stoneLight:material(),roof:material()};
+  const castleSkinMaterials={1:{wall:material(),wallLight:material(),roof:material()}};
+  const context={THREE,quality:mode==="balanced"?"balanced":"high",disposed:false,contextLost:false,shared,castleSkinMaterials,createWorldArchitectureDetail,CITY_SCANNED_MATERIALS,neutralizeScanColor,renderer:{capabilities:{getMaxAnisotropy:()=>4}},draw:()=>draws++,document:{createElement:()=>({getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8ClampedArray(4)}),putImageData(){}})})}};
+  const api=runInNewContext(scene.slice(start,end)+"\n({installArchitectureDetail,loadWorldScannedStone,releaseArchitectureDetail})",context);
+  api.installArchitectureDetail();
+  const old=shared.stone.map,roof=shared.roof.map;
+  const task=api.loadWorldScannedStone();
+  if(mode==="downgrade"){context.quality="low";api.releaseArchitectureDetail();}
+  unblock();await task;
+  if(mode==="success"){
+   assert.equal(loads,2);assert.equal(draws,1);assert.notEqual(shared.stone.map,old);
+   assert.equal(shared.stone.map,castleSkinMaterials[1].wall.map);
+   assert.equal(shared.stone.normalMap,castleSkinMaterials[1].wallLight.normalMap);
+   assert.equal(shared.stone.bumpMap,null);assert.equal(shared.roof.map,roof);
+  }else if(mode==="downgrade"){assert.equal(shared.stone.map,null);assert.equal(created,2);assert.equal(draws,0);}
+  else{assert.equal(shared.stone.map,old);assert.equal(created,2);assert.equal(draws,0);}
+  if(mode==="balanced")assert.equal(loads,0);
+  api.releaseArchitectureDetail();
+  assert.equal(disposedTextures,created);
+  if(mode==="success")assert.equal(shared.stone.normalMap,null);
+ }
+});
+
+test("world Prestige changes only the own castle layer and has a bounded instanced ornament",async()=>{
+ const {worldCastlePrestige,worldVisualKeys}=await import("../scripts/world-map-visual-state.js");
+ const baseline={worldCoordinateSpace:"absolute-v1",homeX:8,homeZ:3,castleLevel:30,castleSkinId:7,territories:[],marches:[]};
+ const original=worldVisualKeys(baseline);
+ assert.equal(new Set(Array.from({length:8},(_,rank)=>worldVisualKeys({...baseline,castlePrestige:rank}).home)).size,8);
+ for(const value of [undefined,null,NaN,-1,0,8,999,1.5,Infinity]){
+  assert.equal(worldCastlePrestige(value),0);
+  assert.equal(worldVisualKeys({...baseline,castlePrestige:value}).home,original.home);
+ }
+ for(let rank=1;rank<=7;rank++){
+  assert.equal(worldCastlePrestige(rank),rank);
+  const changed=worldVisualKeys({...baseline,castlePrestige:rank});
+  for(const key of ["features","routes","marches"])assert.equal(changed[key],original[key],key);
+ }
+ const scene=await read("world-map-3d.js");
+ assert.ok(scene.includes("new THREE.InstancedMesh(new THREE.OctahedronGeometry(.16,0),shared.gold,rank)"));
+ assert.ok(scene.includes("worldState.castleLevel,worldState.castlePrestige"));
+ assert.ok(scene.includes("jewels.castShadow=false"));
+ assert.ok(scene.includes("jewels.receiveShadow=false"));
+ assert.ok(scene.includes("if(node.isInstancedMesh)node.dispose()"));
 });

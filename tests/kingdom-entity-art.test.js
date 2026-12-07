@@ -187,3 +187,41 @@ test("art bootstrap recovers after temporary manifest failure without request st
  assert.equal(calls,2);
  assert.equal(installed,1);
 });
+
+test("existing SVG portrait accepts a local raster and restores fallback after failure",()=>{
+ const manifest={entityArt:{heroes:{hero:{canvas2d:{src:"art/heroes/hero.webp"}},other:{canvas2d:{atlas:"art/heroes/portraits.svg",symbol:"guard"}}}}};
+ const controller=new KingdomEntityArtController({manifest});
+ const attrs=new Map(),handlers=new Map(),useAttrs=new Map();
+ const use={setAttribute:(k,v)=>useAttrs.set(k,v),removeAttribute:k=>useAttrs.delete(k)};
+ let raster=null;
+ const host={
+   namespaceURI:"http://www.w3.org/2000/svg",dataset:{entityArtCategory:"heroes",entityArtId:"hero"},
+   hasAttribute:k=>k==="data-entity-art-existing",
+   querySelector:s=>s==="use"?use:raster,
+   ownerDocument:{createElementNS:()=>({
+     setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),
+     addEventListener:(k,fn)=>handlers.set(k,fn),
+     remove(){if(raster===this)raster=null;this.parentNode=null;}
+   })},
+   append(node){raster=node;node.parentNode=this;}
+ };
+ const root={querySelectorAll:()=>[host]};
+ controller.bindDomArtTargets(root);
+ assert.equal(attrs.get("href"),"/assets/art/heroes/hero.webp");
+ assert.equal(useAttrs.has("visibility"),false);
+ const first=raster;
+ controller.bindDomArtTargets(root);
+ assert.equal(raster,first,"duplicate raster");
+ handlers.get("load")();
+ assert.equal(useAttrs.get("visibility"),"hidden");
+ handlers.get("error")();
+ assert.equal(raster,null);
+ assert.equal(useAttrs.has("visibility"),false);
+ controller.bindDomArtTargets(root);
+ handlers.get("load")();
+ host.dataset.entityArtId="other";
+ controller.bindDomArtTargets(root);
+ assert.equal(raster,null);
+ assert.equal(useAttrs.has("visibility"),false);
+ assert.equal(useAttrs.get("href"),"/assets/art/heroes/portraits.svg#guard");
+});

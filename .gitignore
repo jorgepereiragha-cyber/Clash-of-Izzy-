@@ -16,3 +16,4 @@ Clash-of-Izzy-secrets-para-GitHub.txt
 
 # Generated only by offline beta runtime smoke.
 wrangler.beta.local-smoke.jsonc
+wrangler.beta.local-smoke.*.jsonc

@@ -171,7 +171,7 @@ async function refresh(){
   clearPins();list.replaceChildren();
   for(const monster of rows){
    const id=String(monster.id);
-   const item=element("article");item.className="stat";
+   const item=element("article");item.className="stat monster-record";
    const max=Math.max(1,Number(monster.max_hp)||1);
    const hp=Math.max(0,Math.min(max,Number(monster.hp)||0));
    const heading=element("b");heading.className="monster-heading";heading.append(monsterArt(monster.monster_key),element("span",monster.name+" · Nv. "+monster.level));item.append(heading);

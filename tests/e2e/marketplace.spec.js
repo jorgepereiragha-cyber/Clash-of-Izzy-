@@ -82,8 +82,16 @@ test("Mercador, Loja de Heróis e aceleradores funcionam no viewport Android", a
 
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/market.html");
-  await expect(page.getByRole("heading", { name: "Mercador de Izzy", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mercador do reino", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Loja de Heróis", exact: true })).toBeVisible();
+  await expect(page.locator(".market-heading")).toHaveCSS("background-image",/goat23-city\.webp/);
+  await expect(page.locator("#hero-shop .section-heading")).toHaveCSS("background-image",/goat23-hero\.webp/);
+  for(const asset of ["goat23-city.webp","goat23-hero.webp"]){
+    const response=await page.request.get("/assets/brand/"+asset);
+    expect(response.ok()).toBe(true);
+    expect((await response.body()).subarray(8,12).toString("ascii")).toBe("WEBP");
+  }
+  await expect(page.locator("#hero-offers .market-portrait use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#kael");
   await expect(page.getByText("Kael · Guardião do Sol")).toBeVisible();
   await expect(page.getByRole("button", { name: "Acelerador 5 min × 1", exact: true })).toBeVisible();
   await expect(page.getByText("Construção · castle")).toBeVisible();

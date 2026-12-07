@@ -117,6 +117,7 @@ scripts/*.mjs
 
 # Temporary local-only beta runtime smoke config, never a public asset.
 wrangler.beta.local-smoke.jsonc
+wrangler.beta.local-smoke.*.jsonc
 
 # Server-only production clock.
 production-clock.js
@@ -173,3 +174,8 @@ scripts/*.py
 *.pfx
 *.pem
 *.key
+
+# GOAT 23: proposals and server-side policy modules are not browser assets.
+maintenance-window.cjs
+teleport-rules.cjs
+troop-tier-bonuses.cjs

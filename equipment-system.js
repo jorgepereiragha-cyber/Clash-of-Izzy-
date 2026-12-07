@@ -22,6 +22,15 @@
     return number.toFixed(2).replace(/\.?0+$/,"")+"%";
   }
   const slotLabels={weapon:"Arma",helmet:"Capacete",armor:"Armadura",boots:"Botas",accessory:"Acessório"};
+  const legendaryArtIds=new Set(["mjolnir_fragment","coroa_izzy","aegis_asgard","asgardian_greaves","valkyrie_charm"]);
+  function legendaryArt(item){
+    if(!legendaryArtIds.has(item?.id)||item.rarity!=="lendario")return null;
+    const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),art=document.createElementNS(ns,"use");
+    svg.classList.add("legendary-gear-art");svg.setAttribute("viewBox","0 0 96 96");
+    svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
+    art.setAttribute("href","/assets/art/eldoria/legendary-forge.svg#"+item.id);svg.append(art);
+    return svg;
+  }
   const rarityLabels={comum:"Comum",raro:"Raro",epico:"Épico",lendario:"Lendário"};
   const summonRarityLabels=Object.freeze({white:"Comum",blue:"Raro",purple:"Épico",gold:"Lendário dourado"});
   function setStatus(message,error=false){
@@ -70,6 +79,7 @@
           const stats=document.createElement("p");
           const base=stage.base||{};
           stats.textContent="Ataque "+formatGearStat("attack",base.attack||0)+" · Defesa "+formatGearStat("defense",base.defense||0)+" · Vida "+formatGearStat("health",base.health||0);
+          const stageArt=legendaryArt(stage);if(stageArt)card.append(stageArt);
           card.append(rarity,title,status,stats);
           if(!stage.owned&&stage.available&&stage.craft){
             const requirements=Object.entries(stage.requiredResearch||{});
@@ -364,9 +374,9 @@
       name.textContent=hero.name||hero.hero_key||"Herói";
       const title=document.createElement("p");
       title.className="hero-roster-title";
-      title.textContent=hero.title||"Campeão de Izzy";
+      title.textContent=hero.title||"Campeão do GOAT 23";
       const origin=document.createElement("p");origin.className="hero-roster-faction";
-      origin.textContent=hero.identity_faction||"Reino de Izzy";
+      origin.textContent=hero.identity_faction||"Reino do GOAT 23";
       const aura=document.createElement("p");aura.className="hero-roster-aura";
       aura.textContent=hero.aura_label?"Aura: "+hero.aura_label:"";
       const meta=document.createElement("div");
@@ -526,10 +536,11 @@
       picker.replaceChildren(...equipment.map(entry=>{const option=document.createElement("option");option.value=entry.id;option.textContent=entry.name+" +"+(entry.enhancement||0)+" · Nv. "+entry.level;option.selected=entry.id===selected;return option;}));
     }
     const item=equipment.find(x=>x.id===selected)||equipment[0];
-    if(!item){setStatus("Nenhum equipamento disponível neste reino.",true);return;}
-    selected=item.id;
+    const artHost=$("item-legendary-art"),art=legendaryArt(item);
+    if(artHost){artHost.replaceChildren(...(art?[art]:[]));artHost.hidden=!art;}
+    selected=item?.id||null;
     if(!selectedHeroId||!heroes.some(hero=>Number(hero.id)===selectedHeroId)){
-      selectedHeroId=Number(item.equippedHeroId)||Number(heroes[0]?.id)||null;
+      selectedHeroId=Number(item?.equippedHeroId)||Number(heroes[0]?.id)||null;
     }
     const heroPicker=$("hero-select");
     heroPicker.replaceChildren();
@@ -549,6 +560,15 @@
     renderSummonOdds();
     renderSummonControls();
     renderSummonResults();
+    // Hero collection and summons are independent of equipment ownership.
+    if(!item){
+      for(const id of ["lock-btn","upgrade-btn","enhance-btn","fragment-forge-btn","equip-btn","unequip-btn"]){
+        const control=$(id);if(control)control.disabled=true;
+      }
+      setStatus("Nenhum equipamento disponível neste reino.",true);
+      return;
+    }
+    $("lock-btn").disabled=busy;
     $("item-name").textContent=item.name+" +"+(item.enhancement||0);
     $("current-level").textContent=item.level;
     $("next-level").textContent=item.level<item.maxLevel?item.level+1:"MÁX.";

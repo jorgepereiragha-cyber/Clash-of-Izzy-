@@ -1,0 +1,96 @@
+// GOAT 23 — Skins únicas: testes.
+// Regras verificadas: 10 castelos com geometria própria cada um, 47 heróis
+// com combinação única, 58 itens de skin, integração com o teletransporte
+// descrita, nada copiado do Clash of Kings, sem números inventados.
+// Uso: node --test tests/skins-unicas.test.js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => readFileSync(join(root, p), 'utf8');
+const castlesSvg = read('arte/castelos-unicos.svg');
+const heroesSvg = read('arte/herois-unicos.svg');
+const skins = JSON.parse(read('specs/skins-unicas.json'));
+const heroes = JSON.parse(read('specs/herois-unicos.json'));
+const spec = read('docs/ESPECIFICACAO_SKINS_UNICAS.md');
+
+function symbols(svg) {
+  return [...svg.matchAll(/<symbol id="([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g)]
+    .map(([, id, body]) => ({ id, body }));
+}
+// Fingerprint de geometria: todos os paths/retângulos/círculos/elipses,
+// sem as cores (cores não contam como diferença — paleta sozinha não é skin).
+function fingerprint(body) {
+  const shapes = [...body.matchAll(/<(path|rect|circle|ellipse|polygon)\b[^>]*>/g)]
+    .map(([full, tag]) => {
+      const a = [...full.matchAll(/\b(d|x|y|width|height|rx|ry|r|cx|cy|points)\s*=\s*"([^"]*)"/g)]
+        .map(([, k, v]) => `${k}=${v}`).sort().join(',');
+      return `${tag}[${a}]`;
+    });
+  return shapes.join('|');
+}
+
+test('10 símbolos de castelo, 1 por skin existente (ids 1-9 e 12)', () => {
+  const syms = symbols(castlesSvg);
+  assert.equal(syms.length, 10);
+  assert.deepEqual(syms.map((s) => s.id).sort(), skins.castleSkins.map((s) => s.symbol).sort());
+  assert.deepEqual(skins.castleSkins.map((s) => s.id).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 12]);
+});
+
+test('cada castelo tem geometria própria — nenhum par com o mesmo fingerprint', () => {
+  const syms = symbols(castlesSvg);
+  const fps = syms.map((s) => fingerprint(s.body));
+  assert.equal(new Set(fps).size, fps.length, 'duas skins de castelo com a mesma geometria');
+  for (const fp of fps) assert.ok(fp.length > 100, 'símbolo de castelo vazio demais');
+});
+
+test('47 símbolos de herói, 1 por herói da expansão, sem ID repetido', () => {
+  const syms = symbols(heroesSvg);
+  assert.equal(syms.length, 47);
+  assert.equal(heroes.total, 47);
+  assert.equal(heroes.heroes.length, 47);
+  assert.equal(new Set(syms.map((s) => s.id)).size, 47);
+  assert.deepEqual(syms.map((s) => s.id).sort(), heroes.heroes.map((h) => h.portraitSymbol).sort());
+});
+
+test('cada herói tem combinação única de traços e geometria distinta', () => {
+  const combos = heroes.heroes.map((h) => Object.values(h.traits).join('|'));
+  assert.equal(new Set(combos).size, 47, 'dois heróis com a mesma combinação de traços');
+  const syms = symbols(heroesSvg);
+  const fps = syms.map((s) => fingerprint(s.body));
+  assert.equal(new Set(fps).size, fps.length, 'dois retratos com a mesma geometria');
+});
+
+test('58 itens de skin, sem o número inventado 200', () => {
+  assert.equal(skins.totalSkinItems, 58);
+  assert.equal(skins.skinItems.items.length, 58);
+  assert.ok(spec.includes('"200 skins"') && spec.includes('Não existe'), 'a especificação deve deixar claro que 200 não existe');
+  const groups = skins.skinItems.groups;
+  assert.equal(groups.common + groups['rare-epic'] + groups.legendary + groups.norse + groups.fusion + groups.seasonal + groups.pantheon, 58);
+});
+
+test('integração com castelo e teletransporte está descrita', () => {
+  assert.ok(spec.includes('teletransporta'), 'especificação deve cobrir o teletransporte');
+  assert.ok(spec.includes('na cidade, no pin do mapa e no reino'), 'skin deve aparecer nos 3 lugares ao mesmo tempo');
+  assert.ok(skins.integration.apply.length >= 3);
+  assert.ok(skins.integration.apply.some((a) => a.includes('teletransporte')));
+  assert.ok(skins.castleSkins.every((s) => s.stages.join(',') === '1,10,20,30'));
+});
+
+test('arte original: sem cópia do Clash of Kings e arquivos existem', () => {
+  for (const f of ['arte/castelos-unicos.svg', 'arte/herois-unicos.svg', 'specs/skins-unicas.json', 'specs/herois-unicos.json', 'scripts/gerar-herois-unicos.mjs', 'preview.html', 'docs/APLICAR_NO_REPO.md']) {
+    assert.ok(existsSync(join(root, f)), `falta ${f}`);
+  }
+  assert.ok(!/clash of kings/i.test(castlesSvg + heroesSvg), 'SVG não pode mencionar Clash of Kings');
+  assert.ok(!/clash of kings/i.test(JSON.stringify(skins) + JSON.stringify(heroes)));
+  assert.ok(spec.includes('Nada copiado do Clash of Kings'));
+});
+
+test('prévia cobre os 10 castelos e os 47 heróis', () => {
+  const preview = read('preview.html');
+  for (const s of skins.castleSkins) assert.ok(preview.includes(s.symbol), `prévia sem ${s.symbol}`);
+  for (const h of heroes.heroes) assert.ok(preview.includes(h.portraitSymbol), `prévia sem ${h.portraitSymbol}`);
+});

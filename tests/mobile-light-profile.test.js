@@ -129,14 +129,26 @@ test("world map reuses markers, updates visible content, and evicts unloaded ent
  let ready3D=false;
  const map={classList:{contains(name){return name==="map-3d-ready"&&ready3D;}}};
  const state={kingdom:{id:1,kingdom_name:"Eldoria"},territories:[{id:1,name:"Floresta",x:1,z:2,resource_type:"wood",terrain:"forest"},{id:2,name:"Castelo",x:3,z:4,territory_kind:"castle",owner_kingdom_id:2,castle_level:3,castle_skin_id:5,power:10}],marches:[{id:20,status:"marching",march_type:"gather",target_territory_id:1,started_at:1,arrives_at:2}]};
- const window={dispatchEvent(){}};
- const ctx={state,window,document,Event:class{},mapSector:null,tacticalBounds:null,selectedTerritoryId:1,selectedHunt:null,selectedResourceNode:null,
+ // This VM tests marker pooling, not browser geometry. Capture the browser observer registration;
+ // actual collision layout is exercised by the Chromium visual suite.
+ const observerRegistrations=[],windowEvents=new Map();
+ class MutationObserver {
+  constructor(callback){assert.equal(typeof callback,"function");this.callback=callback;}
+  observe(target,options){observerRegistrations.push({target,options});}
+ }
+ const window={dispatchEvent(){},addEventListener(name,callback){windowEvents.set(name,callback);}};
+ const ctx={state,window,document,MutationObserver,Event:class{},mapSector:null,tacticalBounds:null,selectedTerritoryId:1,selectedHunt:null,selectedResourceNode:null,
   $:id=>id==="mapContent"?root:map,make:node,fmt:String,RESOURCE:{wood:{label:"Madeira",icon:"W"}},TERRAIN:{forest:{label:"Floresta"}},
   tacticalHome:()=>({x:0,z:0}),mapTerritories:()=>state.territories,tacticalWorldBounds:()=>({}),projectTacticalPoint:(x,z)=>({left:x,top:z}),pointInMapSector:()=>true,
   createEntityArtElement:({src})=>{const art=node("art");art.dataset.src=src;return art;},castleCityArtId:id=>Number(id)===0?"castle":String(id),worldCastleTier,worldResourceArt:()=>node("resource-art"),territoryOwner:t=>t.owner_kingdom_id?"Outro reino":"Território neutro",
   throneVisualState:()=> "shield",worldRenderMarches:s=>s.marches,expeditionVisualCue:m=>m.cue||null,marchTimestamp:Number,canonicalMarchTarget,worldClock:createServerClock(),
   tacticalMarches(){},applyMapViewport(){},renderDetails(){detailCalls++}};
  runInNewContext(render,ctx);
+ assert.equal(observerRegistrations.length,1);
+ assert.equal(observerRegistrations[0].target,map);
+ assert.equal(observerRegistrations[0].options.subtree,true);
+ assert.equal(observerRegistrations[0].options.attributes,true);
+ assert.equal(typeof windowEvents.get("coi:world-map-2d-fallback"),"function");
  const markers=()=>root.children.filter(n=>n.className.includes("tactical-march"));
  ctx.renderMap();
  const first=window.__coiWorldMapButtons.get(1),castle=window.__coiWorldMapButtons.get(2),march=markers()[0],home=root.children.find(n=>n.className==="map-center");
@@ -153,10 +165,36 @@ test("world map reuses markers, updates visible content, and evicts unloaded ent
  assert.notEqual(upgradedHome,home);assert.equal(home.parentNode,null);
  assert.match(upgradedHome.children[0].dataset.src,/#castle-stage-2$/);
  assert.match(upgradedHome.getAttribute("aria-label"),/nível 10/);
+ // Use only the player's persisted Prestige, never a commercial VIP tier.
+ state.kingdom.castle_level=30;state.kingdom.prestige=7;ctx.renderMap();
+ const prestigiousHome=root.children.find(n=>n.className==="map-center");
+ assert.equal(window.__coiWorldMapState.castlePrestige,7);
+ assert.match(prestigiousHome.getAttribute("aria-label"),/Prestígio P7/);
+ assert.equal(prestigiousHome.children[1].children[1].textContent," · P7");
+ ctx.renderMap();
+ assert.equal(root.children.find(n=>n.className==="map-center"),prestigiousHome);
+ state.castleVip={level:2};ctx.renderMap();
+ assert.equal(window.__coiWorldMapState.castlePrestige,2);
+ assert.match(root.children.find(n=>n.className==="map-center").getAttribute("aria-label"),/Prestígio P2/);
+ state.castleVip={level:8};ctx.renderMap();
+ assert.equal(window.__coiWorldMapState.castlePrestige,0);
+ assert.doesNotMatch(root.children.find(n=>n.className==="map-center").getAttribute("aria-label"),/Prestígio/);
  first.listeners.get("click")();assert.equal(detailCalls,1);
  state.territories[1].castle_level=4;state.territories[1].power=20;
  ctx.renderMap();assert.equal(window.__coiWorldMapButtons.get(2),castle);
  assert.notEqual(castle.children[0],castleArt);assert.match(castle.getAttribute("aria-label"),/nível 4/);
+ // Rival castles must follow the same unskinned 1/10/20/30 stages as home.
+ state.territories[1].castle_skin_id=0;
+ for(const [level,symbol] of [[1,"castle"],[10,"castle-stage-2"],[20,"castle-stage-3"],[30,"castle-stage-4"]]){
+  state.territories[1].castle_level=level;ctx.renderMap();
+  assert.equal(window.__coiWorldMapButtons.get(2),castle);
+  assert.equal(castle.children[0].dataset.src,"/assets/art/buildings/icons.svg#"+symbol);
+  assert.match(castle.getAttribute("aria-label"),new RegExp("nível "+level));
+ }
+ state.territories[1].castle_skin_id=5;ctx.renderMap();
+ assert.equal(castle.children[0].dataset.src,"/assets/art/buildings/icons.svg#5");
+ const retained=castle.children[0];ctx.renderMap();
+ assert.equal(castle.children[0],retained,"unchanged snapshot retains the same artwork");
  ready3D=true;first.style.left="99px";ctx.renderMap();assert.equal(first.style.left,"99px");
  ready3D=false;state.territories[0].x=7;ctx.renderMap();assert.equal(first.style.left,"7%");assert.equal(march.dataset.x,7);
  state.marches[0].cue={glyph:"▣",phase:"returning",loaded:true};state.marches[0].expeditionOrigin={x:2,z:3};

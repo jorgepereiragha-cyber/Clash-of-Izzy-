@@ -28,16 +28,16 @@ async function command(args, deadlineMs = 120_000) {
       env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", NO_COLOR: "1" },
       stdio: ["ignore", "pipe", "pipe"],
     });
-    let output = "";
-    const capture = bytes => { output = (output + String(bytes)).slice(-25000); };
-    child.stdout.on("data", capture);
-    child.stderr.on("data", capture);
+    let stdout = "", stderr = "";
+    child.stdout.on("data", bytes => { stdout += String(bytes); });
+    child.stderr.on("data", bytes => { stderr = (stderr + String(bytes)).slice(-25000); });
     const timer = setTimeout(() => child.kill("SIGKILL"), deadlineMs);
     child.once("error", error => { clearTimeout(timer); reject(error); });
     child.once("close", code => {
       clearTimeout(timer);
-      if (code === 0) resolve(output);
-      else reject(new Error("Local Wrangler failed (code " + code + "): " + output));
+      // Wrangler diagnostics on stderr are not part of D1's --json response.
+      if (code === 0) resolve(stdout);
+      else reject(new Error("Local Wrangler failed (code " + code + "): " + (stdout + "\n" + stderr).slice(-25000)));
     });
   });
 }
@@ -84,7 +84,7 @@ async function http(base, endpoint, { method = "GET", body, cookie, bearer, orig
 
 test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run locally", { timeout: 300_000 }, async () => {
   const persist = await mkdtemp(path.join(os.tmpdir(), "coi-beta-runtime-"));
-  const cfgFile = path.join(root, "wrangler.beta.local-smoke.jsonc");
+  const cfgFile = path.join(root, `wrangler.beta.local-smoke.${randomUUID()}.jsonc`);
   let processWorker;
   let output = "";
   try {
@@ -101,6 +101,10 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.notEqual(testUuid, production.previews.d1_databases[0].database_id);
     // The placeholder is replaced ONLY in this disposable local config.
     original.d1_databases[0].database_id = testUuid;
+    // This suite exercises the legacy individual occupation contract. The
+    // separate expedition suites below exercise the new accounting contract.
+    // Never change the checked-in or remote beta configuration.
+    for(const flag of ["BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED","BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"])original.vars[flag]="false";
     await writeFile(cfgFile, JSON.stringify(original, null, 2));
 
     const config = path.basename(cfgFile);
@@ -221,6 +225,32 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     await checkAsset("/vendor/three/build/three.module.js", /javascript/i);
     await checkAsset("/vendor/three/examples/jsm/loaders/GLTFLoader.js", /javascript/i);
     await checkAsset("/assets/3d/manifest.json", /json/i);
+
+    // Match the actual playable GOAT 23 client to the reviewed website art.
+    // The fixture checks MIME, privacy, and exact HTTP bytes, not just file existence.
+    await checkAsset("/world.html", /text\/html/i);
+    await checkAsset("/equipment-ui.html", /text\/html/i);
+    await checkAsset("/styles/goat23-game-art.css", /text\/css/i);
+    await checkAsset("/scripts/castle-skin-visuals.js", /javascript/i);
+    await checkAsset("/scripts/world-monster-preview.js", /javascript/i);
+    await checkAsset("/equipment-system.js", /javascript/i);
+    for (const name of ["city", "worldmap", "hero", "king"]) {
+      await checkAsset("/assets/brand/goat23-" + name + ".webp", /image\/webp/i);
+    }
+    for (const asset of [
+      "/assets/art/heroes/portraits.svg",
+      "/assets/art/buildings/icons.svg",
+      "/assets/art/skins/castle-previews.svg",
+      "/assets/art/eldoria/monsters.svg",
+      "/assets/art/eldoria/legendary-forge.svg"
+    ]) {
+      await checkAsset(asset, /image\/svg\+xml/i);
+    }
+    // Never distribute server-only draft rules as public or authenticated assets.
+    for (const name of ["maintenance-window.cjs", "teleport-rules.cjs", "troop-tier-bonuses.cjs"]) {
+      const response = await http(base, "/" + name, {cookie});
+      assert.equal(response.status, 404, name + " must not be shipped as an asset");
+    }
     const legacyManifest = await http(base, "/manifest.json", {cookie});
     assert.equal(legacyManifest.status, 404, "official PWA manifest remains disabled");
     assert.equal(legacyManifest.data.code, "BETA_LEGACY_PWA_DISABLED");
@@ -508,6 +538,16 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(createdRally.status,201);
     const rallyId=createdRally.data.rally_id;
     assert.match(rallyId,/^[0-9a-f-]{36}$/i);
+    // A second authenticated member joins the same rally, not a parallel mock.
+    const allyRally=(path,body)=>http(base,"/api/game/rally/"+path,{
+      cookie:claimedCookie,bearer:second.data.token,method:body?"POST":"GET",body
+    });
+    const allyArmyBefore=militiaCount(await getStateFor(claimedCookie,second.data.token));
+    assert.ok(allyArmyBefore>=1);
+    const joinPayload={rally_id:rallyId,troops:{militia:1}};
+    const joins=await Promise.all([allyRally("join",joinPayload),allyRally("join",joinPayload)]);
+    assert.deepEqual(joins.map(r=>r.status).sort((a,b)=>a-b),[200,409],"one reinforcement per ally despite concurrent join");
+    assert.equal(militiaCount(await getStateFor(claimedCookie,second.data.token)),allyArmyBefore-1);
     const gatheringRally=await rallyCall("world");
     assert.ok(gatheringRally.data.rallies.some(rally=>rally.id===rallyId&&rally.status==="gathering"));
     assert.equal(gatheringRally.data.nodes.find(node=>node.id===rallyNode.id).reserved_by_rally,rallyId);
@@ -526,13 +566,20 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     const exhausted=(await rallyCall("world")).data.nodes.find(node=>node.id===rallyNode.id);
     assert.equal(exhausted.collection_amount,0);
     assert.ok(exhausted.collection_ready_at>exhausted.server_time);
-    assert.equal((await rallyCall("recall",{node_id:rallyNode.id})).data.returned,1);
+    const recall=await rallyCall("recall",{node_id:rallyNode.id});
+    assert.equal(recall.status,200);
+    assert.equal(recall.data.returned,1);
+    assert.equal(recall.data.returned_allies,1,"rally returns reinforcement to its original owner");
+    assert.equal((await rallyCall("recall",{node_id:rallyNode.id})).status,404);
+    assert.equal(militiaCount(await getStateFor(claimedCookie,second.data.token)),allyArmyBefore);
+    console.log("Local cooperative rally: two real sessions, exactly-once reinforcement and return to each owner.");
     const rallyArmyAfter=(await getStateFor(cookie,start.data.token)).troops.find(unit=>unit.unit_type==="militia"&&unit.tier===1).quantity;
     assert.equal(rallyArmyAfter,rallyArmyBefore);
     // An occupied, ready node may be harvested and released in one transaction.
     const nextNode=(await rallyCall("world")).data.nodes.find(node=>!node.occupied_by&&!node.reserved_by_rally&&node.collection_amount===5000000&&node.id!==rallyNode.id);
     assert.ok(nextNode);
-    assert.equal((await rallyCall("occupy",{node_id:nextNode.id,troops:{militia:1}})).status,200);
+    const occupancy=await rallyCall("occupy",{node_id:nextNode.id,troops:{militia:1}});
+    assert.equal(occupancy.status,200,JSON.stringify({node:nextNode.id,result:occupancy.data}));
     const combined=await Promise.all([rallyCall("collect-return",{node_id:nextNode.id}),rallyCall("collect-return",{node_id:nextNode.id})]);
     assert.equal(combined.filter(result=>result.status===200).length,1);
     assert.ok(combined.some(result=>[403,409].includes(result.status)));
@@ -1605,6 +1652,60 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
       }
     }
 
+    // Competitive end-to-end proof in this disposable local D1 only.
+    {
+      const aId=Number(start.data.state.kingdom.id),bId=Number(second.data.state.kingdom.id);
+      assert.ok(Number.isSafeInteger(aId)&&aId>0&&Number.isSafeInteger(bId)&&bId>0&&aId!==bId);
+      const aState=()=>getStateFor(cookie,start.data.token);
+      const bState=()=>getStateFor(claimedCookie,second.data.token);
+      const realm=Number((await aState()).kingdom.map_region);
+      assert.ok([1,2,3].includes(realm));
+      assert.equal(Number((await bState()).kingdom.map_region),realm);
+      const leave=await actionFor(claimedCookie,second.data.token,{type:"alliance_leave"});
+      assert.equal(leave.status,200,JSON.stringify(leave.data));
+      const rival=await actionFor(claimedCookie,second.data.token,{type:"alliance_create",name:"Beta Throne Rival",tag:"BTR"});
+      assert.equal(rival.status,200,JSON.stringify(rival.data));
+      const aAlliance=Number((await aState()).alliance.id),bAlliance=Number(rival.data.state.alliance.id);
+      assert.ok(aAlliance>0&&bAlliance>0&&aAlliance!==bAlliance);
+      // Set the contest window and forces ONLY in the disposable fixture.
+      await localSql("UPDATE kingdoms SET castle_level=10 WHERE id IN ("+aId+","+bId+")");
+      await localSql("UPDATE army_units SET quantity=10000 WHERE tier=1 AND unit_type='militia' AND kingdom_id IN ("+aId+","+bId+")");
+      await localSql("UPDATE realm_openings SET unlocked_at=datetime('now','-35 days','-4 hours') WHERE realm_id="+realm);
+      await localSql("UPDATE realm_thrones SET shield_until=datetime('now','-4 hours'),occupying_alliance_id=NULL,occupying_kingdom_id=NULL,occupied_since=NULL,occupation_cycle=NULL,occupying_power=0,crowned_alliance_id=NULL,crowned_kingdom_id=NULL,crowned_cycle=NULL,crowned_at=NULL,revision=0 WHERE realm_id="+realm);
+      const throne=async()=>{
+        const response=await http(base,"/api/throne/status?realm="+realm,{cookie,bearer:start.data.token});
+        assert.equal(response.status,200,JSON.stringify(response.data));
+        return response.data;
+      };
+      const initial=await throne();
+      assert.equal(initial.phase,"contest");
+      assert.equal(initial.occupantAllianceId,null);
+      const attackA={type:"throne_assault",units:{militia:1500},requestId:randomUUID()};
+      const aBefore=militiaCount(await aState());
+      const attempts=await Promise.all([actionFor(cookie,start.data.token,attackA),actionFor(cookie,start.data.token,attackA)]);
+      assert.deepEqual(attempts.map(x=>x.status).sort((a,b)=>a-b),[200,409]);
+      assert.equal(militiaCount(await aState()),aBefore-180,"one debit for the first alliance");
+      assert.equal((await throne()).occupantAllianceId,aAlliance);
+      const attackB={type:"throne_assault",units:{militia:3000},requestId:randomUUID()};
+      const bBefore=militiaCount(await bState());
+      const conquest=await actionFor(claimedCookie,second.data.token,attackB);
+      assert.equal(conquest.status,200,JSON.stringify(conquest.data));
+      assert.equal(militiaCount(await bState()),bBefore-360);
+      assert.equal((await throne()).occupantAllianceId,bAlliance,"rival captures the throne");
+      assert.equal((await throne()).kingAllianceId,null,"capture does not crown immediately");
+      // Simulate a completed hold only in local D1; Worker authorizes coronation.
+      await localSql("UPDATE realm_thrones SET occupied_since=datetime('now','-151 minutes') WHERE realm_id="+realm+" AND occupying_alliance_id="+bAlliance);
+      const crowns=await Promise.all([throne(),throne()]);
+      assert.ok(crowns.every(x=>x.kingAllianceId===bAlliance));
+      const after=await actionFor(cookie,start.data.token,{...attackA,requestId:randomUUID()});
+      assert.equal(after.status,409,"no new assault after coronation");
+      assert.equal(militiaCount(await aState()),aBefore-180);
+      assert.equal(militiaCount(await bState()),bBefore-360);
+      const proof=JSON.parse((await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--json","--command","SELECT COUNT(*) AS total, SUM(won) AS wins FROM throne_assaults WHERE realm_id="+realm])).trim());
+      assert.deepEqual(proof[0].results,[{total:2,wins:2}]);
+      console.log("Local competitive throne: two alliances, exactly-once casualties, rival capture, coronation and post-crown lock.");
+    }
+
     const logout = await http(base, "/api/beta/access/logout",
       {method:"POST",cookie,origin:base});
     assert.equal(logout.status, 200);
@@ -1643,16 +1744,17 @@ test("construction preview reports only missing resources and special materials"
 
 for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["preview",false],["preview",true],["production",true]]) test("actual local "+environment+" Worker and D1 settle individual expeditions with feature flags enabled"+(overflowEnabled?" and protected overflow":""), {timeout:180_000}, async()=>{
  const persist=await mkdtemp(path.join(os.tmpdir(),"coi-expedition-runtime-"));
- // Use the same ignored local config name as the preceding serial test.
- const cfgFile=path.join(root,"wrangler.beta.local-smoke.jsonc");
+ // A concurrent QA process must not overwrite our environment flags.
+ const cfgFile=path.join(root,`wrangler.beta.local-smoke.${randomUUID()}.jsonc`);
  let child;
  let output="";
  try{
   const config=JSON.parse(await readFile(path.join(root,"wrangler.beta.jsonc"),"utf8"));
   const production=JSON.parse(await readFile(path.join(root,"wrangler.jsonc"),"utf8"));
   assert.equal(config.vars.ENVIRONMENT,"beta");
-  assert.equal(config.vars.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED,"false");
-  assert.equal(config.vars.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED,"false");
+  // The source beta can intentionally enable expeditions; explicitly set
+  // the desired profile on the disposable local configuration below.
+  assert.equal(config.vars.INVITE_ONLY,"true");
   assert.equal(config.vars.BETA_LIVE_PAYMENTS_APPROVED,"false");
   assert.notEqual(testUuid,production.d1_databases[0].database_id);
   assert.notEqual(testUuid,production.previews.d1_databases[0].database_id);
@@ -1666,11 +1768,9 @@ for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["previ
    // Production semantics only: disposable UUID, local loopback, no live credentials or remote commands.
    config.vars={ENVIRONMENT:"production",GAME_4X_SYSTEMS_ENABLED:"true",CITY_SPECIAL_BUILDINGS_ENABLED:"true",PRODUCTION_CANONICAL_WORLD_ENABLED:"true",PRODUCTION_WORLD_COORDINATES_VERIFIED:"true",PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED:"true",PRODUCTION_MONSTER_HUNTS_ENABLED:"true",PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"true",PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"true",PRODUCTION_GATHERING_5M_ENABLED:"true",WORLD_REALTIME_INVALIDATION_ENABLED:"true",ELDORIA_RELEASE_SHA:"a".repeat(40),PAYMENTS_LIVE_ENABLED:"false",MP_PAYMENTS_ENABLED:"false",LEVEL_PACKS_ENABLED:"false",COMMERCIAL_SALES_ENABLED:"false",NUBANK_PIX_ENABLED:"false"};
   }
-  if(overflowEnabled){
-   const prefix=environment.toUpperCase();
-   config.vars[prefix+"_EXPEDITION_OVERFLOW_ACCESS_ENABLED"]="true";
-   config.vars[prefix+"_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"]="true";
-  }
+  const prefix=environment.toUpperCase();
+  config.vars[prefix+"_EXPEDITION_OVERFLOW_ACCESS_ENABLED"]=String(overflowEnabled);
+  config.vars[prefix+"_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"]=String(overflowEnabled);
   await writeFile(cfgFile,JSON.stringify(config));
   const common=["--config",path.basename(cfgFile),"d1"];
   await command([...common,"migrations","apply","clash-of-izzy-beta-db","--local","--persist-to",persist]);
@@ -1732,6 +1832,21 @@ for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["previ
   assert.equal(world.status,200);
   const node=world.data.nodes.find(n=>!n.occupied_by&&!n.reserved_by_rally&&n.collection_amount===5000000);
   assert.ok(node);assert.match(node.id,/^node_\d{3}$/);
+  const home={x:before.kingdom.map_x,z:before.kingdom.map_z};
+  const destination={x:node.map_x,z:node.map_y};
+  assert.ok([home.x,home.z,destination.x,destination.z].every(Number.isSafeInteger));
+  const peerWorld=await http(base,"/api/game/rally/world",b.auth);
+  assert.equal(peerWorld.status,200);
+  const peerNode=peerWorld.data.nodes.find(n=>n.id===node.id);
+  assert.deepEqual([peerNode?.map_x,peerNode?.map_y,peerNode?.resource_type],
+    [destination.x,destination.z,node.resource_type],"two kingdoms see the same canonical resource node");
+  const sector="/api/game/world-sector?x="+home.x+"&z="+home.z;
+  const [aSector,bSector]=await Promise.all([http(base,sector,a.auth),http(base,sector,b.auth)]);
+  assert.equal(aSector.status,200);
+  assert.equal(bSector.status,200);
+  assert.deepEqual([aSector.data.region,aSector.data.bounds],[bSector.data.region,bSector.data.bounds]);
+  const castle=bSector.data.territories.find(t=>t.territory_kind==="castle"&&t.kingdom_id===a.kingdomId);
+  assert.deepEqual([castle?.x,castle?.z],[home.x,home.z],"peer sector and march use the same castle coordinates");
   const requestId=randomUUID();
   const payload={nodeId:node.id,requestId,units:{militia:1}};
   const dispatched=await call(a,"dispatch",payload);
@@ -1742,7 +1857,9 @@ for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["previ
   assert.equal((await call(b,"harvest",{id})).status,404);
   const outbound=await state(a);
   assert.equal(army(outbound),army(before)-1);
-  assert.ok(outbound.resourceExpeditions.some(e=>e.id===id&&e.phase==="outbound"));
+  const outboundRoute=outbound.resourceExpeditions.find(e=>e.id===id);
+  assert.equal(outboundRoute?.phase,"outbound");
+  assert.deepEqual([outboundRoute.origin,outboundRoute.destination],[home,destination]);
   assert.deepEqual((await call(b,"list")).data.expeditions,[]);
   assert.equal((await call(a,"harvest",{id})).status,409);
   const ledger=async()=> (await sql("SELECT COUNT(*) AS n,COALESCE(SUM(amount),0) AS total FROM resource_ledger WHERE kingdom_id="+a.kingdomId+" AND reason='expedition:"+id+"'"))[0];
@@ -1757,7 +1874,9 @@ for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["previ
   assert.deepEqual(await ledger(),{n:0,total:0});
   const returning=await state(a);
   assert.equal(army(returning),army(before)-1);
-  assert.ok(returning.resourceExpeditions.some(e=>e.id===id&&e.phase==="returning"));
+  const returnRoute=returning.resourceExpeditions.find(e=>e.id===id);
+  assert.equal(returnRoute?.phase,"returning");
+  assert.deepEqual([returnRoute.origin,returnRoute.destination],[destination,home]);
   await sql("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id='"+id+"' AND phase='returning'");
   // The normal early-game warehouse cannot hold a 5M shipment. Verify the
   // production guard preserves both cargo and troops instead of clipping credit.

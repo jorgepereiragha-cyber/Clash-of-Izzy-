@@ -184,8 +184,8 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView loadingMessage = new TextView(this);
-        loadingMessage.setText("Preparando Eldoria e sincronizando seu reino…");
-        if (BuildConfig.BETA) loadingMessage.setText("Acesso por convite · sincronizando Eldoria");
+        loadingMessage.setText("Preparando GOAT 23 e sincronizando seu reino…");
+        if (BuildConfig.BETA) loadingMessage.setText("Acesso por convite · sincronizando GOAT 23");
         loadingMessage.setTextColor(Color.rgb(216, 228, 233));
         loadingMessage.setTextSize(14);
         loadingMessage.setGravity(Gravity.CENTER);
@@ -462,7 +462,7 @@ public final class MainActivity extends Activity {
         recoveryCard.addView(title);
 
         TextView recoverySubtitle = new TextView(this);
-        recoverySubtitle.setText("Eldoria está fora de alcance");
+        recoverySubtitle.setText("GOAT 23 está fora de alcance");
         recoverySubtitle.setTextColor(Color.rgb(240, 231, 209));
         recoverySubtitle.setTextSize(18);
         recoverySubtitle.setGravity(Gravity.CENTER);

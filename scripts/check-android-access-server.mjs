@@ -1,29 +1,51 @@
 import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+
 export const HEALTH_URL = "https://clash-of-izzy-beta.jorgepereiragha.workers.dev/api/health";
-export async function checkAccessServer(fetchImpl = fetch) {
-  const response = await fetchImpl(HEALTH_URL, {redirect:"error",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(15000)});
+const expectedPage = readFileSync(new URL("../beta-access.html", import.meta.url), "utf8");
+const entryPaths = ["/kingdom.html", "/kingdom", "/world.html", "/world", "/market.html", "/market"];
+const privateApis = ["/api/game/state", "/api/game/resource-expeditions/list", "/api/game/resource-expeditions/overflow-list"];
+
+export async function checkAccessServer(fetchImpl = fetch, expectedSha) {
+  if (typeof expectedSha !== "string" || !/^[a-f0-9]{40}$/.test(expectedSha))
+    throw new Error("SHA aprovado ausente ou inválido: distribuição bloqueada.");
+  const get = (path, redirect = "error", accept) => fetchImpl(new URL(path, HEALTH_URL).href, {
+    redirect, cache:"no-store", headers:{"Cache-Control":"no-cache", ...(accept ? {Accept:accept} : {})},
+    signal:AbortSignal.timeout(15000)
+  });
+  const response = await get("/api/health", "error", "application/json");
   const body = await response.json().catch(() => null);
   if (response.status !== 200 || body?.ok !== true || body.status !== "ready" ||
-      body.androidApiContract !== "eldoria-android-v1" ||
-      !["database","session","schema"].every(k => body.checks?.[k] === true) ||
+      body.androidApiContract !== "eldoria-android-v1" || body.releaseSha !== expectedSha ||
+      body.maintenance !== false ||
+      !["database","session","schema","expeditionSchema","overflowSchema"].every(k => body.checks?.[k] === true) ||
+      !["expeditionDispatch","expeditionOverflow"].every(k => body.gameplayReadiness?.[k] === true) ||
       !Array.isArray(body.missingTables) || body.missingTables.length !== 0 ||
       !Array.isArray(body.missingTriggers) || body.missingTriggers.length !== 0)
-    throw new Error("Servidor por convite indisponível ou incompleto: distribuição bloqueada.");
-  const access = await fetchImpl(new URL("/kingdom.html", HEALTH_URL).href,{redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(15000)});
-  if (![302,303,307,308].includes(access.status) ||
-      new URL(access.headers.get("location") || "/",HEALTH_URL).href !== new URL("/beta-access.html",HEALTH_URL).href)
-    throw new Error("Proteção de acesso por convite não confirmada.");
-  const gate = await fetchImpl(new URL("/api/game/state",HEALTH_URL).href,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
-  const denied = await gate.json().catch(() => null);
-  if (gate.status !== 403 || denied?.code !== "BETA_INVITE_REQUIRED")
-    throw new Error("API de jogo acessível sem convite ou contrato de isolamento ausente.");
-  const page = await fetchImpl(new URL("/beta-access.html",HEALTH_URL).href,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
+    throw new Error("Servidor beta não corresponde ao SHA ou ao depósito protegido: distribuição bloqueada.");
+
+  const invite = new URL("/beta-access.html", HEALTH_URL).href;
+  const page = await get("/beta-access.html");
   const html = await page.text();
   if (page.status !== 200 || !page.headers.get("content-type")?.includes("text/html") ||
-      !html.includes('id="code"') || !html.includes("/api/beta/invite/redeem"))
-    throw new Error("Página de convite ausente ou inválida.");
+      html !== expectedPage || !html.includes("<title>GOAT 23 | Acesso por convite</title>") ||
+      !html.includes("<h1>GOAT 23</h1>") || !html.includes('id="code"') ||
+      !html.includes("/api/beta/invite/redeem"))
+    throw new Error("Página de convite ausente, inválida ou diferente do commit aprovado.");
+
+  const pages = await Promise.all(entryPaths.map(path => get(path, "manual")));
+  for (const [i, access] of pages.entries()) {
+    if (access.status !== 302 || new URL(access.headers.get("location") || "/", HEALTH_URL).href !== invite)
+      throw new Error("Proteção por convite não confirmada para " + entryPaths[i] + ".");
+  }
+  const gates = await Promise.all(privateApis.map(path => get(path, "error", "application/json")));
+  for (const [i, gate] of gates.entries()) {
+    const denied = await gate.json().catch(() => null);
+    if (gate.status !== 403 || denied?.code !== "BETA_INVITE_REQUIRED")
+      throw new Error("Rota beta sem proteção por convite: " + privateApis[i] + ".");
+  }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try { await checkAccessServer(); console.log("Servidor e convite validados."); }
+  try { await checkAccessServer(fetch, process.env.GITHUB_SHA); console.log("SHA do beta, convite e depósito protegido validados."); }
   catch(e) { console.error(e.message); process.exitCode = 1; }
 }

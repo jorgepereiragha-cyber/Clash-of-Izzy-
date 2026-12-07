@@ -44,7 +44,7 @@ export function projectRoyalJourney(detail = {}) {
       "Acompanhe os territórios e coordene novas operações com seus aliados.",
       "Abrir mapa", "/world.html", "strategy");
     return directive("Organize sua aliança",
-      "Você já iniciou a exploração de Eldoria. Coordene seus próximos objetivos com outros comandantes.",
+      "Você já iniciou a exploração do GOAT 23. Coordene seus próximos objetivos com outros comandantes.",
       "Ver alianças", "/alliance.html", "alliance");
   }
   if (army < 30) {
