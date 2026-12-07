@@ -11,7 +11,7 @@ import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
 import { createAdaptivePixelScaleController, createFrameTimingSampler, createFrameSessionSampler } from "./scripts/kingdom-quality.js";
 import { canonicalMarchTarget, marchTimestamp, marchVisualProgress, marchVisualPoint, planMarchFormation, planMarchRepresentatives } from "./scripts/march-visual-path.js";
 import {worldSceneBounds,worldSceneFrame,clipWorldRoute,worldPointVisible} from "./world-map-viewport.js";
-import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualState, worldHomePosition, territoryRelation } from "./scripts/world-map-visual-state.js";
+import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualState, worldHomePosition, territoryRelation, worldTerritoryPoint, worldAbsolutePoint } from "./scripts/world-map-visual-state.js";
 
 /*
  * Strategic world map for Clash of Izzy.
@@ -562,8 +562,12 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
   }
 
   function createTerritoryFeature(parent, territory) {
-    const x = Number(territory.x) || 0;
-    const z = Number(territory.z) || 0;
+    // Mesmo quadro do castelo inicial: no legado, castelos vizinhos chegam
+    // relativos e o resto absoluto (ver worldTerritoryPoint).
+    const at = worldTerritoryPoint(worldState, territory);
+    if (!at) return;
+    const x = at.x;
+    const z = at.z;
     const y = terrainHeight(x, z);
     // Uma só fonte de verdade para a relação (a mesma do mapa 2D): aliado
     // nunca mais aparece como inimigo no mapa.
@@ -637,7 +641,7 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
     if (worldDragon && worldDragon.key !== key) disposeWorldDragon();
     if (!visual) return;
     const home = worldHomePosition(worldState);
-    if (!home) return;
+    if (!home) {disposeWorldDragon();return;}
     if (worldDragon) {
       worldDragon.figure.root.position.set(home.x, terrainHeight(home.x, home.z) + 10.5, home.z);
       return;
@@ -652,15 +656,18 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
     poseDragon(figure, 0, false);
   }
 
-  function visualHome(){return {x:homeCastleGroup?.position.x??0,z:homeCastleGroup?.position.z??0};}
+  function visualHome(){return worldHomePosition(worldState);}
 
   function rebuildRoads() {
     clearGroup(routeRoot);
     const territories = Array.isArray(worldState?.territories) ? worldState.territories : [];
     for (const territory of territories) {
-      const x = Number(territory.x) || 0;
-      const z = Number(territory.z) || 0;
+      const at=worldTerritoryPoint(worldState,territory);
+      if(!at)continue;
+      const x=at.x;
+      const z=at.z;
       const origin=visualHome();
+      if(!origin)continue;
       const route=clipWorldRoute(origin,{x,z},worldState?.sectorBounds);
       if(!route)continue;
       const points=Array.from({length:19},(_,i)=>{
@@ -783,13 +790,19 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
 
   function updateMarchPositions(now) {
     for (const march of activeMarches) {
-      const target = march.expeditionTarget || march.monsterTarget || march.canonicalTarget || territoryLookup.get(march.targetId);
+      // Alvo no mesmo quadro da origem (visualHome): expedição e alvo
+      // canônico só existem no absoluto; no legado, o monstro (absoluto) é
+      // convertido e a linha do território é normalizada.
+      const rowTarget = territoryLookup.get(march.targetId);
+      const target = march.expeditionTarget || (march.monsterTarget ? worldAbsolutePoint(worldState, march.monsterTarget.x, march.monsterTarget.z) : null)
+        || march.canonicalTarget || (rowTarget ? worldTerritoryPoint(worldState, rowTarget) : null);
       if (!target || target.x==null || target.z==null || !Number.isFinite(Number(target.x)) || !Number.isFinite(Number(target.z))) {
         march.group.visible=false;
         continue;
       }
       const progress=marchVisualProgress(now,march.startAt,march.endAt);
       const origin=march.expeditionOrigin||visualHome();
+      if(!origin){march.group.visible=false;continue;}
       const point=marchVisualPoint(origin,{x:Number(target.x),z:Number(target.z)},progress);
       march.group.visible=worldPointVisible(point,worldState?.sectorBounds);
       if(!march.group.visible)continue;
@@ -820,7 +833,9 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
     for (const territory of rows) {
       const button = projectionButtons.get(Number(territory.id));
       if (!button) continue;
-      const x=Number(territory.x)||0,z=Number(territory.z)||0;
+      const at=worldTerritoryPoint(worldState,territory);
+      if(!at)continue;
+      const x=at.x,z=at.z;
       const isCastle=territory.territory_kind==="castle";
       const tier=worldCastleTier(territory.castle_level??territory.level);
       const own=Number(territory.owner_kingdom_id||0)===Number(worldState.kingdomId||0);
@@ -962,7 +977,7 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
         homeCastleGroup.traverse(node=>{if(node.isInstancedMesh)node.dispose();if(node.geometry)node.geometry.dispose();});
       }
       const home=worldHomePosition(worldState);
-      homeCastleGroup=createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel,worldState.castlePrestige);
+      homeCastleGroup=home?createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel,worldState.castlePrestige):null;
       visualRebuilds.home++;
       syncWorldDragon();
     }

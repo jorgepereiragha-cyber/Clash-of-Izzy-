@@ -2,7 +2,7 @@ import {worldResourceArt} from "./scripts/kingdom-2d-art-atlas.js";
 import {createServerClock} from "./scripts/march-visual-path.js";
 import {worldPollInterval} from "./scripts/world-state-refresh.js";
 import {visibleResourceMarkerIds} from "./world-map-viewport.js";
-import {clearMarchFormation, focusMapMarker, focusMarchFormation, getMarchFormation, setResourceExpedition, tacticalHome, projectTacticalPoint, pointInMapSector} from "./world-map.js";
+import {clearMarchFormation, focusMapMarker, focusMarchFormation, getMarchFormation, setResourceExpedition, tacticalHome, worldOverlayPoint, projectTacticalPoint, pointInMapSector} from "./world-map.js";
 const $=id=>document.getElementById(id);
 function readRallySession() {
  let readable=false;
@@ -316,7 +316,9 @@ function projectResourceNodes(){
  const map=$("mapContent"),host=$("worldMap");
  if(!map)return;
  for(const button of map.querySelectorAll(".resource-node-pin")){
-  const x=Number(button.dataset.mapX),z=Number(button.dataset.mapZ);
+  const at=worldOverlayPoint(button.dataset.mapX,button.dataset.mapZ);
+  if(!at)continue;
+  const {x,z}=at;
   button.toggleAttribute("data-outside-sector",!pointInMapSector(x,z));
   const point=!host?.classList.contains("map-3d-fallback")?window.__coiWorldMap3D?.projectPoint?.(x,z):null;
   const tactical=point?null:projectTacticalPoint(x,z);
@@ -381,7 +383,8 @@ function rankResourceNode(node){
 }
 function compareResourceNodes(a,b){
  const home=tacticalHome();
- return rankResourceNode(a)-rankResourceNode(b)||Math.hypot(a.map_x-home.x,a.map_y-home.z)-Math.hypot(b.map_x-home.x,b.map_y-home.z);
+ const distance=node=>{const at=worldOverlayPoint(node.map_x,node.map_y);return at&&home?Math.hypot(at.x-home.x,at.z-home.z):Infinity;};
+ return rankResourceNode(a)-rankResourceNode(b)||distance(a)-distance(b);
 }
 $("resourceMapLocate")?.addEventListener("click",()=>{
  const candidates=filteredNodes().sort(compareResourceNodes);

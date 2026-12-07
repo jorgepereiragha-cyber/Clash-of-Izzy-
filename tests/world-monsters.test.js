@@ -50,7 +50,7 @@ test("monster pins use isometric coordinates when available and revert to tactic
  let fallback=false;
  const window={__coiWorldMap3D:{projectPoint:(x,z)=>({left:x*2,top:z+100})}};
  let inSector=true;
- const project=runInNewContext(ui.slice(start,end)+"\nprojectPins",{pins,window,mapHost:{classList:{contains:()=>fallback}},pointInMapSector:()=>inSector,projectTacticalPoint:(x,z)=>({left:50+x*.9,top:50-z*.9})});
+ const project=runInNewContext(ui.slice(start,end)+"\nprojectPins",{pins,window,mapHost:{classList:{contains:()=>fallback}},pointInMapSector:()=>inSector,worldOverlayPoint:(x,z)=>({x:Number(x),z:Number(z)}),projectTacticalPoint:(x,z)=>({left:50+x*.9,top:50-z*.9})});
  project();
  assert.equal(button.style.left,"44px");assert.equal(button.style.top,"92px");
  fallback=true;project();

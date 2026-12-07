@@ -253,3 +253,31 @@ test("mobile bestiary paints live species art and keeps full hunt state when fil
   await expect(wolf).toBeVisible();
   await wolf.screenshot({path:"test-results/visual-preview/goat23-lobo-360.png"});
 });
+
+test("legacy map aligns castle, throne, resources and marches without double translation", async ({page}) => {
+  await page.addInitScript(()=>{
+    localStorage.setItem("coi_graphics_preference","2d");
+    localStorage.setItem("coi_game_token","legacy-coordinate-fixture");
+  });
+  const now=Date.now();
+  await page.route("**/api/game/state", route=>route.fulfill({json:{state:{
+    worldCoordinateSpace:"legacy",kingdom:{id:1,kingdom_name:"GOAT QA",map_x:20,map_z:-10},player:{name:"QA"},
+    troops:[],queues:[],
+    territories:[
+      {id:1,name:"Trono",territory_kind:"throne",x:0,z:0,world_x:0,world_z:0},
+      {id:2,name:"Vizinho",territory_kind:"castle",x:9,z:4,world_x:29,world_z:-6,castle_level:20},
+      {id:3,name:"Madeira",territory_kind:"resource",x:30,z:0,world_x:30,world_z:0,resource_type:"wood"},
+    ],
+    marches:[
+      {id:11,march_type:"gather",status:"marching",target_territory_id:3,started_at:new Date(now-1000).toISOString(),arrives_at:new Date(now+30000).toISOString()},
+    ]
+  }}}));
+  await page.goto("/world.html");
+  await expect(page.locator(".map-center")).toHaveCSS("left", /.+/);
+  const readPositions=()=>page.evaluate(()=>Object.fromEntries(
+    [...document.querySelectorAll(".map-center,[data-territory-id]")].filter(e=>e.style.left).map(e=>[e.dataset.territoryId||"home",e.style.left])
+  ));
+  await expect.poll(readPositions).toMatchObject({home:"50%","1":"32%","2":"58.1%","3":"59%"});
+  await expect(page.locator(".tactical-march")).toHaveAttribute("data-x","10");
+  await expect(page.locator(".tactical-march")).toHaveAttribute("data-z","10");
+});
