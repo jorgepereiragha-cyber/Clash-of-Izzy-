@@ -15,9 +15,9 @@ const HERO_TEMPLATES = Object.freeze({
   genghis_khan:{name:"Kharzun Ventobravo",title:"Senhor das Mil Selas",rarity:"purple",type:"cavalaria",portrait:"raider",portrait_webp:"/assets/art/heroes/genghis_khan.webp",stats:{hp:3200,attack:600,defense:300,speed:85},skill:"Horda Mongol",skillDesc:"Convoca exército de cavalaria",skillPower:4.8},
   kael_sunwarden:{name:"Kael",title:"Guardião do Sol",rarity:"blue",type:"infantaria",portrait:"kael",stats:{hp:1400,attack:250,defense:180,speed:64},skill:"Lâmina Solar",skillDesc:"Golpe de luz que fortalece a linha de frente",skillPower:2.1},
   amun_ra_solar:{name:"Amon-Rá",title:"Soberano do Disco Solar",rarity:"purple",type:"infantaria",portrait:"amun-ra",theme:"egypt",aura:"solar",stats:{hp:4100,attack:640,defense:430,speed:62},skill:"Presença do Meio-Dia",skillDesc:"Passivo de comandante: amplia o poder ofensivo da formação",skillPower:4.7},
-  anubis_duat:{name:"Anúbis",title:"Guardião das Balanças do Duat",rarity:"purple",type:"infantaria",portrait:"anubis",theme:"egypt",aura:"duat",stats:{hp:4700,attack:430,defense:650,speed:50},skill:"Vigília do Duat",skillDesc:"Passivo de comandante: reforça a resistência da linha de frente",skillPower:4.5},
-  isis_eternal_wings:{name:"Ísis",title:"Senhora das Asas Eternas",rarity:"purple",type:"suporte",portrait:"isis",theme:"egypt",aura:"wings",stats:{hp:4300,attack:520,defense:560,speed:60},skill:"Manto de Ísis",skillDesc:"Passivo de comandante: fortalece a proteção e a sobrevivência do exército",skillPower:4.6},
-  horus_eternal_eye:{name:"Hórus",title:"Olho da Eternidade",rarity:"purple",type:"arqueiro",portrait:"horus",theme:"egypt",aura:"falcon",stats:{hp:3900,attack:700,defense:420,speed:70},skill:"Olho Celeste",skillDesc:"Passivo de comandante: favorece o ataque preciso e os golpes críticos",skillPower:4.8},
+  anubis_duat:{name:"Anúbis",title:"Guardião das Balanças do Duat",rarity:"purple",type:"infantaria",portrait:"anubis",art:"/assets/art/heroes/goat23-anubis.webp",theme:"egypt",aura:"duat",stats:{hp:4700,attack:430,defense:650,speed:50},skill:"Vigília do Duat",skillDesc:"Passivo de comandante: reforça a resistência da linha de frente",skillPower:4.5},
+  isis_eternal_wings:{name:"Ísis",title:"Senhora das Asas Eternas",rarity:"purple",type:"suporte",portrait:"isis",art:"/assets/art/heroes/goat23-isis.webp",theme:"egypt",aura:"wings",stats:{hp:4300,attack:520,defense:560,speed:60},skill:"Manto de Ísis",skillDesc:"Passivo de comandante: fortalece a proteção e a sobrevivência do exército",skillPower:4.6},
+  horus_eternal_eye:{name:"Hórus",title:"Olho da Eternidade",rarity:"purple",type:"arqueiro",portrait:"horus",art:"/assets/art/heroes/goat23-horus.webp",theme:"egypt",aura:"falcon",stats:{hp:3900,attack:700,defense:420,speed:70},skill:"Olho Celeste",skillDesc:"Passivo de comandante: favorece o ataque preciso e os golpes críticos",skillPower:4.8},
   sekhmet_crimson_lioness:{name:"Sekhmet",title:"A Leoa Carmesim",rarity:"purple",type:"cavalaria",portrait:"sekhmet",theme:"egypt",aura:"crimson",stats:{hp:4500,attack:690,defense:450,speed:76},skill:"Fúria da Leoa",skillDesc:"Passivo de comandante: intensifica o ataque de choque",skillPower:4.9},
   anu:{name:"Anu",title:"Pai do Céu",rarity:"gold",type:"suporte",pantheon:"sumerio" ,anunnaki:true ,portrait:"/assets/art/heroes/goat23-anu.webp",stats:{hp:3800,attack:480,defense:420,speed:50},skill:"Decreto Celeste",skillDesc:"O decreto do céu fortalece todos os aliados",skillPower:4.6,status:"design"},
   enlil:{name:"Enlil",title:"Senhor do Vento e da Tempestade",rarity:"gold",type:"dano",pantheon:"sumerio" ,anunnaki:true ,portrait:"/assets/art/heroes/goat23-enlil.webp",stats:{hp:3400,attack:680,defense:320,speed:60},skill:"Tempestade de Enlil",skillDesc:"A tempestade arrasa a linha inimiga",skillPower:5.0,status:"design"},
@@ -25,9 +25,6 @@ const HERO_TEMPLATES = Object.freeze({
   inanna:{name:"Inanna",title:"Rainha do Céu e da Guerra",rarity:"gold",type:"dano",pantheon:"sumerio" ,anunnaki:true ,portrait:"/assets/art/heroes/goat23-inanna.webp",stats:{hp:3200,attack:700,defense:300,speed:80},skill:"Fúria de Inanna",skillDesc:"A ira da rainha cai sobre o inimigo",skillPower:5.2,status:"design"},
   gilgamesh:{name:"Gilgamesh",title:"Rei de Uruk, Dois Terços Divino",rarity:"purple",type:"tanque",pantheon:"sumerio" ,anunnaki:false ,portrait:"/assets/art/heroes/goat23-gilgamesh.webp",stats:{hp:4200,attack:560,defense:480,speed:55},skill:"Muralha de Uruk",skillDesc:"O rei ergue a muralha de Uruk diante do exército",skillPower:4.4,status:"design"},
   ra:{name:"Rá",title:"Senhor do Sol",rarity:"gold",type:"dano",pantheon:"egipcio" ,portrait:"/assets/art/heroes/goat23-ra.webp",stats:{hp:3400,attack:720,defense:300,speed:60},skill:"Disco Solar",skillDesc:"O sol queima todos os inimigos",skillPower:5.3,status:"design"},
-  anubis:{name:"Anúbis",title:"Guardião dos Mortos",rarity:"purple",type:"tanque",pantheon:"egipcio" ,portrait:"/assets/art/heroes/goat23-anubis.webp",stats:{hp:4000,attack:520,defense:500,speed:60},skill:"Julgamento da Balança",skillDesc:"A balança pesa o coração do inimigo",skillPower:4.5,status:"design"},
-  isis:{name:"Ísis",title:"Grande Maga",rarity:"purple",type:"suporte",pantheon:"egipcio" ,portrait:"/assets/art/heroes/goat23-isis.webp",stats:{hp:2900,attack:660,defense:260,speed:72},skill:"Asas de Ísis",skillDesc:"As asas da deusa protegem e curam os aliados",skillPower:4.8,status:"design"},
-  horus:{name:"Hórus",title:"Falcão do Céu",rarity:"gold",type:"dano",pantheon:"egipcio" ,portrait:"/assets/art/heroes/goat23-horus.webp",stats:{hp:3300,attack:690,defense:320,speed:85},skill:"Olho de Hórus",skillDesc:"O olhar do falcão não erra",skillPower:5.1,status:"design"},
   bastet:{name:"Bastet",title:"Protetora do Lar",rarity:"blue",type:"suporte",pantheon:"egipcio" ,portrait:"/assets/art/heroes/goat23-bastet.webp",stats:{hp:2600,attack:640,defense:240,speed:90},skill:"Garras da Deusa-Gata",skillDesc:"Golpe rápido e silencioso",skillPower:4.2,status:"design"},
   zeus:{name:"Zeus",title:"Pai dos Deuses",rarity:"gold",type:"dano",pantheon:"grego" ,portrait:"/assets/art/heroes/goat23-zeus.webp",stats:{hp:3600,attack:740,defense:340,speed:62},skill:"Raio de Zeus",skillDesc:"O raio do Olimpo cai sobre o inimigo",skillPower:5.4,status:"design"},
   atena:{name:"Atena",title:"Deusa da Estratégia",rarity:"gold",type:"tanque",pantheon:"grego" ,portrait:"/assets/art/heroes/goat23-atena.webp",stats:{hp:3800,attack:580,defense:520,speed:58},skill:"Égide de Atena",skillDesc:"A égide protege todo o exército",skillPower:4.6,status:"design"},
@@ -48,6 +45,9 @@ const HERO_SUMMON_RARITY_ODDS = Object.freeze({white:55,blue:30,purple:13,gold:2
 export function getHeroSummonOdds() {
   const counts = Object.fromEntries(Object.keys(HERO_SUMMON_RARITY_ODDS).map(key => [key, 0]));
   for (const hero of Object.values(HERO_TEMPLATES)) {
+    // Só o pool real do sorteio: templates com status "design" (deuses em
+    // proposta) não são invocáveis e não entram nas taxas exibidas.
+    if (hero.status === "design") continue;
     if (Object.hasOwn(counts, hero.rarity)) counts[hero.rarity]++;
   }
   return Object.entries(HERO_SUMMON_RARITY_ODDS).map(([rarity, chancePercent]) => ({
@@ -244,6 +244,8 @@ export function heroView(row = {}) {
     portrait_symbol: portrait,
     portrait_webp: template?.portrait_webp || null,
     portrait_alt: name + " — " + title,
+    // Retrato WebP individual quando existir (ex.: deuses reais); null usa o símbolo SVG.
+    art: template?.art || null,
     theme_key: template?.theme || (identity?.faction==="Panteão das Areias"?"egypt":"eldoria"),
     aura_key: identity?.aura || template?.aura || null,
     aura_label: identity?.aura_label || null,
