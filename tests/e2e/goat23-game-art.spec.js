@@ -70,6 +70,19 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
     page.locator(".world-monster-pin[data-monster-id='1']"),
     page.locator(".world-monster-pin[data-monster-id='2']"),
   ]) await pin.click({trial:true});
+  // Tap the badge itself: the castle must still receive the input and select.
+  for (const castle of [citadel,rival]) {
+    const badge=castle.locator(".territory-castle-level");
+    const markerBox=await castle.boundingBox(), badgeBox=await badge.boundingBox();
+    expect(markerBox).not.toBeNull();
+    expect(badgeBox).not.toBeNull();
+    expect(badgeBox.x).toBeGreaterThanOrEqual(markerBox.x);
+    expect(badgeBox.y).toBeGreaterThanOrEqual(markerBox.y);
+    expect(badgeBox.x+badgeBox.width).toBeLessThanOrEqual(markerBox.x+markerBox.width+0.5);
+    expect(badgeBox.y+badgeBox.height).toBeLessThanOrEqual(markerBox.y+markerBox.height+0.5);
+    await page.touchscreen.tap(badgeBox.x+badgeBox.width/2,badgeBox.y+badgeBox.height/2);
+    await expect(castle).toHaveAttribute("aria-pressed","true");
+  }
   await page.locator(".territory-pin.throne").click();
   await hasArt(page,page.locator(".goat23-scene--throne"),"throne");
   await expect(page.locator("#throneAssault")).toBeDisabled();
