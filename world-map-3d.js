@@ -1,6 +1,8 @@
 import { worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import {createWorldMonsterLayer} from "./scripts/world-monster-models.js";
 import { castleSkinPalettes, castleSkinSilhouette } from "./scripts/castle-skin-visuals.js";
+import { applyCastleVisualUpgrades, disposeCastleVisualUpgrades } from "./scripts/castle-visual-upgrades.js";
+import { projectDragonVisual, makeDragonFigure, poseDragon } from "./scripts/kingdom-dragon-visual.js";
 import { CITY_SCANNED_MATERIALS, neutralizeScanColor } from "./scripts/city-scanned-materials.js";
 import {worldTerrainHeight,worldTerrainBlend,worldRiverRibbon,worldGroundUV,createWorldGroundDetail,createWorldArchitectureDetail} from "./scripts/world-map-terrain.js";
 import * as THREE from "three";
@@ -9,7 +11,7 @@ import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
 import { createAdaptivePixelScaleController, createFrameTimingSampler, createFrameSessionSampler } from "./scripts/kingdom-quality.js";
 import { canonicalMarchTarget, marchTimestamp, marchVisualProgress, marchVisualPoint, planMarchFormation, planMarchRepresentatives } from "./scripts/march-visual-path.js";
 import {worldSceneBounds,worldSceneFrame,clipWorldRoute,worldPointVisible} from "./world-map-viewport.js";
-import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
+import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualState, worldHomePosition, territoryRelation } from "./scripts/world-map-visual-state.js";
 
 /*
  * Strategic world map for Clash of Izzy.
@@ -68,6 +70,7 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
   const rendererSize = new THREE.Vector2();
   let activeMarches = [];
   let homeCastleGroup = null;
+  let worldDragon = null;
   let groundMesh=null,waterMesh=null,loadedBounds=null;
   let projectionButtons = new Map();
   let lastFrameTime = 0;
@@ -132,6 +135,7 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
     gold: new THREE.MeshStandardMaterial({ color: 0xe7bd68, metalness: .28, roughness: .5 }),
     banner: new THREE.MeshStandardMaterial({ color: 0x285f9b, roughness: .72 }),
     enemy: new THREE.MeshStandardMaterial({ color: 0x9d3939, roughness: .75 }),
+    ally: new THREE.MeshStandardMaterial({ color: 0x2f9e7a, roughness: .75 }),
     neutral: new THREE.MeshStandardMaterial({ color: 0xc28b39, roughness: .75 }),
     road: new THREE.MeshStandardMaterial({ color: 0xb99c6b, roughness: 1 }),
     roadEdge: new THREE.MeshStandardMaterial({ color: 0x5d513d, roughness: 1 }),
@@ -463,6 +467,10 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
     }
     // Keep an independent faction pennant: cosmetic colors never disguise ownership.
     box(group,.56,.24,.08,color==="enemy"?shared.enemy:shared.banner,.82,roofY+.97,0);
+    // Reuse the city upgrades on the map: ceremonial throne (Lv 20+), golden
+    // wings (Lv 25+), crown (Lv 30) and Prestige jewels. Same call as
+    // kingdom-3d.js; nothing is rebuilt. No-op below Lv 20 without Prestige.
+    applyCastleVisualUpgrades(group, level, prestige);
     parent.add(group);
     return group;
   }
@@ -557,10 +565,10 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
     const x = Number(territory.x) || 0;
     const z = Number(territory.z) || 0;
     const y = terrainHeight(x, z);
-    const ownId = Number(worldState?.kingdomId || 0);
-    const ownerId = Number(territory.owner_kingdom_id || 0);
-    const ownership = ownerId && ownId && ownerId === ownId ? "owned" : ownerId ? "enemy" : "neutral";
-    const padMaterial = ownership === "owned" ? shared.banner : ownership === "enemy" ? shared.enemy : shared.neutral;
+    // Uma só fonte de verdade para a relação (a mesma do mapa 2D): aliado
+    // nunca mais aparece como inimigo no mapa.
+    const ownership = territoryRelation(territory, worldState?.kingdomId, worldState?.allianceTag);
+    const padMaterial = ownership === "owned" ? shared.banner : ownership === "ally" ? shared.ally : ownership === "enemy" ? shared.enemy : shared.neutral;
     const pad = makeMesh(new THREE.CylinderGeometry(2.65, 2.9, .32, 6), padMaterial, parent, x, y + .12, z);
     pad.rotation.y = Math.PI / 6;
     const inset = makeMesh(new THREE.CylinderGeometry(2.1, 2.2, .12, 6), shared.stoneLight, parent, x, y + .31, z);
@@ -592,15 +600,52 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
       cone(parent, .9, .55, shared.roof, x, y + 1.32, z, 4);
     }
 
-    if (ownership === "owned" || ownership === "enemy") {
+    if (ownership === "owned" || ownership === "ally" || ownership === "enemy") {
       makeTower(parent, x - 1.35, z - 1.15, 2.4, ownership === "enemy" ? shared.enemy : shared.stone);
     }
   }
 
   function rebuildTerritories() {
+    // The castle upgrades own their materials; clearGroup only frees geometry.
+    for (const child of [...territoryRoot.children]) {
+      if (child.userData.coICastleTier !== undefined) disposeCastleVisualUpgrades(child);
+    }
     clearGroup(territoryRoot);
     const rows = Array.isArray(worldState?.territories) ? worldState.territories : [];
     for (const territory of rows) createTerritoryFeature(territoryRoot, territory);
+  }
+
+  function disposeWorldDragon() {
+    if (!worldDragon) return;
+    terrainRoot.remove(worldDragon.figure.root);
+    worldDragon.figure.root.traverse(node => {
+      if (node.geometry) node.geometry.dispose();
+      for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+        if (material) material.dispose();
+      }
+    });
+    worldDragon = null;
+  }
+
+  // The player's equipped dragon hovers above the home keep. It only exists
+  // when a dragon is equipped (projectDragonVisual returns null otherwise).
+  // Wings flap while the march animation loop runs; otherwise it holds a
+  // static pose, so the map never spins a render loop just for the dragon.
+  function syncWorldDragon() {
+    const visual = projectDragonVisual(worldState?.dragon);
+    const key = visual ? visual.key + ":" + visual.level : "";
+    if (worldDragon && worldDragon.key !== key) disposeWorldDragon();
+    if (!visual || worldDragon) return;
+    const home = worldHomePosition(worldState);
+    if (!home) return;
+    const figure = makeDragonFigure(THREE, visual, quality);
+    // Larger than in the city so it reads at map zoom.
+    figure.root.scale.multiplyScalar(1.8);
+    figure.root.position.set(home.x, terrainHeight(home.x, home.z) + 10.5, home.z);
+    figure.root.rotation.y = -.7;
+    terrainRoot.add(figure.root);
+    worldDragon = { key, figure };
+    poseDragon(figure, 0, false);
   }
 
   function visualHome(){return {x:homeCastleGroup?.position.x??0,z:homeCastleGroup?.position.z??0};}
@@ -884,6 +929,7 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
       checkAndDowngradeQuality(timestamp);
       const now = marchNow();
       updateMarchPositions(now);
+      if (worldDragon) poseDragon(worldDragon.figure, now / 1000, true);
       renderer.render(scene, camera);
       renderCount++;
       // Territory anchors are static during march animation. draw(), resize()
@@ -907,12 +953,14 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
     territoryLookup = new Map(nextState.territories.map(item=>[Number(item.id),item]));
     if (keys.home !== previous?.home) {
       if(homeCastleGroup){
+        disposeCastleVisualUpgrades(homeCastleGroup);
         terrainRoot.remove(homeCastleGroup);
         homeCastleGroup.traverse(node=>{if(node.isInstancedMesh)node.dispose();if(node.geometry)node.geometry.dispose();});
       }
       const home=worldHomePosition(worldState);
       homeCastleGroup=createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel,worldState.castlePrestige);
       visualRebuilds.home++;
+      syncWorldDragon();
     }
     const homeVisibleBefore=homeCastleGroup?.visible;
     if(homeCastleGroup)homeCastleGroup.visible=worldPointVisible(visualHome(),nextState.sectorBounds);
@@ -987,6 +1035,7 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
     if (visibilityChangeHandler) document.removeEventListener("visibilitychange", visibilityChangeHandler);
     if (resizeHandler) window.removeEventListener("resize", resizeHandler);
     monsterLayer.dispose();
+    disposeWorldDragon();
     // Release geometry buffers of the scene on page navigation; all batches are
     // shared by the same renderer and must be disposed only once.
     const geometries = new Set();

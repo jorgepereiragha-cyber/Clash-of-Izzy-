@@ -20,7 +20,7 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
       {id:11,name:"Trono Imperial",x:40,z:28,terrain:"plains",territory_kind:"throne"},
       {id:12,name:"Cidadela do Lago",x:19,z:12,terrain:"plains",territory_kind:"castle",castle_level:20},
       {id:13,name:"Fortaleza Rival",x:-25,z:-14,terrain:"plains",territory_kind:"castle",castle_level:30}
-    ],marches:[],queues:[],heroInventory:[kael,merlin],equipment:[],heroes:[],heroEquipment:[],
+    ],marches:[{id:1,march_type:"attack",status:"marching",started_at:new Date(Date.now()-60000).toISOString(),arrives_at:new Date(Date.now()+600000).toISOString(),target_territory_id:12,units_json:"{}"}],queues:[],heroInventory:[kael,merlin],equipment:[],heroes:[],heroEquipment:[],
     shop:{cycle:100,serverTime:Date.now(),refreshAt:Date.now()+3600000,items:{},exchangeOffers:[],inventory:[],
       offers:[{id:"food_large",name:"Celeiro Real",price:7000,currency:"gold",stock:2,originalPrice:10000,discount:30}]},
     heroShop:{offers:[{id:"hero_frag_kael_sunwarden",heroKey:"kael_sunwarden",name:"Kael · Guardião do Sol",rarity:"purple",stars:2,fragments:12,quantity:5,costs:{gold:14500,food:18000},stock:1,description:"Fragmentos para evoluir este herói"}]}
@@ -40,6 +40,13 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
   const citadel=page.getByRole("button",{name:/Cidadela do Lago/});
   await expect(citadel.locator(".territory-castle-art use")).toHaveAttribute("href","/assets/art/buildings/icons.svg#castle-stage-3");
   await expect(rival.locator(".territory-castle-art use")).toHaveAttribute("href","/assets/art/buildings/icons.svg#castle-stage-4");
+  // Nível em algarismos romanos (CoK MOD); o castelo sob a marcha de ataque
+  // do jogador pega fogo. O aria-label continua arábico para leitores de tela.
+  await expect(citadel.locator(".territory-castle-level")).toHaveText("XX");
+  await expect(rival.locator(".territory-castle-level")).toHaveText("XXX");
+  await expect(citadel).toHaveClass(/under-attack/);
+  await expect(citadel.locator(".territory-castle-fire")).toBeVisible();
+  await expect(rival).not.toHaveClass(/under-attack/);
   await expect(page.locator(".world-monster-pin[data-monster-id='1'] use")).toHaveAttribute("href","/assets/art/eldoria/monsters.svg#ash_wolf");
   await expect(page.locator(".world-monster-pin[data-monster-id='2']")).toBeVisible();
   // Every visible pin keeps an independent tap target in the crowded mobile sector.
