@@ -47,6 +47,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Refusar publicacao legada quando jogo ativo ou em manutencao
+        run: node scripts/check-legacy-production-path.mjs
+
       - name: Verify required files
         run: |
           test -f worker.js || (echo "worker.js not found" && exit 1)
@@ -257,6 +260,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node scripts/check-legacy-production-path.mjs
           npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --remote
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -267,6 +271,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node scripts/check-legacy-production-path.mjs
           npx wrangler --config wrangler.jsonc deploy --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/clash-of-izzy-deploy.log"
           WORKER_BASE_URL="$(grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/clash-of-izzy-deploy.log" | tail -n 1 || true)"
           if [[ -z "$WORKER_BASE_URL" ]]; then
