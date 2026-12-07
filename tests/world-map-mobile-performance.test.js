@@ -215,7 +215,7 @@ test("resource filters preserve distinct collection states and use shared isomet
  const map={querySelectorAll:()=>[button]},host={classList:{contains:()=>fallback}};
  const window={__coiWorldMap3D:{projectPoint:(x,z)=>({left:x*2,top:z+100})}};
  let inSector=true;
- const project=runInNewContext(ui.slice(a,b)+"\nprojectResourceNodes",{$:id=>id==="mapContent"?map:host,window,pointInMapSector:()=>inSector,projectTacticalPoint:(x,z)=>({left:50+x*.9,top:50-z*.9})});
+ const project=runInNewContext(ui.slice(a,b)+"\nprojectResourceNodes",{$:id=>id==="mapContent"?map:host,window,pointInMapSector:()=>inSector,worldOverlayPoint:(x,z)=>({x:Number(x),z:Number(z)}),projectTacticalPoint:(x,z)=>({left:50+x*.9,top:50-z*.9})});
  project();assert.equal(button.style.left,"20px");assert.equal(button.style.top,"80px");
  fallback=true;project();assert.equal(button.style.left,"59%");assert.equal(button.style.top,"68%");
  inSector=false;project();assert.equal(button["data-outside-sector"],true);
@@ -254,7 +254,7 @@ test("resource locator prioritizes available productive nodes before nearer bloc
  assert.ok(start>=0&&end>start);
  const amountStart=ui.indexOf("function collectableNodeAmount("),amountEnd=ui.indexOf("function selectNode(",amountStart);
  let home={x:0,z:0};
- const compare=runInNewContext(ui.slice(amountStart,amountEnd)+ui.slice(start,end)+"\ncompareResourceNodes",{tacticalHome:()=>home});
+ const compare=runInNewContext(ui.slice(amountStart,amountEnd)+ui.slice(start,end)+"\ncompareResourceNodes",{tacticalHome:()=>home,worldOverlayPoint:(x,z)=>({x,z})});
  const nodes=[
   {id:"foreign",map_x:0,map_y:0,occupied_by:2,current_resources:100},
   {id:"reserved",map_x:1,map_y:0,reserved_by_rally:"r",current_resources:100},
@@ -302,7 +302,7 @@ test("monster search favors living unlocked targets with sufficient hunt energy"
  assert.equal(rank({hp:0,level:1},progress,true),3);
  assert.equal(rank({hp:100,level:1},progress,false),2);
  assert.match(ui,/Energia insuficiente/);
- assert.match(ui,/Math\.hypot\(a\.x-home\.x,a\.z-home\.z\)/);
+ assert.match(ui,/Math\.hypot\(at\.x-home\.x,at\.z-home\.z\)/);
 });
 test("accelerated beta harvest is ready at the initial seeded stock and regenerates after depletion",async()=>{
  const server=await read("rally.js");
@@ -417,8 +417,12 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
  const materials=Object.fromEntries(["stone","stoneLight","enemy","roof","banner","gold","leather"].map(k=>[k,new THREE.MeshStandardMaterial()]));
  const skin={wall:new THREE.MeshStandardMaterial(),wallLight:materials.stoneLight,roof:materials.roof,banner:materials.banner,accent:materials.gold};
  const mesh=(geometry,material,parent,x,y,z)=>{const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m;};
+ const upgradeCalls=[];
+ // createCastle aplica os upgrades da cidade (asas, trono, coroa, joias de Prestígio);
+ // aqui o stub só registra a chamada, para não alterar as contagens de malha deste teste.
+ const applyCastleVisualUpgrades=(group,level,prestige)=>{upgradeCalls.push([level,prestige]);};
  for(const quality of ["low","balanced","high"]){
-  const create=runInNewContext(scene.slice(start,end)+"\ncreateCastle",{THREE,quality,worldCastleTier,worldCastlePrestige,castleSkinSilhouette,terrainHeight:()=>0,shared:materials,castleSkinMaterials:{2:skin},box:(p,w,h,d,m,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,p,x,y,z),cone:(p,r,h,m,x,y,z,n)=>mesh(new THREE.ConeGeometry(r,h,n),m,p,x,y,z)});
+  const create=runInNewContext(scene.slice(start,end)+"\ncreateCastle",{THREE,quality,worldCastleTier,worldCastlePrestige,castleSkinSilhouette,applyCastleVisualUpgrades,terrainHeight:()=>0,shared:materials,castleSkinMaterials:{2:skin},box:(p,w,h,d,m,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,p,x,y,z),cone:(p,r,h,m,x,y,z,n)=>mesh(new THREE.ConeGeometry(r,h,n),m,p,x,y,z)});
   let lastHeight=0;
   for(const level of [1,10,20,30]){
    const root=new THREE.Group();
@@ -436,6 +440,8 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
    assert.ok(meshes.some(n=>n.material===materials.enemy));
    for(const n of meshes){if(n.isInstancedMesh)n.dispose();n.geometry.dispose();}
   }
+  assert.deepEqual(upgradeCalls,[[1,0],[10,0],[20,0],[30,0]]);
+  upgradeCalls.length=0;
   for(const [value,expectedRank] of [[1,1],[7,7],[8,0],[2.5,0]]){
    const root=new THREE.Group();
    const castle=create(root,7,-4,1,"enemy",2,30,value);
@@ -457,6 +463,8 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
    }
    for(const n of meshes){if(n.isInstancedMesh)n.dispose();n.geometry.dispose();}
   }
+  assert.deepEqual(upgradeCalls,[[30,1],[30,7],[30,8],[30,2.5]]);
+  upgradeCalls.length=0;
  }
  for(const m of [...Object.values(materials),skin.wall])m.dispose();
 });
@@ -495,14 +503,15 @@ test("world resource landmarks have distinct forms and bounded mesh counts",asyn
 test("3D castle nameplates clear the architecture without weakening 2D touch controls",async()=>{
  const [scene,html]=await Promise.all([read("world-map-3d.js"),read("world.html")]);
  const {runInNewContext}=await import("node:vm");
- const {worldCastleTier}=await import("../scripts/world-map-visual-state.js");
+ const {worldCastleTier,worldTerritoryPoint}=await import("../scripts/world-map-visual-state.js");
  const start=scene.indexOf("function projectTerritories("),end=scene.indexOf("function draw(",start);
  assert.ok(start>=0&&end>start);
  const territories=[{id:1,territory_kind:"castle",castle_level:1,owner_kingdom_id:7},{id:2,territory_kind:"castle",castle_level:30,owner_kingdom_id:7},{id:3,territory_kind:"castle",castle_level:30,owner_kingdom_id:9},{id:4,territory_kind:"resource"},{id:5,territory_kind:"throne"}];
+ for(const territory of territories)Object.assign(territory,{x:0,z:0});
  const heights=[];
  const territoryProjectionPoint={set(x,y,z){heights.push(y);this.x=0;this.y=0;return this;},project(){return this;}};
  const projectionButtons=new Map(territories.map(row=>[row.id,{style:{}}]));
- const project=runInNewContext(scene.slice(start,end)+"\nprojectTerritories",{disposed:false,contextLost:false,camera:{},renderer:{},worldState:{kingdomId:7,territories},host:{clientWidth:100,clientHeight:100},projectionButtons,territoryProjectionPoint,projectionWrites:0,terrainHeight:()=>0,worldCastleTier});
+ const project=runInNewContext(scene.slice(start,end)+"\nprojectTerritories",{disposed:false,contextLost:false,camera:{},renderer:{},worldState:{kingdomId:7,territories},host:{clientWidth:100,clientHeight:100},projectionButtons,territoryProjectionPoint,projectionWrites:0,terrainHeight:()=>0,worldCastleTier,worldTerritoryPoint});
  project();
  assert.equal(heights.length,5);
  assert.ok(heights[1]>heights[0]&&heights[1]>heights[2]&&heights[2]>heights[3]);
@@ -640,10 +649,11 @@ test("absolute world anchors are persistent and invalidate home, routes and marc
  assert.deepEqual(worldHomePosition({...state,homeX:0,homeZ:0}),{x:0,z:0});
  const before=worldVisualKeys(state),after=worldVisualKeys({...state,homeX:45});
  for(const key of ["home","routes","marches"])assert.notEqual(before[key],after[key]);
- assert.deepEqual(worldHomePosition({territories:state.territories}),{x:13,z:-11});
+ assert.deepEqual(worldHomePosition({territories:state.territories,homeX:-50,homeZ:45}),{x:0,z:0});
+ assert.equal(worldHomePosition({territories:[{territory_kind:"throne",x:0,z:0,world_x:0,world_z:0}],homeX:0,homeZ:0}),null);
  const [map,scene]=await Promise.all([read("world-map.js"),read("world-map-3d.js")]);
  assert.match(map,/return worldHomePosition\(\{worldCoordinateSpace:state\?\.worldCoordinateSpace/);
- assert.match(scene,/const home=worldHomePosition\(worldState\);\s*homeCastleGroup=createCastle\(terrainRoot,home\.x,home\.z/);
+ assert.match(scene,/const home=worldHomePosition\(worldState\);\s*homeCastleGroup=home\?createCastle\(terrainRoot,home\.x,home\.z/);
 });
 
 test("resource snapshot failure disables mutations while preserving map inspection",async()=>{
@@ -653,7 +663,7 @@ test("resource snapshot failure disables mutations while preserving map inspecti
  const node={id:"node_001"};
  let renders=0,success=false,syncedTime=0;
  const context={token:"current",readRallySession:()=>({token:"current"}),rallySnapshotFresh:true,
-  nodes:[node],rallies:[],inAlliance:true,collectReturnEnabled:true,selectedNodeId:null,
+  nodes:[node],rallies:[],inAlliance:true,collectReturnEnabled:true,legacyGatherClosed:false,selectedNodeId:null,
   api:async()=>{if(!success)throw Error("offline");return {nodes:[node],rallies:[],in_alliance:true,collect_return_enabled:true,serverTimeMs:1234};},
   rallyClock:{sync(time){syncedTime=time;}},
   updateResourceLevels(){},renderMapNodes(){},renderNodeList(){renders++;},renderRallies(){renders++;},notify(){}};

@@ -4,7 +4,7 @@ import {readFile} from "node:fs/promises";
 import {runInNewContext} from "node:vm";
 import {selectKingdomQualityProfile,calculateKingdomPixelRatio} from "../scripts/kingdom-quality.js";
 import {canonicalMarchTarget,createServerClock} from "../scripts/march-visual-path.js";
-import {worldCastleTier} from "../scripts/world-map-visual-state.js";
+import {worldCastleTier,territoryRelation,worldTerritoryPoint,worldAbsolutePoint} from "../scripts/world-map-visual-state.js";
 const mid={deviceMemory:6,hardwareConcurrency:8,maxTextureSize:4096,viewportWidth:390};
 const strong={deviceMemory:8,hardwareConcurrency:8,maxTextureSize:8192,viewportWidth:390};
 test("automatic mobile starts lighter without changing desktop or manually selected safe tiers",()=>{
@@ -52,7 +52,7 @@ test("projection avoids redundant DOM writes and positions replacement buttons",
  const point={set(x,y,z){this.x=x;this.y=z;return this;},project(){return this;}};
  const ctx={disposed:false,contextLost:false,camera:{},renderer:{},host:{clientWidth:400,clientHeight:600},
   worldState:{kingdomId:1,territories:[{id:1,x:0,z:0}]},projectionButtons:new Map([[1,first]]),
-  terrainHeight:()=>0,worldCastleTier:()=>1,territoryProjectionPoint:point,projectionWrites:0};
+  terrainHeight:()=>0,worldCastleTier:()=>1,worldTerritoryPoint,territoryProjectionPoint:point,projectionWrites:0};
  runInNewContext(source,ctx);
  ctx.projectTerritories();
  assert.equal(writes,2);assert.equal(first.style.left,"200px");assert.equal(first.style.top,"300px");
@@ -111,6 +111,12 @@ test("lighting mode is idempotent and redraws a static initialized world",async(
 test("world map reuses markers, updates visible content, and evicts unloaded entities",async()=>{
  const source=await readFile(new URL("../world-map.js",import.meta.url),"utf8");
  const render=source.slice(source.indexOf("let territoryMarkerPool ="),source.indexOf("// Rebuild tactical positions"));
+ // toRoman vive em world-map.js fora do trecho avaliado; extrai a definição real do arquivo,
+ // sem duplicar a lógica no teste.
+ const toRomanStart=source.indexOf("function toRoman(value) {");
+ const toRomanEnd=source.indexOf("\n}\n",toRomanStart)+3;
+ const toRomanSource=source.slice(toRomanStart,toRomanEnd);
+ assert.ok(toRomanStart>=0&&toRomanEnd>toRomanStart);
  let created=0,detailCalls=0,focusCalls=0;
  const document={activeElement:null,createDocumentFragment(){return node("fragment");}};
  function node(tag,className="",text=""){
@@ -142,7 +148,8 @@ test("world map reuses markers, updates visible content, and evicts unloaded ent
   tacticalHome:()=>({x:0,z:0}),mapTerritories:()=>state.territories,tacticalWorldBounds:()=>({}),projectTacticalPoint:(x,z)=>({left:x,top:z}),pointInMapSector:()=>true,
   createEntityArtElement:({src})=>{const art=node("art");art.dataset.src=src;return art;},castleCityArtId:id=>Number(id)===0?"castle":String(id),worldCastleTier,worldResourceArt:()=>node("resource-art"),territoryOwner:t=>t.owner_kingdom_id?"Outro reino":"Território neutro",
   throneVisualState:()=> "shield",worldRenderMarches:s=>s.marches,expeditionVisualCue:m=>m.cue||null,marchTimestamp:Number,canonicalMarchTarget,worldClock:createServerClock(),
-  tacticalMarches(){},applyMapViewport(){},renderDetails(){detailCalls++}};
+  tacticalMarches(){},applyMapViewport(){},renderDetails(){detailCalls++},territoryRelation,worldTerritoryPoint,worldAbsolutePoint};
+ runInNewContext(toRomanSource,ctx);
  runInNewContext(render,ctx);
  assert.equal(observerRegistrations.length,1);
  assert.equal(observerRegistrations[0].target,map);

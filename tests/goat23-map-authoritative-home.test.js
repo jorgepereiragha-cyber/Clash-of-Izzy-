@@ -11,7 +11,11 @@ test("um mapa absoluto incompleto não redesenha o castelo na origem legada",()=
   assert.equal(worldHomePosition({...state,homeX}),null);
   assert.equal(worldVisualKeys({...state,homeX}),null);
  }
- assert.deepEqual(worldHomePosition({territories:state.territories}),{x:13,z:-11});
+ // Legado: o castelo é a origem do quadro relativo (0,0) — a posição
+ // absoluta do reino não desloca o marcador nem as marchas.
+ assert.deepEqual(worldHomePosition({territories:state.territories,homeX:-50,homeZ:45}),{x:0,z:0});
+ assert.deepEqual(worldHomePosition({territories:state.territories}),{x:0,z:0});
+ assert.equal(worldHomePosition({territories:[{territory_kind:"throne",x:0,z:0,world_x:0,world_z:0}],homeX:0,homeZ:0}),null);
 });
 
 test("o cliente preserva a posição boa, suspende ordens e recupera com a próxima posição válida",async()=>{

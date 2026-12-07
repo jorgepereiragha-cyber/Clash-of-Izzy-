@@ -15,12 +15,12 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
   const merlin={...kael,hero_key:"merlin_arquimago",name:"Merlin",title:"O Arquimago Supremo",rarity:"purple",rarity_label:"Roxo · Épico",max_level:70,max_stars:7,stats:{hp:2800,attack:650,defense:250,speed:65},combat_bonuses:{attackPercent:0.99,defensePercent:0.23,healthPercent:0.23,criticalChancePercent:0.45},skill:"Meteoro Ancestral",skill_description:"Invoca destruição dos céus",skill_power:5,portrait_symbol:"mage",portrait_alt:"Merlin — O Arquimago Supremo"};
   await page.route("**/api/game/state",route=>route.fulfill({json:{state:{
     kingdom:{id:77,kingdom_name:"GOAT QA",food:20000,wood:15000,stone:1300,iron:1000,gold:15000,castle_level:20,map_x:0,map_z:0},
-    player:{name:"QA",gems:1000},troops:[],territories:[
+    player:{name:"QA",gems:1000},alliance:{tag:"QA"},troops:[],territories:[
       {id:10,name:"Bosque do Norte",x:-18,z:24,terrain:"forest",resource_type:"wood"},
       {id:11,name:"Trono Imperial",x:40,z:28,terrain:"plains",territory_kind:"throne"},
-      {id:12,name:"Cidadela do Lago",x:19,z:12,terrain:"plains",territory_kind:"castle",castle_level:20},
-      {id:13,name:"Fortaleza Rival",x:-25,z:-14,terrain:"plains",territory_kind:"castle",castle_level:30}
-    ],marches:[],queues:[],heroInventory:[kael,merlin],equipment:[],heroes:[],heroEquipment:[],
+      {id:12,name:"Cidadela do Lago",x:19,z:12,terrain:"plains",territory_kind:"castle",castle_level:20,owner_kingdom_id:78,alliance_tag:"QA"},
+      {id:13,name:"Fortaleza Rival",x:-25,z:-14,terrain:"plains",territory_kind:"castle",castle_level:30,owner_kingdom_id:79,alliance_tag:"RIVAL"}
+    ],marches:[{id:1,march_type:"attack",status:"marching",started_at:new Date(Date.now()-60000).toISOString(),arrives_at:new Date(Date.now()+600000).toISOString(),target_territory_id:13,units_json:"{}"}],queues:[],heroInventory:[kael,merlin],equipment:[],heroes:[],heroEquipment:[],
     shop:{cycle:100,serverTime:Date.now(),refreshAt:Date.now()+3600000,items:{},exchangeOffers:[],inventory:[],
       offers:[{id:"food_large",name:"Celeiro Real",price:7000,currency:"gold",stock:2,originalPrice:10000,discount:30}]},
     heroShop:{offers:[{id:"hero_frag_kael_sunwarden",heroKey:"kael_sunwarden",name:"Kael · Guardião do Sol",rarity:"purple",stars:2,fragments:12,quantity:5,costs:{gold:14500,food:18000},stock:1,description:"Fragmentos para evoluir este herói"}]}
@@ -41,11 +41,17 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
   await expect(citadel.locator(".territory-castle-art use")).toHaveAttribute("href","/assets/art/buildings/icons.svg#castle-stage-3");
   await expect(rival.locator(".territory-castle-art use")).toHaveAttribute("href","/assets/art/buildings/icons.svg#castle-stage-4");
   // Low-memory 2D devices show the same authoritative levels as the 3D map.
-  for (const [castle,level] of [[citadel,"20"],[rival,"30"]]) {
+  await expect(citadel).toHaveClass(/\bally\b/);
+  await expect(citadel).toHaveAttribute("aria-label",/Reino aliado/);
+  await expect(rival).toHaveClass(/\benemy\b/);
+  await expect(rival.locator(".territory-castle-fire")).toBeVisible();
+  await expect(rival).toHaveAttribute("aria-label",/ataque a caminho/);
+  await expect(citadel.locator(".territory-castle-fire")).toHaveCount(0);
+  for (const [castle,level,roman] of [[citadel,"20","XX"],[rival,"30","XXX"]]) {
     const badge=castle.locator(".territory-castle-level");
     await expect(badge).toBeVisible();
-    await expect(badge).toHaveText(level);
-    await expect(castle).toHaveAttribute("aria-label",new RegExp("nível "+level+"$"));
+    await expect(badge).toHaveText(roman);
+    await expect(castle).toHaveAttribute("aria-label",new RegExp("nível "+level+"(?:, ataque a caminho)?$"));
     expect(await badge.evaluate(node=>getComputedStyle(node).pointerEvents)).toBe("none");
     await castle.click({trial:true});
   }

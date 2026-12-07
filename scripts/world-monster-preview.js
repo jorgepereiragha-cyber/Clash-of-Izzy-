@@ -1,5 +1,5 @@
 import {createEntityArtElement} from "./kingdom-2d-art-atlas.js";
-import {focusMapMarker,tacticalHome,projectTacticalPoint,pointInMapSector} from "../world-map.js";
+import {focusMapMarker,tacticalHome,worldOverlayPoint,projectTacticalPoint,pointInMapSector} from "../world-map.js";
 // A seleção do bestiário usa o mesmo painel de formação das demais marchas.
 const root=document.getElementById("worldMonsterPreview");
 const list=document.getElementById("worldMonsterList");
@@ -39,7 +39,9 @@ function visibleMonsters(){
   (levelFilter.value==="all"||levelFilter.value===String(monster.level))&&
   (!readinessFilter||readinessFilter.value==="all"||readinessFilter.value===monsterReadiness(monster,progress,combatEnabled)));
 }
-function syncMonsterModels(){window.__coiWorldMap3D?.setMonsters?.(visibleMonsters());}
+function syncMonsterModels(){window.__coiWorldMap3D?.setMonsters?.(visibleMonsters().flatMap(row=>{
+ const at=worldOverlayPoint(row.x,row.z);return at?[{...row,...at}]:[];
+}));}
 function applyLevelFilter(){
  const visible=visibleMonsters();
  const ids=new Set(visible.map(monster=>String(monster.id)));
@@ -67,7 +69,9 @@ function applyLevelFilter(){
 }
 function projectPins(){
  for(const {button,monster} of pins.values()){
-  const x=Number(monster.x),z=Number(monster.z);
+  const at=worldOverlayPoint(monster.x,monster.z);
+  if(!at)continue;
+  const {x,z}=at;
   button.toggleAttribute("data-outside-sector",!pointInMapSector(x,z));
   const point=!mapHost?.classList.contains("map-3d-fallback")?window.__coiWorldMap3D?.projectPoint?.(x,z):null;
   const tactical=point?null:projectTacticalPoint(x,z);
@@ -109,7 +113,8 @@ function monsterSearchRank(monster,progress,combatEnabled){
 locate.addEventListener("click",()=>{
  const available=visibleMonsters();
  const home=tacticalHome();
- const [monster]=available.sort((a,b)=>monsterSearchRank(a,progress,combatEnabled)-monsterSearchRank(b,progress,combatEnabled)||Math.hypot(a.x-home.x,a.z-home.z)-Math.hypot(b.x-home.x,b.z-home.z));
+ const distance=row=>{const at=worldOverlayPoint(row.x,row.z);return at&&home?Math.hypot(at.x-home.x,at.z-home.z):Infinity;};
+ const [monster]=available.sort((a,b)=>monsterSearchRank(a,progress,combatEnabled)-monsterSearchRank(b,progress,combatEnabled)||distance(a)-distance(b));
  if(!monster)return;
  const id=String(monster.id);
  selectMonster(id);
@@ -230,4 +235,4 @@ window.addEventListener("storage",event=>{
 });
 void refresh();
 
-window.addEventListener("coi:tactical-bounds-changed",projectPins);
+window.addEventListener("coi:tactical-bounds-changed",()=>{projectPins();syncMonsterModels();});
