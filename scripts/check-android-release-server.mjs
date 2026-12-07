@@ -42,6 +42,12 @@ function assertPublishedSha(health, expectedSha) {
 
 export function assertAndroidReleaseServer(health, httpStatus, expectedSha) {
   assertBaseReadiness(health,httpStatus);
+  // HTTP 200 during a write freeze means the infrastructure is healthy,
+  // not that Android clients can play. Older release audits lack this field;
+  // if a Worker reports it, accept only the explicit unpaused boolean.
+  if (Object.hasOwn(health, "maintenance") && health.maintenance !== false) {
+    throw new Error("APK oficial bloqueado: jogo em manutenção ou estado de manutenção inválido.");
+  }
   const checks=health.checks;
   // A healthy legacy server can still have the actual 2.0 gameplay disabled.
   const required = ["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow","monsterHunts","worldInvalidation"];

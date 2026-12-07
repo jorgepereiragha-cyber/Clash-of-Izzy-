@@ -179,3 +179,13 @@ test("CLI de publicação falha antes de acessar rede sem SHA aprovado",async()=
     assert.match(result.stderr,/SHA aprovado obrigatório/);
   }
 });
+
+test("health 200 em manutenção não autoriza release nem preflight de jogo",async()=>{
+  const sha="a".repeat(40);
+  for (const maintenance of [true,"false",null]) {
+    const health={...ready(),releaseSha:sha,maintenance};
+    assert.throws(()=>assertAndroidReleaseServer(health,200,sha),/jogo em manutenção/);
+    await assert.rejects(checkAndroidReleaseServer(async()=>new Response(JSON.stringify(health),{status:200}),{expectedSha:sha}),/jogo em manutenção/);
+  }
+  assert.equal(assertAndroidReleaseServer({...ready(),releaseSha:sha,maintenance:false},200,sha).compatible,true);
+});
