@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {DAILY_EVENTS,dailyEventAt,dailyEventCalendar,dailyEventsPreviewEnabled,dailyEventPreview,planDailyAttackBonus} from "../daily-event-calendar.js";
+import {DAILY_EVENTS,dailyEventAt,dailyEventCalendar,dailyEventsPreviewEnabled,dailyEventPreview,dailyMissionAttackBonus,planDailyAttackBonus} from "../daily-event-calendar.js";
 test("seven events rotate once per UTC day, including Sunday and year rollover",()=>{
   const week=dailyEventCalendar("2026-12-28T23:59:59.999Z");
   assert.equal(week.current.key,"ascensao_militar");
@@ -11,12 +11,14 @@ test("seven events rotate once per UTC day, including Sunday and year rollover",
   assert.equal(week.current.endsAt,"2026-12-29T00:00:00.000Z");
   assert.throws(()=>dailyEventAt("invalid"));
 });
-test("calendar exposes no active rewards or combat grants; gate fails closed",()=>{
+test("calendar function exposes no active rewards or combat grants; gate fails closed",()=>{
   assert.equal(dailyEventCalendar().rewardsEnabled,false);
   assert.equal(dailyEventCalendar().combatBonusesEnabled,false);
-  for(const env of [{},{ENVIRONMENT:"production",DAILY_EVENTS_PREVIEW_ENABLED:"true"},{ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:true}])
+  for(const env of [{},{ENVIRONMENT:"production",DAILY_EVENTS_PREVIEW_ENABLED:"true"},{ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:true},{ENVIRONMENT:"preview"},{ENVIRONMENT:"beta"}])
     assert.equal(dailyEventsPreviewEnabled(env),false);
   assert.equal(dailyEventsPreviewEnabled({ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true"}),true);
+  // A prévia isolada usa o mesmo portão que a beta; produção continua fechada.
+  assert.equal(dailyEventsPreviewEnabled({ENVIRONMENT:"preview",DAILY_EVENTS_PREVIEW_ENABLED:"true"}),true);
 });
 test("attack planning obeys 30 percent cap, scope, and explicit switch",()=>{
   for(const event of [dailyEventCalendar("2026-12-28"),dailyEventCalendar("2026-12-29")]){
@@ -85,7 +87,7 @@ test("Worker exposes the calendar only to authenticated, invited beta sessions; 
   const {dailyCalendar,...legacy}=enabled.body;
   assert.deepEqual(legacy,baseline);
   assert.equal(dailyCalendar.rewardsEnabled,false);
-  assert.equal(dailyCalendar.combatBonusesEnabled,false);
+  assert.equal(dailyCalendar.combatBonusesEnabled,true);
   assert.equal(new Set([dailyCalendar.current,...dailyCalendar.upcoming].map(event=>event.instanceKey)).size,7);
   assert.deepEqual(enabled.writes,unchanged.writes);
 });
@@ -125,14 +127,14 @@ test("daily objective uses only settled owner-specific training or research insi
   assert.equal(first.progress.status,"completed");
   assert.equal(first.progress.instanceKey,first.current.instanceKey);
   assert.deepEqual(await dailyEventPreview(env,"one",monday),first);
-  assert.equal(first.combatBonusesEnabled,false);
+  assert.equal(first.combatBonusesEnabled,true);
   assert.equal(first.rewardsEnabled,false);
   assert.equal(await status("one",thursday),"pending");
   insert.run(8,10,"research","completed","2026-12-31T12:00:00.000Z","tech");
   assert.equal(await status("one",thursday),"completed");
   const unavailable=await dailyEventPreview({...env,DB:{prepare(){throw Error("test D1 outage");}}},"one",monday);
   assert.equal(unavailable.progress.status,"unavailable");
-  assert.equal(unavailable.combatBonusesEnabled,false);
+  assert.equal(unavailable.combatBonusesEnabled,true);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kingdom_queues").get().n,10);
 });
 
@@ -173,7 +175,7 @@ test("Expedição Real uses only owner-specific settled loaded returns within th
   assert.equal(result.progress.instanceKey,result.current.instanceKey);
   assert.deepEqual(await dailyEventPreview(env,"one",now),result);
   assert.equal(result.rewardsEnabled,false);
-  assert.equal(result.combatBonusesEnabled,false);
+  assert.equal(result.combatBonusesEnabled,true);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_expeditions").get().n,8);
   assert.equal(reads,4);
 });
@@ -216,7 +218,7 @@ test("Caçada Imperial counts only the owner's atomically settled victories insi
   assert.equal(result.progress.instanceKey,result.current.instanceKey);
   assert.deepEqual(await dailyEventPreview(env,"one",now),result);
   assert.equal(result.rewardsEnabled,false);
-  assert.equal(result.combatBonusesEnabled,false);
+  assert.equal(result.combatBonusesEnabled,true);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM marches").get().n,10);
 });
 
@@ -245,7 +247,7 @@ test("Sunday counts only this weekend's defeated boss and the player's settled c
  const counted=await preview("contributor");
  assert.equal(counted.progress.status,"completed");
  assert.deepEqual(await preview("contributor"),counted);
- assert.equal(counted.combatBonusesEnabled,false);
+ assert.equal(counted.combatBonusesEnabled,true);
  assert.equal(counted.rewardsEnabled,false);
  assert.equal((await preview("other")).progress.status,"pending");
  assert.equal((await preview("no-damage")).progress.status,"pending");
@@ -288,7 +290,7 @@ test("Friday and Saturday read committed owner-specific records without carrying
     assert.equal(result.progress.instanceKey,result.current.instanceKey);
     assert.deepEqual(await dailyEventPreview(env,"one",date),result);
     assert.equal(result.rewardsEnabled,false);
-    assert.equal(result.combatBonusesEnabled,false);
+    assert.equal(result.combatBonusesEnabled,true);
     assert.equal((await dailyEventPreview(env,"one",new Date(Date.parse(date)+7*86400000))).progress.status,"pending");
   }
   // The server also journals successful equipment reinforcement separately.
@@ -297,4 +299,37 @@ test("Friday and Saturday read committed owner-specific records without carrying
   assert.equal((await dailyEventPreview(env,"one",new Date(Date.parse(friday)+7*86400000))).progress.status,"pending");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kingdom_events").get().n,6);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM resource_ledger").get().n,7);
+});
+
+test("daily mission bonus is 0 until completed, then the day bonus, capped at 30 percent", async t=>{
+  const {DatabaseSync}=await import("node:sqlite");
+  const db=new DatabaseSync(":memory:");
+  t.after(()=>db.close());
+  db.exec(`CREATE TABLE players(id INTEGER PRIMARY KEY,player_id TEXT);
+    CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,player_id INTEGER);
+    CREATE TABLE kingdom_queues(id INTEGER,kingdom_id INTEGER,queue_type TEXT,status TEXT,completed_at TEXT,completion_token TEXT);
+    INSERT INTO players VALUES(1,'one'),(2,'two');
+    INSERT INTO kingdoms VALUES(10,1),(20,2);`);
+  const env={ENVIRONMENT:"beta",DAILY_EVENTS_PREVIEW_ENABLED:"true",DB:{prepare(sql){
+    return {bind(...params){return {first:async()=>db.prepare(sql).get(...params)||null};}};
+  }}};
+  // Segunda 2026-12-28: Ascensão Militar, treino concluído, bônus +3% PvE.
+  const monday="2026-12-28T12:00:00Z";
+  assert.equal(await dailyMissionAttackBonus(env,"one",0,monday),0);
+  assert.equal(await dailyMissionAttackBonus(env,"one",10,monday),0);
+  db.prepare("INSERT INTO kingdom_queues VALUES(1,10,'training','completed','2026-12-28T12:00:00.000Z','settled')").run();
+  assert.equal(await dailyMissionAttackBonus(env,"one",0,monday),3);
+  assert.equal(await dailyMissionAttackBonus(env,"one",10,monday),3);
+  // Teto de 30%: base 28 + bônus 3 vira só 2.
+  assert.equal(await dailyMissionAttackBonus(env,"one",28,monday),2);
+  assert.equal(await dailyMissionAttackBonus(env,"one",30,monday),0);
+  // Outro jogador, sem treino no dia, não ganha o bônus.
+  assert.equal(await dailyMissionAttackBonus(env,"two",0,monday),0);
+  // Produção: prévia desligada, bônus sempre 0 mesmo com missão feita.
+  assert.equal(await dailyMissionAttackBonus({...env,ENVIRONMENT:"production"},"one",0,monday),0);
+  // Prévia isolada: mesmo portão que a beta.
+  assert.equal(await dailyMissionAttackBonus({...env,ENVIRONMENT:"preview"},"one",0,monday),3);
+  // Repetir a leitura não duplica nada: o bônus é por ataque, não um crédito.
+  assert.equal(await dailyMissionAttackBonus(env,"one",0,monday),3);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kingdom_queues").get().n,1);
 });

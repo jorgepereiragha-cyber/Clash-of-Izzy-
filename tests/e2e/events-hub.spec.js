@@ -57,14 +57,14 @@ test("hub de sete eventos funciona em viewport Android estreito e identifica pr�
   expect(missingImages).toBe(0);
 });
 
-test("calendário diário aparece apenas quando o servidor o fornece e não anuncia bônus ativo",async({page})=>{
+test("calendário diário aparece apenas quando o servidor o fornece e anuncia o bônus ativo",async({page})=>{
  await page.setViewportSize({width:360,height:780});
  await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),SESSION_TOKEN);
  await page.route("**/api/game/state",route=>route.fulfill({json:{state:{troops:[],inventoryItems:[]}}}));
  await page.route("**/api/config/valhalla",route=>route.fulfill({json:{active:false}}));
  const event={name:"Ascensão Militar",instanceKey:"ascensao_militar:2026-12-28",objective:"training_completed",startsAt:"2026-12-28T00:00:00Z",endsAt:"2026-12-29T00:00:00Z",attackBonusPercent:3};
  let enabled=true, progress="pending";
- await page.route("**/api/game/event",route=>route.fulfill({json:{event:null,participant:null,leaderboard:[],...(enabled?{dailyCalendar:{current:event,upcoming:[],progress:{instanceKey:event.instanceKey,status:progress},rewardsEnabled:false,combatBonusesEnabled:false}}:{})}}));
+ await page.route("**/api/game/event",route=>route.fulfill({json:{event:null,participant:null,leaderboard:[],...(enabled?{dailyCalendar:{current:event,upcoming:[],progress:{instanceKey:event.instanceKey,status:progress},rewardsEnabled:false,combatBonusesEnabled:true}}:{})}}));
  await page.goto("/events.html");
  const calendar=page.locator("#dailyEventCalendar");
  await expect(calendar).toBeVisible();
@@ -75,7 +75,7 @@ test("calendário diário aparece apenas quando o servidor o fornece e não anun
  await calendar.locator("h2").evaluate(el=>el.dataset.stable="yes");
  await page.locator("#refresh").click();
  await expect(calendar.locator("h2")).toHaveAttribute("data-stable","yes");
- await expect(calendar).toContainText("ainda não estão ativos");
+ await expect(calendar).toContainText("vale bônus de ataque em PvE");
  await expect(calendar).toContainText("Objetivo em andamento.");
  progress="completed";
  await page.locator("#refresh").click();
@@ -96,7 +96,7 @@ test("calendário não apresenta progresso antigo como atual após falha e recup
  const monday={name:"Ascensão Militar",instanceKey:"ascensao_militar:2026-12-28",objective:"training_completed",startsAt:"2026-12-28T00:00:00Z",endsAt:"2026-12-29T00:00:00Z",attackBonusPercent:3};
  const tuesday={name:"Caçada Imperial",instanceKey:"cacada_imperial:2026-12-29",objective:"monster_defeated",startsAt:"2026-12-29T00:00:00Z",endsAt:"2026-12-30T00:00:00Z",attackBonusPercent:5};
  let current=monday, offline=false, progress="completed";
- await page.route("**/api/game/event",route=>offline?route.fulfill({status:503,json:{error:"Servidor indisponível"}}):route.fulfill({json:{event:null,participant:null,leaderboard:[],dailyCalendar:{current,upcoming:[],progress:{instanceKey:current.instanceKey,status:progress},rewardsEnabled:false,combatBonusesEnabled:false}}}));
+ await page.route("**/api/game/event",route=>offline?route.fulfill({status:503,json:{error:"Servidor indisponível"}}):route.fulfill({json:{event:null,participant:null,leaderboard:[],dailyCalendar:{current,upcoming:[],progress:{instanceKey:current.instanceKey,status:progress},rewardsEnabled:false,combatBonusesEnabled:true}}}));
  await page.goto("/events.html");
  const calendar=page.locator("#dailyEventCalendar");
  await expect(calendar).toContainText("Objetivo concluído no servidor.");

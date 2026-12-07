@@ -61,6 +61,7 @@
     "vars": {
       "ENVIRONMENT": "preview",
       "COMMERCIAL_SALES_ENABLED": "true",
+      "DAILY_EVENTS_PREVIEW_ENABLED": "true",
       "MP_PAYMENTS_ENABLED": "false",
       "GAME_4X_SYSTEMS_ENABLED": "true",
       "PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED": "true",

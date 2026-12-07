@@ -10,9 +10,11 @@ export function huntAttackBonusPercent(hero={},dragon={}){
  const percent=value=>Number.isFinite(value)?Math.max(0,Math.min(100,value)):0;
  return percent(hero?.attackPercent)+percent(dragon?.attackPercent);
 }
-export function calculateHuntDamage(units,hero={},dragon={}){
+export function calculateHuntDamage(units,hero={},dragon={},extraAttackPercent=0){
  const base=Object.entries(units).reduce((sum,[type,count])=>sum+HUNT_UNIT_DAMAGE[type]*count,0);
- return Math.floor(base*(1+huntAttackBonusPercent(hero,dragon)/100));
+ // Bônus extra do servidor (ex.: missão do dia concluída). Nunca vem do cliente.
+ const extra=Number.isFinite(extraAttackPercent)?Math.max(0,Math.min(100,extraAttackPercent)):0;
+ return Math.floor(base*(1+(huntAttackBonusPercent(hero,dragon)+extra)/100));
 }
 export const HUNT_LEVELS=Object.freeze([1,3,5,8,12,18,20,22,24,26,28,30]);
 // Teto anti-fazenda: no máximo 3 abates de formas Anciãs (nível 20+) por reino e por dia.
