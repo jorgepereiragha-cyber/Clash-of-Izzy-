@@ -53,6 +53,8 @@ import { DRAGON_BY_KEY, getDragonCombatBonuses, getDragonCollectionView, dragonU
 import { MASTER_PACK_NAME, MASTER_PACK_BONUSES, masterGrantStatements } from "./master-pack.js";
 import { isDailyPackage, DAILY_PACKAGE_COOLDOWN_HOURS } from "./daily-package-offers.js";
 import { getLevelPackByName, publicLevelPack, levelPacksEnabledForPlayer, levelPackPriceApproved } from "./level-packs.js";
+import PROMO_CONFIG from "./promocao-vip-50.json" with { type: "json" };
+import { PROMO_ID, resolveVipPrice, promoCapFor, buildPriceSnapshot } from "./promo-vip-50.js";
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
 import { handleDailyReward } from "./daily-rewards.js";
 import { dailyEventPreview } from "./daily-event-calendar.js";
@@ -2658,6 +2660,30 @@ async function handleFetch(request,env){
       return json({skins:skins.results||[],packages:(packages.results||[]).filter(item=>(item.name!==MASTER_PACK_NAME||env.MASTER_PACK_ENABLED==="true")&&(!getLevelPackByName(item.name)||levelPacksVisible)).map(item=>{const levelPack=getLevelPackByName(item.name);return levelPack?{...item,levelPack:publicLevelPack(levelPack,env)}:item.name===MASTER_PACK_NAME?{...item,bonus:MASTER_PACK_BONUSES,oneTime:true}:isDailyPackage(item.name)?{...item,dailyLimitHours:DAILY_PACKAGE_COOLDOWN_HOURS}:item;}),skin_edition:"initial",skin_limit:INITIAL_PAID_SKIN_LIMIT,whatsapp:"+5547996531437"});
     }catch(e){return json({error:"Catálogo indisponível no momento."},503)}
   }
+  // Promoção Loja VIP 50% (migração 0061): devolve a promoção ativa + os
+  // itens com preço de exibição. O preço COBRADO é sempre resolvido no
+  // servidor no purchase-request e congelado no price_snapshot — o que o
+  // cliente exibe nunca decide o valor. Sem promoção ativa: {promo:null}.
+  if(url.pathname==="/api/store/promo"&&request.method==="GET"){
+    let active=null;
+    try{
+      const row=await env.DB.prepare("SELECT id,name,discount_pct,starts_at,ends_at FROM vip_promotions WHERE status='ativa' ORDER BY starts_at DESC LIMIT 1").first();
+      if(row){
+        const now=Date.now();
+        if(now>=Date.parse(row.starts_at)&&now<=Date.parse(row.ends_at))
+          active={id:row.id,name:row.name,discountPct:Number(row.discount_pct),startsAt:row.starts_at,endsAt:row.ends_at};
+      }
+    }catch{}
+    if(!active)return json({promo:null});
+    const items=[];
+    for(const list of Object.values(PROMO_CONFIG.items)){
+      for(const it of list){
+        const quote=resolveVipPrice(PROMO_CONFIG,it.key,Date.now());
+        items.push({key:it.key,name:it.name,currency:quote.currency,basePrice:quote.basePrice,price:quote.price,promoActive:quote.promoActive});
+      }
+    }
+    return json({promo:{...active,items}});
+  }
   if(url.pathname==="/api/game/start"&&request.method==="POST"){
     if(!env.SESSION_SECRET)return json({error:"SESSION_SECRET não configurado no Worker."},503);
     try{
@@ -2786,17 +2812,45 @@ async function handleFetch(request,env){
     const pending=await env.DB.prepare("SELECT id,status,product_name,price_brl,payment_method,mp_order_id,mp_checkout_url FROM purchase_requests WHERE player_id=? AND product_kind=? AND product_id=? AND status='pending'").bind(player.id,kind,item.id).first();
     if(pending&&pending.payment_method!==paymentMethod)return json({error:"Já existe um pedido deste produto aberto por outro meio de pagamento. Conclua ou resolva o pedido anterior antes de criar outro."},409);
     if(pending)return json({success:true,request:pending,reused:true,message:"Você já possui um pedido aguardando pagamento."},200);
+    // Promoção VIP 50% (migração 0061): o preço cobrado vem do servidor.
+    // A base é o preço do catálogo (item.price_brl); o desconto só vale
+    // com a promoção 'ativa' no D1 e dentro da janela do JSON. Sem
+    // promoção ativa, cobra o preço cheio. Se a base do JSON divergir do
+    // catálogo, a promoção não se aplica — nunca se cobra preço inventado.
+    let chargedPriceBrl=Number(item.price_brl), promoSnapshot=null;
+    const promoKey=kind==="vip_package"?(item.name===MASTER_PACK_NAME?"master_pack":levelPack?("level_pack_"+String(levelPack.phase).toLowerCase()):null):null;
+    if(promoKey){
+      let activePromo=null;
+      try{ activePromo=await env.DB.prepare("SELECT id,starts_at,ends_at FROM vip_promotions WHERE id=? AND status='ativa'").bind(PROMO_ID).first(); }catch{}
+      if(activePromo){
+        const nowMs=Date.now();
+        const inWindow=nowMs>=Date.parse(activePromo.starts_at)&&nowMs<=Date.parse(activePromo.ends_at);
+        if(inWindow){
+          const quote=resolveVipPrice(PROMO_CONFIG,promoKey,nowMs);
+          if(quote.promoActive&&Math.abs(Number(quote.basePrice)-Number(item.price_brl))<0.005){
+            chargedPriceBrl=quote.price;
+            promoSnapshot=buildPriceSnapshot(PROMO_CONFIG,promoKey,nowMs,requestKey);
+            const cap=promoCapFor(PROMO_CONFIG,promoKey);
+            if(cap!==null){
+              const bought=await env.DB.prepare("SELECT qty FROM vip_promo_purchases WHERE promo_id=? AND player_id=? AND item_key=?").bind(PROMO_ID,String(player.id),promoKey).first();
+              if(Number(bought?.qty||0)>=cap)return json({error:"Limite da promoção atingido para este item.",code:"PROMO_CAP_REACHED"},409);
+            }
+          }
+        }
+      }
+    }
+    const promoSnapshotJson=promoSnapshot?JSON.stringify(promoSnapshot):null;
     const dailyPurchase=kind==="vip_package"&&isDailyPackage(item.name);
     try{
       const statement=dailyPurchase
         ?env.DB.prepare(
-          "INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key) " +
-          "SELECT ?,?,?,?,?,?,'BRL',?,?,?,? WHERE NOT EXISTS (" +
+          "INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot) " +
+          "SELECT ?,?,?,?,?,?,'BRL',?,?,?,?,? WHERE NOT EXISTS (" +
           "SELECT 1 FROM purchase_requests WHERE player_id=? AND product_kind='vip_package' AND product_id=? " +
           "AND status='approved' AND COALESCE(reviewed_at,created_at)>=datetime('now','-24 hours'))"
-        ).bind(player.id,kingdom.id,kind,item.id,item.name,item.price_brl,Number(item.gems||0),paymentMethod,paymentReference,requestKey,player.id,item.id)
-        :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?)")
-          .bind(player.id,kingdom.id,kind,item.id,item.name,item.price_brl,kind==="vip_package"?Number(item.gems||0):0,paymentMethod,paymentReference,requestKey);
+        ).bind(player.id,kingdom.id,kind,item.id,item.name,chargedPriceBrl,Number(item.gems||0),paymentMethod,paymentReference,requestKey,promoSnapshotJson,player.id,item.id)
+        :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?,?)")
+          .bind(player.id,kingdom.id,kind,item.id,item.name,chargedPriceBrl,kind==="vip_package"?Number(item.gems||0):0,paymentMethod,paymentReference,requestKey,promoSnapshotJson);
       const inserted=await statement.run();
       if(dailyPurchase&&!inserted.meta?.changes)return json({error:"Este pacote já foi adquirido nas últimas 24 horas. Cada categoria pode ser comprada novamente após 24 horas do último pagamento confirmado.",code:"DAILY_PACKAGE_LIMIT"},409);
     }catch(error){
@@ -3305,7 +3359,7 @@ async function handleFetch(request,env){
     if(url.pathname==="/api/admin/purchase-requests/review"){
       const id=Number(body.requestId),decision=String(body.decision||"");
       if(!Number.isSafeInteger(id)||id<1||!["approve","reject"].includes(decision))return json({error:"Pedido ou decisão inválidos."},400);
-      const pending=await env.DB.prepare("SELECT id,product_kind,product_id,product_name,player_id,gems_amount,price_brl,payment_method,mp_order_id,mp_payment_status FROM purchase_requests WHERE id=? AND status='pending'").bind(id).first();
+      const pending=await env.DB.prepare("SELECT id,product_kind,product_id,product_name,player_id,gems_amount,price_brl,payment_method,mp_order_id,mp_payment_status,price_snapshot FROM purchase_requests WHERE id=? AND status='pending'").bind(id).first();
       if(!pending)return json({error:"Pedido já processado ou não encontrado."},409);
       if(pending.payment_method==="mercadopago_link"||pending.mp_order_id){
         return json({error:"Pedido Mercado Pago: alterações manuais bloqueadas. O estado é controlado pela confirmação ou operação de estorno no provedor."},409);
@@ -3339,6 +3393,17 @@ async function handleFetch(request,env){
         if(!result[0]?.meta?.changes)return json({error:"Pedido já processado ou referência de pagamento duplicada."},409);
       }
       if(decision==="reject"&&!result.meta?.changes)return json({error:"Pedido já processado."},409);
+      // Promoção VIP 50%: o teto por jogador conta compras APROVADAS. Na
+      // aprovação, registra a unidade no contador da promoção. Tolerante:
+      // se a migração 0061 ainda não rodou, a aprovação segue.
+      if(decision==="approve"&&pending.price_snapshot){
+        try{
+          const snap=JSON.parse(pending.price_snapshot);
+          if(snap&&snap.promoId&&snap.item){
+            await env.DB.prepare("INSERT INTO vip_promo_purchases(promo_id,player_id,item_key,qty) VALUES(?,?,?,1) ON CONFLICT(promo_id,player_id,item_key) DO UPDATE SET qty=qty+1").bind(snap.promoId,String(pending.player_id),snap.item).run();
+          }
+        }catch{}
+      }
       if(decision==="approve"){
         try{
           await queueEmailForInternalPlayer(env,pending.player_id,"purchase_confirmation",{
