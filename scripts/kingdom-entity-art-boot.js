@@ -38,7 +38,30 @@ export class KingdomEntityArtController {
       const asset=this.getAsset(host.dataset.entityArtCategory,host.dataset.entityArtId,host.dataset.entityArtTier);
       if(host.hasAttribute("data-entity-art-existing")){
         const use=host.querySelector("use");
-        if(use&&asset?.kind==="symbol")use.setAttribute("href",asset.src);
+        const raster=host.querySelector("image[data-coi-raster-art]");
+        if(asset?.kind==="image"&&use&&host.namespaceURI==="http://www.w3.org/2000/svg"){
+          if(raster?.getAttribute("href")===asset.src)continue;
+          raster?.remove();
+          use.removeAttribute("visibility");
+          const image=host.ownerDocument.createElementNS(host.namespaceURI,"image");
+          image.setAttribute("data-coi-raster-art","");
+          image.setAttribute("width","100%");
+          image.setAttribute("height","100%");
+          image.setAttribute("preserveAspectRatio","xMidYMid meet");
+          // Preserve the existing SVG artwork until the local portrait loads.
+          image.addEventListener("load",()=>{
+            if(image.parentNode===host)use.setAttribute("visibility","hidden");
+          },{once:true});
+          image.addEventListener("error",()=>{
+            if(image.parentNode===host){image.remove();use.removeAttribute("visibility");}
+          },{once:true});
+          image.setAttribute("href",asset.src);
+          host.append(image);
+        }else{
+          raster?.remove();
+          use?.removeAttribute?.("visibility");
+          if(use&&asset?.kind==="symbol")use.setAttribute("href",asset.src);
+        }
         continue;
       }
       const old=host.querySelector(".coi-entity-art");

@@ -41,7 +41,20 @@ test("worker route shares existing authenticated military quotas and checks migr
  assert.match(worker, /if\s*\(\s*requireExpeditionSchema\s*\)\s*requiredTables\.push\s*\(\s*["']resource_expeditions["']\s*\)/);
  assert.match(worker, /checks\.expeditionSchema\s*=\s*await\s+inspectExpeditionSchema\s*\(\s*env\.DB\s*\)/);
  assert.match(worker, /\(\s*!requireExpeditionSchema\s*\|\|\s*checks\.expeditionSchema\s*===\s*true\s*\)/);
- for(const flag of ["BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED"])assert.equal(JSON.parse(config).vars[flag],"false");
+ const vars=JSON.parse(config).vars;
+ assert.equal(vars.ENVIRONMENT,"beta");
+ assert.equal(vars.INVITE_ONLY,"true");
+ assert.equal(vars.BETA_LIVE_PAYMENTS_APPROVED,"false");
+ for(const flag of ["BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED","BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"])assert.ok(["true","false"].includes(vars[flag]),flag);
+ if(vars.BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED==="true"){
+  assert.equal(vars.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED,"true");
+  assert.equal(vars.BETA_GATHERING_5M_ENABLED,"true");
+  assert.equal(vars.GAME_4X_SYSTEMS_ENABLED,"true");
+ }
+ if(vars.BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED==="true"){
+  assert.equal(vars.BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED,"true");
+  assert.equal(vars.BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED,"true");
+ }
  for(const file of ["resource-expeditions.js","resource-expedition-accounting.js","resource-expedition-api.js"])assert.ok(ignore.split(/\r?\n/).includes(file));
 });
 

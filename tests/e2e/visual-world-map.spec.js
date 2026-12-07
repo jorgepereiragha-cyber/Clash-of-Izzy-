@@ -93,6 +93,7 @@ test("mobile world labels keep full target names available without covering adja
   const forest = page.getByRole("button", { name: /Bosque do Norte/ });
   await expect(castle.locator("small")).toBeHidden();
   await expect(castle.locator(".territory-castle-art")).toBeVisible();
+  await expect(castle.locator(".territory-castle-art use")).toHaveAttribute("href","/assets/art/buildings/icons.svg#castle-stage-3");
   await castle.click();
   await expect(castle).toHaveAttribute("aria-pressed", "true");
   await expect(castle.locator("small")).toBeVisible();
@@ -179,6 +180,16 @@ test("mobile map frames remote coordinates and returns to the player's castle", 
   await expect(castle).toHaveCount(0);
   await page.getByRole("button", { name: /Fortaleza do Norte/ }).click();
   await expect(page.locator("#territoryDetails")).toContainText("Fortaleza do Norte");
+  const miniMap=page.locator("#mapMiniMap");
+  await expect(miniMap).toBeVisible();
+  const box=await miniMap.boundingBox();
+  expect(box).not.toBeNull();
+  await miniMap.click({position:{x:box.width/2,y:box.height/2}});
+  await expect(castle).toBeVisible();
+  await expect(page.getByRole("button", {name:/Fortaleza do Norte/})).toHaveCount(0);
+  await expect(page.getByLabel("X", {exact:true})).toHaveValue("10");
+  await expect(page.getByLabel("Z", {exact:true})).toHaveValue("2300");
+  await expect(page.locator("#attack")).toBeDisabled();
   await page.getByRole("button", { name: "Voltar ao castelo" }).click();
   await expect(page.locator(".map-center")).toBeVisible();
   await expect(page.getByRole("button", { name: /Bosque Local/ })).toBeVisible();
@@ -209,4 +220,36 @@ for(const blocked of [false,true])test("legacy collection visibility: "+blocked,
   await expect(page.locator("#gather")).toBeVisible();
   await expect(page.locator("#territoryDetails")).toContainText("Coleta por marcha");
  }
+});
+
+test("mobile bestiary paints live species art and keeps full hunt state when filters change", async ({ page }) => {
+  await page.setViewportSize({width:360,height:760});
+  await page.addInitScript(()=>{
+    localStorage.setItem("coi_game_token","goat23-hunt-art-fixture");
+    localStorage.setItem("coi_graphics_preference","2d");
+  });
+  await page.route("**/api/game/state",route=>route.fulfill({json:{state:{
+    kingdom:{id:1,kingdom_name:"GOAT QA",map_x:0,map_z:0},player:{name:"QA"},
+    territories:[],marches:[],troops:[],queues:[]
+  }}}));
+  await page.route("**/api/game/world-monsters",route=>route.fulfill({json:{
+    enabled:true,combatEnabled:true,
+    progress:{energy:10,maxEnergy:20,unlockedLevel:1,energyCosts:{1:2,3:6},recoverySeconds:60},
+    monsters:[
+      {id:1,monster_key:"ash_wolf",name:"Lobo das Cinzas",level:1,x:-12,z:24,hp:120,max_hp:240},
+      {id:2,monster_key:"iron_boar",name:"Javali de Ferro",level:3,x:22,z:-8,hp:720,max_hp:720}
+    ]
+  }}));
+  await page.goto("/world.html");
+  const wolf=page.locator("#worldMonsterList article").filter({hasText:"Lobo das Cinzas"});
+  const wolfPin=page.locator(".world-monster-pin[data-monster-id='1']");
+  await expect(wolf).toContainText("120 / 240 PV");
+  await expect(wolf).toContainText("Custo previsto: 2 energia");
+  await expect(wolfPin).toHaveAttribute("data-readiness","ready");
+  await expect(wolfPin.locator("use")).toHaveAttribute("href","/assets/art/eldoria/monsters.svg#ash_wolf");
+  await expect.poll(()=>wolf.locator("svg").evaluate(svg=>svg.getBBox().width)).toBeGreaterThan(30);
+  await page.locator("#worldMonsterReadiness").selectOption("ready");
+  await expect(page.locator("#worldMonsterList article").filter({hasText:"Javali de Ferro"})).toBeHidden();
+  await expect(wolf).toBeVisible();
+  await wolf.screenshot({path:"test-results/visual-preview/goat23-lobo-360.png"});
 });

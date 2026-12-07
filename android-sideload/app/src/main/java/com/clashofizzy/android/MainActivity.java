@@ -163,7 +163,7 @@ public final class MainActivity extends Activity {
         royalFrame.setBackground(emblemBorder);
         ImageView heroEmblem = new ImageView(this);
         heroEmblem.setImageResource(R.drawable.royal_king);
-        heroEmblem.setContentDescription("Rei guerreiro do Clash of Izzy com espada, coroa e brasão dourado");
+        heroEmblem.setContentDescription("Rei guerreiro do GOAT 23 com espada, coroa e brasão dourado");
         heroEmblem.setScaleType(ImageView.ScaleType.FIT_CENTER);
         heroEmblem.setAdjustViewBounds(true);
         heroEmblem.setPadding(dp(5), dp(5), dp(5), dp(5));
@@ -174,7 +174,7 @@ public final class MainActivity extends Activity {
         loadingPanel.addView(royalFrame, heroParams);
 
         TextView loadingTitle = new TextView(this);
-        loadingTitle.setText("CLASH OF IZZY");
+        loadingTitle.setText("GOAT 23");
         loadingTitle.setTextColor(Color.rgb(255, 219, 147));
         loadingTitle.setTextSize(29);
         loadingTitle.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
@@ -184,8 +184,8 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView loadingMessage = new TextView(this);
-        loadingMessage.setText("Preparando Eldoria e sincronizando seu reino…");
-        if (BuildConfig.BETA) loadingMessage.setText("Acesso por convite · sincronizando Eldoria");
+        loadingMessage.setText("Preparando GOAT 23 e sincronizando seu reino…");
+        if (BuildConfig.BETA) loadingMessage.setText("Acesso por convite · sincronizando GOAT 23");
         loadingMessage.setTextColor(Color.rgb(216, 228, 233));
         loadingMessage.setTextSize(14);
         loadingMessage.setGravity(Gravity.CENTER);
@@ -428,7 +428,7 @@ public final class MainActivity extends Activity {
         offlinePanel.setOrientation(LinearLayout.VERTICAL);
         offlinePanel.setGravity(Gravity.CENTER);
         offlinePanel.setPadding(dp(28), dp(24), dp(28), dp(24));
-        offlinePanel.setContentDescription("Recuperação de conexão de Clash of Izzy");
+        offlinePanel.setContentDescription("Recuperação de conexão de GOAT 23");
         GradientDrawable recoveryBackground = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] { Color.rgb(9, 20, 32), Color.rgb(17, 34, 49) });
@@ -454,7 +454,7 @@ public final class MainActivity extends Activity {
         recoveryCard.addView(emblem, emblemParams);
 
         TextView title = new TextView(this);
-        title.setText("CLASH OF IZZY");
+        title.setText("GOAT 23");
         title.setTextColor(Color.rgb(244, 210, 143));
         title.setLetterSpacing(0.07f);
         title.setTextSize(27);
@@ -462,7 +462,7 @@ public final class MainActivity extends Activity {
         recoveryCard.addView(title);
 
         TextView recoverySubtitle = new TextView(this);
-        recoverySubtitle.setText("Eldoria está fora de alcance");
+        recoverySubtitle.setText("GOAT 23 está fora de alcance");
         recoverySubtitle.setTextColor(Color.rgb(240, 231, 209));
         recoverySubtitle.setTextSize(18);
         recoverySubtitle.setGravity(Gravity.CENTER);

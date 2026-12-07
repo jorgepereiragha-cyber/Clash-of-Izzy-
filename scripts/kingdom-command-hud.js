@@ -90,7 +90,7 @@ function updateCommandDeck(rawDetail) {
   updateCommanderProfile(rawDetail?.playerProfile);
   updateCommandIdentity(rawDetail ?? {});
   setText("coiHudCastle", "Nível " + formatter.format(view.castleLevel || 1));
-  setText("coiHudVip", view.vipMaxLevel ? `${formatter.format(view.vipLevel)} / ${formatter.format(view.vipMaxLevel)}` : "—");
+  setText("coiHudVip", view.vipMaxLevel ? (view.vipLevel > 0 ? `P${formatter.format(view.vipLevel)} / P${formatter.format(view.vipMaxLevel)}` : "Não iniciado") : "—");
   setText("coiHudPower", formatter.format(view.power));
   setText("coiHudArmy", formatter.format(view.armyCount) + " / " + formatter.format(view.troopCapacity));
   if (view.activeOrderCount > 0) {

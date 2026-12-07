@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  MAP_ZOOM_LEVELS,
+  clampMapViewport,
+  nextMapZoom,
+  zoomLevelFor,
+  mapZoomLabel,
+  mapZoomLayers,
+  jumpToWorldPoint,
+  minimapPoint,
+  minimapViewportRect,
+  coordinateLabel,
+  tacticalWorldBounds,
+  tacticalWorldPoint,
+  visibleResourceMarkerIds,
+} from "../world-map-viewport.js";
+
+// GOAT 23 — mapa melhorado: zoom em 5 níveis, salto por coordenada e minimapa.
+// Nada aqui muda coordenada do servidor: os testes travam só a navegação.
+
+const BOUNDS = { minX: -56, maxX: 56, minZ: -56, maxZ: 56 };
+
+test("zoom tem 5 níveis discretos de 1 a 5", () => {
+  assert.deepEqual(MAP_ZOOM_LEVELS, [1, 1.5, 2, 3, 5]);
+  assert.equal(nextMapZoom(1, 1), 1.5);
+  assert.equal(nextMapZoom(1.5, 1), 2);
+  assert.equal(nextMapZoom(2, 1), 3);
+  assert.equal(nextMapZoom(3, 1), 5);
+  assert.equal(nextMapZoom(5, 1), 5);
+  assert.equal(nextMapZoom(5, -1), 3);
+  assert.equal(nextMapZoom(1, -1), 1);
+});
+
+test("clamp do zoom agora vai até 5 e continua travando em 1", () => {
+  assert.equal(clampMapViewport({ zoom: 9 }).zoom, 5);
+  assert.equal(clampMapViewport({ zoom: 0 }).zoom, 1);
+  assert.equal(clampMapViewport({ zoom: 3 }).zoom, 3);
+});
+
+test("rótulo do zoom em pt-BR por nível", () => {
+  assert.equal(mapZoomLabel(1), "Reino");
+  assert.equal(mapZoomLabel(1.5), "Região");
+  assert.equal(mapZoomLabel(2), "Zona");
+  assert.equal(mapZoomLabel(3), "Tático");
+  assert.equal(mapZoomLabel(5), "Detalhe");
+});
+
+test("camadas por nível: zona só na visão aberta, coordenada só no detalhe", () => {
+  assert.equal(mapZoomLayers(1).zoneLabels, true);
+  assert.equal(mapZoomLayers(1).coordinateLabels, false);
+  assert.equal(mapZoomLayers(3).coordinateLabels, true);
+  assert.equal(mapZoomLayers(3).resourceLevels, true);
+  assert.equal(mapZoomLayers(5).monsterHp, true);
+  assert.equal(mapZoomLayers(1).castleNames, false);
+  assert.equal(mapZoomLayers(2).castleNames, true);
+});
+
+test("salto por coordenada centraliza o ponto no mapa", () => {
+  const viewport = jumpToWorldPoint({ zoom: 1, panX: 0, panY: 0 }, { x: 0, z: 0 }, BOUNDS, 800, 600);
+  assert.ok(viewport);
+  assert.equal(viewport.zoom, 2);
+  assert.equal(viewport.panX, 0);
+  assert.equal(viewport.panY, 0);
+  const off = jumpToWorldPoint({ zoom: 1, panX: 0, panY: 0 }, { x: 56, z: 56 }, BOUNDS, 800, 600);
+  // Canto leste-norte: panX negativo, panY positivo (o norte fica em cima).
+  assert.ok(off.panX < 0 && off.panY > 0);
+  assert.equal(jumpToWorldPoint({ zoom: 1 }, { x: NaN, z: 0 }, BOUNDS, 800, 600), null);
+  assert.equal(jumpToWorldPoint({ zoom: 1 }, { x: 0, z: 0 }, null, 800, 600), null);
+});
+
+test("minimapa usa a mesma projeção tática do mapa", () => {
+  const home = minimapPoint(0, 0, BOUNDS);
+  assert.deepEqual(home, { x: 0.5, y: 0.5 });
+  const corner = minimapPoint(-56, 56, BOUNDS);
+  assert.deepEqual(corner, { x: 0, y: 0 });
+  const rect = minimapViewportRect({ zoom: 1, panX: 0, panY: 0 }, 800, 600);
+  assert.deepEqual(rect, { x: 0, y: 0, width: 1, height: 1 });
+  const zoomed = minimapViewportRect({ zoom: 2, panX: 0, panY: 0 }, 800, 600);
+  assert.equal(zoomed.width, 0.5);
+  assert.equal(zoomed.height, 0.5);
+});
+
+test("rótulo de coordenada no padrão X:Z", () => {
+  assert.equal(coordinateLabel(12, -8), "X: 12 · Z: -8");
+  assert.equal(coordinateLabel(12.7, -8.2), "X: 12 · Z: -8");
+  assert.equal(coordinateLabel(NaN, 0), "");
+});
+
+test("projeção tática existente não mudou", () => {
+  assert.deepEqual(tacticalWorldPoint(0, 0, BOUNDS), { left: 50, top: 50 });
+  assert.deepEqual(tacticalWorldBounds(null, [], null), BOUNDS);
+});
+
+test("separação mínima de marcadores de recurso continua 44 px", () => {
+  const markers = [
+    { id: 1, x: 100, y: 100 },
+    { id: 2, x: 110, y: 100 },
+    { id: 3, x: 300, y: 100, priority: true },
+  ];
+  const visible = visibleResourceMarkerIds(markers, { width: 800, height: 600 });
+  assert.ok(visible.has(1));
+  assert.ok(!visible.has(2));
+  assert.ok(visible.has(3));
+});

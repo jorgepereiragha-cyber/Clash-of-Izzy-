@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <linearGradient id="g23-etched-gold" x2="0.8" y2="1"><stop stop-color="#fff1b1"/><stop offset=".38" stop-color="#c39549"/><stop offset=".58" stop-color="#71502a"/><stop offset=".83" stop-color="#d6a451"/><stop offset="1" stop-color="#624122"/></linearGradient>
+  <linearGradient id="g23-forged-silver" x2="1" y2=".9"><stop stop-color="#edf4eb"/><stop offset=".32" stop-color="#8aadba"/><stop offset=".62" stop-color="#3c4d5c"/><stop offset="1" stop-color="#6d8ea1"/></linearGradient>
+  <linearGradient id="g23-forged-jade" x2=".7" y2="1"><stop stop-color="#577977"/><stop offset=".6" stop-color="#233d46"/><stop offset="1" stop-color="#121b23"/></linearGradient>
+ </defs>
+ <symbol id="mjolnir_fragment" viewBox="0 0 96 96">
+  <path d="m48 38 10 5-11 41-8 5-6-7z" fill="#5b4034" stroke="#e0b66b" stroke-width="2"/>
+  <path d="m41 58 12 5m-15 3 13 5m-15 3 12 5" stroke="#ae8b58" stroke-width="2"/>
+  <path d="m18 22 11-10 49 7 8 13-9 21-54-8-9-10Z" fill="url(#g23-forged-silver)" stroke="#e7d39b" stroke-width="2"/>
+  <path d="m28 13-5 32m55-26-5 34M18 22l65 10" stroke="#d4e6df" stroke-width="2"/>
+  <path d="m52 18-13 17 12-2-5 14 16-20-12 3 5-12" fill="#f9dfa2" stroke="#506478"/>
+  <path d="m17 17 9-5m56 39 8-7M29 68l-5 9" stroke="#c5dbe0" stroke-width="2" stroke-linecap="round"/>
+ </symbol>
+ <symbol id="coroa_izzy" viewBox="0 0 96 96">
+  <path d="M15 65 8 28l21 15 7-24 12 17 12-18 9 25 19-17-8 39-13 11H29Z" fill="url(#g23-etched-gold)" stroke="#f5dfa8" stroke-width="2"/>
+  <path d="M15 65q33-11 65 0l-3 12q-29 12-58 0Z" fill="#593b24" stroke="#dfb360" stroke-width="2"/>
+  <path d="M23 69q26-5 51 0M29 50l5 13m33-13-5 13" fill="none" stroke="#ffe3a0" stroke-width="2"/>
+  <path d="m48 43 10 12-10 11-10-11Z" fill="#36a59d" stroke="#f3df9b" stroke-width="2"/><path d="m48 44 2 12-8 2" fill="#a6ded1"/>
+  <path d="m27 72 2 6m9-8 1 7m18-7-1 7m10-6-1 7" stroke="#d8ae64" stroke-width="2"/>
+ </symbol>
+ <symbol id="aegis_asgard" viewBox="0 0 96 96">
+  <path d="m16 24 22-10 10 9 10-9 22 10 5 23-10 7-6-9 1 31-22 11-21-11 1-31-7 9-10-7Z" fill="url(#g23-forged-jade)" stroke="#e3c078" stroke-width="2"/>
+  <path d="m16 25 12 20 8-18m44-2L69 45l-9-18M30 62l18 12 20-12M28 72l20 12 20-12" fill="none" stroke="#ae8c52" stroke-width="2"/>
+  <path d="m48 26 19 14-6 18-13 10-13-10-6-18Z" fill="url(#g23-forged-silver)" stroke="#d8c58b" stroke-width="2"/>
+  <path d="m48 33 4 9 9 2-8 5 1 9-6-6-7 6 1-9-7-5 9-2Z" fill="#f4d185" stroke="#514739"/>
+ </symbol>
+ <symbol id="asgardian_greaves" viewBox="0 0 96 96">
+  <path d="m16 16 23 1 4 15-5 33-10 20-18-3-3-7 15-13-2-28Zm42 1 22-2-1 18-4 30 14 11-2 8-19 3-10-18-5-36Z" fill="url(#g23-forged-silver)" stroke="#dfbd75" stroke-width="2"/>
+  <path d="m19 28 10 6 11-5m18 1 10 5 11-6M28 35l1 26 6 4m34-30-1 26-6 5M10 76l21 3m36 0 19-2" fill="none" stroke="#dfba70" stroke-width="2"/>
+  <path d="m9 34 13 2 2 13-11-5Zm78-1-13 4-2 13 11-5Z" fill="#fff2cc" stroke="#a78955"/>
+  <path d="m22 15 7 10 7-8m25 0 7 9 7-11" fill="none" stroke="#f7efd0" stroke-width="2"/>
+ </symbol>
+ <symbol id="valkyrie_charm" viewBox="0 0 96 96">
+  <path d="M26 11q22 22 44 0M28 16q20 21 40 0" fill="none" stroke="#dbad64" stroke-width="2"/>
+  <path d="M44 29h8l3 9-7 4-7-4z" fill="url(#g23-etched-gold)" stroke="#f9dd95"/>
+  <path d="M44 65Q19 72 8 44q16 5 25 3L20 32q20 0 28 16 10-15 28-16L63 47q11 2 25-4Q77 72 52 65l-4 16Z" fill="url(#g23-etched-gold)" stroke="#ecd197" stroke-width="2"/>
+  <path d="m15 50 20 8m-14 1 18 4m43-13-21 8m15 1-18 4" stroke="#f9e1a1" stroke-width="2"/>
+  <path d="m48 42 12 14-12 17-12-17Z" fill="#8279af" stroke="#f9e6af" stroke-width="2"/><path d="m48 44 2 13-10 1" fill="#dfd9f2"/>
+ </symbol>
+</svg>

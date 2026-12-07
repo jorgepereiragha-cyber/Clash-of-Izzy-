@@ -64,7 +64,7 @@ export const DRAGON_CATALOG=Object.freeze([
     "attack": 2.2,
     "defense": 3,
     "element": "Terra",
-    "description": "Coração da selva ancestral de Izzy",
+    "description": "Coração da selva ancestral do reino",
     "food": 24000,
     "wood": 16000,
     "stone": 18000,

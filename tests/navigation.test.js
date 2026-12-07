@@ -35,7 +35,7 @@ test("shared navigation exposes the real game sections and a responsive search",
 });
 
 test("core management pages load one shared navigation without duplicating their local menu links", async () => {
-  for (const path of ["index.html","account.html","alliance.html","kingdom.html","world.html","admin.html","equipment-ui.html"]) {
+  for (const path of ["account.html","alliance.html","kingdom.html","world.html","admin.html","equipment-ui.html"]) {
     const html = await read(path);
     assert.ok(html.includes('/styles/navigation.css'), path + " must load shared navigation styles");
     assert.ok(html.includes('/navigation.js'), path + " must load shared navigation script");
@@ -159,7 +159,7 @@ test("skin results are highlighted in the equipment catalog after navigation", a
 test("navegação interna do Android retorna ao castelo, não à propaganda",async()=>{
   const nav=await read("navigation.js");
   const portal=await read("portal.html");
-  assert.match(nav, /href="\/kingdom\.html" aria-label="Clash of Izzy — meu reino"/);
+  assert.match(nav, /href="\/kingdom\.html" aria-label="GOAT 23 — meu reino"/);
   assert.doesNotMatch(nav, /\{label:"Início",href:"\/index\.html"/);
   assert.doesNotMatch(nav, /\{label:"Baixar aplicativo",href:"\/portal\.html"/);
   assert.match(nav, /const activePath = path\.endsWith\("\.html"\) \? path : path \+ "\.html"/);

@@ -1,6 +1,7 @@
 import { worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import {createWorldMonsterLayer} from "./scripts/world-monster-models.js";
-import { castleSkinPalettes } from "./scripts/castle-skin-visuals.js";
+import { castleSkinPalettes, castleSkinSilhouette } from "./scripts/castle-skin-visuals.js";
+import { CITY_SCANNED_MATERIALS, neutralizeScanColor } from "./scripts/city-scanned-materials.js";
 import {worldTerrainHeight,worldTerrainBlend,worldRiverRibbon,worldGroundUV,createWorldGroundDetail,createWorldArchitectureDetail} from "./scripts/world-map-terrain.js";
 import * as THREE from "three";
 import { readGraphicsChoice } from "./scripts/kingdom-visual-preferences.js";
@@ -8,7 +9,7 @@ import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
 import { createAdaptivePixelScaleController, createFrameTimingSampler, createFrameSessionSampler } from "./scripts/kingdom-quality.js";
 import { canonicalMarchTarget, marchTimestamp, marchVisualProgress, marchVisualPoint, planMarchFormation, planMarchRepresentatives } from "./scripts/march-visual-path.js";
 import {worldSceneBounds,worldSceneFrame,clipWorldRoute,worldPointVisible} from "./world-map-viewport.js";
-import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
+import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
 
 /*
  * Strategic world map for Clash of Izzy.
@@ -207,11 +208,63 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
       map.needsUpdate=true;
       architectureTextures.add(map);
-      for(const material of materials){material.map=map;material.needsUpdate=true;}
+      for(const material of materials){
+        material.map=map;
+        // Reuse the bounded masonry atlas for relief in the highest tier.
+        // No additional textures or per-castle allocations.
+        if(quality==="high"){material.bumpMap=map;material.bumpScale=kind==="stone"?.085:.045;}
+        material.needsUpdate=true;
+      }
     }
+  }
+  // Shared, optional photo-scanned masonry. Keep the neutral color tint so
+  // each equipped skin retains its own identity. No downloads in low/balanced.
+  async function loadWorldScannedStone(){
+    if(quality!=="high"||disposed||contextLost||!renderer)return;
+    let map,normalMap;
+    try{
+      const loader=new THREE.ImageLoader();
+      const {color,normal}=CITY_SCANNED_MATERIALS.stone;
+      const images=await Promise.all([loader.loadAsync(color),loader.loadAsync(normal)]);
+      if(disposed||contextLost||quality!=="high"||!renderer||!architectureTextures.size)return;
+      const createMap=(image,isColor)=>{
+        const canvas=document.createElement("canvas");
+        canvas.width=canvas.height=256;
+        const ctx=canvas.getContext("2d");
+        if(!ctx)throw Error("Canvas indisponível");
+        ctx.drawImage(image,0,0,256,256);
+        if(isColor){
+          const pixels=ctx.getImageData(0,0,256,256);
+          neutralizeScanColor(pixels.data);
+          ctx.putImageData(pixels,0,0);
+        }
+        const texture=new THREE.CanvasTexture(canvas);
+        texture.colorSpace=isColor?THREE.SRGBColorSpace:THREE.NoColorSpace;
+        texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+        texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+        texture.needsUpdate=true;
+        return texture;
+      };
+      map=createMap(images[0],true);
+      normalMap=createMap(images[1],false);
+    }catch{
+      map?.dispose();normalMap?.dispose();
+      return; // Original bounded procedural masonry remains intact.
+    }
+    const materials=[shared.stone,shared.stoneLight,...Object.values(castleSkinMaterials).flatMap(t=>[t.wall,t.wallLight])];
+    const previous=new Set(materials.map(m=>m.map));
+    architectureTextures.add(map);architectureTextures.add(normalMap);
+    for(const material of materials){
+      material.map=map;material.bumpMap=null;material.normalMap=normalMap;
+      material.normalScale.set(.65,.65);material.needsUpdate=true;
+    }
+    for(const old of previous)if(architectureTextures.delete(old))old.dispose();
+    draw();
   }
   function releaseArchitectureDetail(){
     for(const material of [...Object.values(shared),...Object.values(castleSkinMaterials).flatMap(theme=>Object.values(theme))]){
+      if(architectureTextures.has(material.normalMap)){material.normalMap=null;material.needsUpdate=true;}
+      if(architectureTextures.has(material.bumpMap)){material.bumpMap=null;material.needsUpdate=true;}
       if(architectureTextures.has(material.map)){material.map=null;material.needsUpdate=true;}
     }
     for(const map of architectureTextures)map.dispose();
@@ -321,11 +374,12 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     parent.add(mesh);
   }
 
-  function createCastle(parent, x, z, scale = 1, color = "home", skinId = 0, level = 1) {
+  function createCastle(parent, x, z, scale = 1, color = "home", skinId = 0, level = 1, prestige = 0) {
     const group = new THREE.Group();
     group.position.set(x, terrainHeight(x, z), z);
     group.scale.setScalar(scale);
     const theme=castleSkinMaterials[Number(skinId)]||null;
+    const silhouette=castleSkinSilhouette(skinId);
     const wall=theme?.wall||(color==="enemy"?shared.enemy:shared.stone);
     const wallLight=theme?.wallLight||shared.stoneLight;
     const roof=theme?.roof||shared.roof;
@@ -347,7 +401,8 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       const tower=new THREE.Group();tower.position.set(tx,0,tz);group.add(tower);
       box(tower,1.28,2.7+towerRise,1.28,wall,0,1.35+towerRise/2,0);
       box(tower,1.48,.23,1.48,wallLight,0,2.72+towerRise,0);
-      cone(tower,1.08,1.45+towerRise*.2,roof,0,3.55+towerRise,4);
+      const spireHeight=(1.45+towerRise*.2)*silhouette.spireHeight;
+      cone(tower,1.08,spireHeight,roof,0,3.55+towerRise+(spireHeight-(1.45+towerRise*.2))/2,Math.min(quality==="low"?6:12,silhouette.spireSides??4));
       slits.push([tx,1.96+towerRise,tz+.65,.16,.45,.045]);
       if(quality!=="low"){
         trim.push([tx, .55,tz,1.40,.13,1.40],[tx,1.38,tz,1.33,.10,1.33]);
@@ -368,17 +423,44 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       box(group,1.55,.66,1.58,wall,0,4.56+rise,-.23);
       for(const bx of [-1.05,1.05])cone(group,.55,1.18,roof,bx,4.82+rise,.55,4);
     }
-    const roofY=4.99+rise+(tier>=3?.52:0);
-    cone(group,1.78,1.42,roof,0,roofY,-.23,4);
+    const roofHeight=1.42*silhouette.roofHeight;
+    const roofY=4.99+rise+(tier>=3?.52:0)+(roofHeight-1.42)/2;
+    cone(group,1.78,roofHeight,roof,0,roofY,-.23,silhouette.roofSides);
     if(tier>=4){
       cone(group,.36,.9,accent,0,roofY+1.05,-.23,6);
       trim.push([0,2.15,2.58,1.7,.13,.15]);
+    }
+    if(quality==="high"){
+      // Portal-inspired gate jambs, cornice and raised stone window surrounds.
+      // They join the existing instanced batches and stay inside the footprint.
+      for(const bx of [-.71,.71])stone.push([bx,.98,2.62,.18,1.52,.19]);
+      trim.push([0,1.9,2.58,1.62,.14,.18]);
+      for(const bx of [-.92,0,.92])trim.push([bx,3.2+rise*.5,1.15,.36,.13,.11]);
     }
     castleStonework(group,wallLight,stone);
     castleStonework(group,wall,trim);
     castleStonework(group,shared.leather,slits);
     box(group,.08,1.45,.08,accent,.55,roofY+1.15,0);
     box(group,1.0,.48,.07,banner,1.02,roofY+1.49,0);
+    // A single instanced batch depicts the earned Prestige rank without affecting
+    // ownership, skin or coordinates. Shared gold is released by renderer disposal.
+    const rank=worldCastlePrestige(prestige);
+    group.userData.coICastlePrestige=rank;
+    if(rank){
+      const jewels=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.16,0),shared.gold,rank);
+      jewels.name="coi-world-prestige";
+      const marker=new THREE.Object3D();
+      for(let i=0;i<rank;i++){
+        marker.position.set((i-(rank-1)/2)*.31,2.38,2.72);
+        marker.updateMatrix();
+        jewels.setMatrixAt(i,marker.matrix);
+      }
+      jewels.instanceMatrix.needsUpdate=true;
+      jewels.computeBoundingSphere();
+      jewels.castShadow=false;
+      jewels.receiveShadow=false;
+      group.add(jewels);
+    }
     // Keep an independent faction pennant: cosmetic colors never disguise ownership.
     box(group,.56,.24,.08,color==="enemy"?shared.enemy:shared.banner,.82,roofY+.97,0);
     parent.add(group);
@@ -405,6 +487,13 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     for(const dx of [-2.1,2.1])for(const dz of [-1.45,1.45]){
       columns.push([dx,2.1,dz,.48,2.7,.48]);
       capitals.push([dx,3.52,dz,.70,.26,.70],[dx,.99,dz,.76,.22,.76]);
+    }
+    if(quality==="high"){
+      // Secondary pillars and gold bands make the imperial structure distinct.
+      for(const dx of [-2.1,2.1]){
+        columns.push([dx,2.1,0,.33,2.7,.33]);
+        capitals.push([dx,3.52,0,.55,.22,.55],[dx,.99,0,.58,.20,.58]);
+      }
     }
     castleStonework(group,shared.stoneLight,columns);
     castleStonework(group,shared.gold,capitals);
@@ -750,7 +839,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     if (worldSunLight) worldSunLight.castShadow = false;
     worldRoot.traverse(object => { if ("castShadow" in object) object.castShadow = false; });
     resize(); // Reapplies the low-end pixel budget and ratio cap.
-    console.warn("Clash of Izzy: qualidade reduzida para low (FPS médio: " + avg.toFixed(1) + ").");
+    console.warn("GOAT 23: qualidade reduzida para low (FPS médio: " + avg.toFixed(1) + ").");
     window.dispatchEvent(new CustomEvent("coi:quality-downgraded", { detail: { avg } }));
   }
 
@@ -809,6 +898,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   function setWorldState(nextState) {
     if (disposed || contextLost || !nextState || !Array.isArray(nextState.territories)) return;
     const keys = worldVisualKeys(nextState);
+    if(!keys)return; // Retain the last authoritative scene.
     const previous = visualKeys;
     worldState = nextState;
     const nextBounds=nextState.worldCoordinateSpace==="absolute-v1"?worldSceneBounds(worldHomePosition(nextState),nextState.territories,nextState.sectorBounds):null;
@@ -821,7 +911,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
         homeCastleGroup.traverse(node=>{if(node.isInstancedMesh)node.dispose();if(node.geometry)node.geometry.dispose();});
       }
       const home=worldHomePosition(worldState);
-      homeCastleGroup=createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel);
+      homeCastleGroup=createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel,worldState.castlePrestige);
       visualRebuilds.home++;
     }
     const homeVisibleBefore=homeCastleGroup?.visible;
@@ -962,8 +1052,9 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       worldRoot.add(terrainRoot, routeRoot, territoryRoot, armyRoot);
       installGroundDetail();
       installArchitectureDetail();
+      void loadWorldScannedStone();
       createGround();
-      homeCastleGroup=createCastle(terrainRoot,0,0,1.4,"home",Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel);
+      homeCastleGroup=createCastle(terrainRoot,0,0,1.4,"home",Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel,window.__coiWorldMapState?.castlePrestige);
       resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
       resizeObserver?.observe(host);
       resizeHandler = resize;
@@ -982,7 +1073,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       canvas.addEventListener("webglcontextlost", event => {
         event.preventDefault();
         activateMapFallback();
-        console.warn("Clash of Izzy: WebGL do mapa indisponível; marcadores táticos continuam ativos.");
+        console.warn("GOAT 23: WebGL do mapa indisponível; marcadores táticos continuam ativos.");
       }, { once: true });
       resize();
       window.__coiWorldMap3D = {
@@ -1020,7 +1111,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       });
     } catch (error) {
       activateMapFallback();
-      console.warn("Clash of Izzy: mapa 3D não pôde iniciar; mantendo mapa tático acessível.", error);
+      console.warn("GOAT 23: mapa 3D não pôde iniciar; mantendo mapa tático acessível.", error);
     }
   }
 

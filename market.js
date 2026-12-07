@@ -57,6 +57,19 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     if(text!==undefined)element.textContent=String(text);
     return element;
   }
+  // Reuse the canonical HUD art only for actual resource SKUs, never prices.
+  function marketItemArt(id,item){
+    const box=node("div","market-icon");
+    const match=/^(food|wood|stone|iron|gold)_(small|medium|large)$/.exec(String(id||""));
+    const resource=match?.[1];
+    const art=resource&&worldResourceArt(resource);
+    if(art){
+      box.classList.add("market-resource-icon");
+      box.dataset.resource=resource;
+      box.append(art);
+    }else box.textContent=item?.icon||"🎁";
+    return box;
+  }
   function button(text,action,data,disabled=false){
     const element=node("button","market-action",text);
     element.type="button";element.dataset.action=action;
@@ -116,7 +129,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     for(const offer of offers){
       const card=node("article","market-card");
       const reward=state.shop.items?.[offer.reward?.item];
-      card.append(node("div","market-icon",reward?.icon||"⚡"),node("h3","",offer.name));
+      card.append(marketItemArt(offer.reward?.item,reward||{icon:"⚡"}),node("h3","",offer.name));
       card.append(node("p","market-reward",(reward?.name||offer.rewardName||offer.reward?.item)+" × "+fmt(offer.reward?.quantity||1)));
       card.append(costsLine(offer.costs));
       const unavailable=offerStatus(card,offer.stock,offer.costs);
@@ -130,7 +143,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     if(!offers.length){root.append(node("p","empty-state","Nenhuma oferta especial nesta rotação."));return;}
     for(const offer of offers){
       const card=node("article","market-card");
-      card.append(node("div","market-icon",offer.icon||"🎁"),node("h3","",offer.name),node("p","",offer.desc||"Oferta temporária do mercador."));
+      card.append(marketItemArt(offer.id,offer),node("h3","",offer.name),node("p","",offer.desc||"Oferta temporária do mercador."));
       const costs={[offer.currency]:offer.price};
       const price=costsLine(costs);
       if(offer.originalPrice>offer.price){
@@ -279,7 +292,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     const featured=category==="all"?items:items.filter(([,item])=>item.category===category);
     for(const [id,item] of featured){
       const card=node("article","market-card");
-      card.append(node("div","market-icon",item.icon||"🎁"),node("h3","",item.name),node("p","",item.desc||"Item do catálogo do reino."));
+      card.append(marketItemArt(id,item),node("h3","",item.name),node("p","",item.desc||"Item do catálogo do reino."));
       card.append(costsLine({[item.currency]:item.price}));
       const locked=requiresShieldAccess(id,item)&&!state.shop.castleShield?.available;
       if(locked)card.append(node("p","market-note","Proteção PvP do castelo indisponível."));

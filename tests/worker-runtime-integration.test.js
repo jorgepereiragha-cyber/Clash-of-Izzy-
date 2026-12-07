@@ -22,15 +22,13 @@ function runCli(args, timeoutMs = 120_000) {
       env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", NO_COLOR: "1" },
       stdio: ["ignore", "pipe", "pipe"],
     });
-    let output = "";
-    const append = chunk => {
-      output = (output + chunk.toString()).slice(-20_000);
-    };
-    child.stdout.on("data", append);
-    child.stderr.on("data", append);
+    let stdout = "", stderr = "";
+    child.stdout.on("data", chunk => { stdout += chunk; });
+    child.stderr.on("data", chunk => { stderr = (stderr + chunk).slice(-20_000); });
+    const diagnostics = () => (stdout + "\n" + stderr).slice(-20_000);
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
-      reject(new Error("Wrangler ultrapassou o tempo limite.\n" + output));
+      reject(new Error("Wrangler ultrapassou o tempo limite.\n" + diagnostics()));
     }, timeoutMs);
     child.once("error", error => {
       clearTimeout(timer);
@@ -38,8 +36,8 @@ function runCli(args, timeoutMs = 120_000) {
     });
     child.once("close", code => {
       clearTimeout(timer);
-      if (code === 0) resolve(output);
-      else reject(new Error("Wrangler terminou com código " + code + ".\n" + output));
+      if (code === 0) resolve(stdout);
+      else reject(new Error("Wrangler terminou com código " + code + ".\n" + diagnostics()));
     });
   });
 }
@@ -92,17 +90,7 @@ function makeApi(baseUrl) {
 }
 
 function rowsFromD1Json(output) {
-  let parsed;
-  try {
-    parsed = JSON.parse(String(output || "").trim());
-  } catch {
-    const raw = String(output || "");
-    const startArray = raw.indexOf("[");
-    const startObject = raw.indexOf("{");
-    const start = startArray < 0 ? startObject : startObject < 0 ? startArray : Math.min(startArray, startObject);
-    if (start < 0) throw new Error("Saída JSON do Wrangler não encontrada: " + raw.slice(0, 500));
-    parsed = JSON.parse(raw.slice(start).trim());
-  }
+  const parsed = JSON.parse(String(output || "").trim());
   if (Array.isArray(parsed)) {
     return parsed.flatMap(entry => Array.isArray(entry?.results) ? entry.results :
       Array.isArray(entry?.result?.results) ? entry.result.results : []);
@@ -769,7 +757,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       const hiddenSkinRows = rowsFromD1Json(await runCli([
         "--config", "wrangler.jsonc", "d1", "execute", "clash-of-izzy-db",
         "--local", "--persist-to", persistDir,
-        "--command", "SELECT id,name FROM skins ORDER BY id LIMIT 1 OFFSET 6;",
+        "--json", "--command", "SELECT id,name FROM skins ORDER BY id LIMIT 1 OFFSET 6;",
       ]));
       if (hiddenSkinRows.length) {
         expectStatus(await api("/api/store/purchase-request", {
@@ -1195,7 +1183,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
         assert.equal(next.castleVip.bonuses.productionPercent,level*10);
         if(level===1||level===7){
           const duplicate=await action(tokenA,{type:"castle_vip_upgrade",expectedVipLevel:level-1},409,"repetição VIP "+level);
-          assert.match(duplicate.error,/desatualizado|VIP 7 já alcançado/i);
+          assert.match(duplicate.error,/desatualizado|P7 já alcançado/i);
           const after=expectStatus(await api("/api/game/state",{token:tokenA}),200,"saldo após repetição VIP "+level).state;
           assert.equal(after.player.gems,remaining);
           assert.equal(after.castleVip.level,level);

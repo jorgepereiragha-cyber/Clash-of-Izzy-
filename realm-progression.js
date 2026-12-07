@@ -2,7 +2,7 @@
 // A população corresponde aos reinos registrados (um reino por player_id).
 // Jogadores existentes não são migrados e o mundo desbloqueado não fecha depois.
 export const REALM_THRESHOLDS=Object.freeze([0,700,1000]);
-export const REALM_NAMES=Object.freeze(["Eldoria • Origem","Eldoria • Fronteira","Eldoria • Ascensão"]);
+export const REALM_NAMES=Object.freeze(["GOAT 23 • Origem","GOAT 23 • Fronteira","GOAT 23 • Ascensão"]);
 export function eligibleRealmForPopulation(population){
  const count=Number(population);
  if(!Number.isSafeInteger(count)||count<0)throw new RangeError("População inválida");
