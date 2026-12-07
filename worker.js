@@ -464,14 +464,14 @@ export async function ensureKingdom(env,playerId){
     seed("INSERT INTO kingdom_dragons(kingdom_id,dragon_key,source) SELECT k.id,'ember_wyrm','starter'"),
     seed("INSERT INTO kingdom_mailbox(kingdom_id,source_key,title,body,reward_key,claimed_at,read_at) SELECT k.id,'welcome:v1','Boas-vindas ao GOAT 23','Foram entregues automaticamente 1.000 de comida e 500 de madeira ao seu reino.','welcome_v1',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP"),
     env.DB.prepare("INSERT INTO kingdom_pets(kingdom_id,pet_id,level,experience,is_active) SELECT k.id,'pet_raven',1,0,1"+fresh+" AND EXISTS(SELECT 1 FROM pet_catalog WHERE id='pet_raven' AND active=1)").bind(playerId,actionId),
-    // Marcos permanentes: 700 reinos liberam o mapa 2; 1.000 liberam o mapa 3.
-    env.DB.prepare("INSERT OR IGNORE INTO realm_openings(realm_id) SELECT 2 WHERE (SELECT COUNT(*) FROM kingdoms)>=700"),
-    env.DB.prepare("INSERT OR IGNORE INTO realm_openings(realm_id) SELECT 3 WHERE (SELECT COUNT(*) FROM kingdoms)>=1000"),
+    // Legacy population unlocks must never create extra realms in canonical single-world mode.
+    env.DB.prepare("INSERT OR IGNORE INTO realm_openings(realm_id) SELECT 2 WHERE (SELECT COUNT(*) FROM kingdoms)>=700 AND ?=1").bind(canonicalWorldEnabled(env)?0:1),
+    env.DB.prepare("INSERT OR IGNORE INTO realm_openings(realm_id) SELECT 3 WHERE (SELECT COUNT(*) FROM kingdoms)>=1000 AND ?=1").bind(canonicalWorldEnabled(env)?0:1),
     env.DB.prepare("INSERT OR IGNORE INTO world_territories(territory_key,name,terrain,x,z,level,resource_type,resource_rate,territory_kind,map_region,shield_until) "+
-      "SELECT 'royal_throne_'||realm_id,'Trono Imperial do GOAT 23','royal',0,0,30,NULL,0,'resource',realm_id,datetime(unlocked_at,'+35 days') FROM realm_openings"),
+      "SELECT 'royal_throne_'||realm_id,'Trono Imperial do GOAT 23','royal',0,0,30,NULL,0,'resource',realm_id,datetime(unlocked_at,'+35 days') FROM realm_openings WHERE (?=0 OR realm_id=1)").bind(canonicalWorldEnabled(env)?1:0),
     env.DB.prepare("INSERT OR IGNORE INTO realm_thrones(realm_id,territory_id,shield_until) "+
       "SELECT r.realm_id,t.id,datetime(r.unlocked_at,'+35 days') FROM realm_openings r "+
-      "JOIN world_territories t ON t.territory_key='royal_throne_'||r.realm_id AND t.map_region=r.realm_id"),
+      "JOIN world_territories t ON t.territory_key='royal_throne_'||r.realm_id AND t.map_region=r.realm_id WHERE (?=0 OR r.realm_id=1)").bind(canonicalWorldEnabled(env)?1:0),
     seed("INSERT INTO world_territories(territory_key,name,terrain,x,z,owner_kingdom_id,level,resource_type,resource_rate,territory_kind,map_region) SELECT 'kingdom_castle_'||k.id,'Castelo de '||k.kingdom_name,'plains',k.map_x,k.map_z,k.id,k.castle_level,'castle',0,'castle',k.map_region"),
     env.DB.prepare("DELETE FROM kingdom_events WHERE event_type='__internal_action_guard' AND payload_json=? AND kingdom_id=(SELECT k.id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?)").bind(actionId,playerId)
   ]);
@@ -2538,7 +2538,7 @@ export default {
   if(url.pathname==="/api/throne/status"&&request.method==="GET"){
      if(url.searchParams.getAll("realm").length!==1)return json({error:"Selecione um único mapa."},400);
      const realmId=Number(url.searchParams.get("realm"));
-     if(!Number.isSafeInteger(realmId)||realmId<1||realmId>3)return json({error:"Mapa inválido."},400);
+     if(!Number.isSafeInteger(realmId)||realmId<1||realmId>(canonicalWorldEnabled(env)?1:3))return json({error:"Mapa inválido."},400);
      const limited=await rateLimitDecision(env,"throne-status-ip",request.headers.get("CF-Connecting-IP")||"unknown",40,60);
      if(limited)return limited;
      const result=await getThroneStatus(env,realmId);
@@ -2553,7 +2553,9 @@ export default {
        env.DB.prepare("SELECT map_region,COUNT(*) AS total FROM kingdoms GROUP BY map_region").all()
      ]);
      const perRealm=Object.fromEntries((counts.results||[]).map(row=>[row.map_region,Number(row.total)||0]));
-     return json(realmStatusView(Number(population?.total)||0,(opened.results||[]).map(row=>row.realm_id),perRealm));
+     const openedIds=(opened.results||[]).map(row=>row.realm_id);
+     if(canonicalWorldEnabled(env)&&(openedIds.some(id=>Number(id)!==1)||Object.keys(perRealm).some(id=>Number(id)!==1&&perRealm[id]>0)))return json({error:"Mapa canônico requer reconciliação de regiões legadas.",code:"CANONICAL_REALM_RECONCILIATION_REQUIRED"},503);
+     return json(realmStatusView(Number(population?.total)||0,openedIds,perRealm,null,canonicalWorldEnabled(env)));
    }
    if(url.pathname==="/api/store/catalog"&&request.method==="GET"){
     try{

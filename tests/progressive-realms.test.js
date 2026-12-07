@@ -94,3 +94,15 @@ test("preflight de D1 0034 permanece protegido e saúde pós-deploy inclui a nov
   const post=flow.slice(flow.indexOf("Verify live D1 schema and Android API contract after Worker deploy"));
   assert.doesNotMatch(post,/COI_ALLOW_PENDING_0034:/);
 });
+
+
+test("canonical realm status exposes one shared world at 900 and 1000 registered players",()=>{
+ for(const n of [699,700,900,1000,1001]){
+  const view=realmStatusView(n,[1],{1:n},1,true);
+  assert.equal(view.registeredPlayers,n);
+  assert.equal(view.realms.length,1);
+  assert.equal(view.realms[0].id,1);
+  assert.equal(view.realms[0].inhabitants,n);
+  assert.equal(view.currentRealm,1);
+ }
+});
