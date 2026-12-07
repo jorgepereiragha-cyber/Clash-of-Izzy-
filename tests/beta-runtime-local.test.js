@@ -1947,3 +1947,111 @@ for(const [environment,overflowEnabled] of [["beta",false],["beta",true],["previ
   await rm(cfgFile,{force:true});await rm(persist,{recursive:true,force:true});
  }
 });
+
+test("deployment maintenance Preview pauses due construction twice and resumes exactly once", {timeout:240_000}, async()=>{
+  const persist=await mkdtemp(path.join(os.tmpdir(),"coi-maintenance-runtime-"));
+  const cfgFile=path.join(root,`wrangler.beta.local-smoke.${randomUUID()}.jsonc`);
+  const disposableId=randomUUID();
+  let child,base,output="";
+  const stop=async()=>{
+    const current=child;
+    child=undefined;
+    if(!current||current.exitCode!==null||current.signalCode!==null)return;
+    const done=new Promise(resolve=>current.once("close",resolve));
+    current.kill("SIGTERM");
+    await Promise.race([done,delay(3000)]);
+    if(current.exitCode===null&&current.signalCode===null){current.kill("SIGKILL");await done;}
+  };
+  try{
+    const config=JSON.parse(await readFile(path.join(root,"wrangler.beta.jsonc"),"utf8"));
+    const checkedIn=JSON.parse(await readFile(path.join(root,"wrangler.jsonc"),"utf8"));
+    assert.notEqual(disposableId,config.d1_databases[0].database_id);
+    assert.notEqual(disposableId,checkedIn.d1_databases[0].database_id);
+    assert.notEqual(disposableId,checkedIn.previews.d1_databases[0].database_id);
+    config.name="coi-maintenance-local";
+    config.d1_databases[0].database_id=disposableId;
+    config.vars={ENVIRONMENT:"preview",COMMERCIAL_SALES_ENABLED:"false",
+      MP_PAYMENTS_ENABLED:"false",NUBANK_PIX_ENABLED:"false"};
+    delete config.triggers;
+    delete config.build; // This backend-only fixture does not build browser assets.
+    const setMaintenance=async on=>{
+      config.vars.PREVIEW_DEPLOYMENT_MAINTENANCE_MODE=String(on);
+      await writeFile(cfgFile,JSON.stringify(config));
+    };
+    const common=["--config",path.basename(cfgFile),"d1"];
+    const database=config.d1_databases[0].database_name;
+    const sql=async statement=>{
+      const entries=JSON.parse((await command([...common,"execute",database,"--local",
+        "--persist-to",persist,"--json","--command",statement])).trim());
+      assert.equal(entries.length,1);
+      assert.equal(entries[0].success,true);
+      return entries[0].results;
+    };
+    const start=async on=>{
+      await setMaintenance(on);
+      const port=await freePort();
+      let inspector=await freePort();while(inspector===port)inspector=await freePort();
+      base="http://127.0.0.1:"+port;
+      output="";
+      child=spawn(process.execPath,[wrangler,"--config",path.basename(cfgFile),"dev","--local",
+        "--test-scheduled","--persist-to",persist,"--ip","127.0.0.1","--port",String(port),
+        "--inspector-port",String(inspector),"--var","SESSION_SECRET:local-maintenance-smoke-only",
+        "--log-level","error"],{cwd:root,env:{...process.env,CI:"1",WRANGLER_SEND_METRICS:"false",NO_COLOR:"1"},stdio:["ignore","pipe","pipe"]});
+      const append=chunk=>{output=(output+String(chunk)).slice(-20000);};
+      child.stdout.on("data",append);child.stderr.on("data",append);
+      const health=await ready(base,child,()=>output);
+      assert.equal(health.maintenance,on);
+    };
+    const tick=async()=>{
+      const result=await http(base,"/cdn-cgi/local/scheduled?format=json");
+      assert.equal(result.status,200,JSON.stringify(result.data));
+      assert.equal(result.data.outcome,"ok");
+    };
+    await setMaintenance(false);
+    await command([...common,"migrations","apply",database,"--local","--persist-to",persist]);
+    await start(false);
+    const created=await http(base,"/api/game/start",{method:"POST",body:{}});
+    assert.equal(created.status,201,JSON.stringify(created.data).slice(0,800));
+    const bearer=created.data.token;
+    const id=Number(created.data.state?.kingdom?.id);
+    assert.ok(Number.isSafeInteger(id)&&id>0);
+    assert.equal((await http(base,"/api/game/action",{method:"POST",bearer,body:{type:"upgrade",building:"castle"}})).status,200);
+    await stop();
+    const where="kingdom_id="+id+" AND queue_type='construction' AND target_key='castle'";
+    await sql("UPDATE kingdom_queues SET started_at=datetime('now','-2 minutes'), completes_at=datetime('now','-1 minute') WHERE "+where+" AND status='running'");
+    const snapshot=async()=>{
+      const row=(await sql("SELECT castle_level, food, wood, stone, iron, gold, "+
+        "(SELECT COUNT(*) FROM kingdom_queues WHERE "+where+" AND status='running') AS running, "+
+        "(SELECT COUNT(*) FROM resource_ledger WHERE kingdom_id="+id+") AS ledger "+
+        "FROM kingdoms WHERE id="+id))[0];
+      assert.ok(row);
+      return row;
+    };
+    const initial=await snapshot();
+    assert.equal(initial.castle_level,1);
+    assert.equal(initial.running,1);
+    await start(true);
+    const denied=await http(base,"/api/game/state",{bearer});
+    assert.equal(denied.status,503);
+    assert.equal(denied.data.code,"GAME_MAINTENANCE");
+    assert.equal((await http(base,"/api/game/action",{method:"POST",bearer,body:{type:"upgrade",building:"castle"}})).status,503);
+    await tick();
+    await tick();
+    assert.deepEqual(await snapshot(),initial,"paused cron and game requests must not mutate the kingdom");
+    await stop();
+    await start(false);
+    await tick();
+    const resumed=await snapshot();
+    assert.equal(resumed.castle_level,2);
+    assert.equal(resumed.running,0);
+    await tick();
+    const afterRetry=await snapshot();
+    assert.equal(afterRetry.castle_level,2);
+    assert.equal(afterRetry.running,0);
+    assert.equal(afterRetry.ledger,resumed.ledger,"repeat tick must not charge or settle construction again");
+  }finally{
+    await stop();
+    await rm(cfgFile,{force:true});
+    await rm(persist,{recursive:true,force:true});
+  }
+});
