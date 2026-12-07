@@ -79,6 +79,7 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
   await page.goto("/market.html");
   await expect(page.locator("#market-status")).toContainText("Mercado sincronizado");
   await expect(page.locator("#merchant-specials article").filter({hasText:"Celeiro Real"})).toContainText("7.000 ouro");
+  await expect(page.locator("#merchant-specials article").filter({hasText:"Celeiro Real"}).locator(".market-resource-icon use")).toHaveAttribute("href","/assets/art/eldoria/hud.svg#resource-food");
   await expect(page.locator("#hero-offers .market-portrait use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#kael");
   await expect(page.getByText("Kael · Guardião do Sol")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
