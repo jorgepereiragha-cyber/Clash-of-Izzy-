@@ -240,7 +240,7 @@ jobs:
           portal="https://clash-of-izzy-portal.jorgepereiragha.workers.dev"
           with tempfile.TemporaryDirectory() as tmp:
               for base in (worker,portal):
-                  for path in ("/","/index.html","/portal.html","/releases/latest"):
+                  for path in ("/","/index.html","/portal.html","/portal"):
                       body=pathlib.Path(tmp)/"body"
                       headers=pathlib.Path(tmp)/"headers"
                       status=int(subprocess.check_output(["curl","--silent","--show-error","--max-time","15","--max-redirs","0","-A","Clash-of-Izzy-production-smoke/1.0","-H","Cache-Control: no-cache","-D",str(headers),"-o",str(body),"-w","%{http_code}",base+path],text=True))
@@ -266,4 +266,26 @@ jobs:
                               result["checksumAssetCount"]=sum(isinstance(a,dict) and str(a.get("name","")).endswith(".sha256") for a in assets)
                           except (ValueError,TypeError):result["releaseJsonInvalid"]=True
                       print("PUBLIC_DISTRIBUTION="+json.dumps(result,sort_keys=True))
+              # The actual portal uses GitHub's public API, not a same-origin release endpoint.
+              body=pathlib.Path(tmp)/"release"
+              url="https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases/latest"
+              status=int(subprocess.check_output(["curl","--silent","--show-error","--max-time","20","--max-redirs","0","-H","Accept: application/vnd.github+json","-H","Cache-Control: no-cache","-o",str(body),"-w","%{http_code}",url],text=True))
+              result={"status":status,"officialRelease":False,"apkAndChecksumMetadataValid":False}
+              if status==200:
+                  try:
+                      data=json.loads(body.read_bytes()[:2000000])
+                      tag=data.get("tag_name","")
+                      valid_tag=isinstance(tag,str) and re.fullmatch(r"v([2-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)",tag) is not None
+                      result["tag"]=tag if valid_tag else None
+                      result["officialRelease"]=bool(valid_tag and data.get("draft") is False and data.get("prerelease") is False)
+                      assets=data.get("assets",[])
+                      prefix="https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases/download/"+tag+"/" if valid_tag else ""
+                      def valid_asset(name):
+                          matches=[a for a in assets if isinstance(a,dict) and a.get("name")==name]
+                          if len(matches)!=1:return False
+                          a=matches[0]
+                          return a.get("state")=="uploaded" and type(a.get("size")) is int and a["size"]>0 and a.get("browser_download_url")==prefix+name and re.fullmatch(r"sha256:[a-f0-9]{64}",str(a.get("digest",""))) is not None
+                      result["apkAndChecksumMetadataValid"]=result["officialRelease"] and valid_asset("clash-of-izzy-android.apk") and valid_asset("clash-of-izzy-android.apk.sha256")
+                  except (ValueError,TypeError,AttributeError):result["invalidJson"]=True
+              print("GITHUB_RELEASE_CONTRACT="+json.dumps(result,sort_keys=True))
           PY
