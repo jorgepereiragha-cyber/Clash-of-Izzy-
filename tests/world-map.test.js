@@ -118,7 +118,25 @@ test("map viewport transform is finite and deterministic", () => {
 test("shared world map applies the local player's equipped skin and Prestige to the central castle", async () => {
   const scene = await readFile(new URL("../world-map-3d.js", import.meta.url), "utf8");
   assert.ok(script.includes("castleSkinId: Number(state.kingdom?.equipped_skin_id || 0)"));
-  assert.match(scene, /homeCastleGroup=createCastle\(terrainRoot,[^\n]+Number\(worldState.castleSkinId\)\|\|0,worldState.castleLevel,worldState.castlePrestige\)/);
+  const {runInNewContext}=await import("node:vm");
+  const {worldHomePosition,worldVisualKeys}=await import("../scripts/world-map-visual-state.js");
+  const section=scene.slice(scene.indexOf("  function setWorldState("),scene.indexOf("  function resize("));
+  const calls=[],removed=[],terrainRoot={remove(mesh){removed.push(mesh);}};
+  const mesh={visible:true,traverse(){}};
+  const noop=()=>{};
+  const ctx={disposed:false,contextLost:false,visualKeys:null,worldState:null,loadedBounds:null,territoryLookup:null,
+    homeCastleGroup:null,terrainRoot,worldVisualKeys,worldHomePosition,worldSceneBounds:()=>null,
+    createCastle(...args){calls.push(args);return mesh;},visualRebuilds:{home:0,features:0,routes:0,marches:0},activeMarches:[],
+    disposeCastleVisualUpgrades:noop,syncWorldDragon:noop,worldPointVisible:()=>true,visualHome:()=>worldHomePosition(ctx.worldState),
+    rebuildTerritories:noop,rebuildRoads:noop,rebuildMarches:noop,draw:noop};
+  const update=runInNewContext(section+"\nsetWorldState",ctx);
+  update({worldCoordinateSpace:"absolute-v1",homeX:21,homeZ:-11,castleSkinId:7,castleLevel:20,castlePrestige:4,territories:[]});
+  assert.deepEqual(calls,[[terrainRoot,21,-11,1.4,"home",7,20,4]]);
+  update({worldCoordinateSpace:"legacy",homeX:0,homeZ:0,castleSkinId:7,castleLevel:20,castlePrestige:4,
+    territories:[{id:1,territory_kind:"throne",x:0,z:0}]});
+  assert.deepEqual(removed,[mesh]);
+  assert.equal(ctx.homeCastleGroup,null,"castelo não pode encobrir o trono");
+  assert.equal(calls.length,1);
   assert.ok(script.includes("visualState.castlePrestige=homePrestige"));
   assert.ok(scene.includes("Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel,window.__coiWorldMapState?.castlePrestige"));
 });
