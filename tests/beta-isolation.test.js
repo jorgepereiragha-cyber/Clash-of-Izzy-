@@ -73,7 +73,7 @@ test("beta invitation page reports backend readiness and distinguishes unavailab
 
 test("the beta config never binds either existing D1 and intercepts all asset requests", () => {
   const excludes = new Set(read(".assetsignore").split("\n").map(v => v.trim()));
-  for (const item of ["beta-access.js", "portal-worker.js", "march-scheduler-policy.js", "wrangler.beta.jsonc", "beta/**"]) {
+  for (const item of ["beta-access.js", "portal-worker.js", "march-scheduler-policy.js", "wrangler.beta.jsonc", "eldoria-nickname-availability.js", "beta/**"]) {
     assert.ok(excludes.has(item), "private beta code/config leaked into assets: " + item);
   }
   assert.ok(!excludes.has("beta-access.html"), "the invitation page must remain available");
@@ -108,12 +108,16 @@ test("production behavior stays unchanged and beta fails closed on missing prere
 
 test("unauthenticated players cannot read game API or static assets", async () => {
   const db = mockBetaDb(), env = betaEnv(db);
-  const api = await betaAccessGuard(request("/api/game/state"), env);
-  assert.equal(api.status, 403);
-  assert.equal((await api.json()).code, "BETA_INVITE_REQUIRED");
-  const asset = await betaAccessGuard(request("/kingdom.html"), env);
-  assert.equal(asset.status, 302);
-  assert.equal(asset.headers.get("Location"), "https://clash-of-izzy-beta.jorgepereiragha.workers.dev/beta-access.html");
+  for (const path of ["/api/game/state", "/api/game/resource-expeditions/list", "/api/game/resource-expeditions/overflow-list"]) {
+    const api = await betaAccessGuard(request(path), env);
+    assert.equal(api.status, 403, path);
+    assert.equal((await api.json()).code, "BETA_INVITE_REQUIRED", path);
+  }
+  for (const path of ["/kingdom.html", "/kingdom", "/world.html", "/world", "/market.html", "/market"]) {
+    const asset = await betaAccessGuard(request(path), env);
+    assert.equal(asset.status, 302, path);
+    assert.equal(asset.headers.get("Location"), "https://clash-of-izzy-beta.jorgepereiragha.workers.dev/beta-access.html", path);
+  }
   assert.equal(await betaAccessGuard(request("/beta-access.html"), env), null);
   assert.equal(await betaAccessGuard(request("/api/health"), env), null);
 });

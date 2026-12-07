@@ -26,14 +26,14 @@ test("access distribution requires real readiness and closed invitation gate",as
  await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",503)));
  await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",200,200)));
  await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",200,403,404)));
- await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",200,403,200,read("beta-access.html").replaceAll("Clash of Izzy","Clash of Eldoria"))),/Página de convite/);
+ await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",200,403,200,read("beta-access.html").replaceAll("GOAT 23","Clash of Eldoria"))),/Página de convite/);
  await assert.rejects(checkAccessServer(mock(health,"/beta-access.html",200,403,200,read("beta-access.html")+"<!-- stale asset -->")),/Página de convite/);
 });
 test("public name is clean; technical identity remains distinct",()=>{
  const gradle=read("android-sideload/app/build.gradle");
- assert.equal((gradle.match(/appLabel: 'Clash of Izzy'/g)||[]).length,2);
+ assert.equal((gradle.match(/appLabel: 'GOAT 23'/g)||[]).length,2);
  assert.doesNotMatch(gradle,/appLabel: 'Clash of Eldoria/);
- assert.match(read("beta-access.html"),/<h1>Clash of Izzy<\/h1>/);
+ assert.match(read("beta-access.html"),/<h1>GOAT 23<\/h1>/);
  assert.match(read("beta-access.html"),/"session","schema","expeditionSchema"/);
  assert.match(gradle,/applicationIdSuffix '\.beta'/);
  assert.doesNotMatch(read("beta-access.html"),/Beta fechado|Entrar no beta|Servidor beta/i);

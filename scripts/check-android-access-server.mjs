@@ -28,8 +28,8 @@ export async function checkAccessServer(fetchImpl = fetch, expectedSha) {
   const html = await page.text();
   if (page.status !== 200 || !page.headers.get("content-type")?.includes("text/html") ||
       html !== expectedPage ||
-      !html.includes('<title>Clash of Izzy | Acesso por convite</title>') ||
-      !html.includes('<h1>Clash of Izzy</h1>') ||
+      !html.includes('<title>GOAT 23 | Acesso por convite</title>') ||
+      !html.includes('<h1>GOAT 23</h1>') ||
       !html.includes('id="code"') || !html.includes("/api/beta/invite/redeem"))
     throw new Error("Página de convite ausente ou inválida.");
 }

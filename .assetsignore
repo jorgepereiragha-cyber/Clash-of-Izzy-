@@ -152,3 +152,4 @@ resource-expedition-api.js
 # Protected expedition backend, never serve as browser assets.
 resource-expedition-overflow.js
 expedition-schema-health.js
+eldoria-nickname-availability.js
