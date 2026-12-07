@@ -1,0 +1,91 @@
+/* Recrutamento de Heróis — GOAT 23
+   Complementa /styles/heroes.css e goat23-visual-padrao-cok.css.
+   Paleta do jogo: ouro #e7bd68, painel #14243a, fundo #101a2b, texto #f5edda.
+   Regra de ouro: sem dado real, o elemento fica oculto — nunca "—" fixo. */
+
+.goat23-summon{max-width:960px;margin:0 auto;color:#f5edda;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.goat23-summon-hero{position:relative;border:1px solid #80643b;border-radius:14px;overflow:hidden;background:#101a2b}
+.goat23-summon-hero img{display:block;width:100%;height:220px;object-fit:cover;object-position:center 30%}
+.goat23-summon-hero .goat23-summon-title{position:absolute;left:0;right:0;bottom:0;padding:28px 16px 12px;background:linear-gradient(180deg,transparent,#101a2bd9 55%,#101a2b)}
+.goat23-summon-hero h1{margin:0;font-size:22px;color:#ffe2a0}
+.goat23-summon-hero p{margin:4px 0 0;font-size:13px;color:#c7d2df}
+.goat23-summon-hero .goat23-demo-badge{display:inline-block;margin-top:8px;padding:3px 9px;border-radius:999px;background:#5b431b;border:1px solid #e7be67;color:#ffecba;font-size:11px;font-weight:800}
+
+/* Abas de banner */
+.goat23-banners{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.goat23-banners button{min-height:44px;padding:10px 14px;border-radius:999px;border:1px solid #53677c;background:#1a2b3e;color:#f5edda;font-weight:700;font-size:13px}
+.goat23-banners button[aria-pressed="true"]{background:#5b431b;border-color:#e7be67;color:#ffecba}
+.goat23-banners button small{display:block;font-weight:400;font-size:11px;color:#c7d2df}
+
+/* Tabela de taxas */
+.goat23-odds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.goat23-odds div{padding:10px;border:1px solid #53677c;border-radius:9px;background:#142337}
+.goat23-odds strong{display:block;font-size:13px}
+.goat23-odds span{font-size:11px;color:#c7d2df}
+.goat23-odds .goat23-odd-white strong{color:#e1e8f0}
+.goat23-odds .goat23-odd-blue strong{color:#8ec9ff}
+.goat23-odds .goat23-odd-purple strong{color:#cfa8ff}
+.goat23-odds .goat23-odd-gold strong{color:#ffd97a}
+
+/* Medidor de pity */
+.goat23-pity{padding:12px;border:1px solid #80643b;border-radius:10px;background:linear-gradient(145deg,#202d43,#101b2a);margin:12px 0}
+.goat23-pity h2{margin:0 0 6px;font-size:14px;color:#ffe2a0}
+.goat23-pity p{margin:4px 0;font-size:12px;color:#c7d2df;line-height:1.5}
+.goat23-pity-bar{height:10px;border-radius:999px;background:#0d1622;overflow:hidden;margin:8px 0}
+.goat23-pity-bar i{display:block;height:100%;background:linear-gradient(90deg,#4aa7f7,#ad80ed,#e7be67);transition:width .4s ease}
+
+/* Ações */
+.goat23-summon-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.goat23-summon-actions button{min-height:52px;border:1px solid #e0b96e;border-radius:10px;background:linear-gradient(145deg,#815b2c,#4b341e);color:#fff0c9;font-weight:850;font-size:15px}
+.goat23-summon-actions button:disabled{opacity:.45}
+.goat23-summon-actions button small{display:block;font-size:11px;font-weight:400;color:#ffe2a0}
+
+/* Revelação — 4 tempos: portal, silhueta, virada, ficha */
+.goat23-reveal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0a1220f2;padding:16px}
+.goat23-reveal[hidden]{display:none}
+.goat23-reveal-card{position:relative;width:min(420px,94vw);text-align:center;border-radius:16px;overflow:hidden;background:#101a2b;border:1px solid #e7be67}
+.goat23-reveal-card .goat23-reveal-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.9}
+.goat23-reveal-card .goat23-reveal-body{position:relative;padding:28px 18px 18px}
+.goat23-reveal-card img.goat23-reveal-portrait{width:180px;height:180px;object-fit:cover;border-radius:50%;border:4px solid #e7be67;box-shadow:0 0 42px #e7be6788;background:#14243a}
+.goat23-reveal-card .goat23-monogram{width:180px;height:180px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:64px;font-weight:900;color:#fff;border:4px solid #e7be67;box-shadow:0 0 42px #e7be6788}
+.goat23-reveal-card h2{margin:14px 0 2px;font-size:22px;color:#ffe2a0}
+.goat23-reveal-card p{margin:2px 0;font-size:13px;color:#e4d2ac}
+.goat23-reveal-card .goat23-reveal-new{font-size:15px;font-weight:800;color:#ffd97a}
+.goat23-reveal-card button{margin-top:14px;min-height:48px;padding:12px 22px;border-radius:10px;border:1px solid #e0b96e;background:#815b2c;color:#fff0c9;font-weight:800}
+@keyframes goat23-portal{0%{opacity:0;transform:scale(.86)}60%{opacity:1;transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
+@keyframes goat23-flip{0%{opacity:0;transform:rotateY(70deg)}100%{opacity:1;transform:rotateY(0)}}
+.goat23-reveal-card.goat23-beat-portal{animation:goat23-portal .9s ease both}
+.goat23-reveal-card.goat23-beat-flip{animation:goat23-flip .6s ease both}
+.goat23-reveal--white .goat23-reveal-card{border-color:#72859c}
+.goat23-reveal--blue .goat23-reveal-card{border-color:#4aa7f7}
+.goat23-reveal--purple .goat23-reveal-card{border-color:#ad80ed}
+.goat23-reveal--gold .goat23-reveal-card{border-color:#e7be67}
+
+/* Resultados */
+.goat23-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0}
+.goat23-result{padding:10px;border-radius:10px;background:#142337;border:1px solid #53677c;text-align:center}
+.goat23-result img{width:72px;height:72px;object-fit:cover;border-radius:50%;border:2px solid #78694e}
+.goat23-result .goat23-monogram-sm{width:72px;height:72px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:26px;font-weight:900;color:#fff;border:2px solid #78694e}
+.goat23-result strong{display:block;margin-top:6px;font-size:13px;color:#fff}
+.goat23-result span{font-size:11px;color:#c7d2df}
+.goat23-result--white{border-color:#72859c}
+.goat23-result--blue{border-color:#4aa7f7;box-shadow:0 0 12px #4aa7f733}
+.goat23-result--purple{border-color:#ad80ed;box-shadow:0 0 14px #ad80ed55}
+.goat23-result--gold{border-color:#e7be67;box-shadow:0 0 18px #e7be6788}
+.goat23-history{font-size:12px;color:#c7d2df;line-height:1.6}
+.goat23-history b{color:#ffe2a0}
+.goat23-note{font-size:12px;color:#c7d2df;line-height:1.5}
+.goat23-note b{color:#ffe2a0}
+
+@media (max-width:390px){
+  .goat23-summon-hero img{height:150px}
+  .goat23-summon-hero h1{font-size:18px}
+  .goat23-odds{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .goat23-results{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .goat23-summon-actions{grid-template-columns:1fr}
+  .goat23-reveal-card img.goat23-reveal-portrait,.goat23-reveal-card .goat23-monogram{width:140px;height:140px}
+}
+@media (prefers-reduced-motion:reduce){
+  .goat23-reveal-card.goat23-beat-portal,.goat23-reveal-card.goat23-beat-flip{animation:none}
+  .goat23-pity-bar i{transition:none}
+}
