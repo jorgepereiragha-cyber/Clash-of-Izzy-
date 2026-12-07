@@ -14,3 +14,7 @@ Este patch não ativa manutenção, não migra D1, não publica Worker e não al
 3. Registrar versão anterior para retorno e preparar reabertura separada, sem mexer no D1. Monitorar durante 24 horas após reabrir.
 
 Esta PR é só a base da trava. O fluxo protegido atual ainda não garante que a flag será preservada entre versões.
+
+### Checagem antes e depois da troca
+
+O comando de leitura `EXPECTED_ELDORIA_SHA=<SHA-aprovado> node scripts/check-frozen-worker-cutover.mjs` requer health 200, SHA exato, manutenção ligada, D1 saudável, cobranças desligadas e 503 com o código da trava em quatro rotas dinâmicas. Com a versão anterior aprovada, use imediatamente antes do corte; com a candidata aprovada, use antes de considerar qualquer reabertura. Um 503 genérico, uma página 200 ou um SHA diferente falham. O comando não liga a trava, não prova drenagem nem cron pausado, não publica. A integração no workflow e a retomada continuam separadas e não fazem parte da aprovação deste comando.
