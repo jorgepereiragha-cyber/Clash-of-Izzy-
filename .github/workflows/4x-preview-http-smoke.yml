@@ -55,11 +55,11 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git merge-base --is-ancestor d53aedc77a0446615a76408f6814a7de1619c6a8 HEAD
-          git diff --exit-code d53aedc77a0446615a76408f6814a7de1619c6a8 HEAD -- . ':(exclude).github/workflows/4x-preview-http-smoke.yml' ':(exclude).github/scripts/goat23-preview-maintenance-runner.mjs' ':(exclude).github/scripts/goat23-preview-maintenance-entry.mjs' ':(exclude).github/scripts/goat23-maintenance-evidence.mjs' ':(exclude)tests/goat23-maintenance-evidence.test.mjs'
+          git diff --exit-code d53aedc77a0446615a76408f6814a7de1619c6a8 HEAD -- . ':(exclude).github/workflows/4x-preview-http-smoke.yml' ':(exclude).github/scripts/goat23-preview-maintenance-runner.mjs' ':(exclude).github/scripts/goat23-preview-maintenance-entry.mjs' ':(exclude).github/scripts/goat23-maintenance-evidence.mjs' ':(exclude)tests/goat23-maintenance-evidence.test.mjs' ':(exclude).github/scripts/goat23-bootstrap-parity.mjs' ':(exclude).github/scripts/goat23-bootstrap-parity.test.mjs'
           npm install --ignore-scripts --no-audit --no-fund
           node --check .github/scripts/goat23-preview-maintenance-entry.mjs
           node --check .github/scripts/goat23-preview-maintenance-runner.mjs
-          node --test tests/deployment-maintenance.test.js tests/goat23-maintenance-evidence.test.mjs
+          node --test tests/deployment-maintenance.test.js tests/goat23-maintenance-evidence.test.mjs .github/scripts/goat23-bootstrap-parity.test.mjs
       - name: Ensaiar no Worker dedicado e desligar cron e URL no final
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
