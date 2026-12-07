@@ -22,21 +22,26 @@ Pré-requisitos: autorização explícita e orçamento; Worker beta isolado, D1 
 
 | Onda | Contas ativas na barreira | Liquidações concorrentes | Reconexões distintas | Soak mínimo |
 |---|---:|---:|---:|---:|
-| Baseline | 300 | 50 | 150 | 15 min |
-| Sonda | 600 | 100 | 300 | 15 min |
+| Entrada obrigatória | 100 | 17 | 50 | 15 min |
+| Baseline obrigatório | 300 | 50 | 150 | 15 min |
+| Sonda diagnóstica opcional | 600 | 100 | 300 | 15 min |
 | Gate final | 900 | 150 | 450 | 30 min (estender a 60 min conforme orçamento aprovado) |
 
 Em cada onda, todos os clientes devem estar autenticados, com handshake e heartbeat validados antes do disparo sincronizado. Medir simultaneidade efetiva de contas realizando ações (não número de sockets ou GETs); declarar previamente mix e frequência das ações e janela de atividade. Usar 2–3 geradores independentes, relógios sincronizados, partições disjuntas de contas, métricas locais de CPU, memória, atraso do event loop e falhas de conexão. Saturação do gerador, WAF externo ou ausência de telemetria invalidam a prova; não relaxar proteções para passar.
 
-### Sonda de orçamento em 600
+Cada patamar obrigatório (100 → 300 → 900) usa o mesmo SHA e D1 isolado, janela própria e evidência independente. Auditar antes e depois: um reino aberto, um Trono Imperial, um marcador correspondente, nenhum castelo fora do reino 1 e nenhum trono inválido. Sem transações reais reconciliadas (débitos e créditos positivos, nenhuma divergência), o resultado é inconclusivo e a próxima onda não começa.
+
+### Sonda de orçamento em 600 (opcional)
 
 Com o mesmo schema, build e mix das demais ondas, medir ações/s por conta ativa, consultas SQL e batches/s, instruções de escrita/s, linhas escritas/s (meta.rows_written), tempo de serviço SQL, filas, 429/5xx/overloaded, CPU/memória de Worker e DO e tráfego por shard. Separar tráfego de manutenção e baseline ocioso; identificar métricas indisponíveis. Calcular writes/s por jogador ativo e extrapolar para 900 sob mix constante, sem confundir linhas escritas, statements, transações e requisições. Exemplo exclusivamente hipotético: 3 statements de escrita por ação a 0,2 ação/s por jogador = 360 statements/s em 600 e 540 em 900; a 1 ação/s = 2700 em 900. Não inferir throughput seguro sem medir serviço/filas. A ocupação estimada do primário é soma de taxas por classe vezes tempo médio de serviço; medir caudas e margem. Manter batch e atomicidade; reduzir escritas redundantes antes de avaliar réplicas de leitura (não escalam escrita) ou sharding. Não otimizar armazenamento nem mudar arquitetura por estimativa isolada.
 
 ### Evidência e decisão
 
+Aprovar 300 por 15 min com p95 ≤ 300 ms, erros abaixo de 0,1% e integridade preservada habilita o próximo patamar; não determina troca de provedor. Alerta amarelo sustentado por 30 min abre investigação. Só considerar troca de hospedagem com gargalo da infraestrutura atribuído por medição, após separar cliente, rede, aplicação e banco.
+
 - PASS técnico somente com 900 contas completas ativas durante 1800 s contínuos, 150 liquidações simultâneas e 450 reconexões distintas bem sucedidas, p95 <= 300 ms por endpoint crítico, erros < 0,1% (denominador: tentativas previstas/executadas, reportar ambas), p50/p95/p99 por endpoint e heartbeat, estabilidade WS, ausência de perda/corrupção/duplicação e conflitos não resolvidos, conservação de recursos (soma de claims <= excedente protegido e igualdade entre débitos/créditos esperados e reais), integridade SQL comprovada. Registrar p99, SLO de heartbeat e mix antes do run; critérios não definidos = INCONCLUSIVO.
 - FAIL/DIVERGÊNCIA: violação de integridade, ou meta de capacidade/latência/erros não atingida por causa atribuída ao jogo com evidência válida. INCONCLUSIVO: falta de métricas, barreira não comprovada, gerador saturado, WAF externo ou autorização/ambiente não confirmado. Em qualquer caso distinto de PASS, manter NO-GO.
-- Parar novas admissões em 429, 503 com Retry-After, saturação, divergência ou orçamento excedido; drenar e registrar. Não repetir automaticamente. Só avançar após aprovação da onda anterior. Arquivar logs agregados, sem tokens, evidências SQL, identidade do build, janela, topologia e métricas por gerador.
+- Parar novas admissões em 429, 503 com Retry-After, saturação, divergência ou orçamento excedido; drenar e registrar. Não repetir automaticamente. Só avançar após aprovação da onda anterior. O classificador offline da #788 no modo `--sequence` exige evidência de cada onda obrigatória e registra o primeiro bloqueio; ele não dispara tráfego, não autoriza deploy e não substitui a conferência dos artefatos de origem. Arquivar logs agregados, sem tokens, evidências SQL, identidade do build, janela, topologia e métricas por gerador.
 - Dois Android físicos continuam exigidos, >=30 FPS. Não confundir prova sintética com usuários reais, nem PASS técnico com autorização de publicação. O baseline oficial só muda para capacidade comprovada após PASS em 900 e revisão do relatório.
 
 Referências de capacidade: https://developers.cloudflare.com/d1/platform/limits/ ; https://developers.cloudflare.com/d1/best-practices/read-replication/ ; https://developers.cloudflare.com/durable-objects/platform/limits/ ; https://developers.cloudflare.com/workers/platform/limits/ .
