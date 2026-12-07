@@ -6,6 +6,9 @@ on:
   pull_request:
     paths:
       - portal-worker.js
+      - scripts/check-public-portal-assets.mjs
+      - tests/public-portal-assets.test.mjs
+      - portal.html
       - wrangler.portal.jsonc
       - public-portal/**
       - tests/portal-isolation.test.js
@@ -30,25 +33,6 @@ jobs:
       - name: Sintaxe do Worker promocional
         run: node --check portal-worker.js
       - name: Testes de isolamento e seguranca
-        run: node --test tests/portal-isolation.test.js tests/portal-access-runtime.test.mjs
+        run: node --test tests/portal-isolation.test.js tests/portal-access-runtime.test.mjs tests/public-portal-assets.test.mjs
       - name: Auditar arquivos publicados
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          allowed = {
-              "portal.html",
-              "apoie.html",
-              "favicon.svg",
-              "styles/coi-theme.css",
-              "assets/brand/hero-emblem.svg",
-              "assets/brand/royal-king.webp",
-              "assets/brand/eldoria-keep.webp",
-              "assets/brand/eldoria-keep-cinematic.webp",
-          }
-          public = Path("public-portal")
-          found = {p.relative_to(public).as_posix() for p in public.rglob("*") if p.is_file()}
-          assert found == allowed, f"Asset inesperado ou ausente: {found ^ allowed}"
-          assert (public / "portal.html").read_bytes() == Path("portal.html").read_bytes(), "Copia da propaganda desatualizada"
-          print("Portal contém exclusivamente oito arquivos promocionais permitidos.")
-          PY
+        run: node scripts/check-public-portal-assets.mjs
