@@ -190,3 +190,30 @@ jobs:
               print("WORKER_VERSION_FLAGS="+json.dumps({"versionId":vid,"flags":flags},sort_keys=True))
           print("Auditoria GET concluida; nenhuma escrita ou deploy.")
           PY
+
+      - name: Verificar rotas publicas do convite beta (GET somente leitura)
+        if: ${{ github.event_name == 'push' && matrix.endpoint == 'https://clash-of-izzy-beta.jorgepereiragha.workers.dev/api/health' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import urllib.request, urllib.error, json
+          base="https://clash-of-izzy-beta.jorgepereiragha.workers.dev"
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener=urllib.request.build_opener(NoRedirect())
+          results={}
+          for path in ("/beta-access.html","/beta-access","/api/beta/access/status","/api/beta/invite/redeem","/kingdom.html"):
+              req=urllib.request.Request(base+path,method="GET",headers={"Cache-Control":"no-cache"})
+              try:
+                  with opener.open(req,timeout=15) as res:
+                      status=res.status
+              except urllib.error.HTTPError as res:
+                  status=res.code
+              results[path]=status
+          print("BETA_INVITE_READONLY="+json.dumps(results,sort_keys=True))
+          page_ok=results["/beta-access.html"]==200 or (results["/beta-access.html"] in (307,308) and results["/beta-access"]==200)
+          if not (page_ok and results["/api/beta/access/status"]==401 and results["/api/beta/invite/redeem"]==405 and results["/kingdom.html"]==302):
+              raise SystemExit("Contrato de acesso beta divergente; nenhuma escrita realizada.")
+          PY
