@@ -2312,7 +2312,8 @@ async function processDueMarches(env){
 
 export default {
  async scheduled(controller,env){
-  if(betaMaintenanceEnabled(env)||deploymentMaintenanceEnabled(env))return;
+  if(betaMaintenanceEnabled(env))return;
+  if(deploymentMaintenanceEnabled(env))return;
   try{await processDueKingdomQueues(env);}
   catch(error){console.error("scheduled_kingdom_queue_resolution_failed",String(error?.message||error));}
   try{
