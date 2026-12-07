@@ -1122,7 +1122,7 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
       installArchitectureDetail();
       void loadWorldScannedStone();
       createGround();
-      homeCastleGroup=createCastle(terrainRoot,0,0,1.4,"home",Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel,window.__coiWorldMapState?.castlePrestige);
+      // Only setWorldState may create the home castle, after a valid snapshot.
       resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
       resizeObserver?.observe(host);
       resizeHandler = resize;

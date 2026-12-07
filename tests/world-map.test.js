@@ -138,7 +138,11 @@ test("shared world map applies the local player's equipped skin and Prestige to 
   assert.equal(ctx.homeCastleGroup,null,"castelo não pode encobrir o trono");
   assert.equal(calls.length,1);
   assert.ok(script.includes("visualState.castlePrestige=homePrestige"));
-  assert.ok(scene.includes("Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel,window.__coiWorldMapState?.castlePrestige"));
+  assert.doesNotMatch(scene,/homeCastleGroup\s*=\s*createCastle\(terrainRoot,\s*0,\s*0/);
+  const before=calls.length;
+  update({worldCoordinateSpace:"absolute-v1",homeX:null,homeZ:0,territories:[]});
+  assert.equal(calls.length,before,"snapshot incompleto não cria castelo na origem");
+  assert.equal(ctx.homeCastleGroup,null);
 });
 
 
