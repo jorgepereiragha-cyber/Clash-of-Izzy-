@@ -47,6 +47,13 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 #world3d{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:block;pointer-events:none}
 .map-content .territory-pin{z-index:3}
 .world-map.map-3d-fallback #world3d{display:none}
+/* Offsets apply only to fallback markers. The line indicates the true location. */
+.map-3d-fallback [data-tactical-offset]{translate:var(--pin-x,0px) var(--pin-y,0px)}
+.map-3d-fallback [data-tactical-offset]::after{
+  content:"";position:absolute;left:50%;top:50%;width:var(--pin-line,0px);height:2px;
+  background:repeating-linear-gradient(90deg,#ffe0a6bb 0 3px,transparent 3px 6px);pointer-events:none;
+  transform-origin:0 50%;transform:rotate(var(--pin-angle,0rad)) translateX(var(--pin-inset,0px));
+}
 .tactical-march{display:none;position:absolute;z-index:6;transform:translate(-50%,-50%);width:21px;height:21px;place-items:center;border:2px solid #fce9ae;border-radius:50%;background:#192944;color:#fff4cb;font-size:11px;pointer-events:none}
 .map-3d-fallback .tactical-march{display:grid}.tactical-march[data-type="gather"]{background:#274b33}.tactical-march[data-type="hunt"]{background:#763e25}
 .tactical-march[data-phase="gathering"],.tactical-march[data-phase="returning"][data-loaded="true"]{background:#6a4d1e;border-color:#ffe1a1}.tactical-march[data-phase="returning"][data-loaded="false"]{background:#28446a}
@@ -155,6 +162,10 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 
 .territory-castle-level{display:none}
 @media(max-width:600px){
+  .map-3d-fallback .map-label{left:auto;right:10px;transform:none}
+  .map-3d-fallback .world-monster-pin{width:44px;height:44px;padding:2px;gap:0}
+  .map-3d-fallback .world-monster-pin .monster-portrait{width:24px;height:24px}
+  .map-3d-fallback .world-monster-pin .monster-readiness{display:none}
   .world-map .territory-pin{min-width:44px;min-height:44px}
   .world-map .territory-pin:not(.throne):not(.selected):not(:focus-visible) small{display:none}
   .world-map .territory-pin small{max-width:136px;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
