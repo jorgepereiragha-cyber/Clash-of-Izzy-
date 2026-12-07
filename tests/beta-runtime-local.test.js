@@ -1636,6 +1636,60 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
       }
     }
 
+    // Competitive end-to-end proof in this disposable local D1 only.
+    {
+      const aId=Number(start.data.state.kingdom.id),bId=Number(second.data.state.kingdom.id);
+      assert.ok(Number.isSafeInteger(aId)&&aId>0&&Number.isSafeInteger(bId)&&bId>0&&aId!==bId);
+      const aState=()=>getStateFor(cookie,start.data.token);
+      const bState=()=>getStateFor(claimedCookie,second.data.token);
+      const realm=Number((await aState()).kingdom.map_region);
+      assert.ok([1,2,3].includes(realm));
+      assert.equal(Number((await bState()).kingdom.map_region),realm);
+      const leave=await actionFor(claimedCookie,second.data.token,{type:"alliance_leave"});
+      assert.equal(leave.status,200,JSON.stringify(leave.data));
+      const rival=await actionFor(claimedCookie,second.data.token,{type:"alliance_create",name:"Beta Throne Rival",tag:"BTR"});
+      assert.equal(rival.status,200,JSON.stringify(rival.data));
+      const aAlliance=Number((await aState()).alliance.id),bAlliance=Number(rival.data.state.alliance.id);
+      assert.ok(aAlliance>0&&bAlliance>0&&aAlliance!==bAlliance);
+      // Set the contest window and forces ONLY in the disposable fixture.
+      await localSql("UPDATE kingdoms SET castle_level=10 WHERE id IN ("+aId+","+bId+")");
+      await localSql("UPDATE army_units SET quantity=10000 WHERE tier=1 AND unit_type='militia' AND kingdom_id IN ("+aId+","+bId+")");
+      await localSql("UPDATE realm_openings SET unlocked_at=datetime('now','-35 days','-4 hours') WHERE realm_id="+realm);
+      await localSql("UPDATE realm_thrones SET shield_until=datetime('now','-4 hours'),occupying_alliance_id=NULL,occupying_kingdom_id=NULL,occupied_since=NULL,occupation_cycle=NULL,occupying_power=0,crowned_alliance_id=NULL,crowned_kingdom_id=NULL,crowned_cycle=NULL,crowned_at=NULL,revision=0 WHERE realm_id="+realm);
+      const throne=async()=>{
+        const response=await http(base,"/api/throne/status?realm="+realm,{cookie,bearer:start.data.token});
+        assert.equal(response.status,200,JSON.stringify(response.data));
+        return response.data;
+      };
+      const initial=await throne();
+      assert.equal(initial.phase,"contest");
+      assert.equal(initial.occupantAllianceId,null);
+      const attackA={type:"throne_assault",units:{militia:1500},requestId:randomUUID()};
+      const aBefore=militiaCount(await aState());
+      const attempts=await Promise.all([actionFor(cookie,start.data.token,attackA),actionFor(cookie,start.data.token,attackA)]);
+      assert.deepEqual(attempts.map(x=>x.status).sort((a,b)=>a-b),[200,409]);
+      assert.equal(militiaCount(await aState()),aBefore-180,"one debit for the first alliance");
+      assert.equal((await throne()).occupantAllianceId,aAlliance);
+      const attackB={type:"throne_assault",units:{militia:3000},requestId:randomUUID()};
+      const bBefore=militiaCount(await bState());
+      const conquest=await actionFor(claimedCookie,second.data.token,attackB);
+      assert.equal(conquest.status,200,JSON.stringify(conquest.data));
+      assert.equal(militiaCount(await bState()),bBefore-360);
+      assert.equal((await throne()).occupantAllianceId,bAlliance,"rival captures the throne");
+      assert.equal((await throne()).kingAllianceId,null,"capture does not crown immediately");
+      // Simulate a completed hold only in local D1; Worker authorizes coronation.
+      await localSql("UPDATE realm_thrones SET occupied_since=datetime('now','-151 minutes') WHERE realm_id="+realm+" AND occupying_alliance_id="+bAlliance);
+      const crowns=await Promise.all([throne(),throne()]);
+      assert.ok(crowns.every(x=>x.kingAllianceId===bAlliance));
+      const after=await actionFor(cookie,start.data.token,{...attackA,requestId:randomUUID()});
+      assert.equal(after.status,409,"no new assault after coronation");
+      assert.equal(militiaCount(await aState()),aBefore-180);
+      assert.equal(militiaCount(await bState()),bBefore-360);
+      const proof=JSON.parse((await command([...common,"execute","clash-of-izzy-beta-db","--local","--persist-to",persist,"--json","--command","SELECT COUNT(*) AS total, SUM(won) AS wins FROM throne_assaults WHERE realm_id="+realm])).trim());
+      assert.deepEqual(proof[0].results,[{total:2,wins:2}]);
+      console.log("Local competitive throne: two alliances, exactly-once casualties, rival capture, coronation and post-crown lock.");
+    }
+
     const logout = await http(base, "/api/beta/access/logout",
       {method:"POST",cookie,origin:base});
     assert.equal(logout.status, 200);
