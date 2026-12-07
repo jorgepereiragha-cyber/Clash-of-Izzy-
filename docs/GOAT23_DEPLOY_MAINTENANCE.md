@@ -1,0 +1,16 @@
+# Trava de manutenção para deploy do GOAT 23
+
+Este patch não ativa manutenção, não migra D1, não publica Worker e não altera pagamentos.
+
+- Ausente ou diferente de `"true"`: modo normal. Preview e produção usam variáveis distintas; o beta não muda.
+- Em manutenção: apenas `GET /api/health` é aceito na entrada dinâmica do Worker. Assets estáticos servidos diretamente por Cloudflare são leitura. A saúde real não é mascarada: 200 quando o banco está pronto, 503 se não estiver, sempre com `maintenance:true` no ambiente pausado.
+- Bloqueia entradas dinâmicas antes de autenticação, limites, sessões e conciliação. A função agendada retorna antes de acessar D1. Versões de Worker anteriores em voo não são canceladas: aguardar a drenagem e medir escritas depois.
+- Ensaiar com D1 descartável de Preview: ligar, verificar health e os 503, avançar pelo menos dois ciclos de cron com dados sintéticos vencidos e conferir que não houve escrita; desligar e provar retomada e quitação única. O teste local não substitui esse ensaio.
+
+## Antes de abrir a janela real
+
+1. Aprovar primeiro o ensaio remoto. O servidor antigo não reconhece a flag; um fluxo separado deve instalar a versão que contém a trava e provar a identidade dos bindings e flags existentes. Não usar esta PR como autorização de publicação.
+2. Preparar o fluxo protegido de troca para preservar a flag ligada na próxima versão. Exigir `maintenance:true` antes e depois do deploy, confirmar ambiente/banco e ausência de deploys concorrentes. Nunca inferir pausa de uma resposta 200 ou de zero marchas.
+3. Registrar versão anterior para retorno e preparar reabertura separada, sem mexer no D1. Monitorar durante 24 horas após reabrir.
+
+Esta PR é só a base da trava. O fluxo protegido atual ainda não garante que a flag será preservada entre versões.
