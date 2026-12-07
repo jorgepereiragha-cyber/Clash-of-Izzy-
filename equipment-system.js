@@ -332,6 +332,34 @@
     }
     searchFocusApplied=true;
   }
+  function heroPortraitElement(hero){
+    const alt=hero.portrait_alt||hero.name||"Retrato de herói";
+    const key=typeof hero.hero_key==="string"&&/^[a-z0-9_]+$/.test(hero.hero_key)?hero.hero_key:null;
+    const webp=key?"/assets/art/heroes/"+key+".webp":null;
+    const svg=()=>{
+      const portrait=document.createElementNS("http://www.w3.org/2000/svg","svg");
+      portrait.setAttribute("class","hero-roster-portrait");
+      portrait.dataset.entityArtCategory="heroes";portrait.dataset.entityArtId=hero.hero_key;portrait.setAttribute("data-entity-art-existing","");
+      portrait.setAttribute("viewBox","0 0 320 480");
+      portrait.setAttribute("role","img");
+      portrait.setAttribute("aria-label",alt);
+      const use=document.createElementNS("http://www.w3.org/2000/svg","use");
+      use.setAttribute("href","/assets/art/heroes/portraits.svg#"+String(hero.portrait_symbol||"commander"));
+      use.setAttribute("width","320");
+      use.setAttribute("height","480");
+      portrait.append(use);
+      return portrait;
+    };
+    if(!webp||hero.portrait_webp!==webp)return svg();
+    const img=document.createElement("img");
+    img.className="hero-roster-portrait";
+    img.alt=alt;
+    img.loading="lazy";
+    img.decoding="async";
+    img.addEventListener("error",()=>img.replaceWith(svg()),{once:true});
+    img.src=webp;
+    return img;
+  }
   function renderHeroGallery(){
     const root=$("hero-roster-grid"),count=$("hero-roster-count");
     if(!root)return;
@@ -355,17 +383,7 @@
       if(hero.theme_key)card.dataset.heroTheme=String(hero.theme_key);
       if(hero.aura_key)card.dataset.heroAura=String(hero.aura_key);
       if(hero.rarity_key)card.dataset.heroRarity=String(hero.rarity_key);
-      const portrait=document.createElementNS("http://www.w3.org/2000/svg","svg");
-      portrait.setAttribute("class","hero-roster-portrait");
-      portrait.dataset.entityArtCategory="heroes";portrait.dataset.entityArtId=hero.hero_key;portrait.setAttribute("data-entity-art-existing","");
-      portrait.setAttribute("viewBox","0 0 320 480");
-      portrait.setAttribute("role","img");
-      portrait.setAttribute("aria-label",hero.portrait_alt||hero.name||"Retrato de herói");
-      const use=document.createElementNS("http://www.w3.org/2000/svg","use");
-      use.setAttribute("href","/assets/art/heroes/portraits.svg#"+String(hero.portrait_symbol||"commander"));
-      use.setAttribute("width","320");
-      use.setAttribute("height","480");
-      portrait.append(use);
+      const portrait=heroPortraitElement(hero);
 
       const copy=document.createElement("div");
       copy.className="hero-roster-copy";
