@@ -1,0 +1,40 @@
+name: GOAT 23 - P10 isolated public asset sample
+on:
+  push:
+    branches: [goat23/preview-p10-public-asset-reuse]
+    paths:
+      - .github/workflows/goat23-preview-p10.yml
+      - .github/scripts/goat23-preview-p10.mjs
+permissions:
+  contents: read
+concurrency:
+  group: goat23-p10-public-sample
+  cancel-in-progress: false
+jobs:
+  synthetic-parity:
+    if: github.event_name == 'push' && github.repository == 'jorgepereiragha-cyber/Clash-of-Izzy-' && github.ref == 'refs/heads/goat23/preview-p10-public-asset-reuse'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check .github/scripts/goat23-preview-p10.mjs
+          node .github/scripts/goat23-preview-p10.mjs --self-test
+          npm install --prefix "$RUNNER_TEMP/p10-tools" --ignore-scripts --no-audit --no-fund wrangler@4.171.0
+      - name: Exercise version upload and inheritance on a disposable Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node .github/scripts/goat23-preview-p10.mjs
+      - name: Confirm disposable Worker cleanup
+        if: always()
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node .github/scripts/goat23-preview-p10.mjs --cleanup
