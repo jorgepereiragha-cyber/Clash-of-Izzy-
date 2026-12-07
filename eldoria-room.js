@@ -1,4 +1,5 @@
 import { worldInvalidationEnabled } from "./scripts/eldoria-realtime-routing.js";
+import { productionMaintenanceEnabled, productionMaintenanceUnavailable } from "./production-maintenance.js";
 // Sala realtime compartilhada de Eldoria. D1/Worker continuam autoritativos para o estado do jogo.
 const MAX_CONNECTIONS = 200;
 const REALTIME_TICKET_TTL_MS = 30_000;
@@ -58,6 +59,7 @@ export class EldoriaRoom {
   }
 
   async fetch(request) {
+    if (productionMaintenanceEnabled(this.env)) return productionMaintenanceUnavailable();
     const url = new URL(request.url);
     if (url.pathname === "/ticket") return this.issueTicket(request);
     if (url.hostname === "eldoria.internal" && url.pathname === "/world-changed" && request.method === "POST" && worldInvalidationEnabled(this.env)) {
@@ -105,6 +107,8 @@ export class EldoriaRoom {
   }
 
   async alarm() {
+    // Ticket expiry only: no D1 or gameplay writes. Continue garbage collection
+    // during maintenance so expired tickets cannot accumulate or be reused.
     const now = Date.now();
     const tickets = await this.ctx.storage.list({ prefix: "realtime-ticket:" });
     let nextExpiry = null;
@@ -120,6 +124,10 @@ export class EldoriaRoom {
   }
 
   async webSocketMessage(socket, message) {
+    if (productionMaintenanceEnabled(this.env)) {
+      try { socket.close(1012, "Servidor em manutenção"); } catch {}
+      return;
+    }
     if (typeof message !== "string" || message.length > 1024) {
       try { socket.close(1009, "Message too large or invalid"); } catch {}
       return;
