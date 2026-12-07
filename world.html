@@ -186,6 +186,16 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
   .world-map.map-3d-fallback + .map-home-summary:not([hidden]){
     display:block;margin:.45rem 0 0;color:#f5d797;font-size:.78rem;overflow-wrap:anywhere
   }
+  /* Keep the server-supplied castle level legible on low-memory 2D phones.
+     Overlay within the existing tap target: no changes to world coordinates. */
+  .world-map.map-3d-fallback .territory-pin.castle .territory-castle-level{
+    position:absolute;right:1px;bottom:1px;display:grid;place-items:center;
+    min-width:18px;height:17px;padding-inline:2px;box-sizing:border-box;
+    border:1px solid #e7bd68;border-radius:4px;background:#101a2bf5;color:#fff4dc;
+    font-size:10px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;pointer-events:none
+  }
+  .world-map.map-3d-fallback .territory-pin.castle.owned .territory-castle-level{border-color:#79d49a}
+  .world-map.map-3d-fallback .territory-pin.castle.enemy .territory-castle-level{border-color:#ed8b80}
   .world-map .territory-pin{min-width:44px;min-height:44px}
   .world-map .territory-pin:not(.throne):not(.selected):not(:focus-visible) small{display:none}
   .world-map .territory-pin small{max-width:136px;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
