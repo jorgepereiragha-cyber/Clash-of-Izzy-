@@ -5,8 +5,10 @@ async function hasArt(page, locator, id) {
   await expect(locator).toHaveCSS("background-image",new RegExp(assets[id]));
   expect(await page.evaluate(name=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img.naturalWidth>0);img.onerror=()=>resolve(false);img.src='/assets/brand/'+name;}),assets[id])).toBe(true);
 }
-test("portal art loads in the real mobile UI and throne card only appears for the throne",async({page})=>{
-  await page.setViewportSize({width:360,height:760});
+// Keep the same loaded-state assertions at all supported mobile widths.
+for (const [width,height] of [[360,760],[390,844],[430,932]]) {
+test(`portal art loads in the real mobile UI and throne card only appears for the throne (${width}px)`,async({page})=>{
+  await page.setViewportSize({width,height});
   await page.addInitScript(()=>{ localStorage.setItem("coi_game_token","goat23-art-test");localStorage.setItem("coi_graphics_preference","2d"); });
   // Synthetic QA state: exercises the actual renderers, not live player data.
   const kael={hero_key:"kael_sunwarden",name:"Kael",title:"Guardião do Sol",rarity:"blue",rarity_label:"Azul · Raro",level:1,max_level:50,stars:1,max_stars:6,fragments:0,fragments_to_next:10,stats:{hp:1400,attack:250,defense:180,speed:64},combat_bonuses:{attackPercent:0.99,defensePercent:0.77,healthPercent:0.45,criticalChancePercent:0.07},skill:"Lâmina Solar",skill_description:"Golpe de luz que fortalece a linha de frente",skill_power:2.1,portrait_symbol:"kael",portrait_alt:"Kael — Guardião do Sol"};
@@ -53,7 +55,7 @@ test("portal art loads in the real mobile UI and throne card only appears for th
   expect(await crowdedPins.evaluateAll(pins=>pins.every(pin=>
     pin.style.left.endsWith("%") && pin.style.top.endsWith("%")
   ))).toBe(true);
-  await page.locator("#worldMap").screenshot({path:"test-results/visual-preview/goat23-mapa-povoado-fixture-360.png",animations:"disabled"});
+  await page.locator("#worldMap").screenshot({path:`test-results/visual-preview/goat23-mapa-povoado-fixture-${width}.png`,animations:"disabled"});
   for (const pin of [
     page.getByRole("button",{name:/Bosque do Norte/}),
     page.locator(".world-monster-pin[data-monster-id='1']"),
@@ -62,23 +64,25 @@ test("portal art loads in the real mobile UI and throne card only appears for th
   await page.locator(".territory-pin.throne").click();
   await hasArt(page,page.locator(".goat23-scene--throne"),"throne");
   await expect(page.locator("#throneAssault")).toBeDisabled();
-  await page.locator(".goat23-scene--throne").screenshot({path:"test-results/visual-preview/goat23-trono-360.png"});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
+  await page.locator(".goat23-scene--throne").screenshot({path:`test-results/visual-preview/goat23-trono-${width}.png`});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
   await page.goto("/equipment-ui.html");
   await hasArt(page,page.locator(".goat23-scene--heroes"),"heroes");
   await hasArt(page,page.locator(".goat23-scene--skins"),"city");
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
   const roster=page.locator("#hero-roster-grid");
   await expect(roster.locator(".hero-roster-card")).toHaveCount(2);
   await expect(roster.locator(".hero-roster-name")).toHaveText(["Kael","Merlin"]);
   await expect(roster.locator(".hero-roster-portrait use").first()).toHaveAttribute("href",/portraits\.svg#kael$/);
   await expect(roster.locator(".hero-roster-portrait use").last()).toHaveAttribute("href",/portraits\.svg#mage$/);
-  await roster.screenshot({path:"test-results/visual-preview/goat23-herois-carregados-fixture-360.png",animations:"disabled"});
+  await roster.screenshot({path:`test-results/visual-preview/goat23-herois-carregados-fixture-${width}.png`,animations:"disabled"});
   await page.goto("/market.html");
   await expect(page.locator("#market-status")).toContainText("Mercado sincronizado");
   await expect(page.locator("#merchant-specials article").filter({hasText:"Celeiro Real"})).toContainText("7.000 ouro");
   await expect(page.locator("#hero-offers .market-portrait use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#kael");
   await expect(page.getByText("Kael · Guardião do Sol")).toBeVisible();
-  await page.locator("#merchant-specials").screenshot({path:"test-results/visual-preview/goat23-mercador-carregado-fixture-360.png",animations:"disabled"});
-  await page.locator("#hero-offers").screenshot({path:"test-results/visual-preview/goat23-loja-herois-fixture-360.png",animations:"disabled"});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+  await page.locator("#merchant-specials").screenshot({path:`test-results/visual-preview/goat23-mercador-carregado-fixture-${width}.png`,animations:"disabled"});
+  await page.locator("#hero-offers").screenshot({path:`test-results/visual-preview/goat23-loja-herois-fixture-${width}.png`,animations:"disabled"});
 });
+}
