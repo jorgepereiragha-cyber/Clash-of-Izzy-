@@ -67,7 +67,7 @@ jobs:
         run: npx playwright test tests/e2e/marketplace.spec.js --output=test-results/playwright-merchant
       - name: Archive synthetic kingdom rendering evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: beta-kingdom-visual-evidence
           path: test-results/beta-visual/

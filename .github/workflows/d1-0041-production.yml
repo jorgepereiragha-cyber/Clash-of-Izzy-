@@ -246,7 +246,7 @@ jobs:
           writeFileSync(process.env.RUNNER_TEMP+"/d1-0041-bookmark.json",JSON.stringify({database_id:process.env.DB_ID,bookmark:point.bookmark,captured_at:new Date().toISOString(),warning:"Restore overwrites subsequent writes; never restore automatically."}));
           appendFileSync(process.env.GITHUB_ENV,"CLOUDFLARE_API_TOKEN="+token+"\nCLOUDFLARE_ACCOUNT_ID="+account+"\n");
           JS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: d1-0041-pre-write-${{ github.run_id }}
           path: ${{ runner.temp }}/d1-0041-bookmark.json

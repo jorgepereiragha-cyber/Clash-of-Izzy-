@@ -58,7 +58,7 @@ jobs:
           script: bash scripts/android-emulator-smoke.sh
       - name: Preserve screenshot (no authentication or payment)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: clash-of-izzy-android-emulator-smoke
           path: test-results/android-emulator/
