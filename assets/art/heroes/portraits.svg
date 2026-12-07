@@ -948,4 +948,149 @@
   <path d="M62 90 Q60 56 100 54 Q140 56 138 90 L126 90 Q130 66 100 64 Q70 66 74 90 Z" fill="#e8b93a"/><path d="M100 54 Q108 30 126 26 Q112 44 108 56 Z" fill="#e8b93a"/>
   <path d="M152 120 Q176 150 152 182 Q166 150 152 120 Z" fill="#7a4a22"/><path d="M152 122 L152 180" stroke="#e8e8e8" stroke-width="2"/>
 </svg></symbol>
+
+  <symbol id="anu" viewBox="0 0 320 480">
+    <rect width="320" height="480" fill="url(#night)"/><circle cx="160" cy="145" r="150" fill="url(#sun)"/>
+    <path d="M0 330 45 210 87 255 125 170 170 248 220 190 320 300V480H0Z" fill="#162f48"/>
+    <path d="M36 480Q48 345 110 318L160 292 216 315Q279 359 286 480Z" fill="url(#blue)" stroke="#d1a24b" stroke-width="10"/>
+    <path d="M75 480 105 365 160 330 215 366 246 480Z" fill="url(#gold)" stroke="#70461f" stroke-width="7"/>
+    <path d="M124 322Q105 281 111 219Q118 145 164 136Q210 145 212 220L200 307 160 348Z" fill="url(#skin)"/>
+    <path d="M122 231Q138 217 153 230M171 230Q187 216 201 230" fill="none" stroke="#3b281d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M151 255 164 276 178 255" fill="none" stroke="#8f5145" stroke-width="5"/>
+    <path d="M133 292Q163 305 190 290Q185 324 160 327Q140 320 133 292Z" fill="#382a25"/>
+    <circle cx="160" cy="372" r="35" fill="#0b2742" stroke="#ffe29b" stroke-width="8"/><path d="M160 340 170 363 194 370 170 380 160 405 150 380 126 370 150 363Z" fill="#ffe29b"/><path d="M125 78 160 13 197 78 160 66Z" fill="#f7dc8c"/>
+  </symbol>
+
+  <symbol id="enlil" viewBox="0 0 320 480">
+    <rect width="320" height="480" fill="url(#night)"/><circle cx="160" cy="145" r="150" fill="url(#moon)"/>
+    <path d="M0 330 45 210 87 255 125 170 170 248 220 190 320 300V480H0Z" fill="#162f48"/>
+    <path d="M36 480Q48 345 110 318L160 292 216 315Q279 359 286 480Z" fill="url(#steel)" stroke="#d1a24b" stroke-width="10"/>
+    <path d="M75 480 105 365 160 330 215 366 246 480Z" fill="#2c4a63" stroke="#70461f" stroke-width="7"/>
+    <path d="M124 322Q105 281 111 219Q118 145 164 136Q210 145 212 220L200 307 160 348Z" fill="url(#skin)"/>
+    <path d="M122 231Q138 217 153 230M171 230Q187 216 201 230" fill="none" stroke="#3b281d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M151 255 164 276 178 255" fill="none" stroke="#8f5145" stroke-width="5"/>
+    <path d="M133 292Q163 305 190 290Q185 324 160 327Q140 320 133 292Z" fill="#382a25"/>
+    <circle cx="160" cy="372" r="35" fill="#0b2742" stroke="#ffe29b" stroke-width="8"/><path d="M140 360Q160 345 180 360M140 375Q160 360 180 375M140 390Q160 375 180 390" fill="none" stroke="#cfe6ff" stroke-width="7" stroke-linecap="round"/><path d="M110 90Q160 60 210 90Q160 78 110 90Z" fill="#cfe6ff"/>
+  </symbol>
+
+  <symbol id="enki" viewBox="0 0 320 480">
+    <rect width="320" height="480" fill="url(#night)"/><circle cx="160" cy="145" r="150" fill="url(#moon)"/>
+    <path d="M0 330 45 210 87 255 125 170 170 248 220 190 320 300V480H0Z" fill="#162f48"/>
+    <path d="M36 480Q48 345 110 318L160 292 216 315Q279 359 286 480Z" fill="url(#blue)" stroke="#d1a24b" stroke-width="10"/>
+    <path d="M75 480 105 365 160 330 215 366 246 480Z" fill="#1d4e5e" stroke="#70461f" stroke-width="7"/>
+    <path d="M124 322Q105 281 111 219Q118 145 164 136Q210 145 212 220L200 307 160 348Z" fill="url(#skin)"/>
+    <path d="M122 231Q138 217 153 230M171 230Q187 216 201 230" fill="none" stroke="#3b281d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M151 255 164 276 178 255" fill="none" stroke="#8f5145" stroke-width="5"/>
+    <path d="M133 292Q163 305 190 290Q185 324 160 327Q140 320 133 292Z" fill="#382a25"/>
+    <circle cx="160" cy="372" r="35" fill="#0b2742" stroke="#ffe29b" stroke-width="8"/><path d="M135 362Q147 350 160 362Q173 374 185 362M135 382Q147 370 160 382Q173 394 185 382" fill="none" stroke="#9ac8e5" stroke-width="7" stroke-linecap="round"/><path d="M120 80Q140 60 160 80Q180 100 200 80Q180 110 160 100Q140 110 120 80Z" fill="#9ac8e5"/>
+  </symbol>
+
+  <symbol id="inanna" viewBox="0 0 320 480">
+    <rect width="320" height="480" fill="url(#night)"/><circle cx="160" cy="145" r="150" fill="url(#sun)"/>
+    <path d="M0 330 45 210 87 255 125 170 170 248 220 190 320 300V480H0Z" fill="#162f48"/>
+    <path d="M36 480Q48 345 110 318L160 292 216 315Q279 359 286 480Z" fill="url(#gold)" stroke="#d1a24b" stroke-width="10"/>
+    <path d="M75 480 105 365 160 330 215 366 246 480Z" fill="#7a3b4f" stroke="#70461f" stroke-width="7"/>
+    <path d="M124 322Q105 281 111 219Q118 145 164 136Q210 145 212 220L200 307 160 348Z" fill="url(#skin)"/>
+    <path d="M122 231Q138 217 153 230M171 230Q187 216 201 230" fill="none" stroke="#3b281d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M151 255 164 276 178 255" fill="none" stroke="#8f5145" stroke-width="5"/>
+    <path d="M133 292Q163 305 190 290Q185 324 160 327Q140 320 133 292Z" fill="#382a25"/>
+    <circle cx="160" cy="372" r="35" fill="#0b2742" stroke="#ffe29b" stroke-width="8"/><path d="M160 338 168 362 192 362 172 376 180 400 160 386 140 400 148 376 128 362 152 362Z" fill="#ffe29b"/><circle cx="160" cy="60" r="26" fill="#ffe29b"/><circle cx="160" cy="60" r="14" fill="#d9a64c"/>
+  </symbol>
+
+  <symbol id="gilgamesh" viewBox="0 0 320 480">
+    <rect width="320" height="480" fill="url(#night)"/><circle cx="160" cy="145" r="150" fill="url(#gold)"/>
+    <path d="M0 330 45 210 87 255 125 170 170 248 220 190 320 300V480H0Z" fill="#162f48"/>
+    <path d="M36 480Q48 345 110 318L160 292 216 315Q279 359 286 480Z" fill="url(#steel)" stroke="#d1a24b" stroke-width="10"/>
+    <path d="M75 480 105 365 160 330 215 366 246 480Z" fill="#5c4a2a" stroke="#70461f" stroke-width="7"/>
+    <path d="M124 322Q105 281 111 219Q118 145 164 136Q210 145 212 220L200 307 160 348Z" fill="url(#skin)"/>
+    <path d="M122 231Q138 217 153 230M171 230Q187 216 201 230" fill="none" stroke="#3b281d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M151 255 164 276 178 255" fill="none" stroke="#8f5145" stroke-width="5"/>
+    <path d="M133 292Q163 305 190 290Q185 324 160 327Q140 320 133 292Z" fill="#382a25"/>
+    <circle cx="160" cy="372" r="35" fill="#0b2742" stroke="#ffe29b" stroke-width="8"/><path d="M138 352h44v14h-44ZM138 368h20v12h-20ZM162 368h20v12h-20ZM150 384h20v12h-20Z" fill="#e8c37a"/><path d="M120 96h80v14h-80ZM132 76h56v14h-56Z" fill="#e8c37a"/>
+  </symbol>
+
+  <symbol id="ra" viewBox="0 0 320 480">
+    <rect width="320" height="480" fill="url(#night)"/><circle cx="160" cy="145" r="150" fill="url(#sun)"/>
+    <path d="M0 330 45 210 87 255 125 170 170 248 220 190 320 300V480H0Z" fill="#162f48"/>
+    <path d="M36 480Q48 345 110 318L160 292 216 315Q279 359 286 480Z" fill="url(#gold)" stroke="#d1a24b" stroke-width="10"/>
+    <path d="M75 480 105 365 160 330 215 366 246 480Z" fill="#8a5a1d" stroke="#70461f" stroke-width="7"/>
+    <path d="M124 322Q105 281 111 219Q118 145 164 136Q210 145 212 220L200 307 160 348Z" fill="url(#skin)"/>
+    <path d="M122 231Q138 217 153 230M171 230Q187 216 201 230" fill="none" stroke="#3b281d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M151 255 164 276 178 255" fill="none" stroke="#8f5145" stroke-width="5"/>
+    <path d="M133 292Q163 305 190 290Q185 324 160 327Q140 320 133 292Z" fill="#382a25"/>
+    <circle cx="160" cy="372" r="35" fill="#0b2742" stroke="#ffe29b" stroke-width="8"/><circle cx="160" cy="372" r="18" fill="#ffe29b"/><path d="M160 330v-14M160 428v-14M118 372h-14M216 372h-14M130 342l-10-10M200 342l10-10M130 402l-10 10M200 402l10 10" stroke="#ffe29b" stroke-width="6" stroke-linecap="round"/><circle cx="160" cy="62" r="24" fill="#ffe29b"/>
+  </symbol>
+
+  <symbol id="bastet" viewBox="0 0 320 480">
+    <rect width="320" height="480" fill="url(#night)"/><circle cx="160" cy="145" r="150" fill="url(#moon)"/>
+    <path d="M0 330 45 210 87 255 125 170 170 248 220 190 320 300V480H0Z" fill="#162f48"/>
+    <path d="M36 480Q48 345 110 318L160 292 216 315Q279 359 286 480Z" fill="url(#green)" stroke="#d1a24b" stroke-width="10"/>
+    <path d="M75 480 105 365 160 330 215 366 246 480Z" fill="#274b33" stroke="#70461f" stroke-width="7"/>
+    <path d="M124 322Q105 281 111 219Q118 145 164 136Q210 145 212 220L200 307 160 348Z" fill="url(#skin)"/>
+    <path d="M122 231Q138 217 153 230M171 230Q187 216 201 230" fill="none" stroke="#3b281d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M151 255 164 276 178 255" fill="none" stroke="#8f5145" stroke-width="5"/>
+    <path d="M133 292Q163 305 190 290Q185 324 160 327Q140 320 133 292Z" fill="#382a25"/>
+    <circle cx="160" cy="372" r="35" fill="#0b2742" stroke="#ffe29b" stroke-width="8"/><path d="M138 356 150 372 162 356 174 372 186 356" fill="none" stroke="#ffe29b" stroke-width="6" stroke-linecap="round"/><path d="M128 92 140 52 158 84ZM192 92 180 52 162 84Z" fill="#e8c37a"/><circle cx="160" cy="70" r="10" fill="#e8c37a"/>
+  </symbol>
+
+  <symbol id="zeus" viewBox="0 0 320 480">
+    <rect width="320" height="480" fill="url(#night)"/><circle cx="160" cy="145" r="150" fill="url(#sun)"/>
+    <path d="M0 330 45 210 87 255 125 170 170 248 220 190 320 300V480H0Z" fill="#162f48"/>
+    <path d="M36 480Q48 345 110 318L160 292 216 315Q279 359 286 480Z" fill="url(#blue)" stroke="#d1a24b" stroke-width="10"/>
+    <path d="M75 480 105 365 160 330 215 366 246 480Z" fill="#3a4a6b" stroke="#70461f" stroke-width="7"/>
+    <path d="M124 322Q105 281 111 219Q118 145 164 136Q210 145 212 220L200 307 160 348Z" fill="url(#skin)"/>
+    <path d="M122 231Q138 217 153 230M171 230Q187 216 201 230" fill="none" stroke="#3b281d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M151 255 164 276 178 255" fill="none" stroke="#8f5145" stroke-width="5"/>
+    <path d="M133 292Q163 305 190 290Q185 324 160 327Q140 320 133 292Z" fill="#382a25"/>
+    <circle cx="160" cy="372" r="35" fill="#0b2742" stroke="#ffe29b" stroke-width="8"/><path d="M168 340 148 372h14l-8 34 30-40h-14l10-26Z" fill="#ffe29b"/><path d="M168 30 138 82h18l-10 40 34-52h-18l10-40Z" fill="#ffe29b"/>
+  </symbol>
+
+  <symbol id="atena" viewBox="0 0 320 480">
+    <rect width="320" height="480" fill="url(#night)"/><circle cx="160" cy="145" r="150" fill="url(#steel)"/>
+    <path d="M0 330 45 210 87 255 125 170 170 248 220 190 320 300V480H0Z" fill="#162f48"/>
+    <path d="M36 480Q48 345 110 318L160 292 216 315Q279 359 286 480Z" fill="url(#steel)" stroke="#d1a24b" stroke-width="10"/>
+    <path d="M75 480 105 365 160 330 215 366 246 480Z" fill="#3d4a55" stroke="#70461f" stroke-width="7"/>
+    <path d="M124 322Q105 281 111 219Q118 145 164 136Q210 145 212 220L200 307 160 348Z" fill="url(#skin)"/>
+    <path d="M122 231Q138 217 153 230M171 230Q187 216 201 230" fill="none" stroke="#3b281d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M151 255 164 276 178 255" fill="none" stroke="#8f5145" stroke-width="5"/>
+    <path d="M133 292Q163 305 190 290Q185 324 160 327Q140 320 133 292Z" fill="#382a25"/>
+    <circle cx="160" cy="372" r="35" fill="#0b2742" stroke="#ffe29b" stroke-width="8"/><circle cx="160" cy="372" r="22" fill="none" stroke="#dfe8ef" stroke-width="7"/><circle cx="160" cy="372" r="7" fill="#dfe8ef"/><path d="M160 40 196 66 186 108 134 108 124 66Z" fill="#dfe8ef"/>
+  </symbol>
+
+  <symbol id="ares" viewBox="0 0 320 480">
+    <rect width="320" height="480" fill="url(#night)"/><circle cx="160" cy="145" r="150" fill="url(#sun)"/>
+    <path d="M0 330 45 210 87 255 125 170 170 248 220 190 320 300V480H0Z" fill="#162f48"/>
+    <path d="M36 480Q48 345 110 318L160 292 216 315Q279 359 286 480Z" fill="#6b2b22" stroke="#d1a24b" stroke-width="10"/>
+    <path d="M75 480 105 365 160 330 215 366 246 480Z" fill="#4a1f1a" stroke="#70461f" stroke-width="7"/>
+    <path d="M124 322Q105 281 111 219Q118 145 164 136Q210 145 212 220L200 307 160 348Z" fill="url(#skin)"/>
+    <path d="M122 231Q138 217 153 230M171 230Q187 216 201 230" fill="none" stroke="#3b281d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M151 255 164 276 178 255" fill="none" stroke="#8f5145" stroke-width="5"/>
+    <path d="M133 292Q163 305 190 290Q185 324 160 327Q140 320 133 292Z" fill="#382a25"/>
+    <circle cx="160" cy="372" r="35" fill="#0b2742" stroke="#ffe29b" stroke-width="8"/><path d="M138 340 182 404M182 340 138 404" stroke="#e0654f" stroke-width="8" stroke-linecap="round"/><path d="M160 34 176 66 160 98 144 66Z" fill="#e0654f"/>
+  </symbol>
+
+  <symbol id="apolo" viewBox="0 0 320 480">
+    <rect width="320" height="480" fill="url(#night)"/><circle cx="160" cy="145" r="150" fill="url(#sun)"/>
+    <path d="M0 330 45 210 87 255 125 170 170 248 220 190 320 300V480H0Z" fill="#162f48"/>
+    <path d="M36 480Q48 345 110 318L160 292 216 315Q279 359 286 480Z" fill="url(#gold)" stroke="#d1a24b" stroke-width="10"/>
+    <path d="M75 480 105 365 160 330 215 366 246 480Z" fill="#6b4d1d" stroke="#70461f" stroke-width="7"/>
+    <path d="M124 322Q105 281 111 219Q118 145 164 136Q210 145 212 220L200 307 160 348Z" fill="url(#skin)"/>
+    <path d="M122 231Q138 217 153 230M171 230Q187 216 201 230" fill="none" stroke="#3b281d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M151 255 164 276 178 255" fill="none" stroke="#8f5145" stroke-width="5"/>
+    <path d="M133 292Q163 305 190 290Q185 324 160 327Q140 320 133 292Z" fill="#382a25"/>
+    <circle cx="160" cy="372" r="35" fill="#0b2742" stroke="#ffe29b" stroke-width="8"/><path d="M132 352Q160 336 188 352Q160 392 132 352Z" fill="none" stroke="#ffe29b" stroke-width="6"/><path d="M132 372h56" stroke="#ffe29b" stroke-width="5" stroke-linecap="round"/><path d="M160 40 196 62 160 84 124 62Z" fill="#ffe29b"/>
+  </symbol>
+
+  <symbol id="hades" viewBox="0 0 320 480">
+    <rect width="320" height="480" fill="url(#night)"/><circle cx="160" cy="145" r="150" fill="url(#shadow)"/>
+    <path d="M0 330 45 210 87 255 125 170 170 248 220 190 320 300V480H0Z" fill="#162f48"/>
+    <path d="M36 480Q48 345 110 318L160 292 216 315Q279 359 286 480Z" fill="#241a33" stroke="#d1a24b" stroke-width="10"/>
+    <path d="M75 480 105 365 160 330 215 366 246 480Z" fill="#1a1426" stroke="#70461f" stroke-width="7"/>
+    <path d="M124 322Q105 281 111 219Q118 145 164 136Q210 145 212 220L200 307 160 348Z" fill="url(#skin)"/>
+    <path d="M122 231Q138 217 153 230M171 230Q187 216 201 230" fill="none" stroke="#3b281d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M151 255 164 276 178 255" fill="none" stroke="#8f5145" stroke-width="5"/>
+    <path d="M133 292Q163 305 190 290Q185 324 160 327Q140 320 133 292Z" fill="#382a25"/>
+    <circle cx="160" cy="372" r="35" fill="#0b2742" stroke="#ffe29b" stroke-width="8"/><path d="M160 344Q142 366 152 388Q160 398 168 388Q178 366 160 344Z" fill="#7a5fd0"/><path d="M160 30Q140 58 152 84Q160 96 168 84Q180 58 160 30Z" fill="#7a5fd0"/>
+  </symbol>
+
 </svg>

@@ -25,5 +25,17 @@ export const HERO_IDENTITIES=Object.freeze({
   freya_vanir:Object.freeze({faction:"Lendas de Valhalla",aura_label:"Aurora Vanir",lore:"Releitura da figura mitológica nórdica Freyja para a temporada de Valhalla.",motto:"A esperança renova a força.",aura:"aura-vanir"}),
   loki_chaos:Object.freeze({faction:"Lendas de Valhalla",aura_label:"Sombra do Ardil",lore:"Releitura da figura mitológica nórdica Loki para a temporada de Valhalla.",motto:"A resposta pode ser um enigma.",aura:"aura-trickster"}),
   valhalla_king:Object.freeze({faction:"Lendas de Valhalla",aura_label:"Trono Estelar",lore:"Comandante lendário da temporada de Valhalla; protege as memórias dos combatentes.",motto:"Nenhuma canção é esquecida.",aura:"aura-starlight"}),
+  anu:Object.freeze({faction:"Panteão Sumério",aura_label:"Céu de Anu",lore:"Anu, o pai do céu sumério, observa os reinos de cima e decreta a ordem entre os deuses.",motto:"O céu decide primeiro.",aura:"aura-anu"}),
+  enlil:Object.freeze({faction:"Panteão Sumério",aura_label:"Vento de Enlil",lore:"Enlil comanda os ventos e as tempestades que varrem as planícies da Suméria.",motto:"A tempestade obedece.",aura:"aura-enlil"}),
+  enki:Object.freeze({faction:"Panteão Sumério",aura_label:"Águas de Enki",lore:"Enki guarda as águas profundas e a sabedoria que nasce delas.",motto:"A água encontra o caminho.",aura:"aura-enki"}),
+  inanna:Object.freeze({faction:"Panteão Sumério",aura_label:"Estrela de Inanna",lore:"Inanna, rainha do céu e da guerra, brilha como a estrela da manhã sobre Uruk.",motto:"Brilho e fúria, juntos.",aura:"aura-inanna"}),
+  gilgamesh:Object.freeze({faction:"Panteão Sumério",aura_label:"Muralha de Uruk",lore:"Gilgamesh, rei de Uruk, ergueu muralhas que nenhum exército derrubou.",motto:"Dois terços divino, inteiro rei.",aura:"aura-gilgamesh"}),
+  ra:Object.freeze({faction:"Panteão Egípcio",aura_label:"Disco de Rá",lore:"Rá atravessa o céu em seu barco solar e renasce a cada amanhecer.",motto:"O sol sempre volta.",aura:"aura-ra"}),
+  bastet:Object.freeze({faction:"Panteão Egípcio",aura_label:"Olhar de Bastet",lore:"Bastet protege o lar e caça nas sombras com passos silenciosos.",motto:"O lar é sagrado.",aura:"aura-bastet"}),
+  zeus:Object.freeze({faction:"Panteão Grego",aura_label:"Raio de Zeus",lore:"Zeus, pai dos deuses do Olimpo, empunha o raio que decide as batalhas.",motto:"O céu é meu domínio.",aura:"aura-zeus"}),
+  atena:Object.freeze({faction:"Panteão Grego",aura_label:"Égide de Atena",lore:"Atena vence com estratégia antes da espada; sua égide protege quem luta com juízo.",motto:"A estratégia é a primeira arma.",aura:"aura-atena"}),
+  ares:Object.freeze({faction:"Panteão Grego",aura_label:"Fúria de Ares",lore:"Ares é a guerra em sua forma mais pura: direta, ruidosa e sem recuo.",motto:"A guerra não pede licença.",aura:"aura-ares"}),
+  apolo:Object.freeze({faction:"Panteão Grego",aura_label:"Flecha de Apolo",lore:"Apolo acerta o alvo antes que o inimigo perceba o arco erguido.",motto:"Um só disparo basta.",aura:"aura-apolo"}),
+  hades:Object.freeze({faction:"Panteão Grego",aura_label:"Portões de Hades",lore:"Hades guarda os portões do submundo e marcha com os que já partiram.",motto:"O silêncio também luta.",aura:"aura-hades"}),
   ...EXPANSION_HERO_IDENTITIES
 });

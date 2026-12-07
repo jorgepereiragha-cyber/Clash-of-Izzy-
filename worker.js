@@ -2418,6 +2418,11 @@ export default {
   }
  },
  async fetch(request,env){
+  // A manutenção fecha o despacho antes de qualquer escrita ou medição: o
+  // portão vive também aqui (e não só em handleFetch) para o despacho real
+  // continuar testável sem executar o código do jogo.
+  const maintenanceResponse=betaMaintenanceResponse(request,env)||deploymentMaintenanceResponse(request,env);
+  if(maintenanceResponse)return maintenanceResponse;
   const startedAt=Date.now();
   const url=new URL(request.url);
   const routeKey=`${request.method} ${url.pathname}`;

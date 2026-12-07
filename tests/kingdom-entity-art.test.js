@@ -13,7 +13,7 @@ test("canonical 2D art index references real symbols and approved enabled GLB en
  assert.deepEqual(Object.keys(art.dragons).sort(),DRAGON_CATALOG.map(x=>x.key).sort());
  assert.deepEqual(Object.keys(art.troops).sort(),Object.keys(UNIT_STYLES).sort());
  assert.deepEqual(Object.keys(art.heroes).sort(),[...Object.keys(HERO_TEMPLATES),"odin_awakened","thor_ragnarok","freya_vanir","loki_chaos","valhalla_king"].sort());
- assert.equal(Object.keys(art.heroes).length,70);
+ assert.equal(Object.keys(art.heroes).length,82);
  const available=[...manifest.models,...manifest.units].filter(x=>x.enabled===true);
  for(const [category,entries] of Object.entries(art)){
    if(!["buildings","dragons","troops","heroes","resources","science"].includes(category))continue;
@@ -72,7 +72,7 @@ test("controller uses official keys and real local atlas symbols, never syntheti
  for(const {key} of DRAGON_CATALOG)assert.equal(controller.getDragonPortrait(key).src,"/assets/art/eldoria/hud.svg#dragon-"+key);
  for(const key of Object.keys(UNIT_STYLES))assert.equal(controller.getTroopIcon(key).src,"/assets/art/eldoria/hud.svg#troop-"+key);
  const keys=Object.keys(art.heroes),portraits=keys.map(key=>controller.getHeroPortrait(key).src);
- assert.equal(new Set(portraits).size,70);
+ assert.equal(new Set(portraits).size,82);
  assert.equal(controller.getHeroPortrait("hero_01"),null);
  assert.equal(controller.drawCanvas2DEntity(null,{category:"buildings",id:"castle"}),false);
  assert.equal(controller.drawCanvas2DEntity({drawImage(){throw Error("should not draw");}},{category:"buildings",id:"castle",x:0,y:0,w:20,h:20}),false);
