@@ -12,10 +12,20 @@ on:
         default: false
         type: boolean
       confirm_preview_uuid:
-        description: "Digite UUID exato do D1 Preview autorizado"
-        required: true
+        description: "Digite UUID exato do D1 Preview autorizado (somente modo 4X)"
+        required: false
         default: ""
         type: string
+      maintenance_cron_preview_only:
+        description: "Ensaio P1-P8: Worker de QA reservado, D1 novo e cron temporario"
+        type: boolean
+        default: false
+        required: false
+      approved_candidate_sha:
+        description: "SHA completo da candidata revisada (modo P1-P8)"
+        type: string
+        default: ""
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -35,6 +45,7 @@ jobs:
     needs: preview-schema-proof
     if: >-
       github.event_name == 'workflow_dispatch' &&
+      inputs.maintenance_cron_preview_only != true &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/4x-industries-defenses-p1-p8') &&
       inputs.confirm_preview_disposable == true &&
       inputs.confirm_preview_uuid == '6674c0ac-3636-4e57-bff8-23cf60ab9637'
@@ -184,7 +195,7 @@ jobs:
   require-remote-proof:
     name: Exigir homologacao remota em disparo manual
     needs: [preview-schema-proof, live-preview]
-    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.maintenance_cron_preview_only != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -200,3 +211,57 @@ jobs:
             exit 1
           fi
           echo "REMOTE_PREVIEW_PROOF=success"
+
+  isolated-maintenance-cron:
+    name: Provar pausa e retomada com cron real (somente Preview)
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'jorgepereiragha-cyber/Clash-of-Izzy-' &&
+      github.ref == 'refs/heads/goat23/deploy-maintenance-guard' &&
+      inputs.maintenance_cron_preview_only == true &&
+      inputs.confirm_preview_disposable == true &&
+      inputs.approved_candidate_sha == github.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verificar a candidata e preparar dependencias
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm install --ignore-scripts --no-audit --no-fund
+          node --check .github/scripts/goat23-preview-maintenance-entry.mjs
+          node --check .github/scripts/goat23-preview-maintenance-runner.mjs
+          node --test tests/deployment-maintenance.test.js
+      - name: Ensaiar no Worker dedicado e desligar cron e URL no final
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONFIRM_DISPOSABLE: ${{ inputs.confirm_preview_disposable }}
+          APPROVED_CANDIDATE_SHA: ${{ inputs.approved_candidate_sha }}
+        run: node .github/scripts/goat23-preview-maintenance-runner.mjs
+      - name: Verificacao de limpeza mesmo em falha
+        if: ${{ always() }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONFIRM_DISPOSABLE: ${{ inputs.confirm_preview_disposable }}
+          APPROVED_CANDIDATE_SHA: ${{ inputs.approved_candidate_sha }}
+        run: node .github/scripts/goat23-preview-maintenance-runner.mjs --cleanup
+  require-maintenance-preview:
+    name: Exigir a prova P1-P8 no modo escolhido
+    needs: isolated-maintenance-cron
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.maintenance_cron_preview_only == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          PROOF: ${{ needs.isolated-maintenance-cron.result }}
+        run: test "$PROOF" = success
