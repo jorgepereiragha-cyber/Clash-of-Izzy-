@@ -112,3 +112,49 @@ export function mapPresentation(zoom, previous = "overview") {
   if (!Number.isFinite(zoom)) return "overview";
   return zoom >= (previous === "detail" ? 1.5 : 1.7) ? "detail" : "overview";
 }
+
+// Screen-space decluttering only: the coordinates used by marches, targeting
+// and the minimap are never modified. Search nearest positions first, with a
+// fixed maximum displacement so a marker never appears across another sector.
+const markerOffsets = [];
+for (let y=-64; y<=64; y+=8) {
+  for (let x=-64; x<=64; x+=8) {
+    const distance=x*x+y*y;
+    if(distance<=64*64) markerOffsets.push([x,y,distance]);
+  }
+}
+markerOffsets.sort((a,b)=>a[2]-b[2] || a[1]-b[1] || a[0]-b[0]);
+
+export function layoutTacticalMarkers(markers, width, height) {
+  const occupied = new Map(), cell = 64, gap = 6;
+  const cells = rect => {
+    const keys = [];
+    for (let y = Math.floor(rect.top/cell); y <= Math.floor(rect.bottom/cell); y++) {
+      for (let x = Math.floor(rect.left/cell); x <= Math.floor(rect.right/cell); x++) keys.push(x+":"+y);
+    }
+    return keys;
+  };
+  const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  return markers.map(({ x, y, left, right, top, bottom, fixed }) => {
+    const box = (dx, dy) => ({
+      left:x+dx-left-gap/2, right:x+dx+right+gap/2,
+      top:y+dy-top-gap/2, bottom:y+dy+bottom+gap/2,
+    });
+    let chosen = { dx:0, dy:0 }, rect = box(0, 0);
+    if (!fixed) {
+      for (const [dx, dy] of markerOffsets) {
+        const candidate = box(dx, dy);
+        if (candidate.left < 0 || candidate.top < 0 || candidate.right > width || candidate.bottom > height) continue;
+        if (cells(candidate).some(key => occupied.get(key)?.some(other => overlaps(candidate, other)))) continue;
+        chosen = { dx, dy }; rect = candidate; break;
+      }
+    }
+    // If a very dense cluster cannot fit, keep the original marker reachable
+    // rather than hiding a target or suggesting it lies farther away.
+    for (const key of cells(rect)) {
+      const bucket = occupied.get(key);
+      if (bucket) bucket.push(rect); else occupied.set(key, [rect]);
+    }
+    return chosen;
+  });
+}

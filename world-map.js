@@ -2,7 +2,7 @@ import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from ".
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
 import { throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
-import { clampMapViewport, mapViewportTransform, nextMapZoom, mapPresentation, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
+import { clampMapViewport, mapViewportTransform, nextMapZoom, mapPresentation, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom, layoutTacticalMarkers } from "./world-map-viewport.js";
 import { marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
@@ -143,8 +143,8 @@ export function focusMapMarker(marker) {
   const map = $("worldMap");
   const { clientWidth:width, clientHeight:height } = map;
   const zoom = Math.max(mapViewport.zoom, 1.75);
-  const left = marker.offsetLeft - width / 2;
-  const top = marker.offsetTop - height / 2;
+  const left = marker.offsetLeft + (parseFloat(marker.style.getPropertyValue("--pin-x")) || 0) - width / 2;
+  const top = marker.offsetTop + (parseFloat(marker.style.getPropertyValue("--pin-y")) || 0) - height / 2;
   applyMapViewport({ zoom, panX: -left * zoom, panY: -top * zoom });
   map.scrollIntoView({ block: "nearest" });
   marker.focus({ preventScroll: true });
@@ -244,6 +244,71 @@ function tacticalMarches(now=Date.now()) {
     if(projected){marker.style.left=projected.left+'%';marker.style.top=projected.top+'%';}
   }
 }
+const markerSelector = ".map-center,.territory-pin,.resource-node-pin,.world-monster-pin";
+let tacticalLayoutFrame = null;
+function scheduleTacticalMarkerLayout() {
+  if (tacticalLayoutFrame !== null) return;
+  tacticalLayoutFrame = requestAnimationFrame(() => {
+    tacticalLayoutFrame = null;
+    const map = $("worldMap"), content = $("mapContent");
+    if (!map || !content) return;
+    const markers = [...content.querySelectorAll(markerSelector)];
+    const fallback = map.classList.contains("map-3d-fallback");
+    const candidates = fallback ? markers.filter(node => !node.hidden &&
+      !node.hasAttribute("data-outside-sector") && node.style.left.endsWith("%") &&
+      node.style.top.endsWith("%") && node.offsetWidth > 0 && node.offsetHeight > 0 &&
+      getComputedStyle(node).visibility!=="hidden") : [];
+    const priority = node => node.matches(".map-center") ? 0 : node.matches(".throne") ? 1 :
+      node.matches(".selected") ? 2 : node.matches(".castle") ? 3 : node.matches(".world-monster-pin") ? 4 : 5;
+    candidates.sort((a,b) => priority(a)-priority(b));
+    const footprints = candidates.map(node => {
+      const halfWidth = node.offsetWidth/2, halfHeight = node.offsetHeight/2;
+      const label = node.matches(".territory-pin,.map-center") ? node.querySelector(":scope > small") : null;
+      const labelWidth = label?.offsetWidth || 0;
+      const labelBottom = labelWidth ? label.offsetTop + label.offsetHeight - halfHeight : 0;
+      return {x:node.offsetLeft,y:node.offsetTop,left:Math.max(halfWidth,labelWidth/2),
+        right:Math.max(halfWidth,labelWidth/2),top:halfHeight,bottom:Math.max(halfHeight,labelBottom),
+        halfWidth,halfHeight,fixed:node.matches(".map-center")};
+    });
+    const offsets = layoutTacticalMarkers(footprints,content.clientWidth,content.clientHeight);
+    const positions = new Map(candidates.map((node,index)=>[node,{...offsets[index],...footprints[index]}]));
+    for (const node of markers) {
+      const {dx=0,dy=0,halfWidth=0,halfHeight=0} = positions.get(node) || {};
+      if (!dx && !dy) {
+        if (node.hasAttribute("data-tactical-offset")) {
+          node.removeAttribute("data-tactical-offset");
+          for (const property of ["--pin-x","--pin-y","--pin-line","--pin-inset","--pin-angle"]) node.style.removeProperty(property);
+        }
+        continue;
+      }
+      const distance = Math.hypot(dx,dy);
+      const inset = Math.min(dx ? halfWidth*distance/Math.abs(dx) : Infinity,
+        dy ? halfHeight*distance/Math.abs(dy) : Infinity);
+      const props = {"--pin-x":dx+"px","--pin-y":dy+"px","--pin-line":Math.max(0,distance-inset)+"px",
+        "--pin-inset":inset+"px","--pin-angle":Math.atan2(-dy,-dx)+"rad"};
+      for (const [property,value] of Object.entries(props)) {
+        if (node.style.getPropertyValue(property)!==value) node.style.setProperty(property,value);
+      }
+      node.setAttribute("data-tactical-offset","");
+    }
+  });
+}
+const tacticalMap = $("worldMap"), tacticalContent = $("mapContent");
+if (tacticalMap && tacticalContent) {
+  if (typeof ResizeObserver === "function") new ResizeObserver(scheduleTacticalMarkerLayout).observe(tacticalMap);
+  const observer = new MutationObserver(records => {
+    if (records.some(({target,addedNodes,removedNodes}) => target===tacticalMap ||
+      (target===tacticalContent && [...addedNodes,...removedNodes].some(node=>node.matches?.(markerSelector))) ||
+      target.closest?.(markerSelector))) scheduleTacticalMarkerLayout();
+  });
+  observer.observe(tacticalMap,{childList:true,subtree:true,attributes:true,attributeFilter:["class","hidden","data-outside-sector","data-density-hidden"]});
+  for(const name of ["coi:tactical-bounds-changed","coi:map-presentation-changed","coi:world-map-2d-fallback","coi:world-map-3d-ready"])
+    window.addEventListener(name,scheduleTacticalMarkerLayout);
+  tacticalContent.addEventListener("focusin",scheduleTacticalMarkerLayout);
+  tacticalContent.addEventListener("focusout",scheduleTacticalMarkerLayout);
+  document.fonts?.ready.then(scheduleTacticalMarkerLayout);
+}
+
 function renderMap() {
   tacticalBounds=tacticalWorldBounds(tacticalHome(),mapTerritories(),mapSector?.bounds);
   const root = $("mapContent");

@@ -138,3 +138,47 @@ test("mobile map frames remote coordinates and returns to the player's castle", 
   await expect(page.locator("#territoryDetails")).not.toContainText("Fortaleza do Norte");
   await expect(page.locator("#attack")).toBeDisabled();
 });
+
+test("beta tactical map keeps castle, resource and creature tap targets separate at 360px", async ({page})=>{
+  await page.setViewportSize({width:360,height:760});
+  await page.addInitScript(()=>{
+    localStorage.setItem("coi_game_token","beta-map-layout-fixture");
+    localStorage.setItem("coi_graphics_preference","2d");
+  });
+  await page.route("**/api/game/state",route=>route.fulfill({json:{state:{
+    kingdom:{id:77,kingdom_name:"GOAT QA",food:20000,wood:15000,stone:1300,iron:1000,gold:15000,castle_level:20,map_x:0,map_z:0},
+    player:{name:"QA",gems:1000},troops:[],territories:[
+      {id:10,name:"Bosque do Norte",x:-18,z:24,terrain:"forest",resource_type:"wood"},
+      {id:11,name:"Trono Imperial",x:40,z:28,terrain:"plains",territory_kind:"throne"},
+      {id:12,name:"Cidadela do Lago",x:19,z:12,terrain:"plains",territory_kind:"castle",castle_level:20},
+      {id:13,name:"Fortaleza Rival",x:-25,z:-14,terrain:"plains",territory_kind:"castle",castle_level:30}
+    ],marches:[],queues:[],heroInventory:[],equipment:[],heroes:[],heroEquipment:[]
+  }}}));
+  await page.route("**/api/game/world-monsters",route=>route.fulfill({json:{
+    enabled:true,combatEnabled:true,progress:{energy:10,maxEnergy:20,unlockedLevel:1,energyCosts:{1:2,3:6},recoverySeconds:60},
+    monsters:[{id:1,monster_key:"ash_wolf",name:"Lobo das Cinzas",level:1,x:-12,z:24,hp:120,max_hp:240},
+      {id:2,monster_key:"iron_boar",name:"Javali de Ferro",level:3,x:22,z:-8,hp:720,max_hp:720}]
+  }}));
+  await page.goto("/world.html");
+  await expect(page.locator("#worldMap")).toHaveClass(/map-3d-fallback/);
+  // Every visible pin keeps an independent tap target in the crowded mobile sector.
+  const crowdedPins=page.locator("#mapContent :is(.territory-pin,.world-monster-pin):visible");
+  await expect(crowdedPins).toHaveCount(6);
+  await expect.poll(()=>crowdedPins.evaluateAll(pins=>pins.flatMap((pin,i)=>{
+    const a=pin.getBoundingClientRect();
+    return pins.slice(i+1).filter(other=>{
+      const b=other.getBoundingClientRect();
+      return a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top;
+    }).map(other=>[pin.getAttribute("aria-label"),other.getAttribute("aria-label")]);
+  }))).toEqual([]);
+  expect(await crowdedPins.evaluateAll(pins=>pins.every(pin=>
+    pin.style.left.endsWith("%") && pin.style.top.endsWith("%")
+  ))).toBe(true);
+  await mkdir("test-results/visual-preview",{recursive:true});
+  await page.locator("#worldMap").screenshot({path:"test-results/visual-preview/goat23-beta-marcadores-360.png",animations:"disabled"});
+  for (const pin of [
+    page.getByRole("button",{name:/Bosque do Norte/}),
+    page.locator(".world-monster-pin[data-monster-id='1']"),
+    page.locator(".world-monster-pin[data-monster-id='2']"),
+  ]) await pin.click({trial:true});
+});
