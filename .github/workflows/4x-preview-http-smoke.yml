@@ -78,10 +78,44 @@ jobs:
   require-maintenance-preview:
     name: Exigir a prova P1-P8 no modo escolhido
     needs: isolated-maintenance-cron
-    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.maintenance_cron_preview_only == true }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/goat23/preview-bootstrap-trava-5111b34' && inputs.maintenance_cron_preview_only == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - env:
           PROOF: ${{ needs.isolated-maintenance-cron.result }}
         run: test "$PROOF" = success
+  synthetic-parity:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'jorgepereiragha-cyber/Clash-of-Izzy-' &&
+      github.ref == 'refs/heads/goat23/preview-p9-asset-reuse' &&
+      inputs.maintenance_cron_preview_only == true &&
+      inputs.confirm_preview_disposable == true &&
+      inputs.confirm_preview_uuid == '' &&
+      inputs.approved_candidate_sha == 'd53aedc77a0446615a76408f6814a7de1619c6a8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check .github/scripts/goat23-preview-p9.mjs
+          node .github/scripts/goat23-preview-p9.mjs --self-test
+          npm install --prefix "$RUNNER_TEMP/p9-tools" --ignore-scripts --no-audit --no-fund wrangler@4.171.0
+      - name: Exercise version upload and inheritance on a disposable Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node .github/scripts/goat23-preview-p9.mjs
+      - name: Confirm disposable Worker cleanup
+        if: always()
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node .github/scripts/goat23-preview-p9.mjs --cleanup

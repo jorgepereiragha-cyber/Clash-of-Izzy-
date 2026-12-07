@@ -26,7 +26,7 @@ if(process.argv.includes('--self-test')){
 }
 assert.equal(env.GITHUB_REPOSITORY,'jorgepereiragha-cyber/Clash-of-Izzy-');
 assert.equal(env.GITHUB_REF,'refs/heads/goat23/preview-p9-asset-reuse');
-assert.equal(env.GITHUB_EVENT_NAME,'push');
+assert.equal(env.GITHUB_EVENT_NAME,'workflow_dispatch');
 assert.match(env.GITHUB_RUN_ID??'',/^\d+$/);
 assert.match(env.GITHUB_RUN_ATTEMPT??'',/^\d+$/);
 const account=(env.CLOUDFLARE_ACCOUNT_ID??'').trim();
