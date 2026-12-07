@@ -40,6 +40,15 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
   const citadel=page.getByRole("button",{name:/Cidadela do Lago/});
   await expect(citadel.locator(".territory-castle-art use")).toHaveAttribute("href","/assets/art/buildings/icons.svg#castle-stage-3");
   await expect(rival.locator(".territory-castle-art use")).toHaveAttribute("href","/assets/art/buildings/icons.svg#castle-stage-4");
+  // Low-memory 2D devices show the same authoritative levels as the 3D map.
+  for (const [castle,level] of [[citadel,"20"],[rival,"30"]]) {
+    const badge=castle.locator(".territory-castle-level");
+    await expect(badge).toBeVisible();
+    await expect(badge).toHaveText(level);
+    await expect(castle).toHaveAttribute("aria-label",new RegExp("nível "+level+"$"));
+    expect(await badge.evaluate(node=>getComputedStyle(node).pointerEvents)).toBe("none");
+    await castle.click({trial:true});
+  }
   await expect(page.locator(".world-monster-pin[data-monster-id='1'] use")).toHaveAttribute("href","/assets/art/eldoria/monsters.svg#ash_wolf");
   await expect(page.locator(".world-monster-pin[data-monster-id='2']")).toBeVisible();
   // Every visible pin keeps an independent tap target in the crowded mobile sector.
