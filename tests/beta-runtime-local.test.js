@@ -1645,7 +1645,7 @@ test("construction preview reports only missing resources and special materials"
  assert.equal(shortages(null,{},[]).length,0);
 });
 
-test("actual local Worker and D1 settle individual expeditions with feature flags enabled", {timeout:180_000}, async()=>{
+for(const protectedDeposit of [false,true]) test("actual local Worker and D1 settle individual expeditions; protected deposit="+protectedDeposit, {timeout:180_000}, async()=>{
  const persist=await mkdtemp(path.join(os.tmpdir(),"coi-expedition-runtime-"));
  // Use the same ignored local config name as the preceding serial test.
  const cfgFile=path.join(root,"wrangler.beta.local-smoke.jsonc");
@@ -1661,7 +1661,10 @@ test("actual local Worker and D1 settle individual expeditions with feature flag
   assert.notEqual(testUuid,production.d1_databases[0].database_id);
   assert.notEqual(testUuid,production.previews.d1_databases[0].database_id);
   config.d1_databases[0].database_id=testUuid;
-  // Do not override activation flags: test the actual committed beta configuration.
+  // Explicitly exercise both policies only in a disposable local D1. The
+  // committed beta flags and remote deployment remain untouched.
+  config.vars.BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED=String(protectedDeposit);
+  config.vars.BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED=String(protectedDeposit);
   await writeFile(cfgFile,JSON.stringify(config));
   const common=["--config",path.basename(cfgFile),"d1"];
   await command([...common,"migrations","apply","clash-of-izzy-beta-db","--local","--persist-to",persist]);
@@ -1737,22 +1740,57 @@ test("actual local Worker and D1 settle individual expeditions with feature flag
   assert.equal(army(returning),army(before)-1);
   assert.ok(returning.resourceExpeditions.some(e=>e.id===id&&e.phase==="returning"));
   await sql("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id='"+id+"' AND phase='returning'");
-  // The starter warehouse cannot absorb 5M. Prove the real Worker keeps
-  // the due return, troops and cargo intact instead of crediting a truncated balance.
-  const blocked=await state(a);
-  assert.equal(army(blocked),army(before)-1);
-  assert.ok(blocked.resourceExpeditions.some(e=>e.id===id&&e.phase==="returning"));
-  assert.deepEqual(await ledger(),{n:0,total:0});
-  assert.deepEqual(await sql("SELECT phase,cargo_amount FROM resource_expeditions WHERE id='"+id+"'"),[{phase:"returning",cargo_amount:5000000}]);
-  // Synthetic capacity only in the disposable local DB: exercise the direct
-  // settlement path independently of the still-pending protected-deposit feature.
-  await sql("UPDATE kingdoms SET food_capacity=food+5000000,wood_capacity=wood+5000000,stone_capacity=stone+5000000,iron_capacity=iron+5000000 WHERE id="+a.kingdomId);
-  assert.equal((await call(a,"list")).status,200);
-  const done=await state(a);
-  assert.equal(army(done),army(before));
-  assert.ok(!done.resourceExpeditions.some(e=>e.id===id));
-  assert.deepEqual(await ledger(),{n:1,total:5000000});
-  await state(a);assert.deepEqual(await ledger(),{n:1,total:5000000});
+  if(!protectedDeposit){
+   // The starter warehouse cannot absorb 5M. Prove the real Worker keeps
+   // the due return, troops and cargo intact instead of crediting a truncated balance.
+   const blocked=await state(a);
+   assert.equal(army(blocked),army(before)-1);
+   assert.ok(blocked.resourceExpeditions.some(e=>e.id===id&&e.phase==="returning"));
+   assert.deepEqual(await ledger(),{n:0,total:0});
+   assert.deepEqual(await sql("SELECT phase,cargo_amount FROM resource_expeditions WHERE id='"+id+"'"),[{phase:"returning",cargo_amount:5000000}]);
+   // Synthetic capacity only in the disposable local DB: exercise the direct
+   // settlement path independently of the still-pending protected-deposit feature.
+   await sql("UPDATE kingdoms SET food_capacity=food+5000000,wood_capacity=wood+5000000,stone_capacity=stone+5000000,iron_capacity=iron+5000000 WHERE id="+a.kingdomId);
+   assert.equal((await call(a,"list")).status,200);
+   const done=await state(a);
+   assert.equal(army(done),army(before));
+   assert.ok(!done.resourceExpeditions.some(e=>e.id===id));
+   assert.deepEqual(await ledger(),{n:1,total:5000000});
+   await state(a);assert.deepEqual(await ledger(),{n:1,total:5000000});
+
+  }else{
+   const done=await state(a);
+   assert.equal(army(done),army(before));
+   assert.ok(!done.resourceExpeditions.some(e=>e.id===id));
+   assert.deepEqual(await ledger(),{n:0,total:0});
+   const entries=(await call(a,"overflow-list")).data.entries;
+   assert.equal(entries.length,1);
+   const entry=entries[0];
+   assert.equal(entry.id,id);assert.equal(entry.amount,5000000);assert.equal(entry.remaining,5000000);
+   assert.ok(["food","wood","stone","iron"].includes(entry.resource));
+   assert.deepEqual((await call(b,"overflow-list")).data.entries,[]);
+   assert.equal((await call(b,"overflow-claim",{id,requestId:randomUUID(),amount:1})).status,404);
+   assert.equal((await http(base,endpoint+"overflow-list")).status,403);
+   // Grant capacity only in the disposable database; the API performs all credits.
+   const resource=entry.resource;
+   await sql("UPDATE kingdoms SET "+resource+"_capacity="+resource+"+5000000 WHERE id="+a.kingdomId);
+   const claim={id,requestId:randomUUID(),amount:1000000};
+   const results=await Promise.all(Array.from({length:5},()=>call(a,"overflow-claim",claim)));
+   assert.ok(results.every(result=>result.status===200),JSON.stringify(results.map(result=>result.data)));
+   assert.equal(results.filter(result=>result.data.replayed===false).length,1);
+   assert.equal(results.filter(result=>result.data.replayed===true).length,4);
+   assert.equal((await call(a,"overflow-claim",{...claim,amount:2})).status,409);
+   assert.equal((await call(a,"overflow-list")).data.entries[0].remaining,4000000);
+   const credited=async()=> (await sql("SELECT COUNT(*) AS n,COALESCE(SUM(amount),0) AS total FROM resource_ledger WHERE kingdom_id="+a.kingdomId+" AND substr(reason,1,length('expedition-overflow:"+id+":'))='expedition-overflow:"+id+":'"))[0];
+   assert.deepEqual(await credited(),{n:1,total:1000000});
+   assert.equal((await call(a,"overflow-claim",{id,requestId:randomUUID(),amount:4000000})).status,200);
+   assert.deepEqual((await call(a,"overflow-list")).data.entries,[]);
+   assert.deepEqual(await credited(),{n:2,total:5000000});
+   await state(a);
+   assert.equal(army(await state(a)),army(before));
+   assert.deepEqual(await credited(),{n:2,total:5000000});
+   assert.deepEqual(await ledger(),{n:0,total:0});
+  }
   // Keep the smoke's prohibition on destructive SQL intact. Negative index
   // cases run against isolated in-memory SQLite in resource-expedition-schema.test.js.
   const settledHealth=await http(base,"/api/health");

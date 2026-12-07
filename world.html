@@ -325,6 +325,15 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
     <h2>🚶 Marchas recentes</h2>
     <div id="marches" class="march-list"><div class="muted">Carregando marchas…</div></div>
    </section>
+   <section class="panel" id="expedition-overflow-panel" hidden>
+    <h2>Depósito protegido</h2>
+    <p class="muted">Cargas que excedem o armazém ficam aqui. Resgate apenas o que couber no castelo.</p>
+    <button type="button" id="overflowRefresh" class="secondary">Consultar depósito</button>
+    <button type="button" id="overflowRetry" hidden>Repetir resgate pendente</button>
+    <p id="overflowStatus" class="muted" role="status" aria-live="polite"></p>
+    <div id="overflowEntries" class="march-list"></div>
+    <button type="button" id="overflowNext" hidden class="secondary">Próxima página</button>
+   </section>
    <section class="panel rally-panel" id="rally-ui-panel">
     <div class="rally-section">
      <h2>⚔️ Rallies da aliança</h2>

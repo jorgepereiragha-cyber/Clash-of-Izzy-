@@ -30,7 +30,7 @@ jobs:
       - name: Rally ownership, settlement rollback and resource regeneration
         run: node --test tests/rally-troop-ownership.test.js
       - name: Individual expeditions - schema, ownership, resource settlement and visual contracts
-        run: node --test tests/resource-expedition-schema.test.js tests/resource-expedition-dispatch.test.js tests/resource-expedition-api.test.js tests/resource-expedition-visuals.test.js tests/resource-expedition-return-replay.test.js tests/resource-expedition-settlement-sqlite.test.js
+        run: node --test tests/resource-expedition-schema.test.js tests/resource-expedition-dispatch.test.js tests/resource-expedition-api.test.js tests/resource-expedition-visuals.test.js tests/resource-expedition-return-replay.test.js tests/resource-expedition-settlement-sqlite.test.js tests/resource-expedition-overflow.test.js tests/expedition-schema-sqlite.test.js tests/expedition-overflow-panel.test.js
       - name: Collective rally capacity and concurrent joins
         run: node --test tests/rally-capacity.test.js
       - name: Tactical combat versioning and deterministic simulations

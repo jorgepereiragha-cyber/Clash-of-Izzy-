@@ -6,6 +6,7 @@ import { clampMapViewport, mapViewportTransform, nextMapZoom, mapPresentation, t
 import { marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
+import { createOverflowPanel } from "./scripts/expedition-overflow-panel.js";
 
 const API = "/api";
 const $ = id => document.getElementById(id);
@@ -101,10 +102,18 @@ async function request(path, options = {}) {
   if (!response.ok) {
     const error = new Error(data.error || "Falha ao comunicar com o reino.");
     error.status = response.status;
+    error.code = data.code;
     throw error;
   }
   return data;
 }
+const overflowPanel=createOverflowPanel({
+ document,
+ storage:()=>window.localStorage,
+ request,
+ session:()=>readWorldSession().token,
+ onClaim:()=>{if(!busy)void refreshState().catch(()=>{});}
+});
 function territoryOwner(territory) {
   if (!territory.owner_kingdom_id) return "Território neutro";
   return Number(territory.owner_kingdom_id) === Number(state?.kingdom?.id)
@@ -818,6 +827,7 @@ function applyWorldState(response){
   const oldThrone=state?.throne||null;
   const previousRealm=Number(state?.kingdom?.map_region||1);
   state = nextState;
+  overflowPanel.configure({enabled:state.resourceExpeditionOverflowEnabled===true,kingdomId:Number(state.kingdom.id),token});
   if(previousRealm!==Number(state.kingdom.map_region||1)){
     realmRefreshGate.invalidate();
     sectorRefreshGate.invalidate();

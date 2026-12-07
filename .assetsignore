@@ -148,3 +148,8 @@ monster-hunt-marches.js
 resource-expeditions.js
 resource-expedition-accounting.js
 resource-expedition-api.js
+
+# Protected expedition backend, never serve as browser assets.
+resource-expedition-overflow.js
+expedition-schema-health.js
+eldoria-nickname-availability.js

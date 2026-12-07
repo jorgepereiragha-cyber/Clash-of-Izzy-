@@ -44,3 +44,11 @@ export async function expeditionSchemaReady(db){
  await db.prepare("SELECT id,kingdom_id,node_id,request_id,units_json,origin_x,origin_z,target_x,target_z,phase,phase_started_at,phase_due_at,cargo_resource,cargo_amount,revision FROM resource_expeditions LIMIT 0").all();
  return true;
 }
+
+// Protected storage is beta-only; never inherit production or preview flags.
+export function expeditionOverflowAccessEnabled(env){
+ return expeditionAccountingEnabled(env)&&env.BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED==="true";
+}
+export function expeditionOverflowSettlementEnabled(env){
+ return expeditionOverflowAccessEnabled(env)&&env.BETA_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED==="true";
+}
