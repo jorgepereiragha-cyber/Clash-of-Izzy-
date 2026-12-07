@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { snapshotGameTables } from "./goat23-maintenance-evidence.mjs";
 import { writeFile,readFile,rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
@@ -54,16 +55,22 @@ function cli(...args){
  timeout:180000,stdio:["ignore","pipe","pipe"]});
  return p;
 }
-async function cleanup(){
+async function cleanup({verifyOnly=false}={}){
  let proof;
- try{proof=JSON.parse(await readFile(STATE,"utf8"));}catch(e){if(e.code==="ENOENT")return;throw e;}
+ try{proof=JSON.parse(await readFile(STATE,"utf8"));}catch(e){if(e.code==="ENOENT"&&!verifyOnly)return;throw e;}
  assert.equal(proof.sha,sha); assert.equal(proof.dbName,dbName);assertDatabase(proof.id);
+ assert.equal(proof.worker,WORKER);
+ const db=await api("/d1/database/"+proof.id);
+ assert.equal(db.uuid??db.id,proof.id);assert.equal(db.name,dbName);
+ if(verifyOnly)assert.equal(proof.cleaned,true,"First cleanup receipt missing");
  if(proof.deployed){
+  if(!verifyOnly){
   const outcomes=await Promise.allSettled([
    api(WORKER_PATH+"/schedules","PUT",[],true),
    api(WORKER_PATH+"/subdomain","POST",{enabled:false,previews_enabled:false},true)
   ]);
   for(const o of outcomes)if(o.status==="rejected")throw Error("QA cleanup incomplete: "+o.reason.message);
+  }
   const schedules=await api(WORKER_PATH+"/schedules","GET",undefined,true);
   const subdomain=await api(WORKER_PATH+"/subdomain","GET",undefined,true);
   assert.ok(schedules===null||Array.isArray(schedules.schedules)&&schedules.schedules.length===0,"QA cron still enabled");
@@ -71,7 +78,10 @@ async function cleanup(){
   console.log("PREVIEW_CLEANUP: cron stopped and test URL disabled");
  }
  await rm(CFG,{force:true});
- await rm(STATE,{force:true});
+ if(!verifyOnly){proof.cleaned=true;await writeFile(STATE,JSON.stringify(proof),{mode:0o600});}
+ // Retain the disabled QA service and synthetic DB for explicit audit/disposal.
+ // The independent second step must re-read Cloudflare, not trust a missing state file.
+ console.log(JSON.stringify({event:verifyOnly?"PREVIEW_CLEANUP_REVERIFIED":"PREVIEW_CLEANUP_RECEIPT",sha,worker:WORKER,dbName,databaseId:proof.id,retention:"disabled-for-audit",deployed:proof.deployed}));
 }
 async function until(fn,ms,message){
  const end=Date.now()+ms;
@@ -85,7 +95,7 @@ async function main(){
  assert.ok(Array.isArray(existing)&&existing.length===0,"Expected fresh dedicated QA database");
  const db=await api("/d1/database","POST",{name:dbName});
  assert.equal(db.name,dbName);assertDatabase(db.uuid);
- const id=db.uuid,state={id,dbName,sha,deployed:false};
+ const id=db.uuid,state={id,dbName,sha,worker:WORKER,deployed:false,cleaned:false};
  await writeFile(STATE,JSON.stringify(state),{mode:0o600});
  const key=randomBytes(32).toString("hex"),session=randomBytes(32).toString("hex");
  console.log("::add-mask::"+key);console.log("::add-mask::"+session);
@@ -103,6 +113,7 @@ async function main(){
  cli("--config",CFG,"d1","migrations","apply",dbName,"--remote");
  await query(id,"CREATE TABLE qa_maintenance_control(id INTEGER PRIMARY KEY CHECK(id=1), frozen INTEGER NOT NULL CHECK(frozen IN(0,1)))");
  await query(id,"CREATE TABLE qa_maintenance_ticks(tick INTEGER PRIMARY KEY, frozen INTEGER NOT NULL CHECK(frozen IN(0,1)))");
+ await query(id,"CREATE TABLE qa_maintenance_alarms(id INTEGER PRIMARY KEY, observed_at INTEGER NOT NULL, frozen INTEGER NOT NULL CHECK(frozen IN(0,1)))");
  await query(id,"INSERT INTO qa_maintenance_control VALUES(1,0)");
  state.deployed=true;await writeFile(STATE,JSON.stringify(state),{mode:0o600});
  cli("--config",CFG,"deploy");
@@ -180,15 +191,21 @@ async function main(){
   const marchSnapshot=async()=>({march:(await query(id,"SELECT * FROM marches WHERE id=? AND kingdom_id=?",[marchId,kingdom]))[0],militia:Number((await query(id,"SELECT COALESCE(SUM(quantity),0) AS n FROM army_units WHERE kingdom_id=? AND unit_type='militia' AND tier=1",[kingdom]))[0].n)});
   const before=await snap();assert.equal(before.castle_level,1);assert.equal(before.running,1);
   const marchBefore=await marchSnapshot();assert.equal(marchBefore.march.status,"marching");assert.equal(marchBefore.militia,initialMilitia-3);
-  const ticketCount=async()=>{
-    const r=await get("/__preview-ticket-count");assert.equal(r.status,200);return r.data?.tickets;
+  const roomSnapshot=async()=>{
+    const r=await get("/__preview-ticket-count");assert.equal(r.status,200);assert.match(r.data?.digest??"",/^[a-f0-9]{64}$/);return r.data;
   };
-  const savedTickets=await ticketCount();assert.ok(savedTickets>0);
+  const savedTickets=await roomSnapshot();assert.ok(savedTickets.tickets>0);
+  const databaseBefore=await snapshotGameTables((sql)=>query(id,sql));
   const marker=await latest();
   await until(async()=>(await ticks(1,marker)).length>=2,200000,"Fewer than two real paused cron ticks");
   assert.deepEqual(await snap(),before,"Game data changed during pause");
   assert.deepEqual(await marchSnapshot(),marchBefore,"Scout or troops changed during pause");
-  assert.equal(await ticketCount(),savedTickets,"Realtime alarm mutated tickets during pause");
+  const databaseAfter=await snapshotGameTables((sql)=>query(id,sql));
+  assert.deepEqual(databaseAfter,databaseBefore,"Persisted game table contents changed during pause");
+  const savedAfter=await roomSnapshot();assert.deepEqual(savedAfter,savedTickets,"Realtime ticket contents changed during pause");
+  const alarms=await query(id,"SELECT COUNT(*) AS n FROM qa_maintenance_alarms WHERE frozen=1");
+  assert.ok(Number(alarms[0].n)>0,"No actual paused Durable Object alarm observed");
+  console.log("PREVIEW_EVIDENCE: "+databaseBefore.length+" persisted tables compared; paused alarm observed; ticket contents unchanged");
   await ping(ws);
   console.log("PREVIEW_PAUSE: two real cron ticks; game ledger and open realtime session preserved");
   const reopenMarker=await latest();
@@ -202,10 +219,18 @@ async function main(){
   assert.equal(repeated.ledger,reopened.ledger,"Second tick changed construction ledger");
   assert.deepEqual(await marchSnapshot(),marchReopened,"Second resumed tick changed scout or duplicated troops");
   assert.equal((await get("/api/game/action",{method:"POST",bearer,body:action})).status,200);
-  console.log("PREVIEW_RESUME: castle and scout completed once; second tick unchanged; new write accepted");
+  const reconnected=await openSocket(bearer);
+  try{await ping(reconnected);}finally{reconnected.close();}
+  console.log("PREVIEW_RESUME: castle and scout completed once; second tick unchanged; new write accepted; realtime reconnect succeeded");
  }finally{ws.close();}
 }
 assertScope();
-try{if(process.argv[2]==="--cleanup")await cleanup();else await main();}
+try{
+ if(process.argv[2]==="--cleanup"){
+  const proof=JSON.parse(await readFile(STATE,"utf8"));
+  if(proof.cleaned!==true)await cleanup();
+  await cleanup({verifyOnly:true});
+ }else await main();
+}
 catch(e){console.error("PREVIEW_PROOF_FAILED: "+(e?.name==="AssertionError"?"assertion failed: "+(e.message??"").slice(0,280):String(e.message??e).split("\n")[0]).replaceAll(token,"[masked]"));process.exitCode=1;}
 finally{if(process.argv[2]!=="--cleanup"){try{await cleanup()}catch(e){console.error("PREVIEW_CLEANUP_FAILED: "+String(e.message??e).split("\n")[0]);process.exitCode=1;}}}

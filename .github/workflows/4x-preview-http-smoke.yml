@@ -239,7 +239,7 @@ jobs:
           npm install --ignore-scripts --no-audit --no-fund
           node --check .github/scripts/goat23-preview-maintenance-entry.mjs
           node --check .github/scripts/goat23-preview-maintenance-runner.mjs
-          node --test tests/deployment-maintenance.test.js
+          node --test tests/deployment-maintenance.test.js tests/goat23-maintenance-evidence.test.mjs
       - name: Ensaiar no Worker dedicado e desligar cron e URL no final
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
