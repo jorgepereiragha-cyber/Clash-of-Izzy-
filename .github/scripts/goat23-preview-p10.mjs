@@ -154,6 +154,13 @@ async function run(){
  let assetsB;
  await poll(async()=>Boolean(assetsB=await record(proof,'B',fixtures)),'QA Worker B did not respond');
  assert.equal(await live(),b);assert.equal(assetsB,assetsA);
+ const rollbackStarted=performance.now();
+ await api('/deployments','POST',{strategy:'percentage',versions:[{version_id:a,percentage:100}]});
+ await poll(async()=>await live()===a&&await record(proof,'A',fixtures)===assetsA,'QA rollback did not restore the prior version and verified bytes');
+ const rollbackMilliseconds=Math.ceil(performance.now()-rollbackStarted);
+ assert.ok(rollbackMilliseconds<300000,'QA rollback exceeded five minutes');
+ assert.equal(await latest(),b,'Rollback should restore traffic, not replace the uploaded candidate');
+ console.log(JSON.stringify({event:'P10_ISOLATED_ROLLBACK',rollbackMilliseconds,restoredServingVersion:true,restoredSampleBytes:true,productionRollback:false}));
  const after=await snapshotPublic();
  assert.deepEqual(Object.fromEntries(Object.entries(after).map(([k,v])=>[k,sum(v)])),Object.fromEntries(Object.entries(fixtures).map(([k,v])=>[k,sum(v)])),'Public files changed during rehearsal');
  console.log(JSON.stringify({event:'P10_ISOLATED_PUBLIC_SAMPLE',assets:Object.keys(fixtures).length,gameplayFlags:12,paymentFlags:3,assetsBinding:true,assetsSha256:assetsB,productionParity:false}));
