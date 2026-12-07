@@ -102,6 +102,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .territory-castle-art{display:block;width:35px;height:32px;pointer-events:none}
 .world-resource-art{display:inline-block;width:24px;height:24px;flex:none;vertical-align:middle;pointer-events:none}.resource{display:inline-flex;align-items:center;gap:4px}.resource .world-resource-art{width:18px;height:18px}.territory-pin .world-resource-art,.territory-title .world-resource-art{width:30px;height:30px}
 .territory-pin.owned{border-color:#79d49a}.territory-pin.enemy{border-color:#ed8b80}
+.territory-pin.ally{border-color:#2fbf9b}
 .territory-pin.throne{border-color:#f6d58a;background:radial-gradient(circle at 30% 12%,#8d7244,#1d293d 85%);
  box-shadow:0 0 0 3px #ecc77855,0 5px 19px #000b;min-width:60px;min-height:60px}
 .territory-pin.throne[data-throne-state="shielded"]{border-color:#83cafa}
@@ -165,6 +166,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle small{position:static;transform:none;max-width:128px;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:1.25;padding:4px 7px;border:1px solid #e7bd68;background:#101a2bf2;color:#fff4dc}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle.owned small{border-color:#79d49a}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle.enemy small{border-color:#ed8b80}
+.world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle.ally small{border-color:#2fbf9b}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle:is(.selected,:focus-visible){outline:2px solid #fff2b5;box-shadow:0 0 0 3px #ffe09a44}
 /* The imperial sanctuary is already drawn in WebGL; keep its interactive phase plate. */
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.throne{min-width:44px;min-height:44px;width:max-content;max-width:136px;padding:0 4px;background:transparent;border:0;box-shadow:none;border-radius:8px;outline-offset:0}
@@ -186,6 +188,29 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
   .world-map.map-3d-fallback + .map-home-summary:not([hidden]){
     display:block;margin:.45rem 0 0;color:#f5d797;font-size:.78rem;overflow-wrap:anywhere
   }
+  /* Nível do castelo em algarismos romanos e chama de batalha.
+     O selo continua dentro do alvo de toque do castelo (#816). */
+  .world-map.map-3d-fallback .territory-pin.castle .territory-castle-level{
+    position:absolute;right:1px;bottom:1px;display:grid;place-items:center;
+    min-width:18px;height:17px;padding-inline:2px;box-sizing:border-box;
+    border:1px solid #e7bd68;border-radius:4px;background:#101a2bf5;color:#fff4dc;
+    font-size:10px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;pointer-events:none
+  }
+  .world-map.map-3d-fallback .territory-pin.castle.owned .territory-castle-level{border-color:#79d49a}
+  .world-map.map-3d-fallback .territory-pin.castle.enemy .territory-castle-level{border-color:#ed8b80}
+  .world-map.map-3d-fallback .territory-pin.castle .territory-castle-fire{
+    position:absolute;right:1px;top:1px;font-size:14px;line-height:1;pointer-events:none
+  }
+  .world-map.map-3d-fallback .territory-pin.castle.under-attack{border-color:#ff7a45;box-shadow:0 0 0 2px #ff7a4555,0 4px 12px #0008}
+  .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle .territory-castle-level{
+    position:absolute;right:0;top:-9px;display:grid;place-items:center;min-width:18px;height:17px;
+    padding-inline:2px;box-sizing:border-box;border:1px solid #e7bd68;border-radius:4px;
+    background:#101a2bf5;color:#fff4dc;font-size:10px;font-weight:800;line-height:1;pointer-events:none
+  }
+  .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle .territory-castle-fire{
+    position:absolute;left:0;top:-9px;font-size:14px;line-height:1;pointer-events:none
+  }
+  .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle.under-attack small{border-color:#ff7a45}
   .world-map .territory-pin{min-width:44px;min-height:44px}
   .world-map .territory-pin:not(.throne):not(.selected):not(:focus-visible) small{display:none}
   .world-map .territory-pin small{max-width:136px;overflow:hidden;text-overflow:ellipsis;pointer-events:none}

@@ -417,8 +417,12 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
  const materials=Object.fromEntries(["stone","stoneLight","enemy","roof","banner","gold","leather"].map(k=>[k,new THREE.MeshStandardMaterial()]));
  const skin={wall:new THREE.MeshStandardMaterial(),wallLight:materials.stoneLight,roof:materials.roof,banner:materials.banner,accent:materials.gold};
  const mesh=(geometry,material,parent,x,y,z)=>{const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m;};
+ const upgradeCalls=[];
+ // createCastle aplica os upgrades da cidade (asas, trono, coroa, joias de Prestígio);
+ // aqui o stub só registra a chamada, para não alterar as contagens de malha deste teste.
+ const applyCastleVisualUpgrades=(group,level,prestige)=>{upgradeCalls.push([level,prestige]);};
  for(const quality of ["low","balanced","high"]){
-  const create=runInNewContext(scene.slice(start,end)+"\ncreateCastle",{THREE,quality,worldCastleTier,worldCastlePrestige,castleSkinSilhouette,terrainHeight:()=>0,shared:materials,castleSkinMaterials:{2:skin},box:(p,w,h,d,m,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,p,x,y,z),cone:(p,r,h,m,x,y,z,n)=>mesh(new THREE.ConeGeometry(r,h,n),m,p,x,y,z)});
+  const create=runInNewContext(scene.slice(start,end)+"\ncreateCastle",{THREE,quality,worldCastleTier,worldCastlePrestige,castleSkinSilhouette,applyCastleVisualUpgrades,terrainHeight:()=>0,shared:materials,castleSkinMaterials:{2:skin},box:(p,w,h,d,m,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,p,x,y,z),cone:(p,r,h,m,x,y,z,n)=>mesh(new THREE.ConeGeometry(r,h,n),m,p,x,y,z)});
   let lastHeight=0;
   for(const level of [1,10,20,30]){
    const root=new THREE.Group();
@@ -436,6 +440,8 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
    assert.ok(meshes.some(n=>n.material===materials.enemy));
    for(const n of meshes){if(n.isInstancedMesh)n.dispose();n.geometry.dispose();}
   }
+  assert.deepEqual(upgradeCalls,[[1,0],[10,0],[20,0],[30,0]]);
+  upgradeCalls.length=0;
   for(const [value,expectedRank] of [[1,1],[7,7],[8,0],[2.5,0]]){
    const root=new THREE.Group();
    const castle=create(root,7,-4,1,"enemy",2,30,value);
@@ -457,6 +463,8 @@ test("map citadels gain four distinct silhouettes with bounded batched stonework
    }
    for(const n of meshes){if(n.isInstancedMesh)n.dispose();n.geometry.dispose();}
   }
+  assert.deepEqual(upgradeCalls,[[30,1],[30,7],[30,8],[30,2.5]]);
+  upgradeCalls.length=0;
  }
  for(const m of [...Object.values(materials),skin.wall])m.dispose();
 });
