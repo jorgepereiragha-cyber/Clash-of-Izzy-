@@ -47,6 +47,15 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
   await expect(citadel).toHaveClass(/under-attack/);
   await expect(citadel.locator(".territory-castle-fire")).toBeVisible();
   await expect(rival).not.toHaveClass(/under-attack/);
+  // Low-memory 2D devices show the same authoritative levels as the 3D map.
+  for (const [castle,level,roman] of [[citadel,"20","XX"],[rival,"30","XXX"]]) {
+    const badge=castle.locator(".territory-castle-level");
+    await expect(badge).toBeVisible();
+    await expect(badge).toHaveText(roman);
+    await expect(castle).toHaveAttribute("aria-label",new RegExp("nível "+level+"$"));
+    expect(await badge.evaluate(node=>getComputedStyle(node).pointerEvents)).toBe("none");
+    await castle.click({trial:true});
+  }
   await expect(page.locator(".world-monster-pin[data-monster-id='1'] use")).toHaveAttribute("href","/assets/art/eldoria/monsters.svg#ash_wolf");
   await expect(page.locator(".world-monster-pin[data-monster-id='2']")).toBeVisible();
   // Every visible pin keeps an independent tap target in the crowded mobile sector.
@@ -68,6 +77,19 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
     page.locator(".world-monster-pin[data-monster-id='1']"),
     page.locator(".world-monster-pin[data-monster-id='2']"),
   ]) await pin.click({trial:true});
+  // Tap the badge itself: the castle must still receive the input and select.
+  for (const castle of [citadel,rival]) {
+    const badge=castle.locator(".territory-castle-level");
+    const markerBox=await castle.boundingBox(), badgeBox=await badge.boundingBox();
+    expect(markerBox).not.toBeNull();
+    expect(badgeBox).not.toBeNull();
+    expect(badgeBox.x).toBeGreaterThanOrEqual(markerBox.x);
+    expect(badgeBox.y).toBeGreaterThanOrEqual(markerBox.y);
+    expect(badgeBox.x+badgeBox.width).toBeLessThanOrEqual(markerBox.x+markerBox.width+0.5);
+    expect(badgeBox.y+badgeBox.height).toBeLessThanOrEqual(markerBox.y+markerBox.height+0.5);
+    await page.touchscreen.tap(badgeBox.x+badgeBox.width/2,badgeBox.y+badgeBox.height/2);
+    await expect(castle).toHaveAttribute("aria-pressed","true");
+  }
   await page.locator(".territory-pin.throne").click();
   await hasArt(page,page.locator(".goat23-scene--throne"),"throne");
   await expect(page.locator("#throneAssault")).toBeDisabled();
