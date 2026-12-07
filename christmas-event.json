@@ -1,0 +1,379 @@
+{
+ "castleDecoration": {
+  "detail": "Decoração visual de inverno para o castelo: guirlandas, lanternas e pinheiro no pátio. Só visual — não dá poder, como as skins de castelo VIP.",
+  "image": "/assets/art/events/castelo-das-luzes.webp",
+  "key": "castelo_das_luzes",
+  "name": "Castelo das Luzes"
+ },
+ "catalogEntry": {
+  "action": "Abrir evento",
+  "description": "Evento sazonal de inverno: missões diárias, Presentes Perdidos no mapa, monstros natalinos e o chefe mundial Senhor da Nevasca. As Estrelas de Inverno abrem marcos até a Guardiã da Aurora.",
+  "epithet": "A Aurora sobre o Reino",
+  "href": "#festa-luzes-inverno",
+  "image": "/assets/art/events/festa-luzes-inverno.webp",
+  "imageAlt": "Castelo dourado na neve sob aurora boreal, com lanternas e pinheiros",
+  "key": "festa_luzes_inverno",
+  "name": "Festa das Luzes de Inverno",
+  "rewardMode": "preview",
+  "rewardText": "Prévia: até 4.300 gemas nos marcos, fragmentos de herói, decoração Castelo das Luzes e a heroína sazonal Lúmina no marco final. Recompensas ainda não são creditadas."
+ },
+ "dailyMissions": [
+  {
+   "detail": "Conclua 1 treino de tropa",
+   "key": "treinar_tropas",
+   "name": "Forjar a Guarda",
+   "objective": "training_completed",
+   "stars": 15
+  },
+  {
+   "detail": "Derrote 1 monstro no mapa mundial",
+   "key": "cacar_monstro",
+   "name": "Rastro na Neve",
+   "objective": "monster_defeated",
+   "stars": 25
+  },
+  {
+   "detail": "Conclua 1 expedição de recursos",
+   "key": "expedicao",
+   "name": "Trenó de Suprimentos",
+   "objective": "expedition_completed",
+   "stars": 15
+  },
+  {
+   "detail": "Conclua 1 pesquisa",
+   "key": "pesquisar",
+   "name": "Luz do Saber",
+   "objective": "research_completed",
+   "stars": 15
+  },
+  {
+   "detail": "Evolua 1 herói ou melhore 1 equipamento",
+   "key": "evoluir_heroi",
+   "name": "Brilho do Herói",
+   "objective": "hero_or_equipment_progress",
+   "stars": 20
+  },
+  {
+   "detail": "Doe ao menos 100 de recurso para a aliança",
+   "key": "doar_alianca",
+   "name": "Presente da Aliança",
+   "objective": "alliance_contribution",
+   "stars": 20
+  },
+  {
+   "detail": "Ataque o Senhor da Nevasca no fim de semana",
+   "key": "chefe_fim_semana",
+   "name": "Golpe na Nevasca",
+   "objective": "pve_boss_defeated",
+   "stars": 25,
+   "weekendOnly": true
+  }
+ ],
+ "economy": {
+  "maxStarsPerDay": 125,
+  "maxStarsTotal": 1875,
+  "milestoneTotalStars": 1200,
+  "note": "Teto diário: 3 missões (até 70) + 5 coletas (50) + 1 ataque ao chefe (5) = 125. O marco final (1.200) é alcançável em ~10 dias no máximo e em ~15 dias com ~80 estrelas/dia, sem compra. Gemas totais dos marcos (4.300) ficam abaixo do 1º lugar do Anjo da Morte (12.000).",
+  "totalGemsMilestones": 4300
+ },
+ "event": {
+  "currency": {
+   "key": "winter_star",
+   "name": "Estrela de Inverno",
+   "plural": "Estrelas de Inverno"
+  },
+  "edition": "2026",
+  "endsAt": "2027-01-01T23:59:59-03:00",
+  "epithet": "A Aurora sobre o Reino",
+  "key": "festa_luzes_inverno",
+  "name": "Festa das Luzes de Inverno",
+  "phases": [
+   {
+    "endsAt": "2026-12-20T23:59:59-03:00",
+    "key": "acendimento",
+    "name": "Acendimento",
+    "note": "Missões diárias e monstros natalinos abertos; chefe mundial ainda fechado.",
+    "startsAt": "2026-12-18T00:00:00-03:00"
+   },
+   {
+    "endsAt": "2027-01-01T23:59:59-03:00",
+    "key": "festa",
+    "name": "Festa",
+    "note": "Evento completo: missões, coleta, monstros e os dois fins de semana do Senhor da Nevasca.",
+    "startsAt": "2026-12-21T00:00:00-03:00"
+   },
+   {
+    "endsAt": "2027-01-07T23:59:59-03:00",
+    "key": "despedida",
+    "name": "Despedida",
+    "note": "Só resgate de marcos e do ranking. Nenhuma Estrela nova é gerada, exceto o login diário.",
+    "startsAt": "2027-01-02T00:00:00-03:00"
+   }
+  ],
+  "redemptionEndsAt": "2027-01-07T23:59:59-03:00",
+  "startsAt": "2026-12-18T00:00:00-03:00",
+  "status": "design",
+  "timezone": "America/Sao_Paulo"
+ },
+ "mapCollection": {
+  "detail": "Nós de coleta natalinos no mapa mundial, colhidos por expedição como os nós de recursos existentes.",
+  "maxPerDay": 5,
+  "name": "Presente Perdido",
+  "nodeKey": "presente_perdido",
+  "starsPerCollection": 10
+ },
+ "milestones": [
+  {
+   "rewards": {
+    "food": 200000,
+    "gems": 100,
+    "wood": 200000
+   },
+   "stars": 50,
+   "tier": 1
+  },
+  {
+   "rewards": {
+    "gems": 150,
+    "heroFragmentsWhite": 5
+   },
+   "stars": 120,
+   "tier": 2
+  },
+  {
+   "rewards": {
+    "gems": 200,
+    "iron": 300000,
+    "stone": 500000
+   },
+   "stars": 220,
+   "tier": 3
+  },
+  {
+   "rewards": {
+    "gems": 250,
+    "heroFragmentsBlue": 15,
+    "title": "Amigo da Aurora"
+   },
+   "stars": 350,
+   "tier": 4
+  },
+  {
+   "rewards": {
+    "castleDecoration": "castelo_das_luzes",
+    "gems": 300,
+    "gold": 1000000
+   },
+   "stars": 500,
+   "tier": 5
+  },
+  {
+   "rewards": {
+    "gems": 400,
+    "heroFragmentsPurple": 15
+   },
+   "stars": 650,
+   "tier": 6
+  },
+  {
+   "rewards": {
+    "gems": 500,
+    "heroFragmentsPurple": 40
+   },
+   "stars": 800,
+   "tier": 7
+  },
+  {
+   "rewards": {
+    "food": 2000000,
+    "gems": 600,
+    "gold": 2000000,
+    "iron": 400000,
+    "stone": 1500000,
+    "wood": 2000000
+   },
+   "stars": 950,
+   "tier": 8
+  },
+  {
+   "rewards": {
+    "gems": 800,
+    "heroFragmentsGold": 40,
+    "title": "Guardião das Luzes"
+   },
+   "stars": 1100,
+   "tier": 9
+  },
+  {
+   "rewards": {
+    "gems": 1000,
+    "hero": "lumina_guardia_aurora",
+    "winterEssence": 100
+   },
+   "stars": 1200,
+   "tier": 10
+  }
+ ],
+ "monsters": [
+  {
+   "energy": 12,
+   "level": 3,
+   "max_hp": 720,
+   "monster_key": "rena_nevasca",
+   "name": "Rena da Nevasca",
+   "respawnSeconds": 180,
+   "spawn_keys": [
+    "rena_norte",
+    "rena_leste",
+    "rena_oeste"
+   ],
+   "stars": 10
+  },
+  {
+   "energy": 20,
+   "level": 8,
+   "max_hp": 3200,
+   "monster_key": "urso_aurora",
+   "name": "Urso da Aurora",
+   "respawnSeconds": 300,
+   "spawn_keys": [
+    "urso_norte",
+    "urso_sul"
+   ],
+   "stars": 20
+  },
+  {
+   "energy": 30,
+   "level": 18,
+   "max_hp": 18000,
+   "monster_key": "senhor_nevasca_caca",
+   "name": "Senhor da Nevasca",
+   "respawnSeconds": 600,
+   "spawn_keys": [
+    "nevasca_centro"
+   ],
+   "stars": 40
+  }
+ ],
+ "seasonalHero": {
+  "key": "lumina_guardia_aurora",
+  "name": "Lúmina",
+  "note": "Números de proposta, abaixo do teto dos heróis dourados reais (Tyren e Saryndra ×6,6) e do teto de dragão 5,5. Só entra no jogo após homologação na prévia isolada.",
+  "rarity": "gold",
+  "skill": "Aurora Protetora",
+  "skillDesc": "A aurora envolve a formação e protege a linha de frente",
+  "skillPower": 5.2,
+  "stats": {
+   "attack": 680,
+   "defense": 420,
+   "hp": 4200,
+   "speed": 70
+  },
+  "status": "design",
+  "title": "Guardiã da Aurora",
+  "type": "suporte"
+ },
+ "serverRules": {
+  "attackBonusCap": "Bônus de ataque do evento soma no teto existente de 30% e não vale para PvP, rally ou Trono.",
+  "dailyBoundary": "Dia do evento em UTC, igual ao ciclo de recompensa diária; a virada não pode registrar um dia e creditar outro.",
+  "flags": [
+   "GAME_4X_SYSTEMS_ENABLED",
+   "CHRISTMAS_EVENT_ENABLED"
+  ],
+  "idempotency": "Cada crédito de Estrela usa request_id único por jogador e ação; INSERT OR IGNORE + changes()=1, mesmo padrão do resgate diário e do Anjo da Morte.",
+  "noClientTrust": "Poder, energia e vitórias nunca vêm do cliente; energia de caça continua 120, recuperação 300 s, mesmos custos por nível.",
+  "rankingFallback": "Se a API do ranking falhar, a tela mostra 'Ranking atualizando…' com o último instantâneo conhecido, nunca um erro vazio — lição do ranking quebrado do COK DOOM (HTTP 404).",
+  "rewardsOnce": "Marcos e ranking pagos uma única vez por jogador, com paid_at registrado, mesmo padrão de world_event_rewards."
+ },
+ "worldBoss": {
+  "bossHp": 3000000000,
+  "key": "senhor_da_nevasca",
+  "level": 1000,
+  "maxAttacksPerDay": 10,
+  "name": "Senhor da Nevasca",
+  "rewardTiers": [
+   {
+    "food": 5000000,
+    "gems": 12000,
+    "gold": 5000000,
+    "iron": 1000000,
+    "rank": 1,
+    "stone": 3000000,
+    "winterEssence": 500,
+    "wood": 5000000
+   },
+   {
+    "food": 4000000,
+    "gems": 9000,
+    "gold": 4000000,
+    "iron": 800000,
+    "rank": 2,
+    "stone": 2500000,
+    "winterEssence": 350,
+    "wood": 4000000
+   },
+   {
+    "food": 3000000,
+    "gems": 7000,
+    "gold": 3000000,
+    "iron": 600000,
+    "rank": 3,
+    "stone": 2000000,
+    "winterEssence": 250,
+    "wood": 3000000
+   },
+   {
+    "food": 2000000,
+    "gems": 6000,
+    "gold": 2000000,
+    "iron": 400000,
+    "rankTo": 10,
+    "stone": 1500000,
+    "winterEssence": 150,
+    "wood": 2000000
+   },
+   {
+    "food": 1500000,
+    "gems": 3000,
+    "gold": 1000000,
+    "iron": 300000,
+    "rankTo": 50,
+    "stone": 1000000,
+    "winterEssence": 100,
+    "wood": 1500000
+   },
+   {
+    "food": 1000000,
+    "gems": 1000,
+    "gold": 750000,
+    "iron": 200000,
+    "rankTo": 100,
+    "stone": 750000,
+    "winterEssence": 60,
+    "wood": 1000000
+   },
+   {
+    "food": 500000,
+    "gems": 100,
+    "gold": 500000,
+    "iron": 100000,
+    "rankTo": null,
+    "stone": 300000,
+    "winterEssence": 30,
+    "wood": 500000
+   }
+  ],
+  "scheduleNote": "Sexta 18:00 até segunda 00:00 (Brasília), mesmo padrão do Anjo da Morte.",
+  "starsPerAttack": 5,
+  "windows": [
+   {
+    "endsAt": "2026-12-21T00:00:00-03:00",
+    "startsAt": "2026-12-18T18:00:00-03:00"
+   },
+   {
+    "endsAt": "2026-12-28T00:00:00-03:00",
+    "startsAt": "2026-12-25T18:00:00-03:00"
+   }
+  ]
+ }
+}
