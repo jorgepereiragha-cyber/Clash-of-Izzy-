@@ -72,7 +72,7 @@ jobs:
             free:PUBLICAR_APK_GRATUITO|commercial:PUBLICAR_APK_OFICIAL) ;;
             *) echo "::error::Modo ou confirmacao invalida"; exit 1 ;;
           esac
-          [[ "$ANDROID_VERSION_NAME" =~ ^([2-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::Versao oficial deve ser GOAT 23 2.0.0 ou superior, em semver canonico"; exit 1; }
+          [[ "$ANDROID_VERSION_NAME" =~ ^([2-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::Versao oficial deve ser Clash of Izzy 2.0.0 ou superior, em semver canonico"; exit 1; }
           [[ "$ANDROID_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "::error::VersionCode invalido"; exit 1; }
           (( ANDROID_VERSION_CODE > 4 )) || { echo "::error::VersionCode deve ser >= 5 para atualizar o APK oficial 2.0.0 (versionCode 4)"; exit 1; }
           tag="v$ANDROID_VERSION_NAME"
@@ -197,7 +197,7 @@ jobs:
           [[ "$actual_cert" == "$normalized_cert" ]] || { echo "::error::Certificado APK diferente do aprovado; release cancelada."; exit 1; }
           badging="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$src")"
           package_info="$(sed -n '1p' <<< "$badging")"
-          grep -Fxq "application-label:'GOAT 23'" <<< "$badging" || {
+          grep -Fxq "application-label:'Clash of Izzy'" <<< "$badging" || {
             echo "::error::Nome publico do APK divergente"; exit 1;
           }
           [[ "$package_info" == *"name='com.clashofizzy.android'"* && "$package_info" == *"versionCode='$ANDROID_VERSION_CODE'"* && "$package_info" == *"versionName='$ANDROID_VERSION_NAME'"* ]] || { echo "::error::Pacote ou versao Android nao corresponde ao esperado."; exit 1; }
@@ -224,7 +224,7 @@ jobs:
             "$RUNNER_TEMP/clash-of-izzy-android.apk" \
             "$RUNNER_TEMP/clash-of-izzy-android.apk.sha256" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "GOAT 23 Android $tag" \
+            --title "Clash of Izzy Android $tag" \
             --notes "APK Android assinado, instalado fora da Play Store. Confira a integridade pelo SHA-256. Requer internet e backend do jogo."
           verified="$(mktemp -d "$RUNNER_TEMP/izzy-verified.XXXXXX")"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$verified" \

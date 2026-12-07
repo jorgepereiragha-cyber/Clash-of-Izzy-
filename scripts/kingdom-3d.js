@@ -1519,7 +1519,7 @@ if (host && "WebGLRenderingContext" in window) {
       let figure;
       if(template){
         try { figure=makeImportedDragonFigure(THREE,cloneSkinned,template,visual); }
-        catch(error){ console.info("GOAT 23: dragão GLB indisponível.",error); }
+        catch(error){ console.info("Clash of Izzy: dragão GLB indisponível.",error); }
       }
       activeDragon={...visual,figure:figure || makeDragonFigure(THREE,visual,qualityProfile?.tier)};
       dragonTime=0;
@@ -1645,7 +1645,7 @@ if (host && "WebGLRenderingContext" in window) {
         maxInstances: Math.max(1, Math.min(8, Number(asset.maxInstances) || 4))
       });
     } catch (assetError) {
-      console.info(`GOAT 23: GLB ${asset.id || asset.type || asset.unit_type} indisponível; mantendo o fallback procedural.`, assetError);
+      console.info(`Clash of Izzy: GLB ${asset.id || asset.type || asset.unit_type} indisponível; mantendo o fallback procedural.`, assetError);
     }
   }
   function scheduleManifestAsset(entry) {
@@ -1780,7 +1780,7 @@ if (host && "WebGLRenderingContext" in window) {
         renderKingdomTroops(latestTroops);
       }
     } catch (error) {
-      console.info("GOAT 23: GLB assets not ready; procedural models remain active.", error);
+      console.info("Clash of Izzy: GLB assets not ready; procedural models remain active.", error);
     }
   }
   try {
@@ -1853,7 +1853,7 @@ if (host && "WebGLRenderingContext" in window) {
         advancedShaders?.dispose();
         advancedShaders = null;
         waterFeature = null;
-        console.info("GOAT 23: shader premium indisponível; mantendo renderização padrão.", shaderError);
+        console.info("Clash of Izzy: shader premium indisponível; mantendo renderização padrão.", shaderError);
       }
     }
     ktx2 = new KTX2Loader();
@@ -1939,7 +1939,7 @@ if (host && "WebGLRenderingContext" in window) {
     renderer.domElement.addEventListener("webglcontextlost", event => {
       event.preventDefault();
       restore2DFallback();
-      console.warn("GOAT 23: contexto WebGL perdido; arte 2D restaurada.");
+      console.warn("Clash of Izzy: contexto WebGL perdido; arte 2D restaurada.");
     }, { once: true });
     kingdomRenderHandler = event => {
       const detail = event.detail || {};
@@ -2096,6 +2096,6 @@ if (host && "WebGLRenderingContext" in window) {
     if (window.__coiKingdomCinematic === cinematicApi) delete window.__coiKingdomCinematic;
     cinematicApi = null;
     cinematicCaptureActive = false;
-    console.warn("GOAT 23: WebGL indisponível; mantendo arte procedural 2D.", error);
+    console.warn("Clash of Izzy: WebGL indisponível; mantendo arte procedural 2D.", error);
   }
 }

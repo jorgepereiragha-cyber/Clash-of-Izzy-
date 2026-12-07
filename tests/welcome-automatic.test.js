@@ -42,7 +42,7 @@ for(const environment of ["production","beta"])test("welcome is credited and rec
  assert.equal(rows.length,1);
  assert.equal(rows[0].source_key,"welcome:v1");
  assert.equal(rows[0].reward_key,"welcome_v1");
- assert.equal(rows[0].title,"Boas-vindas ao GOAT 23");
+ assert.equal(rows[0].title,"Boas-vindas ao Clash of Izzy");
  assert.match(rows[0].body,/entregues automaticamente/);
  assert.ok(rows[0].claimed_at);
  assert.equal(rows[0].read_at,rows[0].claimed_at);

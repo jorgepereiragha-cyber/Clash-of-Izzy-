@@ -1,4 +1,4 @@
-// GOAT 23 — Cards padronizados de herói / dragão (dados canônicos do repo)
+// Clash of Izzy — Cards padronizados de herói / dragão (dados canônicos do repo)
 // Fontes lidas em 07/12/2026, main 080b1f8:
 //  - hero-catalog.js: HERO_TEMPLATES (nome, título, raridade, tipo, stats, skill)
 //  - dragon-catalog.js: DRAGON_CATALOG + DRAGON_ELEMENTAL_SKILLS

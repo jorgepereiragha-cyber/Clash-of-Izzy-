@@ -1,5 +1,5 @@
 export const TRAILER_SCRIPT = Object.freeze({
-  title: "GOAT 23 — Ascensão de Valhalla",
+  title: "Clash of Izzy — Ascensão de Valhalla",
   duration: 60,
   scenes: [
     {
