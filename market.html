@@ -41,6 +41,7 @@
       <a href="#accelerators">Aceleradores</a>
       <a href="#supplies">Suprimentos</a>
       <a href="#official-shop">Loja do Reino</a>
+      <a href="#vip-shop">Loja VIP</a>
     </nav>
 
     <section class="market-section" id="merchant">
@@ -110,6 +111,16 @@
       </div>
     </section>
 
+    <section class="market-section" id="vip-shop">
+      <div class="section-heading">
+        <div><h2>Loja VIP</h2><p>Vitrine do catálogo VIP — heróis, dragões, skins e equipamentos.</p></div>
+        <span class="vip-seal" id="vip-seal">Em breve — vendas desligadas</span>
+      </div>
+      <div id="vip-catalog" class="market-grid">
+        <p class="empty-state">Carregando catálogo VIP…</p>
+      </div>
+    </section>
+
     <footer class="market-footer">
       <a href="/kingdom.html">← Voltar ao reino</a>
       <a href="/equipment-ui.html">Abrir Forja e equipamentos →</a>
@@ -117,6 +128,18 @@
   </main>
   <script src="/scripts/pwa-runtime.js" defer></script>
   <script src="/market.js" type="module"></script>
+  <script type="module">
+    import { vipShopView } from "/vip-shop-catalog.js";
+    const view = vipShopView();
+    const el = document.getElementById("vip-catalog");
+    if (el && !view.purchaseAvailable) {
+      const c = view.counts;
+      el.innerHTML = "<p class=\"empty-state\">Vitrine — nenhuma compra disponível. "
+        + c.heroes + " heróis · " + c.dragons + " dragões · "
+        + c.skinPieces + " peças de conjuntos de panteão · "
+        + c.castleSkins + " skins de castelo · " + c.equipment + " equipamentos.</p>";
+    }
+  </script>
   <script src="/navigation.js" defer></script>
 </body>
 </html>
