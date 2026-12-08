@@ -61,6 +61,7 @@ import { PROMO_ID, resolveVipPrice, promoCapFor, buildPriceSnapshot } from "./pr
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
 import { castlePanel } from "./castle-catalog.js";
 import { handleDailyReward } from "./daily-rewards.js";
+import { handleChristmasPreviewState } from "./christmas-preview-state.js";
 import { dailyEventPreview, dailyMissionAttackBonus } from "./daily-event-calendar.js";
 import { handleOnboarding } from "./onboarding-bonus.js";
 import { handleWelcomePackage, handleFounderSkin, isFounderSkinActive, FOUNDER_BONUSES, sweepExpiredFounderSkinStatements } from "./new-player-package.js";
@@ -3008,6 +3009,9 @@ async function handleFetch(request,env){
     const playerId=await gameIdentity(request,env);
     if(!playerId)return json({error:"Sessão do jogador inválida."},401);
     try{
+      if(url.pathname==="/api/game/christmas"){
+        return await handleChristmasPreviewState(request,env,playerId,json);
+      }
       if(url.pathname==="/api/game/daily-reward"){
          const limited=await rateLimitDecision(env,"daily-reward-player",playerId,request.method==="POST"?10:40,3600);
          if(limited)return limited;

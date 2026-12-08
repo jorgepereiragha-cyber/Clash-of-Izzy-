@@ -21,3 +21,7 @@ A latência relatada de 1,5–2,25 s ainda exige baseline por endpoint e p95 med
 ## Natal — política isolada
 
 christmas-preview-policy.js calcula janelas, limites e planos sem mutar dados. A nota do Acendimento foi alinhada às duas janelas já presentes no JSON e na migração 0058, sem alterar datas. A política usa o orçamento de uma recompensa de chefe por dia, não o limite de dez ataques, e não concede estrelas de caça direta ou login enquanto suas regras conflitantes não forem aprovadas. Não está ligada ao Worker. A seleção de missões é fornecida pelo servidor, e a persistência atômica de recibos, autoridade de ações, combate, ranking, resgates e UI continuam pendentes. Lúmina e HP não foram aprovados nem alterados. Não ativar a flag de produção.
+
+## Natal — consulta autenticada
+
+GET /api/game/christmas integrado ao Worker sob gameIdentity. Somente Preview com as duas flags, leitura de saldo e resgates persistidos da migração 0058. Métodos de escrita recusados, produção e beta bloqueados. Nenhum crédito, ataque ou ranking exposto; a infraestrutura de recibos transacionais e a UI ainda precisam ser implementadas e homologadas. Não ligar a flag no ambiente real.

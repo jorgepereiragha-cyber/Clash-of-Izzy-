@@ -25,4 +25,7 @@ jobs:
         run: python3 .github/scripts/d1_restore_rehearsal_local.py
 
       - name: Validate inactive Christmas preview rules
-        run: node --test tests/christmas-preview-policy.test.js
+        run: node --test tests/christmas-preview-policy.test.js tests/christmas-preview-state.test.js
+
+      - name: Check Worker syntax after preview integration
+        run: node --check worker.js
