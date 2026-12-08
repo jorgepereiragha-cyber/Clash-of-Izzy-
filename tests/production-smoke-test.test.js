@@ -226,6 +226,41 @@ test("production smoke aceita entrada exclusivamente promocional com APK oficial
   assert.equal(result.checks.betaSignupUi, false);
 });
 
+test("production smoke validates the actual versioned Android entry and download portal", async () => {
+  const { fetchImpl: legacy } = successfulFetch();
+  const pages = {
+    "/": readFileSync(new URL("../index.html", import.meta.url), "utf8"),
+    "/index.html": readFileSync(new URL("../index.html", import.meta.url), "utf8"),
+    "/portal.html": readFileSync(new URL("../portal.html", import.meta.url), "utf8"),
+  };
+  const fetchImpl = async url => {
+    const path = new URL(url).pathname;
+    if (Object.hasOwn(pages, path)) return makeResponse(pages[path], 200, "text/html; charset=utf-8");
+    if (path === "/styles/coi-theme.css") return makeResponse("body{color:white}", 200, "text/css; charset=utf-8");
+    return legacy(url);
+  };
+  const result = await runProductionSmokeTests({ baseUrl: "https://clash-of-izzy.example.workers.dev", fetchImpl });
+  assert.equal(result.checks.androidPortalUi, true);
+  assert.equal(result.checks.betaSignupUi, false);
+});
+
+test("production smoke refuses an unknown public entry even when HTTP and health are successful", async () => {
+  const { fetchImpl: legacy, calls } = successfulFetch();
+  const unknown = "<!doctype html><html><head><title>Clash of Izzy</title></head><body><main>" +
+    "Unexpected public entry without the approved download or consent contract.".repeat(3) + "</main></body></html>";
+  const fetchImpl = async url => {
+    const path = new URL(url).pathname;
+    if (path === "/" || path === "/index.html") return makeResponse(unknown, 200, "text/html; charset=utf-8");
+    return legacy(url);
+  };
+  await assert.rejects(
+    runProductionSmokeTests({ baseUrl: "https://clash-of-izzy.example.workers.dev", fetchImpl }),
+    /Entrada pública não corresponde ao portal Android nem à landing legada/
+  );
+  assert.ok(calls.includes("/api/health"));
+  assert.ok(!calls.includes("/portal.html"));
+});
+
 test("production smoke fails closed if a castle GLB is missing", async () => {
   const { fetchImpl } = successfulFetch();
   const missingModel = async url => {
