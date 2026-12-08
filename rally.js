@@ -2,6 +2,7 @@ import {notifyWorldChanged} from "./scripts/eldoria-world-notify.js";
 import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
 import { getPetBonuses } from "./pets.js";
 import {marchCapacityForKingdom,countTroops} from "./march-capacity.js";
+import {heroFreeGuardSql,heroFreeGuardBindings,isValidHeroKey} from "./hero-occupancy.js";
 import {expeditionTroopSuffix,expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestEnabled,legacyGatherAdmissionBlocked} from "./resource-expedition-accounting.js";
 
 const UNIT_POWER=Object.freeze({
@@ -124,6 +125,19 @@ export function rallyTravelSeconds(origin,target,marchSpeedPercent=0){
  const seconds=Math.max(60,Math.ceil((distance/10)/(1+bonus/100)));
  return Number.isSafeInteger(seconds)?seconds:null;
 }
+// Herói opcional do rally (body.hero_key). Sem herói, o comportamento é o
+// de antes (hero_id NULL). Com herói, o débito de tropa só acontece se ele
+// estiver livre (sem marcha, caçada, rally ativo ou cargo); a trava é a
+// guarda NOT EXISTS — não há índice único sobre hero_id porque as linhas de
+// rally_reinforcements permanecem após o encerramento.
+async function resolveRallyHero(env,kingdomId,body){
+ const heroKey=typeof body.hero_key==="string"?body.hero_key:"";
+ if(!heroKey)return {heroKey:null,heroId:null};
+ if(!isValidHeroKey(heroKey))return {reply:reply({error:"Herói inválido."},400)};
+ const heroRow=await env.DB.prepare("SELECT id FROM heroes WHERE kingdom_id=? AND hero_key=?").bind(kingdomId,heroKey).first();
+ if(!heroRow)return {reply:reply({error:"Herói não encontrado."},404)};
+ return {heroKey,heroId:Number(heroRow.id)};
+}
 async function createRally(env,kingdomId,body){
  const membership=await env.DB.prepare("SELECT alliance_id FROM alliance_members WHERE kingdom_id=?").bind(kingdomId).first();
  if(!membership)return reply({error:"Você precisa estar em uma aliança para criar um rally."},403);
@@ -136,6 +150,9 @@ async function createRally(env,kingdomId,body){
  if(!troops)return reply({error:"Informe quantidades inteiras e positivas de tropas válidas."},400);
  const marchError=await validateMarchCapacity(env,kingdomId,troops);
  if(marchError)return marchError;
+ const resolvedHero=await resolveRallyHero(env,kingdomId,body);
+ if(resolvedHero.reply)return resolvedHero.reply;
+ const {heroKey,heroId}=resolvedHero;
  const troopJson=JSON.stringify(troops),count=Object.keys(troops).length;
  const rallyId=crypto.randomUUID(),now=Math.floor(Date.now()/1000),duration=300;
  let origin={x:0,z:0};
@@ -150,8 +167,8 @@ async function createRally(env,kingdomId,body){
  const arrival=now+duration+travelSeconds;
  const withdrawal=withdrawalStatement(
   troopJson,kingdomId,
-  `EXISTS(SELECT 1 FROM alliance_members WHERE kingdom_id=? AND alliance_id=?) AND EXISTS(SELECT 1 FROM resource_nodes WHERE id=? AND occupied_by IS NULL AND reserved_by_rally IS NULL) AND ?<=${rallyCapacitySql("?")}`,
-  [kingdomId,membership.alliance_id,targetId,countTroops(troops),kingdomId]
+  `EXISTS(SELECT 1 FROM alliance_members WHERE kingdom_id=? AND alliance_id=?) AND EXISTS(SELECT 1 FROM resource_nodes WHERE id=? AND occupied_by IS NULL AND reserved_by_rally IS NULL) AND ?<=${rallyCapacitySql("?")}`+(heroKey?` AND ${heroFreeGuardSql()}`:""),
+  [kingdomId,membership.alliance_id,targetId,countTroops(troops),kingdomId,...(heroKey?heroFreeGuardBindings(kingdomId,heroKey):[])]
  );
  const result=await env.DB.batch([
   env.DB.prepare(withdrawal.sql).bind(...withdrawal.bindings),
@@ -160,13 +177,13 @@ async function createRally(env,kingdomId,body){
    .bind(rallyId,kingdomId,membership.alliance_id,targetId,duration,now+duration,arrival,count),
   env.DB.prepare("UPDATE resource_nodes SET reserved_by_rally=? WHERE id=? AND occupied_by IS NULL AND reserved_by_rally IS NULL AND changes()=1")
    .bind(rallyId,targetId),
-  env.DB.prepare("INSERT INTO rally_reinforcements(rally_id,kingdom_id,troop_data,power) SELECT ?,?,?,? WHERE changes()=1")
-   .bind(rallyId,kingdomId,troopJson,troopPower(troops)),
+  env.DB.prepare("INSERT INTO rally_reinforcements(rally_id,kingdom_id,troop_data,hero_id,power) SELECT ?,?,?,?,? WHERE changes()=1")
+   .bind(rallyId,kingdomId,troopJson,heroId,troopPower(troops)),
   env.DB.prepare("UPDATE rallies SET total_power=? WHERE id=? AND changes()=1")
    .bind(troopPower(troops),rallyId)
  ]);
  if(Number(result[1]?.meta?.changes||0)!==1){
-  return reply({error:"Tropas insuficientes, capacidade do rally excedida ou nó reservado."},409);
+  return reply({error:"Tropas insuficientes, capacidade do rally excedida ou nó reservado."+(heroKey?" Herói ocupado em outra marcha, caçada, rally ou cargo.":"")},409);
  }
  return reply({success:true,rally_id:rallyId,departure_time:now+duration,arrival_time:arrival,power:troopPower(troops)},201);
 }
@@ -183,21 +200,24 @@ async function joinRally(env,kingdomId,body){
  if(!troops)return reply({error:"Informe quantidades inteiras e positivas de tropas válidas."},400);
  const marchError=await validateMarchCapacity(env,kingdomId,troops);
  if(marchError)return marchError;
+ const resolvedHero=await resolveRallyHero(env,kingdomId,body);
+ if(resolvedHero.reply)return resolvedHero.reply;
+ const {heroKey,heroId}=resolvedHero;
  const troopJson=JSON.stringify(troops),count=Object.keys(troops).length,power=troopPower(troops);
  const withdrawal=withdrawalStatement(
   troopJson,kingdomId,
-  `EXISTS(SELECT 1 FROM alliance_members WHERE kingdom_id=? AND alliance_id=?) AND EXISTS(SELECT 1 FROM rallies r WHERE r.id=? AND r.alliance_id=? AND r.status='gathering' AND r.departure_time>? AND ${rallyTroopsSql("r.id")}+?<=${rallyCapacitySql("r.leader_kingdom_id")}) AND NOT EXISTS(SELECT 1 FROM rally_reinforcements WHERE rally_id=? AND kingdom_id=?)`,
-  [kingdomId,membership.alliance_id,rallyId,membership.alliance_id,Math.floor(Date.now()/1000),countTroops(troops),rallyId,kingdomId]
+  `EXISTS(SELECT 1 FROM alliance_members WHERE kingdom_id=? AND alliance_id=?) AND EXISTS(SELECT 1 FROM rallies r WHERE r.id=? AND r.alliance_id=? AND r.status='gathering' AND r.departure_time>? AND ${rallyTroopsSql("r.id")}+?<=${rallyCapacitySql("r.leader_kingdom_id")}) AND NOT EXISTS(SELECT 1 FROM rally_reinforcements WHERE rally_id=? AND kingdom_id=?)`+(heroKey?` AND ${heroFreeGuardSql()}`:""),
+  [kingdomId,membership.alliance_id,rallyId,membership.alliance_id,Math.floor(Date.now()/1000),countTroops(troops),rallyId,kingdomId,...(heroKey?heroFreeGuardBindings(kingdomId,heroKey):[])]
  );
  const result=await env.DB.batch([
   env.DB.prepare(withdrawal.sql).bind(...withdrawal.bindings),
-  env.DB.prepare("INSERT INTO rally_reinforcements(rally_id,kingdom_id,troop_data,power) SELECT ?,?,?,? WHERE changes()=?")
-   .bind(rallyId,kingdomId,troopJson,power,count),
+  env.DB.prepare("INSERT INTO rally_reinforcements(rally_id,kingdom_id,troop_data,hero_id,power) SELECT ?,?,?,?,? WHERE changes()=?")
+   .bind(rallyId,kingdomId,troopJson,heroId,power,count),
   env.DB.prepare("UPDATE rallies SET total_power=total_power+? WHERE id=? AND status='gathering' AND changes()=1")
    .bind(power,rallyId)
  ]);
  if(Number(result[1]?.meta?.changes||0)!==1)
-  return reply({error:"Tropas insuficientes, rally lotado ou participação já registrada."},409);
+  return reply({error:"Tropas insuficientes, rally lotado ou participação já registrada."+(heroKey?" Herói ocupado em outra marcha, caçada, rally ou cargo.":"")},409);
  return reply({success:true,power_added:power});
 }
 async function occupyNode(env,kingdomId,body){

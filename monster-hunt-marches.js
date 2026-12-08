@@ -1,13 +1,14 @@
 import { evaluateMonsterHunt, HUNT_ELDER_DAILY_CAP, HUNT_ENERGY_MAX, HUNT_RULES } from "./monster-hunt-policy.js";
 import { respawnDueMonsters, CHRISTMAS_MONSTER_KEYS, christmasMonstersVisibleAt } from "./world-monsters.js";
 import {withExpeditionSlotGuard} from "./resource-expedition-accounting.js";
+import {heroFreeGuardSql,heroFreeGuardBindings} from "./hero-occupancy.js";
 
 const eligibilityErrors = {
   HUNT_LEVEL_LOCKED: "Derrote uma criatura do nível anterior para liberar este alvo.",
   INSUFFICIENT_ENERGY: "Energia de caça insuficiente.",
 };
 
-export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, monsterId, generation, requestId, unitsJson, unitCount, maxSlots, damage, startedAt, arrivesAt }) {
+export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, monsterId, generation, requestId, unitsJson, unitCount, maxSlots, damage, startedAt, arrivesAt, heroKey }) {
   const db = env.DB;
   const key = `${kingdomId}:${requestId.toLowerCase()}`;
   const existing = async () => {
@@ -57,11 +58,15 @@ export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, mo
         WHERE w.id=? AND w.map_region=k.map_region AND w.generation=? AND w.hp>0 AND w.respawn_at=0)
       AND NOT EXISTS(SELECT 1 FROM monster_hunt_marches WHERE dispatch_key=?)
       AND NOT EXISTS(SELECT 1 FROM monster_hunt_marches h JOIN marches m ON m.id=h.march_id
-        WHERE m.kingdom_id=? AND m.status='marching' AND h.monster_id=? AND h.generation=?)`,env,"army_units.kingdom_id"))
+        WHERE m.kingdom_id=? AND m.status='marching' AND h.monster_id=? AND h.generation=?)${heroKey?` AND ${heroFreeGuardSql()}`:""}`,env,"army_units.kingdom_id"))
       .bind(unitsJson, kingdomId, unitsJson, unitsJson, kingdomId, unitCount, kingdomId, maxSlots,
-        kingdomId, prior?.revision ?? -1, kingdomId, monsterId, generation, key, kingdomId, monsterId, generation),
-    db.prepare(`INSERT INTO marches(kingdom_id,march_type,units_json,status,started_at,arrives_at)
-      SELECT ?,'attack',?,'marching',?,? WHERE changes()=?`).bind(kingdomId, unitsJson, startedAt, arrivesAt, unitCount),
+        kingdomId, prior?.revision ?? -1, kingdomId, monsterId, generation, key, kingdomId, monsterId, generation,
+        ...(heroKey?heroFreeGuardBindings(kingdomId, heroKey):[])),
+    // A marcha da caçada registra o herói: sem ele, o bônus de caçada seria
+    // dado de novo a outra marcha simultânea. O débito acima já recusou o
+    // herói ocupado, então aqui só se registra quem foi usado.
+    db.prepare(`INSERT INTO marches(kingdom_id,march_type,units_json,hero_key,status,started_at,arrives_at)
+      SELECT ?,'attack',?,?,'marching',?,? WHERE changes()=?`).bind(kingdomId, unitsJson, heroKey||null, startedAt, arrivesAt, unitCount),
     db.prepare(`INSERT INTO monster_hunt_marches(march_id,dispatch_key,monster_id,generation,level,damage,energy_cost)
       SELECT last_insert_rowid(),?,?,?,?,?,? WHERE changes()=1`)
       .bind(key, monsterId, generation, hunt.level, damage, hunt.energyCost),
