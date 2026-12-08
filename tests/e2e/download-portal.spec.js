@@ -91,7 +91,7 @@ test("Android: reject incorrect asset paths and duplicated release assets", asyn
   await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
 });
 
-test("Android: capa responsiva e botão acima da galeria, sem menus secundários",async({page})=>{
+test("Android: capa responsiva e botão acima dos destaques, sem menus secundários",async({page})=>{
   // Real portal markup, with mocked release metadata; evidence is not a production screenshot.
   const evidenceDir = join(process.cwd(), "test-results", "visual-preview", "portal");
   await mkdir(evidenceDir, {recursive:true});
@@ -104,6 +104,9 @@ test("Android: capa responsiva e botão acima da galeria, sem menus secundários
     await expect(page.locator(".hero picture img")).toBeInViewport({ratio:0.9});
     await expect.poll(()=>page.locator(".hero picture img").evaluate(img=>img.complete && img.naturalWidth>700)).toBe(true);
     await expect(page.locator(".gallery img")).toHaveCount(0);
+    await expect(page.locator(".highlights .highlight")).toHaveCount(3);
+    const [download, highlights] = await Promise.all([".actions", ".highlights"].map(s => page.locator(s).boundingBox()));
+    expect(highlights.y).toBeGreaterThanOrEqual(download.y + download.height);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:join(evidenceDir,`portal-${width}x${height}-downloads-indisponiveis.png`),animations:"disabled"});
     const [art,cta]=await Promise.all([".hero picture img","#download-apk"].map(selector=>page.locator(selector).boundingBox()));
