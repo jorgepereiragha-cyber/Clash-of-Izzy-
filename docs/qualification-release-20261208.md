@@ -11,3 +11,9 @@ Base: 8183ce8589ff18333acc0e976264c1b74e5fa6ba. Nenhuma prova remota ou autoriza
 - Artes, Google OAuth e PJ/NuPay exigem ativos definitivos e configurações protegidas.
 
 Gate final: nenhuma escrita D1 de produção, cobrança ou deploy automático nesta alteração. 900/24h e APK físico NÃO COMPROVADOS.
+
+## Recuperação: prova local e prova remota são diferentes
+
+O script .github/scripts/d1_restore_rehearsal_local.py restaura o perfil candidato SQLite em memória a partir de um backup local, injeta uma alteração sintética e compara integridade, FKs, histórico e conteúdo lógico. Não usa export SQL como backup D1, não acessa a Cloudflare e não prova Time Travel nem RTO/RPO remoto. O ensaio remoto deve ocorrer em banco descartável dedicado, com confirmação explícita do UUID, bookmark anterior à alteração sintética, restauração no alvo isolado, verificação do estado e limpeza, registrando duração e perdas. Nenhuma restauração em produção autorizada.
+
+A latência relatada de 1,5–2,25 s ainda exige baseline por endpoint e p95 medido no staging; não substituir métricas por médias ou tempos de CI. Para atingir 300 ms, seria preciso uma redução aproximada de 80% a 86,7% se os valores anteriores forem p95 comparáveis.
