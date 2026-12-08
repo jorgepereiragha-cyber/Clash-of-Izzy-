@@ -19,6 +19,26 @@ export function normalizeToken(value) {
   if (!token || /\s/.test(token)) throw new Error("Cloudflare token unavailable.");
   return token;
 }
+const PREVIEW_EXCLUDED = new Set([
+  "0042_level_packs_p1_p8.sql", "0043_fix_vip_catalog.sql", "0044_reconcile_level_packs.sql",
+  "0054_civilizations.sql", "0055_mailbox_hunt_loot.sql"
+]);
+const PREVIEW_EXTENSION = "0057_hero_equipment_slots.sql";
+const FREE_TAIL = [
+  "0047_special_city_buildings.sql", "0048_world_monsters.sql",
+  "0049_monster_hunt_progress.sql", "0050_monster_hunt_marches.sql",
+  "0051_resource_expeditions.sql", "0052_resource_expedition_return_due_index.sql",
+  "0053_resource_expedition_overflow.sql"
+];
+const CANDIDATE = [
+  "0054_hero_summon_pity.sql", "0058_christmas_event.sql", "0059_monster_levels_30.sql",
+  "0060_new_player_founder.sql", "0061_vip_promotion_50.sql", "0062_troop_tiers_t11_t19.sql",
+  "0064_founder_eligibility_start.sql", "0065_march_scheduler_retry.sql",
+  "0066_monster_hunt_ladder_checks.sql", "0067_map_exploration_claims.sql"
+];
+const sameOrder = (a,b) => a.length === b.length && a.every((name,index) => name === b[index]);
+const sameSet = (a,b) => a.length === b.length && new Set(a).size === a.length &&
+  a.every(name => b.includes(name));
 export function canonicalHistory(files) {
   const expected = files.filter(n => /^\d{4}_.+\.sql$/.test(n)).sort();
   if (!expected.includes("0041_4x_industries_defenses_progression.sql")) throw new Error("Missing 0041 SQL source.");
@@ -53,7 +73,30 @@ export function canonicalHistory(files) {
       throw new Error("Missing historical migration files: " + number);
     }
   }
-  return expected;
+  // Match d1_preview_candidate_schema.py: never stage production/beta history.
+  // Recovered 0057 belongs to the Preview baseline, before candidate 0054.
+  if (!expected.includes(CANDIDATE[0])) return expected;
+  for (const name of [...PREVIEW_EXCLUDED, PREVIEW_EXTENSION, ...FREE_TAIL]) {
+    if (!expected.includes(name)) throw new Error("Missing reviewed Preview source: " + name);
+  }
+  const baseline = expected.filter(name => name.slice(0,4) <= "0053" && !PREVIEW_EXCLUDED.has(name));
+  const candidate = expected.filter(name => name.slice(0,4) > "0053" &&
+    !PREVIEW_EXCLUDED.has(name) && name !== PREVIEW_EXTENSION);
+  if (![7,8,9,10].includes(candidate.length) || !sameOrder(candidate,CANDIDATE.slice(0,candidate.length))) {
+    throw new Error("Unreviewed Preview candidate migration profile.");
+  }
+  return [...baseline, PREVIEW_EXTENSION, ...candidate];
+}
+function matchesReviewedHistory(history, expected) {
+  if (!expected.includes(CANDIDATE[0])) return sameOrder(history,expected);
+  const anchor = expected.indexOf(FREE_TAIL.at(-1));
+  const tail = [...FREE_TAIL, ...expected.slice(anchor+1)];
+  const prefixLength = expected.length - tail.length;
+  // Historical baseline order is not canonical in the live D1. Match the
+  // reviewed Python gate: exact unique baseline membership and exact suffix.
+  // The workflow additionally runs its full schema/FK/seed/empty-data proof.
+  return sameSet(history.slice(0,prefixLength), expected.slice(0,prefixLength)) &&
+    sameOrder(history.slice(prefixLength),tail);
 }
 export async function auditPreview({ fetchImpl, token, accountId, migrationFiles }) {
   const id = String(accountId || "").trim().replace(/^['"]|['"]$/g, "");
@@ -90,7 +133,7 @@ export async function auditPreview({ fetchImpl, token, accountId, migrationFiles
   }
   const ready = history.length === expected.length && historicalMissing.length === 0 &&
     unexpected.length === 0 && !duplicateNames &&
-    history.every((name,index) => name === expected[index]) &&
+    matchesReviewedHistory(history,expected) &&
     missingTables.length === 0 && playerCount === 0;
   return {
     mode: "read-only", database: "Preview", productionAccess: false, productionWrites: 0,
