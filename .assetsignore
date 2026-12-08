@@ -189,3 +189,7 @@ teleport-rules.cjs
 troop-tier-bonuses.cjs
 scripts/check-legacy-production-path.mjs
 deployment-maintenance.js
+
+# Server-only seasonal event modules (including transitive imports).
+christmas-preview-state.js
+christmas-preview-policy.js

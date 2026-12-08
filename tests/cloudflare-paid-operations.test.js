@@ -4,14 +4,21 @@ import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 
-test("readiness and preview workflows install dependencies without requiring a missing lock", async () => {
+test("readiness and preview preserve locked candidate installs and explicit legacy compatibility", async () => {
   for (const path of [
     ".github/workflows/cloudflare-paid-readiness.yml",
     ".github/workflows/prepare-preview-d1.yml"
   ]) {
     const workflow = await read(path);
     assert.match(workflow, /npm install --ignore-scripts --no-audit --no-fund/);
-    assert.doesNotMatch(workflow, /npm ci --ignore-scripts/);
+    if (path.endsWith("prepare-preview-d1.yml")) {
+      assert.ok(JSON.parse(await read("package-lock.json")).lockfileVersion >= 2);
+      assert.match(workflow, /if test -f package-lock\.json; then\s+npm ci --ignore-scripts --no-audit --no-fund/);
+      assert.match(workflow, /elif \[\[ "\$SELECTED_BRANCH" == "release\/one-shared-realm-early-access" \]\] && ! test -f migrations\/0054_hero_summon_pity\.sql; then\s+npm install --ignore-scripts --no-audit --no-fund/);
+      assert.match(workflow, /Lockfile obrigatório para a candidata\.["]\s+exit 1/);
+    } else {
+      assert.doesNotMatch(workflow, /npm ci --ignore-scripts/);
+    }
     assert.doesNotMatch(workflow, /cache:\s*npm/);
     assert.match(workflow, /main\|release\/one-shared-realm-early-access/);
     assert.match(workflow, /Branch não autorizada/);

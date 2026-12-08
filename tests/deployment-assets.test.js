@@ -80,3 +80,14 @@ test("maintenance shell scripts and server-side invalidation never ship as stati
   assert.ok(rules.has("scripts/eldoria-world-notify.js"));
  }
 });
+
+
+test("seasonal event backend and transitive policy never ship as static assets", async () => {
+  const betaIgnore = await readFile(new URL("../.assetsignore.beta", import.meta.url), "utf8");
+  for (const source of [ignore, betaIgnore]) {
+    const rules = new Set(source.split(/\r?\n/));
+    for (const name of ["christmas-preview-state.js", "christmas-preview-policy.js"]) {
+      assert.ok(rules.has(name), "Missing server-only exclusion: " + name);
+    }
+  }
+});
