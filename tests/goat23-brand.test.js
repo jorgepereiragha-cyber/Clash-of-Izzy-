@@ -12,9 +12,9 @@ test("portal shows Clash of Izzy as the visible game name", async () => {
   const portal = await read("portal.html");
   const title = portal.match(/<title>([^<]*)<\/title>/)[1];
   assert.match(title, /^Clash of Izzy/);
-  assert.match(portal, /<h1>Clash of Izzy<\/h1>/);
-  assert.doesNotMatch(portal, /<h1>GOAT/);
-  assert.doesNotMatch(portal, /<title>GOAT/);
+  assert.match(portal, /<h1>Clash of <span class="golden">Izzy<\/span><\/h1>/);
+  assert.doesNotMatch(portal, /CLASH OF IZZY/);
+  assert.doesNotMatch(portal, /GOAT 23|Clash of Eldoria/);
   // Links oficiais continuam apontando para o portal publicado.
   assert.ok(portal.includes("clash-of-izzy-portal.jorgepereiragha.workers.dev"));
 });
@@ -23,7 +23,7 @@ test("index entry page shows Clash of Izzy", async () => {
   const index = await read("index.html");
   assert.match(index, /<title>Clash of Izzy/);
   assert.match(index, /<h1>Clash of Izzy<\/h1>/);
-  assert.doesNotMatch(index, /<h1>GOAT/);
+  assert.doesNotMatch(index, /GOAT 23|Clash of Eldoria/);
 });
 
 test("android package stays com.clashofizzy.android in this phase", async () => {

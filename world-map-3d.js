@@ -903,7 +903,7 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
     if (worldSunLight) worldSunLight.castShadow = false;
     worldRoot.traverse(object => { if ("castShadow" in object) object.castShadow = false; });
     resize(); // Reapplies the low-end pixel budget and ratio cap.
-    console.warn("GOAT 23: qualidade reduzida para low (FPS médio: " + avg.toFixed(1) + ").");
+    console.warn("Clash of Izzy: qualidade reduzida para low (FPS médio: " + avg.toFixed(1) + ").");
     window.dispatchEvent(new CustomEvent("coi:quality-downgraded", { detail: { avg } }));
   }
 
@@ -1141,7 +1141,7 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
       canvas.addEventListener("webglcontextlost", event => {
         event.preventDefault();
         activateMapFallback();
-        console.warn("GOAT 23: WebGL do mapa indisponível; marcadores táticos continuam ativos.");
+        console.warn("Clash of Izzy: WebGL do mapa indisponível; marcadores táticos continuam ativos.");
       }, { once: true });
       resize();
       window.__coiWorldMap3D = {
@@ -1179,7 +1179,7 @@ import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualStat
       });
     } catch (error) {
       activateMapFallback();
-      console.warn("GOAT 23: mapa 3D não pôde iniciar; mantendo mapa tático acessível.", error);
+      console.warn("Clash of Izzy: mapa 3D não pôde iniciar; mantendo mapa tático acessível.", error);
     }
   }
 

@@ -24,11 +24,12 @@ test("os 47 retratos de expansão usam os símbolos que o elenco existente já r
     assert.ok(before.has(hero.portraitSymbol), hero.portraitSymbol);
     // Preservar a fonte original; só este título visível aprovado muda.
     const original = before.get(hero.portraitSymbol);
+    const originalWithNewBrand = original.replace("<title>GOAT 23 — ", "<title>Clash of Izzy — ");
     const expected = hero.key === "eldoria_gold_37"
-      ? original.replace("(Coroa de Eldoria)</title>", "(Coroa Real)</title>")
-      : original;
+      ? originalWithNewBrand.replace("(Coroa de Eldoria)</title>", "(Coroa Real)</title>")
+      : originalWithNewBrand;
     if (hero.key === "eldoria_gold_37") {
-      assert.notEqual(expected, original, "the explicit title migration must match the original");
+      assert.notEqual(expected, originalWithNewBrand, "the explicit title migration must match the original");
     }
     assert.equal(after.get(symbol),
       '<svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">' +

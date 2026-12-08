@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-const oldLabel=/\b(?:Clash of (?:Eldoria|Ozzy)|Eldoria|Ozzy)\b/i;
+const oldLabel=/\b(?:GOAT 23|Clash of (?:Eldoria|Ozzy)|Eldoria|Ozzy)\b/i;
 
 test("Clash of Izzy is visible and accessible in root and portal artwork",()=>{
  for(const path of ["logo.svg","favicon.svg","public-portal/favicon.svg","assets/art/landing-kingdom.svg","assets/art/events/siege-of-eldoria.svg","assets/art/heroes/portraits.svg"]){
@@ -11,7 +11,7 @@ test("Clash of Izzy is visible and accessible in root and portal artwork",()=>{
   assert.ok(text.length,path);
   for(const tag of text) assert.doesNotMatch(tag.replace(/<[^>]*>/g,""),oldLabel,path);
  }
- assert.match(read("logo.svg"),/<title[^>]*>Clash of Izzy<\/title>/);
+ assert.match(read("logo.svg"),/>CLASH OF<\/text>[\s\S]*>IZZY<\/text>/);
 });
 
 test("native loading and recovery use Clash of Izzy without changing the Android package",()=>{

@@ -11,7 +11,7 @@ test("site oficial e portal de propaganda compartilham marca real sem rotas de j
   ]);
   assert.equal(portal,publicPortal);
   assert.equal(publicCss,theme);
-  for(const text of ['class="hero"','class="gallery"',"Clash of Izzy",'<h1>Clash of Izzy</h1>',"--gold:#f5d893","@media(max-width:44rem)"]){
+  for(const text of ['class="hero"','class="gallery"',"Clash of",'class="golden"',"--gold:#f5d893","@media(max-width:44rem)"]){
     assert.ok(portal.includes(text),text);
   }
   assert.match(portal,/id="download-apk" aria-disabled="true"/);
@@ -65,6 +65,6 @@ test("telas internas exibem a marca Clash of Izzy", async () => {
   for (const path of ["admin.html","events.html","market.html","apoie.html","public-portal/apoie.html"]) {
     const html=await read(path);
     assert.match(html,/Clash of Izzy/i,path);
-    assert.doesNotMatch(html,/Clash of Eldoria/i,path);
+    assert.doesNotMatch(html,/GOAT 23|Clash of Eldoria/i,path);
   }
 });

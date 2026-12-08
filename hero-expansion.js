@@ -1277,7 +1277,7 @@ export const EXPANSION_HERO_IDENTITIES=Object.freeze(Object.fromEntries(EXPANSIO
  faction:hero.faction,
  aura:hero.aura,
  aura_label:"Insígnia de "+hero.name,
- lore:hero.name+" protege "+hero.faction+" e conduz os "+({infantaria:"defensores",arqueiro:"batedores",cavalaria:"cavaleiros",suporte:"aliados"}[hero.type])+" do reino do GOAT 23.",
+ lore:hero.name+" protege "+hero.faction+" e conduz os "+({infantaria:"defensores",arqueiro:"batedores",cavalaria:"cavaleiros",suporte:"aliados"}[hero.type])+" do reino do Clash of Izzy.",
  motto:hero.motto
 })])));
 export const EXPANSION_HERO_PORTRAITS=Object.freeze(EXPANSION_DATA.map(hero=>hero.portrait));
