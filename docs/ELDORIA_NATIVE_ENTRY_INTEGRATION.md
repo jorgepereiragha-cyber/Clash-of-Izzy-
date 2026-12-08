@@ -17,4 +17,4 @@ POST /api/game/nickname/availability, com a sessão existente do jogador e JSON 
 O contrato original informa somente parte dos campos; não retornar sucesso fictício nem criar segundo banco. O servidor atual é Workers/D1/Durable Objects, não SmartFoxServer 2X. Caso o cliente próprio precise de SFS, um runtime compatível separado e licenciado deve ser homologado, com autenticação, framing, TLS e persistência definidos. Não substituir o Worker atual por um JAR.
 
 ## Homologação
-Executar node --test tests/eldoria-nickname-availability.test.js, CI completa, teste D1 local e preview autenticado com duas contas sintéticas, concorrência na gravação do nome e teste físico do APK próprio. Não há deploy, alteração de flags, migração ou pagamento nesta PR.
+Executar node --test tests/nickname-availability.test.js, CI completa, teste D1 local e preview autenticado com duas contas sintéticas, concorrência na gravação do nome e teste físico do APK próprio. Não há deploy, alteração de flags, migração ou pagamento nesta PR.

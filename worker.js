@@ -1,6 +1,6 @@
 import { deploymentMaintenanceEnabled, deploymentMaintenanceResponse } from "./deployment-maintenance.js";
 import { recordRouteLatency, routeMetricsSnapshot } from "./scripts/route-metrics.js";
-import { checkNicknameAvailability } from "./eldoria-nickname-availability.js";
+import { checkNicknameAvailability } from "./nickname-availability.js";
 import {huntProgressView,huntCombatForKingdom} from "./monster-hunt-state.js";
 import {worldMonsterPreview, worldMonstersEnabled, monsterHuntAccountingEnabled} from "./world-monsters.js";
 import {parseWorldSector, readWorldSector} from "./world-map-sector.js";
