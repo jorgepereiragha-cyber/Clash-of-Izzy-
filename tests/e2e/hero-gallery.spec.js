@@ -233,13 +233,13 @@ test("gallery loads the supplied WebP and returns to SVG when one image fails", 
   ];
   await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),TOKEN);
   await page.route("**/api/game/state", route=>route.fulfill({json:{state}}));
-  await page.route("**/assets/art/heroes/merlin_arquimago.webp", route=>route.abort());
+  await page.route("**/assets/art/heroes/izzy-meridran-astrolume.webp", route=>route.abort());
   await page.goto("/equipment-ui.html");
   const cards=page.locator(".hero-roster-card");
   await expect(cards).toHaveCount(3);
   const king=cards.nth(1).locator("img.hero-roster-portrait");
   await king.scrollIntoViewIfNeeded();
-  await expect(king).toHaveAttribute("src","/assets/art/heroes/rei_artur.webp");
+  await expect(king).toHaveAttribute("src","/assets/art/heroes/izzy-arthelion-aurendal.webp");
   await expect.poll(()=>king.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
   await cards.nth(2).scrollIntoViewIfNeeded();
   await expect(cards.nth(2).locator("use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#mage");

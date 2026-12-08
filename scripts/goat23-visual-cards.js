@@ -7,10 +7,10 @@
 // 2x2 (ver integration/INTEGRATION.md); o caminho segue o padrão do repo.
 
 export const GOAT23_HERO_PORTRAITS = Object.freeze({
-  arqueiro_comum: "/assets/art/heroes/goat23-lyria-falcobruma.webp",
-  rei_artur: "/assets/art/heroes/goat23-arthelion-aurendal.webp",
-  merlin_arquimago: "/assets/art/heroes/goat23-meridran-astrolume.webp",
-  genghis_khan: "/assets/art/heroes/goat23-kharzun-ventobravo.webp",
+  arqueiro_comum: "/assets/art/heroes/izzy-lyria-falcobruma.webp",
+  rei_artur: "/assets/art/heroes/izzy-arthelion-aurendal.webp",
+  merlin_arquimago: "/assets/art/heroes/izzy-meridran-astrolume.webp",
+  genghis_khan: "/assets/art/heroes/izzy-kharzun-ventobravo.webp",
 });
 
 export const GOAT23_HEROES = Object.freeze([

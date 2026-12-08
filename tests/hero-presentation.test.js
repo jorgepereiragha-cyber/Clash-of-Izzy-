@@ -326,9 +326,9 @@ test("Valhalla cards expose their canonical roles and individual identity withou
 });
 
 test("quatro retratos em WebP têm arte local e símbolos SVG de reserva", async () => {
-  for (const [key, symbol] of Object.entries({arqueiro_comum:"archer",rei_artur:"arthur",merlin_arquimago:"mage",genghis_khan:"raider"})) {
+  for (const [key, symbol, file] of [["arqueiro_comum","archer","izzy-lyria-falcobruma.webp"],["rei_artur","arthur","izzy-arthelion-aurendal.webp"],["merlin_arquimago","mage","izzy-meridran-astrolume.webp"],["genghis_khan","raider","izzy-kharzun-ventobravo.webp"]]) {
     const card=heroView({hero_key:key});
-    assert.equal(card.portrait_webp,"/assets/art/heroes/"+key+".webp");
+    assert.equal(card.portrait_webp,"/assets/art/heroes/"+file);
     assert.equal(card.portrait_symbol,symbol);
     const bytes=await readFile(new URL(".."+card.portrait_webp,import.meta.url));
     assert.equal(bytes.toString("ascii",0,4),"RIFF");

@@ -8,7 +8,7 @@ const art = source("styles/goat23-game-art.css");
 
 test("game surfaces use the board and portal's same four optimized artworks", () => {
   for (const name of ["city", "worldmap", "hero", "king"]) {
-    const path = "assets/brand/goat23-" + name + ".webp";
+    const path = "assets/brand/izzy-" + name + ".webp";
     const bytes = read(path);
     assert.deepEqual(bytes, read("public-portal/" + path));
     assert.equal(bytes.toString("ascii",8,12), "WEBP");

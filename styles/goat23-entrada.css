@@ -1,7 +1,12 @@
 /* Jornada de Entrada — Clash of Izzy. Paleta travada: #101a2b / #14243a / #f5edda / #f2d18a. */
-#goat23Entrada{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:14px;background:#080e18e6;backdrop-filter:blur(6px)}
+/* Guia NÃO modal: a jornada orienta, mas nunca bloqueia os comandos do reino.
+   O contêiner é click-through (pointer-events:none) e só o cartão recebe
+   cliques. O cartão é uma faixa no topo — os controles do jogo (zoom da
+   cidade, construções, fazendas, embaixada, gráficos) ficam livres abaixo
+   dele, inclusive quando o navegador rola o alvo para a borda inferior. */
+#goat23Entrada{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;justify-content:center;padding:10px 14px;pointer-events:none}
 #goat23Entrada[hidden]{display:none}
-.goat23-entrada-card{width:min(920px,100%);max-height:min(640px,92vh);overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);background:linear-gradient(145deg,#1b3049,#101d30);border:1px solid #80643b;border-radius:16px;box-shadow:0 18px 50px #000a}
+.goat23-entrada-card{width:min(920px,100%);max-height:min(520px,44vh);overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);background:linear-gradient(145deg,#1b3049,#101d30);border:1px solid #80643b;border-radius:16px;box-shadow:0 18px 50px #000a;pointer-events:auto}
 .goat23-entrada-art{min-height:320px;background:#14243a center/cover no-repeat}
 .goat23-entrada-art--sigla{background:radial-gradient(ellipse at 50% 30%,#395779,#101a2b 70%)}
 .goat23-entrada-copy{padding:22px;display:grid;gap:12px;align-content:start;color:#f5edda}

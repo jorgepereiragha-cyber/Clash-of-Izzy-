@@ -8,7 +8,7 @@
   "use strict";
   const FLOW = [
     { id: "E1", title: "A entradinha", text: "Seu reino amanhece. Toque em Entrar no reino.", target: null },
-    { id: "E2", title: "O herói", text: "Este é o seu comandante. Escolha o nome do reino.", target: "#nicknameForm", art: "/assets/art/entrada/goat23-entrada-comandante.webp" },
+    { id: "E2", title: "O herói", text: "Este é o seu comandante. Escolha o nome do reino.", target: "#nicknameForm", art: "/assets/art/entrada/izzy-entrada-comandante.webp" },
     { id: "E3", title: "O login do jogador", text: "Proteja seu reino: Google, usuário e senha — ou jogue agora e proteja depois.", target: "/account.html" },
     { id: "E4", title: "A interface do castelo", text: "Recursos, castelo, prestígio, poder e exército — tudo com número, nada com '—'.", target: "#coiRoyalJourney" },
     { id: "E5", title: "O castelo", text: "Evolua a Fazenda: é a primeira missão e o primeiro passo do tutorial.", target: "#buildings" },
@@ -41,7 +41,7 @@
     card.className = "goat23-entrada-card";
     const art = document.createElement("div");
     art.className = "goat23-entrada-art";
-    if (step === 0) art.style.backgroundImage = "url(/assets/art/entrada/goat23-entrada-splash.webp)";
+    if (step === 0) art.style.backgroundImage = "url(/assets/art/entrada/izzy-entrada-splash.webp)";
     else if (item.art) art.style.backgroundImage = "url(" + item.art + ")";
     else art.classList.add("goat23-entrada-art--sigla");
     const copy = document.createElement("div");

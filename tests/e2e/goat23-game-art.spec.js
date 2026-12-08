@@ -1,5 +1,5 @@
 import {test,expect} from "@playwright/test";
-const assets = {city:"goat23-city.webp",world:"goat23-worldmap.webp",heroes:"goat23-hero.webp",throne:"goat23-king.webp"};
+const assets = {city:"izzy-city.webp",world:"izzy-worldmap.webp",heroes:"izzy-hero.webp",throne:"izzy-king.webp"};
 async function hasArt(page, locator, id) {
   await expect(locator).toBeVisible();
   await expect(locator).toHaveCSS("background-image",new RegExp(assets[id]));

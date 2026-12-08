@@ -29,6 +29,8 @@ main,.site-nav{width:min(74rem,calc(100% - 1rem));margin-inline:auto}
 main{margin-bottom:1rem}
 .hero{position:relative;border:1px solid var(--line);border-radius:.75rem;overflow:hidden;background:#101520}
 .hero picture img{display:block;width:100%;height:auto;aspect-ratio:1200/630;object-fit:cover}
+.intro{padding:clamp(1.3rem,6vw,4rem);max-width:38rem}
+.intro p{margin:.65rem 0 1.2rem;font-size:clamp(1rem,2vw,1.25rem)}
 .download{position:absolute;left:27.2%;top:74%;width:45.6%;height:17.7%;min-height:44px;border-radius:2rem;background:transparent;color:white;text-decoration:none}
 .download[aria-disabled="true"]{background:rgba(16,21,32,.53);cursor:default}
 .download[href]:hover{background:rgba(255,234,161,.14)}
@@ -47,9 +49,13 @@ main{margin-bottom:1rem}
 <body>
 <nav class="site-nav" aria-label="Identidade do site"><a href="/portal.html">Clash of Izzy</a></nav>
 <main>
+<div class="intro">
+<h1>Clash of <span class="golden">Izzy</span></h1>
+<p>Estratégia medieval para Android.</p>
+</div>
 <header class="hero">
 <h1 class="sr-only">Clash of <span class="golden">Izzy</span></h1>
-<picture><source type="image/webp" srcset="/assets/brand/izzy-download-capa.webp"><img src="/assets/brand/goat23-king.webp" width="1200" height="630" alt="Clash of Izzy: heróis diante dos castelos do reino." fetchpriority="high"></picture>
+<picture><source type="image/webp" srcset="/assets/brand/izzy-download-capa.webp"><img src="/assets/brand/izzy-king.webp" width="1200" height="630" alt="Clash of Izzy: heróis diante dos castelos do reino." fetchpriority="high"></picture>
 <a class="download" id="download-apk" aria-disabled="true" aria-label="Baixar APK Android" tabindex="-1"><span class="sr-only">Baixar APK Android</span></a>
 </header>
 <div class="actions">
@@ -58,6 +64,15 @@ main{margin-bottom:1rem}
       <a id="release-status-link" class="checksum" href="https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases" rel="noopener noreferrer">Consultar publicações oficiais</a>
       <a id="checksum-link" hidden class="checksum">Verificar SHA-256 do APK oficial</a>
 </div>
+<section aria-labelledby="arte">
+<h2 id="arte">Artes do reino</h2>
+<div class="gallery">
+<figure><img src="/assets/brand/izzy-worldmap.webp" alt="Mapa ilustrado com montanhas, rio e castelos." loading="lazy"><figcaption>Mapa do mundo</figcaption></figure>
+<figure><img src="/assets/brand/izzy-city.webp" alt="Cidade medieval com muralhas, rio e ponte." loading="lazy"><figcaption>Cidade</figcaption></figure>
+<figure><img src="/assets/brand/izzy-hero.webp" alt="Castelo dourado em uma colina, cercado por um dragão." loading="lazy"><figcaption>Castelo e dragão</figcaption></figure>
+</div>
+</section>
+<footer>Clash of Izzy</footer>
 </main>
 <script>
 (() => {
