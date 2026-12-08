@@ -11,6 +11,9 @@ CANDIDATE = (
     "0060_new_player_founder.sql", "0061_vip_promotion_50.sql", "0062_troop_tiers_t11_t19.sql",
     "0064_founder_eligibility_start.sql",
 )
+RETRY_MIGRATION = "0065_march_scheduler_retry.sql"
+CANDIDATE_WITH_RETRY = (*CANDIDATE, RETRY_MIGRATION)
+RETRY_TABLE = "march_scheduler_retry"
 SKIP_SCHEMA = {"table:d1_migrations", "table:_cf_KV"}
 EMPTY_TABLES = (
     "players", "kingdoms", "kingdom_buildings", "player_accounts", "army_units", "marches",
@@ -18,7 +21,8 @@ EMPTY_TABLES = (
     "purchase_requests", "mercadopago_orders", "vip_promo_purchases",
 )
 EMPTY_QUERIES = {name: "SELECT COUNT(*) AS total FROM " + name for name in EMPTY_TABLES}
-pre.ALLOWED.update(EMPTY_QUERIES.values())
+RETRY_EMPTY_QUERY = "SELECT COUNT(*) AS total FROM " + RETRY_TABLE
+pre.ALLOWED.update((*EMPTY_QUERIES.values(), RETRY_EMPTY_QUERY))
 
 def checkout_has_candidate():
     return (pre.ROOT / "migrations" / CANDIDATE[0]).is_file()
@@ -34,8 +38,15 @@ def connect_reference():
     db.commit()
     return db
 
-def apply_candidate_locally(db):
-    for name in CANDIDATE:
+def checkout_profile():
+    extra = tuple(sorted(f.name for f in (pre.ROOT / "migrations").glob("*.sql") if f.name[:4] > "0053"))
+    free.require(extra in (CANDIDATE, CANDIDATE_WITH_RETRY), "Candidate migration list no longer matches the reviewed profile")
+    return extra
+
+def apply_candidate_locally(db, profile=None):
+    if profile is None:
+        profile = checkout_profile()
+    for name in profile:
         sql = (pre.ROOT / "migrations" / name).read_text(encoding="utf8")
         # D1 keeps SQLite FK checks enabled inside transactions.
         sql = re.sub(r"(?im)^\s*PRAGMA\s+foreign_keys\s*=\s*(?:OFF|ON)\s*;", "", sql)
@@ -52,35 +63,45 @@ def reader(db):
 def schema_without_platform_tables(query):
     return {key: value for key, value in free.schema(query).items() if key not in SKIP_SCHEMA}
 
-def expected_full_profile():
-    # A different or newly extended checkout must receive a new reviewed profile.
-    extra = sorted(f.name for f in (pre.ROOT / "migrations").glob("*.sql") if f.name[:4] > "0053")
-    free.require(tuple(extra) == CANDIDATE, "Candidate migration list no longer matches the reviewed profile")
+def expected_full_profile(profile=None):
+    target = checkout_profile()
+    profile = target if profile is None else profile
+    free.require(profile in (CANDIDATE, target), "Unreviewed candidate profile")
     with connect_reference() as local:
-        apply_candidate_locally(local)
+        apply_candidate_locally(local, profile)
         q = reader(local)
         free.require(not q(recovery.FK), "Candidate reference has foreign-key violations")
         return schema_without_platform_tables(q), q(free.SEEDS)
 
 def inspect_candidate(query):
-    expected_schema, expected_seeds = expected_full_profile()
+    return inspect_profile(query, checkout_profile())
+
+def inspect_profile(query, profile):
+    expected_schema, expected_seeds = expected_full_profile(profile)
     history = [row["name"] for row in query(pre.HISTORY)]
-    n = len(CANDIDATE)
-    free.require(tuple(history[-n:]) == CANDIDATE and free.expected_history(history[:-n], True),
-                 "Preview must contain the exact free baseline and all seven candidate migrations")
+    n = len(profile)
+    free.require(tuple(history[-n:]) == profile and free.expected_history(history[:-n], True),
+                 "Preview must contain the exact free baseline and all reviewed candidate migrations")
     free.require(not query(recovery.FK), "Foreign-key violations in Preview")
     actual = schema_without_platform_tables(query)
     drift = sorted(k for k in set(actual) | set(expected_schema) if actual.get(k) != expected_schema.get(k))
     free.require(not drift, "Preview schema drift: " + ", ".join(drift))
     free.require(query(free.SEEDS) == expected_seeds, "Preview monster seeds differ from candidate")
     counts = {name: query(sql)[0]["total"] for name, sql in EMPTY_QUERIES.items()}
+    if profile == CANDIDATE_WITH_RETRY:
+        counts[RETRY_TABLE] = query(RETRY_EMPTY_QUERY)[0]["total"]
     free.require(all(count == 0 for count in counts.values()), "Preview must not contain players or payment data")
     return {"history": history, "counts": counts, "profile": "candidate"}
 
 def inspect_before_prepare(query):
-    """Only an exact, empty 0053 baseline or exact candidate may proceed."""
+    """Only reviewed, exact, empty profiles may proceed; no downgrade."""
+    target = checkout_profile()
     history = [row["name"] for row in query(pre.HISTORY)]
     if not free.expected_history(history, True):
+        n = len(CANDIDATE)
+        if target == CANDIDATE_WITH_RETRY and tuple(history[-n:]) == CANDIDATE and free.expected_history(history[:-n], True):
+            result = inspect_profile(query, CANDIDATE)
+            return {**result, "profile": "candidate-before-retry"}
         return inspect_candidate(query)
     with connect_reference() as baseline:
         reference = reader(baseline)
@@ -123,7 +144,30 @@ def self_test():
         else:
             raise AssertionError("Altered baseline could be migrated")
         db.execute("DROP TABLE unexpected_table")
-        apply_candidate_locally(db)
+        target = checkout_profile()
+        apply_candidate_locally(db, CANDIDATE)
+        if target == CANDIDATE_WITH_RETRY:
+            reject("exact free baseline")
+            assert inspect_before_prepare(q)["profile"] == "candidate-before-retry"
+            db.execute("CREATE TABLE unexpected_table (id INTEGER PRIMARY KEY)")
+            try:
+                inspect_before_prepare(q)
+            except RuntimeError as error:
+                assert "schema drift" in str(error)
+            else:
+                raise AssertionError("Drift in seven-migration profile accepted")
+            db.execute("DROP TABLE unexpected_table")
+            apply_candidate_locally(db, (RETRY_MIGRATION,))
+            # Even a synthetic retry record must be rejected before remote preparation.
+            db.execute("PRAGMA foreign_keys=OFF")
+            db.commit()
+            db.execute("PRAGMA foreign_keys=OFF")
+            db.execute("INSERT INTO march_scheduler_retry VALUES (999999, 1)")
+            db.commit()
+            db.execute("PRAGMA foreign_keys=ON")
+            reject("Foreign-key violations")
+            db.execute("DELETE FROM march_scheduler_retry")
+            db.commit()
         assert inspect_before_prepare(q)["profile"] == "candidate"
         assert inspect_candidate(q)["profile"] == "candidate"
         db.execute("CREATE TABLE unexpected_table (id INTEGER PRIMARY KEY)")
@@ -137,7 +181,7 @@ def self_test():
         db.execute("DELETE FROM players")
         db.execute("DELETE FROM d1_migrations WHERE name=?", (CANDIDATE[0],))
         reject("exact free baseline")
-    print("Candidate Preview: exact 7-migration schema accepted; legacy, drift, mutated seeds and occupied DB rejected.")
+    print(f"Candidate Preview: exact {len(checkout_profile())}-migration schema accepted; unknown history, drift, mutated seeds and occupied DB rejected.")
 
 if __name__ == "__main__":
     self_test()
