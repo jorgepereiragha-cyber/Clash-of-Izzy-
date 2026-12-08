@@ -5,8 +5,13 @@ export function readCapacityConfig(env={}){
  const read=(name,fallback)=>{const raw=env[name]??String(fallback);if(!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw)))throw Error("Invalid "+name);return Number(raw)};
  const players=read("PLAYERS",900);
  if(![100,300,600,900].includes(players))throw Error("PLAYERS must be 100, 300, 600 or 900");
- const settlements=read("SETTLEMENTS",Math.ceil(players/6)),reconnects=read("RECONNECTS",players/2),seconds=read("SOAK_SECONDS",players===900?1800:900);
- if(settlements!==Math.ceil(players/6)||reconnects!==players/2||seconds<(players===900?1800:900)||seconds>3600)throw Error("Invalid or weakened stage gate");
+ const mode=env.CAPACITY_REQUIRE_24H??"false";
+ if(mode!=="true"&&mode!=="false")throw Error("Invalid CAPACITY_REQUIRE_24H");
+ const longSoak=mode==="true"&&players===900;
+ const minimumSeconds=longSoak?86400:players===900?1800:900;
+ const maximumSeconds=longSoak?86400:3600;
+ const settlements=read("SETTLEMENTS",Math.ceil(players/6)),reconnects=read("RECONNECTS",players/2),seconds=read("SOAK_SECONDS",minimumSeconds);
+ if(settlements!==Math.ceil(players/6)||reconnects!==players/2||seconds<minimumSeconds||seconds>maximumSeconds)throw Error("Invalid or weakened stage gate");
  const sha=env.EXPECTED_SHA,database=env.EXPECTED_BETA_UUID;
  if(!/^[a-f0-9]{40}$/.test(sha??"")||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(database??""))throw Error("Exact approved SHA and beta UUID required");
  const heartbeatP95=read("HEARTBEAT_P95_MS",300),heartbeatP99=read("HEARTBEAT_P99_MS",600);
