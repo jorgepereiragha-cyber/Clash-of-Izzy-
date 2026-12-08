@@ -79,6 +79,15 @@ jobs:
           assert 'steps.get(name)=="success"' in s and 'steps.get(readonly_guard)=="skipped"' in s
           proof=s.rsplit("\n      - name: Exigir provas aprovadas",1)[1].split("\n      - name: Preparar exclusivamente",1)[0]
           assert ("inputs.audit_only == false") in proof and "GH_TOKEN" in proof
+          preview=pathlib.Path(".github/workflows/4x-preview-http-smoke.yml").read_text()
+          live=preview.split("\n  live-preview:\n",1)[1].split("\n  require-remote-proof:\n",1)[0]
+          required=proof.split('require_proof("PREVIEW_PROOF_RUN_ID","4x-preview-http-smoke.yml","live-preview",[',1)[1].split("])",1)[0]
+          required_names=json.loads("["+required+"]")
+          actual_names=re.findall(r"^      - name: (.+)$",live,re.M)
+          assert len(required_names)>=5 and len(set(required_names))==len(required_names)
+          assert all(actual_names.count(name)==1 for name in required_names),"Etapa obrigatoria do Preview divergente"
+          assert "Travar o SHA da candidata antes de ler credenciais" in required_names
+          assert "Confirmar schema autorizado e ausencia de jogadores antes de testar" in required_names
           post=s.rsplit("- name: Verificar troca congelada sem reabrir o jogo",1)[1]
           assert 'EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-frozen-worker-cutover.mjs' in post
           assert 'EXPECTED_ELDORIA_SHA="$APPROVED_PREVIOUS_SHA" node scripts/check-frozen-worker-cutover.mjs' in s
@@ -156,7 +165,8 @@ jobs:
               print(key+" aprovado no SHA "+target+" (run "+rid+")")
           require_proof("PREVIEW_PROOF_RUN_ID","4x-preview-http-smoke.yml","live-preview",[
               "Validar autorizacao explicita do Preview antes de carregar credenciais",
-              "Confirmar schema gratuito 0053 e ausencia de jogadores antes de testar",
+              "Travar o SHA da candidata antes de ler credenciais",
+              "Confirmar schema autorizado e ausencia de jogadores antes de testar",
               "Provar coleta e retorno com perfil de producao em D1 local isolado",
               "Iniciar Worker remotamente, testar API real e encerrar o runner"])
           require_proof("MAINTENANCE_PROOF_RUN_ID","4x-preview-http-smoke.yml","Provar pausa e retomada com cron real (somente Preview)",[
