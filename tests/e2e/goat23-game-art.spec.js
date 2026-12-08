@@ -12,7 +12,7 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
   await page.addInitScript(()=>{ localStorage.setItem("coi_game_token","goat23-art-test");localStorage.setItem("coi_graphics_preference","2d"); });
   // Synthetic QA state: exercises the actual renderers, not live player data.
   const kael={hero_key:"kael_sunwarden",name:"Kael",title:"Guardião do Sol",rarity:"blue",rarity_label:"Azul · Raro",level:1,max_level:50,stars:1,max_stars:6,fragments:0,fragments_to_next:10,stats:{hp:1400,attack:250,defense:180,speed:64},combat_bonuses:{attackPercent:0.99,defensePercent:0.77,healthPercent:0.45,criticalChancePercent:0.07},skill:"Lâmina Solar",skill_description:"Golpe de luz que fortalece a linha de frente",skill_power:2.1,portrait_symbol:"kael",portrait_alt:"Kael — Guardião do Sol"};
-  const merlin={...kael,hero_key:"merlin_arquimago",name:"Merlin",title:"O Arquimago Supremo",rarity:"purple",rarity_label:"Roxo · Épico",max_level:70,max_stars:7,stats:{hp:2800,attack:650,defense:250,speed:65},combat_bonuses:{attackPercent:0.99,defensePercent:0.23,healthPercent:0.23,criticalChancePercent:0.45},skill:"Meteoro Ancestral",skill_description:"Invoca destruição dos céus",skill_power:5,portrait_symbol:"mage",portrait_alt:"Merlin — O Arquimago Supremo"};
+  const merlin={...kael,hero_key:"merlin_arquimago",name:"Merlin",title:"O Arquimago Supremo",rarity:"purple",rarity_label:"Roxo · Épico",max_level:70,max_stars:7,stats:{hp:2800,attack:650,defense:250,speed:65},combat_bonuses:{attackPercent:0.99,defensePercent:0.23,healthPercent:0.23,criticalChancePercent:0.45},skill:"Meteoro Ancestral",skill_description:"Invoca destruição dos céus",skill_power:5,portrait_symbol:"mage",portrait_webp:"/assets/art/heroes/merlin_arquimago.webp",portrait_alt:"Merlin — O Arquimago Supremo"};
   await page.route("**/api/game/state",route=>route.fulfill({json:{state:{
     kingdom:{id:77,kingdom_name:"GOAT QA",food:20000,wood:15000,stone:1300,iron:1000,gold:15000,castle_level:20,map_x:0,map_z:0},
     player:{name:"QA",gems:1000},alliance:{tag:"QA"},troops:[],territories:[
@@ -102,7 +102,10 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
   await expect(roster.locator(".hero-roster-card")).toHaveCount(2);
   await expect(roster.locator(".hero-roster-name")).toHaveText(["Kael","Merlin"]);
   await expect(roster.locator(".hero-roster-portrait use").first()).toHaveAttribute("href",/portraits\.svg#kael$/);
-  await expect(roster.locator(".hero-roster-portrait use").last()).toHaveAttribute("href",/portraits\.svg#mage$/);
+  const merlinArt=roster.locator("img.hero-roster-portrait");
+  await expect(merlinArt).toHaveAttribute("src","/assets/art/heroes/merlin_arquimago.webp");
+  await merlinArt.scrollIntoViewIfNeeded();
+  await expect.poll(()=>merlinArt.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
   await roster.screenshot({path:`test-results/visual-preview/goat23-herois-carregados-fixture-${width}.png`,animations:"disabled"});
   await page.goto("/market.html");
   await expect(page.locator("#market-status")).toContainText("Mercado sincronizado");
