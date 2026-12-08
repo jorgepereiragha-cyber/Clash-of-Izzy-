@@ -1,4 +1,4 @@
-name: Provar atomicidade REST D1 Preview Eldoria
+name: Provar atomicidade REST D1 Preview do Clash of Izzy
 on:
   workflow_dispatch:
   push:

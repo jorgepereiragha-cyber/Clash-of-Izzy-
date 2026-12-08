@@ -1,9 +1,5 @@
 # Clash of Izzy
 
-**Status verificado em 22/11/2026:** código e CI aprovados na `main` (PR #277), mas a auditoria remota mais recente retornou **HTTP 503** por três tabelas D1 ainda não criadas. A recuperação 0037–0039 foi comprovada com Wrangler em banco local sintético, **não executada em produção**; use somente o [reparo D1 protegido](https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/actions/workflows/repair-production-d1-core.yml). Depois de comprovar `GET /api/health` como HTTP 200, use o [deploy Worker-only protegido](https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/actions/workflows/deploy-worker-only.yml). O **APK oficial assinado ainda não foi publicado**; o APK interno de teste não equivale à distribuição comercial. A publicação e os recebimentos comerciais permanecem bloqueados.
-
-Veja [guia de distribuição](docs/DISTRIBUICAO_APK_OFICIAL.md), [auditoria da candidata](docs/AUDITORIA_COMPLETA_2026-11-21.md) [monetização segura](docs/MONETIZACAO_SEGURA.md) e [status auditado do lançamento](docs/STATUS_LANCAMENTO_ANDROID.md).
-
 Jogo de estratégia medieval com interface Web 3D, API em Cloudflare Workers e persistência em Cloudflare D1.
 
 - 🧭 **Manual mestre v2.0 — integração ordenada:** [docs/MANUAL_V2_INTEGRACAO_ORDENADA.md](docs/MANUAL_V2_INTEGRACAO_ORDENADA.md)
@@ -12,12 +8,11 @@ Jogo de estratégia medieval com interface Web 3D, API em Cloudflare Workers e p
 
 - **Site de divulgação Android:** [Clash of Izzy](https://clash-of-izzy.jorgepereiragha.workers.dev)
 - **Portal isolado:** [Clash of Izzy — instalação](https://clash-of-izzy-portal.jorgepereiragha.workers.dev)
-- **APK oficial:** [GitHub Releases](https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases) — nenhuma release assinada disponível na última auditoria.
-- 📘 **Relatório oficial:** [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)
-- ⚙️ **Deploy Cloudflare atualizado e validado (22/11/2026):** [GitHub Actions — run #45018496723](https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/actions/runs/45018496723) — migrações remotas 0031–0035, Worker/assets, auditoria de schema Android e smoke test de produção aprovados. Bookmark de recuperação D1 arquivado como artifact da execução.
-- ✅ **CI validada (22/11/2026):** [GitHub Actions — run #45018277023](https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/actions/runs/45018277023)
+- **APK oficial:** [GitHub Releases](https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases).
+- **Verificação:** [GitHub Actions](https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/actions) e [saúde do jogo](https://clash-of-izzy.jorgepereiragha.workers.dev/api/health). Um commit na `main` não comprova que está em produção.
+- **Histórico e recuperação:** [notas de versão](docs/RELEASE_NOTES.md) e [protocolo de publicação segura](docs/PROTOCOLO_RELEASE_SEGURO_2026-11-22.md).
 
-Histórico: Release Visual Premium e Gravador Cinematográfico publicada em 16/11/2026. O deploy final aprovou 224 testes automatizados, publicação do Worker/assets e smoke test de produção. O cache atual do Service Worker na branch `main` auditada é v26. A validação automática confirma que os módulos do gravador estão publicados; a gravação física pós-deploy no Android continua sendo uma conferência recomendada.
+Use **Clash of Izzy** nos nomes exibidos. Preserve os identificadores persistidos, as migrações aplicadas, URLs consumidas pelo APK e os nomes de bindings até existir um plano explícito de compatibilidade e reversão. As cópias do portal servidas por Workers distintos devem continuar equivalentes.
 
 ## Desenvolvimento local
 

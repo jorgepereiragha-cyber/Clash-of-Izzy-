@@ -193,3 +193,7 @@ deployment-maintenance.js
 # Server-only seasonal event modules (including transitive imports).
 christmas-preview-state.js
 christmas-preview-policy.js
+
+# Android art sources and internal integration notes are not game web assets.
+android/**
+integration/**

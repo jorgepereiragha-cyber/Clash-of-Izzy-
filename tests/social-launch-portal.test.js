@@ -20,3 +20,12 @@ test("minimal portal preserves sharing metadata without visible social menus or 
  assert.doesNotMatch(portal,/NUBANK_PIX_KEY|MP_ACCESS_TOKEN|paymentReference/);
  assert.match(portal,/og:image/);
 });
+
+test("official landing and both portal copies use only the official browser title", () => {
+  for (const path of ["index.html", "portal.html", "public-portal/portal.html"]) {
+    const html = read(path);
+    assert.deepEqual([...html.matchAll(/<title>([^<]*)<\/title>/gi)].map(match => match[1]), ["Clash of Izzy Oficial"], path);
+    assert.match(html, /<meta property="og:title" content="Clash of Izzy Oficial">/);
+    assert.match(html, /<meta name="twitter:title" content="Clash of Izzy Oficial">/);
+  }
+});

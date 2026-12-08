@@ -1,4 +1,4 @@
-name: Legado Eldoria auto-release (desativado)
+name: Clash of Izzy — disparo automático aposentado (desativado)
 
 # Workflow antigo aposentado: nunca disparar deploy por workflow_run ou commit marcador.
 # Use Cloudflare Paid Readiness (read-only) e, apos os gates comerciais,
