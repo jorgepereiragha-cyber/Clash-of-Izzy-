@@ -60,3 +60,26 @@ test("candidate Preview requires exact SHA and schema before starting the remote
   assert.match(live, /smoke_schema\.inspect\(query, expected, seeds\)/);
   assert.doesNotMatch(live, /d1 migrations apply[^\n]*--remote/);
 });
+
+test("candidate schema preparation pins the approved commit and validates the empty Preview before writing", async () => {
+  const yaml = await read(".github/workflows/prepare-preview-d1.yml");
+  const ordered = [
+    'test "$(git rev-parse HEAD)" = "$APPROVED_SHA"',
+    "RAW_CLOUDFLARE_API_TOKEN:",
+    'recovery.remote_binding("preview", token, account)',
+    "candidate.inspect_before_prepare(query)",
+    "d1 migrations apply PREVIEW_DB --remote",
+    "candidate.inspect_candidate(query)",
+  ].map(value => yaml.indexOf(value));
+  assert.ok(ordered.every((value, index) => value >= 0 && (index === 0 || value > ordered[index-1])));
+  assert.match(yaml, /test "\$SELECTED_BRANCH" = "main"/);
+  assert.doesNotMatch(yaml, /d1 migrations apply clash-of-izzy-db --remote/);
+});
+
+test("Preview preparation and remote smoke share one concurrency lock", async () => {
+  const files = ["prepare-preview-d1.yml", "4x-preview-http-smoke.yml"];
+  const configs = await Promise.all(files.map(file => read(".github/workflows/" + file)));
+  for (const yaml of configs) {
+    assert.match(yaml,/^concurrency:\n  group: clash-of-izzy-preview-d1-migrations\n  cancel-in-progress: false$/m);
+  }
+});

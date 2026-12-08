@@ -31,7 +31,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: coi-4x-preview-remote-live-smoke
+  group: clash-of-izzy-preview-d1-migrations
   cancel-in-progress: false
 jobs:
   preview-schema-proof:

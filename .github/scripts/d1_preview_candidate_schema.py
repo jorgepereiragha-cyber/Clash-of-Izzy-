@@ -77,6 +77,21 @@ def inspect_candidate(query):
     free.require(all(count == 0 for count in counts.values()), "Preview must not contain players or payment data")
     return {"history": history, "counts": counts, "profile": "candidate"}
 
+def inspect_before_prepare(query):
+    """Only an exact, empty 0053 baseline or exact candidate may proceed."""
+    history = [row["name"] for row in query(pre.HISTORY)]
+    if not free.expected_history(history, True):
+        return inspect_candidate(query)
+    with connect_reference() as baseline:
+        reference = reader(baseline)
+        free.require(schema_without_platform_tables(query) == schema_without_platform_tables(reference),
+                     "Preview baseline schema drift: refusing migration")
+        free.require(query(free.SEEDS) == reference(free.SEEDS), "Preview baseline seeds differ")
+    free.require(not query(recovery.FK), "Foreign-key violations in Preview baseline")
+    counts = {name: query(sql)[0]["total"] for name, sql in EMPTY_QUERIES.items() if name != "vip_promo_purchases"}
+    free.require(all(count == 0 for count in counts.values()), "Preview must not contain players or payment data")
+    return {"history": history, "counts": counts, "profile": "baseline-0053"}
+
 def self_test():
     if not checkout_has_candidate():
         print("Candidate profile unavailable in this checkout; legacy coverage runs separately.")
@@ -91,7 +106,25 @@ def self_test():
             else:
                 raise AssertionError("Unsafe Preview accepted: " + reason)
         reject("exact free baseline")
+        assert inspect_before_prepare(q)["profile"] == "baseline-0053"
+        db.execute("INSERT INTO players(player_id,name) VALUES ('fixture','synthetic')")
+        try:
+            inspect_before_prepare(q)
+        except RuntimeError as error:
+            assert "players or payment" in str(error)
+        else:
+            raise AssertionError("Occupied baseline could be migrated")
+        db.execute("DELETE FROM players")
+        db.execute("CREATE TABLE unexpected_table (id INTEGER PRIMARY KEY)")
+        try:
+            inspect_before_prepare(q)
+        except RuntimeError as error:
+            assert "schema drift" in str(error)
+        else:
+            raise AssertionError("Altered baseline could be migrated")
+        db.execute("DROP TABLE unexpected_table")
         apply_candidate_locally(db)
+        assert inspect_before_prepare(q)["profile"] == "candidate"
         assert inspect_candidate(q)["profile"] == "candidate"
         db.execute("CREATE TABLE unexpected_table (id INTEGER PRIMARY KEY)")
         reject("schema drift")
