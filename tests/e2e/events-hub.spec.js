@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 const SESSION_TOKEN = "playwright-events-fixture-session";
 
-test("hub de sete eventos funciona em viewport Android estreito e identifica prêmios previstos", async ({ page }) => {
+test("hub de oito eventos funciona em viewport Android estreito e identifica prêmios previstos", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.addInitScript(token => {
     window.localStorage.setItem("coi_game_token", token);
@@ -29,7 +29,8 @@ test("hub de sete eventos funciona em viewport Android estreito e identifica pr�
   }));
 
   await page.goto("/events.html");
-  await expect(page.locator("#worldEventGrid .world-event-card")).toHaveCount(7);
+  await expect(page.locator("#worldEventGrid .world-event-card")).toHaveCount(8);
+  await expect(page.locator('[data-event-key="festa_luzes_inverno"]')).toBeVisible();
   await expect(page.locator('[data-event-key="angel_of_death"] .world-event-status')).toHaveText("Em andamento");
   await expect(page.locator('[data-event-key="valhalla"] .world-event-status')).toHaveText("Desativado no servidor");
   await expect(page.locator('[data-event-key="shiva"]')).toContainText("Prévia de prêmios");
@@ -53,7 +54,7 @@ test("hub de sete eventos funciona em viewport Android estreito e identifica pr�
   }));
   const missingImages = imageResults.filter(image => !image.complete || image.naturalWidth === 0).length;
   expect(layout.documentWidth).toBeLessThanOrEqual(layout.width + 1);
-  expect(layout.cardCount).toBe(7);
+  expect(layout.cardCount).toBe(8);
   expect(missingImages).toBe(0);
 });
 
@@ -80,7 +81,7 @@ test("calendário diário aparece apenas quando o servidor o fornece e anuncia o
  progress="completed";
  await page.locator("#refresh").click();
  await expect(calendar).toContainText("Objetivo concluído no servidor.");
- await expect(page.locator("#worldEventGrid .world-event-card")).toHaveCount(7);
+ await expect(page.locator("#worldEventGrid .world-event-card")).toHaveCount(8);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  enabled=false;
  await page.locator("#refresh").click();
