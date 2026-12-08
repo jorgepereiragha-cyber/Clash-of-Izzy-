@@ -296,7 +296,7 @@ test("shell v53 mantém fallback se o manifesto 3D estiver indisponível", async
   assert.equal(h.stores.get(SHELL_CACHE).has("/offline.html"), true);
 });
 
-test("GOAT 23 visual revision replaces old shell and runtime assets together", async () => {
+test("Clash of Izzy visual revision replaces old shell and runtime assets together", async () => {
  const h=makeHarness();
  await (await h.caches.open("clash-of-izzy-shell-v88")).put("/world-map-3d.js",makeResponse({status:418}));
  await (await h.caches.open("clash-of-izzy-runtime-v1")).put("/assets/art/skins/castle-previews.svg",makeResponse({status:418}));

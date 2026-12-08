@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { PORTAL_ASSET_PATHS } from "../portal-worker.js";
 import { checkPublicPortalAssets } from "../scripts/check-public-portal-assets.mjs";
 
-test("o inventário do portal contém a arte GOAT 23 mas não telas de jogo ou pagamentos",async()=>{
+test("o inventário do portal contém a arte Clash of Izzy mas não telas de jogo ou pagamentos",async()=>{
  const {files}=await checkPublicPortalAssets();
  assert.equal(files,PORTAL_ASSET_PATHS.length);
  for(const key of ["king","worldmap","city","hero"])

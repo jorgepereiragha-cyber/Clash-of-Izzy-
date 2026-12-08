@@ -202,7 +202,7 @@ export function heroView(row = {}) {
       ? "Lendário"
       : rarity.label;
   const name = template?.name || row.seasonal_hero_name || row.hero_name || heroKey || "Herói do Reino";
-  const title = template?.title || row.seasonal_description || row.hero_description || "Campeão do GOAT 23";
+  const title = template?.title || row.seasonal_description || row.hero_description || "Campeão do Clash of Izzy";
   const portrait = template?.portrait || (Object.hasOwn(SEASONAL_PORTRAITS, heroKey) ? SEASONAL_PORTRAITS[heroKey] : "commander");
   const fragments = integerInRange(row.fragments, 0, 0, 100000000);
 

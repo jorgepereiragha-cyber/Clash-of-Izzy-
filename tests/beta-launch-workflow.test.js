@@ -104,17 +104,17 @@ test("beta publication accepts the definitive brand and rejects a stale or mixed
  const end=workflow.indexOf('          for(const key of', start);
  assert.ok(start>=0&&end>start);
  const verify=new Function("page","gradle",workflow.slice(start,end));
- const page="<title>GOAT 23 | Acesso por convite</title><h1>GOAT 23</h1>";
- const newLabel="manifestPlaceholders = [appLabel: 'GOAT 23']";
- const oldLabel=newLabel.replace("GOAT 23","Clash of Eldoria");
+ const page="<title>Clash of Izzy | Acesso por convite</title><h1>Clash of Izzy</h1>";
+ const newLabel="manifestPlaceholders = [appLabel: 'Clash of Izzy']";
+ const oldLabel=newLabel.replace("Clash of Izzy","Clash of Eldoria");
  assert.doesNotThrow(()=>verify(page,newLabel+"\n"+newLabel));
  assert.throws(()=>verify(page,oldLabel),/Identidade publica legada/);
  assert.throws(()=>verify(page,newLabel+"\n"+oldLabel),/Identidade publica legada/);
  const labels=newLabel+"\n"+newLabel;
  assert.throws(()=>verify(page,newLabel),/Identidade publica legada/);
- assert.throws(()=>verify(page,newLabel+"\n"+newLabel.replace("GOAT 23","Clash of Izzy")),/Identidade publica legada/);
- for(const old of ["Clash of Izzy","Clash of Eldoria"])
-  assert.throws(()=>verify(page.replaceAll("GOAT 23",old),labels),/Identidade publica legada/);
+ assert.throws(()=>verify(page,newLabel+"\n"+newLabel.replace("Clash of Izzy","GOAT 23")),/Identidade publica legada/);
+ for(const old of ["GOAT 23","Clash of Eldoria"])
+  assert.throws(()=>verify(page.replaceAll("Clash of Izzy",old),labels),/Identidade publica legada/);
 });
 
 

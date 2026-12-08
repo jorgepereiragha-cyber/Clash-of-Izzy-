@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/styles/visual-polish.css">
 <link rel="stylesheet" href="/styles/skin-art.css">
 <script src="/scripts/skin-art.js"></script>
-<meta name="theme-color" content="#142b44"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><title>GOAT 23: Arena</title>
+<meta name="theme-color" content="#142b44"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><title>Clash of Izzy: Arena</title>
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101a2b;color:#f5edda;font:14px Arial,sans-serif;overflow:hidden}canvas{display:block}
@@ -68,7 +68,7 @@
 </head>
 <body>
 <div id="hud">
- <div class="card"><div class="brand">⚔ GOAT 23 · MODO ARENA (SECUNDÁRIO)</div><a class="arena-home" href="/kingdom.html">🏰 Meu reino</a><div id="heroName">Kael · Guardião do Sol · Nv. 1</div><div class="bar"><div id="hp" class="fill"></div></div><div class="bar-caption"><span>❤️ Vida</span><b id="hpText">1200/1200</b></div><div class="bar"><div id="mp" class="fill mana"></div></div><div class="bar-caption"><span>💧 Mana</span><b id="mpText">100/100</b></div></div>
+ <div class="card"><div class="brand">⚔ Clash of Izzy · MODO ARENA (SECUNDÁRIO)</div><a class="arena-home" href="/kingdom.html">🏰 Meu reino</a><div id="heroName">Kael · Guardião do Sol · Nv. 1</div><div class="bar"><div id="hp" class="fill"></div></div><div class="bar-caption"><span>❤️ Vida</span><b id="hpText">1200/1200</b></div><div class="bar"><div id="mp" class="fill mana"></div></div><div class="bar-caption"><span>💧 Mana</span><b id="mpText">100/100</b></div></div>
  <div class="card stats"><span>🪙 Ouro: <b id="gold">500</b></span><span>⚔ Abates: <b id="kills">0</b></span><span>🏰 Inimigo: <b id="nexusHp">100%</b></span></div>
  <div class="card" id="kingdomStatus" aria-live="polite">🌐 Conectando ao reino…</div>
 </div>
@@ -167,7 +167,7 @@ async function connectKingdom(){
   if(!savedToken||error.status===401||error.status===403){
    const account=document.createElement('a');account.href='/account.html';account.textContent='Acessar minha conta';account.style.marginLeft='8px';status.append(account);
   }
-  console.warn('GOAT 23: falha ao conectar ao reino:',error);
+  console.warn('Clash of Izzy: falha ao conectar ao reino:',error);
  }finally{arenaConnectionInProgress=false}
 }
 
@@ -524,7 +524,7 @@ function updateSkillHud(){document.querySelectorAll('[data-skill]').forEach(b=>{
 function toggleShop(show){document.getElementById('shop').style.display=show?'flex':'none';if(show){refreshKingdomStore();loadCatalog()}}
 document.getElementById('attack').onclick=attack;document.querySelectorAll('[data-skill]').forEach(b=>b.onclick=()=>skill(b.dataset.skill));document.getElementById('openShop').onclick=()=>toggleShop(true);document.getElementById('closeShop').onclick=()=>toggleShop(false);
 document.getElementById('buyDamage').onclick=()=>{if(gold<300)return;gold-=300;damageBonus+=25;updateHud()};document.getElementById('buyHealth').onclick=()=>{if(gold<250)return;gold-=250;healthBonus+=150;player.max+=150;player.hp=Math.min(player.max,player.hp+150);updateHud()};document.getElementById('buySpeed').onclick=()=>{if(gold<200)return;gold-=200;speedBonus+=2;updateHud()};
-document.getElementById('whatsapp').onclick=()=>window.open('https://wa.me/5547996531437?text='+encodeURIComponent('Olá! Quero consultar os pacotes e skins do GOAT 23.'),'_blank','noopener');
+document.getElementById('whatsapp').onclick=()=>window.open('https://wa.me/5547996531437?text='+encodeURIComponent('Olá! Quero consultar os pacotes e skins do Clash of Izzy.'),'_blank','noopener');
 function storeCard(title,description,buttonLabel,onClick,disabled=false,artId=null){
  const card=document.createElement('article');card.className='storeCard';
  const heading=document.createElement('strong');heading.textContent=title;

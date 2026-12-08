@@ -63,6 +63,6 @@ if (saved === "2d") {
     }
   } catch (error) {
     announceFallback("Motor 3D indisponível. Arte 2D mantida; tente o modo Economia.");
-    console.warn("GOAT 23: inicialização 3D falhou; cena 2D preservada.", error);
+    console.warn("Clash of Izzy: inicialização 3D falhou; cena 2D preservada.", error);
   }
 }

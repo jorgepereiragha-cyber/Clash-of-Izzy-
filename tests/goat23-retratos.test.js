@@ -24,11 +24,12 @@ test("os 47 retratos do Jarvas usam os símbolos que o elenco existente já refe
     assert.ok(before.has(hero.portraitSymbol), hero.portraitSymbol);
     // Preserve the immutable Jarvas source; only this approved visible title changes.
     const original = before.get(hero.portraitSymbol);
+    const originalWithNewBrand = original.replace("<title>GOAT 23 — ", "<title>Clash of Izzy — ");
     const expected = hero.key === "eldoria_gold_37"
-      ? original.replace("(Coroa de Eldoria)</title>", "(Coroa Real)</title>")
-      : original;
+      ? originalWithNewBrand.replace("(Coroa de Eldoria)</title>", "(Coroa Real)</title>")
+      : originalWithNewBrand;
     if (hero.key === "eldoria_gold_37") {
-      assert.notEqual(expected, original, "the explicit title migration must match the original");
+      assert.notEqual(expected, originalWithNewBrand, "the explicit title migration must match the original");
     }
     assert.equal(after.get(symbol),
       '<svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">' +

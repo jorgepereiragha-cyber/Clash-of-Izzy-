@@ -42,7 +42,7 @@ if (force2D || choice === "2d" || !("WebGLRenderingContext" in window)) {
       show("Mapa 3D · " + graphicsChoiceLabel(window.__coiWorldGraphicsQuality || choice));
     } catch (error) {
       useFallback("Mapa em 2D · motor 3D indisponível");
-      console.warn("GOAT 23: mapa WebGL indisponível; mantendo marcadores táticos.", error);
+      console.warn("Clash of Izzy: mapa WebGL indisponível; mantendo marcadores táticos.", error);
     } finally {
       loading = false;
     }

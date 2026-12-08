@@ -428,7 +428,7 @@ export class CinematicCapture {
       this.api.setValhallaMode?.(this.originalValhallaMode);
       this.api.setCaptureActive?.(false);
     } catch (error) {
-      console.warn("GOAT 23: não foi possível restaurar completamente a visualização após a gravação.", error);
+      console.warn("Clash of Izzy: não foi possível restaurar completamente a visualização após a gravação.", error);
     }
 
     this.captureCanvas = null;

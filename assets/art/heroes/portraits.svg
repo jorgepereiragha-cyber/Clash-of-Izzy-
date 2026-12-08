@@ -338,7 +338,7 @@
     <path d="M145 398 160 351 175 398" fill="none" stroke="#f5d27b" stroke-width="7"/>
   </symbol>
 <symbol id="eldoria-white-01" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Brann Corvapedra (Guarda de Corvos)</title>
+  <title>Clash of Izzy — Brann Corvapedra (Guarda de Corvos)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 200 L40 120 L80 200 Z M60 200 L110 100 L160 200 Z M140 200 L180 130 L200 200 Z" fill="#2b3a55" opacity="0.55"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -351,7 +351,7 @@
   <path d="M158 108 L170 96 L176 104 L164 118 L170 150 L162 152 L154 122 Z" fill="#c0c8d0"/>
 </svg></symbol>
 <symbol id="eldoria-white-02" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Ina Rosaforte (Campos Rosados)</title>
+  <title>Clash of Izzy — Ina Rosaforte (Campos Rosados)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 170 q25 -18 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.55"/><path d="M0 195 q25 -14 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -364,7 +364,7 @@
   <path d="M150 150 q18 -8 22 -26 q10 4 6 16 q10 2 8 12 q-12 8 -24 2 q-10 2 -12 -4 Z" fill="#1c1c1c"/><circle cx="168" cy="132" r="3" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-white-03" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Taren Bosquedouro (Mata do Ouro)</title>
+  <title>Clash of Izzy — Taren Bosquedouro (Mata do Ouro)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="30" cy="40" r="18" fill="#4a2b3a" opacity="0.55"/><circle cx="170" cy="50" r="22" fill="#4a2b3a" opacity="0.55"/><circle cx="100" cy="26" r="14" fill="#4a2b3a" opacity="0.45"/><path d="M100 40 L100 200" stroke="#4a2b3a" stroke-width="6" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -377,7 +377,7 @@
   <path d="M164 96 L164 182 M150 112 L178 112 M156 104 L172 104" stroke="#e8e8e8" stroke-width="4"/>
 </svg></symbol>
 <symbol id="eldoria-white-04" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Milla Valtim (Vale do Cedro)</title>
+  <title>Clash of Izzy — Milla Valtim (Vale do Cedro)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M60 200 q-14 -30 6 -52 q4 18 12 22 q-2 -26 16 -40 q-4 22 8 30 q10 12 2 40 Z" fill="#3a2b55" opacity="0.55"/><path d="M140 200 q-10 -24 4 -42 q6 14 12 18 q0 -20 14 -30 q-2 18 8 26 q6 10 0 28 Z" fill="#3a2b55" opacity="0.45"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -390,7 +390,7 @@
   <rect x="162" y="96" width="5" height="86" fill="#7a4a22"/><circle cx="164" cy="92" r="9" fill="#e8e8e8"/>
 </svg></symbol>
 <symbol id="eldoria-white-05" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Orin Pedrafria (Círculo de Gelo)</title>
+  <title>Clash of Izzy — Orin Pedrafria (Círculo de Gelo)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="40" cy="36" r="5" fill="#274a55"/><circle cx="160" cy="30" r="6" fill="#274a55"/><circle cx="100" cy="60" r="4" fill="#274a55"/><circle cx="70" cy="90" r="3" fill="#274a55"/><circle cx="140" cy="100" r="3" fill="#274a55"/><path d="M40 36 L160 30 M100 60 L140 100" stroke="#274a55" stroke-width="1.5" opacity="0.6"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -403,7 +403,7 @@
   <path d="M152 120 Q176 150 152 182 Q166 150 152 120 Z" fill="#7a4a22"/><path d="M152 122 L152 180" stroke="#e8e8e8" stroke-width="2"/>
 </svg></symbol>
 <symbol id="eldoria-white-06" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Sela Campolume (Planícies Claras)</title>
+  <title>Clash of Izzy — Sela Campolume (Planícies Claras)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 200 L40 120 L80 200 Z M60 200 L110 100 L160 200 Z M140 200 L180 130 L200 200 Z" fill="#2b3a55" opacity="0.55"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -416,7 +416,7 @@
   <rect x="158" y="110" width="6" height="70" fill="#7a4a22"/><rect x="146" y="96" width="30" height="20" rx="4" fill="#8a8a92"/>
 </svg></symbol>
 <symbol id="eldoria-white-07" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Fenric Arcoledo (Torres do Poente)</title>
+  <title>Clash of Izzy — Fenric Arcoledo (Torres do Poente)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 170 q25 -18 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.55"/><path d="M0 195 q25 -14 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -429,7 +429,7 @@
   <path d="M150 140 L178 140 L178 158 Q164 176 150 158 Z" fill="#e8e8e8"/><circle cx="164" cy="148" r="5" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-white-08" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Nara Ambravia (Círculo Âmbar)</title>
+  <title>Clash of Izzy — Nara Ambravia (Círculo Âmbar)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="30" cy="40" r="18" fill="#4a2b3a" opacity="0.55"/><circle cx="170" cy="50" r="22" fill="#4a2b3a" opacity="0.55"/><circle cx="100" cy="26" r="14" fill="#4a2b3a" opacity="0.45"/><path d="M100 40 L100 200" stroke="#4a2b3a" stroke-width="6" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -442,7 +442,7 @@
   <path d="M158 108 L170 96 L176 104 L164 118 L170 150 L162 152 L154 122 Z" fill="#c0c8d0"/>
 </svg></symbol>
 <symbol id="eldoria-white-09" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Alden Ponteluz (Ponte da Aurora)</title>
+  <title>Clash of Izzy — Alden Ponteluz (Ponte da Aurora)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M60 200 q-14 -30 6 -52 q4 18 12 22 q-2 -26 16 -40 q-4 22 8 30 q10 12 2 40 Z" fill="#3a2b55" opacity="0.55"/><path d="M140 200 q-10 -24 4 -42 q6 14 12 18 q0 -20 14 -30 q-2 18 8 26 q6 10 0 28 Z" fill="#3a2b55" opacity="0.45"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -455,7 +455,7 @@
   <path d="M150 150 q18 -8 22 -26 q10 4 6 16 q10 2 8 12 q-12 8 -24 2 q-10 2 -12 -4 Z" fill="#1c1c1c"/><circle cx="168" cy="132" r="3" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-white-10" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Tessa Grangarda (Forte do Trigo)</title>
+  <title>Clash of Izzy — Tessa Grangarda (Forte do Trigo)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="40" cy="36" r="5" fill="#274a55"/><circle cx="160" cy="30" r="6" fill="#274a55"/><circle cx="100" cy="60" r="4" fill="#274a55"/><circle cx="70" cy="90" r="3" fill="#274a55"/><circle cx="140" cy="100" r="3" fill="#274a55"/><path d="M40 36 L160 30 M100 60 L140 100" stroke="#274a55" stroke-width="1.5" opacity="0.6"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -468,7 +468,7 @@
   <path d="M164 96 L164 182 M150 112 L178 112 M156 104 L172 104" stroke="#e8e8e8" stroke-width="4"/>
 </svg></symbol>
 <symbol id="eldoria-white-11" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Rurik Vinhamar (Montes Vinhedos)</title>
+  <title>Clash of Izzy — Rurik Vinhamar (Montes Vinhedos)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 200 L40 120 L80 200 Z M60 200 L110 100 L160 200 Z M140 200 L180 130 L200 200 Z" fill="#2b3a55" opacity="0.55"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -481,7 +481,7 @@
   <rect x="162" y="96" width="5" height="86" fill="#7a4a22"/><circle cx="164" cy="92" r="9" fill="#e8e8e8"/>
 </svg></symbol>
 <symbol id="eldoria-white-12" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Elin Corvassol (Bosque dos Corvos)</title>
+  <title>Clash of Izzy — Elin Corvassol (Bosque dos Corvos)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 170 q25 -18 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.55"/><path d="M0 195 q25 -14 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -494,7 +494,7 @@
   <path d="M152 120 Q176 150 152 182 Q166 150 152 120 Z" fill="#7a4a22"/><path d="M152 122 L152 180" stroke="#e8e8e8" stroke-width="2"/>
 </svg></symbol>
 <symbol id="eldoria-white-13" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Ciro Palhaforte (Campos da Colheita)</title>
+  <title>Clash of Izzy — Ciro Palhaforte (Campos da Colheita)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="30" cy="40" r="18" fill="#4a2b3a" opacity="0.55"/><circle cx="170" cy="50" r="22" fill="#4a2b3a" opacity="0.55"/><circle cx="100" cy="26" r="14" fill="#4a2b3a" opacity="0.45"/><path d="M100 40 L100 200" stroke="#4a2b3a" stroke-width="6" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -507,7 +507,7 @@
   <rect x="158" y="110" width="6" height="70" fill="#7a4a22"/><rect x="146" y="96" width="30" height="20" rx="4" fill="#8a8a92"/>
 </svg></symbol>
 <symbol id="eldoria-white-14" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Vina Cristalina (Fontes do Cristal)</title>
+  <title>Clash of Izzy — Vina Cristalina (Fontes do Cristal)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M60 200 q-14 -30 6 -52 q4 18 12 22 q-2 -26 16 -40 q-4 22 8 30 q10 12 2 40 Z" fill="#3a2b55" opacity="0.55"/><path d="M140 200 q-10 -24 4 -42 q6 14 12 18 q0 -20 14 -30 q-2 18 8 26 q6 10 0 28 Z" fill="#3a2b55" opacity="0.45"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8e8e8"/>
@@ -520,7 +520,7 @@
   <path d="M150 140 L178 140 L178 158 Q164 176 150 158 Z" fill="#e8e8e8"/><circle cx="164" cy="148" r="5" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-blue-15" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Ivar Ferronévoa (Muralha Boreal)</title>
+  <title>Clash of Izzy — Ivar Ferronévoa (Muralha Boreal)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="40" cy="36" r="5" fill="#274a55"/><circle cx="160" cy="30" r="6" fill="#274a55"/><circle cx="100" cy="60" r="4" fill="#274a55"/><circle cx="70" cy="90" r="3" fill="#274a55"/><circle cx="140" cy="100" r="3" fill="#274a55"/><path d="M40 36 L160 30 M100 60 L140 100" stroke="#274a55" stroke-width="1.5" opacity="0.6"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -533,7 +533,7 @@
   <path d="M158 108 L170 96 L176 104 L164 118 L170 150 L162 152 L154 122 Z" fill="#c0c8d0"/>
 </svg></symbol>
 <symbol id="eldoria-blue-16" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Lyss Tecevento (Torre do Vento)</title>
+  <title>Clash of Izzy — Lyss Tecevento (Torre do Vento)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 200 L40 120 L80 200 Z M60 200 L110 100 L160 200 Z M140 200 L180 130 L200 200 Z" fill="#2b3a55" opacity="0.55"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -546,7 +546,7 @@
   <path d="M150 150 q18 -8 22 -26 q10 4 6 16 q10 2 8 12 q-12 8 -24 2 q-10 2 -12 -4 Z" fill="#1c1c1c"/><circle cx="168" cy="132" r="3" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-blue-17" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Corvin Lumealto (Faróis Altos)</title>
+  <title>Clash of Izzy — Corvin Lumealto (Faróis Altos)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 170 q25 -18 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.55"/><path d="M0 195 q25 -14 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -559,7 +559,7 @@
   <path d="M164 96 L164 182 M150 112 L178 112 M156 104 L172 104" stroke="#4a90d9" stroke-width="4"/>
 </svg></symbol>
 <symbol id="eldoria-blue-18" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Adria Talhapedra (Forjas de Arven)</title>
+  <title>Clash of Izzy — Adria Talhapedra (Forjas de Arven)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="30" cy="40" r="18" fill="#4a2b3a" opacity="0.55"/><circle cx="170" cy="50" r="22" fill="#4a2b3a" opacity="0.55"/><circle cx="100" cy="26" r="14" fill="#4a2b3a" opacity="0.45"/><path d="M100 40 L100 200" stroke="#4a2b3a" stroke-width="6" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -572,7 +572,7 @@
   <rect x="162" y="96" width="5" height="86" fill="#7a4a22"/><circle cx="164" cy="92" r="9" fill="#4a90d9"/>
 </svg></symbol>
 <symbol id="eldoria-blue-19" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Beren Escamaluz (Cordilheira Vhal)</title>
+  <title>Clash of Izzy — Beren Escamaluz (Cordilheira Vhal)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M60 200 q-14 -30 6 -52 q4 18 12 22 q-2 -26 16 -40 q-4 22 8 30 q10 12 2 40 Z" fill="#3a2b55" opacity="0.55"/><path d="M140 200 q-10 -24 4 -42 q6 14 12 18 q0 -20 14 -30 q-2 18 8 26 q6 10 0 28 Z" fill="#3a2b55" opacity="0.45"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -585,7 +585,7 @@
   <path d="M152 120 Q176 150 152 182 Q166 150 152 120 Z" fill="#7a4a22"/><path d="M152 122 L152 180" stroke="#e8e8e8" stroke-width="2"/>
 </svg></symbol>
 <symbol id="eldoria-blue-20" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Veyla Marebrava (Costa das Âncoras)</title>
+  <title>Clash of Izzy — Veyla Marebrava (Costa das Âncoras)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="40" cy="36" r="5" fill="#274a55"/><circle cx="160" cy="30" r="6" fill="#274a55"/><circle cx="100" cy="60" r="4" fill="#274a55"/><circle cx="70" cy="90" r="3" fill="#274a55"/><circle cx="140" cy="100" r="3" fill="#274a55"/><path d="M40 36 L160 30 M100 60 L140 100" stroke="#274a55" stroke-width="1.5" opacity="0.6"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -598,7 +598,7 @@
   <rect x="158" y="110" width="6" height="70" fill="#7a4a22"/><rect x="146" y="96" width="30" height="20" rx="4" fill="#8a8a92"/>
 </svg></symbol>
 <symbol id="eldoria-blue-21" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Garric Ventroura (Estradas Rubras)</title>
+  <title>Clash of Izzy — Garric Ventroura (Estradas Rubras)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 200 L40 120 L80 200 Z M60 200 L110 100 L160 200 Z M140 200 L180 130 L200 200 Z" fill="#2b3a55" opacity="0.55"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -611,7 +611,7 @@
   <path d="M150 140 L178 140 L178 158 Q164 176 150 158 Z" fill="#4a90d9"/><circle cx="164" cy="148" r="5" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-blue-22" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Isen Roscaelo (Prado Estelar)</title>
+  <title>Clash of Izzy — Isen Roscaelo (Prado Estelar)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 170 q25 -18 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.55"/><path d="M0 195 q25 -14 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -624,7 +624,7 @@
   <path d="M158 108 L170 96 L176 104 L164 118 L170 150 L162 152 L154 122 Z" fill="#c0c8d0"/>
 </svg></symbol>
 <symbol id="eldoria-blue-23" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Selene Cinderval (Jardins Cinzentos)</title>
+  <title>Clash of Izzy — Selene Cinderval (Jardins Cinzentos)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="30" cy="40" r="18" fill="#4a2b3a" opacity="0.55"/><circle cx="170" cy="50" r="22" fill="#4a2b3a" opacity="0.55"/><circle cx="100" cy="26" r="14" fill="#4a2b3a" opacity="0.45"/><path d="M100 40 L100 200" stroke="#4a2b3a" stroke-width="6" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -637,7 +637,7 @@
   <path d="M150 150 q18 -8 22 -26 q10 4 6 16 q10 2 8 12 q-12 8 -24 2 q-10 2 -12 -4 Z" fill="#1c1c1c"/><circle cx="168" cy="132" r="3" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-blue-24" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Tork Brumamar (Mar da Bruma)</title>
+  <title>Clash of Izzy — Tork Brumamar (Mar da Bruma)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M60 200 q-14 -30 6 -52 q4 18 12 22 q-2 -26 16 -40 q-4 22 8 30 q10 12 2 40 Z" fill="#3a2b55" opacity="0.55"/><path d="M140 200 q-10 -24 4 -42 q6 14 12 18 q0 -20 14 -30 q-2 18 8 26 q6 10 0 28 Z" fill="#3a2b55" opacity="0.45"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -650,7 +650,7 @@
   <path d="M164 96 L164 182 M150 112 L178 112 M156 104 L172 104" stroke="#4a90d9" stroke-width="4"/>
 </svg></symbol>
 <symbol id="eldoria-blue-25" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Naia Cristalflo (Rio das Safiras)</title>
+  <title>Clash of Izzy — Naia Cristalflo (Rio das Safiras)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="40" cy="36" r="5" fill="#274a55"/><circle cx="160" cy="30" r="6" fill="#274a55"/><circle cx="100" cy="60" r="4" fill="#274a55"/><circle cx="70" cy="90" r="3" fill="#274a55"/><circle cx="140" cy="100" r="3" fill="#274a55"/><path d="M40 36 L160 30 M100 60 L140 100" stroke="#274a55" stroke-width="1.5" opacity="0.6"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -663,7 +663,7 @@
   <rect x="162" y="96" width="5" height="86" fill="#7a4a22"/><circle cx="164" cy="92" r="9" fill="#4a90d9"/>
 </svg></symbol>
 <symbol id="eldoria-blue-26" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Aeron Falcorruna (Mirante das Runas)</title>
+  <title>Clash of Izzy — Aeron Falcorruna (Mirante das Runas)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 200 L40 120 L80 200 Z M60 200 L110 100 L160 200 Z M140 200 L180 130 L200 200 Z" fill="#2b3a55" opacity="0.55"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -676,7 +676,7 @@
   <path d="M152 120 Q176 150 152 182 Q166 150 152 120 Z" fill="#7a4a22"/><path d="M152 122 L152 180" stroke="#e8e8e8" stroke-width="2"/>
 </svg></symbol>
 <symbol id="eldoria-blue-27" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Livra Vesper (Santuário Vesper)</title>
+  <title>Clash of Izzy — Livra Vesper (Santuário Vesper)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 170 q25 -18 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.55"/><path d="M0 195 q25 -14 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#4a90d9"/>
@@ -689,7 +689,7 @@
   <rect x="158" y="110" width="6" height="70" fill="#7a4a22"/><rect x="146" y="96" width="30" height="20" rx="4" fill="#8a8a92"/>
 </svg></symbol>
 <symbol id="eldoria-purple-28" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Eldrin Setearcos (Fortaleza Alada)</title>
+  <title>Clash of Izzy — Eldrin Setearcos (Fortaleza Alada)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="30" cy="40" r="18" fill="#4a2b3a" opacity="0.55"/><circle cx="170" cy="50" r="22" fill="#4a2b3a" opacity="0.55"/><circle cx="100" cy="26" r="14" fill="#4a2b3a" opacity="0.45"/><path d="M100 40 L100 200" stroke="#4a2b3a" stroke-width="6" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#8a5fd0"/>
@@ -702,7 +702,7 @@
   <path d="M150 140 L178 140 L178 158 Q164 176 150 158 Z" fill="#8a5fd0"/><circle cx="164" cy="148" r="5" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-purple-29" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Aelira Valnox (Vale Celeste)</title>
+  <title>Clash of Izzy — Aelira Valnox (Vale Celeste)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M60 200 q-14 -30 6 -52 q4 18 12 22 q-2 -26 16 -40 q-4 22 8 30 q10 12 2 40 Z" fill="#3a2b55" opacity="0.55"/><path d="M140 200 q-10 -24 4 -42 q6 14 12 18 q0 -20 14 -30 q-2 18 8 26 q6 10 0 28 Z" fill="#3a2b55" opacity="0.45"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#8a5fd0"/>
@@ -715,7 +715,7 @@
   <path d="M158 108 L170 96 L176 104 L164 118 L170 150 L162 152 L154 122 Z" fill="#c0c8d0"/>
 </svg></symbol>
 <symbol id="eldoria-purple-30" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Vardek Solferro (Coração da Montanha)</title>
+  <title>Clash of Izzy — Vardek Solferro (Coração da Montanha)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="40" cy="36" r="5" fill="#274a55"/><circle cx="160" cy="30" r="6" fill="#274a55"/><circle cx="100" cy="60" r="4" fill="#274a55"/><circle cx="70" cy="90" r="3" fill="#274a55"/><circle cx="140" cy="100" r="3" fill="#274a55"/><path d="M40 36 L160 30 M100 60 L140 100" stroke="#274a55" stroke-width="1.5" opacity="0.6"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#8a5fd0"/>
@@ -728,7 +728,7 @@
   <path d="M150 150 q18 -8 22 -26 q10 4 6 16 q10 2 8 12 q-12 8 -24 2 q-10 2 -12 -4 Z" fill="#1c1c1c"/><circle cx="168" cy="132" r="3" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-purple-31" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Sylena Dragonave (Escarpas dos Dragões)</title>
+  <title>Clash of Izzy — Sylena Dragonave (Escarpas dos Dragões)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 200 L40 120 L80 200 Z M60 200 L110 100 L160 200 Z M140 200 L180 130 L200 200 Z" fill="#2b3a55" opacity="0.55"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#8a5fd0"/>
@@ -741,7 +741,7 @@
   <path d="M164 96 L164 182 M150 112 L178 112 M156 104 L172 104" stroke="#8a5fd0" stroke-width="4"/>
 </svg></symbol>
 <symbol id="eldoria-purple-32" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Draven Corsal (Trono do Estuário)</title>
+  <title>Clash of Izzy — Draven Corsal (Trono do Estuário)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 170 q25 -18 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.55"/><path d="M0 195 q25 -14 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#8a5fd0"/>
@@ -754,7 +754,7 @@
   <rect x="162" y="96" width="5" height="86" fill="#7a4a22"/><circle cx="164" cy="92" r="9" fill="#8a5fd0"/>
 </svg></symbol>
 <symbol id="eldoria-purple-33" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Miren Aureliar (Biblioteca da Aurora)</title>
+  <title>Clash of Izzy — Miren Aureliar (Biblioteca da Aurora)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="30" cy="40" r="18" fill="#4a2b3a" opacity="0.55"/><circle cx="170" cy="50" r="22" fill="#4a2b3a" opacity="0.55"/><circle cx="100" cy="26" r="14" fill="#4a2b3a" opacity="0.45"/><path d="M100 40 L100 200" stroke="#4a2b3a" stroke-width="6" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#8a5fd0"/>
@@ -767,7 +767,7 @@
   <path d="M152 120 Q176 150 152 182 Q166 150 152 120 Z" fill="#7a4a22"/><path d="M152 122 L152 180" stroke="#e8e8e8" stroke-width="2"/>
 </svg></symbol>
 <symbol id="eldoria-purple-34" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Keldra Pratocéu (Patrulha Celeste)</title>
+  <title>Clash of Izzy — Keldra Pratocéu (Patrulha Celeste)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M60 200 q-14 -30 6 -52 q4 18 12 22 q-2 -26 16 -40 q-4 22 8 30 q10 12 2 40 Z" fill="#3a2b55" opacity="0.55"/><path d="M140 200 q-10 -24 4 -42 q6 14 12 18 q0 -20 14 -30 q-2 18 8 26 q6 10 0 28 Z" fill="#3a2b55" opacity="0.45"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#8a5fd0"/>
@@ -780,7 +780,7 @@
   <rect x="158" y="110" width="6" height="70" fill="#7a4a22"/><rect x="146" y="96" width="30" height="20" rx="4" fill="#8a8a92"/>
 </svg></symbol>
 <symbol id="eldoria-purple-35" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Eryon Coraçãoruna (Portões Rúnicos)</title>
+  <title>Clash of Izzy — Eryon Coraçãoruna (Portões Rúnicos)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="40" cy="36" r="5" fill="#274a55"/><circle cx="160" cy="30" r="6" fill="#274a55"/><circle cx="100" cy="60" r="4" fill="#274a55"/><circle cx="70" cy="90" r="3" fill="#274a55"/><circle cx="140" cy="100" r="3" fill="#274a55"/><path d="M40 36 L160 30 M100 60 L140 100" stroke="#274a55" stroke-width="1.5" opacity="0.6"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#8a5fd0"/>
@@ -793,7 +793,7 @@
   <path d="M150 140 L178 140 L178 158 Q164 176 150 158 Z" fill="#8a5fd0"/><circle cx="164" cy="148" r="5" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-purple-36" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Thalia Neromanto (Fonte da Montanha)</title>
+  <title>Clash of Izzy — Thalia Neromanto (Fonte da Montanha)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 200 L40 120 L80 200 Z M60 200 L110 100 L160 200 Z M140 200 L180 130 L200 200 Z" fill="#2b3a55" opacity="0.55"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#8a5fd0"/>
@@ -806,7 +806,7 @@
   <path d="M158 108 L170 96 L176 104 L164 118 L170 150 L162 152 L154 122 Z" fill="#c0c8d0"/>
 </svg></symbol>
 <symbol id="eldoria-gold-37" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Aurelion Auriforte (Coroa Real)</title>
+  <title>Clash of Izzy — Aurelion Auriforte (Coroa Real)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 170 q25 -18 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.55"/><path d="M0 195 q25 -14 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8b93a"/>
@@ -819,7 +819,7 @@
   <path d="M150 150 q18 -8 22 -26 q10 4 6 16 q10 2 8 12 q-12 8 -24 2 q-10 2 -12 -4 Z" fill="#1c1c1c"/><circle cx="168" cy="132" r="3" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-gold-38" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Zerya Coroasolar (Templo Radiante)</title>
+  <title>Clash of Izzy — Zerya Coroasolar (Templo Radiante)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="30" cy="40" r="18" fill="#4a2b3a" opacity="0.55"/><circle cx="170" cy="50" r="22" fill="#4a2b3a" opacity="0.55"/><circle cx="100" cy="26" r="14" fill="#4a2b3a" opacity="0.45"/><path d="M100 40 L100 200" stroke="#4a2b3a" stroke-width="6" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8b93a"/>
@@ -832,7 +832,7 @@
   <path d="M164 96 L164 182 M150 112 L178 112 M156 104 L172 104" stroke="#e8b93a" stroke-width="4"/>
 </svg></symbol>
 <symbol id="eldoria-gold-39" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Vhaldrin Espadaestelar (Trono Astral)</title>
+  <title>Clash of Izzy — Vhaldrin Espadaestelar (Trono Astral)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M60 200 q-14 -30 6 -52 q4 18 12 22 q-2 -26 16 -40 q-4 22 8 30 q10 12 2 40 Z" fill="#3a2b55" opacity="0.55"/><path d="M140 200 q-10 -24 4 -42 q6 14 12 18 q0 -20 14 -30 q-2 18 8 26 q6 10 0 28 Z" fill="#3a2b55" opacity="0.45"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8b93a"/>
@@ -845,7 +845,7 @@
   <rect x="162" y="96" width="5" height="86" fill="#7a4a22"/><circle cx="164" cy="92" r="9" fill="#e8b93a"/>
 </svg></symbol>
 <symbol id="eldoria-gold-40" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Iskaria Alvorada (Jardim Celeste)</title>
+  <title>Clash of Izzy — Iskaria Alvorada (Jardim Celeste)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="40" cy="36" r="5" fill="#274a55"/><circle cx="160" cy="30" r="6" fill="#274a55"/><circle cx="100" cy="60" r="4" fill="#274a55"/><circle cx="70" cy="90" r="3" fill="#274a55"/><circle cx="140" cy="100" r="3" fill="#274a55"/><path d="M40 36 L160 30 M100 60 L140 100" stroke="#274a55" stroke-width="1.5" opacity="0.6"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8b93a"/>
@@ -858,7 +858,7 @@
   <path d="M152 120 Q176 150 152 182 Q166 150 152 120 Z" fill="#7a4a22"/><path d="M152 122 L152 180" stroke="#e8e8e8" stroke-width="2"/>
 </svg></symbol>
 <symbol id="eldoria-gold-41" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Tyren Valcar (Estepes Reais)</title>
+  <title>Clash of Izzy — Tyren Valcar (Estepes Reais)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 200 L40 120 L80 200 Z M60 200 L110 100 L160 200 Z M140 200 L180 130 L200 200 Z" fill="#2b3a55" opacity="0.55"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8b93a"/>
@@ -871,7 +871,7 @@
   <rect x="158" y="110" width="6" height="70" fill="#7a4a22"/><rect x="146" y="96" width="30" height="20" rx="4" fill="#8a8a92"/>
 </svg></symbol>
 <symbol id="eldoria-gold-42" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Maeritha Fênixmar (Ninho das Chamas)</title>
+  <title>Clash of Izzy — Maeritha Fênixmar (Ninho das Chamas)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 170 q25 -18 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.55"/><path d="M0 195 q25 -14 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8b93a"/>
@@ -884,7 +884,7 @@
   <path d="M150 140 L178 140 L178 158 Q164 176 150 158 Z" fill="#e8b93a"/><circle cx="164" cy="148" r="5" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-gold-43" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Caldor Lendaurora (Salões Radiantes)</title>
+  <title>Clash of Izzy — Caldor Lendaurora (Salões Radiantes)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="30" cy="40" r="18" fill="#4a2b3a" opacity="0.55"/><circle cx="170" cy="50" r="22" fill="#4a2b3a" opacity="0.55"/><circle cx="100" cy="26" r="14" fill="#4a2b3a" opacity="0.45"/><path d="M100 40 L100 200" stroke="#4a2b3a" stroke-width="6" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8b93a"/>
@@ -897,7 +897,7 @@
   <path d="M158 108 L170 96 L176 104 L164 118 L170 150 L162 152 L154 122 Z" fill="#c0c8d0"/>
 </svg></symbol>
 <symbol id="eldoria-gold-44" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Lysandra Coronalume (Observatório Solar)</title>
+  <title>Clash of Izzy — Lysandra Coronalume (Observatório Solar)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M60 200 q-14 -30 6 -52 q4 18 12 22 q-2 -26 16 -40 q-4 22 8 30 q10 12 2 40 Z" fill="#3a2b55" opacity="0.55"/><path d="M140 200 q-10 -24 4 -42 q6 14 12 18 q0 -20 14 -30 q-2 18 8 26 q6 10 0 28 Z" fill="#3a2b55" opacity="0.45"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8b93a"/>
@@ -910,7 +910,7 @@
   <path d="M150 150 q18 -8 22 -26 q10 4 6 16 q10 2 8 12 q-12 8 -24 2 q-10 2 -12 -4 Z" fill="#1c1c1c"/><circle cx="168" cy="132" r="3" fill="#f5d76e"/>
 </svg></symbol>
 <symbol id="eldoria-gold-45" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Fenrion Tormenta (Céu das Torres)</title>
+  <title>Clash of Izzy — Fenrion Tormenta (Céu das Torres)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <circle cx="40" cy="36" r="5" fill="#274a55"/><circle cx="160" cy="30" r="6" fill="#274a55"/><circle cx="100" cy="60" r="4" fill="#274a55"/><circle cx="70" cy="90" r="3" fill="#274a55"/><circle cx="140" cy="100" r="3" fill="#274a55"/><path d="M40 36 L160 30 M100 60 L140 100" stroke="#274a55" stroke-width="1.5" opacity="0.6"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8b93a"/>
@@ -923,7 +923,7 @@
   <path d="M164 96 L164 182 M150 112 L178 112 M156 104 L172 104" stroke="#e8b93a" stroke-width="4"/>
 </svg></symbol>
 <symbol id="eldoria-gold-46" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Orarya Tronoalto (Palácio dos Ventos)</title>
+  <title>Clash of Izzy — Orarya Tronoalto (Palácio dos Ventos)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 200 L40 120 L80 200 Z M60 200 L110 100 L160 200 Z M140 200 L180 130 L200 200 Z" fill="#2b3a55" opacity="0.55"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8b93a"/>
@@ -936,7 +936,7 @@
   <rect x="162" y="96" width="5" height="86" fill="#7a4a22"/><circle cx="164" cy="92" r="9" fill="#e8b93a"/>
 </svg></symbol>
 <symbol id="eldoria-gold-47" viewBox="0 0 320 480"><svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
-  <title>GOAT 23 — Saryndra Infinitaflor (Jardins Eternos)</title>
+  <title>Clash of Izzy — Saryndra Infinitaflor (Jardins Eternos)</title>
   <rect width="200" height="240" fill="#1c2436"/>
   <path d="M0 170 q25 -18 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.55"/><path d="M0 195 q25 -14 50 0 t50 0 t50 0 t50 0 L200 240 L0 240 Z" fill="#1f4a3a" opacity="0.4"/>
   <path d="M40 240 L40 200 Q100 176 160 200 L160 240 Z" fill="#e8b93a"/>

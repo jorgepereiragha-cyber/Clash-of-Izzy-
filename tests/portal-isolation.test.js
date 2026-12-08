@@ -110,23 +110,23 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
 });
 
 
-test("GOAT 23 preserves mirrored portals and official installer validation",async()=>{
+test("Clash of Izzy preserves mirrored portals and official installer validation",async()=>{
  const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
  const [a,b,manifest,gradle,android,index,activity]=await Promise.all(["portal.html","public-portal/portal.html","manifest.json","android-sideload/app/build.gradle","android-sideload/app/src/main/AndroidManifest.xml","index.html","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java"].map(read));
  assert.equal(a,b);
- assert.match(a,/<h1>GOAT <span class="golden">23<\/span><\/h1>/);
+ assert.match(a,/<h1>Clash of <span class="golden">Izzy<\/span><\/h1>/);
  assert.match(a,/typeof release\.tag_name !== "string"/);
  assert.doesNotMatch(a,/id="download-invite"|findInviteApk|invite-checksum/);
  assert.match(a,/clash-of-izzy-android\.apk/);
  assert.match(a,/aria-disabled="true"/);
- assert.equal(JSON.parse(manifest).name,"GOAT 23");
+ assert.equal(JSON.parse(manifest).name,"Clash of Izzy");
  assert.ok(android.includes('android:label="\${appLabel}"'.replace("\\","")));
- assert.match(gradle,/appLabel: 'GOAT 23'/);
+ assert.match(gradle,/appLabel: 'Clash of Izzy'/);
  assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
  assert.match(a,/Baixar APK Android<\/a>/);
- assert.match(index,/<h1>GOAT 23<\/h1>/);
- assert.match(await read("logo.svg"),/>GOAT<\/text>/);
- assert.match(activity,/loadingTitle\.setText\("GOAT 23"\)/);
+ assert.match(index,/<h1>Clash of Izzy<\/h1>/);
+ assert.match(await read("logo.svg"),/>CLASH OF<\/text>/);
+ assert.match(activity,/loadingTitle\.setText\("Clash of Izzy"\)/);
 });
 
 test("HTML promocional sobrescreve cache dos assets para GET, HEAD e redirects",async()=>{

@@ -226,7 +226,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     await checkAsset("/vendor/three/examples/jsm/loaders/GLTFLoader.js", /javascript/i);
     await checkAsset("/assets/3d/manifest.json", /json/i);
 
-    // Match the actual playable GOAT 23 client to the reviewed website art.
+    // Match the actual playable Clash of Izzy client to the reviewed website art.
     // The fixture checks MIME, privacy, and exact HTTP bytes, not just file existence.
     await checkAsset("/world.html", /text\/html/i);
     await checkAsset("/equipment-ui.html", /text\/html/i);

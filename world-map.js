@@ -962,7 +962,7 @@ function renderSectorControls() {
   const enabled=state.worldCoordinateSpace==="absolute-v1";
   $("mapSector").hidden=!enabled;
   if(!enabled)return;
-  $("realmNotice").textContent="Novos castelos entram no mundo principal do GOAT 23.";
+  $("realmNotice").textContent="Novos castelos entram no mundo principal do Clash of Izzy.";
   if(!$("mapSectorX").value)$("mapSectorX").value=Math.round(state.kingdom.map_x);
   if(!$("mapSectorZ").value)$("mapSectorZ").value=Math.round(state.kingdom.map_z);
   $("mapSectorHome").hidden=!mapSector;
