@@ -87,7 +87,7 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
   assert.equal(main,publicHtml,"site oficial e site isolado devem ter a mesma apresentação");
   assert.equal(publicCss,sharedCss,"tokens da marca devem estar sincronizados");
   assert.match(publicHtml,/class="hero"/);
-  assert.match(publicHtml,/class="gallery"/);
+  assert.doesNotMatch(publicHtml,/class="gallery"/);
   assert.match(publicHtml,/@media\(max-width:44rem\)/);
   for (const asset of ["assets/brand/izzy-download-capa.webp"]) {
     assert.ok(publicHtml.includes('srcset="/'+asset+'"'));
