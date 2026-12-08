@@ -136,3 +136,43 @@ test("reject impossible distinct account totals beyond each stage population",()
   }
  }
 });
+
+test("sequence reports explicit diagnostic versus 24h qualification without authorizing release",()=>{
+ const rows=[100,300,600,900].map(wave);
+ const strict={...env,CAPACITY_REQUIRE_24H:"true"};
+ const diagnostic=classifyCapacitySequence(rows,env);
+ assert.equal(diagnostic.status,"PASS");
+ assert.equal(diagnostic.qualificationMode,"diagnostic");
+ assert.equal(diagnostic.requiredFinalSoakSeconds,1800);
+ const short=classifyCapacitySequence(rows,strict);
+ assert.equal(short.status,"FAIL");
+ assert.equal(short.qualificationMode,"24h");
+ assert.equal(short.requiredFinalSoakSeconds,86400);
+ const invalid=classifyCapacitySequence(rows,{...env,CAPACITY_REQUIRE_24H:"bad"});
+ assert.equal(invalid.status,"INCONCLUSIVO");
+ assert.equal(invalid.qualificationMode,"invalid");
+ assert.equal(invalid.requiredFinalSoakSeconds,null);
+ rows[3].evidence.sustainedSeconds=86400;
+ rows[3].evidence.toEpochMs=rows[3].evidence.fromEpochMs+86400000;
+ const full=classifyCapacitySequence(rows,strict);
+ assert.equal(full.status,"PASS");
+ assert.equal(full.qualificationMode,"24h");
+ assert.equal(full.requiredFinalSoakSeconds,86400);
+ for(const result of [diagnostic,short,invalid,full])assert.equal(result.launchAuthorized,false);
+});
+
+
+test("bundle rejections preserve qualification context and never certify unverified receipts",()=>{
+ const root=mkdtempSync(join(tmpdir(),"izzy-rejected-qualification-"));
+ try{
+  for(const [mode,qualification,seconds] of [["false","diagnostic",1800],["true","24h",86400],["invalid","invalid",null]]){
+   const result=classifyCapacityBundle(root,{...bundleEnv,CAPACITY_REQUIRE_24H:mode});
+   assert.equal(result.status,"INCONCLUSIVO");
+   assert.equal(result.qualificationMode,qualification);
+   assert.equal(result.requiredFinalSoakSeconds,seconds);
+   assert.equal(result.receiptBytesVerified,false);
+   assert.equal(result.provenanceVerified,false);
+   assert.equal(result.launchAuthorized,false);
+  }
+ }finally{rmSync(root,{recursive:true,force:true})}
+});
