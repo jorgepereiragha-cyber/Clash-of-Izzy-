@@ -2377,6 +2377,7 @@ async function processDueMarches(env){
   return resolveDueMarchKingdoms({
     db:env.DB,
     now:new Date().toISOString(),
+    persistentRetry:(env.ENVIRONMENT==="preview"||env.ENVIRONMENT==="beta")&&env.MARCH_SCHEDULER_RETRY_ENABLED==="true",
     resolveKingdom:(kingdomId,limit)=>processMarches(env,kingdomId,limit),
     onFailure:(kingdomId,error)=>console.error(
       "scheduled_march_resolution_failed",kingdomId,String(error?.message||error))
