@@ -56,7 +56,8 @@
     "NUBANK_PIX_ENABLED": "false",
     "NUBANK_PIX_RECEIVER_VERIFIED": "false",
     "PRODUCTION_MAINTENANCE_MODE": "false",
-    "CHRISTMAS_EVENT_ENABLED": "false"
+    "CHRISTMAS_EVENT_ENABLED": "false",
+    "TROOP_EVOLUTION_T11_19_ENABLED": "false"
   },
   "previews": {
     "vars": {
@@ -74,7 +75,8 @@
       "PREVIEW_DEPLOYMENT_MAINTENANCE_MODE": "false",
       "NUBANK_PIX_ENABLED": "false",
       "NUBANK_PIX_RECEIVER_VERIFIED": "true",
-      "CHRISTMAS_EVENT_ENABLED": "false"
+      "CHRISTMAS_EVENT_ENABLED": "false",
+      "TROOP_EVOLUTION_T11_19_ENABLED": "false"
     },
     "d1_databases": [
       {
