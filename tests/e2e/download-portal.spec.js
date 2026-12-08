@@ -255,3 +255,25 @@ test("Android: when JavaScript is unavailable the portal links to official relea
     await context.close();
   }
 });
+
+test("brand assets are identical between homepage and public portal and every referenced WebP exists", async () => {
+  const {readFile}=await import("node:fs/promises");
+  const root=new URL("../../",import.meta.url);
+  const pages=await Promise.all(["index.html","portal.html","public-portal/portal.html"].map(path=>readFile(new URL(path,root),"utf8")));
+  const [home,portal,publicPortal]=pages;
+  expect(portal).toBe(publicPortal);
+  for(const page of pages){
+    expect(page).toContain('srcset="/assets/brand/izzy-download-capa.webp"');
+    expect(page).toContain('src="/assets/brand/izzy-king.webp"');
+    expect(page).not.toMatch(/\/assets\/brand\/(?:goat23-|eldoria-)[^"'\s]+\.webp/);
+  }
+  const brandPaths=new Set(pages.flatMap(page=>Array.from(page.matchAll(/\/assets\/brand\/[a-z0-9-]+\.webp/g),match=>match[0])));
+  expect(brandPaths.size).toBeGreaterThanOrEqual(5);
+  for(const path of brandPaths){
+    const gameBytes=await readFile(new URL(path.slice(1),root));
+    const portalBytes=await readFile(new URL("public-portal"+path,root));
+    expect(gameBytes.subarray(0,4).toString()).toBe("RIFF");
+    expect(gameBytes.subarray(8,12).toString()).toBe("WEBP");
+    expect(gameBytes.equals(portalBytes),path).toBe(true);
+  }
+});

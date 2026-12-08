@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - izzy/qa-portal-renderizacao-6663a421
+      - izzy/fix-portal-brand-parity-3afebaed
 
 permissions:
   contents: read
