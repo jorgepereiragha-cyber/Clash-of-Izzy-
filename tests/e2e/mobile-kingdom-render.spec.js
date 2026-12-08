@@ -117,6 +117,30 @@ async function installApiFixtures(page, overrides = {}) {
   return { actions, stateRequests };
 }
 
+test("new realm shows entry guide and skipping persists across reload", async ({ page }) => {
+  const state = makeKingdomState();
+  await installApiFixtures(page, {
+    kingdom: { ...state.kingdom, castle_level: 1 },
+    buildings: state.buildings.map(b => b.building_type === "castle" ? { ...b, level: 1 } : b),
+  });
+  await page.goto("/kingdom.html");
+  await expect(page.locator("#status")).toContainText("Reino sincronizado");
+  const guide = page.locator("#goat23Entrada");
+  await expect(guide).toBeVisible();
+  await guide.getByRole("button", { name: "Pular a jornada" }).click();
+  await expect(guide).toBeHidden();
+  await page.reload();
+  await expect(page.locator("#status")).toContainText("Reino sincronizado");
+  await expect(guide).toBeHidden();
+});
+
+test("existing realm does not open entry guide even without local tutorial history", async ({ page }) => {
+  await installApiFixtures(page);
+  await page.goto("/kingdom.html");
+  await expect(page.locator("#status")).toContainText("Reino sincronizado");
+  await expect(page.locator("#goat23Entrada")).toBeHidden();
+});
+
 test.describe("Mobile kingdom rendering", () => {
   test("renders resources, buildings, queues and troop controls on Pixel 5", async ({ page }) => {
     const { stateRequests } = await installApiFixtures(page);
