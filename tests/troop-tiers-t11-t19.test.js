@@ -86,7 +86,12 @@ test("pilhas canônicas usam o tier real; legado plano vale T1; T20 é rejeitado
     { "militia:1": 7 });
   assert.deepEqual(readPersistedTroopUnits(null), {});
   // Os fragmentos SQL separam tipo e tier de chaves planas e tieradas.
-  assert.match(troopKeyTypeExpr("key"), /CASE WHEN instr\(key,:\)>0/);
+  // O ":" separador é um literal entre aspas no SQL: sem aspas o SQLite
+  // o lê como início de parâmetro nomeado ("unrecognized token: ':'").
+  assert.match(troopKeyTypeExpr("key"), /CASE WHEN instr\(key,':'\)>0/);
+  assert.doesNotMatch(troopKeyTypeExpr("key"), /instr\(key,:\)/);
+  assert.match(troopKeyTierExpr("key"), /instr\(key,':'\)\+1/);
+  assert.doesNotMatch(troopKeyTierExpr("key"), /instr\(key,:\)/);
   assert.match(troopKeyTierExpr("key"), /ELSE 1 END/);
 });
 

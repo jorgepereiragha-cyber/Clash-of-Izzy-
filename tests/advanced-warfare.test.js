@@ -20,7 +20,8 @@ test("módulo de guerra usa a identidade autenticada e valida tropas do catálog
  for(const marker of ["kingdomForPlayer","alliance_members","army_units","json_each","resource_ledger","processDueRallies","occupied_by"])
   assert.ok(source.includes(marker), "missing rally security or economy marker: "+marker);
  assert.match(source,/MAX_TOTAL_TROOPS/);
- assert.match(source,/Object\.hasOwn\(UNIT_POWER/);
+ assert.match(source,/parseTroopStackKey/);
+ assert.match(source,/UNIT_POWER\[parsed\.unitType\]\*parsed\.tier/);
  assert.doesNotMatch(source,/apiFetch|window\.map3d/);
 });
 

@@ -156,10 +156,12 @@ export function readPersistedTroopUnits(raw) {
 
 /** Expressão SQL do unit_type a partir de uma chave json_each. */
 export function troopKeyTypeExpr(column) {
-  return "(CASE WHEN instr(" + column + ",:)>0 THEN substr(" + column + ",1,instr(" + column + ",:)-1) ELSE " + column + " END)";
+  // O ":" é um literal entre aspas: sem aspas o SQLite o lê como início
+  // de parâmetro nomeado e rejeita a consulta ("unrecognized token: ':'").
+  return "(CASE WHEN instr(" + column + ",':')>0 THEN substr(" + column + ",1,instr(" + column + ",':')-1) ELSE " + column + " END)";
 }
 
 /** Expressão SQL do tier a partir de uma chave json_each (legado = 1). */
 export function troopKeyTierExpr(column) {
-  return "(CASE WHEN instr(" + column + ",:)>0 THEN CAST(substr(" + column + ",instr(" + column + ",:)+1) AS INTEGER) ELSE 1 END)";
+  return "(CASE WHEN instr(" + column + ",':')>0 THEN CAST(substr(" + column + ",instr(" + column + ",':')+1) AS INTEGER) ELSE 1 END)";
 }
