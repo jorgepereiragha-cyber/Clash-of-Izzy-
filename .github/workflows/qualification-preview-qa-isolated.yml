@@ -1,0 +1,19 @@
+name: QA Preview preparation (offline only)
+on:
+  push:
+    branches: [izzy/qualificacao-preview-20261208]
+permissions:
+  contents: read
+jobs:
+  offline-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate Preview, capacity and physical evidence contracts without remote access
+        run: node --test tests/prepare-preview-d1-workflow.test.js tests/4x-preview-workflows-safe.test.js tests/preview-two-accounts-guard.test.mjs tests/capacity-evidence-gate.test.js tests/android-physical-evidence.test.mjs
