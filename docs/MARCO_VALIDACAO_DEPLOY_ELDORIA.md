@@ -1,4 +1,4 @@
-# Marco de liberação — Clash of Izzy / Eldoria
+# Clash of Izzy — marco histórico de liberação
 
 > **Registro histórico (não é um procedimento atual de deploy).** A PR #240 aposentou o bridge `.github/workflows/liberar-eldoria-prod-apos-ci.yml`: commits com marcador `[READY-ELDORIA-RELEASE]` não devem mais solicitar produção por `workflow_run`. Para releases atuais, utilizar auditoria Cloudflare read-only, homologação de staging e `deploy-cloudflare.yml` manual com ambas as confirmações e aprovação do ambiente protegido.
 

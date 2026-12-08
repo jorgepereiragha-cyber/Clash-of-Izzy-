@@ -1,11 +1,13 @@
-# Clash of Izzy: abertura progressiva de três mapas
+# Clash of Izzy — registro histórico da abertura progressiva de mapas
 
-Política aprovada: Mapa 1 aberto desde o lançamento; Mapa 2 desbloqueado após 700 reinos persistentes; Mapa 3 após 1.000 reinos persistentes. Contam-se reinos únicos no banco D1, NÃO conexões simultâneas.
+**DESCONTINUADA COMO POLÍTICA DE LANÇAMENTO.** O objetivo vigente é um único mundo compartilhado e um único trono, com homologação de 900 jogadores simultâneos durante 24 horas. A política abaixo descreve o comportamento histórico de compatibilidade; não autoriza abrir novos mapas nem alterar dados persistidos. A ativação do mundo canônico exige os gates existentes de Preview, coordenadas e produção.
+
+Política histórica: Mapa 1 aberto desde o lançamento; Mapa 2 desbloqueado após 700 reinos persistentes; Mapa 3 após 1.000 reinos persistentes. Contam-se reinos únicos no banco D1, NÃO conexões simultâneas.
 
 ## Funcionamento
-- Mapa 1 (Eldoria Origem): entra até o 700º novo jogador, se o banco estava vazio.
-- Mapa 2 (Eldoria Fronteira): abre quando são registrados 700 reinos. Novos reinos a partir do 701º entram neste mapa.
-- Mapa 3 (Eldoria Ascensão): abre aos 1.000 reinos. Novos reinos a partir do 1.001º entram neste mapa.
+- Mapa 1 (Clash of Izzy • Origem): entra até o 700º novo jogador, se o banco estava vazio.
+- Mapa 2 (Clash of Izzy • Fronteira): abre quando são registrados 700 reinos. Novos reinos a partir do 701º entram neste mapa.
+- Mapa 3 (Clash of Izzy • Ascensão): abre aos 1.000 reinos. Novos reinos a partir do 1.001º entram neste mapa.
 - O desbloqueio é persistente e não se fecha se a população cair.
 - Se o banco já tiver 700 ou 1.000 reinos ao aplicar a migration, os mapas correspondentes abrem imediatamente.
 - Todos os jogadores antigos permanecem no mapa 1 sem perder posições, tropas, castelo, heróis, itens ou compras. Nenhum teletransporte forçado.

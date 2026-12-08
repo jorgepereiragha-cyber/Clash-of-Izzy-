@@ -1,9 +1,9 @@
-# Eldoria — integração incremental do cliente Android próprio
+# Clash of Izzy — integração incremental do cliente Android próprio
 
 Os quatro arquivos de referência descrevem 164 entradas (150 nomes distintos identificados, 12 UNKNOWN e dois nomes repetidos). Não demonstram implementação completa, formato binário SFS, licença de distribuição de cliente de terceiros ou compatibilidade em execução. Nenhum APK, arte, Lua ou Java de terceiros é incorporado.
 
 ## Primeira entrega
-POST /api/game/nickname/availability, com a sessão existente do jogador e JSON {"nickName":"Eldoria"}. O Worker aplica limites por jogador e rede e consulta o registro canônico player_nicknames no D1. Retorna {"cmd":"user.check.nickName","params":{"nickName":"Eldoria","available":true}} se disponível; conflito retorna 409 e E100001. A consulta é indicativa; somente a ação set_nickname existente pode efetivar o nome e resolver concorrência. Erros de autenticação, rate limit e falhas HTTP externas ao handler seguem o contrato HTTP atual; não alegar equivalência com mensagens binárias SFS.
+POST /api/game/nickname/availability, com a sessão existente do jogador e JSON {"nickName":"ComandanteIzzy"}. O Worker aplica limites por jogador e rede e consulta o registro canônico player_nicknames no D1. Retorna {"cmd":"user.check.nickName","params":{"nickName":"ComandanteIzzy","available":true}} se disponível; conflito retorna 409 e E100001. A consulta é indicativa; somente a ação set_nickname existente pode efetivar o nome e resolver concorrência. Erros de autenticação, rate limit e falhas HTTP externas ao handler seguem o contrato HTTP atual; não alegar equivalência com mensagens binárias SFS.
 
 ## Cinco operações de entrada
 | Operação | Estado / destino |

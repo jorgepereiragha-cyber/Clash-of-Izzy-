@@ -14,6 +14,8 @@ Jogo de estratégia medieval com interface Web 3D, API em Cloudflare Workers e p
 
 Use **Clash of Izzy** como única identidade do projeto e **Clash of Izzy Oficial** como título do site. [Diretrizes vigentes](docs/DECISOES_CLASH_OF_IZZY.md) substituem decisões de identidade e campanhas anteriores; material histórico não autoriza lançamento nem reintrodução de conteúdo descontinuado. Preserve os identificadores persistidos, as migrações aplicadas, URLs consumidas pelo APK e os nomes de bindings até existir um plano explícito de compatibilidade e reversão. As cópias do portal servidas por Workers distintos devem continuar equivalentes.
 
+A política de lançamento vigente é um mundo compartilhado e um trono, com metas e gates definidos nas [diretrizes atuais](docs/DECISOES_CLASH_OF_IZZY.md). Registros de abertura progressiva de mapas são históricos e não autorizam novos mundos.
+
 A versão do cache do Service Worker está em [`sw.js`](sw.js), a fonte de verdade para o código publicado.
 
 ## Desenvolvimento local
