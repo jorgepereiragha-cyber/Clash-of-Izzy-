@@ -1,6 +1,7 @@
 // The beta bestiary and hunt dispatch share the same realm-scoped spawns.
 import { huntProgressView } from "./monster-hunt-state.js";
 import { canonicalWorldEnabled } from "./shared-world-coordinates.js";
+import { monsterEntry } from "./monster-catalog.js";
 
 // Settlement stays enabled independently of admission to new hunts.
 export const monsterHuntAccountingEnabled=env=>env?.ENVIRONMENT==="beta"||
@@ -41,6 +42,9 @@ export async function worldMonsterPreview(env,playerId){
   env.DB.prepare("SELECT id,monster_key,name,level,x,z,max_hp,hp,respawn_at,generation FROM world_monsters WHERE map_region=? ORDER BY level,id LIMIT 50").bind(region).all(),
   huntProgressView(env.DB,kingdom.id)
  ]);
- const monsters=(result.results||[]).filter(m=>christmasMonstersVisibleAt()||!CHRISTMAS_MONSTER_KEYS.has(m.monster_key));
+ const monsters=(result.results||[]).filter(m=>christmasMonstersVisibleAt()||!CHRISTMAS_MONSTER_KEYS.has(m.monster_key)).map(m=>{
+   const entry=monsterEntry(m.monster_key,Number(m.level));
+   return {...m,...(entry?{catalog:entry}:{})};
+ });
  return {enabled:true,combatEnabled:true,region,monsters,progress};
 }
