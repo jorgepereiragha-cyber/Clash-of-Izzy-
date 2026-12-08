@@ -1,0 +1,27 @@
+# Qualificação de lançamento — 2026-12-08
+
+Base: 8183ce8589ff18333acc0e976264c1b74e5fa6ba. Nenhuma prova remota ou autorização de produção decorre deste documento.
+
+- Preservar main confiável, SHA exato e confirmação Workers Builds.
+- Preview: executar prepare-preview-d1.yml com UUID configurado, duas confirmações verdadeiras e SHA integrado. Verificar banco vazio, histórico, bookmark Time Travel. Executar 4x-preview-http-smoke.yml com mesmo SHA e UUID, exigir live-preview e require-remote-proof success. Conferir remote-expedition-harvest-5m-idempotent, remote-expedition-return-exactly-once, two-realms-5m-reconciled-after-claim e limpeza das duas contas.
+- Capacidade: 100 → 300 → 600 (opcional) → 900 contas únicas, 900 por 86400 s, CAPACITY_REQUIRE_24H=true. Dois a três geradores distribuídos medidos, sessões reais, mix de jogabilidade, reconexões, Worker/D1/DO, conservação e recibos. staging-load-probe.yml só faz até 1000 GETs e 50 concorrentes. Falta gerador real distribuído e infraestrutura isolada; validar evidências com scripts/capacity-evidence-gate.mjs, não fabricar resultados.
+- Android: android-candidate-apk.yml exige main exata, certificado fixado e destinatário age. APK interno 2.0.1 código 5; atualizar sobre 2.0.0 sem perda de conta. Dois dispositivos físicos, cidade/mapa/marchas, >=30 FPS. android-physical-evidence.sh é diagnóstico e não prova automática de FPS.
+- Comércio: mocks/sandbox até autorização, credenciais de teste, preços e data aprovados. Provar webhook, replay, valor divergente, crédito único, cancelamento e reconciliação. Não ativar cobranças reais.
+- Natal: design começa 18/12, termina 01/01, resgates até 07/01. Meta técnica 12/12 não altera calendário. JSON diz chefe fechado durante Acendimento mas primeira janela começa 18/12 às 18h; reconciliar antes de ativar. HP 3 bilhões e Lúmina em design. Não inventar balanceamento; faltam controlador de créditos/limites/ranking e arte homologada. Flag permanece off.
+- Artes, Google OAuth e PJ/NuPay exigem ativos definitivos e configurações protegidas.
+
+Gate final: nenhuma escrita D1 de produção, cobrança ou deploy automático nesta alteração. 900/24h e APK físico NÃO COMPROVADOS.
+
+## Recuperação: prova local e prova remota são diferentes
+
+O script .github/scripts/d1_restore_rehearsal_local.py restaura o perfil candidato SQLite em memória a partir de um backup local, injeta uma alteração sintética e compara integridade, FKs, histórico e conteúdo lógico. Não usa export SQL como backup D1, não acessa a Cloudflare e não prova Time Travel nem RTO/RPO remoto. O ensaio remoto deve ocorrer em banco descartável dedicado, com confirmação explícita do UUID, bookmark anterior à alteração sintética, restauração no alvo isolado, verificação do estado e limpeza, registrando duração e perdas. Nenhuma restauração em produção autorizada.
+
+A latência relatada de 1,5–2,25 s ainda exige baseline por endpoint e p95 medido no staging; não substituir métricas por médias ou tempos de CI. Para atingir 300 ms, seria preciso uma redução aproximada de 80% a 86,7% se os valores anteriores forem p95 comparáveis.
+
+## Natal — política isolada
+
+christmas-preview-policy.js calcula janelas, limites e planos sem mutar dados. A nota do Acendimento foi alinhada às duas janelas já presentes no JSON e na migração 0058, sem alterar datas. A política usa o orçamento de uma recompensa de chefe por dia, não o limite de dez ataques, e não concede estrelas de caça direta ou login enquanto suas regras conflitantes não forem aprovadas. Não está ligada ao Worker. A seleção de missões é fornecida pelo servidor, e a persistência atômica de recibos, autoridade de ações, combate, ranking, resgates e UI continuam pendentes. Lúmina e HP não foram aprovados nem alterados. Não ativar a flag de produção.
+
+## Natal — consulta autenticada
+
+GET /api/game/christmas integrado ao Worker sob gameIdentity. Somente Preview com as duas flags, leitura de saldo e resgates persistidos da migração 0058. Métodos de escrita recusados, produção e beta bloqueados. Nenhum crédito, ataque ou ranking exposto; a infraestrutura de recibos transacionais e a UI ainda precisam ser implementadas e homologadas. Não ligar a flag no ambiente real.

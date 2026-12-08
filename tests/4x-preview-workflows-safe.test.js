@@ -83,3 +83,11 @@ test("Preview preparation and remote smoke share one concurrency lock", async ()
     assert.match(yaml,/^concurrency:\n  group: clash-of-izzy-preview-d1-migrations\n  cancel-in-progress: false$/m);
   }
 });
+
+
+test("remote smoke installs Chromium before the local two-account integration", async () => {
+ const workflow = await read(".github/workflows/4x-preview-http-smoke.yml");
+ const live = workflow.split(/^  live-preview:\s*$/m)[1].split(/^  require-remote-proof:\s*$/m)[0];
+ const ordered = ["npm ci --ignore-scripts", "npx playwright install --with-deps chromium", "node --test --test-name-pattern=", "dev --remote"].map(s=>live.indexOf(s));
+ assert.ok(ordered.every((n,i)=>n>=0&&(i===0||n>ordered[i-1])));
+});

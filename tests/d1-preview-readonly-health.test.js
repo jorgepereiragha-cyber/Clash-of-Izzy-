@@ -54,7 +54,12 @@ test("D1 Preview audit blocks absent schema, stale history, expedition schema an
     {history:without0041},
     {history:expected.filter(name=>Number(name.slice(0,4))<=41)},
     {history:expected.concat(["9999_unexpected.sql"])},
-    {history:[expected[1],expected[0],...expected.slice(2)]},
+    {history:[...expected.slice(0,-2),expected.at(-1),expected.at(-2)]},
+    {history:expected.concat(["0042_level_packs_p1_p8.sql"])},
+    {history:expected.concat(["0054_civilizations.sql"])},
+    {history:expected.concat(["0055_mailbox_hunt_loot.sql"])},
+    {history:expected.concat([expected[0]])},
+    {history:expected.filter(name=>name!=="0057_hero_equipment_slots.sql")},
     {tables:requiredTables.filter(name=>name!=="resource_expeditions")},
     {tables:requiredTables.filter(name=>name!=="world_monsters")},
     {history:expected.slice(0,-1).concat(["unexpected.sql"])},
@@ -90,4 +95,25 @@ test("historical shared migration numbers are accepted only for the exact existi
   assert.throws(()=>canonicalHistory([...migrationFiles,"0002_collision.sql"]),/Unexpected duplicate migration number/);
   assert.throws(()=>canonicalHistory([...migrationFiles,"0002_world.sql"]),/Duplicate migration filename/);
   assert.throws(()=>canonicalHistory(migrationFiles.filter(n=>n!=="0002_world.sql")),/Missing historical migration files/);
+});
+
+test("candidate audit follows the isolated Preview profile, not the complete repo catalog", async () => {
+  for (const name of ["0042_level_packs_p1_p8.sql","0043_fix_vip_catalog.sql",
+    "0044_reconcile_level_packs.sql","0054_civilizations.sql","0055_mailbox_hunt_loot.sql"]) {
+    assert.ok(migrationFiles.includes(name));
+    assert.ok(!expected.includes(name));
+  }
+  const anchor = expected.indexOf("0053_resource_expedition_overflow.sql");
+  assert.equal(expected[anchor+1],"0057_hero_equipment_slots.sql");
+  assert.equal(expected[anchor+2],"0054_hero_summon_pity.sql");
+  assert.equal(expected.length,migrationFiles.filter(n=>/^\d{4}_.+\.sql$/.test(n)).length-5);
+  const baseline = expected.slice(0,anchor+2);
+  const data = await check({history:baseline});
+  assert.equal(data.safeToReview4XPreviewSmoke,false);
+  assert.equal(data.missingMigrationFilenames.length,expected.length-baseline.length);
+  const legacyOrder = [...expected];
+  [legacyOrder[0],legacyOrder[1]] = [legacyOrder[1],legacyOrder[0]];
+  assert.equal((await check({history:legacyOrder})).safeToReview4XPreviewSmoke,true);
+  assert.throws(()=>canonicalHistory([...migrationFiles,"0068_unreviewed.sql"]),/Unreviewed Preview/);
+  assert.throws(()=>canonicalHistory(migrationFiles.filter(n=>n!=="0057_hero_equipment_slots.sql")),/Missing reviewed Preview source/);
 });
