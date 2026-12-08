@@ -62,6 +62,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { classifyCapacityBundle } from "../scripts/capacity-evidence-bundle.mjs";
 const bundleEnv={EXPECTED_SHA:config.sha,EXPECTED_BETA_UUID:config.database};
 function withBundle(tweak,check){
@@ -176,4 +177,19 @@ test("bundle rejections preserve qualification context and never certify unverif
    assert.equal(result.launchAuthorized,false);
   }
  }finally{rmSync(root,{recursive:true,force:true})}
+});
+
+
+test("reject production and shared Preview UUIDs even with plausible isolated-beta evidence",()=>{
+ const binding=path=>JSON.parse(readFileSync(new URL("../"+path,import.meta.url),"utf8")).d1_databases[0].database_id;
+ const beta=binding("wrangler.beta.jsonc");
+ for(const path of ["wrangler.jsonc","wrangler.preview-migrations.jsonc"]){
+  const uuid=binding(path);
+  assert.notEqual(uuid,beta);
+  for(const candidate of [uuid,uuid.toUpperCase()]){
+   assert.throws(()=>readCapacityConfig({...env,EXPECTED_BETA_UUID:candidate}),/Production or shared Preview UUID/);
+  }
+ }
+ assert.equal(readCapacityConfig({...env,EXPECTED_BETA_UUID:beta}).database,beta);
+ assert.equal(readCapacityConfig(env).database,env.EXPECTED_BETA_UUID);
 });
