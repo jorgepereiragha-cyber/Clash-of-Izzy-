@@ -11,16 +11,16 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   await page.route(releases, route => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }));
   await page.goto("/");
   await expect(page).toHaveURL(/\/portal(?:\.html)?$/);
-  await expect(page.locator("h1")).toContainText("Clash of Izzy");
+  await expect(page.locator("h1")).toContainText("GOAT 23");
   const links = page.getByRole("navigation", {name:"Identidade do site"}).getByRole("link");
   await expect(links).toHaveCount(1);
-  await expect(links).toHaveText("Clash of Izzy");
+  await expect(links).toHaveText("GOAT 23");
   const illustration = await page.locator("header.hero picture img").evaluate(async image => {
     await image.decode();
     return {url:image.currentSrc, width:image.naturalWidth, topGap:image.getBoundingClientRect().top-image.closest(".hero").getBoundingClientRect().top};
   });
-  expect(illustration.url).toContain("/assets/brand/izzy-download-capa.webp");
-  expect(illustration.width).toBeGreaterThan(1000);
+  expect(illustration.url).toContain("/assets/brand/goat23-king.webp");
+  expect(illustration.width).toBeGreaterThan(700);
   expect(Math.abs(illustration.topGap)).toBeLessThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
@@ -111,6 +111,8 @@ test("Android: capa responsiva e botão acima dos destaques, sem menus secundár
     await page.screenshot({path:join(evidenceDir,`portal-${width}x${height}-downloads-indisponiveis.png`),animations:"disabled"});
     const [art,cta]=await Promise.all([".hero picture img","#download-apk"].map(selector=>page.locator(selector).boundingBox()));
     expect(cta.height).toBeGreaterThanOrEqual(44);
+    expect(cta.y).toBeGreaterThanOrEqual(art.y + art.height);
+    await expect(page.locator("#download-apk span")).toBeVisible();
     expect(Math.abs((cta.x+cta.width/2)-(art.x+art.width/2))).toBeLessThan(2);
     await expect(page.locator(".download:visible")).toHaveCount(1);
     await expect(page.locator("details, .share-row")).toHaveCount(0);

@@ -4,18 +4,18 @@ import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 
-// GOAT 23 — Fase 1: portal com identidade Clash of Izzy, entrada do jogo inalterada.
+// GOAT 23 — Fase 1: portal com identidade GOAT 23, entrada do jogo inalterada.
 // URLs oficiais, nomes de arquivos de arte e o pacote Android
 // (com.clashofizzy.android) NÃO mudam nesta fase — só o nome que o jogador vê.
 
-test("portal shows Clash of Izzy as the visible game name", async () => {
+test("portal shows GOAT 23 as the visible game name", async () => {
   const portal = await read("portal.html");
   const title = portal.match(/<title>([^<]*)<\/title>/)[1];
-  assert.match(title, /^Clash of Izzy/);
-  assert.match(portal, /<h1 class="sr-only">Clash of <span class="golden">Izzy<\/span><\/h1>/);
-  assert.doesNotMatch(portal, /GOAT 23|Clash of Eldoria|Clash of Kings/i);
+  assert.match(title, /^GOAT 23/);
+  assert.match(portal, /<h1 class="sr-only">GOAT <span class="golden">23<\/span><\/h1>/);
+  assert.doesNotMatch(portal, /Clash of Izzy|Clash of Eldoria|Clash of Kings/i);
   const nav = portal.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)[1];
-  assert.equal(nav.trim(), '<a href="/portal.html">Clash of Izzy</a>');
+  assert.equal(nav.trim(), '<a href="/portal.html">GOAT 23</a>');
   // Links oficiais continuam apontando para o portal publicado.
   assert.ok(portal.includes("clash-of-izzy-portal.jorgepereiragha.workers.dev"));
 });

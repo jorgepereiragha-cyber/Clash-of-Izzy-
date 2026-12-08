@@ -89,7 +89,7 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
   assert.match(publicHtml,/class="hero"/);
   assert.doesNotMatch(publicHtml,/class="gallery"/);
   assert.match(publicHtml,/@media\(max-width:44rem\)/);
-  for (const asset of ["assets/brand/izzy-download-capa.webp"]) {
+  for (const asset of ["assets/brand/goat23-king.webp"]) {
     assert.ok(publicHtml.includes('srcset="/'+asset+'"'));
     const bytes = await readFile(new URL("../public-portal/"+asset,import.meta.url));
     assert.deepEqual(bytes, await readFile(new URL("../"+asset,import.meta.url)));
@@ -126,11 +126,11 @@ test("os destaques usam apenas artes locais e ficam abaixo do download",async()=
 });
 
 
-test("Clash of Izzy preserves mirrored portals and official installer validation",async()=>{
+test("GOAT 23 preserves mirrored portals and official installer validation",async()=>{
  const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
  const [a,b,manifest,gradle,android,index,activity]=await Promise.all(["portal.html","public-portal/portal.html","manifest.json","android-sideload/app/build.gradle","android-sideload/app/src/main/AndroidManifest.xml","index.html","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java"].map(read));
  assert.equal(a,b);
- assert.match(a,/<h1 class="sr-only">Clash of <span class="golden">Izzy<\/span><\/h1>/);
+ assert.match(a,/<h1 class="sr-only">GOAT <span class="golden">23<\/span><\/h1>/);
  assert.match(a,/typeof release\.tag_name !== "string"/);
  assert.doesNotMatch(a,/id="download-invite"|findInviteApk|invite-checksum/);
  assert.match(a,/clash-of-izzy-android\.apk/);
