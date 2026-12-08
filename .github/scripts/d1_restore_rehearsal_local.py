@@ -44,6 +44,7 @@ def run():
         start = perf_counter()
         with closing(sqlite3.connect(target.as_uri()+"?mode=ro",uri=True)) as saved, closing(sqlite3.connect(":memory:")) as restored:
             saved.backup(restored)
+            restored.row_factory = sqlite3.Row
             restored.execute("PRAGMA foreign_keys=ON")
             integrity(restored)
             require(fingerprint(restored) == original, "Restored logical contents differ")
