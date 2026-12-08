@@ -10,7 +10,7 @@ const SHELL_CACHE = serviceWorkerSource.match(/const CACHE_NAME="(clash-of-izzy-
 if (!SHELL_CACHE) throw new Error("Não foi possível identificar o cache ativo do Service Worker.");
 const RUNTIME_CACHE = "clash-of-izzy-runtime-v1";
 const CACHED_MODEL = "/assets/3d/kenney/castle-kit/Models/GLB%20format/tower-square.glb";
-const PORTAL_COVER = "/assets/brand/eldoria-keep.webp";
+const PORTAL_COVER = "/assets/brand/izzy-king.webp";
 
 test("PWA activates its Service Worker and serves previously cached shell and GLB offline", async ({ page, context }) => {
   // Start on the canonical portal route, not / (instant meta refresh),

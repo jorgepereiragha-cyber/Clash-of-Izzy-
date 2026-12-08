@@ -235,7 +235,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     await checkAsset("/scripts/world-monster-preview.js", /javascript/i);
     await checkAsset("/equipment-system.js", /javascript/i);
     for (const name of ["city", "worldmap", "hero", "king"]) {
-      await checkAsset("/assets/brand/goat23-" + name + ".webp", /image\/webp/i);
+      await checkAsset("/assets/brand/izzy-" + name + ".webp", /image\/webp/i);
     }
     for (const asset of [
       "/assets/art/heroes/portraits.svg",

@@ -28,7 +28,7 @@ test("portal isolado redireciona a raiz para a propaganda, sem abrir o jogo", as
 
 test("portal isolado só publica os arquivos essenciais de marketing",async()=>{
   const env=mockEnv();
-  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/hero-emblem.svg","/assets/brand/royal-king.webp","/assets/brand/eldoria-keep.webp","/assets/brand/eldoria-keep-cinematic.webp","/assets/brand/goat23-king.webp","/assets/brand/goat23-worldmap.webp","/assets/brand/goat23-city.webp","/assets/brand/goat23-hero.webp"];
+  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/hero-emblem.svg","/assets/brand/royal-king.webp","/assets/brand/izzy-king.webp","/assets/brand/izzy-worldmap.webp","/assets/brand/izzy-city.webp","/assets/brand/izzy-hero.webp"];
   for(const path of allow){
     const response=await portalWorker.fetch(req(path),env);
     assert.equal(response.status,200,path);
@@ -90,7 +90,7 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
   assert.match(publicHtml,/class="gallery"/);
   assert.match(publicHtml,/@media\(max-width:44rem\)/);
   for (const name of ["king","worldmap","city","hero"]) {
-    const asset = "assets/brand/goat23-"+name+".webp";
+    const asset = "assets/brand/izzy-"+name+".webp";
     assert.ok(publicHtml.includes('src="/'+asset+'"'));
     const bytes = await readFile(new URL("../public-portal/"+asset,import.meta.url));
     assert.deepEqual(bytes, await readFile(new URL("../"+asset,import.meta.url)));

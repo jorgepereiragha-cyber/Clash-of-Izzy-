@@ -8,7 +8,7 @@ export const SKIN_SET_CATALOG = Object.freeze([
     subtitle: "Cinco relíquias dos deuses do Nilo",
     description: "O poder solar de Rá, a proteção do Duat e a fúria de Sekhmet.",
     icon: "☀️",
-    art: "/assets/art/skins/goat23-conjunto-corte-solar.webp",
+    art: "/assets/art/skins/izzy-conjunto-corte-solar.webp",
     items: [
       { id: "eg_ra_crown", name: "Diadema do Meio-Dia", slot: "head", slotLabel: "Coroa", icon: "☀️", price: 1400, rarity: "lendária", visual: "Ouro solar, lápis-lazúli e disco radiante" },
       { id: "eg_anubis_armor", name: "Égide do Guardião do Duat", slot: "body", slotLabel: "Armadura", icon: "𓃢", price: 1600, rarity: "lendária", visual: "Obsidiana negra, ouro antigo e inscrições funerárias" },
@@ -29,7 +29,7 @@ export const SKIN_SET_CATALOG = Object.freeze([
     subtitle: "O primeiro fogo das cidades antigas",
     description: "Runas de argila, ouro martelado e a força dos rios primordiais.",
     icon: "𒀭",
-    art: "/assets/art/skins/goat23-conjunto-aurora-anunnaki.webp",
+    art: "/assets/art/skins/izzy-conjunto-aurora-anunnaki.webp",
     items: [
       { id: "su_enlil_crown", name: "Coroa dos Ventos de Enlil", slot: "head", slotLabel: "Coroa", icon: "🌬️", price: 1200, rarity: "lendária", visual: "Ouro envelhecido, zigurate e espirais de vento" },
       { id: "su_inanna_armor", name: "Manto Estelar de Inanna", slot: "body", slotLabel: "Armadura", icon: "⭐", price: 1500, rarity: "lendária", visual: "Bronze rosado, estrelas lapidadas e tecido púrpura" },
@@ -50,7 +50,7 @@ export const SKIN_SET_CATALOG = Object.freeze([
     subtitle: "O esplendor de Babilônia",
     description: "Azul profundo, leões de guarda, dragões mušḫuššu e bronze real.",
     icon: "🦁",
-    art: "/assets/art/skins/goat23-conjunto-portoes-ishtar.webp",
+    art: "/assets/art/skins/izzy-conjunto-portoes-ishtar.webp",
     items: [
       { id: "me_marduk_crown", name: "Coroa do Dragão de Marduk", slot: "head", slotLabel: "Coroa", icon: "🐉", price: 1450, rarity: "lendária", visual: "Lápis-lazúli, ouro e escamas do mušḫuššu" },
       { id: "me_ishtar_armor", name: "Couraça da Estrela de Ishtar", slot: "body", slotLabel: "Armadura", icon: "✴️", price: 1550, rarity: "lendária", visual: "Azul vitrificado, cobre e estrela de oito pontas" },
@@ -71,7 +71,7 @@ export const SKIN_SET_CATALOG = Object.freeze([
     subtitle: "O domínio dos sete mares",
     description: "Tridente ancestral, coral de cristal e uma aura de tempestade marinha.",
     icon: "🔱",
-    art: "/assets/art/skins/goat23-conjunto-mare-abissal.webp",
+    art: "/assets/art/skins/izzy-conjunto-mare-abissal.webp",
     items: [
       { id: "po_poseidon_crown", name: "Diadema das Marés", slot: "head", slotLabel: "Coroa", icon: "🔱", price: 1450, rarity: "lendária", visual: "Prata marinha, conchas e safira" },
       { id: "po_amphitrite_armor", name: "Armadura de Anfitrite", slot: "body", slotLabel: "Armadura", icon: "🐚", price: 1550, rarity: "lendária", visual: "Escamas peroladas, coral e bronze marítimo" },

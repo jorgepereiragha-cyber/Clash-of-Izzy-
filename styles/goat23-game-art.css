@@ -35,14 +35,14 @@
   letter-spacing: .02em;
   text-shadow: 0 2px 4px #000;
 }
-.goat23-scene--city { --goat-scene: url("/assets/brand/goat23-city.webp"); --goat-image-y: 48%; justify-content: space-between; }
-.goat23-game-art .goat23-scene--world { --goat-scene: url("/assets/brand/goat23-worldmap.webp"); display: grid; }
+.goat23-scene--city { --goat-scene: url("/assets/brand/izzy-city.webp"); --goat-image-y: 48%; justify-content: space-between; }
+.goat23-game-art .goat23-scene--world { --goat-scene: url("/assets/brand/izzy-worldmap.webp"); display: grid; }
 .goat23-scene--world > span { color: var(--goat-gold); font-size: .7rem; font-weight: 750; letter-spacing: .08em; }
-.goat23-scene--heroes { --goat-scene: url("/assets/brand/goat23-hero.webp"); --goat-image-y: 34%; }
-.goat23-scene--skins { --goat-scene: url("/assets/brand/goat23-city.webp"); --goat-image-y: 64%; }
+.goat23-scene--heroes { --goat-scene: url("/assets/brand/izzy-hero.webp"); --goat-image-y: 34%; }
+.goat23-scene--skins { --goat-scene: url("/assets/brand/izzy-city.webp"); --goat-image-y: 64%; }
 .goat23-scene--skins p,
 .goat23-scene--heroes .hero-roster-count { color: #fff4d9; }
-.goat23-game-art .goat23-scene--throne { --goat-scene: url("/assets/brand/goat23-king.webp"); --goat-image-y: 32%; font-size: clamp(17px, 4vw, 23px); }
+.goat23-game-art .goat23-scene--throne { --goat-scene: url("/assets/brand/izzy-king.webp"); --goat-image-y: 32%; font-size: clamp(17px, 4vw, 23px); }
 .goat23-game-art .coi-city-stage,
 .goat23-game-art #worldMap,
 .goat23-game-art .map-tactical-hud { border-color: var(--goat-edge); box-shadow: inset 0 0 0 1px #ead08130; }
