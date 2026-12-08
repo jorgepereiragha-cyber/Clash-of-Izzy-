@@ -118,6 +118,49 @@ test("Android: capa responsiva e botão acima dos destaques, sem menus secundár
   }
 });
 
+// Verify the actual lazy-loaded art, not just the presence of the highlight cards.
+// Separate tests avoid sharing one timeout across seven viewport sizes.
+for (const [width, height] of [[320, 720], [360, 800], [390, 844], [412, 915], [768, 1024], [844, 390], [1440, 900]]) {
+  test(`Android: destaques reais carregados e sem overflow (${width}x${height})`, async ({ page }) => {
+    const evidenceDir = join(process.cwd(), "test-results", "visual-preview", "portal");
+    await mkdir(evidenceDir, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await page.route(releases, route => route.fulfill({
+      status: 404, headers: { "access-control-allow-origin": "*" }, body: "{}"
+    }));
+    await page.goto("/portal.html");
+    await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
+    const images = page.locator(".highlights .highlight img");
+    await expect(images).toHaveCount(3);
+    for (const [index, key] of ["city", "worldmap", "hero"].entries()) {
+      const image = images.nth(index);
+      await expect(image).toHaveAttribute("src", "/assets/brand/izzy-" + key + ".webp");
+      await image.scrollIntoViewIfNeeded();
+      await expect(image).toBeVisible();
+      await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0)).toBe(true);
+      const rendered = await image.evaluate(async img => {
+        await img.decode();
+        const url = new URL(img.currentSrc);
+        const rect = img.getBoundingClientRect();
+        return { local: url.origin === location.origin, path: url.pathname,
+          naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight,
+          left: rect.left, right: rect.right, width: rect.width, height: rect.height };
+      });
+      expect(rendered.local).toBe(true);
+      expect(rendered.path).toBe("/assets/brand/izzy-" + key + ".webp");
+      expect(rendered.naturalWidth / rendered.naturalHeight).toBeCloseTo(1.5, 1);
+      expect(rendered.width).toBeGreaterThan(0);
+      expect(rendered.height).toBeGreaterThan(0);
+      expect(rendered.left).toBeGreaterThanOrEqual(-1);
+      expect(rendered.right).toBeLessThanOrEqual(width + 1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.locator("#download-apk")).not.toHaveAttribute("href", /./);
+    await page.screenshot({ path: join(evidenceDir, `portal-${width}x${height}-destaques-completos.png`), fullPage: true, animations: "disabled" });
+  });
+}
+
 test("Android: sem release oficial, não oferecer instalador por convite",async({page})=>{
  let inviteRequests=0;
  await page.route("https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases?per_page=100",route=>{inviteRequests++;return route.fulfill({status:200,contentType:"application/json",body:"[]"});});
