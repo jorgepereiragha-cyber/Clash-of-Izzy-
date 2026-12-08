@@ -335,7 +335,16 @@
   function heroPortraitElement(hero){
     const alt=hero.portrait_alt||hero.name||"Retrato de herói";
     const key=typeof hero.hero_key==="string"&&/^[a-z0-9_]+$/.test(hero.hero_key)?hero.hero_key:null;
-    const webp=key?"/assets/art/heroes/"+key+".webp":null;
+    // Stable gameplay IDs are not necessarily the filenames of the original Izzy artwork.
+    // Keep a strict key-to-local-path contract; never trust an arbitrary URL from state.
+    const renamedPortraits={
+      arqueiro_comum:"izzy-lyria-falcobruma",
+      rei_artur:"izzy-arthelion-aurendal",
+      merlin_arquimago:"izzy-meridran-astrolume",
+      genghis_khan:"izzy-kharzun-ventobravo"
+    };
+    const filename=key&&(Object.hasOwn(renamedPortraits,key)?renamedPortraits[key]:key);
+    const webp=filename?"/assets/art/heroes/"+filename+".webp":null;
     const svg=()=>{
       const portrait=document.createElementNS("http://www.w3.org/2000/svg","svg");
       portrait.setAttribute("class","hero-roster-portrait");
