@@ -9,9 +9,10 @@ test.use({ serviceWorkers: "allow" });
 const serviceWorkerSource = await readFile(new URL("../../sw.js", import.meta.url), "utf8");
 const SHELL_CACHE = serviceWorkerSource.match(/const CACHE_NAME="(clash-of-izzy-shell-v\d+)"/)?.[1];
 if (!SHELL_CACHE) throw new Error("Não foi possível identificar o cache ativo do Service Worker.");
-const RUNTIME_CACHE = "clash-of-izzy-runtime-v1";
+const RUNTIME_CACHE = serviceWorkerSource.match(/const RUNTIME_CACHE_NAME = "(clash-of-izzy-runtime-v\d+)"/)?.[1];
+if (!RUNTIME_CACHE) throw new Error("Cache runtime ausente.");
 const CACHED_MODEL = "/assets/3d/kenney/castle-kit/Models/GLB%20format/tower-square.glb";
-const PORTAL_COVER = "/assets/brand/izzy-download-capa.webp";
+const PORTAL_COVER = "/assets/art/izzy-banner-loja-vip-herois.webp";
 
 test("PWA activates its Service Worker and serves previously cached shell and GLB offline", async ({ page, context }) => {
   // Start on the canonical portal route, not / (instant meta refresh),

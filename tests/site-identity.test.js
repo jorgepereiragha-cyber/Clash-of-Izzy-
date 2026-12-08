@@ -22,8 +22,8 @@ test("portal shows Clash of Izzy as the visible game name", async () => {
 test("the root matches the portal branding and has no email or extra links in the navigation", async () => {
   const index = await read("index.html");
   assert.match(index, /<title>Clash of Izzy Oficial<\/title>/);
-  assert.match(index, /<h1 class="sr-only">Clash of <span class="golden">Izzy<\/span><\/h1>/);
-  assert.match(index, /<nav class="site-nav" aria-label="Identidade do site"><a href="\/">Clash of Izzy<\/a><\/nav>/);
+  assert.match(index, /<h1>Clash of Izzy<\/h1>/);
+  assert.doesNotMatch(index, /<nav\b/);
   assert.doesNotMatch(index, /GOAT 23|mailto:|type="email"|[\w.]+@[\w.]+\.[a-z]{2,}|class="gallery"/i);
 });
 
@@ -35,7 +35,8 @@ test("android package stays com.clashofizzy.android in this phase", async () => 
 test("a entrada pública não carrega a navegação interna do jogo", async () => {
   const index = await read("index.html");
   assert.doesNotMatch(index, /navigation\.(?:js|css)/);
-  assert.match(index, /href="\/">Clash of Izzy/);
+  assert.match(index, /<h1>Clash of Izzy<\/h1>/);
+  assert.equal(index.split("<body>")[1], (await read("portal.html")).split("<body>")[1]);
 });
 
 test("retired alternate campaign is absent from the active tree", async () => {

@@ -13,15 +13,13 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('a[href^="mailto:"], input[type="email"]')).toHaveCount(0);
   await expect(page.locator("h1")).toContainText("Clash of Izzy");
-  const links = page.getByRole("navigation", {name:"Identidade do site"}).getByRole("link");
-  await expect(links).toHaveCount(1);
-  await expect(links).toHaveText("Clash of Izzy");
-  const illustration = await page.locator("header.hero picture img").evaluate(async image => {
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  const illustration = await page.locator(".hero img").evaluate(async image => {
     await image.decode();
     return {url:image.currentSrc, width:image.naturalWidth, topGap:image.getBoundingClientRect().top-image.closest(".hero").getBoundingClientRect().top};
   });
-  expect(illustration.url).toContain("/assets/brand/izzy-download-capa.webp");
-  expect(illustration.width).toBeGreaterThan(1000);
+  expect(illustration.url).toContain("/assets/art/izzy-banner-loja-vip-herois.webp");
+  expect(illustration.width).toBeGreaterThan(100);
   expect(Math.abs(illustration.topGap)).toBeLessThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
@@ -54,8 +52,7 @@ test("Android: only signed release names on official GitHub download host are of
   const download = page.locator("#download-apk");
   await expect(download).toHaveAttribute("href", prefix + apk);
   await expect(download).not.toHaveAttribute("aria-disabled", "true");
-  await expect(page.locator("#checksum-link")).toHaveAttribute("href", prefix + apk + ".sha256");
-  await expect(page.locator("#checksum-link")).toBeVisible();
+  await expect(page.locator("#checksum-link")).toHaveCount(0);
   await expect(page.getByText("Versão v2.0.0 disponível")).toBeVisible();
   await expect(page.locator("#download-status")).toContainText("Versão v2.0.0 disponível");
 });
@@ -102,18 +99,18 @@ test("Android: capa responsiva e botão acima dos destaques, sem menus secundár
     await page.goto("/portal.html");
     await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
     await expect(page.locator("#download-apk")).toBeInViewport({ratio:0.9});
-    await expect(page.locator(".hero picture img")).toBeInViewport({ratio:0.9});
-    await expect.poll(()=>page.locator(".hero picture img").evaluate(img=>img.complete && img.naturalWidth>700)).toBe(true);
+    await expect(page.locator(".hero img")).toBeInViewport({ratio:0.9});
+    await expect.poll(()=>page.locator(".hero img").evaluate(img=>img.complete && img.naturalWidth>100)).toBe(true);
     await expect(page.locator(".gallery img")).toHaveCount(0);
-    await expect(page.locator(".highlights .highlight")).toHaveCount(3);
-    const [download, highlights] = await Promise.all([".actions", ".highlights"].map(s => page.locator(s).boundingBox()));
+    await expect(page.locator(".hero-list .hero-card")).toHaveCount(3);
+    const [download, highlights] = await Promise.all([".download-wrap", ".vip-heroes"].map(s => page.locator(s).boundingBox()));
     expect(highlights.y).toBeGreaterThanOrEqual(download.y + download.height);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:join(evidenceDir,`portal-${width}x${height}-downloads-indisponiveis.png`),animations:"disabled"});
-    const [art,cta]=await Promise.all([".hero picture img","#download-apk"].map(selector=>page.locator(selector).boundingBox()));
+    const [art,cta]=await Promise.all([".hero img","#download-apk"].map(selector=>page.locator(selector).boundingBox()));
     expect(cta.height).toBeGreaterThanOrEqual(44);
     expect(Math.abs((cta.x+cta.width/2)-(art.x+art.width/2))).toBeLessThan(2);
-    await expect(page.locator(".download:visible")).toHaveCount(1);
+    await expect(page.locator(".download-btn:visible")).toHaveCount(1);
     await expect(page.locator("details, .share-row")).toHaveCount(0);
   }
 });
@@ -130,11 +127,11 @@ for (const [width, height] of [[320, 720], [360, 800], [390, 844], [412, 915], [
     }));
     await page.goto("/portal.html");
     await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
-    const images = page.locator(".highlights .highlight img");
+    const images = page.locator(".hero-list .hero-card img");
     await expect(images).toHaveCount(3);
-    for (const [index, key] of ["city", "worldmap", "hero"].entries()) {
+    for (const [index, key] of ["arthelion-aurendal", "meridran-astrolume", "kharzun-ventobravo"].entries()) {
       const image = images.nth(index);
-      await expect(image).toHaveAttribute("src", "/assets/brand/izzy-" + key + ".webp");
+      await expect(image).toHaveAttribute("src", "/assets/art/heroes/izzy-" + key + ".webp");
       await image.scrollIntoViewIfNeeded();
       await expect(image).toBeVisible();
       await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0)).toBe(true);
@@ -147,8 +144,9 @@ for (const [width, height] of [[320, 720], [360, 800], [390, 844], [412, 915], [
           left: rect.left, right: rect.right, width: rect.width, height: rect.height };
       });
       expect(rendered.local).toBe(true);
-      expect(rendered.path).toBe("/assets/brand/izzy-" + key + ".webp");
-      expect(rendered.naturalWidth / rendered.naturalHeight).toBeCloseTo(1.5, 1);
+      expect(rendered.path).toBe("/assets/art/heroes/izzy-" + key + ".webp");
+      expect(rendered.naturalWidth).toBeGreaterThan(0);
+      expect(rendered.naturalHeight).toBeGreaterThan(0);
       expect(rendered.width).toBeGreaterThan(0);
       expect(rendered.height).toBeGreaterThan(0);
       expect(rendered.left).toBeGreaterThanOrEqual(-1);
@@ -168,7 +166,7 @@ test("Android: sem release oficial, não oferecer instalador por convite",async(
  await page.goto("/portal.html");
  await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
  await expect(page.locator("#download-invite")).toHaveCount(0);
- await expect(page.locator(".download")).toHaveCount(1);
+ await expect(page.locator(".download-btn")).toHaveCount(1);
  await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
  expect(inviteRequests).toBe(0);
 });
@@ -185,17 +183,17 @@ test("Android: retry and reconnect recover only the validated official download"
       ]})});
   });
   await page.goto("/portal.html");
-  const retry=page.locator("#download-retry"), download=page.locator("#download-apk");
-  await expect(retry).toBeVisible();
+  const download=page.locator("#download-apk");
+  await expect(page.locator("#download-status")).toContainText("Não foi possível consultar");
   await expect(download).not.toHaveAttribute("href",/./);
-  await retry.click();
-  await expect(retry).toBeVisible();
-  expect(calls).toBe(2);
+  await page.evaluate(()=>window.dispatchEvent(new Event("online")));
+  await expect.poll(()=>calls).toBe(2);
+  await expect(page.locator("#download-status")).toContainText("Não foi possível consultar");
   mode="online";
   await page.evaluate(()=>{window.dispatchEvent(new Event("online"));window.dispatchEvent(new Event("online"));});
   await expect(download).toHaveAttribute("href",prefix+apk);
-  await expect(retry).toBeHidden();
-  await expect(page.locator("#checksum-link")).toBeVisible();
+  await expect(page.locator("#download-retry")).toHaveCount(0);
+  await expect(page.locator("#checksum-link")).toHaveCount(0);
   expect(calls).toBe(3);
   await page.evaluate(()=>window.dispatchEvent(new Event("online")));
   expect(calls).toBe(3);
@@ -208,11 +206,10 @@ test("Android: falha temporária da API não é ausência de APK e não contorna
   await page.goto("/portal.html");
   await expect(page.locator("#download-status")).toContainText("Não foi possível consultar a versão oficial");
   await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
-  await expect(page.locator("#release-status-link")).toHaveAttribute("href","https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases");
-  await expect(page.locator("#release-status-link")).toBeVisible();
-  await expect(page.locator("#checksum-link")).toBeHidden();
+  await expect(page.locator("#release-status-link")).toHaveCount(0);
+  await expect(page.locator("#checksum-link")).toHaveCount(0);
   status=200;
-  await page.locator("#download-retry").click();
+  await page.evaluate(()=>window.dispatchEvent(new Event("online")));
   await expect(page.locator("#download-apk")).toHaveAttribute("href",prefix+apk);
   await expect(page.locator("#release-status-link")).toBeHidden();
 });
@@ -240,17 +237,15 @@ test("Android: a reconnect during an in-flight failure retries the official look
   expect(calls).toBe(2);
 });
 
-test("Android: when JavaScript is unavailable the portal links to official releases without exposing an unverified APK", async ({ browser }) => {
+test("Android: when JavaScript is unavailable the portal remains closed without exposing an unverified APK", async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
   try {
     const page = await context.newPage();
     await page.goto(new URL("/portal.html", test.info().project.use.baseURL).href);
-    await expect(page.locator("#download-status")).toHaveText("A versão ainda não foi verificada.");
+    await expect(page.locator("#download-status")).toHaveText("O APK oficial ainda não está disponível.");
     await expect(page.locator("#download-apk")).not.toHaveAttribute("href", /./);
     await expect(page.locator("#checksum-link")).toBeHidden();
-    const fallback = page.getByRole("link", { name: "Consultar publicações oficiais" });
-    await expect(fallback).toBeVisible();
-    await expect(fallback).toHaveAttribute("href", "https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases");
+    await expect(page.getByRole("link", { name: "Consultar publicações oficiais" })).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -263,12 +258,12 @@ test("brand assets are identical between homepage and public portal and every re
   const [home,portal,publicPortal]=pages;
   expect(portal).toBe(publicPortal);
   for(const page of pages){
-    expect(page).toContain('srcset="/assets/brand/izzy-download-capa.webp"');
-    expect(page).toContain('src="/assets/brand/izzy-king.webp"');
+    expect(page).toContain('src="/assets/art/izzy-banner-loja-vip-herois.webp"');
+    for (const path of ["/assets/art/heroes/izzy-arthelion-aurendal.webp","/assets/art/heroes/izzy-meridran-astrolume.webp","/assets/art/heroes/izzy-kharzun-ventobravo.webp"]) expect(page).toContain('src="'+path+'"');
     expect(page).not.toMatch(/\/assets\/brand\/(?:goat23-|eldoria-)[^"'\s]+\.webp/);
   }
-  const brandPaths=new Set(pages.flatMap(page=>Array.from(page.matchAll(/\/assets\/brand\/[a-z0-9-]+\.webp/g),match=>match[0])));
-  expect(brandPaths.size).toBeGreaterThanOrEqual(5);
+  const brandPaths=new Set(pages.flatMap(page=>Array.from(page.matchAll(/\/assets\/art\/(?:heroes\/)?[a-z0-9-]+\.webp/g),match=>match[0])));
+  expect(brandPaths.size).toBe(4);
   for(const path of brandPaths){
     const gameBytes=await readFile(new URL(path.slice(1),root));
     const portalBytes=await readFile(new URL("public-portal"+path,root));

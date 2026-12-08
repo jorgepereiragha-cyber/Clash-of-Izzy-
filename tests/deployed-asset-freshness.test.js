@@ -12,6 +12,10 @@ const fixture = new Map([
   ["public-portal/assets/brand/izzy-city.webp", Buffer.from("Clash of Izzy city art")],
   ["public-portal/assets/brand/izzy-hero.webp", Buffer.from("Clash of Izzy hero art")],
   ["public-portal/assets/brand/izzy-download-capa.webp", Buffer.from("Clash of Izzy fortress art")],
+  ["public-portal/assets/art/izzy-banner-loja-vip-herois.webp", Buffer.from("Clash of Izzy visual 0")],
+  ["public-portal/assets/art/heroes/izzy-arthelion-aurendal.webp", Buffer.from("Clash of Izzy visual 1")],
+  ["public-portal/assets/art/heroes/izzy-meridran-astrolume.webp", Buffer.from("Clash of Izzy visual 2")],
+  ["public-portal/assets/art/heroes/izzy-kharzun-ventobravo.webp", Buffer.from("Clash of Izzy visual 3")],
   ["scripts/kingdom-3d.js", Buffer.from("function createCastleGlbGroup() {}")],
   ["assets/3d/manifest.json", Buffer.from(JSON.stringify({
     models: [{ src: "/assets/3d/castle/tower-square.glb", enabled: true }],
@@ -42,7 +46,7 @@ function createFetch({replace, status = 200} = {}) {
 test("portal: verifies exact HTML, CSS and brand image with read-only GET", async () => {
   const { fetchImpl, requests } = createFetch();
   const report = await verifyDeployedAssets({ target: "portal", readLocal, fetchImpl, revision: "abcdef123" });
-  assert.deepEqual(report, { target: "portal", checked: 8, exactBytes: true });
+  assert.deepEqual(report, { target: "portal", checked: 12, exactBytes: true });
   assert.equal(requests.length, 8);
   assert(requests.every(x => x.method === "GET" && x.url.includes("coi_revision=abcdef123")));
   assert(requests.every(x => x.url.startsWith(TARGETS.portal.origin)));

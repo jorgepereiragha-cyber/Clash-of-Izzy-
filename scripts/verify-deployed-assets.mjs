@@ -16,6 +16,10 @@ export const TARGETS = Object.freeze({
       ["public-portal/assets/brand/izzy-city.webp", "/assets/brand/izzy-city.webp"],
       ["public-portal/assets/brand/izzy-hero.webp", "/assets/brand/izzy-hero.webp"],
       ["public-portal/assets/brand/izzy-download-capa.webp", "/assets/brand/izzy-download-capa.webp"],
+      ["public-portal/assets/art/izzy-banner-loja-vip-herois.webp", "/assets/art/izzy-banner-loja-vip-herois.webp"],
+      ["public-portal/assets/art/heroes/izzy-arthelion-aurendal.webp", "/assets/art/heroes/izzy-arthelion-aurendal.webp"],
+      ["public-portal/assets/art/heroes/izzy-meridran-astrolume.webp", "/assets/art/heroes/izzy-meridran-astrolume.webp"],
+      ["public-portal/assets/art/heroes/izzy-kharzun-ventobravo.webp", "/assets/art/heroes/izzy-kharzun-ventobravo.webp"],
     ],
   },
   worker: {
