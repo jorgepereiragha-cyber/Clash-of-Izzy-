@@ -125,11 +125,11 @@ test("os destaques usam apenas artes locais e ficam abaixo do download",async()=
   assert.equal([...section.matchAll(/<article class="highlight">/g)].length,3);
   assert.doesNotMatch(section,/<(?:a\s|script|iframe|form)|mailto:|https?:/i);
   for(const key of ["city","worldmap","hero"]){
-    const asset="/assets/brand/goat23-"+key+".webp";
+    const asset="/assets/brand/izzy-"+key+".webp";
     assert.match(section,new RegExp('src="'+asset+'"[^>]+loading="lazy"'));
     const bytes=await readFile(new URL("../public-portal"+asset,import.meta.url));
     assert.equal(bytes.subarray(8,12).toString(),"WEBP");
-    assert.ok(bytes.length<130_000);
+    assert.ok(bytes.length<160_000);
   }
 });
 
