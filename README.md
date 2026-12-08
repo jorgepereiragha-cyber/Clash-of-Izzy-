@@ -14,6 +14,8 @@ Jogo de estratégia medieval com interface Web 3D, API em Cloudflare Workers e p
 
 Use **Clash of Izzy** nos nomes exibidos. Preserve os identificadores persistidos, as migrações aplicadas, URLs consumidas pelo APK e os nomes de bindings até existir um plano explícito de compatibilidade e reversão. As cópias do portal servidas por Workers distintos devem continuar equivalentes.
 
+A versão do cache do Service Worker está em [`sw.js`](sw.js), a fonte de verdade para o código publicado.
+
 ## Desenvolvimento local
 
 Requisitos: Node.js 22 ou superior.
