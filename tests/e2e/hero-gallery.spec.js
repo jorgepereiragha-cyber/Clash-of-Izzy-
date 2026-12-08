@@ -275,3 +275,34 @@ test("renamed hero portraits are local, mapped by stable key and reject mismatch
   await expect(cards.nth(4).locator("use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#arthur");
   await expect(cards.nth(5).locator("use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#mage");
 });
+
+
+test("active pantheon portraits use only their own catalog art and keep safe fallbacks", async ({page}, testInfo) => {
+  const state=makeHeroState();
+  const portraits=[
+    ["anubis_duat","izzy-anubis"],
+    ["isis_eternal_wings","izzy-isis"],
+    ["horus_eternal_eye","izzy-horus"],
+  ];
+  state.heroInventory=[
+    ...portraits.map(([key])=>heroView({hero_key:key})),
+    {...heroView({hero_key:"anubis_duat"}),art:"/assets/art/heroes/izzy-isis.webp"},
+    {...heroView({hero_key:"isis_eternal_wings"}),art:"https://invalid.example/portrait.webp"},
+  ];
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),TOKEN);
+  await page.route("**/api/game/state",route=>route.fulfill({json:{state}}));
+  await page.goto("/equipment-ui.html");
+  const cards=page.locator(".hero-roster-card");
+  await expect(cards).toHaveCount(5);
+  for(const [i,[key,filename]] of portraits.entries()){
+    const image=cards.nth(i).locator("img.hero-roster-portrait");
+    await image.scrollIntoViewIfNeeded();
+    await expect(image).toHaveAttribute("src","/assets/art/heroes/"+filename+".webp");
+    await expect.poll(()=>image.evaluate(img=>img.complete&&img.naturalWidth>0&&img.naturalHeight>0)).toBe(true);
+    await image.evaluate(img=>img.decode());
+    await cards.nth(i).screenshot({path:testInfo.outputPath(key+".png"),animations:"disabled"});
+  }
+  await expect(cards.nth(3).locator("use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#anubis");
+  await expect(cards.nth(4).locator("use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#isis");
+});
