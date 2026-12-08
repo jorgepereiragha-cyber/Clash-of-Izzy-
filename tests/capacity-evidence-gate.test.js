@@ -101,3 +101,23 @@ test("reject symlink receipts and unrelated measurement windows",()=>{
  withBundle(root=>{const path=join(root,"900","sql.json");rmSync(path);symlinkSync(join(root,"300","sql.json"),path);},r=>{assert.equal(r.status,"INCONCLUSIVO");assert.match(r.reasons[0],/regular file/);});
  withBundle((root,xs)=>{const e=xs[2].evidence;const bytes=JSON.stringify({kind:"measurements",stage:900,...e,toEpochMs:e.toEpochMs-1});writeFileSync(join(root,"900","measurements.json"),bytes);e.measurementsArtifactSha256=createHash("sha256").update(bytes).digest("hex");},r=>{assert.equal(r.status,"INCONCLUSIVO");assert.match(r.reasons[0],/toEpochMs/);});
 });
+
+test("24-hour release evidence requires 86400 seconds at 900, without weakening ramp stages",()=>{
+ const strict={...env,CAPACITY_REQUIRE_24H:"true"};
+ assert.equal(readCapacityConfig({...strict,PLAYERS:"100"}).seconds,900);
+ assert.equal(readCapacityConfig({...strict,PLAYERS:"300"}).seconds,900);
+ assert.equal(readCapacityConfig({...strict,PLAYERS:"600"}).seconds,900);
+ assert.equal(readCapacityConfig({...strict,PLAYERS:"900"}).seconds,86400);
+ assert.throws(()=>readCapacityConfig({...strict,PLAYERS:"900",SOAK_SECONDS:"86399"}));
+ assert.throws(()=>readCapacityConfig({...strict,CAPACITY_REQUIRE_24H:"invalid"}));
+ const rows=[100,300,600,900].map(wave);
+ const short=classifyCapacitySequence(rows,strict);
+ assert.equal(short.status,"FAIL");assert.equal(short.blockedAt,900);
+ const last=rows[3].evidence;
+ last.sustainedSeconds=86400;
+ last.toEpochMs=last.fromEpochMs+86400000;
+ const long=classifyCapacitySequence(rows,strict);
+ assert.equal(long.status,"PASS");assert.equal(long.launchAuthorized,false);
+ last.toEpochMs-=1000;
+ assert.equal(classifyCapacitySequence(rows,strict).status,"INCONCLUSIVO");
+});
