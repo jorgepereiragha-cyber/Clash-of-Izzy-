@@ -11,7 +11,9 @@ test("Kael tem ficha canônica, retrato e progressão consistente", () => {
   assert.equal(base.stats.hp, 1400);
   assert.equal(base.max_level, 50);
   const progressed = heroView({ hero_key: "kael_sunwarden", rarity: "blue", level: 50, stars: 6 });
-  assert.equal(progressed.stats.hp, 4508);
+  // Evolução própria de Kael (HERO_EVOLUTION): crescimento de vida por
+  // nível + bônus por estrela, não o multiplicador genérico antigo (3,22x).
+  assert.equal(progressed.stats.hp, 4157);
   assert.ok(progressed.stats.hp < 1400 * 1.8 * 3.22, "a raridade não deve ser multiplicada duas vezes");
 });
 

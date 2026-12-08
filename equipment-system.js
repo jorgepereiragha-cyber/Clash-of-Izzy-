@@ -334,8 +334,13 @@
   }
   function heroPortraitElement(hero){
     const alt=hero.portrait_alt||hero.name||"Retrato de herói";
-    const key=typeof hero.hero_key==="string"&&/^[a-z0-9_]+$/.test(hero.hero_key)?hero.hero_key:null;
-    const webp=key?"/assets/art/heroes/"+key+".webp":null;
+    // Retrato canônico do servidor (heroView): `art` (deuses) e
+    // `portrait_webp` (base e dourados) são o mesmo retrato pintado. A
+    // exigência antiga ("/assets/art/heroes/" + hero_key + ".webp") não
+    // era satisfeita por nenhum dos 19 retratos e desligava todos da UI.
+    // Sem WebP canônico, usa o símbolo SVG de reserva; se o WebP falhar
+    // ao carregar, o erro troca a imagem pelo SVG (nunca quebra a ficha).
+    const webp=typeof (hero.portrait_webp||hero.art)==="string"&&/^\/(?:assets|public-portal\/assets)\/[\w\-/]+\.webp$/.test(hero.portrait_webp||hero.art)?(hero.portrait_webp||hero.art):null;
     const svg=()=>{
       const portrait=document.createElementNS("http://www.w3.org/2000/svg","svg");
       portrait.setAttribute("class","hero-roster-portrait");
@@ -350,7 +355,7 @@
       portrait.append(use);
       return portrait;
     };
-    if(!webp||hero.portrait_webp!==webp)return svg();
+    if(!webp)return svg();
     const img=document.createElement("img");
     img.className="hero-roster-portrait";
     img.alt=alt;

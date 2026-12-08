@@ -486,7 +486,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 37
     },
     "skill": "Dom de Guarda de Corvos",
-    "skillDesc": "Comando de infantaria na defesa de Guarda de Corvos",
+    "skillDesc": "Dom de Guarda de Corvos: Brann Corvapedra firma a linha de frente em Guarda de Corvos. A infantaria aliada ganha +3.7% de defesa enquanto Brann Corvapedra estiver em campo.",
     "skillPower": 1.42
   },
   {
@@ -503,7 +503,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 58
     },
     "skill": "Dom de Campos Rosados",
-    "skillDesc": "Comando de cavalaria na defesa de Campos Rosados",
+    "skillDesc": "Ina Rosaforte invoca Dom de Campos Rosados: A cavalaria aliada ganha +2.8% de ataque nas marchas lideradas por Ina Rosaforte.",
     "skillPower": 1.54
   },
   {
@@ -520,7 +520,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 51
     },
     "skill": "Dom de Mata do Ouro",
-    "skillDesc": "Comando de arqueiro na defesa de Mata do Ouro",
+    "skillDesc": "O dom de Mata do Ouro pertence a Taren Bosquedouro. Os arqueiros aliados ganham +4.8% de chance crítica sob o comando de Taren Bosquedouro.",
     "skillPower": 1.66
   },
   {
@@ -537,7 +537,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 45
     },
     "skill": "Dom de Vale do Cedro",
-    "skillDesc": "Comando de suporte na defesa de Vale do Cedro",
+    "skillDesc": "Milla Valtim sustenta os aliados em Vale do Cedro: Milla Valtim restaura 4.1% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 1.78
   },
   {
@@ -554,7 +554,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 41
     },
     "skill": "Dom de Círculo de Gelo",
-    "skillDesc": "Comando de infantaria na defesa de Círculo de Gelo",
+    "skillDesc": "Orin Pedrafria firma a linha de frente em Círculo de Gelo: A infantaria aliada ganha +4.5% de defesa enquanto Orin Pedrafria estiver em campo.",
     "skillPower": 1.9
   },
   {
@@ -571,7 +571,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 56
     },
     "skill": "Dom de Planícies Claras",
-    "skillDesc": "Comando de cavalaria na defesa de Planícies Claras",
+    "skillDesc": "Sela Campolume invoca Dom de Planícies Claras: A cavalaria aliada ganha +3.4% de ataque nas marchas lideradas por Sela Campolume.",
     "skillPower": 1.3
   },
   {
@@ -588,7 +588,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 49
     },
     "skill": "Dom de Torres do Poente",
-    "skillDesc": "Comando de arqueiro na defesa de Torres do Poente",
+    "skillDesc": "Em Torres do Poente, Fenric Arcoledo usa Dom de Torres do Poente — Os arqueiros aliados ganham +2.6% de chance crítica sob o comando de Fenric Arcoledo.",
     "skillPower": 1.42
   },
   {
@@ -605,7 +605,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 43
     },
     "skill": "Dom de Círculo Âmbar",
-    "skillDesc": "Comando de suporte na defesa de Círculo Âmbar",
+    "skillDesc": "Sob Dom de Círculo Âmbar, Nara Ambravia sustenta os aliados — Nara Ambravia restaura 2.5% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 1.54
   },
   {
@@ -622,7 +622,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 39
     },
     "skill": "Dom de Ponte da Aurora",
-    "skillDesc": "Comando de infantaria na defesa de Ponte da Aurora",
+    "skillDesc": "Dom de Ponte da Aurora: Alden Ponteluz firma a linha de frente em Ponte da Aurora. A infantaria aliada ganha +3.9% de defesa enquanto Alden Ponteluz estiver em campo.",
     "skillPower": 1.66
   },
   {
@@ -639,7 +639,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 60
     },
     "skill": "Dom de Forte do Trigo",
-    "skillDesc": "Comando de cavalaria na defesa de Forte do Trigo",
+    "skillDesc": "Em Forte do Trigo, Tessa Grangarda usa Dom de Forte do Trigo — A cavalaria aliada ganha +3.8% de ataque nas marchas lideradas por Tessa Grangarda.",
     "skillPower": 1.78
   },
   {
@@ -656,7 +656,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 41
     },
     "skill": "Dom de Montes Vinhedos",
-    "skillDesc": "Comando de infantaria na defesa de Montes Vinhedos",
+    "skillDesc": "Rurik Vinhamar invoca Dom de Montes Vinhedos: A infantaria aliada ganha +4.5% de defesa enquanto Rurik Vinhamar estiver em campo.",
     "skillPower": 1.9
   },
   {
@@ -673,7 +673,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 48
     },
     "skill": "Dom de Bosque dos Corvos",
-    "skillDesc": "Comando de arqueiro na defesa de Bosque dos Corvos",
+    "skillDesc": "Em Bosque dos Corvos, Elin Corvassol usa Dom de Bosque dos Corvos — Os arqueiros aliados ganham +3.2% de chance crítica sob o comando de Elin Corvassol.",
     "skillPower": 1.3
   },
   {
@@ -690,7 +690,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 37
     },
     "skill": "Dom de Campos da Colheita",
-    "skillDesc": "Comando de infantaria na defesa de Campos da Colheita",
+    "skillDesc": "O dom de Campos da Colheita pertence a Ciro Palhaforte. A infantaria aliada ganha +2.9% de defesa enquanto Ciro Palhaforte estiver em campo.",
     "skillPower": 1.42
   },
   {
@@ -707,7 +707,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 43
     },
     "skill": "Dom de Fontes do Cristal",
-    "skillDesc": "Comando de suporte na defesa de Fontes do Cristal",
+    "skillDesc": "Vina Cristalina sustenta os aliados em Fontes do Cristal: Vina Cristalina restaura 2.5% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 1.54
   },
   {
@@ -724,7 +724,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 48
     },
     "skill": "Dom de Muralha Boreal",
-    "skillDesc": "Comando de infantaria na defesa de Muralha Boreal",
+    "skillDesc": "Dom de Muralha Boreal: Ivar Ferronévoa firma a linha de frente em Muralha Boreal. A infantaria aliada ganha +6.4% de defesa enquanto Ivar Ferronévoa estiver em campo.",
     "skillPower": 2.66
   },
   {
@@ -741,7 +741,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 61
     },
     "skill": "Dom de Torre do Vento",
-    "skillDesc": "Comando de arqueiro na defesa de Torre do Vento",
+    "skillDesc": "Lyss Tecevento crava flechas certeiras em Torre do Vento: Os arqueiros aliados ganham +4.8% de chance crítica sob o comando de Lyss Tecevento.",
     "skillPower": 2.78
   },
   {
@@ -758,7 +758,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 70
     },
     "skill": "Dom de Faróis Altos",
-    "skillDesc": "Comando de cavalaria na defesa de Faróis Altos",
+    "skillDesc": "Dom de Faróis Altos: Corvin Lumealto lidera a carga em Faróis Altos. A cavalaria aliada ganha +5.7% de ataque nas marchas lideradas por Corvin Lumealto.",
     "skillPower": 2.9
   },
   {
@@ -775,7 +775,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 45
     },
     "skill": "Dom de Forjas de Arven",
-    "skillDesc": "Comando de infantaria na defesa de Forjas de Arven",
+    "skillDesc": "O dom de Forjas de Arven pertence a Adria Talhapedra. A infantaria aliada ganha +5.7% de defesa enquanto Adria Talhapedra estiver em campo.",
     "skillPower": 2.3
   },
   {
@@ -792,7 +792,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 66
     },
     "skill": "Dom de Cordilheira Vhal",
-    "skillDesc": "Comando de cavalaria na defesa de Cordilheira Vhal",
+    "skillDesc": "O dom de Cordilheira Vhal pertence a Beren Escamaluz. A cavalaria aliada ganha +6.1% de ataque nas marchas lideradas por Beren Escamaluz.",
     "skillPower": 2.42
   },
   {
@@ -809,7 +809,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 59
     },
     "skill": "Dom de Costa das Âncoras",
-    "skillDesc": "Comando de arqueiro na defesa de Costa das Âncoras",
+    "skillDesc": "Dom de Costa das Âncoras: Veyla Marebrava crava flechas certeiras em Costa das Âncoras. Os arqueiros aliados ganham +6.2% de chance crítica sob o comando de Veyla Marebrava.",
     "skillPower": 2.54
   },
   {
@@ -826,7 +826,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 48
     },
     "skill": "Dom de Estradas Rubras",
-    "skillDesc": "Comando de infantaria na defesa de Estradas Rubras",
+    "skillDesc": "Dom de Estradas Rubras: Garric Ventroura firma a linha de frente em Estradas Rubras. A infantaria aliada ganha +6.9% de defesa enquanto Garric Ventroura estiver em campo.",
     "skillPower": 2.66
   },
   {
@@ -843,7 +843,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 54
     },
     "skill": "Dom de Prado Estelar",
-    "skillDesc": "Comando de suporte na defesa de Prado Estelar",
+    "skillDesc": "Sob Dom de Prado Estelar, Isen Roscaelo sustenta os aliados — Isen Roscaelo restaura 5.9% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 2.78
   },
   {
@@ -860,7 +860,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 55
     },
     "skill": "Dom de Jardins Cinzentos",
-    "skillDesc": "Comando de suporte na defesa de Jardins Cinzentos",
+    "skillDesc": "Dom de Jardins Cinzentos: Selene Cinderval sustenta os aliados em Jardins Cinzentos. Selene Cinderval restaura 4.9% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 2.9
   },
   {
@@ -877,7 +877,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 65
     },
     "skill": "Dom de Mar da Bruma",
-    "skillDesc": "Comando de cavalaria na defesa de Mar da Bruma",
+    "skillDesc": "Tork Brumamar invoca Dom de Mar da Bruma: A cavalaria aliada ganha +5.4% de ataque nas marchas lideradas por Tork Brumamar.",
     "skillPower": 2.3
   },
   {
@@ -894,7 +894,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 58
     },
     "skill": "Dom de Rio das Safiras",
-    "skillDesc": "Comando de arqueiro na defesa de Rio das Safiras",
+    "skillDesc": "Em Rio das Safiras, Naia Cristalflo usa Dom de Rio das Safiras — Os arqueiros aliados ganham +4% de chance crítica sob o comando de Naia Cristalflo.",
     "skillPower": 2.42
   },
   {
@@ -911,7 +911,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 59
     },
     "skill": "Dom de Mirante das Runas",
-    "skillDesc": "Comando de arqueiro na defesa de Mirante das Runas",
+    "skillDesc": "Sob Dom de Mirante das Runas, Aeron Falcorruna crava flechas certeiras — Os arqueiros aliados ganham +4.6% de chance crítica sob o comando de Aeron Falcorruna.",
     "skillPower": 2.54
   },
   {
@@ -928,7 +928,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 53
     },
     "skill": "Dom de Santuário Vesper",
-    "skillDesc": "Comando de suporte na defesa de Santuário Vesper",
+    "skillDesc": "Dom de Santuário Vesper: Livra Vesper sustenta os aliados em Santuário Vesper. Livra Vesper restaura 5% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 2.66
   },
   {
@@ -945,7 +945,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 71
     },
     "skill": "Dom de Fortaleza Alada",
-    "skillDesc": "Comando de arqueiro na defesa de Fortaleza Alada",
+    "skillDesc": "O dom de Fortaleza Alada pertence a Eldrin Setearcos. Os arqueiros aliados ganham +8% de chance crítica sob o comando de Eldrin Setearcos.",
     "skillPower": 4.98
   },
   {
@@ -962,7 +962,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 65
     },
     "skill": "Dom de Vale Celeste",
-    "skillDesc": "Comando de suporte na defesa de Vale Celeste",
+    "skillDesc": "Dom de Vale Celeste: Aelira Valnox sustenta os aliados em Vale Celeste. Aelira Valnox restaura 9.9% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 5.1
   },
   {
@@ -979,7 +979,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 55
     },
     "skill": "Dom de Coração da Montanha",
-    "skillDesc": "Comando de infantaria na defesa de Coração da Montanha",
+    "skillDesc": "Vardek Solferro firma a linha de frente em Coração da Montanha: A infantaria aliada ganha +11.1% de defesa enquanto Vardek Solferro estiver em campo.",
     "skillPower": 4.5
   },
   {
@@ -996,7 +996,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 76
     },
     "skill": "Dom de Escarpas dos Dragões",
-    "skillDesc": "Comando de cavalaria na defesa de Escarpas dos Dragões",
+    "skillDesc": "Sylena Dragonave lidera a carga em Escarpas dos Dragões: A cavalaria aliada ganha +8.7% de ataque nas marchas lideradas por Sylena Dragonave.",
     "skillPower": 4.62
   },
   {
@@ -1013,7 +1013,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 57
     },
     "skill": "Dom de Trono do Estuário",
-    "skillDesc": "Comando de infantaria na defesa de Trono do Estuário",
+    "skillDesc": "Sob Dom de Trono do Estuário, Draven Corsal firma a linha de frente — A infantaria aliada ganha +9.5% de defesa enquanto Draven Corsal estiver em campo.",
     "skillPower": 4.74
   },
   {
@@ -1030,7 +1030,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 63
     },
     "skill": "Dom de Biblioteca da Aurora",
-    "skillDesc": "Comando de suporte na defesa de Biblioteca da Aurora",
+    "skillDesc": "Em Biblioteca da Aurora, Miren Aureliar usa Dom de Biblioteca da Aurora — Miren Aureliar restaura 13.1% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 4.86
   },
   {
@@ -1047,7 +1047,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 71
     },
     "skill": "Dom de Patrulha Celeste",
-    "skillDesc": "Comando de arqueiro na defesa de Patrulha Celeste",
+    "skillDesc": "Dom de Patrulha Celeste: Keldra Pratocéu crava flechas certeiras em Patrulha Celeste. Os arqueiros aliados ganham +11.9% de chance crítica sob o comando de Keldra Pratocéu.",
     "skillPower": 4.98
   },
   {
@@ -1064,7 +1064,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 60
     },
     "skill": "Dom de Portões Rúnicos",
-    "skillDesc": "Comando de infantaria na defesa de Portões Rúnicos",
+    "skillDesc": "Sob Dom de Portões Rúnicos, Eryon Coraçãoruna firma a linha de frente — A infantaria aliada ganha +13.1% de defesa enquanto Eryon Coraçãoruna estiver em campo.",
     "skillPower": 5.1
   },
   {
@@ -1081,7 +1081,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 60
     },
     "skill": "Dom de Fonte da Montanha",
-    "skillDesc": "Comando de suporte na defesa de Fonte da Montanha",
+    "skillDesc": "Thalia Neromanto sustenta os aliados em Fonte da Montanha: Thalia Neromanto restaura 12.9% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 4.5
   },
   {
@@ -1091,6 +1091,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "infantaria",
     "portrait": "eldoria-gold-37",
+    "portrait_status": "em_producao",
     "stats": {
       "hp": 7490,
       "attack": 1199,
@@ -1098,7 +1099,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 71
     },
     "skill": "Dom da Coroa Real",
-    "skillDesc": "Comando de infantaria na defesa da Coroa Real",
+    "skillDesc": "O dom de Coroa Real pertence a Aurelion Auriforte. A infantaria aliada ganha +9.9% de defesa enquanto Aurelion Auriforte estiver em campo.",
     "skillPower": 6.12
   },
   {
@@ -1115,7 +1116,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 77
     },
     "skill": "Dom de Templo Radiante",
-    "skillDesc": "Comando de suporte na defesa de Templo Radiante",
+    "skillDesc": "O dom de Templo Radiante pertence a Zerya Coroasolar. Zerya Coroasolar restaura 18.1% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 6.24
   },
   {
@@ -1125,6 +1126,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "infantaria",
     "portrait": "eldoria-gold-39",
+    "portrait_webp": "/assets/art/heroes/izzy-vhaldrin.webp",
     "stats": {
       "hp": 7620,
       "attack": 1223,
@@ -1132,7 +1134,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 73
     },
     "skill": "Dom de Trono Astral",
-    "skillDesc": "Comando de infantaria na defesa de Trono Astral",
+    "skillDesc": "Sob Dom de Trono Astral, Vhaldrin Espadaestelar firma a linha de frente — A infantaria aliada ganha +10.4% de defesa enquanto Vhaldrin Espadaestelar estiver em campo.",
     "skillPower": 6.36
   },
   {
@@ -1142,6 +1144,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "arqueiro",
     "portrait": "eldoria-gold-40",
+    "portrait_status": "em_producao",
     "stats": {
       "hp": 7160,
       "attack": 1305,
@@ -1149,7 +1152,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 86
     },
     "skill": "Dom de Jardim Celeste",
-    "skillDesc": "Comando de arqueiro na defesa de Jardim Celeste",
+    "skillDesc": "Iskaria Alvorada crava flechas certeiras em Jardim Celeste: Os arqueiros aliados ganham +15.1% de chance crítica sob o comando de Iskaria Alvorada.",
     "skillPower": 6.48
   },
   {
@@ -1159,6 +1162,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "cavalaria",
     "portrait": "eldoria-gold-41",
+    "portrait_webp": "/assets/art/heroes/izzy-tyren.webp",
     "stats": {
       "hp": 7365,
       "attack": 1287,
@@ -1166,7 +1170,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 95
     },
     "skill": "Dom de Estepes Reais",
-    "skillDesc": "Comando de cavalaria na defesa de Estepes Reais",
+    "skillDesc": "O dom de Estepes Reais pertence a Tyren Valcar. A cavalaria aliada ganha +14.4% de ataque nas marchas lideradas por Tyren Valcar.",
     "skillPower": 6.6
   },
   {
@@ -1183,7 +1187,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 75
     },
     "skill": "Dom de Ninho das Chamas",
-    "skillDesc": "Comando de suporte na defesa de Ninho das Chamas",
+    "skillDesc": "Maeritha Fênixmar invoca Dom de Ninho das Chamas: Maeritha Fênixmar restaura 15.1% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 6
   },
   {
@@ -1200,7 +1204,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 71
     },
     "skill": "Dom de Salões Radiantes",
-    "skillDesc": "Comando de infantaria na defesa de Salões Radiantes",
+    "skillDesc": "Caldor Lendaurora firma a linha de frente em Salões Radiantes: A infantaria aliada ganha +15.6% de defesa enquanto Caldor Lendaurora estiver em campo.",
     "skillPower": 6.12
   },
   {
@@ -1217,7 +1221,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 84
     },
     "skill": "Dom de Observatório Solar",
-    "skillDesc": "Comando de arqueiro na defesa de Observatório Solar",
+    "skillDesc": "Em Observatório Solar, Lysandra Coronalume usa Dom de Observatório Solar — Os arqueiros aliados ganham +14.3% de chance crítica sob o comando de Lysandra Coronalume.",
     "skillPower": 6.24
   },
   {
@@ -1227,6 +1231,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "cavalaria",
     "portrait": "eldoria-gold-45",
+    "portrait_webp": "/assets/art/heroes/izzy-fenrion.webp",
     "stats": {
       "hp": 7300,
       "attack": 1251,
@@ -1234,7 +1239,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 93
     },
     "skill": "Dom de Céu das Torres",
-    "skillDesc": "Comando de cavalaria na defesa de Céu das Torres",
+    "skillDesc": "Fenrion Tormenta invoca Dom de Céu das Torres: A cavalaria aliada ganha +11.4% de ataque nas marchas lideradas por Fenrion Tormenta.",
     "skillPower": 6.36
   },
   {
@@ -1244,6 +1249,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "suporte",
     "portrait": "eldoria-gold-46",
+    "portrait_status": "em_producao",
     "stats": {
       "hp": 7345,
       "attack": 1193,
@@ -1251,7 +1257,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 79
     },
     "skill": "Dom de Palácio dos Ventos",
-    "skillDesc": "Comando de suporte na defesa de Palácio dos Ventos",
+    "skillDesc": "O dom de Palácio dos Ventos pertence a Orarya Tronoalto. Orarya Tronoalto restaura 12.1% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 6.48
   },
   {
@@ -1261,6 +1267,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "suporte",
     "portrait": "eldoria-gold-47",
+    "portrait_webp": "/assets/art/heroes/izzy-saryndra.webp",
     "stats": {
       "hp": 7410,
       "attack": 1205,
@@ -1268,7 +1275,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 80
     },
     "skill": "Dom de Jardins Eternos",
-    "skillDesc": "Comando de suporte na defesa de Jardins Eternos",
+    "skillDesc": "Dom de Jardins Eternos: Saryndra Infinitaflor sustenta os aliados em Jardins Eternos. Saryndra Infinitaflor restaura 13.2% da vida máxima dos aliados no início de cada batalha.",
     "skillPower": 6.6
   }
 ]);
