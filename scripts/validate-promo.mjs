@@ -76,16 +76,16 @@ check('todos os preços promo = metade do base', priceErrors.length === 0, price
 
 // 6. Exemplos-âncora (valores que o relatório cita).
 check('Pacote Master R$ 399 → R$ 199,50', resolveVipPrice(config, 'master_pack', inside).price === 199.5);
-check('Tyren 3.500 → 1.750 gemas', resolveVipPrice(config, 'tyren_valcar', inside).price === 1750);
-check('Dragão roxo 2.000 → 1.000', resolveVipPrice(config, 'furia_runica', inside).price === 1000);
-check('Fora da janela volta ao cheio', resolveVipPrice(config, 'tyren_valcar', after).price === 3500);
+check('Tyren 3.500 → 1.750 gemas', resolveVipPrice(config, 'eldoria_gold_41', inside).price === 1750);
+check('Dragão roxo 2.000 → 1.000', resolveVipPrice(config, 'storm_rune', inside).price === 1000);
+check('Fora da janela volta ao cheio', resolveVipPrice(config, 'eldoria_gold_41', after).price === 3500);
 check('Item desconhecido rejeitado', (() => { try { resolveVipPrice(config, 'nao_existe', inside); return false; } catch { return true; } })());
 
 // 7. Tetos por jogador.
 check('teto Master = 1', promoCapFor(config, 'master_pack') === 1);
 check('teto level pack = 1', promoCapFor(config, 'level_pack_p1') === 1);
-check('teto fragmento roxo = 3', promoCapFor(config, 'eq_roxo_fragmentos') === 3);
-check('teto peça dourada = 1', promoCapFor(config, 'eq_dourado_arma') === 1);
+check('teto fragmento roxo = 3', promoCapFor(config, 'vip_gear_roxo_fragmentos') === 3);
+check('teto peça dourada = 1', promoCapFor(config, 'vip_gear_dourado_arma') === 1);
 check('teto herói = 1', promoCapFor(config, 'zeus') === 1);
 
 // 8. Snapshot idempotente congela o preço do instante da criação.

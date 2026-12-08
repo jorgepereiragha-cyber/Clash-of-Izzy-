@@ -6,7 +6,7 @@
 //
 // Uso no Worker (exemplo):
 //   import PROMO from './promocao-vip-50.json' with { type: 'json' };
-//   const quote = resolveVipPrice(PROMO, 'tyren_valcar', Date.now());
+//   const quote = resolveVipPrice(PROMO, 'eldoria_gold_41', Date.now());
 //   // quote = { key, currency, basePrice, price, promoActive, promoId, ... }
 
 export const PROMO_ID = 'vip_launch_50_2026';

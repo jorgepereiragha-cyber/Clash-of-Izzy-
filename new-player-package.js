@@ -16,6 +16,13 @@
 // expiração no servidor. Quando acaba, a skin sai (equipped_slot limpo
 // pelo servidor); o selo de pioneiro (título + número de série 1–300)
 // fica para sempre. Sem renovação automática, sem cobrança, sem venda.
+//
+// Elegibilidade (colisão C-012): só reinos criados APÓS a ativação do pacote
+// podem resgatar. A janela de 30 dias é contada da criação do reino, então
+// reinos de teste/seed criados pouco antes do lançamento ainda estariam
+// dentro da janela e tomariam os seriais 1–121. A migração 0064 grava o
+// instante da ativação em founder_eligibility; sem a linha, o comportamento
+// antigo é mantido (compatível com os testes unitários).
 
 export const FOUNDER_SKIN_ID = "aurora_dos_fundadores";
 export const FOUNDER_SKIN_ITEM_ID = "founder_aurora_castle";
@@ -252,12 +259,28 @@ export async function handleFounderSkin(request, env, playerId, json) {
   if (Number.isFinite(created.getTime()) && Date.now() - created.getTime() > FOUNDER_CLAIM_WINDOW_DAYS * 86400000) {
     return json({ error: "Janela de resgate encerrada (30 dias após a criação do reino)." }, 409);
   }
+  // C-012: reinos criados antes da ativação do pacote não resgatam a skin
+  // (os seriais 1–300 são só dos primeiros reinos novos). Sem a linha da
+  // migração 0064, a checagem é ignorada (banco antigo / testes unitários).
+  let eligibleFrom = null;
+  try {
+    const row = await env.DB.prepare(`SELECT eligible_from FROM founder_eligibility WHERE id=1`).first();
+    eligibleFrom = row?.eligible_from || null;
+  } catch { eligibleFrom = null; }
+  if (eligibleFrom && Number.isFinite(created.getTime()) && created.getTime() < Date.parse(eligibleFrom)) {
+    return json({ error: "A skin de fundador é só para reinos criados após a ativação do pacote de novo jogador." }, 409);
+  }
   const grantedAt = new Date().toISOString();
   const expiresAt = founderSkinExpiresAt(grantedAt);
+  // C-013: a concessão vem PRIMEIRO. Antes, o contador avançava antes da
+  // concessão; se a concessão fosse ignorada (duplicata em corrida), o
+  // contador já tinha andado e o serial pulava um número. Agora o contador
+  // só avança quando a concessão vinga (changes()=1 encadeado) e o serial é
+  // o contador + 1 no instante da concessão. Sem lacunas de serial.
   const result = await env.DB.batch([
-    env.DB.prepare(`UPDATE founder_counter SET granted=granted+1 WHERE id=1 AND granted<?`).bind(FOUNDER_LIMIT),
     env.DB.prepare(`INSERT OR IGNORE INTO founder_skin_grants(player_id, kingdom_id, serial, granted_at, expires_at)
-      SELECT ?, ?, (SELECT granted FROM founder_counter WHERE id=1), ?, ? WHERE changes()=1`).bind(kingdom.player_id, kingdom.kingdom_id, grantedAt, expiresAt),
+      SELECT ?, ?, (SELECT granted FROM founder_counter WHERE id=1) + 1, ?, ? WHERE (SELECT granted FROM founder_counter WHERE id=1) < ?`).bind(kingdom.player_id, kingdom.kingdom_id, grantedAt, expiresAt, FOUNDER_LIMIT),
+    env.DB.prepare(`UPDATE founder_counter SET granted=granted+1 WHERE id=1 AND granted<? AND changes()=1`).bind(FOUNDER_LIMIT),
     // Slot NULL de propósito: o CHECK da migração 0029 só aceita
     // head/body/weapon/relic/aura — 'castle' não é slot de cosmético
     // (skin de castelo usa kingdoms.equipped_skin_id). A Aurora é
@@ -267,7 +290,7 @@ export async function handleFounderSkin(request, env, playerId, json) {
     env.DB.prepare(`INSERT OR IGNORE INTO kingdom_mailbox(kingdom_id, source_key, title, body, reward_key)
       SELECT ?, 'founder-skin', 'Bem-vindo, Fundador', 'A Aurora dos Fundadores é sua por 30 dias. O selo de Pioneiro de Izzy fica com você para sempre.', '' WHERE changes()=1`).bind(kingdom.kingdom_id),
   ]);
-  if (result[0]?.meta?.changes !== 1 || result[1]?.meta?.changes !== 1) {
+  if (result[0]?.meta?.changes !== 1) {
     return json({ error: "Os 300 fundadores já foram completados ou a skin já foi resgatada.", granted }, 409);
   }
   return json({ success: true, serial: granted + 1, grantedAt, expiresAt, durationDays: FOUNDER_DURATION_DAYS, seal: "Pioneiro de Izzy" }, 201);

@@ -290,11 +290,16 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(monsters.data.combatEnabled,true);
     assert.equal(monsters.data.progress.energy,120);
     assert.equal(monsters.data.region,Number(state.data.state.kingdom.map_region)||1);
-    // 18 spawns por região: 6 clássicos (0048) + 6 natalinos (0058: 3 Renas
-    // nv 3, 2 Ursos da Aurora nv 8, Senhor da Nevasca nv 18) + 6 formas
-    // Anciãs (0059: nv 20/22/24/26/28/30). A prévia mostra o mundo real.
-    assert.equal(monsters.data.monsters.length,18);
-    assert.deepEqual(monsters.data.monsters.map(m=>m.level),[1,3,3,3,3,5,8,8,8,12,18,18,20,22,24,26,28,30]);
+    // 12 spawns sempre visíveis por região: 6 clássicos (0048) + 6 formas
+    // Anciãs (0059: nv 20/22/24/26/28/30). Os 6 natalinos (0058: 3 Renas
+    // nv 3, 2 Ursos da Aurora nv 8, Senhor da Nevasca nv 18) só aparecem
+    // durante a Festa das Luzes de Inverno (18/12/2026 00:00 → 01/01/2027
+    // 23:59:59, Brasília — patch 04/C-016; a prévia os esconde fora da
+    // janela). A asserção segue a mesma janela do servidor, então vale
+    // dentro e fora do evento.
+    const inChristmasWindow = Date.now() >= Date.parse("2026-12-18T00:00:00-03:00") && Date.now() <= Date.parse("2027-01-01T23:59:59-03:00");
+    assert.equal(monsters.data.monsters.length, inChristmasWindow ? 18 : 12);
+    assert.deepEqual(monsters.data.monsters.map(m=>m.level), inChristmasWindow ? [1,3,3,3,3,5,8,8,8,12,18,18,20,22,24,26,28,30] : [1,3,5,8,12,18,20,22,24,26,28,30]);
     assert.ok(monsters.data.monsters.every(m=>m.hp===m.max_hp && m.hp>0));
     const noSessionMonsters=await http(base,"/api/game/world-monsters",{cookie});
     assert.equal(noSessionMonsters.status,401,"monster preview requires player session");

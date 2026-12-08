@@ -1,5 +1,5 @@
 import { evaluateMonsterHunt, HUNT_ELDER_DAILY_CAP, HUNT_ENERGY_MAX, HUNT_RULES } from "./monster-hunt-policy.js";
-import { respawnDueMonsters } from "./world-monsters.js";
+import { respawnDueMonsters, CHRISTMAS_MONSTER_KEYS, christmasMonstersVisibleAt } from "./world-monsters.js";
 import {withExpeditionSlotGuard} from "./resource-expedition-accounting.js";
 
 const eligibilityErrors = {
@@ -29,6 +29,11 @@ export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, mo
   const target = targets.results[0];
   const prior = progress.results[0];
   if (!target) return { status: 404, error: "Criatura não encontrada neste mundo." };
+  // C-016: monstro natalino fora da janela do evento não pode ser caçado,
+  // mesmo com o id conhecido (a listagem já os esconde fora da janela).
+  // A hora é a do servidor, nunca a enviada pelo cliente.
+  if (CHRISTMAS_MONSTER_KEYS.has(target.monster_key) && !christmasMonstersVisibleAt(Date.now()))
+    return { status: 409, error: "A Festa das Luzes de Inverno ainda não começou (ou já terminou)." };
   if (target.generation !== generation) return { status: 409, error: "A criatura reapareceu. Selecione-a novamente." };
   const hunt = evaluateMonsterHunt({ monster: target, kingdomRegion: region, clearedLevel: prior?.cleared_level, energyRow: prior, now });
   if (!hunt.ok) return { status: 409, error: eligibilityErrors[hunt.code] || "Criatura indisponível para caça." };

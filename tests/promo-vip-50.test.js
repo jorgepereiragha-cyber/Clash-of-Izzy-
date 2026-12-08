@@ -40,7 +40,7 @@ test("promoção vip 50: resolve preço dentro e fora da janela; item desconheci
   assert.equal(masterOut.price, 399);
   assert.equal(masterOut.promoActive, false);
   assert.equal(masterOut.promoId, null);
-  const tyren = resolveVipPrice(PROMO, "tyren_valcar", IN);
+  const tyren = resolveVipPrice(PROMO, "eldoria_gold_41", IN);
   assert.equal(tyren.currency, "gems");
   assert.equal(tyren.basePrice, 3500);
   assert.equal(tyren.price, 1750);
@@ -50,11 +50,11 @@ test("promoção vip 50: resolve preço dentro e fora da janela; item desconheci
 test("promoção vip 50: tetos por jogador (1 por item, 3 por pacote de fragmentos)", () => {
   assert.equal(promoCapFor(PROMO, "master_pack"), 1);
   assert.equal(promoCapFor(PROMO, "level_pack_p4"), 1);
-  assert.equal(promoCapFor(PROMO, "eq_roxo_fragmentos"), 3);
-  assert.equal(promoCapFor(PROMO, "eq_verde_fragmentos"), 3);
-  assert.equal(promoCapFor(PROMO, "eq_dourado_arma"), 1);
-  assert.equal(promoCapFor(PROMO, "meridran_astrolume"), 1);
-  assert.equal(promoCapFor(PROMO, "furia_runica"), 1);
+  assert.equal(promoCapFor(PROMO, "vip_gear_roxo_fragmentos"), 3);
+  assert.equal(promoCapFor(PROMO, "vip_gear_verde_fragmentos"), 3);
+  assert.equal(promoCapFor(PROMO, "vip_gear_dourado_arma"), 1);
+  assert.equal(promoCapFor(PROMO, "merlin_arquimago"), 1);
+  assert.equal(promoCapFor(PROMO, "storm_rune"), 1);
   assert.equal(promoCapFor(PROMO, "nao_existe"), null);
   const snap = buildPriceSnapshot(PROMO, "master_pack", IN, "req-chave-123456");
   assert.equal(snap.chargedPrice, 199.5);
@@ -101,9 +101,9 @@ test("promoção vip 50: migração 0061 cria tabelas, semeia a promoção e os 
   const master = db.prepare("SELECT * FROM vip_promo_items WHERE item_key='master_pack'").get();
   assert.deepEqual([master.currency, master.base_price, master.promo_price], ["brl", 399, 199.5]);
   // 'diamante' no JSON vira 'gems' no banco (o jogo chama gemas de Diamantes).
-  const frag = db.prepare("SELECT * FROM vip_promo_items WHERE item_key='eq_roxo_fragmentos'").get();
+  const frag = db.prepare("SELECT * FROM vip_promo_items WHERE item_key='vip_gear_roxo_fragmentos'").get();
   assert.deepEqual([frag.currency, frag.base_price, frag.promo_price, frag.promo_cap], ["gems", 600, 300, 3]);
-  const ouro = db.prepare("SELECT * FROM vip_promo_items WHERE item_key='eq_verde_arma'").get();
+  const ouro = db.prepare("SELECT * FROM vip_promo_items WHERE item_key='vip_gear_verde_arma'").get();
   assert.deepEqual([ouro.currency, ouro.base_price, ouro.promo_price], ["ouro", 120000, 60000]);
   const cols = db.prepare("SELECT name FROM pragma_table_info('purchase_requests') WHERE name='price_snapshot'").all();
   assert.equal(cols.length, 1);
