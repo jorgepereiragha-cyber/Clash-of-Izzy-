@@ -1,6 +1,9 @@
 import { worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import {createWorldMonsterLayer} from "./scripts/world-monster-models.js";
-import { castleSkinPalettes } from "./scripts/castle-skin-visuals.js";
+import { castleSkinPalettes, castleSkinSilhouette } from "./scripts/castle-skin-visuals.js";
+import { applyCastleVisualUpgrades, disposeCastleVisualUpgrades } from "./scripts/castle-visual-upgrades.js";
+import { projectDragonVisual, makeDragonFigure, poseDragon } from "./scripts/kingdom-dragon-visual.js";
+import { CITY_SCANNED_MATERIALS, neutralizeScanColor } from "./scripts/city-scanned-materials.js";
 import {worldTerrainHeight,worldTerrainBlend,worldRiverRibbon,worldGroundUV,createWorldGroundDetail,createWorldArchitectureDetail} from "./scripts/world-map-terrain.js";
 import * as THREE from "three";
 import { readGraphicsChoice } from "./scripts/kingdom-visual-preferences.js";
@@ -8,7 +11,7 @@ import { selectKingdomQualityProfile } from "./scripts/kingdom-quality.js";
 import { createAdaptivePixelScaleController, createFrameTimingSampler, createFrameSessionSampler } from "./scripts/kingdom-quality.js";
 import { canonicalMarchTarget, marchTimestamp, marchVisualProgress, marchVisualPoint, planMarchFormation, planMarchRepresentatives } from "./scripts/march-visual-path.js";
 import {worldSceneBounds,worldSceneFrame,clipWorldRoute,worldPointVisible} from "./world-map-viewport.js";
-import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition } from "./scripts/world-map-visual-state.js";
+import { worldVisualKeys, worldCastleTier, worldCastlePrestige, throneVisualState, worldHomePosition, territoryRelation, worldTerritoryPoint, worldAbsolutePoint } from "./scripts/world-map-visual-state.js";
 
 /*
  * Strategic world map for Clash of Izzy.
@@ -67,6 +70,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   const rendererSize = new THREE.Vector2();
   let activeMarches = [];
   let homeCastleGroup = null;
+  let worldDragon = null;
   let groundMesh=null,waterMesh=null,loadedBounds=null;
   let projectionButtons = new Map();
   let lastFrameTime = 0;
@@ -131,6 +135,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     gold: new THREE.MeshStandardMaterial({ color: 0xe7bd68, metalness: .28, roughness: .5 }),
     banner: new THREE.MeshStandardMaterial({ color: 0x285f9b, roughness: .72 }),
     enemy: new THREE.MeshStandardMaterial({ color: 0x9d3939, roughness: .75 }),
+    ally: new THREE.MeshStandardMaterial({ color: 0x2f9e7a, roughness: .75 }),
     neutral: new THREE.MeshStandardMaterial({ color: 0xc28b39, roughness: .75 }),
     road: new THREE.MeshStandardMaterial({ color: 0xb99c6b, roughness: 1 }),
     roadEdge: new THREE.MeshStandardMaterial({ color: 0x5d513d, roughness: 1 }),
@@ -207,11 +212,63 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
       map.needsUpdate=true;
       architectureTextures.add(map);
-      for(const material of materials){material.map=map;material.needsUpdate=true;}
+      for(const material of materials){
+        material.map=map;
+        // Reuse the bounded masonry atlas for relief in the highest tier.
+        // No additional textures or per-castle allocations.
+        if(quality==="high"){material.bumpMap=map;material.bumpScale=kind==="stone"?.085:.045;}
+        material.needsUpdate=true;
+      }
     }
+  }
+  // Shared, optional photo-scanned masonry. Keep the neutral color tint so
+  // each equipped skin retains its own identity. No downloads in low/balanced.
+  async function loadWorldScannedStone(){
+    if(quality!=="high"||disposed||contextLost||!renderer)return;
+    let map,normalMap;
+    try{
+      const loader=new THREE.ImageLoader();
+      const {color,normal}=CITY_SCANNED_MATERIALS.stone;
+      const images=await Promise.all([loader.loadAsync(color),loader.loadAsync(normal)]);
+      if(disposed||contextLost||quality!=="high"||!renderer||!architectureTextures.size)return;
+      const createMap=(image,isColor)=>{
+        const canvas=document.createElement("canvas");
+        canvas.width=canvas.height=256;
+        const ctx=canvas.getContext("2d");
+        if(!ctx)throw Error("Canvas indisponível");
+        ctx.drawImage(image,0,0,256,256);
+        if(isColor){
+          const pixels=ctx.getImageData(0,0,256,256);
+          neutralizeScanColor(pixels.data);
+          ctx.putImageData(pixels,0,0);
+        }
+        const texture=new THREE.CanvasTexture(canvas);
+        texture.colorSpace=isColor?THREE.SRGBColorSpace:THREE.NoColorSpace;
+        texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+        texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+        texture.needsUpdate=true;
+        return texture;
+      };
+      map=createMap(images[0],true);
+      normalMap=createMap(images[1],false);
+    }catch{
+      map?.dispose();normalMap?.dispose();
+      return; // Original bounded procedural masonry remains intact.
+    }
+    const materials=[shared.stone,shared.stoneLight,...Object.values(castleSkinMaterials).flatMap(t=>[t.wall,t.wallLight])];
+    const previous=new Set(materials.map(m=>m.map));
+    architectureTextures.add(map);architectureTextures.add(normalMap);
+    for(const material of materials){
+      material.map=map;material.bumpMap=null;material.normalMap=normalMap;
+      material.normalScale.set(.65,.65);material.needsUpdate=true;
+    }
+    for(const old of previous)if(architectureTextures.delete(old))old.dispose();
+    draw();
   }
   function releaseArchitectureDetail(){
     for(const material of [...Object.values(shared),...Object.values(castleSkinMaterials).flatMap(theme=>Object.values(theme))]){
+      if(architectureTextures.has(material.normalMap)){material.normalMap=null;material.needsUpdate=true;}
+      if(architectureTextures.has(material.bumpMap)){material.bumpMap=null;material.needsUpdate=true;}
       if(architectureTextures.has(material.map)){material.map=null;material.needsUpdate=true;}
     }
     for(const map of architectureTextures)map.dispose();
@@ -321,11 +378,12 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     parent.add(mesh);
   }
 
-  function createCastle(parent, x, z, scale = 1, color = "home", skinId = 0, level = 1) {
+  function createCastle(parent, x, z, scale = 1, color = "home", skinId = 0, level = 1, prestige = 0) {
     const group = new THREE.Group();
     group.position.set(x, terrainHeight(x, z), z);
     group.scale.setScalar(scale);
     const theme=castleSkinMaterials[Number(skinId)]||null;
+    const silhouette=castleSkinSilhouette(skinId);
     const wall=theme?.wall||(color==="enemy"?shared.enemy:shared.stone);
     const wallLight=theme?.wallLight||shared.stoneLight;
     const roof=theme?.roof||shared.roof;
@@ -347,7 +405,8 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       const tower=new THREE.Group();tower.position.set(tx,0,tz);group.add(tower);
       box(tower,1.28,2.7+towerRise,1.28,wall,0,1.35+towerRise/2,0);
       box(tower,1.48,.23,1.48,wallLight,0,2.72+towerRise,0);
-      cone(tower,1.08,1.45+towerRise*.2,roof,0,3.55+towerRise,4);
+      const spireHeight=(1.45+towerRise*.2)*silhouette.spireHeight;
+      cone(tower,1.08,spireHeight,roof,0,3.55+towerRise+(spireHeight-(1.45+towerRise*.2))/2,Math.min(quality==="low"?6:12,silhouette.spireSides??4));
       slits.push([tx,1.96+towerRise,tz+.65,.16,.45,.045]);
       if(quality!=="low"){
         trim.push([tx, .55,tz,1.40,.13,1.40],[tx,1.38,tz,1.33,.10,1.33]);
@@ -368,19 +427,50 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       box(group,1.55,.66,1.58,wall,0,4.56+rise,-.23);
       for(const bx of [-1.05,1.05])cone(group,.55,1.18,roof,bx,4.82+rise,.55,4);
     }
-    const roofY=4.99+rise+(tier>=3?.52:0);
-    cone(group,1.78,1.42,roof,0,roofY,-.23,4);
+    const roofHeight=1.42*silhouette.roofHeight;
+    const roofY=4.99+rise+(tier>=3?.52:0)+(roofHeight-1.42)/2;
+    cone(group,1.78,roofHeight,roof,0,roofY,-.23,silhouette.roofSides);
     if(tier>=4){
       cone(group,.36,.9,accent,0,roofY+1.05,-.23,6);
       trim.push([0,2.15,2.58,1.7,.13,.15]);
+    }
+    if(quality==="high"){
+      // Portal-inspired gate jambs, cornice and raised stone window surrounds.
+      // They join the existing instanced batches and stay inside the footprint.
+      for(const bx of [-.71,.71])stone.push([bx,.98,2.62,.18,1.52,.19]);
+      trim.push([0,1.9,2.58,1.62,.14,.18]);
+      for(const bx of [-.92,0,.92])trim.push([bx,3.2+rise*.5,1.15,.36,.13,.11]);
     }
     castleStonework(group,wallLight,stone);
     castleStonework(group,wall,trim);
     castleStonework(group,shared.leather,slits);
     box(group,.08,1.45,.08,accent,.55,roofY+1.15,0);
     box(group,1.0,.48,.07,banner,1.02,roofY+1.49,0);
+    // A single instanced batch depicts the earned Prestige rank without affecting
+    // ownership, skin or coordinates. Shared gold is released by renderer disposal.
+    const rank=worldCastlePrestige(prestige);
+    group.userData.coICastlePrestige=rank;
+    if(rank){
+      const jewels=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.16,0),shared.gold,rank);
+      jewels.name="coi-world-prestige";
+      const marker=new THREE.Object3D();
+      for(let i=0;i<rank;i++){
+        marker.position.set((i-(rank-1)/2)*.31,2.38,2.72);
+        marker.updateMatrix();
+        jewels.setMatrixAt(i,marker.matrix);
+      }
+      jewels.instanceMatrix.needsUpdate=true;
+      jewels.computeBoundingSphere();
+      jewels.castShadow=false;
+      jewels.receiveShadow=false;
+      group.add(jewels);
+    }
     // Keep an independent faction pennant: cosmetic colors never disguise ownership.
     box(group,.56,.24,.08,color==="enemy"?shared.enemy:shared.banner,.82,roofY+.97,0);
+    // Reuse the city upgrades on the map: ceremonial throne (Lv 20+), golden
+    // wings (Lv 25+), crown (Lv 30) and Prestige jewels. Same call as
+    // kingdom-3d.js; nothing is rebuilt. No-op below Lv 20 without Prestige.
+    applyCastleVisualUpgrades(group, level, prestige);
     parent.add(group);
     return group;
   }
@@ -405,6 +495,13 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     for(const dx of [-2.1,2.1])for(const dz of [-1.45,1.45]){
       columns.push([dx,2.1,dz,.48,2.7,.48]);
       capitals.push([dx,3.52,dz,.70,.26,.70],[dx,.99,dz,.76,.22,.76]);
+    }
+    if(quality==="high"){
+      // Secondary pillars and gold bands make the imperial structure distinct.
+      for(const dx of [-2.1,2.1]){
+        columns.push([dx,2.1,0,.33,2.7,.33]);
+        capitals.push([dx,3.52,0,.55,.22,.55],[dx,.99,0,.58,.20,.58]);
+      }
     }
     castleStonework(group,shared.stoneLight,columns);
     castleStonework(group,shared.gold,capitals);
@@ -465,13 +562,17 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   }
 
   function createTerritoryFeature(parent, territory) {
-    const x = Number(territory.x) || 0;
-    const z = Number(territory.z) || 0;
+    // Mesmo quadro do castelo inicial: no legado, castelos vizinhos chegam
+    // relativos e o resto absoluto (ver worldTerritoryPoint).
+    const at = worldTerritoryPoint(worldState, territory);
+    if (!at) return;
+    const x = at.x;
+    const z = at.z;
     const y = terrainHeight(x, z);
-    const ownId = Number(worldState?.kingdomId || 0);
-    const ownerId = Number(territory.owner_kingdom_id || 0);
-    const ownership = ownerId && ownId && ownerId === ownId ? "owned" : ownerId ? "enemy" : "neutral";
-    const padMaterial = ownership === "owned" ? shared.banner : ownership === "enemy" ? shared.enemy : shared.neutral;
+    // Uma só fonte de verdade para a relação (a mesma do mapa 2D): aliado
+    // nunca mais aparece como inimigo no mapa.
+    const ownership = territoryRelation(territory, worldState?.kingdomId, worldState?.allianceTag);
+    const padMaterial = ownership === "owned" ? shared.banner : ownership === "ally" ? shared.ally : ownership === "enemy" ? shared.enemy : shared.neutral;
     const pad = makeMesh(new THREE.CylinderGeometry(2.65, 2.9, .32, 6), padMaterial, parent, x, y + .12, z);
     pad.rotation.y = Math.PI / 6;
     const inset = makeMesh(new THREE.CylinderGeometry(2.1, 2.2, .12, 6), shared.stoneLight, parent, x, y + .31, z);
@@ -503,26 +604,70 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       cone(parent, .9, .55, shared.roof, x, y + 1.32, z, 4);
     }
 
-    if (ownership === "owned" || ownership === "enemy") {
+    if (ownership === "owned" || ownership === "ally" || ownership === "enemy") {
       makeTower(parent, x - 1.35, z - 1.15, 2.4, ownership === "enemy" ? shared.enemy : shared.stone);
     }
   }
 
   function rebuildTerritories() {
+    // The castle upgrades own their materials; clearGroup only frees geometry.
+    for (const child of [...territoryRoot.children]) {
+      if (child.userData.coICastleTier !== undefined) disposeCastleVisualUpgrades(child);
+    }
     clearGroup(territoryRoot);
     const rows = Array.isArray(worldState?.territories) ? worldState.territories : [];
     for (const territory of rows) createTerritoryFeature(territoryRoot, territory);
   }
 
-  function visualHome(){return {x:homeCastleGroup?.position.x??0,z:homeCastleGroup?.position.z??0};}
+  function disposeWorldDragon() {
+    if (!worldDragon) return;
+    terrainRoot.remove(worldDragon.figure.root);
+    worldDragon.figure.root.traverse(node => {
+      if (node.geometry) node.geometry.dispose();
+      for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+        if (material) material.dispose();
+      }
+    });
+    worldDragon = null;
+  }
+
+  // The player's equipped dragon hovers above the home keep. It only exists
+  // when a dragon is equipped (projectDragonVisual returns null otherwise).
+  // Wings flap while the march animation loop runs; otherwise it holds a
+  // static pose, so the map never spins a render loop just for the dragon.
+  function syncWorldDragon() {
+    const visual = projectDragonVisual(worldState?.dragon);
+    const key = visual ? visual.key + ":" + visual.level : "";
+    if (worldDragon && worldDragon.key !== key) disposeWorldDragon();
+    if (!visual) return;
+    const home = worldHomePosition(worldState);
+    if (!home) {disposeWorldDragon();return;}
+    if (worldDragon) {
+      worldDragon.figure.root.position.set(home.x, terrainHeight(home.x, home.z) + 10.5, home.z);
+      return;
+    }
+    const figure = makeDragonFigure(THREE, visual, quality);
+    // Larger than in the city so it reads at map zoom.
+    figure.root.scale.multiplyScalar(1.8);
+    figure.root.position.set(home.x, terrainHeight(home.x, home.z) + 10.5, home.z);
+    figure.root.rotation.y = -.7;
+    terrainRoot.add(figure.root);
+    worldDragon = { key, figure };
+    poseDragon(figure, 0, false);
+  }
+
+  function visualHome(){return worldHomePosition(worldState);}
 
   function rebuildRoads() {
     clearGroup(routeRoot);
     const territories = Array.isArray(worldState?.territories) ? worldState.territories : [];
     for (const territory of territories) {
-      const x = Number(territory.x) || 0;
-      const z = Number(territory.z) || 0;
+      const at=worldTerritoryPoint(worldState,territory);
+      if(!at)continue;
+      const x=at.x;
+      const z=at.z;
       const origin=visualHome();
+      if(!origin)continue;
       const route=clipWorldRoute(origin,{x,z},worldState?.sectorBounds);
       if(!route)continue;
       const points=Array.from({length:19},(_,i)=>{
@@ -645,13 +790,19 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
 
   function updateMarchPositions(now) {
     for (const march of activeMarches) {
-      const target = march.expeditionTarget || march.monsterTarget || march.canonicalTarget || territoryLookup.get(march.targetId);
+      // Alvo no mesmo quadro da origem (visualHome): expedição e alvo
+      // canônico só existem no absoluto; no legado, o monstro (absoluto) é
+      // convertido e a linha do território é normalizada.
+      const rowTarget = territoryLookup.get(march.targetId);
+      const target = march.expeditionTarget || (march.monsterTarget ? worldAbsolutePoint(worldState, march.monsterTarget.x, march.monsterTarget.z) : null)
+        || march.canonicalTarget || (rowTarget ? worldTerritoryPoint(worldState, rowTarget) : null);
       if (!target || target.x==null || target.z==null || !Number.isFinite(Number(target.x)) || !Number.isFinite(Number(target.z))) {
         march.group.visible=false;
         continue;
       }
       const progress=marchVisualProgress(now,march.startAt,march.endAt);
       const origin=march.expeditionOrigin||visualHome();
+      if(!origin){march.group.visible=false;continue;}
       const point=marchVisualPoint(origin,{x:Number(target.x),z:Number(target.z)},progress);
       march.group.visible=worldPointVisible(point,worldState?.sectorBounds);
       if(!march.group.visible)continue;
@@ -682,7 +833,9 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     for (const territory of rows) {
       const button = projectionButtons.get(Number(territory.id));
       if (!button) continue;
-      const x=Number(territory.x)||0,z=Number(territory.z)||0;
+      const at=worldTerritoryPoint(worldState,territory);
+      if(!at)continue;
+      const x=at.x,z=at.z;
       const isCastle=territory.territory_kind==="castle";
       const tier=worldCastleTier(territory.castle_level??territory.level);
       const own=Number(territory.owner_kingdom_id||0)===Number(worldState.kingdomId||0);
@@ -795,6 +948,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       checkAndDowngradeQuality(timestamp);
       const now = marchNow();
       updateMarchPositions(now);
+      if (worldDragon) poseDragon(worldDragon.figure, now / 1000, true);
       renderer.render(scene, camera);
       renderCount++;
       // Territory anchors are static during march animation. draw(), resize()
@@ -809,6 +963,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
   function setWorldState(nextState) {
     if (disposed || contextLost || !nextState || !Array.isArray(nextState.territories)) return;
     const keys = worldVisualKeys(nextState);
+    if(!keys)return; // Retain the last authoritative scene.
     const previous = visualKeys;
     worldState = nextState;
     const nextBounds=nextState.worldCoordinateSpace==="absolute-v1"?worldSceneBounds(worldHomePosition(nextState),nextState.territories,nextState.sectorBounds):null;
@@ -817,12 +972,14 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     territoryLookup = new Map(nextState.territories.map(item=>[Number(item.id),item]));
     if (keys.home !== previous?.home) {
       if(homeCastleGroup){
+        disposeCastleVisualUpgrades(homeCastleGroup);
         terrainRoot.remove(homeCastleGroup);
         homeCastleGroup.traverse(node=>{if(node.isInstancedMesh)node.dispose();if(node.geometry)node.geometry.dispose();});
       }
       const home=worldHomePosition(worldState);
-      homeCastleGroup=createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel);
+      homeCastleGroup=home?createCastle(terrainRoot,home.x,home.z,1.4,"home",Number(worldState.castleSkinId)||0,worldState.castleLevel,worldState.castlePrestige):null;
       visualRebuilds.home++;
+      syncWorldDragon();
     }
     const homeVisibleBefore=homeCastleGroup?.visible;
     if(homeCastleGroup)homeCastleGroup.visible=worldPointVisible(visualHome(),nextState.sectorBounds);
@@ -897,6 +1054,7 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
     if (visibilityChangeHandler) document.removeEventListener("visibilitychange", visibilityChangeHandler);
     if (resizeHandler) window.removeEventListener("resize", resizeHandler);
     monsterLayer.dispose();
+    disposeWorldDragon();
     // Release geometry buffers of the scene on page navigation; all batches are
     // shared by the same renderer and must be disposed only once.
     const geometries = new Set();
@@ -962,8 +1120,9 @@ import { worldVisualKeys, worldCastleTier, throneVisualState, worldHomePosition 
       worldRoot.add(terrainRoot, routeRoot, territoryRoot, armyRoot);
       installGroundDetail();
       installArchitectureDetail();
+      void loadWorldScannedStone();
       createGround();
-      homeCastleGroup=createCastle(terrainRoot,0,0,1.4,"home",Number(window.__coiWorldMapState?.castleSkinId)||0,window.__coiWorldMapState?.castleLevel);
+      // Only setWorldState may create the home castle, after a valid snapshot.
       resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
       resizeObserver?.observe(host);
       resizeHandler = resize;

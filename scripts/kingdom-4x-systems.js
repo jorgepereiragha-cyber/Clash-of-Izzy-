@@ -121,7 +121,7 @@ if(root){
   const p=s.playerProgression;
   progress.textContent=p?"Progressão "+p.phase+" · Nível "+p.level+"/80 · XP "+f(p.xp)+
    (p.xpAtNextLevel==null?" (nível máximo)":" / "+f(p.xpAtNextLevel))+
-   " · VIP do Castelo permanece independente.":"Progressão indisponível.";
+   " · O Prestígio do castelo tem progressão independente.":"Progressão indisponível.";
   const current=type.value;
   const catalog=s.defenseCatalog||{};
   if(type.options.length!==Object.keys(catalog).length){

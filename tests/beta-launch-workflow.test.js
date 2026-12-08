@@ -67,7 +67,7 @@ test("remote deployment requires latest successful push CI in all three suites o
  }
 });
 test("deployment rejects off-origin or modified invitation redirects and rechecks beta head before deploy",()=>{
- assert.ok(workflow.includes('new URL(kingdom.headers.get("location")||"/",origin).href!==origin+"/beta-access.html"'));
+ assert.ok(workflow.includes('new URL(screen.headers.get("location")||"/",origin).href!==origin+"/beta-access.html"'));
  const deploy=workflow.split("      - name: Deploy beta Worker")[1].split("      - name: Require live beta")[0];
  assert.ok(deploy.includes('git ls-remote origin refs/heads/beta'));
 });
@@ -100,15 +100,39 @@ test("reconciled candidate preserves nickname asset isolation and SHA for beta",
 });
 
 test("beta publication accepts the definitive brand and rejects a stale or mixed app label",()=>{
- const start=workflow.indexOf('          if(!page.includes("<title>Clash of Izzy | Acesso por convite</title>")');
+ const start=workflow.indexOf("          const appLabels=");
  const end=workflow.indexOf('          for(const key of', start);
  assert.ok(start>=0&&end>start);
  const verify=new Function("page","gradle",workflow.slice(start,end));
  const page="<title>Clash of Izzy | Acesso por convite</title><h1>Clash of Izzy</h1>";
  const newLabel="manifestPlaceholders = [appLabel: 'Clash of Izzy']";
- const oldLabel=newLabel.replace("Izzy","Eldoria");
+ const oldLabel=newLabel.replace("Clash of Izzy","Clash of Eldoria");
  assert.doesNotThrow(()=>verify(page,newLabel+"\n"+newLabel));
  assert.throws(()=>verify(page,oldLabel),/Identidade publica legada/);
  assert.throws(()=>verify(page,newLabel+"\n"+oldLabel),/Identidade publica legada/);
- assert.throws(()=>verify(page.replaceAll("Izzy","Eldoria"),newLabel),/Identidade publica legada/);
+ const labels=newLabel+"\n"+newLabel;
+ assert.throws(()=>verify(page,newLabel),/Identidade publica legada/);
+ assert.throws(()=>verify(page,newLabel+"\n"+newLabel.replace("Clash of Izzy","GOAT 23")),/Identidade publica legada/);
+ for(const old of ["GOAT 23","Clash of Eldoria"])
+  assert.throws(()=>verify(page.replaceAll("Clash of Izzy",old),labels),/Identidade publica legada/);
+});
+
+
+test("entradas com e sem .html exigem o mesmo convite local, sem aceitar 200 de uma tela pública",async()=>{
+ const section=workflow.slice(workflow.indexOf("          const privatePages="),workflow.indexOf("          const expectedPage="));
+ assert.ok(section.length>0);
+ const origin="https://beta.example.invalid", invite=origin+"/beta-access.html";
+ const routes=["/kingdom.html","/kingdom","/world.html","/world","/market.html","/market"];
+ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+ const run=new AsyncFunction("get","origin",section);
+ const response=(status,location)=>({status,headers:{get:key=>key==="location"?location:null},json:async()=>({code:"BETA_INVITE_REQUIRED"})});
+ const get=(badPath,bad)=>async path=>path===badPath?bad:
+  path==="/beta-access.html"?response(200):path==="/api/game/state"?response(403):response(302,invite);
+ await run(get(),origin);
+ for(const route of routes){
+  await assert.rejects(run(get(route,response(200)),origin),/Rota beta não isolada/);
+  await assert.rejects(run(get(route,response(307,route.replace(".html",""))),origin),/Rota beta não isolada/);
+  await assert.rejects(run(get(route,response(302,"https://other.example.invalid/beta-access.html")),origin),/Rota beta não isolada/);
+ }
+ await assert.rejects(run(get("/beta-access.html",response(404)),origin),/Página de convite/);
 });

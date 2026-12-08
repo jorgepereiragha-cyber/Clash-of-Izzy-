@@ -1,0 +1,20 @@
+/* Fichas de monstro do Clash of Izzy — cartas legíveis em 390 px e desktop.
+   Paleta do jogo: fundo #101a2b, painel #14243a, texto #f5edda, ouro #f2d18a. */
+.goat23-monster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;padding:12px}
+.goat23-monster-card{background:#14243a;border:1px solid #2a3f5c;border-radius:12px;overflow:hidden;color:#f5edda;font-family:system-ui,sans-serif}
+.goat23-monster-card img{width:100%;aspect-ratio:1;display:block;object-fit:cover;background:#0a1220}
+.goat23-monster-body{padding:12px}
+.goat23-monster-name{font-size:17px;font-weight:700;margin:0 0 2px}
+.goat23-monster-level{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#f2d18a}
+.goat23-monster-desc{font-size:13px;line-height:1.45;color:#c9d4e3;margin:8px 0}
+.goat23-monster-stats{display:flex;gap:10px;font-size:13px;margin:8px 0}
+.goat23-monster-stats b{color:#fff}
+.goat23-monster-rewards{font-size:12.5px;line-height:1.6;border-top:1px solid #2a3f5c;padding-top:8px;color:#d8e2ef}
+.goat23-monster-rewards b{color:#f2d18a}
+.goat23-monster-tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;margin-right:6px;text-transform:uppercase;letter-spacing:.06em}
+.goat23-raridade-comum{background:#3d5a45;color:#d9f2e2}
+.goat23-raridade-raro{background:#2f5d8a;color:#d6e9ff}
+.goat23-raridade-epico{background:#6b3fa0;color:#ecd9ff}
+.goat23-raridade-lendario{background:#8a6d1f;color:#ffedb0}
+.goat23-monster-anciao{outline:2px solid #f2d18a}
+@media (max-width:420px){.goat23-monster-grid{grid-template-columns:1fr;padding:8px}.goat23-monster-name{font-size:16px}}

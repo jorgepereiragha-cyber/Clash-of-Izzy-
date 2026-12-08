@@ -40,10 +40,10 @@ jobs:
         run: |
           node --check sw.js
           npm run assets:validate
-      - name: Testar todos os contratos incluindo pagamento e 4X
-        run: npm test
       - name: Preparar navegador Chromium
         run: npx playwright install --with-deps chromium
+      - name: Testar todos os contratos incluindo pagamento e 4X
+        run: npm test
       - name: Validar UI mobile Playwright
         run: npm run test:e2e
       - name: Confirmar build do Worker sem deploy

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+<title id="title">Festa das Luzes de Inverno</title><desc id="desc">Castelo dourado na neve sob aurora boreal, com lanternas e pinheiros.</desc>
+<defs>
+ <linearGradient id="night" x2="0" y2="1"><stop stop-color="#0e2a4a"/><stop offset=".55" stop-color="#123a5e"/><stop offset="1" stop-color="#0a1626"/></linearGradient>
+ <linearGradient id="aurora" x2="0" y2="1"><stop stop-color="#7fe7c4" stop-opacity=".85"/><stop offset=".6" stop-color="#3fae8e" stop-opacity=".45"/><stop offset="1" stop-color="#3fae8e" stop-opacity="0"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff0b7"/><stop offset=".48" stop-color="#d6a94f"/><stop offset="1" stop-color="#79512d"/></linearGradient>
+ <linearGradient id="snow" x2="0" y2="1"><stop stop-color="#eef6ff"/><stop offset="1" stop-color="#b9cfe4"/></linearGradient>
+ <radialGradient id="lamp"><stop stop-color="#ffe9a8" stop-opacity=".95"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="640" height="360" fill="url(#night)"/>
+<g fill="#ffffff"><circle cx="52" cy="42" r="2"/><circle cx="118" cy="26" r="1.6"/><circle cx="205" cy="58" r="2"/><circle cx="298" cy="30" r="1.6"/><circle cx="382" cy="48" r="2"/><circle cx="470" cy="28" r="1.6"/><circle cx="556" cy="52" r="2"/><circle cx="606" cy="30" r="1.6"/><circle cx="160" cy="84" r="1.4"/><circle cx="430" cy="88" r="1.4"/></g>
+<path d="M0 18Q120 78 250 44T520 62Q590 70 640 52V0H0Z" fill="url(#aurora)" opacity=".8"/>
+<path d="M0 52Q140 108 300 74T640 92V20Q480 66 320 46T0 30Z" fill="url(#aurora)" opacity=".55"/>
+<path d="M0 200 90 130 150 168 230 108 320 180 400 120 470 170 560 128 640 190V360H0Z" fill="#0d2036"/>
+<path d="M0 240 120 190 210 226 330 176 450 224 540 190 640 232V360H0Z" fill="#12283f"/>
+<g fill="#0a1a2c">
+ <path d="M150 300V196l14-26 14 26v104Z"/><path d="M150 170 132 196h36Z"/>
+ <path d="M490 300V196l14-26 14 26v104Z"/><path d="M490 170 472 196h36Z"/>
+</g>
+<g>
+ <path d="M196 300V168l20-34 20 34v132Z" fill="url(#gold)" stroke="#5c4218" stroke-width="3"/>
+ <path d="M196 134 172 168h48Z" fill="#8a6420"/>
+ <path d="M236 300V206l16-24 16 24v94Z" fill="url(#gold)" stroke="#5c4218" stroke-width="3"/>
+ <path d="M236 182 216 206h40Z" fill="#8a6420"/>
+ <path d="M268 300V206l16-24 16 24v94Z" fill="url(#gold)" stroke="#5c4218" stroke-width="3"/>
+ <path d="M268 182 248 206h40Z" fill="#8a6420"/>
+ <path d="M300 300V168l20-34 20 34v132Z" fill="url(#gold)" stroke="#5c4218" stroke-width="3"/>
+ <path d="M300 134 276 168h48Z" fill="#8a6420"/>
+ <path d="M340 300V206l16-24 16 24v94Z" fill="url(#gold)" stroke="#5c4218" stroke-width="3"/>
+ <path d="M340 182 320 206h40Z" fill="#8a6420"/>
+ <path d="M372 300V206l16-24 16 24v94Z" fill="url(#gold)" stroke="#5c4218" stroke-width="3"/>
+ <path d="M372 182 352 206h40Z" fill="#8a6420"/>
+ <path d="M404 300V168l20-34 20 34v132Z" fill="url(#gold)" stroke="#5c4218" stroke-width="3"/>
+ <path d="M404 134 380 168h48Z" fill="#8a6420"/>
+ <path d="M196 300h228v14H196Z" fill="#6b4d1d"/>
+</g>
+<g fill="#ffe9a8"><rect x="248" y="220" width="10" height="14" rx="2"/><rect x="282" y="220" width="10" height="14" rx="2"/><rect x="348" y="220" width="10" height="14" rx="2"/><rect x="382" y="220" width="10" height="14" rx="2"/><rect x="312" y="180" width="10" height="14" rx="2"/></g>
+<g>
+ <path d="M84 300 104 236 124 300Z" fill="#123524"/><path d="M92 262h24" stroke="#eef6ff" stroke-width="3"/>
+ <path d="M516 300 536 236 556 300Z" fill="#123524"/><path d="M524 262h24" stroke="#eef6ff" stroke-width="3"/>
+ <path d="M556 300 572 248 588 300Z" fill="#0f2c1f"/>
+</g>
+<path d="M0 300Q160 286 320 300T640 296V360H0Z" fill="url(#snow)"/>
+<g><circle cx="120" cy="316" r="14" fill="url(#lamp)"/><circle cx="120" cy="316" r="4" fill="#ffdf7e"/><path d="M120 302v-8M112 308h16" stroke="#8a6420" stroke-width="3"/><circle cx="520" cy="318" r="14" fill="url(#lamp)"/><circle cx="520" cy="318" r="4" fill="#ffdf7e"/><path d="M520 304v-8M512 310h16" stroke="#8a6420" stroke-width="3"/></g>
+<g fill="#ffffff" opacity=".9"><circle cx="60" cy="330" r="2.4"/><circle cx="180" cy="344" r="2"/><circle cx="300" cy="330" r="2.4"/><circle cx="420" cy="346" r="2"/><circle cx="590" cy="332" r="2.4"/><circle cx="250" cy="322" r="1.8"/><circle cx="470" cy="326" r="1.8"/></g>
+</svg>

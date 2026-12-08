@@ -15,3 +15,16 @@ export function castleCityArtId(skinId) {
   const id = Number(skinId);
   return Object.hasOwn(castleSkinPalettes, id) ? "castle-" + id : "castle";
 }
+
+// Shared silhouette parameters for the playable city and world, not just gallery art.
+// Radius/height factors are deliberately bounded to preserve the existing footprint.
+const silhouetteProfiles = Object.freeze(Object.fromEntries([
+    [1,4,1.00,8,1.00], [2,4,.72,4,.75], [3,4,.55,6,.72],
+    [4,12,.88,12,.88], [5,6,.80,8,1.22], [6,6,.62,6,.82],
+    [7,5,1.30,5,1.30], [8,8,.66,8,.98], [9,7,1.08,7,1.12],
+    [12,3,1.22,3,1.25]
+].map(([id,roofSides,roofHeight,spireSides,spireHeight])=>[id,Object.freeze({roofSides,roofHeight,spireSides,spireHeight})])));
+const defaultSilhouette=Object.freeze({roofSides:4,roofHeight:1,spireSides:null,spireHeight:1});
+export function castleSkinSilhouette(skinId){
+    return silhouetteProfiles[Number(skinId)] || defaultSilhouette;
+}

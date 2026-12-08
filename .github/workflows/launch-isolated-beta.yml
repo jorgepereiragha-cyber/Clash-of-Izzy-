@@ -21,6 +21,14 @@ on:
         required: true
         type: boolean
         default: false
+      confirm_beta_map_only:
+        description: "Implantar somente interface do mapa beta, sem migrations ou escritas no D1"
+        type: boolean
+        default: false
+      live_beta_sha:
+        description: "SHA completo servido no beta antes da atualização visual (obrigatorio no modo sem D1)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -32,7 +40,7 @@ concurrency:
 
 jobs:
   launch:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_beta_only == true && inputs.confirm_beta_migrations == true }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_beta_only == true && ((inputs.confirm_beta_migrations == true && inputs.confirm_beta_map_only == false) || (inputs.confirm_beta_migrations == false && inputs.confirm_beta_map_only == true)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: beta-infrastructure
@@ -90,10 +98,10 @@ jobs:
           }
           const page=readFileSync("beta-source/beta-access.html","utf8");
           const gradle=readFileSync("beta-source/android-sideload/app/build.gradle","utf8");
+          const appLabels=[...gradle.matchAll(/appLabel:\s*['"]([^'"]+)['"]/g)].map((match)=>match[1]);
           if(!page.includes("<title>Clash of Izzy | Acesso por convite</title>")||
             !page.includes("<h1>Clash of Izzy</h1>")||
-            !gradle.includes("appLabel: 'Clash of Izzy'")||
-            gradle.includes("appLabel: 'Clash of Eldoria'"))
+            appLabels.length!==2||appLabels.some((label)=>label!=="Clash of Izzy"))
             throw Error("Identidade publica legada; nada aplicado");
           for(const key of ["BETA_GATHERING_5M_ENABLED","BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED",
             "BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED",
@@ -173,7 +181,21 @@ jobs:
           console.log("D1 remoto beta exclusivo comprovado");
           JS
 
+      - name: Require unchanged database, healthy live beta and map-only delta
+        if: ${{ inputs.confirm_beta_map_only }}
+        env:
+          EXPECTED_SHA: ${{ inputs.beta_sha }}
+          LIVE_BETA_SHA: ${{ inputs.live_beta_sha }}
+        run: |
+          set -euo pipefail
+          node --input-type=module - <<'JS'
+          import { verifyBetaMapOnly } from "./trusted-main/scripts/verify-beta-map-only.mjs";
+          await verifyBetaMapOnly({source:"beta-source", candidate:process.env.EXPECTED_SHA,
+            live:process.env.LIVE_BETA_SHA});
+          JS
+
       - name: Apply migrations only to the verified beta D1
+        if: ${{ inputs.confirm_beta_migrations }}
         working-directory: beta-source
         shell: bash
         env:
@@ -195,10 +217,19 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BETA_WORKER_TOKEN }}
           SESSION_SECRET: ${{ secrets.CLOUDFLARE_BETA_SESSION_SECRET }}
           EXPECTED_SHA: ${{ inputs.beta_sha }}
+          LIVE_BETA_SHA: ${{ inputs.live_beta_sha }}
+          MAP_ONLY: ${{ inputs.confirm_beta_map_only }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test "$(git ls-remote origin refs/heads/beta | cut -f1)" = "$EXPECTED_SHA"
+          if test "$MAP_ONLY" = true; then
+            node --input-type=module - <<'JS'
+          import { verifyBetaMapOnly } from "../trusted-main/scripts/verify-beta-map-only.mjs";
+          await verifyBetaMapOnly({source:".",candidate:process.env.EXPECTED_SHA,
+            live:process.env.LIVE_BETA_SHA,fetchBase:false});
+          JS
+          fi
           # Keep this file OUTSIDE the assets root and remove it even if deployment fails.
           umask 077
           secret_file="$(mktemp --suffix=.json "$RUNNER_TEMP/izzy-beta-secrets.XXXXXX")"
@@ -243,13 +274,17 @@ jobs:
             await new Promise(resolve=>setTimeout(resolve,5000));
           }
           if(!healthy)throw Error("Worker beta nao esta pronto; NAO distribuir convites");
-          const [page,kingdom,api]=await Promise.all([
-            get("/beta-access.html"),get("/kingdom.html"),get("/api/game/state")
+          const privatePages=["/kingdom.html","/kingdom","/world.html","/world","/market.html","/market"];
+          const [page,api,...screens]=await Promise.all([
+            get("/beta-access.html"),get("/api/game/state"),...privatePages.map(get)
           ]);
-          if(page.status!==200||kingdom.status!==302||
-            new URL(kingdom.headers.get("location")||"/",origin).href!==origin+"/beta-access.html"||
-            api.status!==403||(await api.json()).code!=="BETA_INVITE_REQUIRED")
-            throw Error("Rotas beta nao isoladas; NAO distribuir convites");
+          if(page.status!==200||api.status!==403||(await api.json()).code!=="BETA_INVITE_REQUIRED")
+            throw Error("Página de convite ou API beta não isolada; NAO distribuir convites");
+          for(const [index,screen] of screens.entries()){
+            if(screen.status!==302||
+              new URL(screen.headers.get("location")||"/",origin).href!==origin+"/beta-access.html")
+              throw Error("Rota beta não isolada: "+privatePages[index]+"; NAO distribuir convites");
+          }
           const expectedPage=readFileSync("beta-source/beta-access.html","utf8");
           const actualPage=await page.text();
           if(!page.headers.get("content-type")?.includes("text/html")||actualPage!==expectedPage)

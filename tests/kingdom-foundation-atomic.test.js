@@ -183,3 +183,24 @@ test("legacy placement falls back beyond the last row when all 128 candidates ar
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM kingdoms WHERE map_slot<0").get().n,128);
  }finally{sql.close()}
 });
+
+
+test("canonical foundation crosses 700 and 1000 registered castles without opening additional realms or thrones",async()=>{
+ const {sql,env}=fixture();
+ try{
+  Object.assign(env,{ENVIRONMENT:"production",PRODUCTION_CANONICAL_WORLD_ENABLED:"true",PRODUCTION_WORLD_COORDINATES_VERIFIED:"true"});
+  const seedUntil=target=>{
+   const insert=sql.prepare("INSERT INTO kingdoms(player_id,map_region,map_slot,map_x,map_z) VALUES(?,1,?,0,?)");
+   while(count(sql,"kingdoms")<target){const n=count(sql,"kingdoms");insert.run(10000+n,10000+n,100000+10*n);}
+  };
+  for(const target of [699,899,999]){
+   seedUntil(target);
+   const id=await ensureKingdom(env,"canonical_threshold_"+target);
+   assert.equal(count(sql,"kingdoms"),target+1);
+   assert.equal(sql.prepare("SELECT map_region FROM kingdoms WHERE id=?").get(id).map_region,1);
+   assert.deepEqual(sql.prepare("SELECT realm_id FROM realm_openings ORDER BY realm_id").all().map(r=>r.realm_id),[1]);
+   assert.deepEqual(sql.prepare("SELECT realm_id FROM realm_thrones ORDER BY realm_id").all().map(r=>r.realm_id),[1]);
+   assert.deepEqual(sql.prepare("SELECT territory_key FROM world_territories WHERE territory_key LIKE 'royal_throne_%'").all().map(r=>r.territory_key),["royal_throne_1"]);
+  }
+ }finally{sql.close();}
+});

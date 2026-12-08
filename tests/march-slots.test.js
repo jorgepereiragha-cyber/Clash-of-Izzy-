@@ -25,7 +25,7 @@ test("server-side move uses no extra state batch statement or new migration",asy
     worker.indexOf("\nasync function gameAction"));
  const batch=s.slice(s.indexOf("const stateResults=await env.DB.batch(["),
     s.indexOf("]);",s.indexOf("const stateResults=await env.DB.batch([")));
- assert.equal(batch.split("env.DB.prepare(").length-1,15);
+ assert.equal(batch.split("env.DB.prepare(").length-1,16);
  assert.match(batch,/AS active_marches FROM kingdoms WHERE id=\?/);
  assert.match(s,/marchSlots:marchQueues/);
  const action=worker.slice(worker.indexOf('}else if(type==="march"){'),

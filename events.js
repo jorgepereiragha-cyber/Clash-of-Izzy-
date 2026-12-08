@@ -81,7 +81,7 @@ function renderDailyCalendar(){
   Number.isFinite(Date.parse(event.endsAt))&&Date.parse(event.endsAt)>Date.parse(event.startsAt)&&
   [3,5].includes(event.attackBonusPercent));
  const progress=typeof calendar.current.instanceKey==="string"&&calendar.progress?.instanceKey===calendar.current.instanceKey?calendar.progress:null;
- const key=JSON.stringify([entries.map(event=>[event.name,event.objective,event.startsAt,event.endsAt,event.attackBonusPercent]),progress?.status,dailyCalendarStale]);
+ const key=JSON.stringify([entries.map(event=>[event.name,event.objective,event.startsAt,event.endsAt,event.attackBonusPercent]),progress?.status,calendar.combatBonusesEnabled,dailyCalendarStale]);
  if(root&&!root.hidden&&dailyCalendarRenderKey===key)return;
  if(!root){
   root=make("section","panel");
@@ -92,7 +92,7 @@ function renderDailyCalendar(){
  root.hidden=false;
  const title=make("h2","","Calendário de atividades diárias");
  title.id="dailyCalendarTitle";
- root.replaceChildren(title,make("p","muted","Rotação automática do servidor · virada às 00h UTC (21h em Brasília, UTC−3). Prévia: bônus e recompensas ainda não estão ativos."));
+ root.replaceChildren(title,make("p","muted","Rotação automática do servidor · virada às 00h UTC (21h em Brasília, UTC−3). "+(calendar.combatBonusesEnabled?"Missão do dia concluída vale bônus de ataque em PvE.":"Prévia: bônus e recompensas ainda não estão ativos.")));
  if(dailyCalendarStale){
   const warning=make("p","muted","Calendário desatualizado: aguardando confirmação do servidor. Não considere o evento ou progresso anterior como atual.");
   warning.setAttribute("role","status");

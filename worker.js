@@ -1,10 +1,12 @@
+import { deploymentMaintenanceEnabled, deploymentMaintenanceResponse } from "./deployment-maintenance.js";
+import { recordRouteLatency, routeMetricsSnapshot } from "./scripts/route-metrics.js";
 import { checkNicknameAvailability } from "./eldoria-nickname-availability.js";
 import {huntProgressView,huntCombatForKingdom} from "./monster-hunt-state.js";
 import {worldMonsterPreview, worldMonstersEnabled, monsterHuntAccountingEnabled} from "./world-monsters.js";
 import {parseWorldSector, readWorldSector} from "./world-map-sector.js";
 import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
 import {dispatchMonsterHunt, monsterHuntSettlement} from "./monster-hunt-marches.js";
-import {calculateHuntDamage} from "./monster-hunt-policy.js";
+import {calculateHuntDamage,huntAttackBonusPercent} from "./monster-hunt-policy.js";
 import {commanderProfile} from "./commander-profile.js";
 import { guardTerritoryAttackSettlement } from "./territory-attack-settlement.js";
 export { EldoriaRoom } from "./eldoria-room.js";
@@ -51,12 +53,15 @@ import { DRAGON_BY_KEY, getDragonCombatBonuses, getDragonCollectionView, dragonU
 import { MASTER_PACK_NAME, MASTER_PACK_BONUSES, masterGrantStatements } from "./master-pack.js";
 import { isDailyPackage, DAILY_PACKAGE_COOLDOWN_HOURS } from "./daily-package-offers.js";
 import { getLevelPackByName, publicLevelPack, levelPacksEnabledForPlayer, levelPackPriceApproved } from "./level-packs.js";
+import PROMO_CONFIG from "./promocao-vip-50.json" with { type: "json" };
+import { PROMO_ID, resolveVipPrice, promoCapFor, buildPriceSnapshot } from "./promo-vip-50.js";
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
 import { handleDailyReward } from "./daily-rewards.js";
-import { dailyEventPreview } from "./daily-event-calendar.js";
+import { dailyEventPreview, dailyMissionAttackBonus } from "./daily-event-calendar.js";
 import { handleOnboarding } from "./onboarding-bonus.js";
+import { handleWelcomePackage, handleFounderSkin, isFounderSkinActive, FOUNDER_BONUSES, sweepExpiredFounderSkinStatements } from "./new-player-package.js";
 import { createSupportCheckout } from "./support-orders.js";
-import { betaAccessGuard } from "./beta-access.js";
+import { betaAccessGuard, betaMaintenanceEnabled, betaMaintenanceResponse } from "./beta-access.js";
 import { productionWindow } from "./production-clock.js";
 import {activateCastleShield,castleShieldState,castleShieldsEnabled,containsCastleShield} from "./castle-shield.js";
 
@@ -143,6 +148,9 @@ async function ensureCosmeticDefaults(env,kingdomId){
  }
 }
 async function getCosmeticState(env,kingdomId){
+ // Expiração da skin de fundador (30 dias): varre na leitura do state.
+ // Tolerante: se a migração 0060 ainda não rodou neste D1, o state segue.
+ try{ await env.DB.batch(sweepExpiredFounderSkinStatements(env.DB,kingdomId,new Date().toISOString())); }catch{}
  await ensureCosmeticDefaults(env,kingdomId);
  const [owned,claims,wallet]=await env.DB.batch([
   env.DB.prepare("SELECT item_id,kind,acquired_at,equipped_slot FROM kingdom_cosmetics WHERE kingdom_id=? ORDER BY acquired_at").bind(kingdomId),
@@ -155,6 +163,25 @@ async function getCosmeticState(env,kingdomId){
 
 const HERO_EXP_PER_BOOK=10000;
 const HERO_SUMMON_OPTIONS=Object.freeze([{quantity:1,cost:100},{quantity:10,cost:900}]);
+// Pity da convocação de heróis, no servidor (nunca no cliente).
+// Contador único por reino: o código não tem banners, então não há contador por banner.
+// sinceGold = convocações consecutivas sem dourado ANTES da próxima invocação.
+// A partir da 70ª sem dourado, a chance de dourado sobe +1pp por convocação, com teto
+// de 12%; na 90ª sem dourado o dourado é garantido. As taxas base não mudam.
+const HERO_PITY_SOFT_START=70;
+const HERO_PITY_SOFT_STEP_PERCENT=1;
+const HERO_PITY_GOLD_CAP_PERCENT=12;
+const HERO_PITY_HARD_AT=90;
+function heroPityGoldChance(sinceGold){
+ const pulls=Math.max(0,Number(sinceGold)||0);
+ if(pulls>=HERO_PITY_HARD_AT-1)return 100;
+ if(pulls>=HERO_PITY_SOFT_START-1)return Math.min(HERO_PITY_GOLD_CAP_PERCENT,HERO_SUMMON_RARITY_ODDS.gold+HERO_PITY_SOFT_STEP_PERCENT*(pulls-HERO_PITY_SOFT_START+2));
+ return HERO_SUMMON_RARITY_ODDS.gold;
+}
+function heroSummonPityState(row){
+ const sinceGold=Math.max(0,Math.min(HERO_PITY_HARD_AT-1,Number(row?.since_gold)||0));
+ return {sinceGold,goldChancePercent:heroPityGoldChance(sinceGold),hardPityAt:HERO_PITY_HARD_AT,softPityStart:HERO_PITY_SOFT_START,pullsToHardPity:HERO_PITY_HARD_AT-sinceGold};
+}
 const SHOP_ITEMS={
  food_small:{name:"Saco de Comida",icon:"🌾",desc:"+5.000 comida",price:500,currency:"gold",gives:{food:5000},category:"resources"},
  food_medium:{name:"Carroça de Comida",icon:"🌾",desc:"+25.000 comida",price:2000,currency:"gold",gives:{food:25000},category:"resources"},
@@ -259,11 +286,14 @@ async function getShopState(env,kingdomId){
   items:SHOP_ITEMS,inventory:inventory.results||[],castleShield:await castleShieldState(env,kingdomId)
  };
 }
-function rollHeroRarity(){
+function rollHeroRarity(goldChancePercent=HERO_SUMMON_RARITY_ODDS.gold){
+ const goldChance=Math.min(100,Math.max(0,Number(goldChancePercent)||0));
  const n=crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*100;
+ // Sem dourado, as demais raridades mantêm a proporção das taxas base.
+ const scale=(100-goldChance)/(100-HERO_SUMMON_RARITY_ODDS.gold);
  let cumulative=0;
  for(const [rarity,percentage] of Object.entries(HERO_SUMMON_RARITY_ODDS)){
-  cumulative+=percentage;
+  cumulative+=rarity==="gold"?goldChance:percentage*scale;
   if(n<cumulative)return rarity;
  }
  return "gold";
@@ -410,7 +440,7 @@ export async function ensureKingdom(env,playerId){
   const fresh=" FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=? AND "+guard;
   const seed=(sql,...params)=>env.DB.prepare(sql+fresh).bind(...params,playerId,actionId);
   await env.DB.batch([
-    env.DB.prepare("INSERT OR IGNORE INTO players(player_id,name,gems) VALUES(?,?,?)").bind(playerId,"Lorde de Izzy",50),
+    env.DB.prepare("INSERT OR IGNORE INTO players(player_id,name,gems) VALUES(?,?,?)").bind(playerId,"Lorde do Reino",50),
     // A região e a posição são reservadas no mesmo INSERT para evitar
     // dois castelos na mesma coordenada. Nunca remapear reinos antigos.
     env.DB.prepare(canonicalWorldEnabled(env)?
@@ -455,7 +485,7 @@ export async function ensureKingdom(env,playerId){
       "INSERT INTO kingdoms(player_id,kingdom_name,food,wood,stone,iron,gold,last_production_at,map_region,map_slot,map_x,map_z) "+
       "SELECT p.id,?,?,?,?,?,?,?,realm_id,slot,x,z FROM chosen CROSS JOIN players p WHERE p.player_id=? AND NOT EXISTS(SELECT 1 FROM kingdoms WHERE player_id=p.id)"
     // Credit the welcome letter as part of the new kingdom, never on re-entry.
-    ).bind("Reino de Izzy",5000+1000,5000+500,3000,1000,1000,new Date().toISOString(),playerId),
+    ).bind("Reino do Clash of Izzy",5000+1000,5000+500,3000,1000,1000,new Date().toISOString(),playerId),
     env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT k.id,'__internal_action_guard',? FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=? AND changes()=1").bind(actionId,playerId),
     ...Object.keys(BUILDINGS).map((key,i)=>seed("INSERT INTO kingdom_buildings(kingdom_id,building_type,level,position_x,position_z) SELECT k.id,?,1,?,?",key,((i%4)-1.5)*7,Math.floor(i/4)*7-7)),
     ...Object.keys(UNITS).map(key=>seed("INSERT OR IGNORE INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT k.id,?,1,?",key,key==="militia"?30:0)),
@@ -464,14 +494,14 @@ export async function ensureKingdom(env,playerId){
     seed("INSERT INTO kingdom_dragons(kingdom_id,dragon_key,source) SELECT k.id,'ember_wyrm','starter'"),
     seed("INSERT INTO kingdom_mailbox(kingdom_id,source_key,title,body,reward_key,claimed_at,read_at) SELECT k.id,'welcome:v1','Boas-vindas ao Clash of Izzy','Foram entregues automaticamente 1.000 de comida e 500 de madeira ao seu reino.','welcome_v1',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP"),
     env.DB.prepare("INSERT INTO kingdom_pets(kingdom_id,pet_id,level,experience,is_active) SELECT k.id,'pet_raven',1,0,1"+fresh+" AND EXISTS(SELECT 1 FROM pet_catalog WHERE id='pet_raven' AND active=1)").bind(playerId,actionId),
-    // Marcos permanentes: 700 reinos liberam o mapa 2; 1.000 liberam o mapa 3.
-    env.DB.prepare("INSERT OR IGNORE INTO realm_openings(realm_id) SELECT 2 WHERE (SELECT COUNT(*) FROM kingdoms)>=700"),
-    env.DB.prepare("INSERT OR IGNORE INTO realm_openings(realm_id) SELECT 3 WHERE (SELECT COUNT(*) FROM kingdoms)>=1000"),
+    // Legacy population unlocks must never create extra realms in canonical single-world mode.
+    env.DB.prepare("INSERT OR IGNORE INTO realm_openings(realm_id) SELECT 2 WHERE (SELECT COUNT(*) FROM kingdoms)>=700 AND ?=1").bind(canonicalWorldEnabled(env)?0:1),
+    env.DB.prepare("INSERT OR IGNORE INTO realm_openings(realm_id) SELECT 3 WHERE (SELECT COUNT(*) FROM kingdoms)>=1000 AND ?=1").bind(canonicalWorldEnabled(env)?0:1),
     env.DB.prepare("INSERT OR IGNORE INTO world_territories(territory_key,name,terrain,x,z,level,resource_type,resource_rate,territory_kind,map_region,shield_until) "+
-      "SELECT 'royal_throne_'||realm_id,'Trono Imperial de Izzy','royal',0,0,30,NULL,0,'resource',realm_id,datetime(unlocked_at,'+35 days') FROM realm_openings"),
+      "SELECT 'royal_throne_'||realm_id,'Trono Imperial do Clash of Izzy','royal',0,0,30,NULL,0,'resource',realm_id,datetime(unlocked_at,'+35 days') FROM realm_openings WHERE (?=0 OR realm_id=1)").bind(canonicalWorldEnabled(env)?1:0),
     env.DB.prepare("INSERT OR IGNORE INTO realm_thrones(realm_id,territory_id,shield_until) "+
       "SELECT r.realm_id,t.id,datetime(r.unlocked_at,'+35 days') FROM realm_openings r "+
-      "JOIN world_territories t ON t.territory_key='royal_throne_'||r.realm_id AND t.map_region=r.realm_id"),
+      "JOIN world_territories t ON t.territory_key='royal_throne_'||r.realm_id AND t.map_region=r.realm_id WHERE (?=0 OR r.realm_id=1)").bind(canonicalWorldEnabled(env)?1:0),
     seed("INSERT INTO world_territories(territory_key,name,terrain,x,z,owner_kingdom_id,level,resource_type,resource_rate,territory_kind,map_region) SELECT 'kingdom_castle_'||k.id,'Castelo de '||k.kingdom_name,'plains',k.map_x,k.map_z,k.id,k.castle_level,'castle',0,'castle',k.map_region"),
     env.DB.prepare("DELETE FROM kingdom_events WHERE event_type='__internal_action_guard' AND payload_json=? AND kingdom_id=(SELECT k.id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?)").bind(actionId,playerId)
   ]);
@@ -480,7 +510,7 @@ export async function ensureKingdom(env,playerId){
   const kingdom=await env.DB.prepare("SELECT id,kingdom_name,castle_level,map_x,map_z,map_region FROM kingdoms WHERE id=?").bind(k.id).first();
   await env.DB.prepare(
     "INSERT OR IGNORE INTO world_territories(territory_key,name,terrain,x,z,owner_kingdom_id,level,resource_type,resource_rate,territory_kind,map_region) VALUES(?,?,'plains',?,?,?,?,'castle',0,'castle',?)"
-  ).bind("kingdom_castle_"+k.id,"Castelo de "+(kingdom?.kingdom_name||"Eldoria"),kingdom?.map_x||0,kingdom?.map_z||0,k.id,kingdom?.castle_level||1,Number(kingdom?.map_region)||1).run();
+  ).bind("kingdom_castle_"+k.id,"Castelo de "+(kingdom?.kingdom_name||"Clash of Izzy"),kingdom?.map_x||0,kingdom?.map_z||0,k.id,kingdom?.castle_level||1,Number(kingdom?.map_region)||1).run();
   await recalculateKingdomStats(env,k.id);
   await recalculateKingdomPower(env,k.id);
   return k.id;
@@ -799,7 +829,7 @@ const EQUIPMENT_CATALOG={
  iron_helm:{name:"Elmo do Recruta",slot:"helmet",rarity:"comum",tierRank:1,tierLabel:"Comum",maxLevel:20,icon:"⛑️",description:"Proteção básica para o comandante.",base:{defense:10,health:10},growth:{defense:2.5,health:2}},
  raven_helm:{name:"Elmo dos Corvos",slot:"helmet",rarity:"raro",tierRank:2,tierLabel:"Raro",requiresItem:"iron_helm",maxLevel:20,icon:"🪶",description:"Elmo de Odin com proteção e precisão.",base:{defense:13,critical:0.25},growth:{defense:3,critical:0.05},craft:{gold:1250,iron:60},requiredResearch:{gear_ward:1}},
  runic_helm:{name:"Elmo Rúnico de Asgard",slot:"helmet",rarity:"epico",tierRank:3,tierLabel:"Épico",requiresItem:"raven_helm",maxLevel:20,icon:"🛡️",description:"Runas antigas ampliam defesa e vitalidade.",base:{defense:22,health:35,critical:0.2},growth:{defense:4.2,health:4,critical:0.04},craft:{gold:3600,iron:150},requiredResearch:{gear_ward:3,gear_vitality:1}},
- coroa_izzy:{name:"Coroa de Izzy",slot:"helmet",rarity:"lendario",tierRank:4,tierLabel:"Lendário",requiresItem:"runic_helm",maxLevel:20,icon:"👑",description:"Relíquia real: equilíbrio de ataque, defesa e produção.",base:{attack:8,defense:24,health:25,resourceBonus:5},growth:{attack:1.5,defense:4.2,health:3,resourceBonus:2},craft:{gold:7000,iron:260},requiredResearch:{gear_ward:5,gear_vitality:3}},
+ coroa_izzy:{name:"Coroa Real",slot:"helmet",rarity:"lendario",tierRank:4,tierLabel:"Lendário",requiresItem:"runic_helm",maxLevel:20,icon:"👑",description:"Relíquia real: equilíbrio de ataque, defesa e produção.",base:{attack:8,defense:24,health:25,resourceBonus:5},growth:{attack:1.5,defense:4.2,health:3,resourceBonus:2},craft:{gold:7000,iron:260},requiredResearch:{gear_ward:5,gear_vitality:3}},
  // ARMADURA: Comum → Raro → Épico → Lendário
  leather_armor:{name:"Gibão de Couro",slot:"armor",rarity:"comum",tierRank:1,tierLabel:"Comum",maxLevel:20,icon:"🥋",description:"Armadura inicial, leve e resistente.",base:{defense:12,health:20},growth:{defense:2,health:3}},
  warden_plate:{name:"Couraça do Guardião",slot:"armor",rarity:"raro",tierRank:2,tierLabel:"Raro",requiresItem:"leather_armor",maxLevel:20,icon:"🛡️",description:"Placas reforçadas para a linha de frente.",base:{defense:20,health:25},growth:{defense:4,health:6},craft:{gold:1600,iron:80},requiredResearch:{gear_ward:2}},
@@ -888,20 +918,35 @@ function buildEquipmentProgression(ownedRows=[]){
 }
 
 function castleSkinCombatView(row){
- if(!row)return {id:null,name:null,attackPercent:0,defensePercent:0};
- return {id:Number(row.id)||null,name:String(row.name||"Skin de Castelo"),attackPercent:Math.max(0,Math.min(2.5,Number(row.attack_bonus_percent)||0)),defensePercent:Math.max(0,Math.min(2.5,Number(row.defense_bonus_percent)||0))};
+ if(!row)return {id:null,name:null,attackPercent:0,defensePercent:0,healthPercent:0};
+ return {id:Number(row.id)||null,name:String(row.name||"Skin de Castelo"),attackPercent:Math.max(0,Math.min(2.5,Number(row.attack_bonus_percent)||0)),defensePercent:Math.max(0,Math.min(2.5,Number(row.defense_bonus_percent)||0)),healthPercent:0};
 }
 
 async function getEquippedCastleSkinCombatBonuses(env,kingdomId,skinId){
  const id=Number(skinId);
- if(!Number.isSafeInteger(id)||id<1)return castleSkinCombatView(null);
- const row=await env.DB.prepare(
-  "SELECT s.id,s.name,s.attack_bonus_percent,s.defense_bonus_percent " +
-  "FROM skins s JOIN player_skins ps ON ps.skin_id=s.id " +
-  "JOIN players p ON p.id=ps.player_id JOIN kingdoms k ON k.player_id=p.id " +
-  "WHERE k.id=? AND s.id=? LIMIT 1"
- ).bind(kingdomId,id).first();
- return castleSkinCombatView(row);
+ let row=null;
+ if(Number.isSafeInteger(id)&&id>=1){
+  row=await env.DB.prepare(
+   "SELECT s.id,s.name,s.attack_bonus_percent,s.defense_bonus_percent " +
+   "FROM skins s JOIN player_skins ps ON ps.skin_id=s.id " +
+   "JOIN players p ON p.id=ps.player_id JOIN kingdoms k ON k.player_id=p.id " +
+   "WHERE k.id=? AND s.id=? LIMIT 1"
+  ).bind(kingdomId,id).first();
+ }
+ const view=castleSkinCombatView(row);
+ // Skin de fundador (Aurora dos Fundadores): +0,5% ATQ/DEF/Vida enquanto
+ // ativa (30 dias a partir da entrega), com teto 2,5%. Vale mesmo sem skin
+ // paga equipada. A consulta é tolerante: se a migração 0060 ainda não
+ // rodou neste D1, o combate segue sem o bônus em vez de quebrar.
+ try{
+  const grant=await env.DB.prepare("SELECT granted_at,expires_at FROM founder_skin_grants WHERE kingdom_id=?").bind(kingdomId).first();
+  if(grant&&isFounderSkinActive(grant,new Date().toISOString())){
+   view.attackPercent=Math.min(2.5,Number(view.attackPercent||0)+FOUNDER_BONUSES.attackPercent);
+   view.defensePercent=Math.min(2.5,Number(view.defensePercent||0)+FOUNDER_BONUSES.defensePercent);
+   view.healthPercent=Math.min(2,Number(view.healthPercent||0)+FOUNDER_BONUSES.healthPercent);
+  }
+ }catch{}
+ return view;
 }
 
 export async function syncHeroSystems(env,kingdomId){
@@ -989,13 +1034,15 @@ async function gameState(env,playerId){
     env.DB.prepare("SELECT item_key,quantity FROM inventory_items WHERE kingdom_id=? AND quantity>0 ORDER BY item_key").bind(kingdom.id),
     env.DB.prepare("SELECT id,event_type,payload_json FROM kingdom_events WHERE kingdom_id=? AND event_type!='__internal_action_guard' ORDER BY id DESC LIMIT 15").bind(kingdom.id),
     env.DB.prepare("SELECT id,queue_type,queue_slot,target_key,quantity,from_level,to_level,reward_item,status,started_at,completes_at,completed_at FROM kingdom_queues WHERE kingdom_id=? ORDER BY CASE WHEN status='running' THEN 0 ELSE 1 END,queue_type,queue_slot,id DESC LIMIT 20").bind(kingdom.id),
-    env.DB.prepare("SELECT s.id,s.name,s.price_brl,s.attack_bonus_percent,s.defense_bonus_percent,ps.unlocked_at FROM player_skins ps JOIN skins s ON s.id=ps.skin_id WHERE ps.player_id=? ORDER BY s.id").bind(p.id)
+    env.DB.prepare("SELECT s.id,s.name,s.price_brl,s.attack_bonus_percent,s.defense_bonus_percent,ps.unlocked_at FROM player_skins ps JOIN skins s ON s.id=ps.skin_id WHERE ps.player_id=? ORDER BY s.id").bind(p.id),
+    env.DB.prepare("SELECT since_gold FROM hero_summon_pity WHERE kingdom_id=?").bind(kingdom.id)
   ]);
   const fresh=stateResults[0]?.results?.[0]||null;
   const buildings=stateResults[1],troops=stateResults[2],heroes=stateResults[3];
   const dragon=stateResults[4]?.results?.[0]||null,research=stateResults[5];
   const territories=stateResults[6],marches=stateResults[7],reports=stateResults[8];
   const heroInventory=stateResults[9],heroHistory=stateResults[10],inventoryItems=stateResults[11];
+  const heroSummonPity=stateResults[15]?.results?.[0]||null;
   const recentEvents=stateResults[12],queues=stateResults[13],castleSkins=stateResults[14];
   const [pendingInvites,alliance]=await env.DB.batch([
     env.DB.prepare("SELECT i.id,i.created_at,a.name,a.tag FROM alliance_invites i JOIN alliances a ON a.id=i.alliance_id WHERE i.target_kingdom_id=? ORDER BY i.id DESC").bind(kingdom.id),
@@ -1052,8 +1099,9 @@ async function gameState(env,playerId){
   const activeGearRows=heroEquipment.filter(item=>Number(item.hero_id)===activeHeroId).map(item=>equipmentRows.find(row=>row.item_key===item.item_key)).filter(Boolean);
   const activeGear=equipmentBonuses(activeGearRows,research.results||[]);
   const equipmentProgression=buildEquipmentProgression(equipmentRows);
-  const activeCastleSkinRow=(castleSkins.results||[]).find(row=>Number(row.id)===Number(fresh?.equipped_skin_id))||null;
-  const activeCastleSkin=castleSkinCombatView(activeCastleSkinRow);
+  // Skin de castelo ativa pelo mesmo cálculo do combate (inclui o bônus
+  // da Aurora dos Fundadores enquanto ativa) — state e combate concordam.
+  const activeCastleSkin=await getEquippedCastleSkinCombatBonuses(env,kingdom.id,fresh?.equipped_skin_id);
   const petState=await getPetsState(env,kingdom.id);
   const [dragonOwnedRows,mailRows,huntRows]=await env.DB.batch([
     env.DB.prepare("SELECT dragon_key,level,experience,bond FROM kingdom_dragons WHERE kingdom_id=? ORDER BY dragon_key").bind(kingdom.id),
@@ -1075,7 +1123,7 @@ async function gameState(env,playerId){
   return {serverTimeMs:Date.now(),
     resourceExpeditions,resourceExpeditionOverflowEnabled:expeditionOverflowAccessEnabled(env),resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:canonicalWorldEnabled(env)?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),legacyWorldGatherEnabled:!legacyGatherAdmissionBlocked(env),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
     cityDefenses:advancedState?.[1]?.results||[],playerProgression:advancedState?.[2]||null,
-    defenseCatalog:advancedState?DEFENSE_CATALOG:null,castleVip:getCastleVipState(fresh),equipmentFragments,dragonCollection,mailbox:mailRows.results||[],equipment,heroEquipment,equipmentCatalog,equipmentResearch,equipmentProgression,equipmentBonuses:activeGear,activeCastleSkin,cosmetics,castleSkins:castleSkins.results||[],heroShop,player:{player_id:p.player_id,name:p.name,nickname:p.nickname||null,gems:p.gems},pets:petState.pets,petBonuses:petState.bonuses,petGold:petState.gold,kingdom:fresh,shop,castleMaterials:CASTLE_MATERIALS,recentEvents:recentEvents.results||[],inventoryItems:inventoryItems.results||[],cityLayout:cityLayoutConfig(),buildings:buildings.results||[],troops:troops.results||[],heroes:heroes.results||[],heroInventory:(heroInventory.results||[]).map(heroView),heroSummonOdds:getHeroSummonOdds(),heroSummonHistory:heroHistory.results||[],dragon,research:research.results||[],researchBonuses:{troopDefensePercent:Math.min(30,Math.max(0,Number((research.results||[]).find(x=>x.research_key==="defense")?.level||0)))},combatBonuses:{castlePowerPercent:Math.min(30,Math.max(0,Number(fresh?.castle_level||1))),castleSkinAttackPercent:activeCastleSkin.attackPercent,castleSkinDefensePercent:activeCastleSkin.defensePercent,legendarySetActive:activeGear.legendarySetActive===true},territories:territories.results||[],marches:marches.results||[],battleReports:reports.results||[],alliance:allianceDetails,pendingInvites:pendingInvites.results||[],queues:queues.results||[],totalTroops,fieldTroops,rallyTroops,queuedTraining,armyCount,troopCapacity,marchCapacity:marchLimit,marchSlots:marchQueues,playerProfile};
+    defenseCatalog:advancedState?DEFENSE_CATALOG:null,castleVip:getCastleVipState(fresh),equipmentFragments,dragonCollection,mailbox:mailRows.results||[],equipment,heroEquipment,equipmentCatalog,equipmentResearch,equipmentProgression,equipmentBonuses:activeGear,activeCastleSkin,cosmetics,castleSkins:castleSkins.results||[],heroShop,player:{player_id:p.player_id,name:p.name,nickname:p.nickname||null,gems:p.gems},pets:petState.pets,petBonuses:petState.bonuses,petGold:petState.gold,kingdom:fresh,shop,castleMaterials:CASTLE_MATERIALS,recentEvents:recentEvents.results||[],inventoryItems:inventoryItems.results||[],cityLayout:cityLayoutConfig(),buildings:buildings.results||[],troops:troops.results||[],heroes:heroes.results||[],heroInventory:(heroInventory.results||[]).map(heroView),heroSummonOdds:getHeroSummonOdds(),heroSummonPity:heroSummonPityState(heroSummonPity),heroSummonHistory:heroHistory.results||[],dragon,research:research.results||[],researchBonuses:{troopDefensePercent:Math.min(30,Math.max(0,Number((research.results||[]).find(x=>x.research_key==="defense")?.level||0)))},combatBonuses:{castlePowerPercent:Math.min(30,Math.max(0,Number(fresh?.castle_level||1))),castleSkinAttackPercent:activeCastleSkin.attackPercent,castleSkinDefensePercent:activeCastleSkin.defensePercent,castleSkinHealthPercent:activeCastleSkin.healthPercent,legendarySetActive:activeGear.legendarySetActive===true},territories:territories.results||[],marches:marches.results||[],battleReports:reports.results||[],alliance:allianceDetails,pendingInvites:pendingInvites.results||[],queues:queues.results||[],totalTroops,fieldTroops,rallyTroops,queuedTraining,armyCount,troopCapacity,marchCapacity:marchLimit,marchSlots:marchQueues,playerProfile};
 }
 async function gameAction(env,playerId,body){
   const p=await env.DB.prepare("SELECT id FROM players WHERE player_id=?").bind(playerId).first();
@@ -1425,7 +1473,7 @@ async function gameAction(env,playerId,body){
       // D1 batch is atomic: never leave an alliance without its leader.
       // Recheck membership inside the transaction, not just the preflight.
       const result=await env.DB.batch([
-        env.DB.prepare("INSERT INTO alliances(name,tag,leader_kingdom_id,description) SELECT ?,?,?,'Aliança de Eldoria' WHERE NOT EXISTS(SELECT 1 FROM alliance_members WHERE kingdom_id=?)").bind(name,tag,k.id,k.id),
+        env.DB.prepare("INSERT INTO alliances(name,tag,leader_kingdom_id,description) SELECT ?,?,?,'Aliança do Clash of Izzy' WHERE NOT EXISTS(SELECT 1 FROM alliance_members WHERE kingdom_id=?)").bind(name,tag,k.id,k.id),
         env.DB.prepare("INSERT INTO alliance_members(alliance_id,kingdom_id,role,rank) SELECT id,?,'leader','lider' FROM alliances WHERE tag=? AND leader_kingdom_id=? AND changes()=1").bind(k.id,tag,k.id)
       ]);
       if(!result[0]?.meta?.changes||!result[1]?.meta?.changes)return json({error:"Seu reino já pertence a uma aliança."},409);
@@ -1621,14 +1669,29 @@ async function gameAction(env,playerId,body){
     const {quantity,cost}=HERO_SUMMON_OPTIONS[Number(body.quantity)===10?1:0];
     const ownedRows=await env.DB.prepare("SELECT hero_key FROM hero_inventory WHERE kingdom_id=?").bind(k.id).all();
     const owned=new Set((ownedRows.results||[]).map(row=>row.hero_key));
+    // Pity único por reino (sem banners no código). O contador é lido antes do
+    // débito e só é persistido dentro do mesmo batch guardado pelo débito, então
+    // uma convocação sem diamantes não avança nem zera o contador.
+    const pityRow=await env.DB.prepare("SELECT since_gold FROM hero_summon_pity WHERE kingdom_id=?").bind(k.id).first();
+    let sinceGold=Math.max(0,Math.min(HERO_PITY_HARD_AT-1,Number(pityRow?.since_gold)||0));
     const results=[],statements=[],actionId=crypto.randomUUID(),guard="EXISTS(SELECT 1 FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?)";
     statements.push(env.DB.prepare("UPDATE players SET gems=gems-? WHERE id=? AND gems>=?").bind(cost,p.id,cost));
     statements.push(env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE changes()>0").bind(k.id,"__internal_action_guard",actionId));
+    let hasGold=false,hasPurpleOrBetter=false,afterLastGold=0;
     for(let i=0;i<quantity;i++){
-      const rarity=rollHeroRarity(),pool=Object.entries(HERO_TEMPLATES).filter(([,hero])=>hero.rarity===rarity);
+      // O sorteio usa só o pool real: templates com status "design" não são invocáveis.
+      let rarity=rollHeroRarity(heroPityGoldChance(sinceGold));
+      // 10x garante ao menos 1 roxo ou superior: só a última invocação é promovida,
+      // e só quando nenhuma anterior foi roxa ou dourada. A promoção nunca vira
+      // dourado e nunca toca no contador de pity.
+      if(quantity===10&&i===quantity-1&&!hasPurpleOrBetter&&rarity!=="gold")rarity="purple";
+      const pool=Object.entries(HERO_TEMPLATES).filter(([,hero])=>hero.rarity===rarity&&hero.status!=="design");
       if(!pool.length)throw new Error("Nenhum herói disponível para a raridade sorteada.");
       const pick=Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*pool.length),heroKey=pool[pick][0];
       const duplicate=owned.has(heroKey),fragmentGain=HERO_RARITY[rarity].fragments;
+      if(rarity==="gold"){hasGold=true;afterLastGold=0;sinceGold=0;}
+      else{sinceGold++;afterLastGold++;}
+      if(rarity==="purple"||rarity==="gold")hasPurpleOrBetter=true;
       if(duplicate){
         statements.push(env.DB.prepare("UPDATE hero_inventory SET fragments=fragments+? WHERE kingdom_id=? AND hero_key=? AND "+guard).bind(fragmentGain,k.id,heroKey,k.id,actionId));
       }else{
@@ -1640,12 +1703,18 @@ async function gameAction(env,playerId,body){
       statements.push(env.DB.prepare("INSERT INTO hero_summon_history(kingdom_id,hero_key,rarity,result_type) SELECT ?,?,?,? WHERE "+guard).bind(k.id,heroKey,rarity,duplicate?"duplicate":"new",k.id,actionId));
       results.push({hero_key:heroKey,name:HERO_TEMPLATES[heroKey].name,rarity,result_type:duplicate?"duplicate":"new",fragments:duplicate?fragmentGain:0});
     }
+    // Persiste o contador no mesmo batch guardado pelo débito: se o débito falhar,
+    // o guard não existe e este upsert não executa. O CASE soma a quantidade ao
+    // valor gravado (sem dourado) ou zera para as invocações após o último dourado,
+    // então duas invocações simultâneas não se sobrescrevem com valor absoluto.
+    const finalSinceGold=hasGold?afterLastGold:Math.min(HERO_PITY_HARD_AT-1,(Number(pityRow?.since_gold)||0)+quantity);
+    statements.push(env.DB.prepare("INSERT INTO hero_summon_pity(kingdom_id,since_gold,updated_at) SELECT ?,?,unixepoch() WHERE "+guard+" ON CONFLICT(kingdom_id) DO UPDATE SET since_gold=CASE WHEN ? THEN ? ELSE hero_summon_pity.since_gold+? END,updated_at=unixepoch()").bind(k.id,finalSinceGold,k.id,actionId,hasGold?1:0,afterLastGold,quantity));
     statements.push(env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE "+guard).bind(k.id,"hero_summoned",JSON.stringify({quantity,cost,summons:results}),k.id,actionId));
     statements.push(env.DB.prepare("DELETE FROM hero_summon_history WHERE kingdom_id=? AND id NOT IN (SELECT id FROM hero_summon_history WHERE kingdom_id=? ORDER BY id DESC LIMIT 100) AND "+guard).bind(k.id,k.id,k.id,actionId));
     statements.push(env.DB.prepare("DELETE FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?").bind(k.id,actionId));
     const batch=await env.DB.batch(statements);
     if(!batch[0]?.meta?.changes)return json({error:"Diamantes insuficientes para invocar."},409);
-    battleOutcome={summons:results,cost};
+    battleOutcome={summons:results,cost,pity:heroSummonPityState({since_gold:finalSinceGold})};
   }else if(type==="hero_use_exp_book"){
     const heroKey=String(body.heroKey||"");
     const hero=await env.DB.prepare("SELECT level,experience,rarity FROM hero_inventory WHERE kingdom_id=? AND hero_key=?").bind(k.id,heroKey).first();
@@ -1700,11 +1769,11 @@ async function gameAction(env,playerId,body){
     if(!result[2]?.meta?.changes||!result[3]?.meta?.changes)return json({error:"Não foi possível sincronizar o treinamento do herói."},409);
   }else if(type==="castle_vip_upgrade"||type==="prestige"){
     const current=Number(k.prestige||0),castle=await env.DB.prepare("SELECT level FROM kingdom_buildings WHERE kingdom_id=? AND building_type='castle'").bind(k.id).first();
-    if(!castle||Number(castle.level)!==CASTLE_MAX_LEVEL||Number(k.castle_level)!==CASTLE_MAX_LEVEL)return json({error:"Alcance o castelo nível 30 para iniciar ou continuar o VIP do Castelo."},409);
-    if(current>=CASTLE_VIP_MAX_LEVEL)return json({error:"VIP 7 já alcançado: evolução máxima do castelo."},409);
+    if(!castle||Number(castle.level)!==CASTLE_MAX_LEVEL||Number(k.castle_level)!==CASTLE_MAX_LEVEL)return json({error:"Alcance o castelo nível 30 para iniciar ou continuar o Prestígio do castelo."},409);
+    if(current>=CASTLE_VIP_MAX_LEVEL)return json({error:"P7 já alcançado: evolução máxima do castelo."},409);
     // O cliente envia o nível que viu. Repetição, clique duplo ou estado antigo não compra outro VIP.
     const expected=Number(body.expectedVipLevel);
-    if(!Number.isSafeInteger(expected)||expected!==current)return json({error:"Nível VIP desatualizado. Atualize o castelo antes de confirmar."},409);
+    if(!Number.isSafeInteger(expected)||expected!==current)return json({error:"Estágio de Prestígio desatualizado. Atualize o castelo antes de confirmar."},409);
     const state=getCastleVipState(k),cost=state.next.gemCost,target=current+1;
     const result=await env.DB.batch([
       env.DB.prepare("UPDATE kingdoms SET prestige=prestige+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND prestige=? AND castle_level=30 AND EXISTS(SELECT 1 FROM kingdom_buildings WHERE kingdom_id=? AND building_type='castle' AND level=30) AND EXISTS(SELECT 1 FROM players WHERE id=? AND gems>=?)")
@@ -1713,7 +1782,7 @@ async function gameAction(env,playerId,body){
       env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE changes()=1")
         .bind(k.id,"castle_vip_upgraded",JSON.stringify({vipLevel:target,gemsSpent:cost,bonuses:getCastleVipBonuses(target),castleLevel:CASTLE_MAX_LEVEL}))
     ]);
-    if(!result[0]?.meta?.changes||!result[1]?.meta?.changes||!result[2]?.meta?.changes)return json({error:"Evolução VIP não concluída: diamantes insuficientes ou estado alterado."},409);
+    if(!result[0]?.meta?.changes||!result[1]?.meta?.changes||!result[2]?.meta?.changes)return json({error:"Evolução de Prestígio não concluída: diamantes insuficientes ou estado alterado."},409);
   }else if(type==="assign_hero_to_building"||type==="assign_hero_to_defense"||type==="unassign_hero_4x"){
     if(!advanced4xEnabled(env))return json({error:"Sistemas 4X ainda não habilitados no servidor."},503);
     const heroKey=typeof body.heroKey==="string"?body.heroKey:"";
@@ -1960,7 +2029,9 @@ async function gameAction(env,playerId,body){
     if(hunting){
       // Snapshot server-owned combat bonuses at dispatch; later upgrades cannot alter this march.
       const combat=await huntCombatForKingdom(env.DB,k.id);
-      const damage=calculateHuntDamage(selected,combat.hero,combat.dragon);
+      // Missão do dia concluída vale bônus PvE (0 fora da prévia/beta ou sem concluir).
+      const dailyBonus=await dailyMissionAttackBonus(env,p.id,huntAttackBonusPercent(combat.hero,combat.dragon));
+      const damage=calculateHuntDamage(selected,combat.hero,combat.dragon,dailyBonus);
       const hunt=await dispatchMonsterHunt(env,{kingdomId:k.id,region,playerId:p.id,monsterId:targetId,generation:body.generation,
         requestId:body.requestId,unitsJson,unitCount:unitTypes.length,maxSlots:slots.max,damage,startedAt:new Date(started).toISOString(),arrivesAt:arrival});
       if(!hunt.ok)return json({error:hunt.error},hunt.status);
@@ -2171,10 +2242,13 @@ async function angelDeathEventAttack(env,playerId,body,now=new Date()){
   const heroCombat=getHeroCombatBonuses(hero||{});
   const skinBonus=await getEquippedCastleSkinCombatBonuses(env,kingdom.id,kingdom.equipped_skin_id);
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+  const baseAttackBonus=gear.attackPercent+skinBonus.attackPercent+heroCombat.attackPercent;
+  // Missão do dia concluída vale bônus PvE (0 fora da prévia/beta ou sem concluir).
+  const dailyBonus=await dailyMissionAttackBonus(env,playerId,baseAttackBonus);
   const simulation=simulateAngelDeathAttack({
     army:selected,castleLevel:kingdom.castle_level,heroLevel:hero?.level||1,
     dragonLevel:dragon?.level||1,militaryLevel:tech?.level||0,
-    attackBonusPercent:gear.attackPercent+skinBonus.attackPercent+heroCombat.attackPercent,
+    attackBonusPercent:baseAttackBonus+dailyBonus,
     defenseBonusPercent:gear.defensePercent+skinBonus.defensePercent+heroCombat.defensePercent,
     seed
   });
@@ -2303,6 +2377,7 @@ async function processDueMarches(env){
   return resolveDueMarchKingdoms({
     db:env.DB,
     now:new Date().toISOString(),
+    persistentRetry:(env.ENVIRONMENT==="preview"||env.ENVIRONMENT==="beta")&&env.MARCH_SCHEDULER_RETRY_ENABLED==="true",
     resolveKingdom:(kingdomId,limit)=>processMarches(env,kingdomId,limit),
     onFailure:(kingdomId,error)=>console.error(
       "scheduled_march_resolution_failed",kingdomId,String(error?.message||error))
@@ -2311,6 +2386,8 @@ async function processDueMarches(env){
 
 export default {
  async scheduled(controller,env){
+  if(betaMaintenanceEnabled(env))return;
+  if(deploymentMaintenanceEnabled(env))return;
   try{await processDueKingdomQueues(env);}
   catch(error){console.error("scheduled_kingdom_queue_resolution_failed",String(error?.message||error));}
   try{
@@ -2342,6 +2419,27 @@ export default {
   }
  },
  async fetch(request,env){
+  // A manutenção fecha o despacho antes de qualquer escrita ou medição: o
+  // portão vive também aqui (e não só em handleFetch) para o despacho real
+  // continuar testável sem executar o código do jogo.
+  const maintenanceResponse=betaMaintenanceResponse(request,env)||deploymentMaintenanceResponse(request,env);
+  if(maintenanceResponse)return maintenanceResponse;
+  const startedAt=Date.now();
+  const url=new URL(request.url);
+  const routeKey=`${request.method} ${url.pathname}`;
+  try{
+   const response=await handleFetch(request,env);
+   recordRouteLatency(routeKey,Date.now()-startedAt);
+   return response;
+  }catch(error){
+   recordRouteLatency(routeKey,Date.now()-startedAt);
+   throw error;
+  }
+ }
+};
+async function handleFetch(request,env){
+  const maintenanceResponse=betaMaintenanceResponse(request,env)||deploymentMaintenanceResponse(request,env);
+  if(maintenanceResponse)return maintenanceResponse;
   if(request.method==="OPTIONS")return new Response(null,{status:204});
   const url=new URL(request.url);
   const betaGateResponse=await betaAccessGuard(request,env);
@@ -2384,6 +2482,8 @@ export default {
     return await env.ELDORIA_ROOM.get(roomId).fetch(new Request(request,{headers}));
   }
   if(url.pathname==="/api/email/verify"&&request.method==="GET")return await verifyEmailToken(env,url.searchParams.get("token"));
+  // Documentos internos nunca são públicos: /docs/* não existe para o jogador.
+  if(url.pathname==="/docs"||url.pathname.startsWith("/docs/"))return new Response("Not Found",{status:404});
   if(!url.pathname.startsWith("/api/")){
     const asset=await env.ASSETS.fetch(request);
     if(env.ENVIRONMENT!=="beta")return asset;
@@ -2401,6 +2501,9 @@ export default {
     const payload=env.SESSION_SECRET?await verify(token,env.SESSION_SECRET):false;
     if(!payload||payload.scope!=="admin"||payload.sub!=="admin")return json({error:"Sessão administrativa inválida ou expirada."},401);
     return json({hasDB:Boolean(env.DB),hasADMIN_EMAIL:Boolean(env.ADMIN_EMAIL),hasADMIN_PASSWORD:Boolean(env.ADMIN_PASSWORD),hasSESSION_SECRET:Boolean(env.SESSION_SECRET),hasMP_ACCESS_TOKEN:Boolean(env.MP_ACCESS_TOKEN),hasMP_WEBHOOK_SECRET:Boolean(env.MP_WEBHOOK_SECRET),hasMercadoPagoAutomaticCheckout:env.COMMERCIAL_SALES_ENABLED==="true"&&env.MP_PAYMENTS_ENABLED==="true"&&Boolean(env.MP_ACCESS_TOKEN&&env.MP_WEBHOOK_SECRET),hasEmailProvider:Boolean(env.RESEND_API_KEY&&env.EMAIL_FROM&&env.FRONTEND_URL),hasResendApiKey:Boolean(env.RESEND_API_KEY),hasEmailFrom:Boolean(env.EMAIL_FROM),hasFrontendUrl:Boolean(env.FRONTEND_URL)});
+  }
+  if(url.pathname==="/api/metrics"&&request.method==="GET"){
+    return json({ok:true,routes:routeMetricsSnapshot()});
   }
   if(url.pathname==="/api/health"&&request.method==="GET"){
     const checks={database:false,session:Boolean(env.SESSION_SECRET),schema:false};
@@ -2449,7 +2552,7 @@ export default {
     const ready=checks.database&&checks.session&&checks.schema;
     // Contrato de lançamento: o APK só pode ser publicado após esta versão de Eldoria estar ativa.
     // O Worker antigo não expõe o marcador e não deve passar no gate de release.
-    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers}:{}),androidApiContract:"eldoria-android-v1",releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?env.ELDORIA_RELEASE_SHA:null,commercialReadiness:{salesDisabled:env.COMMERCIAL_SALES_ENABLED==="false",mercadoPagoDisabled:env.MP_PAYMENTS_ENABLED==="false",nubankPixDisabled:env.NUBANK_PIX_ENABLED==="false"},gameplayReadiness:{advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),expeditionDispatch:expeditionDispatchEnabled(env),expeditionOverflow:ready&&expeditionOverflowAccessEnabled(env)&&expeditionOverflowSettlementEnabled(env)&&checks.overflowSchema===true,monsterHunts:ready&&worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&Boolean(env.ELDORIA_ROOM)}},ready?200:503);
+    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers,maintenance:betaMaintenanceEnabled(env)}:{}),...(env.ENVIRONMENT==="production"||env.ENVIRONMENT==="preview"?{maintenance:deploymentMaintenanceEnabled(env)}:{}),androidApiContract:"eldoria-android-v1",releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?env.ELDORIA_RELEASE_SHA:null,commercialReadiness:{salesDisabled:env.COMMERCIAL_SALES_ENABLED==="false",mercadoPagoDisabled:env.MP_PAYMENTS_ENABLED==="false",nubankPixDisabled:env.NUBANK_PIX_ENABLED==="false"},gameplayReadiness:{advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),expeditionDispatch:expeditionDispatchEnabled(env),expeditionOverflow:ready&&expeditionOverflowAccessEnabled(env)&&expeditionOverflowSettlementEnabled(env)&&checks.overflowSchema===true,monsterHunts:ready&&worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&Boolean(env.ELDORIA_ROOM)}},ready?200:503);
   }
   // Contadores publicos verificaveis nao devem depender de tabelas comerciais opcionais.
   // As consultas de contadores são SELECTs; o limitador de taxa existente pode persistir seu estado.
@@ -2535,7 +2638,7 @@ export default {
   if(url.pathname==="/api/throne/status"&&request.method==="GET"){
      if(url.searchParams.getAll("realm").length!==1)return json({error:"Selecione um único mapa."},400);
      const realmId=Number(url.searchParams.get("realm"));
-     if(!Number.isSafeInteger(realmId)||realmId<1||realmId>3)return json({error:"Mapa inválido."},400);
+     if(!Number.isSafeInteger(realmId)||realmId<1||realmId>(canonicalWorldEnabled(env)?1:3))return json({error:"Mapa inválido."},400);
      const limited=await rateLimitDecision(env,"throne-status-ip",request.headers.get("CF-Connecting-IP")||"unknown",40,60);
      if(limited)return limited;
      const result=await getThroneStatus(env,realmId);
@@ -2550,7 +2653,9 @@ export default {
        env.DB.prepare("SELECT map_region,COUNT(*) AS total FROM kingdoms GROUP BY map_region").all()
      ]);
      const perRealm=Object.fromEntries((counts.results||[]).map(row=>[row.map_region,Number(row.total)||0]));
-     return json(realmStatusView(Number(population?.total)||0,(opened.results||[]).map(row=>row.realm_id),perRealm));
+     const openedIds=(opened.results||[]).map(row=>row.realm_id);
+     if(canonicalWorldEnabled(env)&&(openedIds.some(id=>Number(id)!==1)||Object.keys(perRealm).some(id=>Number(id)!==1&&perRealm[id]>0)))return json({error:"Mapa canônico requer reconciliação de regiões legadas.",code:"CANONICAL_REALM_RECONCILIATION_REQUIRED"},503);
+     return json(realmStatusView(Number(population?.total)||0,openedIds,perRealm,null,canonicalWorldEnabled(env)));
    }
    if(url.pathname==="/api/store/catalog"&&request.method==="GET"){
     try{
@@ -2565,6 +2670,30 @@ export default {
       ]);
       return json({skins:skins.results||[],packages:(packages.results||[]).filter(item=>(item.name!==MASTER_PACK_NAME||env.MASTER_PACK_ENABLED==="true")&&(!getLevelPackByName(item.name)||levelPacksVisible)).map(item=>{const levelPack=getLevelPackByName(item.name);return levelPack?{...item,levelPack:publicLevelPack(levelPack,env)}:item.name===MASTER_PACK_NAME?{...item,bonus:MASTER_PACK_BONUSES,oneTime:true}:isDailyPackage(item.name)?{...item,dailyLimitHours:DAILY_PACKAGE_COOLDOWN_HOURS}:item;}),skin_edition:"initial",skin_limit:INITIAL_PAID_SKIN_LIMIT,whatsapp:"+5547996531437"});
     }catch(e){return json({error:"Catálogo indisponível no momento."},503)}
+  }
+  // Promoção Loja VIP 50% (migração 0061): devolve a promoção ativa + os
+  // itens com preço de exibição. O preço COBRADO é sempre resolvido no
+  // servidor no purchase-request e congelado no price_snapshot — o que o
+  // cliente exibe nunca decide o valor. Sem promoção ativa: {promo:null}.
+  if(url.pathname==="/api/store/promo"&&request.method==="GET"){
+    let active=null;
+    try{
+      const row=await env.DB.prepare("SELECT id,name,discount_pct,starts_at,ends_at FROM vip_promotions WHERE status='ativa' ORDER BY starts_at DESC LIMIT 1").first();
+      if(row){
+        const now=Date.now();
+        if(now>=Date.parse(row.starts_at)&&now<=Date.parse(row.ends_at))
+          active={id:row.id,name:row.name,discountPct:Number(row.discount_pct),startsAt:row.starts_at,endsAt:row.ends_at};
+      }
+    }catch{}
+    if(!active)return json({promo:null});
+    const items=[];
+    for(const list of Object.values(PROMO_CONFIG.items)){
+      for(const it of list){
+        const quote=resolveVipPrice(PROMO_CONFIG,it.key,Date.now());
+        items.push({key:it.key,name:it.name,currency:quote.currency,basePrice:quote.basePrice,price:quote.price,promoActive:quote.promoActive});
+      }
+    }
+    return json({promo:{...active,items}});
   }
   if(url.pathname==="/api/game/start"&&request.method==="POST"){
     if(!env.SESSION_SECRET)return json({error:"SESSION_SECRET não configurado no Worker."},503);
@@ -2694,17 +2823,45 @@ export default {
     const pending=await env.DB.prepare("SELECT id,status,product_name,price_brl,payment_method,mp_order_id,mp_checkout_url FROM purchase_requests WHERE player_id=? AND product_kind=? AND product_id=? AND status='pending'").bind(player.id,kind,item.id).first();
     if(pending&&pending.payment_method!==paymentMethod)return json({error:"Já existe um pedido deste produto aberto por outro meio de pagamento. Conclua ou resolva o pedido anterior antes de criar outro."},409);
     if(pending)return json({success:true,request:pending,reused:true,message:"Você já possui um pedido aguardando pagamento."},200);
+    // Promoção VIP 50% (migração 0061): o preço cobrado vem do servidor.
+    // A base é o preço do catálogo (item.price_brl); o desconto só vale
+    // com a promoção 'ativa' no D1 e dentro da janela do JSON. Sem
+    // promoção ativa, cobra o preço cheio. Se a base do JSON divergir do
+    // catálogo, a promoção não se aplica — nunca se cobra preço inventado.
+    let chargedPriceBrl=Number(item.price_brl), promoSnapshot=null;
+    const promoKey=kind==="vip_package"?(item.name===MASTER_PACK_NAME?"master_pack":levelPack?("level_pack_"+String(levelPack.phase).toLowerCase()):null):null;
+    if(promoKey){
+      let activePromo=null;
+      try{ activePromo=await env.DB.prepare("SELECT id,starts_at,ends_at FROM vip_promotions WHERE id=? AND status='ativa'").bind(PROMO_ID).first(); }catch{}
+      if(activePromo){
+        const nowMs=Date.now();
+        const inWindow=nowMs>=Date.parse(activePromo.starts_at)&&nowMs<=Date.parse(activePromo.ends_at);
+        if(inWindow){
+          const quote=resolveVipPrice(PROMO_CONFIG,promoKey,nowMs);
+          if(quote.promoActive&&Math.abs(Number(quote.basePrice)-Number(item.price_brl))<0.005){
+            chargedPriceBrl=quote.price;
+            promoSnapshot=buildPriceSnapshot(PROMO_CONFIG,promoKey,nowMs,requestKey);
+            const cap=promoCapFor(PROMO_CONFIG,promoKey);
+            if(cap!==null){
+              const bought=await env.DB.prepare("SELECT qty FROM vip_promo_purchases WHERE promo_id=? AND player_id=? AND item_key=?").bind(PROMO_ID,String(player.id),promoKey).first();
+              if(Number(bought?.qty||0)>=cap)return json({error:"Limite da promoção atingido para este item.",code:"PROMO_CAP_REACHED"},409);
+            }
+          }
+        }
+      }
+    }
+    const promoSnapshotJson=promoSnapshot?JSON.stringify(promoSnapshot):null;
     const dailyPurchase=kind==="vip_package"&&isDailyPackage(item.name);
     try{
       const statement=dailyPurchase
         ?env.DB.prepare(
-          "INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key) " +
-          "SELECT ?,?,?,?,?,?,'BRL',?,?,?,? WHERE NOT EXISTS (" +
+          "INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot) " +
+          "SELECT ?,?,?,?,?,?,'BRL',?,?,?,?,? WHERE NOT EXISTS (" +
           "SELECT 1 FROM purchase_requests WHERE player_id=? AND product_kind='vip_package' AND product_id=? " +
           "AND status='approved' AND COALESCE(reviewed_at,created_at)>=datetime('now','-24 hours'))"
-        ).bind(player.id,kingdom.id,kind,item.id,item.name,item.price_brl,Number(item.gems||0),paymentMethod,paymentReference,requestKey,player.id,item.id)
-        :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?)")
-          .bind(player.id,kingdom.id,kind,item.id,item.name,item.price_brl,kind==="vip_package"?Number(item.gems||0):0,paymentMethod,paymentReference,requestKey);
+        ).bind(player.id,kingdom.id,kind,item.id,item.name,chargedPriceBrl,Number(item.gems||0),paymentMethod,paymentReference,requestKey,promoSnapshotJson,player.id,item.id)
+        :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?,?)")
+          .bind(player.id,kingdom.id,kind,item.id,item.name,chargedPriceBrl,kind==="vip_package"?Number(item.gems||0):0,paymentMethod,paymentReference,requestKey,promoSnapshotJson);
       const inserted=await statement.run();
       if(dailyPurchase&&!inserted.meta?.changes)return json({error:"Este pacote já foi adquirido nas últimas 24 horas. Cada categoria pode ser comprada novamente após 24 horas do último pagamento confirmado.",code:"DAILY_PACKAGE_LIMIT"},409);
     }catch(error){
@@ -2724,6 +2881,16 @@ export default {
     }
     const created=await env.DB.prepare("SELECT id,status,product_name,price_brl,currency,payment_method,payment_reference,created_at FROM purchase_requests WHERE player_id=? AND request_key=?").bind(player.id,requestKey).first();
     return json({success:true,request:created,message:paymentMethod==="mercadopago_link"?"Pedido registrado. Finalize o pagamento no checkout seguro.":paymentMethod==="pix"?"Pedido Pix Nubank registrado e ainda não pago. Solicite cobrança no suporte e aguarde a conciliação bancária.":"Pedido registrado para conferência manual."},201);
+  }
+  // Pacote de Boas-Vindas de Izzy + Aurora dos Fundadores (migração 0060).
+  // Grátis, nunca vendido; elegibilidade e expiração no servidor.
+  if(url.pathname==="/api/welcome-package"||url.pathname==="/api/founder-skin"){
+    const playerId=await gameIdentity(request,env);
+    if(!playerId)return json({error:"Sessão do jogador inválida."},401);
+    const limited=await rateLimitDecision(env,url.pathname==="/api/welcome-package"?"welcome-package-player":"founder-skin-player",playerId,request.method==="POST"?10:40,3600);
+    if(limited)return limited;
+    if(url.pathname==="/api/welcome-package")return await handleWelcomePackage(request,env,playerId,json);
+    return await handleFounderSkin(request,env,playerId,json);
   }
   const isGamePath=url.pathname.startsWith("/api/game/");
   if(isGamePath){
@@ -3108,7 +3275,7 @@ export default {
       }
       if(url.pathname==="/api/game/world-sector"&&request.method==="GET"&&canonicalWorldEnabled(env)){
         const sector=parseWorldSector(url.searchParams);
-        if(!sector)return json({error:"Informe coordenadas inteiras de Eldoria."},400);
+        if(!sector)return json({error:"Informe coordenadas inteiras do mapa."},400);
         const limited=await rateLimitDecision(env,"world-sector-read-player",playerId,30,60);
         if(limited)return limited;
         const kingdom=await env.DB.prepare("SELECT k.id,k.map_region FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
@@ -3203,7 +3370,7 @@ export default {
     if(url.pathname==="/api/admin/purchase-requests/review"){
       const id=Number(body.requestId),decision=String(body.decision||"");
       if(!Number.isSafeInteger(id)||id<1||!["approve","reject"].includes(decision))return json({error:"Pedido ou decisão inválidos."},400);
-      const pending=await env.DB.prepare("SELECT id,product_kind,product_id,product_name,player_id,gems_amount,price_brl,payment_method,mp_order_id,mp_payment_status FROM purchase_requests WHERE id=? AND status='pending'").bind(id).first();
+      const pending=await env.DB.prepare("SELECT id,product_kind,product_id,product_name,player_id,gems_amount,price_brl,payment_method,mp_order_id,mp_payment_status,price_snapshot FROM purchase_requests WHERE id=? AND status='pending'").bind(id).first();
       if(!pending)return json({error:"Pedido já processado ou não encontrado."},409);
       if(pending.payment_method==="mercadopago_link"||pending.mp_order_id){
         return json({error:"Pedido Mercado Pago: alterações manuais bloqueadas. O estado é controlado pela confirmação ou operação de estorno no provedor."},409);
@@ -3237,6 +3404,17 @@ export default {
         if(!result[0]?.meta?.changes)return json({error:"Pedido já processado ou referência de pagamento duplicada."},409);
       }
       if(decision==="reject"&&!result.meta?.changes)return json({error:"Pedido já processado."},409);
+      // Promoção VIP 50%: o teto por jogador conta compras APROVADAS. Na
+      // aprovação, registra a unidade no contador da promoção. Tolerante:
+      // se a migração 0061 ainda não rodou, a aprovação segue.
+      if(decision==="approve"&&pending.price_snapshot){
+        try{
+          const snap=JSON.parse(pending.price_snapshot);
+          if(snap&&snap.promoId&&snap.item){
+            await env.DB.prepare("INSERT INTO vip_promo_purchases(promo_id,player_id,item_key,qty) VALUES(?,?,?,1) ON CONFLICT(promo_id,player_id,item_key) DO UPDATE SET qty=qty+1").bind(snap.promoId,String(pending.player_id),snap.item).run();
+          }
+        }catch{}
+      }
       if(decision==="approve"){
         try{
           await queueEmailForInternalPlayer(env,pending.player_id,"purchase_confirmation",{
@@ -3279,4 +3457,3 @@ export default {
     return json({error:"Rota administrativa não encontrada."},404);
   }catch(e){console.error("admin_request_failed",String(e?.message||e));return json({error:"Erro interno ao processar a solicitação."},500)}
  }
-};

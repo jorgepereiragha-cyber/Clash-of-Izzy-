@@ -8,6 +8,11 @@ const fixture = new Map([
   ["public-portal/styles/coi-theme.css", Buffer.from("body{color:gold}")],
   ["public-portal/assets/brand/royal-king.webp", Buffer.from([0x52,0x49,0x46,0x46])],
   ["public-portal/assets/brand/eldoria-keep-cinematic.webp", Buffer.from("original Eldoria art")],
+  ["public-portal/assets/brand/izzy-download-capa.webp", Buffer.from("Clash of Izzy fortress art")],
+  ["public-portal/assets/brand/goat23-king.webp", Buffer.from("GOAT 23 king art")],
+  ["public-portal/assets/brand/goat23-worldmap.webp", Buffer.from("GOAT 23 worldmap art")],
+  ["public-portal/assets/brand/goat23-city.webp", Buffer.from("GOAT 23 city art")],
+  ["public-portal/assets/brand/goat23-hero.webp", Buffer.from("GOAT 23 hero art")],
   ["scripts/kingdom-3d.js", Buffer.from("function createCastleGlbGroup() {}")],
   ["assets/3d/manifest.json", Buffer.from(JSON.stringify({
     models: [{ src: "/assets/3d/castle/tower-square.glb", enabled: true }],
@@ -38,8 +43,8 @@ function createFetch({replace, status = 200} = {}) {
 test("portal: verifies exact HTML, CSS and brand image with read-only GET", async () => {
   const { fetchImpl, requests } = createFetch();
   const report = await verifyDeployedAssets({ target: "portal", readLocal, fetchImpl, revision: "abcdef123" });
-  assert.deepEqual(report, { target: "portal", checked: 4, exactBytes: true });
-  assert.equal(requests.length, 4);
+  assert.deepEqual(report, { target: "portal", checked: 9, exactBytes: true });
+  assert.equal(requests.length, 9);
   assert(requests.every(x => x.method === "GET" && x.url.includes("coi_revision=abcdef123")));
   assert(requests.every(x => x.url.startsWith(TARGETS.portal.origin)));
 });
@@ -131,4 +136,14 @@ test("worker: verifies photo-scan helper and all approved maps, rejecting stale 
    entries.set("assets/3d/manifest.json",Buffer.from(JSON.stringify({...manifest,scannedMaterials:{stone:{color:unsafe,normal:scans.stone.normal}}})));
    await assert.rejects(verifyDeployedAssets({target:"worker",readLocal:local,fetchImpl:()=>{throw Error("Must not fetch");}}),/caminho inseguro/);
  }
+});
+
+
+test("fails closed when any new campaign image is stale", async () => {
+  for (const name of ["king", "worldmap", "city", "hero"]) {
+    const path = "/assets/brand/goat23-" + name + ".webp";
+    const { fetchImpl } = createFetch({replace: request => request === path ? Buffer.from("stale image") : undefined});
+    await assert.rejects(verifyDeployedAssets({target: "portal", readLocal, fetchImpl}),
+      error => error.message.includes("asset divergente") && error.message.includes(path));
+  }
 });

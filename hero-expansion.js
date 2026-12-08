@@ -362,7 +362,7 @@ const EXPANSION_DATA = Object.freeze([
   },
   {
     "key": "eldoria_gold_37",
-    "faction": "Coroa de Eldoria",
+    "faction": "Coroa Real",
     "motto": "A luz nos une",
     "aura": "aura-eldoria-37",
     "name": "Aurelion Auriforte",
@@ -1097,8 +1097,8 @@ const HERO_METADATA=Object.freeze([
       "defense": 1043,
       "speed": 71
     },
-    "skill": "Dom de Coroa de Eldoria",
-    "skillDesc": "Comando de infantaria na defesa de Coroa de Eldoria",
+    "skill": "Dom da Coroa Real",
+    "skillDesc": "Comando de infantaria na defesa da Coroa Real",
     "skillPower": 6.12
   },
   {
@@ -1277,7 +1277,7 @@ export const EXPANSION_HERO_IDENTITIES=Object.freeze(Object.fromEntries(EXPANSIO
  faction:hero.faction,
  aura:hero.aura,
  aura_label:"Insígnia de "+hero.name,
- lore:hero.name+" protege "+hero.faction+" e conduz os "+({infantaria:"defensores",arqueiro:"batedores",cavalaria:"cavaleiros",suporte:"aliados"}[hero.type])+" do reino de Eldoria.",
+ lore:hero.name+" protege "+hero.faction+" e conduz os "+({infantaria:"defensores",arqueiro:"batedores",cavalaria:"cavaleiros",suporte:"aliados"}[hero.type])+" do reino do Clash of Izzy.",
  motto:hero.motto
 })])));
 export const EXPANSION_HERO_PORTRAITS=Object.freeze(EXPANSION_DATA.map(hero=>hero.portrait));

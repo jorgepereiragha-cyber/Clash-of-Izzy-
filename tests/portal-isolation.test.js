@@ -28,7 +28,7 @@ test("portal isolado redireciona a raiz para a propaganda, sem abrir o jogo", as
 
 test("portal isolado só publica os arquivos essenciais de marketing",async()=>{
   const env=mockEnv();
-  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/hero-emblem.svg","/assets/brand/royal-king.webp","/assets/brand/eldoria-keep.webp","/assets/brand/eldoria-keep-cinematic.webp"];
+  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/hero-emblem.svg","/assets/brand/royal-king.webp","/assets/brand/eldoria-keep.webp","/assets/brand/eldoria-keep-cinematic.webp","/assets/brand/izzy-download-capa.webp","/assets/brand/goat23-king.webp","/assets/brand/goat23-worldmap.webp","/assets/brand/goat23-city.webp","/assets/brand/goat23-hero.webp"];
   for(const path of allow){
     const response=await portalWorker.fetch(req(path),env);
     assert.equal(response.status,200,path);
@@ -86,22 +86,22 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
   const sharedCss=await readFile(new URL("../styles/coi-theme.css",import.meta.url),"utf8");
   assert.equal(main,publicHtml,"site oficial e site isolado devem ter a mesma apresentação");
   assert.equal(publicCss,sharedCss,"tokens da marca devem estar sincronizados");
-  assert.match(publicHtml,/class="royal-hero"/);
-  assert.match(publicHtml,/class="royal-art"/);
-  assert.match(publicHtml,/--gold:#f1c467/);
-  assert.match(publicHtml,/@media\(max-width:800px\)/);
-  assert.match(publicHtml,/\.royal-copy\{text-align:center/);
-  assert.match(publicHtml,/src="\/assets\/brand\/royal-king\.webp"/);
-  assert.match(publicHtml,/class="eldoria-cover" src="\/assets\/brand\/eldoria-keep-cinematic\.webp"/);
-  const hero = await readFile(new URL("../public-portal/assets/brand/eldoria-keep-cinematic.webp",import.meta.url));
-  assert.deepEqual(hero,await readFile(new URL("../assets/brand/eldoria-keep-cinematic.webp",import.meta.url)));
-  assert.ok(hero.length < 250_000, "manter a capa abaixo de 250 kB");
+  assert.match(publicHtml,/class="hero"/);
+  assert.doesNotMatch(publicHtml,/class="gallery"/);
+  assert.match(publicHtml,/@media\(max-width:44rem\)/);
+  for (const asset of ["assets/brand/izzy-download-capa.webp"]) {
+    assert.ok(publicHtml.includes('srcset="/'+asset+'"'));
+    const bytes = await readFile(new URL("../public-portal/"+asset,import.meta.url));
+    assert.deepEqual(bytes, await readFile(new URL("../"+asset,import.meta.url)));
+    assert.equal(bytes.subarray(8,12).toString(),"WEBP");
+    assert.ok(bytes.length < 250_000,"limite de transferência por imagem");
+  }
   assert.match(publicHtml,/id="download-apk" aria-disabled="true"/);
   assert.doesNotMatch(publicHtml,/id="play-browser"|kingdom\.html/);
   assert.doesNotMatch(publicHtml,/id="download-invite"|findInviteApk|invite-checksum/);
   assert.doesNotMatch(publicHtml,/shot-placeholder|feature-card|gallery-grid/);
   assert.doesNotMatch(publicHtml,/<details|share-row|id="share-portal"|href="\/apoie\.html"/);
-  assert.ok(publicHtml.indexOf("<h1>") < publicHtml.indexOf('class="crest"'));
+  assert.ok(publicHtml.indexOf("<h1 ") < publicHtml.indexOf('id="download-apk"'));
   assert.doesNotMatch(publicHtml,/class="tagline"/);
   assert.match(publicHtml,/id="checksum-link" hidden/);
   assert.match(publicHtml,/function validAsset\(asset, expectedName\)/);
@@ -109,11 +109,11 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
 });
 
 
-test("Eldoria 2.0 preserves mirrored portals and official installer validation",async()=>{
+test("Clash of Izzy preserves mirrored portals and official installer validation",async()=>{
  const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
- const [a,b,manifest,gradle,android,index,activity,logo]=await Promise.all(["portal.html","public-portal/portal.html","manifest.json","android-sideload/app/build.gradle","android-sideload/app/src/main/AndroidManifest.xml","index.html","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java","logo.svg"].map(read));
+ const [a,b,manifest,gradle,android,index,activity]=await Promise.all(["portal.html","public-portal/portal.html","manifest.json","android-sideload/app/build.gradle","android-sideload/app/src/main/AndroidManifest.xml","index.html","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java"].map(read));
  assert.equal(a,b);
- assert.match(a,/<h1>CLASH OF <span class="golden">IZZY<\/span><\/h1>/);
+ assert.match(a,/<h1 class="sr-only">Clash of <span class="golden">Izzy<\/span><\/h1>/);
  assert.match(a,/typeof release\.tag_name !== "string"/);
  assert.doesNotMatch(a,/id="download-invite"|findInviteApk|invite-checksum/);
  assert.match(a,/clash-of-izzy-android\.apk/);
@@ -122,10 +122,10 @@ test("Eldoria 2.0 preserves mirrored portals and official installer validation",
  assert.ok(android.includes('android:label="\${appLabel}"'.replace("\\","")));
  assert.match(gradle,/appLabel: 'Clash of Izzy'/);
  assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
- assert.match(a,/Baixar APK Android<\/a>/);
- assert.match(index,/CLASH OF IZZY/);
- assert.match(activity,/loadingTitle\.setText\("CLASH OF IZZY"\)/);
- assert.match(logo,/>IZZY<\/text>/);
+ assert.match(a,/Baixar APK Android<\/span><\/a>/);
+ assert.match(index,/<h1 class="sr-only">Clash of /);
+ assert.match(await read("logo.svg"),/>CLASH OF<\/text>/);
+ assert.match(activity,/loadingTitle\.setText\("Clash of Izzy"\)/);
 });
 
 test("HTML promocional sobrescreve cache dos assets para GET, HEAD e redirects",async()=>{

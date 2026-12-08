@@ -7,11 +7,11 @@ const rows=[
   ["era_tecnologia","Era da Tecnologia","research_completed",3],
   ["legiao_herois","Legião dos Heróis","hero_or_equipment_progress",5],
   ["gloria_alianca","Glória da Aliança","alliance_contribution",5],
-  ["supremacia_eldoria","Supremacia de Izzy","pve_boss_defeated",5]
+  ["supremacia_eldoria","Supremacia do Reino","pve_boss_defeated",5]
 ];
 export const DAILY_EVENTS=Object.freeze(rows.map(([key,name,objective,attackBonusPercent],index)=>
   Object.freeze({key,name,objective,attackBonusPercent,weekday:index+1})));
-export const dailyEventsPreviewEnabled=env=>env?.ENVIRONMENT==="beta"&&env?.DAILY_EVENTS_PREVIEW_ENABLED==="true";
+export const dailyEventsPreviewEnabled=env=>(env?.ENVIRONMENT==="beta"||env?.ENVIRONMENT==="preview")&&env?.DAILY_EVENTS_PREVIEW_ENABLED==="true";
 const DAY=86400000;
 export function dailyEventAt(now=new Date()){
   const date=new Date(now);
@@ -38,7 +38,7 @@ export async function dailyEventPreview(env,playerId,now=new Date()){
   const boss=calendar.current.objective==="pve_boss_defeated";
   const hero=calendar.current.objective==="hero_or_equipment_progress";
   const alliance=calendar.current.objective==="alliance_contribution";
-  if(!queueType&&!expedition&&!monster&&!boss&&!hero&&!alliance)return calendar;
+  if(!queueType&&!expedition&&!monster&&!boss&&!hero&&!alliance)return {...calendar,combatBonusesEnabled:true};
   // Both journals use SQLite CURRENT_TIMESTAMP (UTC, second precision).
   const asSqliteUtc=value=>new Date(value).toISOString().slice(0,19).replace("T"," ");
   const journalWindow=()=>[asSqliteUtc(calendar.current.startsAt),asSqliteUtc(calendar.current.endsAt),asSqliteUtc(now)];
@@ -91,10 +91,10 @@ export async function dailyEventPreview(env,playerId,now=new Date()){
       WHERE p.player_id=? AND q.queue_type=? AND q.status='completed'
         AND q.completion_token IS NOT NULL AND q.completed_at>=? AND q.completed_at<? AND q.completed_at<=?
       LIMIT 1`).bind(playerId,queueType,calendar.current.startsAt,calendar.current.endsAt,nowIso).first();
-    return {...calendar,progress:{instanceKey:calendar.current.instanceKey,status:row?"completed":"pending"}};
+    return {...calendar,combatBonusesEnabled:true,progress:{instanceKey:calendar.current.instanceKey,status:row?"completed":"pending"}};
   }catch{
     // The existing weekend event must remain usable if the preview query fails.
-    return {...calendar,progress:{instanceKey:calendar.current.instanceKey,status:"unavailable"}};
+    return {...calendar,combatBonusesEnabled:true,progress:{instanceKey:calendar.current.instanceKey,status:"unavailable"}};
   }
 }
 // Only a verified server-side PvE consumer may call this after its own gate.
@@ -105,4 +105,14 @@ export function planDailyAttackBonus({basePercent,scope,now,enabled=false}={}){
   const event=dailyEventAt(now);
   const extra=enabled===true&&scope==="pve"?Math.min(event.attackBonusPercent,30-basePercent):0;
   return {instanceKey:event.instanceKey,extraPercent:extra,totalPercent:basePercent+extra};
+}
+// Bônus da missão do dia para ataques PvE (caça a monstros e Anjo da Morte).
+// Só vale quando a missão do dia está concluída no servidor; fora da
+// prévia/beta, ou sem concluir, é 0. Não há crédito de item: a recompensa
+// da missão é o próprio bônus, aplicado uma vez por ataque (não acumula
+// por repetir a missão — o progresso é só leitura dos diários do dia).
+export async function dailyMissionAttackBonus(env,playerId,basePercent=0,now=new Date()){
+  const preview=await dailyEventPreview(env,playerId,now);
+  const enabled=preview?.progress?.status==="completed";
+  return planDailyAttackBonus({basePercent,scope:"pve",now,enabled}).extraPercent;
 }

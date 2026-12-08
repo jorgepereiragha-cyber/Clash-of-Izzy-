@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {runInNewContext} from "node:vm";
 import {readFile} from "node:fs/promises";
 import {expeditionVisualRows,worldRenderMarches,expeditionVisualCue} from "../scripts/resource-expedition-visuals.js";
-import {worldVisualKeys} from "../scripts/world-map-visual-state.js";
+import {worldVisualKeys,worldAbsolutePoint,worldTerritoryPoint,worldHomePosition} from "../scripts/world-map-visual-state.js";
 import {marchVisualPoint,marchVisualProgress,marchTimestamp} from "../scripts/march-visual-path.js";
 const home={x:1000,z:20},node={x:0,z:0};
 const row={id:"1:request",nodeId:"node_001",phase:"outbound",origin:home,destination:node,startedAt:100,dueAt:200,cargoAmount:0};
@@ -31,7 +32,24 @@ test("visual keys invalidate march layer on phase and coordinate changes only",(
 test("both renderers use the same expedition projection and actual route origin",async()=>{
  const [map,gl]=await Promise.all(["world-map.js","world-map-3d.js"].map(p=>readFile(new URL("../"+p,import.meta.url),"utf8")));
  assert.ok(map.includes("worldRenderMarches(visualState)"));assert.ok(map.includes("marker.dataset.originX=march.expeditionOrigin.x"));
- assert.ok(gl.includes("worldRenderMarches(worldState)"));assert.ok(gl.includes("march.expeditionOrigin||visualHome()"));assert.ok(gl.includes("march.expeditionTarget || march.monsterTarget"));
+ assert.ok(gl.includes("worldRenderMarches(worldState)"));assert.ok(gl.includes("march.expeditionOrigin||visualHome()"));
+ const source=gl.slice(gl.indexOf("  function updateMarchPositions("),gl.indexOf("  // Read-only projection"));
+ const positions=[];
+ const group={position:{set(x,y,z){positions.push([x,z]);}},rotation:{}};
+ const base={startAt:100000,endAt:200000,soldiers:[],group};
+ const ctx={worldState:state(row),activeMarches:[{...base,expeditionOrigin:home,expeditionTarget:node,monsterTarget:{x:96,z:80}}],territoryLookup:new Map(),
+  worldAbsolutePoint,worldTerritoryPoint,visualHome:()=>worldHomePosition(ctx.worldState),marchVisualProgress,marchVisualPoint,
+  worldPointVisible:()=>true,terrainHeight:()=>0,reduceMotion:true,quality:"low"};
+ const update=runInNewContext(source+"\nupdateMarchPositions",ctx);
+ update(150000);
+ assert.deepEqual(positions.pop(),[500,10],"o destino explícito da expedição vence o alvo de monstro");
+ ctx.activeMarches=[{...base,expeditionOrigin:node,expeditionTarget:home}];
+ update(125000);
+ assert.deepEqual(positions.pop(),[250,5],"a volta começa no nó, não no castelo");
+ ctx.worldState={worldCoordinateSpace:"legacy",homeX:20,homeZ:-10};
+ ctx.activeMarches=[{...base,monsterTarget:{x:30,z:0}}];
+ update(150000);
+ assert.deepEqual(positions.pop(),[5,5],"só o alvo absoluto de monstro é traduzido no mapa legado");
 });
 
 test("expedition map cues distinguish departure, gathering, empty and loaded return",()=>{

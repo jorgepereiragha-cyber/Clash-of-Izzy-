@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="/styles/skin-art.css">
 <script src="/scripts/skin-art.js"></script>
 <link rel="stylesheet" href="/styles/royal-journey.css">
+<link rel="stylesheet" href="/styles/goat23-entrada.css">
+<link rel="stylesheet" href="/styles/goat23-novo-jogador.css">
 <meta name="theme-color" content="#142b44"><meta name="description" content="Comande seu reino, evolua construções e prepare seu exército em Clash of Izzy.">
 <link rel="manifest" href="/manifest.json"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>Clash of Izzy — Reino</title>
@@ -171,11 +173,15 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 @media(max-width:750px){.coi-daily-days{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:390px){.coi-daily-days{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
+<link rel="stylesheet" href="/styles/goat23-game-art.css">
+<link rel="stylesheet" href="/styles/goat23-visual-padrao-cok.css">
 </head>
-<body class="coi-fourx">
-<header><div class="top"><div class="brand"><img class="brand-royal-seal" src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="44" height="44" loading="eager" decoding="async"><img src="/logo.svg" alt="Clash of Izzy" width="190" height="55" style="display:block;max-width:38vw;height:auto"></div><div id="status" role="status">Conectando ao reino…</div></div><div class="resources" id="resources"><div class="resource" aria-label="Comida: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="food" aria-hidden="true">🌾</span><b>—</b><span class="coi-resource-label">Comida</span></div><div class="resource" aria-label="Madeira: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="wood" aria-hidden="true">🪵</span><b>—</b><span class="coi-resource-label">Madeira</span></div><div class="resource" aria-label="Pedra: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="stone" aria-hidden="true">🪨</span><b>—</b><span class="coi-resource-label">Pedra</span></div><div class="resource" aria-label="Ferro: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="iron" aria-hidden="true">⛓️</span><b>—</b><span class="coi-resource-label">Ferro</span></div><div class="resource" aria-label="Ouro: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="gold" aria-hidden="true">🪙</span><b>—</b><span class="coi-resource-label">Ouro</span></div><div class="resource" aria-label="Diamantes: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="gems" aria-hidden="true">💎</span><b>—</b><span class="coi-resource-label">Diamantes</span></div></div></header>
+<body class="coi-fourx goat23-game-art">
+<div id="goat23Entrada" hidden></div>
+<header><div class="top"><div class="brand"><img class="brand-royal-seal" src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="44" height="44" loading="eager" decoding="async"><strong style="font-size:clamp(1rem,4vw,1.6rem);letter-spacing:.06em">Clash of Izzy</strong></div><div id="status" role="status">Conectando ao reino…</div></div><div class="resources" id="resources"><div class="resource" aria-label="Comida: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="food" aria-hidden="true">🌾</span><b>—</b><span class="coi-resource-label">Comida</span></div><div class="resource" aria-label="Madeira: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="wood" aria-hidden="true">🪵</span><b>—</b><span class="coi-resource-label">Madeira</span></div><div class="resource" aria-label="Pedra: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="stone" aria-hidden="true">🪨</span><b>—</b><span class="coi-resource-label">Pedra</span></div><div class="resource" aria-label="Ferro: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="iron" aria-hidden="true">⛓️</span><b>—</b><span class="coi-resource-label">Ferro</span></div><div class="resource" aria-label="Ouro: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="gold" aria-hidden="true">🪙</span><b>—</b><span class="coi-resource-label">Ouro</span></div><div class="resource" aria-label="Diamantes: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="gems" aria-hidden="true">💎</span><b>—</b><span class="coi-resource-label">Diamantes</span></div></div></header>
 <main>
 <div class="hero"><div><h1 id="kingdomName">Seu Reino</h1><div class="muted" id="playerName">Carregando comandante…</div></div><div class="toolbar"><button class="secondary" id="refresh">↻ Atualizar</button></div></div>
+<div id="coiNovoJogador"></div>
 <div id="loading" role="status" aria-live="polite"><img src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="76" height="76" decoding="async"><strong>Preparando seu reino</strong><span>Conectando com segurança ao seu reino…</span></div>
 <div id="game" hidden>
 <section class="coi-command-deck" aria-label="Comando do reino">
@@ -186,7 +192,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  </button>
  <div class="coi-command-metrics" aria-label="Indicadores do reino">
   <div><small>Castelo</small><strong id="coiHudCastle">—</strong></div>
-  <div><small>VIP do castelo</small><strong id="coiHudVip">—</strong></div>
+  <div><small>Prestígio do castelo</small><strong id="coiHudVip">—</strong></div>
   <div><small>Poder real</small><strong id="coiHudPower">—</strong></div>
   <div><small>Exército</small><strong id="coiHudArmy">—</strong></div>
  </div>
@@ -223,7 +229,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 </nav>
 <div class="layout">
 <section class="panel coi-city-panel">
- <div class="coi-city-heading">
+ <div class="coi-city-heading goat23-scene goat23-scene--city">
   <h2>Cidade</h2>
   <a class="linkbtn secondary" href="/world.html">Mapa do reino</a>
  </div>
@@ -290,7 +296,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
   <p id="coiIndustryStock" role="status">Aguardando estoque...</p>
   <div class="toolbar"><button type="button" data-coi-industry="mill">Evoluir moinho</button><button type="button" data-coi-industry="bakery">Evoluir padaria</button></div>
   <h3>Heróis em postos 4X</h3>
-  <p>Heróis de suporte melhoram o moinho; arqueiros e infantaria reforçam torres construídas. Os benefícios não alteram o VIP.</p>
+  <p>Heróis de suporte melhoram o moinho; arqueiros e infantaria reforçam torres construídas. Os benefícios não alteram o Prestígio do castelo.</p>
   <div class="coi-hero-controls">
    <label for="coiHeroRole">Posto<select id="coiHeroRole"><option value="industry:mill">Moinho</option><option value="defense:tower">Torres defensivas</option></select></label>
    <label for="coiHeroCandidate">Herói disponível<select id="coiHeroCandidate"></select></label>
@@ -334,8 +340,8 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  </div>
  <div class="grid2" id="summary"></div>
  <div class="events" id="castleSkins" aria-live="polite"></div>
-<section class="coi-castle-vip" aria-label="Evolução VIP do Castelo">
-<h3>Castelo VIP · Até nível 7</h3><p class="muted">A partir do castelo nível 30. Evolução permanente sem reiniciar edifícios.</p><div id="castleVipProgress" class="events" aria-live="polite"></div>
+<section class="coi-castle-vip" aria-label="Prestígio do castelo">
+<h3>Prestígio do castelo · P1 a P7</h3><p class="muted">Libera no castelo nível 30. Usa diamantes do jogo, preserva os edifícios e não é um pacote VIP da loja.</p><div id="castleVipProgress" class="events" aria-live="polite"></div>
 </section>
 </section>
 <div class="stack">
@@ -409,7 +415,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 <section class="panel" id="coiHospitalPanel" hidden><h2>Hospital militar</h2><div id="coiHospitalPatients" aria-live="polite"></div></section>
 <section class="panel"><h2>🛡️ Poder do reino</h2><div class="grid2" id="army"></div><div class="toolbar"><button class="secondary" id="goMap">🌍 Explorar territórios</button></div></section>
 <section class="panel"><h2>📜 Crônicas do reino</h2><div class="events" id="events"></div></section>
-<section class="panel" id="coiDragonPanel"><h2>🐉 Dragões de Eldoria · Azul, Roxo e Dourado</h2><p class="muted">Colecione nove dragões exclusivos; somente o equipado participa dos bônus do combate. Os três dourados pertencem ao pacote Master confirmado.</p><div id="dragonCollection" class="events" aria-live="polite"></div></section>
+<section class="panel" id="coiDragonPanel"><h2>🐉 Dragões do reino · Azul, Roxo e Dourado</h2><p class="muted">Colecione nove dragões exclusivos; somente o equipado participa dos bônus do combate. Os três dourados pertencem ao pacote Master confirmado.</p><div id="dragonCollection" class="events" aria-live="polite"></div><div id="goat23HeroCards" class="goat23-cards"></div><div id="goat23DragonCards" class="goat23-cards"></div></section>
 <section class="panel" id="coiMailboxPanel"><h2>✉️ Caixa de mensagens</h2><p class="muted">Mensagens, recompensas e confirmações do reino.</p><div id="kingdomMailbox" class="events" aria-live="polite"></div></section>
 <section class="panel" id="coiBackpackPanel"><h2>🎒 Mochila do reino</h2><p class="muted">Materiais do castelo, itens e recursos conquistados. Inventário salvo no servidor.</p><div id="kingdomBackpack" class="events" aria-live="polite"></div></section>
 <section class="panel"><h2>🐾 Companhia de mascotes</h2><p class="muted">Desbloqueie, ative e evolua um mascote. As habilidades passivas são aplicadas pelo servidor.</p><div class="events" id="petsList"></div><div class="muted" id="petStatus" role="status" aria-live="polite"></div></section>
@@ -473,7 +479,7 @@ function renderResourceHud(kingdom){
 const names={castle:["Castelo","🏰"],barracks:["Quartel","⚔️"],farm:["Fazenda","🌾"],quarry:["Pedreira","🪨"],lumber_mill:["Serraria","🪵"],iron_mine:["Mina de ferro","⛓️"],market:["Mercado","🏪"],academy:["Academia","📚"],wall:["Muralha","🧱"],hospital:["Hospital","🏥"],watchtower:["Torre de vigia","🔭"],stable:["Estábulo","🐎"],archery_range:["Campo de arqueiros","🏹"],siege_workshop:["Oficina de cerco","🛠️"],embassy:["Embaixada","🏳️"],warehouse:["Armazém","📦"]};
 // Compact one-word captions avoid covering the neighboring buildings in 4x4 mode.
 // Full names remain in the DOM and in each button's accessible label.
-const compactBuildingNames={castle:"Castelo",barracks:"Quartel",farm:"Fazenda",quarry:"Pedreira",lumber_mill:"Serraria",iron_mine:"Mina",market:"Mercado",academy:"Academia",wall:"Muralha",hospital:"Hospital",watchtower:"Torre",stable:"Estábulo",archery_range:"Arqueiros",siege_workshop:"Cerco",embassy:"Embaixada",warehouse:"Armazém"};
+const compactBuildingNames={castle:"Castelo",barracks:"Quartel",farm:"Fazenda",quarry:"Pedreira",lumber_mill:"Serraria",iron_mine:"Mina",market:"Mercado",academy:"Academia",wall:"Muralha",hospital:"Hospital",watchtower:"Torre",stable:"Estábulo",archery_range:"Arqueiros",siege_workshop:"Cerco",embassy:"Embaix.",warehouse:"Armazém"};
 window.__coiCityLayoutState=()=>state;
 window.__coiCityBuildingNames=Object.fromEntries(Object.entries(names).map(([key,value])=>[key,value[0]]));
 const fmt=n=>Number(n||0).toLocaleString("pt-BR");
@@ -748,10 +754,10 @@ function renderCastleSkins(){
  const equippedId=Number(state?.kingdom?.equipped_skin_id||0);
  const title=document.createElement("strong");title.textContent="👑 Aparência do castelo";root.append(title);
  const hint=document.createElement("div");hint.className="muted";hint.textContent="Somente skins que pertencem a este jogador podem ser equipadas. A aparência também aparece no mapa compartilhado.";root.append(hint);
- if(!skins.length){const empty=document.createElement("div");empty.className="event";empty.textContent="Você ainda não possui skins de castelo. As seis opções iniciais aparecem na Loja oficial.";root.append(empty);return;}
+ if(!skins.length){const empty=document.createElement("div");empty.className="event";empty.textContent="Você ainda não possui skins de castelo.";root.append(empty);return;}
  const grid=document.createElement("div");grid.className="grid2";
  for(const skin of skins){
-  const card=document.createElement("div");card.className="event";
+  const card=document.createElement("div");card.className="event goat23-castle-skin-card";
   const name=document.createElement("strong");name.textContent=skin.name;
   const detail=document.createElement("div");detail.className="muted";detail.textContent="R$ "+Number(skin.price_brl||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+" · Ataque +"+Number(skin.attack_bonus_percent||0).toFixed(2)+"% · Defesa +"+Number(skin.defense_bonus_percent||0).toFixed(2)+"%";
   const button=document.createElement("button");button.type="button";button.textContent=Number(skin.id)===equippedId?"✓ Equipada":"Equipar";button.disabled=busy||Number(skin.id)===equippedId;
@@ -891,7 +897,7 @@ function renderScienceCards(rows,selectedKey){
  scienceCardSignature=signature;
  const focusKey=root.contains(document.activeElement)?document.activeElement.dataset.scienceKey:null;
  const fragment=document.createDocumentFragment();
- const statusLabels={max_level:"Concluída",vip:"Bloqueada por VIP",academy:"Exige Academia",prerequisite:"Exige pesquisa anterior"};
+ const statusLabels={max_level:"Concluída",vip:"Bloqueada por Prestígio",academy:"Exige Academia",prerequisite:"Exige pesquisa anterior"};
  for(const row of visible){
   const card=document.createElement("button");card.type="button";card.className="coi-science-card";
   card.dataset.scienceKey=row.key;
@@ -925,13 +931,13 @@ function renderAcademyScience(){
  if(!select||!details||!button)return;
  const rows=state?.academyScience||[];
  const old=select.querySelector("optgroup[data-science]");
- if(rows.length&&!old){const group=document.createElement("optgroup");group.label="Ciências avançadas de Eldoria";group.dataset.science="true";
+ if(rows.length&&!old){const group=document.createElement("optgroup");group.label="Ciências avançadas do reino";group.dataset.science="true";
   for(const row of rows.filter(x=>!x.imperial)){const opt=document.createElement("option");opt.value=row.key;opt.textContent=row.name;group.append(opt);}select.append(group);
  }else if(!rows.length&&old)old.remove();
  const imperialRows=rows.filter(x=>x.imperial);
  const imperialGroup=select.querySelector("optgroup[data-imperial]");
  if(imperialRows.length&&!imperialGroup){
-   const group=document.createElement("optgroup");group.label="Ciências imperiais · Castelo 30 / VIP 1+";group.dataset.imperial="true";
+   const group=document.createElement("optgroup");group.label="Ciências imperiais · Castelo 30 / P1+";group.dataset.imperial="true";
    for(const row of imperialRows){const opt=document.createElement("option");opt.value=row.key;opt.textContent=row.name;group.append(opt);}select.append(group);
  }else if(!imperialRows.length&&imperialGroup)imperialGroup.remove();
  renderScienceCards(rows,select.value);
@@ -939,9 +945,9 @@ function renderAcademyScience(){
  const activeResearch=(state?.queues||[]).some(q=>q.queue_type==="research"&&q.status==="running");
  if(row){
   const names={economy:"Economia",military:"Doutrina militar",defense:"Defesa"};
-  const lockText={max_level:"Nível máximo concluído.",vip:"Limite da progressão VIP atingido.",academy:"Melhore a Academia.",prerequisite:"Conclua a pesquisa anterior."}[row.lockedReason]||"";
+  const lockText={max_level:"Nível máximo concluído.",vip:"Limite do Prestígio atingido.",academy:"Melhore a Academia.",prerequisite:"Conclua a pesquisa anterior."}[row.lockedReason]||"";
   const nextBonus=Number.isFinite(row.nextBonusPercent)?" · Próximo nível: "+row.nextBonusPercent+"%":"";
-  details.textContent=row.category+" · Nv. "+row.level+"/"+row.maxLevel+" · "+row.effect+": "+row.bonusPercent+"%"+nextBonus+(row.imperial?" · Limite VIP atual: "+row.unlockedMax+(row.level>=row.unlockedMax&&row.nextVip?" · Exige Castelo 30 / VIP "+row.nextVip:""):"")+" · Academia "+row.academyLevel+"/"+row.requiredAcademy+" · "+(names[row.requiredKey]||row.requiredKey)+" "+row.prerequisiteLevel+"/"+row.requiredLevel+(row.nextCost?" · Custo: "+fmt(row.nextCost.wood)+" madeira, "+fmt(row.nextCost.stone)+" pedra, "+fmt(row.nextCost.iron)+" ferro":" · Máximo")+(lockText?" · "+lockText:"");
+  details.textContent=row.category+" · Nv. "+row.level+"/"+row.maxLevel+" · "+row.effect+": "+row.bonusPercent+"%"+nextBonus+(row.imperial?" · Limite atual por Prestígio: "+row.unlockedMax+(row.level>=row.unlockedMax&&row.nextVip?" · Exige Castelo 30 / VIP "+row.nextVip:""):"")+" · Academia "+row.academyLevel+"/"+row.requiredAcademy+" · "+(names[row.requiredKey]||row.requiredKey)+" "+row.prerequisiteLevel+"/"+row.requiredLevel+(row.nextCost?" · Custo: "+fmt(row.nextCost.wood)+" madeira, "+fmt(row.nextCost.stone)+" pedra, "+fmt(row.nextCost.iron)+" ferro":" · Máximo")+(lockText?" · "+lockText:"");
   if(row.nextCost){
    const resourceNames={wood:"madeira",stone:"pedra",iron:"ferro"};
    const missing=Object.entries(row.resourceShortfall||{}).filter(([,n])=>Number.isSafeInteger(n)&&n>0).map(([key,n])=>fmt(n)+" "+(resourceNames[key]||key));
@@ -971,11 +977,11 @@ function renderCastleVip(){
  const root=document.getElementById("castleVipProgress");if(!root)return;
  root.replaceChildren();
  const vip=state?.castleVip;
- if(!vip){const msg=document.createElement("p");msg.textContent="Progressão VIP indisponível. Atualize seu reino.";root.append(msg);return;}
+ if(!vip){const msg=document.createElement("p");msg.textContent="Prestígio indisponível. Atualize seu reino.";root.append(msg);return;}
  const level=Math.max(0,Math.min(7,Number(vip.level)||0));
- const badge=document.createElement("strong");badge.className="coi-vip-badge";badge.textContent=level>0?"Castelo VIP "+level:"Castelo normal";
- const progress=document.createElement("div");progress.className="coi-vip-steps";
- for(let n=1;n<=7;n++){const step=document.createElement("span");step.className="coi-vip-step"+(n<=level?" completed":"");step.textContent="VIP "+n;progress.append(step);}
+ const badge=document.createElement("strong");badge.className="coi-vip-badge";badge.textContent=level>0?"Prestígio P"+level:"Prestígio não iniciado";
+ const progress=document.createElement("div");progress.className="coi-vip-steps";progress.setAttribute("role","group");progress.setAttribute("aria-label","Etapas do Prestígio");
+ for(let n=1;n<=7;n++){const step=document.createElement("span");step.className="coi-vip-step"+(n<=level?" completed":"");step.textContent="P"+n;if(n===level)step.setAttribute("aria-current","step");progress.append(step);}
  const values=document.createElement("p");values.className="coi-vip-detail";
  const buffs=vip.bonuses||{};
  values.textContent="Bônus permanentes: produção +"+Number(buffs.productionPercent||0).toFixed(0)+"% · ataque +"+Number(buffs.attackPercent||0).toFixed(1)+"% · defesa +"+Number(buffs.defensePercent||0).toFixed(1)+"%.";
@@ -983,11 +989,11 @@ function renderCastleVip(){
  root.append(badge,progress,values,note);
  if(vip.next){
   const next=document.createElement("p");next.className="coi-vip-detail";
-  next.textContent="Próximo VIP "+Number(vip.next.level)+" · "+fmt(vip.next.gemCost)+" diamantes · produção +"+Number(vip.next.bonuses?.productionPercent||0)+"% · ataque +"+Number(vip.next.bonuses?.attackPercent||0).toFixed(1)+"% · defesa +"+Number(vip.next.bonuses?.defensePercent||0).toFixed(1)+"%.";
+  next.textContent="Próximo: P"+Number(vip.next.level)+" · "+fmt(vip.next.gemCost)+" diamantes · produção +"+Number(vip.next.bonuses?.productionPercent||0)+"% · ataque +"+Number(vip.next.bonuses?.attackPercent||0).toFixed(1)+"% · defesa +"+Number(vip.next.bonuses?.defensePercent||0).toFixed(1)+"%.";
   const action=document.createElement("button");action.type="button";
   const enough=Number(state?.player?.gems||0)>=Number(vip.next.gemCost||0);
   action.disabled=busy||!vip.eligible||!enough;
-  action.textContent=!vip.eligible?"Libera no castelo 30":!enough?"Diamantes insuficientes":"Evoluir para VIP "+Number(vip.next.level);
+  action.textContent=!vip.eligible?"Libera no castelo 30":!enough?"Diamantes insuficientes":"Evoluir para P"+Number(vip.next.level);
   if(vip.eligible&&enough)action.addEventListener("click",()=>upgradeCastleVip(level));
   root.append(next,action);
  }
@@ -996,17 +1002,17 @@ async function upgradeCastleVip(expectedVipLevel){
  if(busy)return;
  const vip=state?.castleVip;
  if(!vip?.eligible||Number(vip.level)!==expectedVipLevel)return;
- busy=true;renderCastleVip();setStatus("Confirmando a ascensão VIP do castelo…");
+ busy=true;renderCastleVip();setStatus("Confirmando o Prestígio do castelo…");
  try{
   const result=await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"castle_vip_upgrade",expectedVipLevel})});
   state=result.state||state;
-  showActionNotice("Castelo VIP "+Number(state.castleVip?.level||0)+" alcançado. Edifícios preservados.");
- }catch(error){setStatus(error.message||"Não foi possível evoluir o VIP.",true);}
+  showActionNotice("Prestígio P"+Number(state.castleVip?.level||0)+" alcançado. Edifícios preservados.");
+ }catch(error){setStatus(error.message||"Não foi possível evoluir o Prestígio.",true);}
  finally{busy=false;render();}
 }
 // Contextual navigation only: server rules, resource costs and queues remain unchanged.
 const buildingFunctions=Object.freeze({
- castle:{role:"Progressão do reino e ascensão VIP",target:"castleVipProgress",action:"Ver VIP"},
+ castle:{role:"Progressão do reino e Prestígio",target:"castleVipProgress",action:"Ver Prestígio"},
  barracks:{role:"Infantaria e capacidade total do exército",units:["militia","swordsman","spearman"]},
  farm:{role:"Produção alimentar",resource:"food",target:"coiFourXPanel",action:"Indústrias"},
  quarry:{role:"Produção de pedra",resource:"stone"},
@@ -1029,7 +1035,7 @@ function buildingRoleText(type,definition){
  if(type==="barracks")return definition.role+" · "+number(state.armyCount)+" / "+number(state.troopCapacity);
  if(type==="hospital")return state.hospital?definition.role+" · "+number(state.hospital.wounded)+" / "+number(state.hospital.capacity):"Tratamento indisponível neste servidor";
  if(type==="wall")return definition.role+" · "+number(k.wall_hp)+" / "+number(k.wall_max_hp)+" PV";
- if(type==="castle")return definition.role+" · VIP "+number(state.castleVip?.level??k.prestige);
+ if(type==="castle")return definition.role+" · "+(Number(state.castleVip?.level??k.prestige)>0?"P"+number(state.castleVip?.level??k.prestige):"Não iniciado");
  if(definition.resource)return definition.role+" · Estoque: "+number(k[definition.resource])+" / "+number(k[definition.resource+"_capacity"]);
  return definition.role;
 }
@@ -1137,11 +1143,11 @@ function cityBuildingArt(type,emoji,skinId,level=1){
  const symbol=id==="castle"?(tier===30?"castle-stage-4":tier>=20&&tier<30?"castle-stage-3":tier>=10&&tier<20?"castle-stage-2":"castle"):id;
  return '<svg class="building-art" viewBox="0 0 100 90" aria-hidden="true" focusable="false" data-entity-art-existing data-entity-art-category="buildings" data-entity-art-id="'+esc(id)+'" data-entity-art-tier="'+esc(String(tier))+'"><use href="/assets/art/buildings/icons.svg#'+esc(symbol)+'"></use></svg>';
 }
-function render(){const k=state.kingdom;document.getElementById("kingdomName").textContent=k.kingdom_name||"Reino de Izzy";document.getElementById("playerName").textContent=(state.player?.nickname||state.player?.name||"Comandante")+" · Castelo nível "+(k.castle_level||1);document.getElementById("nicknameInput").value=state.player?.nickname||"";renderResourceHud(k);renderCastleSkins();renderCastleVip();renderDragonCollection();renderKingdomMailbox();renderKingdomBackpack();renderHospital();
+function render(){const k=state.kingdom;document.getElementById("kingdomName").textContent=k.kingdom_name||"Reino do Clash of Izzy";document.getElementById("playerName").textContent=(state.player?.nickname||state.player?.name||"Comandante")+" · Castelo nível "+(k.castle_level||1);document.getElementById("nicknameInput").value=state.player?.nickname||"";renderResourceHud(k);renderCastleSkins();renderCastleVip();renderDragonCollection();renderKingdomMailbox();renderKingdomBackpack();renderHospital();
 const buildings=state.buildings||[];const city=document.getElementById("city");
 city.querySelectorAll(":scope > .building").forEach(button=>button.remove());
 city.insertAdjacentHTML("beforeend",buildings.slice(0,16).map((b,i)=>{const [name,emoji]=names[b.building_type]||[b.building_type,"🏘️"];return '<button class="building '+(b.building_type==="castle"?"castle":"")+'"'+(i>=9?' hidden':'')+' data-building="'+esc(b.building_type)+'" aria-label="'+esc(name+", nível "+fmt(b.level)+". Ver melhorias")+'">'+cityBuildingArt(b.building_type,emoji,k.equipped_skin_id,b.level)+'<strong data-compact="'+esc(compactBuildingNames[b.building_type]||name)+'">'+esc(name)+'</strong><small>Nível '+fmt(b.level)+'</small></button>'}).join(""));drawKingdomScene(buildings,Number(k.equipped_skin_id||0));watchKingdomScene();window.__coiKingdomBuildings=buildings;window.__coiKingdomTroops=state.troops||[];window.__coiKingdomDragon=state.dragon?{dragon_key:state.dragon.dragon_key,level:state.dragon.level}:null;window.__coiKingdomDefenses=state.cityDefenses||[];window.__coiKingdomSpecialBuildings=state.specialCityBuildings||[];window.__coiKingdomHeroAssignments=state.advanced4xEnabled?(state.heroes||[]):[];window.__coiKingdomCastleSkin=Number(k.equipped_skin_id||0);window.__coiKingdomCastleVipLevel=Number(state.castleVip?.level??k.prestige??0);window.dispatchEvent(new CustomEvent("coi:kingdom-render",{detail:{buildings,troops:state.troops||[],defenses:state.cityDefenses||[],heroes:window.__coiKingdomHeroAssignments,castleSkinId:Number(k.equipped_skin_id||0),castleVipLevel:window.__coiKingdomCastleVipLevel}}));
-document.getElementById("summary").innerHTML=[["⭐ Poder",fmt(k.power)],["💎 Diamantes",fmt(state.player?.gems)],["👑 VIP do Castelo",fmt(state.castleVip?.level??k.prestige)],["🐉 Dragão",state.dragon?.dragon_name||"Ainda não despertado"]].map(([a,b])=>'<div class="stat"><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>').join("");
+document.getElementById("summary").innerHTML=[["⭐ Poder",fmt(k.power)],["💎 Diamantes",fmt(state.player?.gems)],["👑 Prestígio do castelo",Number(state.castleVip?.level??k.prestige)>0?"P"+fmt(state.castleVip?.level??k.prestige):"Não iniciado"],["🐉 Dragão",state.dragon?.dragon_name||"Ainda não despertado"]].map(([a,b])=>'<div class="stat"><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>').join("");
 const activeConstructionCount=(state.queues||[]).filter(q=>q.queue_type==="construction"&&q.status==="running").length;
 const constructionResourceLabels={wood:"Madeira",stone:"Pedra",food:"Comida",iron:"Ferro"};
 document.getElementById("buildings").innerHTML=buildings.map(b=>{const [name,emoji]=names[b.building_type]||[b.building_type,"🏘️"];const maxed=b.level>=30;const alreadyQueued=(state.queues||[]).some(q=>q.queue_type==="construction"&&q.status==="running"&&q.target_key===b.building_type);const option=state.buildingUpgradeOptions?.[b.building_type];const needsCastle=option?.requiredCastleLevel>Number(k.castle_level);const costText=option?Object.entries(option.cost).filter(([,amount])=>amount>0).map(([resource,amount])=>constructionResourceLabels[resource]+": "+fmt(amount)).join(" · "):"";const materialText=option?Object.entries(option.materials).map(([item,amount])=>(state.castleMaterials?.[item]?.name||item)+": "+fmt(amount)).join(" · "):"";const shortages=constructionShortages(option,k,state.inventoryItems);const missingText=shortages.map(item=>(item.material?(state.castleMaterials?.[item.key]?.name||item.key):constructionResourceLabels[item.key])+": "+fmt(item.missing)).join(" · ");const blocked=maxed||activeConstructionCount>=2||alreadyQueued||needsCastle||shortages.length>0||busy;const label=maxed?"MÁXIMO":alreadyQueued?"EM CONSTRUÇÃO":activeConstructionCount>=2?"2 FILAS OCUPADAS":needsCastle?"CASTELO "+option.requiredCastleLevel:shortages.length?"FALTAM RECURSOS":"Evoluir";return '<div class="building-row"><div class="info"><strong>'+esc(emoji)+' '+esc(name)+'</strong><small>Nível '+fmt(b.level)+(b.building_type==="castle"?" · Centro do reino":"")+'</small>'+(option?'<small style="display:block;margin-top:4px">Nível '+fmt(option.nextLevel)+' · '+esc(costText)+'</small>':"")+(materialText?'<small style="display:block;margin-top:4px">Materiais: '+esc(materialText)+'</small>':"")+(missingText?'<small style="display:block;margin-top:4px;color:#ffc1ac">Faltam: '+esc(missingText)+'</small>':"")+'</div><button data-upgrade="'+esc(b.building_type)+'" '+(blocked?"disabled":"")+'>'+label+'</button></div>'}).join("");
@@ -1467,7 +1473,10 @@ document.getElementById("playerSearchForm").addEventListener("submit",searchPlay
 document.getElementById("refresh").addEventListener("click",connect);document.getElementById("goMap").addEventListener("click",()=>location.href="/world.html");
 const initialPlayerSearch=new URLSearchParams(location.search).get("playerSearch");
 connect().then(()=>{if(initialPlayerSearch){document.getElementById("playerSearchInput").value=initialPlayerSearch;document.getElementById("playerSearchForm").requestSubmit();}});
-</script><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script><script type="module" src="/scripts/kingdom-command-hud.js"></script><script type="module" src="/scripts/royal-journey.js"></script><script type="module" src="/scripts/kingdom-visual-boot.js"></script><script type="module" src="/scripts/kingdom-entity-art-boot.js"></script><script type="module" src="/scripts/city-layout-editor.js"></script><script type="module" src="/scripts/kingdom-4x-systems.js"></script><script src="/scripts/ambient-particles.js" defer></script><script src="/valhalla-shop-ui.js" defer></script><script src="/player-engagement.js" defer></script><script src="/navigation.js" defer></script>
+</script><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script><script type="module" src="/scripts/kingdom-command-hud.js"></script><script type="module" src="/scripts/royal-journey.js"></script><script type="module" src="/scripts/kingdom-visual-boot.js"></script><script type="module" src="/scripts/kingdom-entity-art-boot.js"></script><script type="module" src="/scripts/city-layout-editor.js"></script><script type="module" src="/scripts/kingdom-4x-systems.js"></script><script src="/scripts/ambient-particles.js" defer></script><script src="/valhalla-shop-ui.js" defer></script><script src="/player-engagement.js" defer></script><script src="/scripts/goat23-entrada.js" defer></script>
+<script src="/scripts/goat23-novo-jogador.js" defer></script><script src="/navigation.js" defer></script>
   <script src="/scripts/pwa-runtime.js" defer></script>
+  <script src="/scripts/android-fps-hud.js" defer></script>
 <script type="module">import { startRealtimePresence } from "/scripts/eldoria-realtime-client.js"; startRealtimePresence();</script>
+<script type="module" src="/scripts/goat23-visual-cards.js"></script>
 </body></html>

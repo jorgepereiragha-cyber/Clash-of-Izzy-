@@ -1,9 +1,9 @@
-export function clampMapViewport({ zoom = 1, panX = 0, panY = 0, width = 0, height = 0 } = {}) {
+export function clampMapViewport({ zoom = 1, panX = 0, panY = 0, width = 0, height = 0, maxZoom = 3 } = {}) {
   const finite = (value, fallback = 0) => {
     const number = Number(value);
     return Number.isFinite(number) ? number : fallback;
   };
-  const safeZoom = Math.max(1, Math.min(3, finite(zoom, 1)));
+  const safeZoom = Math.max(1, Math.min(Math.max(1, finite(maxZoom, 3)), finite(zoom, 1)));
   const safeWidth = Math.max(0, finite(width));
   const safeHeight = Math.max(0, finite(height));
   const maxX = safeWidth * (safeZoom - 1) / 2;
@@ -15,22 +15,22 @@ export function clampMapViewport({ zoom = 1, panX = 0, panY = 0, width = 0, heig
   };
 }
 
-export function nextMapZoom(currentZoom, delta) {
+export function nextMapZoom(currentZoom, delta, maxZoom = 3) {
   const current = Number.isFinite(Number(currentZoom)) ? Number(currentZoom) : 1;
   const change = Number.isFinite(Number(delta)) ? Number(delta) : 0;
-  return Math.max(1, Math.min(3, current + change));
+  return Math.max(1, Math.min(Number.isFinite(maxZoom) ? Math.max(1, maxZoom) : 3, current + change));
 }
 
 function normalizeZero(value) {
   return Object.is(value, -0) ? 0 : value;
 }
-export function mapViewportTransform({ zoom = 1, panX = 0, panY = 0 } = {}) {
+export function mapViewportTransform({ zoom = 1, panX = 0, panY = 0, maxZoom = 3 } = {}) {
   const safeCoordinate = value => {
     const number = Number(value);
     return normalizeZero(Number.isFinite(number) ? Math.round(number * 100) / 100 : 0);
   };
   const rawZoom = Number(zoom);
-  const safeZoom = Number.isFinite(rawZoom) ? Math.max(1, Math.min(3, rawZoom)) : 1;
+  const safeZoom = Number.isFinite(rawZoom) ? Math.max(1, Math.min(Number.isFinite(maxZoom) ? Math.max(1, maxZoom) : 3, rawZoom)) : 1;
   return "translate3d(" + safeCoordinate(panX) + "px, " + safeCoordinate(panY) + "px, 0) scale(" + safeZoom + ")";
 }
 
@@ -73,13 +73,13 @@ export function worldSceneFrame(bounds,aspect=1,sector=false){
  * Anchors are CSS pixels relative to the viewport center (transform-origin 50%).
  * Clamp after applying the zoom ratio so no empty map edge is exposed.
  */
-export function anchoredMapZoom({ viewport = {}, zoom = 1, from = {}, to = from, width = 0, height = 0 } = {}) {
-  const current = clampMapViewport({ ...viewport, width, height });
-  const target = clampMapViewport({ zoom, width, height }).zoom;
+export function anchoredMapZoom({ viewport = {}, zoom = 1, from = {}, to = from, width = 0, height = 0, maxZoom = 3 } = {}) {
+  const current = clampMapViewport({ ...viewport, width, height, maxZoom });
+  const target = clampMapViewport({ zoom, width, height, maxZoom }).zoom;
   const finite = value => Number.isFinite(value) ? value : 0;
   const ratio = target / current.zoom;
   return clampMapViewport({
-    zoom: target, width, height,
+    zoom: target, width, height, maxZoom,
     panX: finite(to.x) - (finite(from.x) - current.panX) * ratio,
     panY: finite(to.y) - (finite(from.y) - current.panY) * ratio,
   });
@@ -118,4 +118,58 @@ export function visibleResourceMarkerIds(markers, {width, height, separation=44}
     visible.add(m.id);accepted.push(m);
   }
   return visible;
+}
+
+/** Explicit tactical zoom presets; legacy callers retain their 3x limit. */
+export const WORLD_MAP_ZOOM_LEVELS = Object.freeze([1, 1.5, 2, 3, 5]);
+export function tacticalWorldCoordinate(left, top, bounds) {
+  if (![left, top, bounds?.minX, bounds?.maxX, bounds?.minZ, bounds?.maxZ].every(Number.isFinite)) return null;
+  if (left < 0 || left > 100 || top < 0 || top > 100 || bounds.maxX <= bounds.minX || bounds.maxZ <= bounds.minZ) return null;
+  return { x: Math.round(bounds.minX + left / 100 * (bounds.maxX - bounds.minX)), z: Math.round(bounds.maxZ - top / 100 * (bounds.maxZ - bounds.minZ)) };
+}
+
+// Screen-space decluttering only: the coordinates used by marches, targeting
+// and the minimap are never modified. Search nearest positions first, with a
+// fixed maximum displacement so a marker never appears across another sector.
+const markerOffsets = [];
+for (let y=-64; y<=64; y+=8) {
+  for (let x=-64; x<=64; x+=8) {
+    const distance=x*x+y*y;
+    if(distance<=64*64) markerOffsets.push([x,y,distance]);
+  }
+}
+markerOffsets.sort((a,b)=>a[2]-b[2] || a[1]-b[1] || a[0]-b[0]);
+
+export function layoutTacticalMarkers(markers, width, height) {
+  const occupied = new Map(), cell = 64, gap = 6;
+  const cells = rect => {
+    const keys = [];
+    for (let y = Math.floor(rect.top/cell); y <= Math.floor(rect.bottom/cell); y++) {
+      for (let x = Math.floor(rect.left/cell); x <= Math.floor(rect.right/cell); x++) keys.push(x+":"+y);
+    }
+    return keys;
+  };
+  const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  return markers.map(({ x, y, left, right, top, bottom, fixed }) => {
+    const box = (dx, dy) => ({
+      left:x+dx-left-gap/2, right:x+dx+right+gap/2,
+      top:y+dy-top-gap/2, bottom:y+dy+bottom+gap/2,
+    });
+    let chosen = { dx:0, dy:0 }, rect = box(0, 0);
+    if (!fixed) {
+      for (const [dx, dy] of markerOffsets) {
+        const candidate = box(dx, dy);
+        if (candidate.left < 0 || candidate.top < 0 || candidate.right > width || candidate.bottom > height) continue;
+        if (cells(candidate).some(key => occupied.get(key)?.some(other => overlaps(candidate, other)))) continue;
+        chosen = { dx, dy }; rect = candidate; break;
+      }
+    }
+    // If a very dense cluster cannot fit, keep the original marker reachable
+    // rather than hiding a target or suggesting it lies farther away.
+    for (const key of cells(rect)) {
+      const bucket = occupied.get(key);
+      if (bucket) bucket.push(rect); else occupied.set(key, [rect]);
+    }
+    return chosen;
+  });
 }

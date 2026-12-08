@@ -115,6 +115,8 @@ pix-reconciliation.js
 dragon-catalog.js
 master-pack.js
 daily-package-offers.js
+promo-vip-50.js
+new-player-package.js
 castle-vip.js
 daily-rewards.js
 daily-event-calendar.js
@@ -126,6 +128,7 @@ scripts/*.mjs
 
 # Temporary local-only beta runtime smoke config, never a public asset.
 wrangler.beta.local-smoke.jsonc
+wrangler.beta.local-smoke.*.jsonc
 
 # Server-only production clock.
 production-clock.js
@@ -182,3 +185,10 @@ scripts/*.py
 *.pfx
 *.pem
 *.key
+
+# GOAT 23: proposals and server-side policy modules are not browser assets.
+maintenance-window.cjs
+teleport-rules.cjs
+troop-tier-bonuses.cjs
+scripts/check-legacy-production-path.mjs
+deployment-maintenance.js

@@ -13,7 +13,7 @@ test("canonical 2D art index references real symbols and approved enabled GLB en
  assert.deepEqual(Object.keys(art.dragons).sort(),DRAGON_CATALOG.map(x=>x.key).sort());
  assert.deepEqual(Object.keys(art.troops).sort(),Object.keys(UNIT_STYLES).sort());
  assert.deepEqual(Object.keys(art.heroes).sort(),[...Object.keys(HERO_TEMPLATES),"odin_awakened","thor_ragnarok","freya_vanir","loki_chaos","valhalla_king"].sort());
- assert.equal(Object.keys(art.heroes).length,70);
+ assert.equal(Object.keys(art.heroes).length,82);
  const available=[...manifest.models,...manifest.units].filter(x=>x.enabled===true);
  for(const [category,entries] of Object.entries(art)){
    if(!["buildings","dragons","troops","heroes","resources","science"].includes(category))continue;
@@ -72,7 +72,7 @@ test("controller uses official keys and real local atlas symbols, never syntheti
  for(const {key} of DRAGON_CATALOG)assert.equal(controller.getDragonPortrait(key).src,"/assets/art/eldoria/hud.svg#dragon-"+key);
  for(const key of Object.keys(UNIT_STYLES))assert.equal(controller.getTroopIcon(key).src,"/assets/art/eldoria/hud.svg#troop-"+key);
  const keys=Object.keys(art.heroes),portraits=keys.map(key=>controller.getHeroPortrait(key).src);
- assert.equal(new Set(portraits).size,70);
+ assert.equal(new Set(portraits).size,82);
  assert.equal(controller.getHeroPortrait("hero_01"),null);
  assert.equal(controller.drawCanvas2DEntity(null,{category:"buildings",id:"castle"}),false);
  assert.equal(controller.drawCanvas2DEntity({drawImage(){throw Error("should not draw");}},{category:"buildings",id:"castle",x:0,y:0,w:20,h:20}),false);
@@ -186,4 +186,42 @@ test("art bootstrap recovers after temporary manifest failure without request st
  assert.equal(await recover(),true);
  assert.equal(calls,2);
  assert.equal(installed,1);
+});
+
+test("existing SVG portrait accepts a local raster and restores fallback after failure",()=>{
+ const manifest={entityArt:{heroes:{hero:{canvas2d:{src:"art/heroes/hero.webp"}},other:{canvas2d:{atlas:"art/heroes/portraits.svg",symbol:"guard"}}}}};
+ const controller=new KingdomEntityArtController({manifest});
+ const attrs=new Map(),handlers=new Map(),useAttrs=new Map();
+ const use={setAttribute:(k,v)=>useAttrs.set(k,v),removeAttribute:k=>useAttrs.delete(k)};
+ let raster=null;
+ const host={
+   namespaceURI:"http://www.w3.org/2000/svg",dataset:{entityArtCategory:"heroes",entityArtId:"hero"},
+   hasAttribute:k=>k==="data-entity-art-existing",
+   querySelector:s=>s==="use"?use:raster,
+   ownerDocument:{createElementNS:()=>({
+     setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),
+     addEventListener:(k,fn)=>handlers.set(k,fn),
+     remove(){if(raster===this)raster=null;this.parentNode=null;}
+   })},
+   append(node){raster=node;node.parentNode=this;}
+ };
+ const root={querySelectorAll:()=>[host]};
+ controller.bindDomArtTargets(root);
+ assert.equal(attrs.get("href"),"/assets/art/heroes/hero.webp");
+ assert.equal(useAttrs.has("visibility"),false);
+ const first=raster;
+ controller.bindDomArtTargets(root);
+ assert.equal(raster,first,"duplicate raster");
+ handlers.get("load")();
+ assert.equal(useAttrs.get("visibility"),"hidden");
+ handlers.get("error")();
+ assert.equal(raster,null);
+ assert.equal(useAttrs.has("visibility"),false);
+ controller.bindDomArtTargets(root);
+ handlers.get("load")();
+ host.dataset.entityArtId="other";
+ controller.bindDomArtTargets(root);
+ assert.equal(raster,null);
+ assert.equal(useAttrs.has("visibility"),false);
+ assert.equal(useAttrs.get("href"),"/assets/art/heroes/portraits.svg#guard");
 });

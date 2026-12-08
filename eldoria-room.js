@@ -1,3 +1,4 @@
+import { deploymentMaintenanceEnabled } from "./deployment-maintenance.js";
 import { worldInvalidationEnabled } from "./scripts/eldoria-realtime-routing.js";
 // Sala realtime compartilhada de Eldoria. D1/Worker continuam autoritativos para o estado do jogo.
 const MAX_CONNECTIONS = 200;
@@ -58,6 +59,7 @@ export class EldoriaRoom {
   }
 
   async fetch(request) {
+    if (deploymentMaintenanceEnabled(this.env)) return json({code:"GAME_MAINTENANCE",maintenance:true},503);
     const url = new URL(request.url);
     if (url.pathname === "/ticket") return this.issueTicket(request);
     if (url.hostname === "eldoria.internal" && url.pathname === "/world-changed" && request.method === "POST" && worldInvalidationEnabled(this.env)) {
@@ -78,7 +80,7 @@ export class EldoriaRoom {
 
     const sockets = this.ctx.getWebSockets();
     if (sockets.length >= MAX_CONNECTIONS) {
-      return new Response("Eldoria realtime capacity reached", { status: 503 });
+      return new Response("Capacidade de conexão em tempo real do Clash of Izzy atingida", { status: 503 });
     }
 
     const ticket = String(request.headers.get("X-COI-Realtime-Ticket") || "");
@@ -87,7 +89,7 @@ export class EldoriaRoom {
     // Recheck after the asynchronous ticket transaction; another handshake may have filled the room.
     // No await between this check and acceptWebSocket.
     if (this.ctx.getWebSockets().length >= MAX_CONNECTIONS) {
-      return new Response("Eldoria realtime capacity reached", { status: 503 });
+      return new Response("Capacidade de conexão em tempo real do Clash of Izzy atingida", { status: 503 });
     }
 
     const [client, server] = Object.values(new WebSocketPair());
@@ -105,6 +107,8 @@ export class EldoriaRoom {
   }
 
   async alarm() {
+    // Pending tickets remain expired. The next normal ticket schedules cleanup.
+    if (deploymentMaintenanceEnabled(this.env)) return;
     const now = Date.now();
     const tickets = await this.ctx.storage.list({ prefix: "realtime-ticket:" });
     let nextExpiry = null;

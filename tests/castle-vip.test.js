@@ -63,5 +63,5 @@ test("Worker só evolui VIP com castelo 30 e comparação de nível, nunca reset
  assert.match(adapter,/castleVipDefenseBonusPercent/);
  assert.match(page,/id="castleVipProgress"/);
  assert.match(page,/type:"castle_vip_upgrade",expectedVipLevel/);
- assert.match(arena,/Próxima evolução VIP/);
+ assert.match(arena,/Próxima evolução: P/);
 });

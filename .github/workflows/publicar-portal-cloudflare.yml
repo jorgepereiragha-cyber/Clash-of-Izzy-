@@ -45,14 +45,8 @@ jobs:
         if: steps.available.outputs.ready == 'true'
         run: |
           node --check portal-worker.js
-          node --test tests/portal-isolation.test.js tests/portal-access-runtime.test.mjs
-          python3 - <<'PY'
-          from pathlib import Path
-          root = Path("public-portal")
-          allowed = {"portal.html", "apoie.html", "favicon.svg", "styles/coi-theme.css", "assets/brand/hero-emblem.svg", "assets/brand/royal-king.webp", "assets/brand/eldoria-keep.webp", "assets/brand/eldoria-keep-cinematic.webp"}
-          found = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
-          assert found == allowed, f"Asset fora da allowlist: {found ^ allowed}"
-          PY
+          node --test tests/portal-isolation.test.js tests/portal-access-runtime.test.mjs tests/public-portal-assets.test.mjs
+          node scripts/check-public-portal-assets.mjs
       - name: Instalar Wrangler sem scripts de terceiros
         if: steps.available.outputs.ready == 'true'
         run: npm install --ignore-scripts --no-audit --no-fund

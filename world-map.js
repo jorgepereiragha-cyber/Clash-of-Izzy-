@@ -1,8 +1,8 @@
 import { expeditionVisualRows, worldRenderMarches, expeditionVisualCue } from "./scripts/resource-expedition-visuals.js";
 import { castleCityArtId } from "./scripts/castle-skin-visuals.js";
 import { createEntityArtElement, worldResourceArt } from "./scripts/kingdom-2d-art-atlas.js";
-import { throneVisualState, worldCastleTier, worldHomePosition } from "./scripts/world-map-visual-state.js";
-import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom } from "./world-map-viewport.js";
+import { throneVisualState, worldCastleTier, worldHomePosition, territoryRelation, worldTerritoryPoint, worldAbsolutePoint } from "./scripts/world-map-visual-state.js";
+import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom, tacticalWorldCoordinate, layoutTacticalMarkers, WORLD_MAP_ZOOM_LEVELS } from "./world-map-viewport.js";
 import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
@@ -61,12 +61,14 @@ let selectedResourceNode = null;
 let pendingHunt = null;
 let selectedUnits = {};
 let busy = false;
+let mapCoordinateSyncFailed = false;
 const worldRefreshGate=createWorldRefreshGate();
 const realmRefreshGate=createWorldRefreshGate();
 const sectorRefreshGate=createWorldRefreshGate();
 const worldClock=createServerClock();
 let mapSector=null;
 let mapViewport = { zoom: 1, panX: 0, panY: 0 };
+const mapMaxZoom = 5;
 let tacticalBounds=tacticalWorldBounds(null);
 const activeMapPointers = new Map();
 let mapPanStart = null;
@@ -76,7 +78,7 @@ let requestedTerritoryApplied = false;
 const normalizeTerritorySearch = value => String(value || "").normalize("NFKD").replace(/[\p{M}]/gu, "").toLocaleLowerCase("pt-BR").trim();
 
 function setStatus(message, error = false) {
-  $("status").textContent = message;
+  if($("status").textContent !== message)$("status").textContent = message;
   $("status").classList.toggle("error", error);
 }
 function make(tag, className, text) {
@@ -119,7 +121,16 @@ function territoryOwner(territory) {
   if (!territory.owner_kingdom_id) return "Território neutro";
   return Number(territory.owner_kingdom_id) === Number(state?.kingdom?.id)
     ? "Seu reino"
-    : "Outro reino";
+    : territoryRelation(territory,state?.kingdom?.id,state?.alliance?.tag)==="ally" ? "Reino aliado" : "Outro reino";
+}
+// Níveis em algarismos romanos no mapa, padrão CoK MOD (XX, XXX, XLVII).
+// Só apresentação: o nível canônico continua arábico no aria-label e no servidor.
+function toRoman(value) {
+  if (!Number.isSafeInteger(value) || value < 1 || value > 3999) return "";
+  const table = [[1000,"M"],[900,"CM"],[500,"D"],[400,"CD"],[100,"C"],[90,"XC"],[50,"L"],[40,"XL"],[10,"X"],[9,"IX"],[5,"V"],[4,"IV"],[1,"I"]];
+  let rest = value, out = "";
+  for (const [num, sym] of table) while (rest >= num) { out += sym; rest -= num; }
+  return out;
 }
 function getSelectedTerritory() {
   return mapTerritories().find(item => Number(item.id) === Number(selectedTerritoryId)) || null;
@@ -144,8 +155,8 @@ export function focusMapMarker(marker) {
   const map = $("worldMap");
   const { clientWidth:width, clientHeight:height } = map;
   const zoom = Math.max(mapViewport.zoom, 1.75);
-  const left = marker.offsetLeft - width / 2;
-  const top = marker.offsetTop - height / 2;
+  const left = marker.offsetLeft + (parseFloat(marker.style.getPropertyValue("--pin-x")) || 0) - width / 2;
+  const top = marker.offsetTop + (parseFloat(marker.style.getPropertyValue("--pin-y")) || 0) - height / 2;
   applyMapViewport({ zoom, panX: -left * zoom, panY: -top * zoom });
   map.scrollIntoView({ block: "nearest" });
   marker.focus({ preventScroll: true });
@@ -180,13 +191,80 @@ function applyMapViewport(patch = {}) {
   mapViewport = clampMapViewport({
     ...mapViewport,
     ...patch,
+    maxZoom: mapMaxZoom,
     width: map.clientWidth,
     height: map.clientHeight,
   });
-  content.style.transform = mapViewportTransform(mapViewport);
+  content.style.transform = mapViewportTransform({ ...mapViewport, maxZoom: mapMaxZoom });
   $("mapScale").textContent = Math.round(mapViewport.zoom * 100) + "%";
+  const preset = $("mapZoomPreset");
+  if (preset) preset.value = WORLD_MAP_ZOOM_LEVELS.includes(mapViewport.zoom) ? String(mapViewport.zoom) : "";
+  renderTacticalHud();
   window.dispatchEvent(new Event("coi:map-viewport-changed"));
 }
+// A schematic overview of the loaded data, not a second 3D renderer.
+let hudSnapshot = "";
+function renderTacticalHud() {
+  const canvas = $("mapMiniMap"), readout = $("mapCoordinateReadout"), summary = $("mapMiniMapSummary");
+  if (!canvas || !readout || !summary || !state?.kingdom) return;
+  const absolute = state.worldCoordinateSpace === "absolute-v1";
+  const home = tacticalHome(), rows = mapTerritories();
+  const center = mapSector ? {x:mapSector.x,z:mapSector.z} : home;
+  canvas.style.cursor = absolute ? "crosshair" : "default";
+  const coordinateText = absolute && Number.isFinite(center?.x) && Number.isFinite(center?.z)
+    ? "X " + Math.round(center.x) + " · Z " + Math.round(center.z) + (mapSector ? " · setor" : " · castelo")
+    : "Coordenadas locais";
+  if (readout.textContent !== coordinateText) readout.textContent = coordinateText;
+  const filter = $("mapMiniMapFilter")?.value || "all";
+  const visible = rows.filter(row => filter === "all" || (filter === "castle" ? row.territory_kind === "castle" : filter === "throne" ? row.territory_kind === "throne" : row.territory_kind !== "castle" && row.territory_kind !== "throne" && Boolean(RESOURCE[row.resource_type])));
+  const snapshot = JSON.stringify([absolute,tacticalBounds,home,visible.map(row=>[row.id,worldTerritoryPoint(state,row),row.territory_kind,row.resource_type,row.owner_kingdom_id,row.alliance_tag]),filter]);
+  if (snapshot === hudSnapshot) return;
+  hudSnapshot = snapshot;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle="#192d2a";ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle="#385149";
+  for (let i=1;i<5;i++){ctx.beginPath();ctx.moveTo(i*w/5,0);ctx.lineTo(i*w/5,h);ctx.moveTo(0,i*h/5);ctx.lineTo(w,i*h/5);ctx.stroke();}
+  const point = (x,z) => projectTacticalPoint(Number(x),Number(z));
+  function draw(p,color,size) {
+    if(!p || p.left<0 || p.left>100 || p.top<0 || p.top>100) return;
+    ctx.fillStyle=color;ctx.fillRect(p.left*w/100-size/2,p.top*h/100-size/2,size,size);
+  }
+  for(const row of visible){
+    // Legado: castelos chegam relativos, o resto absoluto — normalizar para
+    // o mesmo quadro antes de desenhar, senão o minimapa desloca os nós.
+    const at=worldTerritoryPoint(state,row);
+    if(!at||!pointInMapSector(at.x,at.z))continue;
+    // Minimapa por relação, padrão CoK MOD: ouro do trono, verde do próprio
+    // reino, teal do aliado, vermelho do inimigo, azul do neutro.
+    const relation=territoryRelation(row,state?.kingdom?.id,state?.alliance?.tag);
+    const color=row.territory_kind==="throne"?"#f5ce62":row.territory_kind==="castle"
+      ?(relation==="owned"?"#79d49a":relation==="ally"?"#2dd4bf":relation==="enemy"?"#ef4444":"#b8d3ec")
+      :relation==="ally"?"#2dd4bf":"#77c5a0";
+    draw(point(at.x,at.z),color,row.territory_kind==="throne"?8:4);
+  }
+  if(home && pointInMapSector(home.x,home.z))draw(point(home.x,home.z),"#ffffff",7);
+  summary.textContent = visible.length + " de " + rows.length + " territórios carregados";
+}
+$("mapMiniMapFilter")?.addEventListener("change",renderTacticalHud);
+const miniMap = $("mapMiniMap");
+function navigateMiniMap(event) {
+  if(state?.worldCoordinateSpace!=="absolute-v1" || !state?.kingdom || !miniMap) return;
+  const rect=miniMap.getBoundingClientRect();
+  const w=miniMap.clientWidth,h=miniMap.clientHeight;
+  if(!(w>0&&h>0))return;
+  const target=tacticalWorldCoordinate(
+    100*(event.clientX-rect.left-miniMap.clientLeft)/w,
+    100*(event.clientY-rect.top-miniMap.clientTop)/h,tacticalBounds);
+  if(!target || Math.abs(target.x)>1000000 || Math.abs(target.z)>1000000)return;
+  $("mapSectorX").value=String(target.x);
+  $("mapSectorZ").value=String(target.z);
+  void visitSector(target.x,target.z);
+}
+miniMap?.addEventListener("click",navigateMiniMap);
+
 function mapGestureAnchor(x, y) {
   const map = $("worldMap");
   const rect = map.getBoundingClientRect();
@@ -196,11 +274,11 @@ function mapGestureAnchor(x, y) {
 function applyAnchoredMapZoom(viewport, zoom, from, to = from) {
   const map = $("worldMap");
   applyMapViewport(anchoredMapZoom({
-    viewport, zoom, from, to, width: map.clientWidth, height: map.clientHeight,
+    viewport, zoom, from, to, width: map.clientWidth, height: map.clientHeight, maxZoom: mapMaxZoom,
   }));
 }
 function changeMapZoom(delta) {
-  applyAnchoredMapZoom(mapViewport, nextMapZoom(mapViewport.zoom, delta), { x: 0, y: 0 });
+  applyAnchoredMapZoom(mapViewport, (delta > 0 ? WORLD_MAP_ZOOM_LEVELS.find(level => level > mapViewport.zoom) ?? mapMaxZoom : [...WORLD_MAP_ZOOM_LEVELS].reverse().find(level => level < mapViewport.zoom) ?? 1), { x: 0, y: 0 });
 }
 function resetMapViewport() {
   mapViewport = { zoom: 1, panX: 0, panY: 0 };
@@ -209,6 +287,7 @@ function resetMapViewport() {
 export function tacticalHome(){
   return worldHomePosition({worldCoordinateSpace:state?.worldCoordinateSpace,homeX:state?.kingdom?.map_x,homeZ:state?.kingdom?.map_z,territories:state?.territories});
 }
+export function worldOverlayPoint(x,z){return worldAbsolutePoint(state,x,z);}
 export function projectTacticalPoint(x,z){
   if(state?.worldCoordinateSpace!=="absolute-v1")return {left:Math.max(9,Math.min(91,50+x*.9)),top:Math.max(10,Math.min(90,50-z*.9))};
   return tacticalWorldPoint(x,z,tacticalBounds);
@@ -223,6 +302,7 @@ function tacticalMarches(now=worldClock.now()) {
   for (const marker of $('mapContent').querySelectorAll('.tactical-march')) {
     const { x, z, start, end, originX, originZ } = marker.dataset;
     const origin=originX===undefined?home:{x:Number(originX),z:Number(originZ)};
+    if(!origin)continue;
     const point=marchVisualPoint(origin,{x:Number(x),z:Number(z)},marchVisualProgress(now,Number(start),Number(end)));
     const projected=projectTacticalPoint(point.x,point.z);
     marker.toggleAttribute("data-outside-sector",!pointInMapSector(point.x,point.z));
@@ -244,6 +324,71 @@ function removeStaleMarkers(previous, next) {
     if (next.get(id)?.node !== entry.node) entry.node.remove();
   }
 }
+const markerSelector = ".map-center,.territory-pin,.resource-node-pin,.world-monster-pin";
+let tacticalLayoutFrame = null;
+function scheduleTacticalMarkerLayout() {
+  if (tacticalLayoutFrame !== null) return;
+  tacticalLayoutFrame = requestAnimationFrame(() => {
+    tacticalLayoutFrame = null;
+    const map = $("worldMap"), content = $("mapContent");
+    if (!map || !content) return;
+    const markers = [...content.querySelectorAll(markerSelector)];
+    const fallback = map.classList.contains("map-3d-fallback");
+    const candidates = fallback ? markers.filter(node => !node.hidden &&
+      !node.hasAttribute("data-outside-sector") && node.style.left.endsWith("%") &&
+      node.style.top.endsWith("%") && node.offsetWidth > 0 && node.offsetHeight > 0 &&
+      getComputedStyle(node).visibility!=="hidden") : [];
+    const priority = node => node.matches(".map-center") ? 0 : node.matches(".throne") ? 1 :
+      node.matches(".selected") ? 2 : node.matches(".castle") ? 3 : node.matches(".world-monster-pin") ? 4 : 5;
+    candidates.sort((a,b) => priority(a)-priority(b));
+    const footprints = candidates.map(node => {
+      const halfWidth = node.offsetWidth/2, halfHeight = node.offsetHeight/2;
+      const label = node.matches(".territory-pin,.map-center") ? node.querySelector(":scope > small") : null;
+      const labelWidth = label?.offsetWidth || 0;
+      const labelBottom = labelWidth ? label.offsetTop + label.offsetHeight - halfHeight : 0;
+      return {x:node.offsetLeft,y:node.offsetTop,left:Math.max(halfWidth,labelWidth/2),
+        right:Math.max(halfWidth,labelWidth/2),top:halfHeight,bottom:Math.max(halfHeight,labelBottom),
+        halfWidth,halfHeight,fixed:node.matches(".map-center")};
+    });
+    const offsets = layoutTacticalMarkers(footprints,content.clientWidth,content.clientHeight);
+    const positions = new Map(candidates.map((node,index)=>[node,{...offsets[index],...footprints[index]}]));
+    for (const node of markers) {
+      const {dx=0,dy=0,halfWidth=0,halfHeight=0} = positions.get(node) || {};
+      if (!dx && !dy) {
+        if (node.hasAttribute("data-tactical-offset")) {
+          node.removeAttribute("data-tactical-offset");
+          for (const property of ["--pin-x","--pin-y","--pin-line","--pin-inset","--pin-angle"]) node.style.removeProperty(property);
+        }
+        continue;
+      }
+      const distance = Math.hypot(dx,dy);
+      const inset = Math.min(dx ? halfWidth*distance/Math.abs(dx) : Infinity,
+        dy ? halfHeight*distance/Math.abs(dy) : Infinity);
+      const props = {"--pin-x":dx+"px","--pin-y":dy+"px","--pin-line":Math.max(0,distance-inset)+"px",
+        "--pin-inset":inset+"px","--pin-angle":Math.atan2(-dy,-dx)+"rad"};
+      for (const [property,value] of Object.entries(props)) {
+        if (node.style.getPropertyValue(property)!==value) node.style.setProperty(property,value);
+      }
+      node.setAttribute("data-tactical-offset","");
+    }
+  });
+}
+const tacticalMap = $("worldMap"), tacticalContent = $("mapContent");
+if (tacticalMap && tacticalContent) {
+  if (typeof ResizeObserver === "function") new ResizeObserver(scheduleTacticalMarkerLayout).observe(tacticalMap);
+  const observer = new MutationObserver(records => {
+    if (records.some(({target,addedNodes,removedNodes}) => target===tacticalMap ||
+      (target===tacticalContent && [...addedNodes,...removedNodes].some(node=>node.matches?.(markerSelector))) ||
+      target.closest?.(markerSelector))) scheduleTacticalMarkerLayout();
+  });
+  observer.observe(tacticalMap,{childList:true,subtree:true,attributes:true,attributeFilter:["class","hidden","data-outside-sector","data-density-hidden"]});
+  for(const name of ["coi:tactical-bounds-changed","coi:world-map-2d-fallback","coi:world-map-3d-ready"])
+    window.addEventListener(name,scheduleTacticalMarkerLayout);
+  tacticalContent.addEventListener("focusin",scheduleTacticalMarkerLayout);
+  tacticalContent.addEventListener("focusout",scheduleTacticalMarkerLayout);
+  document.fonts?.ready.then(scheduleTacticalMarkerLayout);
+}
+
 function renderMap() {
   tacticalBounds=tacticalWorldBounds(tacticalHome(),mapTerritories(),mapSector?.bounds);
   const root = $("mapContent");
@@ -258,22 +403,28 @@ function renderMap() {
     marchNow: worldClock.now,
     resourceExpeditions:state.resourceExpeditions||[],
     kingdomId: state.kingdom?.id || 0,
+    allianceTag: state.alliance?.tag || "",
     worldCoordinateSpace:state.worldCoordinateSpace,
     homeX:state.kingdom?.map_x,homeZ:state.kingdom?.map_z,
     castleSkinId: Number(state.kingdom?.equipped_skin_id || 0),
     castleLevel: Number(state.kingdom?.castle_level || 1),
+    dragon: state.dragon || null,
     throneShielded:state.throne?.shielded===true,
     thronePhase:state.throne?.phase,
     throneClaimed:Boolean(state.throne?.kingAllianceId || state.throne?.occupantAllianceId)
   };
   const buttonRefs = new Map();
   const homeLocation=tacticalHome();
-  const projectedHome=projectTacticalPoint(homeLocation.x,homeLocation.z);
+  const projectedHome=homeLocation?projectTacticalPoint(homeLocation.x,homeLocation.z):null;
   const homeName=state.kingdom.kingdom_name||"Seu castelo";
   const homeLevel=Number.isSafeInteger(visualState.castleLevel)&&visualState.castleLevel>0?visualState.castleLevel:1;
-  const homeKey=JSON.stringify([visualState.castleSkinId,homeName,homeLevel]);
+  const persistedPrestige=Number(state.castleVip?.level ?? state.kingdom?.prestige ?? 0);
+  const homePrestige=Number.isInteger(persistedPrestige)&&persistedPrestige>=1&&persistedPrestige<=7?persistedPrestige:0;
+  visualState.castlePrestige=homePrestige;
+  const prestigeSuffix=homePrestige?" · P"+fmt(homePrestige):"";
+  const homeKey=JSON.stringify([visualState.castleSkinId,homeName,homeLevel,homePrestige]);
   const homeSummary=$("mapHomeSummary");
-  if(pointInMapSector(homeLocation.x,homeLocation.z)&&projectedHome){
+  if(homeLocation&&pointInMapSector(homeLocation.x,homeLocation.z)&&projectedHome){
     if(!homeMarker||homeMarker.key!==homeKey||homeMarker.node.parentNode!==root){
       homeMarker?.node.remove();
       const home=make("div","map-center");
@@ -283,15 +434,16 @@ function renderMap() {
       const homeArt=createEntityArtElement({kind:"symbol",src:"/assets/art/buildings/icons.svg#"+homeArtId,viewBox:"0 0 100 90"},document);
       const homeCaption=make("small","",homeName+" · ");
       homeCaption.append(make("span","home-castle-level","Nv. "+fmt(homeLevel)));
+      if(homePrestige)homeCaption.append(make("span","home-castle-prestige",prestigeSuffix));
       home.setAttribute("role","img");
-      home.setAttribute("aria-label",homeName+", castelo nível "+fmt(homeLevel));
+      home.setAttribute("aria-label",homeName+", castelo nível "+fmt(homeLevel)+(homePrestige?", Prestígio P"+fmt(homePrestige):""));
       home.append(homeArt,homeCaption);
       homeMarker={key:homeKey,node:home};
       newMarkers.append(home);
     }
     setMarkerPosition(homeMarker.node,projectedHome);
     if(homeSummary){
-      const caption="Seu castelo: "+homeName+" · Nv. "+fmt(homeLevel);
+      const caption="Seu castelo: "+homeName+" · Nv. "+fmt(homeLevel)+prestigeSuffix;
       if(homeSummary.textContent!==caption)homeSummary.textContent=caption;
       homeSummary.hidden=false;
     }
@@ -310,15 +462,27 @@ function renderMap() {
     const terrain = TERRAIN[territory.terrain] || { icon: "🗺️", label: "Terreno" };
     const owner = territoryOwner(territory);
     const id=Number(territory.id);
+    // Castelo em chamas: a própria marcha de ataque do jogador a caminho do
+    // castelo. Marchas inimigas não chegam ao cliente (state.marches só traz
+    // as do próprio reino) — ver o README da melhoria 3.
+    const underAttack = isCastle && (state.marches || []).some(march =>
+      march.status === "marching" && march.march_type === "attack" &&
+      Number(march.target_territory_id) === id);
     if(nextTerritoryPool.has(id))continue;
-    const projected=projectTacticalPoint(Number(territory.x||0),Number(territory.z||0));
+    // Mesmo quadro para todas as linhas: no legado, castelos vizinhos chegam
+    // relativos ao castelo e o resto absoluto (ver worldTerritoryPoint).
+    const at=worldTerritoryPoint(visualState,territory);
+    if(!at)continue;
+    const projected=projectTacticalPoint(at.x,at.z);
     if(!projected)continue;
     const selected=id===Number(selectedTerritoryId);
+    const relation = territoryRelation(territory, state?.kingdom?.id, state?.alliance?.tag);
     const className="territory-pin" +
-      (owner === "Seu reino" ? " owned" : owner === "Outro reino" ? " enemy" : "") +
+      (relation === "owned" ? " owned" : relation === "ally" ? " ally" : relation === "enemy" ? " enemy" : "") +
       (isCastle ? " castle" : "") + (isThrone ? " throne" : "") +
-      (selected ? " selected" : "");
-    const contentKey=JSON.stringify([territory.territory_kind,territory.resource_type,territory.terrain,owner,territory.name,territory.commander_name,territory.power,territory.castle_skin_id,territory.castle_level??territory.level]);
+      (selected ? " selected" : "") +
+      (underAttack ? " under-attack" : "");
+    const contentKey=JSON.stringify([territory.territory_kind,territory.resource_type,territory.terrain,owner,territory.name,territory.commander_name,territory.power,territory.castle_skin_id,territory.castle_level??territory.level,underAttack]);
     const previous=territoryMarkerPool.get(id);
     const reused=previous?.node.parentNode===root;
     const button=reused?previous.node:make("button",className);
@@ -337,7 +501,9 @@ function renderMap() {
       ? territory.name + " · " + (territory.commander_name || "Comandante") + " · poder " + fmt(territory.power)
       : territory.name + " · " + resource.label + " · " + owner;
     if (isCastle) {
-      const artId = castleCityArtId(territory.castle_skin_id);
+      const skinArt = castleCityArtId(territory.castle_skin_id);
+      const tier = worldCastleTier(territory.castle_level ?? territory.level);
+      const artId = skinArt === "castle" && tier > 1 ? "castle-stage-" + tier : skinArt;
       const portrait = createEntityArtElement({
         kind:"symbol",src:"/assets/art/buildings/icons.svg#"+artId,viewBox:"0 0 100 90"
       }, document);
@@ -345,10 +511,16 @@ function renderMap() {
       button.append(portrait);
       const level = Number(territory.castle_level ?? territory.level);
       if (Number.isSafeInteger(level) && level > 0) {
-        const levelBadge = make("span", "territory-castle-level", fmt(level));
+        const levelBadge = make("span", "territory-castle-level", toRoman(level));
         levelBadge.setAttribute("aria-hidden", "true");
         button.setAttribute("aria-label", button.getAttribute("aria-label") + ", nível " + fmt(level));
         button.append(levelBadge);
+      }
+      if (underAttack) {
+        const fire = make("span", "territory-castle-fire", "🔥");
+        fire.setAttribute("aria-hidden", "true");
+        button.append(fire);
+        button.setAttribute("aria-label", button.getAttribute("aria-label") + ", ataque a caminho");
       }
     } else {
       button.append((!isThrone&&worldResourceArt(territory.resource_type,document))||make("span", "", resource.icon));
@@ -375,9 +547,14 @@ function renderMap() {
   window.__coiWorldMapState = visualState;
   for (const [index,march] of worldRenderMarches(visualState).entries()) {
     if(march.status!=="marching"&&march.expeditionPhase!=="gathering")continue;
-    const target=march.expeditionTarget||(march.march_type==="hunt"?{x:march.monster_x,z:march.monster_z}:
-      canonicalMarchTarget(march,visualState.worldCoordinateSpace)||territoryById.get(Number(march.target_territory_id)));
+    // Alvo no mesmo quadro da origem: expedição e alvo canônico só existem
+    // no absoluto; no legado, a linha do território é normalizada e o
+    // monstro (absoluto) é convertido — senão a marcha desloca.
+    const rowTarget=(march.expeditionTarget||march.march_type==="hunt")?null:territoryById.get(Number(march.target_territory_id));
+    const target=march.expeditionTarget||(march.march_type==="hunt"?worldAbsolutePoint(visualState,march.monster_x,march.monster_z):
+      canonicalMarchTarget(march,visualState.worldCoordinateSpace)||(rowTarget?worldTerritoryPoint(visualState,rowTarget):null));
     if(!target||target.x==null||target.z==null)continue;
+    if(!homeLocation&&!march.expeditionOrigin)continue;
     const cue=expeditionVisualCue(march);
     const baseId=JSON.stringify([march.expeditionId?"expedition":"legacy",march.id??null]);
     const id=march.id==null||nextMarchPool.has(baseId)?JSON.stringify([baseId,index]):baseId;
@@ -530,6 +707,7 @@ function renderTroops() {
 }
 function legacyWorldGatherEnabled(){return state?.legacyWorldGatherEnabled!==false;}
 function updateActionButtons() {
+  const unavailable=busy||mapCoordinateSyncFailed;
   const territory = getSelectedTerritory();
   const total=Object.values(selectedUnits).reduce((sum,value)=>sum+Math.max(0,Math.floor(Number(value)||0)),0);
   const hasTroops=total>0&&total<=Number(state?.marchCapacity?.maximum||0);
@@ -540,7 +718,7 @@ function updateActionButtons() {
   const hunting=Boolean(selectedHunt);
   for(const id of ["gather","scout","attack"])$(id).hidden=hunting||Boolean(selectedResourceNode)||(id==="gather"&&!legacyWorldGatherEnabled());
   $("hunt").hidden=!hunting;
-  $("hunt").disabled=busy||!hasTroops||!marchAvailable||!hunting||Boolean(huntRestriction());
+  $("hunt").disabled=unavailable||!hasTroops||!marchAvailable||!hunting||Boolean(huntRestriction());
   if(hunting){
     const baseDamage=Object.entries(selectedUnits).reduce((sum,[type,count])=>sum+(selectedHunt.progress?.unitDamage?.[type]||0)*count,0);
     const attackBonus=Number(selectedHunt.progress?.attackBonusPercent)||0;
@@ -548,13 +726,13 @@ function updateActionButtons() {
     $("marchHint").textContent=huntRestriction()||
       (damage?"Dano previsto: "+fmt(Math.min(damage,selectedHunt.monster.hp))+" PV. ":"Escolha a formação. ")+"As tropas retornam após a expedição.";
   }
-  $("gather").disabled = !legacyWorldGatherEnabled() || busy || !canVisit || !["food","wood","stone","iron"].includes(territory?.resource_type) || !hasTroops || !marchAvailable;
-  $("scout").disabled = busy || !canVisit || !hasTroops || !marchAvailable;
-  $("attack").disabled = busy || !territory || isCastle || isThrone || Boolean(territory.owner_kingdom_id) || !hasTroops || !marchAvailable;
+  $("gather").disabled = !legacyWorldGatherEnabled() || unavailable || !canVisit || !["food","wood","stone","iron"].includes(territory?.resource_type) || !hasTroops || !marchAvailable;
+  $("scout").disabled = unavailable || !canVisit || !hasTroops || !marchAvailable;
+  $("attack").disabled = unavailable || !territory || isCastle || isThrone || Boolean(territory.owner_kingdom_id) || !hasTroops || !marchAvailable;
   const siegeTotal=Object.values(selectedUnits).reduce((n,q)=>n+Number(q||0),0);
   $("throneAssault").hidden=!isThrone;
-  for(const id of ["presetGather","presetBalanced","presetFill","presetClear"])$(id).disabled=busy;
-  $("throneAssault").disabled=busy||!isThrone||state?.throne?.phase!=="contest"||
+  for(const id of ["presetGather","presetBalanced","presetFill","presetClear"])$(id).disabled=unavailable;
+  $("throneAssault").disabled=unavailable||!isThrone||state?.throne?.phase!=="contest"||
     Boolean(state?.throne?.kingAllianceId)||
     !state?.alliance?.id||Number(state?.kingdom?.castle_level||0)<10||
     siegeTotal<200||siegeTotal>10000;
@@ -613,7 +791,7 @@ function renderDetails() {
   }
   const resource = territory.territory_kind==="throne"?{icon:"👑",label:"Trono Imperial"}:(RESOURCE[territory.resource_type] || { icon: "📍", label: "Recurso" });
   const terrain = TERRAIN[territory.terrain] || { icon: "🗺️", label: "Terreno" };
-  const title=make("div","territory-title");
+  const title=make("div",territory.territory_kind === "throne" ? "territory-title goat23-scene goat23-scene--throne" : "territory-title");
   const resourceArt=territory.territory_kind!=="throne"&&territory.territory_kind!=="castle"?worldResourceArt(territory.resource_type,document):null;
   title.append(resourceArt||make("span","",resource.icon),document.createTextNode(territory.name));
   root.append(title);
@@ -720,10 +898,10 @@ function renderMarches() {
     }
     if(march.expeditionId&&["outbound","gathering"].includes(march.expeditionPhase)){
       if(march.expeditionPhase==="gathering"){
-        const collect=make("button","secondary","Coletar e iniciar retorno");collect.type="button";collect.disabled=busy;
+        const collect=make("button","secondary","Coletar e iniciar retorno");collect.type="button";collect.disabled=busy||mapCoordinateSyncFailed;
         collect.addEventListener("click",()=>void sendExpeditionAction("harvest",march.expeditionId));card.append(collect);
       }
-      const recall=make("button","secondary","Recolher tropas");recall.type="button";recall.disabled=busy;
+      const recall=make("button","secondary","Recolher tropas");recall.type="button";recall.disabled=busy||mapCoordinateSyncFailed;
       recall.addEventListener("click",()=>void sendExpeditionAction("recall",march.expeditionId));card.append(recall);
     }
     root.append(card);
@@ -784,7 +962,7 @@ function renderSectorControls() {
   const enabled=state.worldCoordinateSpace==="absolute-v1";
   $("mapSector").hidden=!enabled;
   if(!enabled)return;
-  $("realmNotice").textContent="Novos castelos entram no mundo principal de Eldoria.";
+  $("realmNotice").textContent="Novos castelos entram no mundo principal do Clash of Izzy.";
   if(!$("mapSectorX").value)$("mapSectorX").value=Math.round(state.kingdom.map_x);
   if(!$("mapSectorZ").value)$("mapSectorZ").value=Math.round(state.kingdom.map_z);
   $("mapSectorHome").hidden=!mapSector;
@@ -852,6 +1030,19 @@ async function refreshState({background=false}={}) {
 function applyWorldState(response){
   const nextState=response.state || response;
   if (!nextState.kingdom) throw new Error("O servidor não retornou o reino.");
+  if(nextState.worldCoordinateSpace==="absolute-v1"&&!worldHomePosition({
+    worldCoordinateSpace:nextState.worldCoordinateSpace,
+    homeX:nextState.kingdom.map_x,homeZ:nextState.kingdom.map_z
+  })){
+    if(!mapCoordinateSyncFailed){
+      mapCoordinateSyncFailed=true;
+      if(state){updateActionButtons();renderMarches();}
+      setStatus("Posição do castelo ainda não confirmada. Aguardando sincronização do mapa.",true);
+    }
+    throw new Error("Posição do castelo ainda não confirmada. Aguardando sincronização do mapa.");
+  }
+  const recoveringMap=mapCoordinateSyncFailed;
+  mapCoordinateSyncFailed=false;
   const oldThrone=state?.throne||null;
   const previousRealm=Number(state?.kingdom?.map_region||1);
   worldClock.sync(nextState.serverTimeMs);
@@ -876,9 +1067,11 @@ function applyWorldState(response){
   if (!mapSector&&!selectedHunt&&!selectedResourceNode&&!getSelectedTerritory()&&state.territories?.length) selectedTerritoryId = state.territories[0].id;
   renderSectorControls();
   render();
+  if(recoveringMap)setStatus("● Reino sincronizado");
 }
 async function sendExpeditionAction(action,id){
  if(busy||!token||readWorldSession().token!==token||!["harvest","recall"].includes(action))return;
+ if(mapCoordinateSyncFailed)return;
  const row=expeditionVisualRows(state).find(item=>item.expeditionId===id);
  if(!row||!["outbound","gathering"].includes(row.expeditionPhase)||(action==="harvest"&&row.expeditionPhase!=="gathering"))return;
  busy=true;worldRefreshGate.invalidate();updateActionButtons();renderMarches();
@@ -893,7 +1086,7 @@ async function sendExpeditionAction(action,id){
  finally{busy=false;if(readWorldSession().token===token){updateActionButtons();renderMarches();}}
 }
 async function sendThroneAssault(){
-  if(busy||getSelectedTerritory()?.territory_kind!=="throne"||state?.throne?.phase!=="contest")return;
+  if(mapCoordinateSyncFailed||busy||getSelectedTerritory()?.territory_kind!=="throne"||state?.throne?.phase!=="contest")return;
   const units=Object.fromEntries(Object.entries(selectedUnits).filter(([,qty])=>Number(qty)>0));
   const count=Object.values(units).reduce((n,q)=>n+Number(q),0);
   if(count<200||count>10000)return;
@@ -919,7 +1112,7 @@ async function sendThroneAssault(){
 $("throneAssault").addEventListener("click",sendThroneAssault);
 
 async function sendMarch(marchType) {
-  if (busy) return;
+  if (busy||mapCoordinateSyncFailed) return;
   const territory = getSelectedTerritory();
   const hunting=marchType==="hunt";
   const target=hunting?selectedHunt?.monster:territory;
@@ -976,6 +1169,10 @@ $("hunt").addEventListener("click", () => sendMarch("hunt"));
 $("zoomIn").addEventListener("click", () => changeMapZoom(0.25));
 $("zoomOut").addEventListener("click", () => changeMapZoom(-0.25));
 $("mapReset").addEventListener("click", resetMapViewport);
+$("mapZoomPreset").addEventListener("change", event => {
+  const zoom = Number(event.target.value);
+  if (WORLD_MAP_ZOOM_LEVELS.includes(zoom)) applyAnchoredMapZoom(mapViewport, zoom, { x: 0, y: 0 });
+});
 
 $("worldMap").addEventListener("pointerdown", event => {
   if (event.button !== 0 || activeMapPointers.size >= 2 || event.target.closest(".territory-pin,.resource-node-pin,.world-monster-pin")) return;
@@ -1064,7 +1261,7 @@ $("worldMap").addEventListener("lostpointercapture", endMapPan);
 $("worldMap").addEventListener("wheel", event => {
   event.preventDefault();
   if (!event.deltaY) return;
-  applyAnchoredMapZoom(mapViewport, nextMapZoom(mapViewport.zoom, event.deltaY < 0 ? 0.1 : -0.1),
+  applyAnchoredMapZoom(mapViewport, nextMapZoom(mapViewport.zoom, event.deltaY < 0 ? 0.1 : -0.1, mapMaxZoom),
     mapGestureAnchor(event.clientX, event.clientY));
 }, { passive: false });
 window.addEventListener("resize", () => applyMapViewport());

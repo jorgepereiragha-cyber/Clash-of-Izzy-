@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { buildSkinSetGallery } from "../../skin-sets.js";
+import { heroView } from "../../hero-catalog.js";
 
 const TOKEN = "playwright-hero-fixture-token";
 
@@ -199,4 +200,48 @@ test("summon result keeps white, blue, purple and gold labels and matching visua
   }
   await expect(page.locator(".hero-summon-result.rarity-gold")).toHaveCSS("border-top-color", "rgb(255, 215, 0)");
   await expect(page.locator("#hero-summon-status")).toContainText("4 herói(s) novo(s)");
+});
+
+test("legendary forge previews follow the selected owned equipment without showing art on common pieces", async ({ page }) => {
+  const state=makeHeroState();
+  const legendary={...state.equipment[0],id:"mjolnir_fragment",name:"Mjölnir",rarity:"lendario"};
+  state.equipment.push(legendary);
+  state.equipmentProgression=[{label:"Arma",stages:[{...legendary,owned:true}]}];
+  await page.setViewportSize({width:360,height:760});
+  await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),TOKEN);
+  await page.route("**/api/game/state",route=>route.fulfill({json:{state}}));
+  await page.goto("/equipment-ui.html");
+  const path="/assets/art/eldoria/legendary-forge.svg#mjolnir_fragment";
+  await expect(page.locator("#item-legendary-art")).toBeHidden();
+  await expect(page.locator(".equipment-tier-card use")).toHaveAttribute("href",path);
+  await page.locator("#equipment-select").selectOption(legendary.id);
+  await expect(page.locator("#item-name")).toContainText("Mjölnir");
+  const preview=page.locator("#item-legendary-art");
+  await expect(preview.locator("use")).toHaveAttribute("href",path);
+  await expect.poll(()=>preview.locator("svg").evaluate(svg=>svg.getBBox().width)).toBeGreaterThan(40);
+  await preview.screenshot({path:"test-results/visual-preview/goat23-mjolnir-360.png"});
+  await page.locator("#equipment-select").selectOption("iron_sword");
+  await expect(preview).toBeHidden();
+});
+
+test("gallery loads the supplied WebP and returns to SVG when one image fails", async ({ page }) => {
+  const state=makeHeroState();
+  state.heroInventory=[
+    ...state.heroInventory,
+    heroView({hero_key:"rei_artur"}),
+    heroView({hero_key:"merlin_arquimago"}),
+  ];
+  await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),TOKEN);
+  await page.route("**/api/game/state", route=>route.fulfill({json:{state}}));
+  await page.route("**/assets/art/heroes/merlin_arquimago.webp", route=>route.abort());
+  await page.goto("/equipment-ui.html");
+  const cards=page.locator(".hero-roster-card");
+  await expect(cards).toHaveCount(3);
+  const king=cards.nth(1).locator("img.hero-roster-portrait");
+  await king.scrollIntoViewIfNeeded();
+  await expect(king).toHaveAttribute("src","/assets/art/heroes/rei_artur.webp");
+  await expect.poll(()=>king.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+  await cards.nth(2).scrollIntoViewIfNeeded();
+  await expect(cards.nth(2).locator("use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#mage");
+  await expect(cards.nth(0).locator("use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#kael");
 });

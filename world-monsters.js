@@ -8,6 +8,20 @@ export const monsterHuntAccountingEnabled=env=>env?.ENVIRONMENT==="beta"||
 export const worldMonstersEnabled=env=>env?.GAME_4X_SYSTEMS_ENABLED==="true"&&
  (env?.ENVIRONMENT==="beta"||(env?.ENVIRONMENT==="production"&&monsterHuntAccountingEnabled(env)&&
  env.PRODUCTION_MONSTER_HUNTS_ENABLED==="true"&&canonicalWorldEnabled(env)));
+// Festa das Luzes de Inverno (colisão C-016): os monstros natalinos entram
+// no mundo pela migração 0058, mas só podem aparecer durante o evento
+// (18/12/2026 00:00 → 01/01/2027 23:59:59, Brasília — christmas-event.json).
+// Fora da janela, a listagem os esconde e o despacho recusa a caçada, sem
+// apagar as linhas do D1 (elas voltam a valer se o evento for reeditado).
+// monster_key é único dos natalinos (rena_nevasca, urso_aurora,
+// senhor_nevasca_caca); a listagem já o devolve, então o filtro é em JS.
+export const CHRISTMAS_MONSTER_KEYS = new Set(["rena_nevasca", "urso_aurora", "senhor_nevasca_caca"]);
+const CHRISTMAS_START_MS = Date.parse("2026-12-18T00:00:00-03:00");
+const CHRISTMAS_END_MS = Date.parse("2027-01-01T23:59:59-03:00");
+export function christmasMonstersVisibleAt(nowMs = Date.now()) {
+  return Number.isFinite(nowMs) && nowMs >= CHRISTMAS_START_MS && nowMs <= CHRISTMAS_END_MS;
+}
+
 // Lazy, server-authoritative respawn; no rewards or troop mutations.
 // Concurrent reads can only restore each generation once because hp=0 is
 // rechecked in the same SQL statement. A missing timer never respawns a spawn.
@@ -27,5 +41,6 @@ export async function worldMonsterPreview(env,playerId){
   env.DB.prepare("SELECT id,monster_key,name,level,x,z,max_hp,hp,respawn_at,generation FROM world_monsters WHERE map_region=? ORDER BY level,id LIMIT 50").bind(region).all(),
   huntProgressView(env.DB,kingdom.id)
  ]);
- return {enabled:true,combatEnabled:true,region,monsters:result.results||[],progress};
+ const monsters=(result.results||[]).filter(m=>christmasMonstersVisibleAt()||!CHRISTMAS_MONSTER_KEYS.has(m.monster_key));
+ return {enabled:true,combatEnabled:true,region,monsters,progress};
 }

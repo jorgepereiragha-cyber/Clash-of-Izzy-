@@ -21,5 +21,5 @@ export function getCastleVipState(kingdom={}){
    bonuses:getCastleVipBonuses(level+1)
  }):null;
  return {castleLevel,level,maxLevel:CASTLE_VIP_MAX_LEVEL,eligible,completed:level===CASTLE_VIP_MAX_LEVEL,bonuses:getCastleVipBonuses(level),next,
-   note:castleLevel<CASTLE_MAX_LEVEL?"Alcance o castelo nível 30 para avançar no VIP do Castelo.":level===CASTLE_VIP_MAX_LEVEL?"VIP 7 é a evolução máxima do castelo.":"Ascensão permanente: o castelo permanece nível 30."};
+   note:castleLevel<CASTLE_MAX_LEVEL?"Alcance o castelo nível 30 para iniciar o Prestígio do castelo.":level===CASTLE_VIP_MAX_LEVEL?"P7 é a evolução máxima do castelo.":"Ascensão permanente: o castelo permanece nível 30."};
 }

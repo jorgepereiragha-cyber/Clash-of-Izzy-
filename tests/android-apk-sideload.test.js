@@ -65,7 +65,7 @@ test('APK client keeps city navigation and official game backend separate', () =
 
 test('Tela de abertura nativa usa a identidade do jogo e libera acesso quando a pagina conclui', () => {
   assert.match(activity, /GradientDrawable\.Orientation\.TOP_BOTTOM/);
-  assert.match(activity, /loadingTitle\.setText\("CLASH OF IZZY"\)/);
+  assert.match(activity, /loadingTitle\.setText\("Clash of Izzy"\)/);
   assert.match(activity, /loadingPanel\.setVisibility\(View\.GONE\)/);
   assert.match(activity, /if \(!hasLoadedPage\) \{\s*loadingPanel\.setVisibility\(View\.VISIBLE\);\s*startupProgress\.setProgress\(0\);/);
   assert.match(activity, /progress\.setProgressTintList/);

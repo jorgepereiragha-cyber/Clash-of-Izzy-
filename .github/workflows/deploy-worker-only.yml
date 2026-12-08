@@ -39,6 +39,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Refusar publicacao legada quando jogo ativo ou em manutencao
+        run: node scripts/check-legacy-production-path.mjs
+
       - name: Confirmar binding D1 e flags fechadas sem escrita
         shell: bash
         run: |
@@ -130,6 +133,7 @@ jobs:
           const keys=["advanced4x","canonicalWorld","specialCity","expeditionAccounting","expeditionDispatch","expeditionOverflow","monsterHunts","worldInvalidation"];
           if(!res.ok||h.ok!==true||keys.some(k=>h.gameplayReadiness?.[k]!==false))throw Error("Infrastructure-only deploy refused: gameplay is enabled or its state cannot be verified.");
           JS
+          node scripts/check-legacy-production-path.mjs
           npx wrangler --config wrangler.jsonc deploy --var "ELDORIA_RELEASE_SHA:$GITHUB_SHA"
 
       - name: Exigir health, sessao e contratos pos-publicacao (somente GET)

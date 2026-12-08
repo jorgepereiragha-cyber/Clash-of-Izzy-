@@ -117,6 +117,30 @@ async function installApiFixtures(page, overrides = {}) {
   return { actions, stateRequests };
 }
 
+test("new realm shows entry guide and skipping persists across reload", async ({ page }) => {
+  const state = makeKingdomState();
+  await installApiFixtures(page, {
+    kingdom: { ...state.kingdom, castle_level: 1 },
+    buildings: state.buildings.map(b => b.building_type === "castle" ? { ...b, level: 1 } : b),
+  });
+  await page.goto("/kingdom.html");
+  await expect(page.locator("#status")).toContainText("Reino sincronizado");
+  const guide = page.locator("#goat23Entrada");
+  await expect(guide).toBeVisible();
+  await guide.getByRole("button", { name: "Pular a jornada" }).click();
+  await expect(guide).toBeHidden();
+  await page.reload();
+  await expect(page.locator("#status")).toContainText("Reino sincronizado");
+  await expect(guide).toBeHidden();
+});
+
+test("existing realm does not open entry guide even without local tutorial history", async ({ page }) => {
+  await installApiFixtures(page);
+  await page.goto("/kingdom.html");
+  await expect(page.locator("#status")).toContainText("Reino sincronizado");
+  await expect(page.locator("#goat23Entrada")).toBeHidden();
+});
+
 test.describe("Mobile kingdom rendering", () => {
   test("renders resources, buildings, queues and troop controls on Pixel 5", async ({ page }) => {
     const { stateRequests } = await installApiFixtures(page);
@@ -230,7 +254,7 @@ test.describe("Mobile kingdom rendering", () => {
 
     await expect(page.locator("#game")).toBeVisible();
     await expect(page.locator("#resources .resource")).toHaveCount(6);
-    await expect(page.locator("#coiHudVip")).toHaveText("3 / 7");
+    await expect(page.locator("#coiHudVip")).toHaveText("P3 / P7");
     await expect(page.locator("#coiCommandPortrait use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#kael");
     await expect(page.locator("#coiCommandPortrait")).toBeVisible();
     await expect(page.locator("#coiCommandFallback")).toBeHidden();
@@ -388,6 +412,12 @@ test.describe("Mobile kingdom rendering", () => {
     const archers = page.locator('#city .building[data-building="archery_range"]');
     await expect(archers).toHaveAttribute("aria-label", /Campo de arqueiros, nível/);
     await expect(archers.locator("strong")).toHaveAttribute("data-compact", "Arqueiros");
+    const embassy = page.locator('#city .building[data-building="embassy"]');
+    await expect(embassy).toHaveAttribute("aria-label", /Embaixada, nível/);
+    await expect(embassy.locator("strong")).toHaveAttribute("data-compact", "Embaix.");
+    await embassy.click();
+    await expect(page.locator("#coiCitySelectionName")).toHaveText("Embaixada");
+    await page.locator("#coiCitySelectionClose").click();
     // Even a sixteenth building can be selected without placing a game order.
     await page.locator('#city .building[data-building="warehouse"]').click();
     await expect(page.locator("#coiCitySelectionName")).toHaveText("Armazém");

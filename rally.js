@@ -2,7 +2,7 @@ import {notifyWorldChanged} from "./scripts/eldoria-world-notify.js";
 import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
 import { getPetBonuses } from "./pets.js";
 import {marchCapacityForKingdom,countTroops} from "./march-capacity.js";
-import {expeditionTroopSuffix,expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestEnabled} from "./resource-expedition-accounting.js";
+import {expeditionTroopSuffix,expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestEnabled,legacyGatherAdmissionBlocked} from "./resource-expedition-accounting.js";
 
 const UNIT_POWER=Object.freeze({
  militia:2,swordsman:5,spearman:4,archer:5,cavalry:9,knight:14,
@@ -235,6 +235,13 @@ async function collectResources(env,kingdomId,body,returnTroops=false){
  const accelerated=betaFiveMillion(env)&&Number(node.max_resources)>0;
  const amount=accelerated?(available>=betaHarvestThreshold(node)?5000000:0):Math.floor(available*0.5);
  if(amount<1)return reply({error:"O nó ainda não acumulou recursos suficientes."},409);
+ // Migração #561: com a admissão legada bloqueada e o despacho de expedições
+ // ativo, a coleta instantânea não credita mais. O recurso só é creditado no
+ // retorno da expedição (resource-expeditions.js). O caminho de retorno
+ // (collect-return), as marchas legadas em andamento e os ambientes sem
+ // despacho ativo não são afetados.
+ if(!returnTroops&&legacyGatherAdmissionBlocked(env)&&expeditionDispatchEnabled(env))
+  return reply({error:"A coleta instantânea foi encerrada. Envie uma expedição de coleta: a tropa marcha até o nó e o recurso só é creditado no retorno.",code:"LEGACY_GATHER_CLOSED"},410);
  const next=accelerated?0:available-amount;
  const stockClock=Math.max(now,Number(node.last_regen)||0);
  if(returnTroops){
@@ -348,7 +355,7 @@ export async function handleRally(request,env,publicPlayerId,path,body={}){
    // Beta has no cron. Settle a bounded batch before exposing nodes and rallies together.
    if(env.ENVIRONMENT==="beta"&&await processDueRallies(env,5))await notifyWorldChanged(env);
    const [nodes,rallies]=await Promise.all([loadNodes(env,kingdomId),listRallies(env,kingdomId)]);
-   return reply({nodes,...rallies,serverTimeMs:Date.now(),collect_return_enabled:betaFiveMillion(env),individual_expeditions:expeditionAccountingEnabled(env),expedition_dispatch_enabled:expeditionDispatchEnabled(env)});
+   return reply({nodes,...rallies,serverTimeMs:Date.now(),collect_return_enabled:betaFiveMillion(env),individual_expeditions:expeditionAccountingEnabled(env),expedition_dispatch_enabled:expeditionDispatchEnabled(env),legacy_gather_closed:legacyGatherAdmissionBlocked(env)&&expeditionDispatchEnabled(env)});
   }
   if(request.method==="GET"&&path==="nodes")return reply({nodes:await loadNodes(env,kingdomId)});
   if(request.method==="GET"&&path==="active")return reply(await listRallies(env,kingdomId));

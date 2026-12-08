@@ -174,7 +174,7 @@ public final class MainActivity extends Activity {
         loadingPanel.addView(royalFrame, heroParams);
 
         TextView loadingTitle = new TextView(this);
-        loadingTitle.setText("CLASH OF IZZY");
+        loadingTitle.setText("Clash of Izzy");
         loadingTitle.setTextColor(Color.rgb(255, 219, 147));
         loadingTitle.setTextSize(29);
         loadingTitle.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
@@ -184,8 +184,8 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView loadingMessage = new TextView(this);
-        loadingMessage.setText("Preparando Eldoria e sincronizando seu reino…");
-        if (BuildConfig.BETA) loadingMessage.setText("Acesso por convite · sincronizando Eldoria");
+        loadingMessage.setText("Preparando Clash of Izzy e sincronizando seu reino…");
+        if (BuildConfig.BETA) loadingMessage.setText("Acesso por convite · sincronizando Clash of Izzy");
         loadingMessage.setTextColor(Color.rgb(216, 228, 233));
         loadingMessage.setTextSize(14);
         loadingMessage.setGravity(Gravity.CENTER);
@@ -454,7 +454,7 @@ public final class MainActivity extends Activity {
         recoveryCard.addView(emblem, emblemParams);
 
         TextView title = new TextView(this);
-        title.setText("CLASH OF IZZY");
+        title.setText("Clash of Izzy");
         title.setTextColor(Color.rgb(244, 210, 143));
         title.setLetterSpacing(0.07f);
         title.setTextSize(27);
@@ -462,7 +462,7 @@ public final class MainActivity extends Activity {
         recoveryCard.addView(title);
 
         TextView recoverySubtitle = new TextView(this);
-        recoverySubtitle.setText("Eldoria está fora de alcance");
+        recoverySubtitle.setText("Clash of Izzy está fora de alcance");
         recoverySubtitle.setTextColor(Color.rgb(240, 231, 209));
         recoverySubtitle.setTextSize(18);
         recoverySubtitle.setGravity(Gravity.CENTER);

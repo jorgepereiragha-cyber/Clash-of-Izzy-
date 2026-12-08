@@ -54,12 +54,15 @@
     "LEVEL_PACKS_PUBLIC_ENABLED": "false",
     "LEVEL_PACKS_PROPOSED_PRICES_APPROVED": "false",
     "NUBANK_PIX_ENABLED": "false",
-    "NUBANK_PIX_RECEIVER_VERIFIED": "false"
+    "NUBANK_PIX_RECEIVER_VERIFIED": "false",
+    "PRODUCTION_MAINTENANCE_MODE": "false",
+    "CHRISTMAS_EVENT_ENABLED": "false"
   },
   "previews": {
     "vars": {
       "ENVIRONMENT": "preview",
       "COMMERCIAL_SALES_ENABLED": "false",
+      "DAILY_EVENTS_PREVIEW_ENABLED": "true",
       "MP_PAYMENTS_ENABLED": "false",
       "GAME_4X_SYSTEMS_ENABLED": "false",
       "PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED": "false",
@@ -67,7 +70,11 @@
       "PREVIEW_GATHERING_5M_ENABLED": "false",
       "PREVIEW_CANONICAL_WORLD_ENABLED": "false",
       "PREVIEW_CITY_SPECIAL_BUILDINGS_ENABLED": "false",
-      "PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED": "false"
+      "PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED": "false",
+      "PREVIEW_DEPLOYMENT_MAINTENANCE_MODE": "false",
+      "NUBANK_PIX_ENABLED": "false",
+      "NUBANK_PIX_RECEIVER_VERIFIED": "true",
+      "CHRISTMAS_EVENT_ENABLED": "false"
     },
     "d1_databases": [
       {

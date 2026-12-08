@@ -1,0 +1,853 @@
+{
+  "game": "GOAT 23",
+  "total": 47,
+  "note": "47 retratos únicos da expansão; os 23 base+sazonais mantêm os retratos próprios do atlas atual.",
+  "heroes": [
+    {
+      "key": "eldoria_white_01",
+      "name": "Brann Corvapedra",
+      "faction": "Guarda de Corvos",
+      "motto": "Defender primeiro",
+      "type": "infantaria",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_01",
+      "brief": "Elmo de corvo, capa escura, cicatriz na sobrancelha, corvo no ombro.",
+      "traits": {
+        "fundo": "montanhas",
+        "rosto": "redondo",
+        "elmo": "cabelo",
+        "acessorio": "espada",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_02",
+      "name": "Ina Rosaforte",
+      "faction": "Campos Rosados",
+      "motto": "Avançar com honra",
+      "type": "cavalaria",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_02",
+      "brief": "Retrato próprio a partir de Ina Rosaforte, facção Campos Rosados (Avançar com honra): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "ondas",
+        "rosto": "redondo",
+        "elmo": "capuz",
+        "acessorio": "corvo",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_03",
+      "name": "Taren Bosquedouro",
+      "faction": "Mata do Ouro",
+      "motto": "Cada folha é sinal",
+      "type": "arqueiro",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_03",
+      "brief": "Retrato próprio a partir de Taren Bosquedouro, facção Mata do Ouro (Cada folha é sinal): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "folhas",
+        "rosto": "redondo",
+        "elmo": "coroa",
+        "acessorio": "tridente",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_04",
+      "name": "Milla Valtim",
+      "faction": "Vale do Cedro",
+      "motto": "A vida persiste",
+      "type": "suporte",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_04",
+      "brief": "Retrato próprio a partir de Milla Valtim, facção Vale do Cedro (A vida persiste): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "brasas",
+        "rosto": "redondo",
+        "elmo": "diadema",
+        "acessorio": "cajado",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_05",
+      "name": "Orin Pedrafria",
+      "faction": "Círculo de Gelo",
+      "motto": "A muralha resiste",
+      "type": "infantaria",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_05",
+      "brief": "Retrato próprio a partir de Orin Pedrafria, facção Círculo de Gelo (A muralha resiste): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "estrelas",
+        "rosto": "redondo",
+        "elmo": "elmo com chifres",
+        "acessorio": "arco",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_06",
+      "name": "Sela Campolume",
+      "faction": "Planícies Claras",
+      "motto": "O caminho é nosso",
+      "type": "cavalaria",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_06",
+      "brief": "Retrato próprio a partir de Sela Campolume, facção Planícies Claras (O caminho é nosso): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "montanhas",
+        "rosto": "quadrado",
+        "elmo": "bandana",
+        "acessorio": "martelo",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_07",
+      "name": "Fenric Arcoledo",
+      "faction": "Torres do Poente",
+      "motto": "A flecha se lembra",
+      "type": "arqueiro",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_07",
+      "brief": "Retrato próprio a partir de Fenric Arcoledo, facção Torres do Poente (A flecha se lembra): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "ondas",
+        "rosto": "quadrado",
+        "elmo": "elmo com pena",
+        "acessorio": "escudo",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_08",
+      "name": "Nara Ambravia",
+      "faction": "Círculo Âmbar",
+      "motto": "Curar é resistir",
+      "type": "suporte",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_08",
+      "brief": "Retrato próprio a partir de Nara Ambravia, facção Círculo Âmbar (Curar é resistir): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "folhas",
+        "rosto": "quadrado",
+        "elmo": "cabelo",
+        "acessorio": "espada",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_09",
+      "name": "Alden Ponteluz",
+      "faction": "Ponte da Aurora",
+      "motto": "Passagem segura",
+      "type": "infantaria",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_09",
+      "brief": "Retrato próprio a partir de Alden Ponteluz, facção Ponte da Aurora (Passagem segura): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "brasas",
+        "rosto": "quadrado",
+        "elmo": "capuz",
+        "acessorio": "corvo",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_10",
+      "name": "Tessa Grangarda",
+      "faction": "Forte do Trigo",
+      "motto": "Uma vida por vez",
+      "type": "cavalaria",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_10",
+      "brief": "Retrato próprio a partir de Tessa Grangarda, facção Forte do Trigo (Uma vida por vez): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "estrelas",
+        "rosto": "quadrado",
+        "elmo": "coroa",
+        "acessorio": "tridente",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_11",
+      "name": "Rurik Vinhamar",
+      "faction": "Montes Vinhedos",
+      "motto": "Toda casa é reino",
+      "type": "infantaria",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_11",
+      "brief": "Retrato próprio a partir de Rurik Vinhamar, facção Montes Vinhedos (Toda casa é reino): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "montanhas",
+        "rosto": "alongado",
+        "elmo": "diadema",
+        "acessorio": "cajado",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_12",
+      "name": "Elin Corvassol",
+      "faction": "Bosque dos Corvos",
+      "motto": "O sol ainda brilha",
+      "type": "arqueiro",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_12",
+      "brief": "Retrato próprio a partir de Elin Corvassol, facção Bosque dos Corvos (O sol ainda brilha): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "ondas",
+        "rosto": "alongado",
+        "elmo": "elmo com chifres",
+        "acessorio": "arco",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_13",
+      "name": "Ciro Palhaforte",
+      "faction": "Campos da Colheita",
+      "motto": "Nenhuma vila cai",
+      "type": "infantaria",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_13",
+      "brief": "Retrato próprio a partir de Ciro Palhaforte, facção Campos da Colheita (Nenhuma vila cai): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "folhas",
+        "rosto": "alongado",
+        "elmo": "bandana",
+        "acessorio": "martelo",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_white_14",
+      "name": "Vina Cristalina",
+      "faction": "Fontes do Cristal",
+      "motto": "A paz se protege",
+      "type": "suporte",
+      "rarity": "white",
+      "portraitSymbol": "goat23-heroi-eldoria_white_14",
+      "brief": "Retrato próprio a partir de Vina Cristalina, facção Fontes do Cristal (A paz se protege): rosto, traço e acessório distintos, cor dominante da raridade white.",
+      "traits": {
+        "fundo": "brasas",
+        "rosto": "alongado",
+        "elmo": "elmo com pena",
+        "acessorio": "escudo",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_15",
+      "name": "Ivar Ferronévoa",
+      "faction": "Muralha Boreal",
+      "motto": "Ao norte não cedemos",
+      "type": "infantaria",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_15",
+      "brief": "Barba grisalha, pele de lobo, névoa azul ao fundo.",
+      "traits": {
+        "fundo": "estrelas",
+        "rosto": "alongado",
+        "elmo": "cabelo",
+        "acessorio": "espada",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_16",
+      "name": "Lyss Tecevento",
+      "faction": "Torre do Vento",
+      "motto": "O céu informa",
+      "type": "arqueiro",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_16",
+      "brief": "Retrato próprio a partir de Lyss Tecevento, facção Torre do Vento (O céu informa): rosto, traço e acessório distintos, cor dominante da raridade blue.",
+      "traits": {
+        "fundo": "montanhas",
+        "rosto": "largo",
+        "elmo": "capuz",
+        "acessorio": "corvo",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_17",
+      "name": "Corvin Lumealto",
+      "faction": "Faróis Altos",
+      "motto": "Eu vejo a passagem",
+      "type": "cavalaria",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_17",
+      "brief": "Retrato próprio a partir de Corvin Lumealto, facção Faróis Altos (Eu vejo a passagem): rosto, traço e acessório distintos, cor dominante da raridade blue.",
+      "traits": {
+        "fundo": "ondas",
+        "rosto": "largo",
+        "elmo": "coroa",
+        "acessorio": "tridente",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_18",
+      "name": "Adria Talhapedra",
+      "faction": "Forjas de Arven",
+      "motto": "Meu aço não falha",
+      "type": "infantaria",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_18",
+      "brief": "Retrato próprio a partir de Adria Talhapedra, facção Forjas de Arven (Meu aço não falha): rosto, traço e acessório distintos, cor dominante da raridade blue.",
+      "traits": {
+        "fundo": "folhas",
+        "rosto": "largo",
+        "elmo": "diadema",
+        "acessorio": "cajado",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_19",
+      "name": "Beren Escamaluz",
+      "faction": "Cordilheira Vhal",
+      "motto": "Fogo com disciplina",
+      "type": "cavalaria",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_19",
+      "brief": "Retrato próprio a partir de Beren Escamaluz, facção Cordilheira Vhal (Fogo com disciplina): rosto, traço e acessório distintos, cor dominante da raridade blue.",
+      "traits": {
+        "fundo": "brasas",
+        "rosto": "largo",
+        "elmo": "elmo com chifres",
+        "acessorio": "arco",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_20",
+      "name": "Veyla Marebrava",
+      "faction": "Costa das Âncoras",
+      "motto": "A maré avisa",
+      "type": "arqueiro",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_20",
+      "brief": "Retrato próprio a partir de Veyla Marebrava, facção Costa das Âncoras (A maré avisa): rosto, traço e acessório distintos, cor dominante da raridade blue.",
+      "traits": {
+        "fundo": "estrelas",
+        "rosto": "largo",
+        "elmo": "bandana",
+        "acessorio": "martelo",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_21",
+      "name": "Garric Ventroura",
+      "faction": "Estradas Rubras",
+      "motto": "Nenhum viajante só",
+      "type": "infantaria",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_21",
+      "brief": "Retrato próprio a partir de Garric Ventroura, facção Estradas Rubras (Nenhum viajante só): rosto, traço e acessório distintos, cor dominante da raridade blue.",
+      "traits": {
+        "fundo": "montanhas",
+        "rosto": "pontudo",
+        "elmo": "elmo com pena",
+        "acessorio": "escudo",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_22",
+      "name": "Isen Roscaelo",
+      "faction": "Prado Estelar",
+      "motto": "Magia para todos",
+      "type": "suporte",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_22",
+      "brief": "Retrato próprio a partir de Isen Roscaelo, facção Prado Estelar (Magia para todos): rosto, traço e acessório distintos, cor dominante da raridade blue.",
+      "traits": {
+        "fundo": "ondas",
+        "rosto": "pontudo",
+        "elmo": "cabelo",
+        "acessorio": "espada",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_23",
+      "name": "Selene Cinderval",
+      "faction": "Jardins Cinzentos",
+      "motto": "Luz após a cinza",
+      "type": "suporte",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_23",
+      "brief": "Retrato próprio a partir de Selene Cinderval, facção Jardins Cinzentos (Luz após a cinza): rosto, traço e acessório distintos, cor dominante da raridade blue.",
+      "traits": {
+        "fundo": "folhas",
+        "rosto": "pontudo",
+        "elmo": "capuz",
+        "acessorio": "corvo",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_24",
+      "name": "Tork Brumamar",
+      "faction": "Mar da Bruma",
+      "motto": "Luto pelo futuro",
+      "type": "cavalaria",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_24",
+      "brief": "Retrato próprio a partir de Tork Brumamar, facção Mar da Bruma (Luto pelo futuro): rosto, traço e acessório distintos, cor dominante da raridade blue.",
+      "traits": {
+        "fundo": "brasas",
+        "rosto": "pontudo",
+        "elmo": "coroa",
+        "acessorio": "tridente",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_25",
+      "name": "Naia Cristalflo",
+      "faction": "Rio das Safiras",
+      "motto": "A corrente ensina",
+      "type": "arqueiro",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_25",
+      "brief": "Retrato próprio a partir de Naia Cristalflo, facção Rio das Safiras (A corrente ensina): rosto, traço e acessório distintos, cor dominante da raridade blue.",
+      "traits": {
+        "fundo": "estrelas",
+        "rosto": "pontudo",
+        "elmo": "diadema",
+        "acessorio": "cajado",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_26",
+      "name": "Aeron Falcorruna",
+      "faction": "Mirante das Runas",
+      "motto": "Cada marca é aviso",
+      "type": "arqueiro",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_26",
+      "brief": "Retrato próprio a partir de Aeron Falcorruna, facção Mirante das Runas (Cada marca é aviso): rosto, traço e acessório distintos, cor dominante da raridade blue.",
+      "traits": {
+        "fundo": "montanhas",
+        "rosto": "redondo",
+        "elmo": "elmo com pena",
+        "acessorio": "arco",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_blue_27",
+      "name": "Livra Vesper",
+      "faction": "Santuário Vesper",
+      "motto": "A noite é caminho",
+      "type": "suporte",
+      "rarity": "blue",
+      "portraitSymbol": "goat23-heroi-eldoria_blue_27",
+      "brief": "Retrato próprio a partir de Livra Vesper, facção Santuário Vesper (A noite é caminho): rosto, traço e acessório distintos, cor dominante da raridade blue.",
+      "traits": {
+        "fundo": "ondas",
+        "rosto": "redondo",
+        "elmo": "coroa",
+        "acessorio": "martelo",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_purple_28",
+      "name": "Eldrin Setearcos",
+      "faction": "Fortaleza Alada",
+      "motto": "A distância obedece",
+      "type": "arqueiro",
+      "rarity": "purple",
+      "portraitSymbol": "goat23-heroi-eldoria_purple_28",
+      "brief": "Retrato próprio a partir de Eldrin Setearcos, facção Fortaleza Alada (A distância obedece): rosto, traço e acessório distintos, cor dominante da raridade purple.",
+      "traits": {
+        "fundo": "folhas",
+        "rosto": "redondo",
+        "elmo": "bandana",
+        "acessorio": "escudo",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_purple_29",
+      "name": "Aelira Valnox",
+      "faction": "Vale Celeste",
+      "motto": "Que o céu responda",
+      "type": "suporte",
+      "rarity": "purple",
+      "portraitSymbol": "goat23-heroi-eldoria_purple_29",
+      "brief": "Retrato próprio a partir de Aelira Valnox, facção Vale Celeste (Que o céu responda): rosto, traço e acessório distintos, cor dominante da raridade purple.",
+      "traits": {
+        "fundo": "brasas",
+        "rosto": "redondo",
+        "elmo": "capuz",
+        "acessorio": "espada",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_purple_30",
+      "name": "Vardek Solferro",
+      "faction": "Coração da Montanha",
+      "motto": "Forjamos o amanhã",
+      "type": "infantaria",
+      "rarity": "purple",
+      "portraitSymbol": "goat23-heroi-eldoria_purple_30",
+      "brief": "Retrato próprio a partir de Vardek Solferro, facção Coração da Montanha (Forjamos o amanhã): rosto, traço e acessório distintos, cor dominante da raridade purple.",
+      "traits": {
+        "fundo": "estrelas",
+        "rosto": "redondo",
+        "elmo": "elmo com chifres",
+        "acessorio": "corvo",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_purple_31",
+      "name": "Sylena Dragonave",
+      "faction": "Escarpas dos Dragões",
+      "motto": "Voamos em união",
+      "type": "cavalaria",
+      "rarity": "purple",
+      "portraitSymbol": "goat23-heroi-eldoria_purple_31",
+      "brief": "Retrato próprio a partir de Sylena Dragonave, facção Escarpas dos Dragões (Voamos em união): rosto, traço e acessório distintos, cor dominante da raridade purple.",
+      "traits": {
+        "fundo": "montanhas",
+        "rosto": "quadrado",
+        "elmo": "cabelo",
+        "acessorio": "tridente",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_purple_32",
+      "name": "Draven Corsal",
+      "faction": "Trono do Estuário",
+      "motto": "A água sustenta",
+      "type": "infantaria",
+      "rarity": "purple",
+      "portraitSymbol": "goat23-heroi-eldoria_purple_32",
+      "brief": "Retrato próprio a partir de Draven Corsal, facção Trono do Estuário (A água sustenta): rosto, traço e acessório distintos, cor dominante da raridade purple.",
+      "traits": {
+        "fundo": "ondas",
+        "rosto": "quadrado",
+        "elmo": "diadema",
+        "acessorio": "cajado",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_purple_33",
+      "name": "Miren Aureliar",
+      "faction": "Biblioteca da Aurora",
+      "motto": "Conhecer é defender",
+      "type": "suporte",
+      "rarity": "purple",
+      "portraitSymbol": "goat23-heroi-eldoria_purple_33",
+      "brief": "Retrato próprio a partir de Miren Aureliar, facção Biblioteca da Aurora (Conhecer é defender): rosto, traço e acessório distintos, cor dominante da raridade purple.",
+      "traits": {
+        "fundo": "folhas",
+        "rosto": "quadrado",
+        "elmo": "elmo com pena",
+        "acessorio": "arco",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_purple_34",
+      "name": "Keldra Pratocéu",
+      "faction": "Patrulha Celeste",
+      "motto": "Vejo antes da aurora",
+      "type": "arqueiro",
+      "rarity": "purple",
+      "portraitSymbol": "goat23-heroi-eldoria_purple_34",
+      "brief": "Retrato próprio a partir de Keldra Pratocéu, facção Patrulha Celeste (Vejo antes da aurora): rosto, traço e acessório distintos, cor dominante da raridade purple.",
+      "traits": {
+        "fundo": "brasas",
+        "rosto": "quadrado",
+        "elmo": "coroa",
+        "acessorio": "martelo",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_purple_35",
+      "name": "Eryon Coraçãoruna",
+      "faction": "Portões Rúnicos",
+      "motto": "A ordem protege",
+      "type": "infantaria",
+      "rarity": "purple",
+      "portraitSymbol": "goat23-heroi-eldoria_purple_35",
+      "brief": "Retrato próprio a partir de Eryon Coraçãoruna, facção Portões Rúnicos (A ordem protege): rosto, traço e acessório distintos, cor dominante da raridade purple.",
+      "traits": {
+        "fundo": "estrelas",
+        "rosto": "quadrado",
+        "elmo": "bandana",
+        "acessorio": "escudo",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_purple_36",
+      "name": "Thalia Neromanto",
+      "faction": "Fonte da Montanha",
+      "motto": "A memória cura",
+      "type": "suporte",
+      "rarity": "purple",
+      "portraitSymbol": "goat23-heroi-eldoria_purple_36",
+      "brief": "Retrato próprio a partir de Thalia Neromanto, facção Fonte da Montanha (A memória cura): rosto, traço e acessório distintos, cor dominante da raridade purple.",
+      "traits": {
+        "fundo": "montanhas",
+        "rosto": "alongado",
+        "elmo": "capuz",
+        "acessorio": "espada",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_gold_37",
+      "name": "Aurelion Auriforte",
+      "faction": "Coroa de Eldoria",
+      "motto": "A luz nos une",
+      "type": "infantaria",
+      "rarity": "gold",
+      "portraitSymbol": "goat23-heroi-eldoria_gold_37",
+      "brief": "Retrato próprio a partir de Aurelion Auriforte, facção Coroa de Eldoria (A luz nos une): rosto, traço e acessório distintos, cor dominante da raridade gold.",
+      "traits": {
+        "fundo": "ondas",
+        "rosto": "alongado",
+        "elmo": "elmo com chifres",
+        "acessorio": "corvo",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_gold_38",
+      "name": "Zerya Coroasolar",
+      "faction": "Templo Radiante",
+      "motto": "O sol pertence a todos",
+      "type": "suporte",
+      "rarity": "gold",
+      "portraitSymbol": "goat23-heroi-eldoria_gold_38",
+      "brief": "Retrato próprio a partir de Zerya Coroasolar, facção Templo Radiante (O sol pertence a todos): rosto, traço e acessório distintos, cor dominante da raridade gold.",
+      "traits": {
+        "fundo": "folhas",
+        "rosto": "alongado",
+        "elmo": "cabelo",
+        "acessorio": "tridente",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_gold_39",
+      "name": "Vhaldrin Espadaestelar",
+      "faction": "Trono Astral",
+      "motto": "Meu aço é promessa",
+      "type": "infantaria",
+      "rarity": "gold",
+      "portraitSymbol": "goat23-heroi-eldoria_gold_39",
+      "brief": "Retrato próprio a partir de Vhaldrin Espadaestelar, facção Trono Astral (Meu aço é promessa): rosto, traço e acessório distintos, cor dominante da raridade gold.",
+      "traits": {
+        "fundo": "brasas",
+        "rosto": "alongado",
+        "elmo": "diadema",
+        "acessorio": "cajado",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_gold_40",
+      "name": "Iskaria Alvorada",
+      "faction": "Jardim Celeste",
+      "motto": "Todo horizonte chama",
+      "type": "arqueiro",
+      "rarity": "gold",
+      "portraitSymbol": "goat23-heroi-eldoria_gold_40",
+      "brief": "Retrato próprio a partir de Iskaria Alvorada, facção Jardim Celeste (Todo horizonte chama): rosto, traço e acessório distintos, cor dominante da raridade gold.",
+      "traits": {
+        "fundo": "estrelas",
+        "rosto": "alongado",
+        "elmo": "elmo com pena",
+        "acessorio": "arco",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_gold_41",
+      "name": "Tyren Valcar",
+      "faction": "Estepes Reais",
+      "motto": "A honra guia",
+      "type": "cavalaria",
+      "rarity": "gold",
+      "portraitSymbol": "goat23-heroi-eldoria_gold_41",
+      "brief": "Retrato próprio a partir de Tyren Valcar, facção Estepes Reais (A honra guia): rosto, traço e acessório distintos, cor dominante da raridade gold.",
+      "traits": {
+        "fundo": "montanhas",
+        "rosto": "largo",
+        "elmo": "coroa",
+        "acessorio": "martelo",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_gold_42",
+      "name": "Maeritha Fênixmar",
+      "faction": "Ninho das Chamas",
+      "motto": "Renascer é vencer",
+      "type": "suporte",
+      "rarity": "gold",
+      "portraitSymbol": "goat23-heroi-eldoria_gold_42",
+      "brief": "Retrato próprio a partir de Maeritha Fênixmar, facção Ninho das Chamas (Renascer é vencer): rosto, traço e acessório distintos, cor dominante da raridade gold.",
+      "traits": {
+        "fundo": "ondas",
+        "rosto": "largo",
+        "elmo": "bandana",
+        "acessorio": "escudo",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_gold_43",
+      "name": "Caldor Lendaurora",
+      "faction": "Salões Radiantes",
+      "motto": "Vigio o infinito",
+      "type": "infantaria",
+      "rarity": "gold",
+      "portraitSymbol": "goat23-heroi-eldoria_gold_43",
+      "brief": "Retrato próprio a partir de Caldor Lendaurora, facção Salões Radiantes (Vigio o infinito): rosto, traço e acessório distintos, cor dominante da raridade gold.",
+      "traits": {
+        "fundo": "folhas",
+        "rosto": "largo",
+        "elmo": "capuz",
+        "acessorio": "espada",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_gold_44",
+      "name": "Lysandra Coronalume",
+      "faction": "Observatório Solar",
+      "motto": "A visão é eterna",
+      "type": "arqueiro",
+      "rarity": "gold",
+      "portraitSymbol": "goat23-heroi-eldoria_gold_44",
+      "brief": "Retrato próprio a partir de Lysandra Coronalume, facção Observatório Solar (A visão é eterna): rosto, traço e acessório distintos, cor dominante da raridade gold.",
+      "traits": {
+        "fundo": "brasas",
+        "rosto": "largo",
+        "elmo": "elmo com chifres",
+        "acessorio": "corvo",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_gold_45",
+      "name": "Fenrion Tormenta",
+      "faction": "Céu das Torres",
+      "motto": "O trovão é justiça",
+      "type": "cavalaria",
+      "rarity": "gold",
+      "portraitSymbol": "goat23-heroi-eldoria_gold_45",
+      "brief": "Retrato próprio a partir de Fenrion Tormenta, facção Céu das Torres (O trovão é justiça): rosto, traço e acessório distintos, cor dominante da raridade gold.",
+      "traits": {
+        "fundo": "estrelas",
+        "rosto": "largo",
+        "elmo": "cabelo",
+        "acessorio": "tridente",
+        "ombros": "pontudos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_gold_46",
+      "name": "Orarya Tronoalto",
+      "faction": "Palácio dos Ventos",
+      "motto": "Nenhuma estrela cai",
+      "type": "suporte",
+      "rarity": "gold",
+      "portraitSymbol": "goat23-heroi-eldoria_gold_46",
+      "brief": "Retrato próprio a partir de Orarya Tronoalto, facção Palácio dos Ventos (Nenhuma estrela cai): rosto, traço e acessório distintos, cor dominante da raridade gold.",
+      "traits": {
+        "fundo": "montanhas",
+        "rosto": "pontudo",
+        "elmo": "diadema",
+        "acessorio": "cajado",
+        "ombros": "redondos"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    },
+    {
+      "key": "eldoria_gold_47",
+      "name": "Saryndra Infinitaflor",
+      "faction": "Jardins Eternos",
+      "motto": "Florescemos em guerra",
+      "type": "suporte",
+      "rarity": "gold",
+      "portraitSymbol": "goat23-heroi-eldoria_gold_47",
+      "brief": "Coroa de rosas douradas, manto claro, flor dourada na mão.",
+      "traits": {
+        "fundo": "ondas",
+        "rosto": "pontudo",
+        "elmo": "elmo com pena",
+        "acessorio": "arco",
+        "ombros": "quadrados"
+      },
+      "status": "retrato único gerado — geometria própria, não variante de molde"
+    }
+  ]
+}
