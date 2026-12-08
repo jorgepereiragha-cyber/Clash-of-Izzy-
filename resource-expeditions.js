@@ -6,7 +6,6 @@ import {rallyTravelSeconds} from "./rally.js";
 import {parseTroopUnits,troopKeyTypeExpr,troopKeyTierExpr} from "./troop-tiers.js";
 import {MAX_MARCH_CAPACITY} from "./march-capacity.js";
 import {expeditionHarvestEnabled} from "./resource-expedition-accounting.js";
-const TYPES=["militia","swordsman","spearman","archer","crossbowman","cavalry","knight","mage","catapult","ram","trebuchet"];
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 // Formação de expedição por pilha canônica "tipo:tier" (issue #746).
 // Chaves planas legadas valem T1; T20 é rejeitado. `types` é o número de
