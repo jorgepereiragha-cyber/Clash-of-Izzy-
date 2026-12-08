@@ -51,3 +51,12 @@ test("remote HTTP smoke validates only exact free 0053 or verified 0057 and no p
   assert.doesNotMatch(yaml,/0041_4x_industries_defenses_progression\.sql/);
   assert.doesNotMatch(yaml,/d1 migrations apply[^\n]*--remote/);
 });
+
+test("candidate Preview requires exact SHA and schema before starting the remote Worker", async () => {
+  const yaml = await read(".github/workflows/4x-preview-http-smoke.yml");
+  const live = yaml.split(/^  live-preview:\s*$/m)[1].split(/^  require-live-preview:\s*$/m)[0];
+  assert.ok(live.indexOf('test "$APPROVED_SHA" = "$GITHUB_SHA"') < live.indexOf("RAW_TOKEN:"));
+  assert.ok(live.indexOf("candidate_schema.inspect_candidate(query)") < live.indexOf("dev --remote"));
+  assert.match(live, /smoke_schema\.inspect\(query, expected, seeds\)/);
+  assert.doesNotMatch(live, /d1 migrations apply[^\n]*--remote/);
+});

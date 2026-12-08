@@ -4,6 +4,8 @@ on:
     paths:
       - '.github/workflows/4x-preview-http-smoke.yml'
       - '.github/scripts/d1_preview_smoke_schema.py'
+      - '.github/scripts/d1_preview_candidate_schema.py'
+      - 'scripts/4x-preview-live-smoke.mjs'
   workflow_dispatch:
     inputs:
       confirm_preview_disposable:
@@ -22,7 +24,7 @@ on:
         default: false
         required: false
       approved_candidate_sha:
-        description: "SHA completo da candidata revisada (modo P1-P8)"
+        description: "SHA completo da candidata revisada (P1-P8 ou esquema candidato)"
         type: string
         default: ""
         required: false
@@ -39,8 +41,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Provar localmente os dois schemas Preview autorizados
-        run: python3 .github/scripts/d1_preview_smoke_schema.py
+      - name: Provar localmente os perfis Preview autorizados
+        run: |
+          python3 .github/scripts/d1_preview_smoke_schema.py
+          python3 .github/scripts/d1_preview_candidate_schema.py
   live-preview:
     needs: preview-schema-proof
     if: >-
@@ -69,6 +73,17 @@ jobs:
         with:
           node-version: "22"
       - run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Travar o SHA da candidata antes de ler credenciais
+        shell: bash
+        env:
+          APPROVED_SHA: ${{ inputs.approved_candidate_sha }}
+        run: |
+          set -euo pipefail
+          if test -f migrations/0054_hero_summon_pity.sql; then
+            [[ "$APPROVED_SHA" =~ ^[a-f0-9]{40}$ ]]
+            test "$APPROVED_SHA" = "$GITHUB_SHA"
+            test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+          fi
       - name: Normalizar credenciais e gerar configuracao isolada e efemera
         shell: bash
         env:
@@ -121,7 +136,7 @@ jobs:
               json.dump(config,out,indent=2)
           print("STAGING_REMOTE_CONFIG=Preview-only, canonical world and expeditions enabled, commercial flags off.")
           PY
-      - name: Confirmar schema gratuito 0053 e ausencia de jogadores antes de testar
+      - name: Confirmar schema autorizado e ausencia de jogadores antes de testar
         shell: bash
         run: |
           set -euo pipefail
@@ -130,16 +145,20 @@ jobs:
           sys.path.insert(0, ".github/scripts")
           import d1_free_preview_0047_0053 as free
           import d1_preview_smoke_schema as smoke_schema
+          import d1_preview_candidate_schema as candidate_schema
           import d1_selective_recovery_0045_0046 as recovery
           token, account = recovery.credentials()
           db, cf, query = recovery.remote_binding("preview", token, account)
-          expected, seeds = free.local_reference()
-          state = smoke_schema.inspect(query, expected, seeds)
+          if candidate_schema.checkout_has_candidate():
+              state = candidate_schema.inspect_candidate(query)
+          else:
+              expected, seeds = free.local_reference()
+              state = smoke_schema.inspect(query, expected, seeds)
           free.require(state["counts"]["players"] == 0 and state["counts"]["kingdoms"] == 0,
                        "Preview must be empty of player and kingdom data")
           free.require(state["counts"]["purchase_requests"] == 0 and state["counts"]["mercadopago_orders"] == 0,
                        "Preview must be empty of payment records")
-          print("D1 Preview ready: exact free ledger through 0053 or verified 0057 extension, schema, FK, seeds and empty player/payment counts.")
+          print("D1 Preview ready: exact reviewed ledger for this checkout, schema, FK, seeds and empty player/payment counts.")
           PY
       - name: Provar coleta e retorno com perfil de producao em D1 local isolado
         shell: bash
