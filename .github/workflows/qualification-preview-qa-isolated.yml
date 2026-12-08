@@ -23,3 +23,6 @@ jobs:
           python-version: "3.12"
       - name: Rehearse local backup and restore of candidate Preview schema
         run: python3 .github/scripts/d1_restore_rehearsal_local.py
+
+      - name: Validate inactive Christmas preview rules
+        run: node --test tests/christmas-preview-policy.test.js

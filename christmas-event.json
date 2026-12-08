@@ -92,14 +92,14 @@
     "endsAt": "2026-12-20T23:59:59-03:00",
     "key": "acendimento",
     "name": "Acendimento",
-    "note": "Missões diárias e monstros natalinos abertos; chefe mundial ainda fechado.",
+    "note": "Missões diárias e monstros natalinos abertos; primeira janela do chefe conforme calendário próprio, a partir de 18/12 às 18h (Brasília).",
     "startsAt": "2026-12-18T00:00:00-03:00"
    },
    {
     "endsAt": "2027-01-01T23:59:59-03:00",
     "key": "festa",
     "name": "Festa",
-    "note": "Evento completo: missões, coleta, monstros e os dois fins de semana do Senhor da Nevasca.",
+    "note": "Evento completo: missões, coleta, monstros e a segunda janela do Senhor da Nevasca, conforme calendário próprio.",
     "startsAt": "2026-12-21T00:00:00-03:00"
    },
    {
