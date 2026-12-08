@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 // The general UI suite blocks Service Workers to keep API mocking deterministic.
@@ -10,13 +11,13 @@ const SHELL_CACHE = serviceWorkerSource.match(/const CACHE_NAME="(clash-of-izzy-
 if (!SHELL_CACHE) throw new Error("Não foi possível identificar o cache ativo do Service Worker.");
 const RUNTIME_CACHE = "clash-of-izzy-runtime-v1";
 const CACHED_MODEL = "/assets/3d/kenney/castle-kit/Models/GLB%20format/tower-square.glb";
-const PORTAL_COVER = "/assets/brand/eldoria-keep.webp";
+const PORTAL_COVER = "/assets/brand/izzy-download-capa.webp";
 
 test("PWA activates its Service Worker and serves previously cached shell and GLB offline", async ({ page, context }) => {
   // Start on the canonical portal route, not / (instant meta refresh),
   // so SW registration and activation occur in one stable document.
   await page.goto("/portal");
-  await expect(page.locator("h1")).toContainText("GOAT 23");
+  await expect(page.locator("h1")).toContainText("Clash of Izzy");
 
   // The promotional portal never auto-installs the WebView cache. Register it
   // explicitly for this isolated cache/lifecycle regression test.
@@ -83,8 +84,9 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
   expect(shellState.marketRuntime).toBe(true);
   expect(shellState.portalCover).toBe(true);
 
-  const portalEmblem = await page.locator(".hero img").evaluate(image => ({ complete: image.complete, naturalWidth: image.naturalWidth }));
+  const portalEmblem = await page.locator(".hero img").evaluate(image => ({ complete: image.complete, naturalWidth: image.naturalWidth, path: new URL(image.currentSrc).pathname }));
   expect(portalEmblem.complete).toBe(true);
+  expect(portalEmblem.path).toBe(PORTAL_COVER);
   expect(portalEmblem.naturalWidth).toBeGreaterThan(100);
 
   // GLBs are cached at runtime by the existing same-origin Cache API strategy.
@@ -105,7 +107,6 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
   // This proves offline delivery of the shell and an already downloaded model.
   // It does not claim that authenticated gameplay or D1 synchronization work offline.
   await context.setOffline(true);
-
   const offlineModel = await page.evaluate(async url => {
     const response = await fetch(url);
     const bytes = await response.arrayBuffer();
@@ -116,9 +117,13 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
   expect(offlineModel.size).toBe(onlineModel.size);
   const offlineCover = await page.evaluate(async url => {
     const response = await fetch(url);
-    return { ok: response.ok, type: response.headers.get("content-type") };
+    const digest = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+    return { ok: response.ok, type: response.headers.get("content-type"),
+      hash: Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("") };
   }, PORTAL_COVER);
-  expect(offlineCover).toEqual({ ok: true, type: "image/webp" });
+  const sourceCover = await readFile(new URL("../.." + PORTAL_COVER, import.meta.url));
+  const expectedCoverHash = createHash("sha256").update(sourceCover).digest("hex");
+  expect(offlineCover).toEqual({ ok: true, type: "image/webp", hash: expectedCoverHash });
 
   // Fetch the pre-cached offline document through the controlled page. This
   // exercises the Service Worker's Cache-First branch without asking Playwright
