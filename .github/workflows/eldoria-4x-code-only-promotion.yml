@@ -194,8 +194,13 @@ jobs:
           assert c["name"]=="clash-of-izzy" and c["vars"]["ENVIRONMENT"]=="production"
           assert c["d1_databases"][0]["database_id"]=="7e63af59-d9ff-4159-a9cf-b02e35b92605"
           keys="""GAME_4X_SYSTEMS_ENABLED CITY_SPECIAL_BUILDINGS_ENABLED PRODUCTION_CANONICAL_WORLD_ENABLED PRODUCTION_WORLD_COORDINATES_VERIFIED PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED PRODUCTION_MONSTER_HUNTS_ENABLED PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED PRODUCTION_GATHERING_5M_ENABLED PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED WORLD_REALTIME_INVALIDATION_ENABLED""".split()
+          # DV-11 (08/12/2026): wrangler.jsonc now records the live promoted
+          # production state, so the 4X keys are already "true" in the file.
+          # The promotion verifies that state and still writes it explicitly
+          # into the generated deploy config (idempotent), with maintenance
+          # mode on and the approved release SHA. Commercial flags stay closed.
           for k in keys:
-              assert c["vars"][k]=="false"
+              assert c["vars"][k]=="true"
               c["vars"][k]="true"
           for k in """COMMERCIAL_SALES_ENABLED MP_PAYMENTS_ENABLED LEVEL_PACKS_ENABLED LEVEL_PACKS_PUBLIC_ENABLED LEVEL_PACKS_PROPOSED_PRICES_APPROVED NUBANK_PIX_ENABLED NUBANK_PIX_RECEIVER_VERIFIED""".split():
               assert c["vars"][k]=="false"

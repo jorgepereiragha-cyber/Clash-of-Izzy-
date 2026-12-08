@@ -39,9 +39,12 @@ jobs:
           assert.equal(binding.database_id, PRODUCTION_D1_ID);
           const preview = config.previews.d1_databases.find(x => x.binding === "DB");
           assert.notEqual(preview.database_id, binding.database_id);
-          for (const key of ["GAME_4X_SYSTEMS_ENABLED", "LEVEL_PACKS_ENABLED", "LEVEL_PACKS_PUBLIC_ENABLED", "LEVEL_PACKS_PROPOSED_PRICES_APPROVED", "NUBANK_PIX_ENABLED", "NUBANK_PIX_RECEIVER_VERIFIED"]) {
+          for (const key of ["LEVEL_PACKS_ENABLED", "LEVEL_PACKS_PUBLIC_ENABLED", "LEVEL_PACKS_PROPOSED_PRICES_APPROVED", "NUBANK_PIX_ENABLED", "NUBANK_PIX_RECEIVER_VERIFIED"]) {
             assert.equal(config.vars[key], "false", key);
           }
+          // DV-11 (08/12/2026): GAME_4X_SYSTEMS_ENABLED is live-approved
+          // production state ("true" in wrangler.jsonc); it is no longer
+          // asserted "false" here. Only commercial flags stay closed.
           const all = readdirSync("migrations");
           const planned = ["0040_support_packages.sql", "0041_4x_industries_defenses_progression.sql"];
           const selected = [...canonicalBaseline(all), ...CORE_MIGRATIONS, ...planned].sort();

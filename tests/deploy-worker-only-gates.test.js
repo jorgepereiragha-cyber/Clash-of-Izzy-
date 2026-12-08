@@ -16,10 +16,17 @@ test("Worker-only publication requires deliberate manual approval and a protecte
 });
 
 test("Worker-only publication refuses unsafe flags and backend health failures", () => {
-  for(const flag of ["GAME_4X_SYSTEMS_ENABLED","LEVEL_PACKS_ENABLED",
+  // DV-11 (08/12/2026): GAME_4X_SYSTEMS_ENABLED is live-approved production
+  // state and must NOT be in the refuse list — refusing it would block every
+  // deploy of the live configuration. Only commercial flags stay refused.
+  for(const flag of ["LEVEL_PACKS_ENABLED",
     "LEVEL_PACKS_PUBLIC_ENABLED","LEVEL_PACKS_PROPOSED_PRICES_APPROVED"]){
     assert.ok(workflow.includes(flag),flag);
   }
+  const gate = workflow.slice(workflow.indexOf('for (const name of ['),
+    workflow.indexOf('if (vars[name]'));
+  assert.ok(!gate.includes("GAME_4X_SYSTEMS_ENABLED"),
+    "4X must not be in the deploy refuse list: it is live production state");
   assert.match(workflow,/vars\[name\] !== "false"/);
   assert.match(workflow,/res\.status !== 200/);
   assert.match(workflow,/h\.checks\?\.schema!==true/);

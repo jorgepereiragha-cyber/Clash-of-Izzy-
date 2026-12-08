@@ -7,11 +7,12 @@ import {expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestE
 
 const keys=["PRODUCTION_CANONICAL_WORLD_ENABLED","PRODUCTION_WORLD_COORDINATES_VERIFIED","PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED","PRODUCTION_GATHERING_5M_ENABLED","PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED","PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED"];
 const full={ENVIRONMENT:"production",GAME_4X_SYSTEMS_ENABLED:"true",...Object.fromEntries(keys.map(k=>[k,"true"]))};
-test("production defaults remain disabled; new flags cannot leak into preview",()=>{
+test("production flags match live state; new flags cannot leak into preview",()=>{
  const config=JSON.parse(readFileSync(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
- for(const key of keys)assert.equal(config.vars[key],"false");
+ // DV-11 (08/12/2026): the file records live production, where these flags are on.
+ for(const key of keys)assert.equal(config.vars[key],"true");
  for(const fn of [canonicalWorldEnabled,expeditionAccountingEnabled,expeditionHarvestEnabled,expeditionDispatchEnabled,expeditionOverflowAccessEnabled,expeditionOverflowSettlementEnabled]){
-  assert.equal(fn(config.vars),false);
+  assert.equal(fn(config.vars),true);
   assert.equal(fn({...full,ENVIRONMENT:"preview"}),false);
  }
 });
@@ -37,9 +38,10 @@ test("pausing new dispatch preserves settlement, claims and returning troops",()
 
 test("production hunts need audited world and independent settlement; pause keeps marches readable",()=>{
  const config=JSON.parse(readFileSync(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
- for(const key of ["PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED","PRODUCTION_MONSTER_HUNTS_ENABLED"])assert.equal(config.vars[key],"false");
- assert.equal(monsterHuntAccountingEnabled(config.vars),false);
- assert.equal(worldMonstersEnabled(config.vars),false);
+ // DV-11 (08/12/2026): monster-hunt flags are live-on in the file.
+ for(const key of ["PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED","PRODUCTION_MONSTER_HUNTS_ENABLED"])assert.equal(config.vars[key],"true");
+ assert.equal(monsterHuntAccountingEnabled(config.vars),true);
+ assert.equal(worldMonstersEnabled(config.vars),true);
  const active={...full,PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED:"true",PRODUCTION_MONSTER_HUNTS_ENABLED:"true"};
  assert.equal(worldMonstersEnabled(active),true);
  for(const key of ["PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED","PRODUCTION_MONSTER_HUNTS_ENABLED","PRODUCTION_WORLD_COORDINATES_VERIFIED","PRODUCTION_CANONICAL_WORLD_ENABLED","GAME_4X_SYSTEMS_ENABLED"]){
@@ -56,8 +58,9 @@ test("production hunts need audited world and independent settlement; pause keep
 
  test("official accounting blocks new legacy gather admission even during dispatch pause",()=>{
  const cfg=JSON.parse(readFileSync(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
- assert.equal(cfg.vars.CITY_SPECIAL_BUILDINGS_ENABLED,"false");
- assert.equal(legacyGatherAdmissionBlocked(cfg.vars),false);
+ // DV-11 (08/12/2026): city special buildings are live-on in the file.
+ assert.equal(cfg.vars.CITY_SPECIAL_BUILDINGS_ENABLED,"true");
+ assert.equal(legacyGatherAdmissionBlocked(cfg.vars),true);
  assert.equal(legacyGatherAdmissionBlocked(full),true);
  assert.equal(legacyGatherAdmissionBlocked({...full,PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED:"false"}),true);
  assert.equal(legacyGatherAdmissionBlocked({...full,PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED:"false"}),false);

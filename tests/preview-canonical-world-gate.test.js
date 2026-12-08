@@ -23,5 +23,6 @@ test("canonical gate covers new castle allocation, coordinates, sectors and rall
  const cfg=JSON.parse(config);
  assert.equal(cfg.previews.vars.PREVIEW_CANONICAL_WORLD_ENABLED,"false");
  assert.equal(cfg.vars.PREVIEW_CANONICAL_WORLD_ENABLED,undefined);
- assert.equal(cfg.vars.GAME_4X_SYSTEMS_ENABLED,"false");
+ // DV-11 (08/12/2026): the file records live production, where 4X is on.
+ assert.equal(cfg.vars.GAME_4X_SYSTEMS_ENABLED,"true");
 });

@@ -38,9 +38,11 @@ for(const environment of ["production","preview"]) test(environment+" persistent
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM city_special_buildings").get().n,1);
  }finally{sql.close();}
 });
-test("production opt-in is not enabled by the checked-in default",async()=>{
+test("production opt-in matches live production state",async()=>{
  const config=JSON.parse(await readFile(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
- assert.equal(specialCityEnabled(config.vars),false);
+ // DV-11 (08/12/2026): the file records live production, where the city
+ // opt-in is on. The preview default stays off.
+ assert.equal(specialCityEnabled(config.vars),true);
  assert.equal(config.previews.vars.PREVIEW_CITY_SPECIAL_BUILDINGS_ENABLED,"false");
  assert.equal(specialCityEnabled(config.previews.vars),false);
 });

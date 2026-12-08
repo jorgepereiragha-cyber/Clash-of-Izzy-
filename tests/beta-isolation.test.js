@@ -86,7 +86,8 @@ test("the beta config never binds either existing D1 and intercepts all asset re
   assert.equal(betaConfig.vars.INVITE_ONLY, "true");
   assert.equal(betaConfig.vars.BETA_LIVE_PAYMENTS_APPROVED, "false");
   assert.equal(betaConfig.vars.GAME_4X_SYSTEMS_ENABLED, "true");
-  assert.equal(prodConfig.vars.GAME_4X_SYSTEMS_ENABLED, "false");
+  // DV-11 (08/12/2026): production 4X is live-approved, so the file records "true".
+  assert.equal(prodConfig.vars.GAME_4X_SYSTEMS_ENABLED, "true");
   assert.notEqual(betaConfig.d1_databases[0].database_id, prodConfig.d1_databases[0].database_id);
   assert.notEqual(betaConfig.d1_databases[0].database_id, prodConfig.previews.d1_databases[0].database_id);
   // The contract must remain valid before AND after real beta D1 provisioning.

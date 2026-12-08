@@ -188,14 +188,40 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Stage exact Preview migration profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          import d1_preview_candidate_schema as candidate
+          # The raw migrations/ directory also holds production history
+          # (0054_civilizations, 0055_mailbox_hunt_loot) and beta-only files
+          # (0042/0043/0044). Applying it as-is would corrupt the reviewed
+          # Preview profile, so stage exactly the reviewed set instead.
+          # Non-candidate branches keep the previous behavior.
+          if Path("migrations/0054_hero_summon_pity.sql").is_file():
+              base = json.loads(Path("wrangler.preview-migrations.jsonc").read_text())
+              db = next(x for x in base["d1_databases"] if x["binding"] == "PREVIEW_DB")
+              folder = Path(os.environ["RUNNER_TEMP"]) / "preview-migrations"
+              config = candidate.stage_config(folder, db)
+          else:
+              config = Path("wrangler.preview-migrations.jsonc")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as output:
+              output.write("PREVIEW_STAGED_CONFIG=" + str(config) + "\n")
+          print("Preview migrations staged at " + str(config))
+          PYTHON
+
       - name: Show pending Preview migrations (read-only)
-        run: npx wrangler --config wrangler.preview-migrations.jsonc d1 migrations list PREVIEW_DB --remote
+        run: npx wrangler --config "$PREVIEW_STAGED_CONFIG" d1 migrations list PREVIEW_DB --remote
 
       - name: Apply migrations to isolated Preview D1 only
-        run: npx wrangler --config wrangler.preview-migrations.jsonc d1 migrations apply PREVIEW_DB --remote
+        run: npx wrangler --config "$PREVIEW_STAGED_CONFIG" d1 migrations apply PREVIEW_DB --remote
 
       - name: Verify Preview migration status after apply
-        run: npx wrangler --config wrangler.preview-migrations.jsonc d1 migrations list PREVIEW_DB --remote
+        run: npx wrangler --config "$PREVIEW_STAGED_CONFIG" d1 migrations list PREVIEW_DB --remote
 
       - name: Verify exact candidate Preview after apply
         shell: bash

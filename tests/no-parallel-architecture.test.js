@@ -30,14 +30,28 @@ test("um Worker, um D1 de producao e um PWA canonicos", () => {
 test("migracoes novas possuem numeracao exclusiva sem renumerar historico D1", () => {
   // Numeracoes repetidas ate 0036 sao legado ja versionado: NUNCA renomear/apagar
   // migracoes potencialmente aplicadas. Conferir apenas inclusoes novas.
+  // Excecao auditada (DV-10, 08/12/2026): o prefixo 0054 e compartilhado por
+  // exatamente dois arquivos, ambos registrados no D1 pelo nome completo
+  // (0054_civilizations.sql, aplicado na producao em 2026-12-06, e
+  // 0054_hero_summon_pity.sql, da candidata). Nenhum dos dois pode ser
+  // renomeado sem quebrar o ledger; qualquer terceiro arquivo 0054 continua
+  // sendo rejeitado.
+  const AUDITED_DUPLICATE_VERSIONS = new Map([
+    [54, ["0054_civilizations.sql", "0054_hero_summon_pity.sql"]],
+  ]);
   const filenames = readdirSync(new URL("migrations/", root))
     .filter(filename => /^\d{4}_.+\.sql$/.test(filename));
   const seen = new Map();
   for (const filename of filenames) {
     const version = Number(filename.slice(0, 4));
     if (version < 37) continue;
-    assert.equal(seen.has(version), false,
-      "Versao D1 duplicada: " + filename + " e " + seen.get(version));
+    if (seen.has(version)) {
+      const audited = AUDITED_DUPLICATE_VERSIONS.get(version);
+      const pair = [seen.get(version), filename].sort();
+      assert.deepEqual(pair, audited,
+        "Versao D1 duplicada: " + filename + " e " + seen.get(version));
+      continue;
+    }
     seen.set(version, filename);
   }
   assert.equal(seen.get(39), "0039_support_orders.sql");

@@ -51,7 +51,8 @@ jobs:
           assert.equal(db.database_id,process.env.DB_ID);
           assert.notEqual(config.previews.d1_databases.find(x=>x.binding==="DB").database_id,db.database_id);
           assert.equal(config.vars.ENVIRONMENT,"production");
-          for(const name of ["GAME_4X_SYSTEMS_ENABLED","COMMERCIAL_SALES_ENABLED","MP_PAYMENTS_ENABLED","LEVEL_PACKS_ENABLED","LEVEL_PACKS_PUBLIC_ENABLED","LEVEL_PACKS_PROPOSED_PRICES_APPROVED","NUBANK_PIX_ENABLED","NUBANK_PIX_RECEIVER_VERIFIED"]) assert.equal(config.vars[name],"false",name);
+          for(const name of ["COMMERCIAL_SALES_ENABLED","MP_PAYMENTS_ENABLED","LEVEL_PACKS_ENABLED","LEVEL_PACKS_PUBLIC_ENABLED","LEVEL_PACKS_PROPOSED_PRICES_APPROVED","NUBANK_PIX_ENABLED","NUBANK_PIX_RECEIVER_VERIFIED"]) assert.equal(config.vars[name],"false",name);
+          assert.equal(config.vars.GAME_4X_SYSTEMS_ENABLED,"true","GAME_4X_SYSTEMS_ENABLED must match live production (DV-11)");
           const planned=["0040_support_packages.sql","0041_4x_industries_defenses_progression.sql"];
           const files=readdirSync("migrations");
           assert.deepEqual(files.filter(n=>/^004[01]_.*\.sql$/.test(n)).sort(),planned);
@@ -153,7 +154,8 @@ jobs:
           assert.equal(db.database_id,process.env.DB_ID);
           assert.notEqual(config.previews.d1_databases.find(x=>x.binding==="DB").database_id,db.database_id);
           assert.equal(config.vars.ENVIRONMENT,"production");
-          for(const name of ["GAME_4X_SYSTEMS_ENABLED","COMMERCIAL_SALES_ENABLED","MP_PAYMENTS_ENABLED","LEVEL_PACKS_ENABLED","LEVEL_PACKS_PUBLIC_ENABLED","LEVEL_PACKS_PROPOSED_PRICES_APPROVED","NUBANK_PIX_ENABLED","NUBANK_PIX_RECEIVER_VERIFIED"]) assert.equal(config.vars[name],"false",name);
+          for(const name of ["COMMERCIAL_SALES_ENABLED","MP_PAYMENTS_ENABLED","LEVEL_PACKS_ENABLED","LEVEL_PACKS_PUBLIC_ENABLED","LEVEL_PACKS_PROPOSED_PRICES_APPROVED","NUBANK_PIX_ENABLED","NUBANK_PIX_RECEIVER_VERIFIED"]) assert.equal(config.vars[name],"false",name);
+          assert.equal(config.vars.GAME_4X_SYSTEMS_ENABLED,"true","GAME_4X_SYSTEMS_ENABLED must match live production (DV-11)");
           const planned=["0040_support_packages.sql","0041_4x_industries_defenses_progression.sql"];
           const files=readdirSync("migrations");
           assert.deepEqual(files.filter(n=>/^004[01]_.*\.sql$/.test(n)).sort(),planned);

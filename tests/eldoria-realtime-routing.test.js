@@ -130,9 +130,10 @@ test("production invalidation requires explicit opt-in on both sender and room",
   assert.equal((await room.fetch(new Request("https://external.example/world-changed",{method:"POST"}))).status,405);
  }
 });
-test("production defaults keep world invalidation disabled",async()=>{
+test("production keeps world invalidation enabled (live state)",async()=>{
  const config=JSON.parse(await readFile(new URL("../wrangler.jsonc",import.meta.url),"utf8"));
- assert.equal(config.vars.WORLD_REALTIME_INVALIDATION_ENABLED,"false");
+ // DV-11 (08/12/2026): the file records live production, where invalidation is on.
+ assert.equal(config.vars.WORLD_REALTIME_INVALIDATION_ENABLED,"true");
 });
 
 test("preview world invalidation is disabled by default and does not configure production",async()=>{
@@ -140,5 +141,6 @@ test("preview world invalidation is disabled by default and does not configure p
  assert.equal(config.previews.vars.PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED,"false");
  assert.equal(config.vars.PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED,undefined);
  assert.notEqual(config.previews.d1_databases[0].database_id,config.d1_databases[0].database_id);
- assert.equal(config.vars.WORLD_REALTIME_INVALIDATION_ENABLED,"false");
+ // DV-11 (08/12/2026): production invalidation is live-on in the file.
+ assert.equal(config.vars.WORLD_REALTIME_INVALIDATION_ENABLED,"true");
 });

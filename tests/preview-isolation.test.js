@@ -29,7 +29,7 @@ test("package scripts expose local and explicit remote Preview migrations", asyn
   assert.doesNotMatch(pkg.scripts.deploy, /preview-migrations/);
 });
 
-test("preview expedition switches are explicit, default-off and absent in production", async () => {
+test("preview expedition switches are explicit, default-off and absent in production; production switches match live state", async () => {
   const config=JSON.parse(await read("wrangler.jsonc"));
   const {expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestEnabled}=await import("../resource-expedition-accounting.js");
   const preview=config.previews.vars;
@@ -37,9 +37,14 @@ test("preview expedition switches are explicit, default-off and absent in produc
     assert.equal(preview[key],"false",key);
     if(key.startsWith("PREVIEW_"))assert.equal(Object.hasOwn(config.vars,key),false,key);
   }
-  for(const env of [preview,config.vars]){
+  for(const env of [preview]){
     assert.equal(expeditionAccountingEnabled(env),false);
     assert.equal(expeditionDispatchEnabled(env),false);
     assert.equal(expeditionHarvestEnabled(env),false);
   }
+  // DV-11 (08/12/2026): production vars record the live state, where the
+  // production expedition switches are on.
+  assert.equal(expeditionAccountingEnabled(config.vars),true);
+  assert.equal(expeditionDispatchEnabled(config.vars),true);
+  assert.equal(expeditionHarvestEnabled(config.vars),true);
 });
