@@ -2,11 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-test("homepage redireciona para o portal, sem link para jogar no navegador", async () => {
-  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /http-equiv="refresh" content="0;url=\/portal\.html"/);
-  assert.match(html, /href="\/portal\.html"/);
-  assert.doesNotMatch(html, /id="play-now"|href="\.\/kingdom\.html"/);
+test("homepage exibe a capa oficial e só oferece o APK validado, sem jogar no navegador", async () => {
+  const [html, portal] = await Promise.all(["../index.html", "../portal.html"].map(
+    path => readFile(new URL(path, import.meta.url), "utf8")));
+  assert.doesNotMatch(html, /http-equiv="refresh"|mailto:|type="email"|<form\b/i);
+  const nav = html.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.equal(nav, '<a href="/">Clash of Izzy</a>');
+  assert.match(html, /srcset="\/assets\/brand\/izzy-download-capa\.webp"/);
+  assert.match(html, /id="download-apk" aria-disabled="true"/);
+  assert.equal((html.match(/id="download-apk"/g)||[]).length, 1);
+  assert.doesNotMatch(html, /id="play-now"|href="(?:\.\/|\/)?(?:kingdom|world|arena|account|market)\.html"/);
+  const downloadScript = page => page.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(downloadScript(html));
+  assert.equal(downloadScript(html), downloadScript(portal));
 });
 
 test("central do reino consome estado e melhorias pela API autenticada", async () => {
