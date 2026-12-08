@@ -8,7 +8,7 @@ test('matching local metadata is not launch approval',()=>{
  const r=auditParity(ok);
  assert.equal(r.status,'NO_DIVERGENCE_IN_SUPPLIED_METADATA'); assert.equal(r.launchAuthorized,false);
 });
-test('refuses removal of all twelve active gameplay flags and a payment change',()=>{
+test('refuses removal of all thirteen active gameplay flags and a payment change',()=>{
  const candidateVars={...ok.candidateVars,...Object.fromEntries(LIVE_FLAGS.map(k=>[k,'false'])),NUBANK_PIX_ENABLED:'true'};
  const r=auditParity({...ok,candidateVars});
  assert.equal(r.status,'BLOCKED'); assert.deepEqual(r.gameplayWouldBeDisabled,LIVE_FLAGS);
@@ -27,11 +27,18 @@ test('refuses incomplete exports and non-production profiles',()=>{
  assert(r.blockers.includes('migration_inventory_not_verified'));
  assert(r.blockers.includes('versions_not_pinned'));
  assert(r.blockers.includes('incorrect_candidate_profile'));
- assert.equal(r.activeUnknown.length,12);
+ assert.equal(r.activeUnknown.length,13);
 });
 test('does not approve silent activation of a disabled feature',()=>{
  const activeVars={...flags,[LIVE_FLAGS[0]]:'false'};
  const r=auditParity({...ok,activeVars});
  assert.equal(r.status,'BLOCKED');
  assert.deepEqual(r.gameplayWouldBeNewlyEnabled,[LIVE_FLAGS[0]]);
+});
+test('refuses an omitted civilization flag even if the twelve legacy switches match',()=>{
+ const candidateVars={...ok.candidateVars}; delete candidateVars.CIVILIZATION_ENABLED;
+ const r=auditParity({...ok,candidateVars});
+ assert.equal(r.status,'BLOCKED');
+ assert.deepEqual(r.gameplayWouldBeDisabled,['CIVILIZATION_ENABLED']);
+ assert.equal(r.launchAuthorized,false);
 });
