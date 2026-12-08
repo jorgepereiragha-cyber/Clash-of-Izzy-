@@ -11,7 +11,7 @@ test("site oficial e portal de propaganda compartilham marca real sem rotas de j
   ]);
   assert.equal(portal,publicPortal);
   assert.equal(publicCss,theme);
-  for(const text of ['class="hero"','class="gallery"',"Clash of",'class="golden"',"--gold:#f5d893","@media(max-width:44rem)"]){
+  for(const text of ['class="hero"','izzy-download-capa.webp',"Clash of Izzy",'class="golden"',"--gold:#f5d893","@media(max-width:44rem)"]){
     assert.ok(portal.includes(text),text);
   }
   assert.match(portal,/id="download-apk" aria-disabled="true"/);
