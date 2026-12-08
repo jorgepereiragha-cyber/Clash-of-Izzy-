@@ -121,3 +121,18 @@ test("24-hour release evidence requires 86400 seconds at 900, without weakening 
  last.toEpochMs-=1000;
  assert.equal(classifyCapacitySequence(rows,strict).status,"INCONCLUSIVO");
 });
+
+
+test("reject impossible distinct account totals beyond each stage population",()=>{
+ for(const stage of [100,300,600,900]){
+  const row=wave(stage,0);
+  const cfg=readCapacityConfig({...env,PLAYERS:String(stage)});
+  assert.equal(classifyCapacityEvidence(row.evidence,cfg).status,"PASS");
+  for(const key of ["barrierAccounts","minimumActiveAccounts","successfulDistinctReconnects"]){
+   const result=classifyCapacityEvidence({...row.evidence,[key]:stage+1},cfg);
+   assert.equal(result.status,"INCONCLUSIVO",key+" at "+stage);
+   assert.match(result.reasons.join(" "),/Distinct account count exceeds/);
+   assert.equal(result.launchAuthorized,false);
+  }
+ }
+});
