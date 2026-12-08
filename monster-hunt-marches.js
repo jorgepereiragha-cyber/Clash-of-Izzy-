@@ -109,12 +109,14 @@ export function monsterHuntSettlement(db, march, { kingdomId, token, resolvedAt,
       SELECT ?,strftime('%Y-%m-%d','now'),1 WHERE ${won} AND ? >= 20
       ON CONFLICT(kingdom_id,day) DO UPDATE SET elder_kills=elder_kills+1`)
       .bind(kingdomId, level, id, ...claimed),
+    // O livro-razão registra só o que foi pago: recompensa zero não vira
+    // linha (monstros nv 1–18 não pagam pedra nem gemas; Anciãos pagam).
     db.prepare(`INSERT INTO resource_ledger(kingdom_id,resource,amount,reason)
-      SELECT ?,'food',?,'caça de Eldoria' WHERE ${won} UNION ALL
-      SELECT ?,'wood',?,'caça de Eldoria' WHERE ${won} UNION ALL
-      SELECT ?,'stone',?,'caça de Eldoria' WHERE ${won} UNION ALL
-      SELECT ?,'gems',?,'caça de Eldoria' WHERE ${won}`)
-      .bind(kingdomId, rewardFood, id, ...claimed, kingdomId, rewardWood, id, ...claimed,
-        kingdomId, rewardStone, id, ...claimed, kingdomId, rewardGems, id, ...claimed),
+      SELECT ?,'food',?,'caça de Eldoria' WHERE ${won} AND ? > 0 UNION ALL
+      SELECT ?,'wood',?,'caça de Eldoria' WHERE ${won} AND ? > 0 UNION ALL
+      SELECT ?,'stone',?,'caça de Eldoria' WHERE ${won} AND ? > 0 UNION ALL
+      SELECT ?,'gems',?,'caça de Eldoria' WHERE ${won} AND ? > 0`)
+      .bind(kingdomId, rewardFood, id, ...claimed, rewardFood, kingdomId, rewardWood, id, ...claimed, rewardWood,
+        kingdomId, rewardStone, id, ...claimed, rewardStone, kingdomId, rewardGems, id, ...claimed, rewardGems),
   ];
 }

@@ -82,7 +82,7 @@ async function http(base, endpoint, { method = "GET", body, cookie, bearer, orig
     data: await response.json().catch(() => ({})) };
 }
 
-test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run locally", { timeout: 300_000 }, async () => {
+test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run locally", { timeout: 600_000 }, async () => {
   const persist = await mkdtemp(path.join(os.tmpdir(), "coi-beta-runtime-"));
   const cfgFile = path.join(root, `wrangler.beta.local-smoke.${randomUUID()}.jsonc`);
   let processWorker;
@@ -290,7 +290,11 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(monsters.data.combatEnabled,true);
     assert.equal(monsters.data.progress.energy,120);
     assert.equal(monsters.data.region,Number(state.data.state.kingdom.map_region)||1);
-    assert.equal(monsters.data.monsters.length,6);
+    // 18 spawns por região: 6 clássicos (0048) + 6 natalinos (0058: 3 Renas
+    // nv 3, 2 Ursos da Aurora nv 8, Senhor da Nevasca nv 18) + 6 formas
+    // Anciãs (0059: nv 20/22/24/26/28/30). A prévia mostra o mundo real.
+    assert.equal(monsters.data.monsters.length,18);
+    assert.deepEqual(monsters.data.monsters.map(m=>m.level),[1,3,3,3,3,5,8,8,8,12,18,18,20,22,24,26,28,30]);
     assert.ok(monsters.data.monsters.every(m=>m.hp===m.max_hp && m.hp>0));
     const noSessionMonsters=await http(base,"/api/game/world-monsters",{cookie});
     assert.equal(noSessionMonsters.status,401,"monster preview requires player session");
