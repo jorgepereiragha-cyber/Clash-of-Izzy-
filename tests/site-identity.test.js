@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 import { VIP_HEROES, VIP_SALES_LOCK } from "../vip-shop-catalog.js";
+
+import { DAILY_PACKAGES } from "../daily-package-offers.js";
+import { MASTER_PACK_NAME } from "../master-pack.js";
 
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 
@@ -69,4 +73,20 @@ test("a vitrine usa o nome oficial sem trocar as chaves já gravadas", () => {
   assert.ok(legacyKeys.length > 0);
   for (const hero of legacyKeys) assert.equal(hero.pantheon, "Clash of Izzy", hero.key);
   assert.equal(VIP_SALES_LOCK.enabled, false);
+});
+
+test("Arena usa a marca nova para os pacotes sem alterar as chaves de pedidos", async () => {
+  const arena = await read("arena.html");
+  const source = arena.match(/function catalogDisplayName\(name\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(source);
+  const display = runInNewContext(source + "\ncatalogDisplayName");
+  const original = [...DAILY_PACKAGES.map(pack => pack.name), MASTER_PACK_NAME];
+  const expected = ["Inicial", "Diário", "Premium Diário", "Master"].map(
+    suffix => "Pacote " + suffix + " do Clash of Izzy");
+  assert.deepEqual(original.map(display), expected);
+  for (const key of original) assert.match(key, / de Eldoria$/);
+  assert.equal(display("Skin de castelo"), "Skin de castelo");
+  assert.match(arena, /title\.textContent=catalogDisplayName\(pack\.name\)/);
+  assert.match(arena, /label\.textContent=.*catalogDisplayName\(item\.name\)/);
+  assert.match(arena, /requestOfficialPurchase\(item,item\.productKind,b\)/);
 });

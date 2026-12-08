@@ -760,6 +760,10 @@ async function requestOfficialPurchase(item,kind,button){
   button.textContent='Tentar pagamento novamente';
  }
 }
+// Só a apresentação muda. IDs e nomes gravados continuam válidos para pedidos antigos.
+function catalogDisplayName(name){
+ return String(name??'').replace(/^(Pacote (?:Inicial|Diário|Premium Diário|Master)) de Eldoria$/, '$1 do Clash of Izzy');
+}
 async function loadCatalog(){
  const box=document.getElementById('catalog');
  try{
@@ -774,7 +778,7 @@ async function loadCatalog(){
    box.append(note);
    for(const pack of info.packages||[]){
     const card=document.createElement('article');card.className='storeCard';
-    const title=document.createElement('strong');title.textContent=pack.name;
+    const title=document.createElement('strong');title.textContent=catalogDisplayName(pack.name);
     const detail=document.createElement('p');detail.className='muted';
     const resources=pack.levelPack?.resources||pack.bonus?.resources||{};
     const names={food:'comida',wood:'madeira',stone:'pedra',iron:'ferro',gold:'ouro'};
@@ -793,7 +797,7 @@ async function loadCatalog(){
   if(!entries.length){box.textContent='Nenhum item cadastrado no catálogo neste momento.';return}
   for(const item of entries){
    const b=document.createElement('button');const label=document.createElement('span');const detail=document.createElement('small');const price=document.createElement('b');
-   label.textContent=(item.levelPack?'Pacote '+item.levelPack.phase:item.kind)+' · '+item.name;
+   label.textContent=(item.levelPack?'Pacote '+item.levelPack.phase:item.kind)+' · '+catalogDisplayName(item.name);
    const resources=item.levelPack?.resources||{};
    const resourceNames={wood:'madeira',food:'comida',stone:'pedra',iron:'ferro',gold:'ouro'};
    const resourceText=Object.entries(resources).filter(([,qty])=>Number(qty)>0)
