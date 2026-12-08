@@ -91,7 +91,7 @@ test("identidade oficial usa capa VIP responsiva sem ativar download inexistente
   assert.match(publicHtml,/class="hero"/);
   assert.doesNotMatch(publicHtml,/class="gallery"/);
   assert.match(publicHtml,/@media\(max-width:44rem\)/);
-  assert.match(publicHtml,/src="\/assets\/brand\/izzy-banner-loja-vip-herois.webp"/);
+  assert.ok(publicHtml.includes('src="/assets/art/izzy-banner-loja-vip-herois.webp"'));
   const banner=await readFile(new URL("../public-portal/assets/art/izzy-banner-loja-vip-herois.webp",import.meta.url));
   assert.deepEqual(banner,await readFile(new URL("../assets/art/izzy-banner-loja-vip-herois.webp",import.meta.url)));
   assert.equal(banner.subarray(8,12).toString(),"WEBP");
@@ -153,7 +153,7 @@ test("Clash of Izzy preserves mirrored portals and official installer validation
  assert.match(a,/clash-of-izzy-android\.apk/);
  assert.match(a,/aria-disabled="true"/);
  assert.equal(JSON.parse(manifest).name,"Clash of Izzy");
- assert.ok(android.includes('android:label="\\${appLabel}"'.replace("\\\\","")));
+ assert.ok(android.includes('android:label="${appLabel}"'));
  assert.match(gradle,/appLabel: 'Clash of Izzy'/);
  assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
  assert.match(a,/>Baixar APK Android<\/a>/);
