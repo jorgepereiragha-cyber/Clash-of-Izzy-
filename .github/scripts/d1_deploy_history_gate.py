@@ -1,8 +1,19 @@
-"""Read-only validation of a D1 migration ledger against the checked-out files."""
+"""Read-only validation of a D1 migration ledger against an expected profile."""
+
 from pathlib import Path
 
 
-def validate_history(payload, migrations_dir):
+def validate_history(payload, migrations_dir, expected):
+    """Validate an applied D1 migration ledger against an expected profile.
+
+    ``expected`` is the set of migration filenames the target environment
+    must have applied (for production deploys, the 55-file production
+    profile: numeric prefix <= 53 except 0042/0043/0044, plus
+    0054_civilizations.sql and 0055_mailbox_hunt_loot.sql).
+    ``migrations_dir`` is still read so ledger names absent from the
+    checkout are rejected. Returns ``(applied, pending)`` where ``pending``
+    is the sorted list of expected migrations not yet applied.
+    """
     if not isinstance(payload, dict) or payload.get("success") is not True:
         raise ValueError("D1 history request unsuccessful")
     result = payload.get("result")
@@ -19,6 +30,9 @@ def validate_history(payload, migrations_dir):
     names = [row["name"] for row in rows]
     if len(names) != len(set(names)):
         raise ValueError("Duplicate migration ledger entries")
+    if not isinstance(expected, (set, frozenset, list, tuple)) or not expected:
+        raise ValueError("Expected migration profile is empty or invalid")
+    expected = set(expected)
     local = {path.name for path in Path(migrations_dir).glob("*.sql") if path.is_file()}
     if not local:
         raise ValueError("No checked-out SQL migrations")
@@ -26,4 +40,7 @@ def validate_history(payload, migrations_dir):
     unknown = sorted(applied - local)
     if unknown:
         raise ValueError("Applied migration names absent from checkout: " + repr(unknown))
-    return applied, sorted(local - applied)
+    unexpected = sorted(applied - expected)
+    if unexpected:
+        raise ValueError("Applied migrations outside the expected profile: " + repr(unexpected))
+    return applied, sorted(expected - applied)
