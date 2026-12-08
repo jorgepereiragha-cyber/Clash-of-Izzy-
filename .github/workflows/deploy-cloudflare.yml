@@ -182,7 +182,8 @@ jobs:
             "0040_support_packages.sql",
             "0042_level_packs_p1_p8.sql",
             "0043_fix_vip_catalog.sql",
-            "0044_reconcile_level_packs.sql"
+            "0044_reconcile_level_packs.sql",
+            "0061_vip_promotion_50.sql"
           }
           pending=commercial-applied
           if pending:
