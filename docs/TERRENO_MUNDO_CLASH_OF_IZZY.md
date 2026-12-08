@@ -1,4 +1,4 @@
-# Eldoria — terreno visual incremental
+# Clash of Izzy — terreno visual incremental
 
 - Continuidade de cores por vértice, margens de rio e agrupamentos determinísticos de árvores no renderer existente.
 - Rio com duas faixas de geometria seguindo o relevo em vez de um tubo de altura fixa encoberto pelo chão; preserva posições e tempo de marcha.

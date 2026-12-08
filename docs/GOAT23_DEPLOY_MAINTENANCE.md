@@ -1,4 +1,4 @@
-# Trava de manutenção para deploy do GOAT 23
+# Trava de manutenção para deploy do Clash of Izzy
 
 Este patch não ativa manutenção, não migra D1, não publica Worker e não altera pagamentos.
 

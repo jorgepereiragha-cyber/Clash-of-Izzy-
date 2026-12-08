@@ -103,7 +103,6 @@ Arte original gerada para o GOAT 23, 07/12/2026 (sem referência a COK/mod):
 Arte original gerada para o GOAT 23, 07/12/2026 (sem referência a COK/mod):
 
 - `assets/art/goat23-altar-convocacao.webp` — Altar de Convocação.
-- `assets/art/goat23-revelacao-dourada.webp` — Revelação dourada.
 
 Pity (suave a partir de 70, duro em 90) e banners são proposta de design e
 dependem de decisão do dono do jogo e de implementação no Worker

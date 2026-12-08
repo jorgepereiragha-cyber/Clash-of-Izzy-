@@ -1,9 +1,9 @@
-# Eldoria — integração incremental do cliente Android próprio
+# Clash of Izzy — integração incremental do cliente Android próprio
 
 Os quatro arquivos de referência descrevem 164 entradas (150 nomes distintos identificados, 12 UNKNOWN e dois nomes repetidos). Não demonstram implementação completa, formato binário SFS, licença de distribuição de cliente de terceiros ou compatibilidade em execução. Nenhum APK, arte, Lua ou Java de terceiros é incorporado.
 
 ## Primeira entrega
-POST /api/game/nickname/availability, com a sessão existente do jogador e JSON {"nickName":"Eldoria"}. O Worker aplica limites por jogador e rede e consulta o registro canônico player_nicknames no D1. Retorna {"cmd":"user.check.nickName","params":{"nickName":"Eldoria","available":true}} se disponível; conflito retorna 409 e E100001. A consulta é indicativa; somente a ação set_nickname existente pode efetivar o nome e resolver concorrência. Erros de autenticação, rate limit e falhas HTTP externas ao handler seguem o contrato HTTP atual; não alegar equivalência com mensagens binárias SFS.
+POST /api/game/nickname/availability, com a sessão existente do jogador e JSON {"nickName":"ComandanteIzzy"}. O Worker aplica limites por jogador e rede e consulta o registro canônico player_nicknames no D1. Retorna {"cmd":"user.check.nickName","params":{"nickName":"ComandanteIzzy","available":true}} se disponível; conflito retorna 409 e E100001. A consulta é indicativa; somente a ação set_nickname existente pode efetivar o nome e resolver concorrência. Erros de autenticação, rate limit e falhas HTTP externas ao handler seguem o contrato HTTP atual; não alegar equivalência com mensagens binárias SFS.
 
 ## Cinco operações de entrada
 | Operação | Estado / destino |
@@ -17,4 +17,4 @@ POST /api/game/nickname/availability, com a sessão existente do jogador e JSON 
 O contrato original informa somente parte dos campos; não retornar sucesso fictício nem criar segundo banco. O servidor atual é Workers/D1/Durable Objects, não SmartFoxServer 2X. Caso o cliente próprio precise de SFS, um runtime compatível separado e licenciado deve ser homologado, com autenticação, framing, TLS e persistência definidos. Não substituir o Worker atual por um JAR.
 
 ## Homologação
-Executar node --test tests/eldoria-nickname-availability.test.js, CI completa, teste D1 local e preview autenticado com duas contas sintéticas, concorrência na gravação do nome e teste físico do APK próprio. Não há deploy, alteração de flags, migração ou pagamento nesta PR.
+Executar node --test tests/nickname-availability.test.js, CI completa, teste D1 local e preview autenticado com duas contas sintéticas, concorrência na gravação do nome e teste físico do APK próprio. Não há deploy, alteração de flags, migração ou pagamento nesta PR.

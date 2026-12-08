@@ -1,12 +1,12 @@
-# GOAT 23: padrão visual do jogo, do mapa e da forja
+# Clash of Izzy — padrão visual do jogo, mapa e forja
 
 ## Referências e decisões
 
-O site do GOAT 23 é a referência de arte: metal envelhecido, luz quente, pedra texturizada, vegetação escura e silhuetas limpas. O objetivo é reconhecer cada peça, criatura ou castelo no próprio jogo. Não se copia arte nem interface de terceiros.
+O site do Clash of Izzy é a referência de arte: metal envelhecido, luz quente, pedra texturizada, vegetação escura e silhuetas limpas. O objetivo é reconhecer cada peça, criatura ou castelo no próprio jogo. Não se copia arte nem interface de terceiros.
 
 - [Clash of Kings, Elex](https://apps.apple.com/us/app/clash-of-kings-cok/id945274928): caça de feras e eventos dão propósito ao mapa; o Trono precisa ser fácil de encontrar e distinguir de um castelo normal.
-- [Rise of Kingdoms, Lilith](https://apps.apple.com/us/app/rise-of-kingdoms/id1354260888): o zoom contínuo conecta visão de reino, cidade e alvo. No GOAT 23, cada escala precisa revelar informação útil sem deslocar coordenadas ou destinos.
-- [Lords Mobile, IGG](https://apps.apple.com/ke/app/lords-mobile-kingdom-wars/id1071976327): a interface da caça no mapa merece tratamento próprio. No GOAT 23, o alvo deve ter silhueta e nível reconhecíveis no mapa; vida, custo, prontidão e expedição ficam no bestiário e no painel de formação.
+- [Rise of Kingdoms, Lilith](https://apps.apple.com/us/app/rise-of-kingdoms/id1354260888): o zoom contínuo conecta visão de reino, cidade e alvo. No Clash of Izzy, cada escala precisa revelar informação útil sem deslocar coordenadas ou destinos.
+- [Lords Mobile, IGG](https://apps.apple.com/ke/app/lords-mobile-kingdom-wars/id1071976327): a interface da caça no mapa merece tratamento próprio. No Clash of Izzy, o alvo deve ter silhueta e nível reconhecíveis no mapa; vida, custo, prontidão e expedição ficam no bestiário e no painel de formação.
 
 ## O que existia e o que mudou na candidata
 

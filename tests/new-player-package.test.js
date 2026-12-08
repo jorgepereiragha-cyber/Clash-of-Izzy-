@@ -10,7 +10,7 @@ import {
 } from "../new-player-package.js";
 
 const root = new URL("../", import.meta.url);
-const pkg = JSON.parse(readFileSync(new URL("new-player-package.json", root), "utf8"));
+const pkg = JSON.parse(readFileSync(new URL("docs/new-player-package.design.json", root), "utf8"));
 const migration0060 = readFileSync(new URL("migrations/0060_new_player_founder.sql", root), "utf8");
 
 // D1 mínimo sobre SQLite em memória: prepare/bind/run/first/all + batch.

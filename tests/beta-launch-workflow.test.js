@@ -92,11 +92,11 @@ test("reconciled candidate preserves nickname asset isolation and SHA for beta",
  const worker=readFileSync(new URL("../worker.js",import.meta.url),"utf8");
  for(const path of ["../.assetsignore","../.assetsignore.beta"]){
   const ignore=readFileSync(new URL(path,import.meta.url),"utf8");
-  assert.ok(ignore.split(/\r?\n/).includes("eldoria-nickname-availability.js"));
+  assert.ok(ignore.split(/\r?\n/).includes("nickname-availability.js"));
  }
  assert.ok(worker.includes('if(url.pathname==="/api/game/nickname/availability")'));
  assert.ok(worker.includes('releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"'));
- assert.ok(workflow.includes("'beta/**' eldoria-nickname-availability.js; do"));
+ assert.ok(workflow.includes("'beta/**' nickname-availability.js; do"));
 });
 
 test("beta publication accepts the definitive brand and rejects a stale or mixed app label",()=>{

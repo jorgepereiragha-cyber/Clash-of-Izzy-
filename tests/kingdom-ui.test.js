@@ -6,9 +6,9 @@ test("homepage exibe a capa oficial e só oferece o APK validado, sem jogar no n
   const [html, portal] = await Promise.all(["../index.html", "../portal.html"].map(
     path => readFile(new URL(path, import.meta.url), "utf8")));
   assert.doesNotMatch(html, /http-equiv="refresh"|mailto:|type="email"|<form\b/i);
-  const nav = html.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-  assert.equal(nav, '<a href="/">Clash of Izzy</a>');
-  assert.match(html, /srcset="\/assets\/brand\/izzy-download-capa\.webp"/);
+  assert.doesNotMatch(html, /<nav\b/);
+  assert.match(html, /<title>Clash of Izzy Oficial<\/title>/);
+  assert.match(html, /src="\/assets\/art\/izzy-banner-loja-vip-herois\.webp"/);
   assert.match(html, /id="download-apk" aria-disabled="true"/);
   assert.equal((html.match(/id="download-apk"/g)||[]).length, 1);
   assert.doesNotMatch(html, /id="play-now"|href="(?:\.\/|\/)?(?:kingdom|world|arena|account|market)\.html"/);

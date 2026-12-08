@@ -60,12 +60,14 @@ test("Core Loop validation is read-only unless a separately confirmed training r
 });
 
 
-test("README documents the manual production gate and current main cache version", async () => {
+test("README documents the manual production gate and the source of the cache version", async () => {
   const readme = await readFile(resolve(root, "README.md"), "utf8");
   assert.match(readme, /## Deploy manual protegido/);
   assert.match(readme, /workflow_dispatch/);
   assert.match(readme, /confirm_production/);
   assert.match(readme, /Um push para `main` executa a CI de qualidade, não o deploy de produção/);
-  assert.match(readme, /cache atual do Service Worker na branch `main` auditada é v26/);
+  assert.match(readme, /versão do cache do Service Worker está em \[`sw\.js`\]\(sw\.js\)/);
+  const sw = await readFile(resolve(root, "sw.js"), "utf8");
+  assert.match(sw, /const CACHE_NAME="clash-of-izzy-shell-v[1-9]\d*";/);
   assert.doesNotMatch(readme, /## Deploy automático/);
 });

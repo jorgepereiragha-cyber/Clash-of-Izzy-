@@ -1,6 +1,6 @@
 import { deploymentMaintenanceEnabled } from "./deployment-maintenance.js";
-import { worldInvalidationEnabled } from "./scripts/eldoria-realtime-routing.js";
-// Sala realtime compartilhada de Eldoria. D1/Worker continuam autoritativos para o estado do jogo.
+import { worldInvalidationEnabled } from "./scripts/realtime-routing.js";
+// Sala realtime compartilhada do Clash of Izzy. D1/Worker continuam autoritativos para o estado do jogo.
 const MAX_CONNECTIONS = 200;
 const REALTIME_TICKET_TTL_MS = 30_000;
 const PLAYER_ID_PATTERN = /^izzy_[a-f0-9]{32}$/;

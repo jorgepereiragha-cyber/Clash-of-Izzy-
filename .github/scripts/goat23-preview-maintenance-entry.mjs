@@ -1,5 +1,5 @@
 import core from "../../worker.js";
-import { EldoriaRoom as CoreRoom } from "../../eldoria-room.js";
+import { EldoriaRoom as CoreRoom } from "../../realtime-room.js";
 
 // ONLY the dedicated, authenticated Preview service uses this entry point.
 // The instrumentation table is deliberately separate from all game tables.

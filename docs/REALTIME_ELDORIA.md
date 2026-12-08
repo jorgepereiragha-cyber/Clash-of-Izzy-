@@ -1,4 +1,4 @@
-# Realtime de Eldoria — fundação segura
+# Clash of Izzy — fundação segura do realtime
 
 ## Arquitetura
 

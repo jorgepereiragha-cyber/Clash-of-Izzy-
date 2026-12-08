@@ -1,4 +1,4 @@
-// Eldoria: advisory nickname check against the authoritative D1 registry.
+// Clash of Izzy: advisory nickname check against the authoritative D1 registry.
 // The existing set_nickname action remains the only writer and resolves races.
 export async function checkNicknameAvailability(db, playerId, rawNickname) {
   if (typeof playerId !== "string" || !playerId) {
