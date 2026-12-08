@@ -206,3 +206,7 @@ christmas-preview-policy.js
 # Android art sources and internal integration notes are not game web assets.
 android/**
 integration/**
+
+# Bundled server configuration; the browser uses the Worker API instead.
+christmas-event.json
+promocao-vip-50.json
