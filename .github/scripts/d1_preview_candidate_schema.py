@@ -13,6 +13,18 @@ CANDIDATE = (
 )
 RETRY_MIGRATION = "0065_march_scheduler_retry.sql"
 CANDIDATE_WITH_RETRY = (*CANDIDATE, RETRY_MIGRATION)
+# 0066 corrige as CHECKs da caça (0049/0050) para a escada completa até
+# o nível 30; sem ela, nenhuma caçada Anciã acima de 18 pode ser
+# despachada nem assentada. Terceiro perfil revisado, empilhado sobre
+# o retry: a prévia pode estar em CANDIDATE, em CANDIDATE_WITH_RETRY
+# (antes da 0066) ou no perfil completo.
+LADDER_MIGRATION = "0066_monster_hunt_ladder_checks.sql"
+CANDIDATE_WITH_LADDER = (*CANDIDATE_WITH_RETRY, LADDER_MIGRATION)
+# 0067 cria map_exploration_claims, a fonte de verdade dos degraus de
+# exploração do mapa (a fiação referenciava a tabela, que não existia).
+# Quarto perfil revisado, empilhado sobre a escada.
+EXPLORATION_MIGRATION = "0067_map_exploration_claims.sql"
+CANDIDATE_WITH_EXPLORATION = (*CANDIDATE_WITH_LADDER, EXPLORATION_MIGRATION)
 RETRY_TABLE = "march_scheduler_retry"
 SKIP_SCHEMA = {"table:d1_migrations", "table:_cf_KV"}
 EMPTY_TABLES = (
@@ -40,7 +52,7 @@ def connect_reference():
 
 def checkout_profile():
     extra = tuple(sorted(f.name for f in (pre.ROOT / "migrations").glob("*.sql") if f.name[:4] > "0053"))
-    free.require(extra in (CANDIDATE, CANDIDATE_WITH_RETRY), "Candidate migration list no longer matches the reviewed profile")
+    free.require(extra in (CANDIDATE, CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION), "Candidate migration list no longer matches the reviewed profile")
     return extra
 
 def apply_candidate_locally(db, profile=None):
@@ -66,7 +78,7 @@ def schema_without_platform_tables(query):
 def expected_full_profile(profile=None):
     target = checkout_profile()
     profile = target if profile is None else profile
-    free.require(profile in (CANDIDATE, target), "Unreviewed candidate profile")
+    free.require(profile in (CANDIDATE, CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, target), "Unreviewed candidate profile")
     with connect_reference() as local:
         apply_candidate_locally(local, profile)
         q = reader(local)
@@ -88,7 +100,7 @@ def inspect_profile(query, profile):
     free.require(not drift, "Preview schema drift: " + ", ".join(drift))
     free.require(query(free.SEEDS) == expected_seeds, "Preview monster seeds differ from candidate")
     counts = {name: query(sql)[0]["total"] for name, sql in EMPTY_QUERIES.items()}
-    if profile == CANDIDATE_WITH_RETRY:
+    if profile in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION):
         counts[RETRY_TABLE] = query(RETRY_EMPTY_QUERY)[0]["total"]
     free.require(all(count == 0 for count in counts.values()), "Preview must not contain players or payment data")
     return {"history": history, "counts": counts, "profile": "candidate"}
@@ -99,9 +111,18 @@ def inspect_before_prepare(query):
     history = [row["name"] for row in query(pre.HISTORY)]
     if not free.expected_history(history, True):
         n = len(CANDIDATE)
-        if target == CANDIDATE_WITH_RETRY and tuple(history[-n:]) == CANDIDATE and free.expected_history(history[:-n], True):
-            result = inspect_profile(query, CANDIDATE)
-            return {**result, "profile": "candidate-before-retry"}
+        if tuple(history[-n:]) == CANDIDATE and free.expected_history(history[:-n], True):
+            if target in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION):
+                result = inspect_profile(query, CANDIDATE)
+                return {**result, "profile": "candidate-before-retry"}
+        m = len(CANDIDATE_WITH_RETRY)
+        if target in (CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION) and tuple(history[-m:]) == CANDIDATE_WITH_RETRY and free.expected_history(history[:-m], True):
+            result = inspect_profile(query, CANDIDATE_WITH_RETRY)
+            return {**result, "profile": "candidate-before-ladder"}
+        p = len(CANDIDATE_WITH_LADDER)
+        if target == CANDIDATE_WITH_EXPLORATION and tuple(history[-p:]) == CANDIDATE_WITH_LADDER and free.expected_history(history[:-p], True):
+            result = inspect_profile(query, CANDIDATE_WITH_LADDER)
+            return {**result, "profile": "candidate-before-exploration"}
         return inspect_candidate(query)
     with connect_reference() as baseline:
         reference = reader(baseline)
@@ -146,7 +167,7 @@ def self_test():
         db.execute("DROP TABLE unexpected_table")
         target = checkout_profile()
         apply_candidate_locally(db, CANDIDATE)
-        if target == CANDIDATE_WITH_RETRY:
+        if target in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION):
             reject("exact free baseline")
             assert inspect_before_prepare(q)["profile"] == "candidate-before-retry"
             db.execute("CREATE TABLE unexpected_table (id INTEGER PRIMARY KEY)")
@@ -158,7 +179,15 @@ def self_test():
                 raise AssertionError("Drift in seven-migration profile accepted")
             db.execute("DROP TABLE unexpected_table")
             apply_candidate_locally(db, (RETRY_MIGRATION,))
+            if target in (CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION):
+                assert inspect_before_prepare(q)["profile"] == "candidate-before-ladder"
+                apply_candidate_locally(db, (LADDER_MIGRATION,))
+            if target == CANDIDATE_WITH_EXPLORATION:
+                assert inspect_before_prepare(q)["profile"] == "candidate-before-exploration"
+                apply_candidate_locally(db, (EXPLORATION_MIGRATION,))
             # Even a synthetic retry record must be rejected before remote preparation.
+            # (Só depois do perfil completo: antes disso, o histórico incompleto
+            # falha primeiro e esconderia a violação de FK.)
             db.execute("PRAGMA foreign_keys=OFF")
             db.commit()
             db.execute("PRAGMA foreign_keys=OFF")
