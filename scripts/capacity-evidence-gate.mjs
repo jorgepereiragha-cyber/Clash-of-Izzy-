@@ -51,6 +51,7 @@ export function classifyCapacityEvidence(e,c){
  if(!e.d1||!["statementsPerSecond","rowsWrittenPerSecond","batchesPerSecond","serviceP95Ms","writesPerActivePlayerSecond"].every(k=>validN(e.d1[k]))||!validCount(e.d1.overloadErrors)||e.workerDoMetricsVerified!==true)missing.push("Missing D1/Worker/DO measurements");
  const endpoints=["/api/game/state","/api/game/action","/api/realtime/eldoria/ticket"];
  if(!e.endpoints||!endpoints.every(k=>triple(e.endpoints[k])&&validCount(e.endpoints[k].samples)&&e.endpoints[k].samples>0)||!triple(e.heartbeat)||!validCount(e.heartbeat.samples)||e.heartbeat.samples===0)missing.push("Missing endpoint or heartbeat percentiles");
+ if(["barrierAccounts","minimumActiveAccounts","successfulDistinctReconnects"].some(k=>e[k]>c.players))missing.push("Distinct account count exceeds configured stage population");
  if(missing.length)return result("INCONCLUSIVO",missing);
  if(e.plannedAttempts===0||e.attempts===0||e.errors>e.attempts||e.attempts>e.plannedAttempts)return result("INCONCLUSIVO",["Invalid attempt denominator"]);
  const fails=[];
