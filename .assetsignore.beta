@@ -20,6 +20,7 @@ castle-catalog.js
 monster-catalog.js
 skin-catalog.js
 troop-catalog.js
+troop-tiers.js
 skin-sets.js
 package.json
 

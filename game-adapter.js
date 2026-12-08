@@ -58,9 +58,10 @@ function makeStack(row, side, index, rulesVersion=1) {
   const rule = UNIT_RULES[row.unit_type] || UNIT_RULES.militia;
   const quantity = clamp(Math.floor(Number(row.quantity) || 0), 0, rulesVersion===2?200000:100000);
   // Never reinterpret a troop as another tier: combat keeps the real tier.
-  // A missing tier still means T1 (legacy rows); any other value must be an
-  // integer in 1-19, so T20 is rejected instead of being clamped to T19.
-  const tier = row.tier === undefined || row.tier === null ? 1 : row.tier;
+  // Only an absent tier (undefined) still means T1 (legacy rows); null is
+  // not a legacy value and must be rejected like any other non-integer, so
+  // T20 (and null) is rejected instead of being clamped or defaulted.
+  const tier = row.tier === undefined ? 1 : row.tier;
   if (!Number.isSafeInteger(tier) || tier < 1 || tier > 19) throw new Error("Nível de tropa inválido: esperado 1 a 19.");
   const hpPerUnit = rule.hp * tier;
   return {

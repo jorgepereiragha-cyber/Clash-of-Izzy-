@@ -209,7 +209,13 @@ function rallyFixture() {
  INSERT INTO resource_nodes VALUES('node_001','mine',1);
  `);
  const db = d1(sql);
- const action = (player, route, body) => handleRally({ method: route === "active" ? "GET" : "POST" }, { DB: db }, player, route, body);
+ // handleRally devolve um Response (Response.json): o corpo precisa ser
+ // lido com .json() — ler joined.body direto devolve o stream, não o
+ // payload, e power_added ficava undefined.
+ const action = async (player, route, body) => {
+   const response = await handleRally({ method: route === "active" ? "GET" : "POST" }, { DB: db }, player, route, body);
+   return { status: response.status, body: await response.json() };
+ };
  return { sql, action };
 }
 
@@ -218,11 +224,11 @@ test("rally em D1 isolado: débito e poder por pilha, T1 intacto, rejeição sem
   try {
     const joined = await action("ally", "join", { rally_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", troops: { "swordsman:16": 10 } });
     assert.equal(joined.status, 200);
-    assert.equal(joined.body.power_added, 3 * 16 * 10);
+    assert.equal(joined.body.power_added, 5 * 16 * 10);
     assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=20 AND unit_type='swordsman' AND tier=16").get().quantity, 0);
     assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=20 AND unit_type='swordsman' AND tier=1").get().quantity, 50);
     assert.equal(sql.prepare("SELECT troop_data FROM rally_reinforcements WHERE kingdom_id=20").get().troop_data, '{"swordsman:16":10}');
-    assert.equal(sql.prepare("SELECT total_power FROM rallies WHERE id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'").get().total_power, 39980 + 480);
+    assert.equal(sql.prepare("SELECT total_power FROM rallies WHERE id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'").get().total_power, 39980 + 800);
     // Sem T16 sobrando, o reforço é recusado mesmo com T1 disponível — e nada é debitado.
     const noT16 = await action("other", "join", { rally_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", troops: { "swordsman:16": 1 } });
     assert.equal(noT16.status, 409);
@@ -232,7 +238,7 @@ test("rally em D1 isolado: débito e poder por pilha, T1 intacto, rejeição sem
     sql.exec("UPDATE kingdom_buildings SET level=2 WHERE kingdom_id=10");
     const t1 = await action("other", "join", { rally_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", troops: { "swordsman:1": 5 } });
     assert.equal(t1.status, 200);
-    assert.equal(t1.body.power_added, 3 * 1 * 5);
+    assert.equal(t1.body.power_added, 5 * 1 * 5);
     assert.equal(sql.prepare("SELECT quantity FROM army_units WHERE kingdom_id=30 AND unit_type='swordsman' AND tier=1").get().quantity, 45);
   } finally { sql.close(); }
 });

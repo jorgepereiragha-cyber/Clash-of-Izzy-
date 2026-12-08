@@ -101,7 +101,9 @@ export function simulateAngelDeathAttack({ army, castleLevel = 1, heroLevel = 1,
     + clamp(Number(dragonLevel) || 1, 1, 100) * 0.002
     + clamp(Number(militaryLevel) || 0, 0, 30) * 0.01
     + clamp(Number(attackBonusPercent) || 0, 0, 30) / 100;
-  const damage = Math.max(1, Math.floor(totalPower * bonus * 18));
+  // totalPower já inclui o tier (poder base x tier); o fator é 9, não 18:
+  // com 18 o dano saía dobrado (T1: 365 em vez de 182; T16: 5840 em vez de 2920).
+  const damage = Math.max(1, Math.floor(totalPower * bonus * 9));
   let random = Number(seed) >>> 0;
   const nextRandom = () => {
     random = (Math.imul(random ^ (random >>> 15), 1 | random) + 0x6d2b79f5) | 0;

@@ -72,7 +72,10 @@ test("castle faction pennant stays independent of equipped cosmetic skin",async(
 
 test("march composition accepts only canonical positive server unit counts",()=>{
  assert.deepEqual(readMarchComposition('{"archer":12,"knight":3,"mage":0,"ram":-1,"__proto__":5,"unknown":10}'),[{type:"archer",tier:1,count:12},{type:"knight",tier:1,count:3}]);
- assert.deepEqual(readMarchComposition('{"knight:16":4,"knight:1":2,"militia:20":1,"archer":3}'),[{type:"militia",tier:1,count:3},{type:"archer",tier:1,count:3},{type:"knight",tier:1,count:2},{type:"knight",tier:16,count:4}].sort((a,b)=>["militia","swordsman","spearman","archer","crossbowman","cavalry","knight","mage","catapult","ram","trebuchet"].indexOf(a.type)-["militia","swordsman","spearman","archer","crossbowman","cavalry","knight","mage","catapult","ram","trebuchet"].indexOf(b.type)||a.tier-b.tier));
+ assert.deepEqual(readMarchComposition('{"knight:16":4,"knight:1":2,"militia":3,"archer":3}'),[{type:"militia",tier:1,count:3},{type:"archer",tier:1,count:3},{type:"knight",tier:1,count:2},{type:"knight",tier:16,count:4}].sort((a,b)=>["militia","swordsman","spearman","archer","crossbowman","cavalry","knight","mage","catapult","ram","trebuchet"].indexOf(a.type)-["militia","swordsman","spearman","archer","crossbowman","cavalry","knight","mage","catapult","ram","trebuchet"].indexOf(b.type)||a.tier-b.tier));
+ // T20 é rejeitado (a expectativa antiga pedia uma pilha "militia:20" que
+ // não existe em nenhuma entrada: nem pilha T20 nem contagem 3 dela).
+ assert.deepEqual(readMarchComposition('{"militia:20":1}'),[]);
  for(const bad of [null,"bad","[]",{"archer":"10"},{"archer":1.2},{"archer":Infinity}])assert.deepEqual(readMarchComposition(bad),[]);
  assert.deepEqual(planMarchRepresentatives('{"ram":1,"archer":10,"knight":2}',3),["archer","knight","ram"]);
  assert.deepEqual(planMarchRepresentatives('{"mage":1}',3),["mage"]);

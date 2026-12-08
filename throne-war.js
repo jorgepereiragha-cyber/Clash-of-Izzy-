@@ -63,7 +63,7 @@ export function throneCombat(attackerPower,defenderPower){
   const attack=Number(attackerPower),defense=Number(defenderPower);
   if(!Number.isSafeInteger(attack)||!Number.isSafeInteger(defense)||
      attack<1||defense<1)throw Error("Poder de combate inválido");
-  return {won:attack>=defense,attackPower:attack,defenderPower:defense};
+  return {won:attack>=defense,attackerPower:attack,defenderPower:defense};
 }
 export function mayCoronate(throne,openedAt,now=new Date()){
   const cycle=Number(throne?.occupation_cycle);
@@ -180,20 +180,20 @@ export async function assaultThrone(env,kingdom,body,now=new Date()){
     "casualties_json,attacker_power,defender_power,won) "+
     "SELECT ?,?,?,?,?,?,?,?,?,? WHERE changes()=?"
   ).bind(realmId,timeline.cycle,kingdomId,Number(membership.alliance_id),requestId,unitsJson,
-    lossesJson,combat.attackPower,combat.defenderPower,combat.won?1:0,types);
+    lossesJson,combat.attackerPower,combat.defenderPower,combat.won?1:0,types);
   const capture=env.DB.prepare(
     "UPDATE realm_thrones SET occupying_alliance_id=?,occupying_kingdom_id=?, "+
     "occupied_since=?,occupation_cycle=?,occupying_power=?,revision=revision+1 "+
     "WHERE realm_id=? AND revision=? AND ?=1 AND changes()=1 "+
     "AND EXISTS(SELECT 1 FROM throne_assaults WHERE kingdom_id=? AND request_id=?)"
   ).bind(Number(membership.alliance_id),kingdomId,timestamp,timeline.cycle,
-    combat.attackPower,realmId,Number(row.revision),combat.won?1:0,kingdomId,requestId);
+    combat.attackerPower,realmId,Number(row.revision),combat.won?1:0,kingdomId,requestId);
   const record=env.DB.prepare(
     "INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) "+
     "SELECT ?,'throne_assault',? WHERE changes()=1 AND EXISTS "+
     "(SELECT 1 FROM throne_assaults WHERE kingdom_id=? AND request_id=?)"
   ).bind(kingdomId,JSON.stringify({realmId,won:combat.won,cycle:timeline.cycle,
-    losses,attackerPower:combat.attackPower,defenderPower:combat.defenderPower}),kingdomId,requestId);
+    losses,attackerPower:combat.attackerPower,defenderPower:combat.defenderPower}),kingdomId,requestId);
   try{
     // Chain the fresh INSERT through its event record into capture. A historical
     // request_id must never authorize any new side effect on replay.
