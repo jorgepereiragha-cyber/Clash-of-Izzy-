@@ -11,9 +11,9 @@ import {calculateHuntDamage,huntAttackBonusPercent} from "./monster-hunt-policy.
 import {MONSTER_ENTRIES,monsterApex,monsterEntry} from "./monster-catalog.js";
 import {commanderProfile} from "./commander-profile.js";
 import { guardTerritoryAttackSettlement } from "./territory-attack-settlement.js";
-export { EldoriaRoom } from "./eldoria-room.js";
-import { notifyWorldChanged, notifyCommittedRallyMutation } from "./scripts/eldoria-world-notify.js";
-import {worldInvalidationEnabled, shardForPlayerId, roomNameForShard, parseRealtimeShard } from "./scripts/eldoria-realtime-routing.js";
+export { EldoriaRoom } from "./realtime-room.js";
+import { notifyWorldChanged, notifyCommittedRallyMutation } from "./scripts/world-notify.js";
+import {worldInvalidationEnabled, shardForPlayerId, roomNameForShard, parseRealtimeShard } from "./scripts/realtime-routing.js";
 import { simulateBattle, calculateMarchDuration, applyUnitLosses, combatRulesVersion } from "./game-adapter.js";
 import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,hospitalHealCost,hospitalAdmission } from "./hospital-policy.js";
 import { scienceEnabled,SCIENCE_CATALOG,sciencePercent,scienceRequirement,scienceDuration,scienceView,scienceUpgradeCost,hospitalScienceCapacity,imperialScienceCap,imperialCombatBonuses } from "./castle-science.js";

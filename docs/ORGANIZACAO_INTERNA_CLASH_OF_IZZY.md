@@ -1,0 +1,20 @@
+# Clash of Izzy — organização interna e remoção controlada
+
+Única identidade pública: Clash of Izzy Oficial. Único projeto: Clash of Izzy. Aplicar a todo o sistema a regra: remover o que não tem consumidor comprovado; migrar o que é usado; manter compatibilidade durante a transição. Nenhuma publicação por esta revisão.
+
+| Área | Tratamento |
+|---|---|
+| Site/portal | Título oficial único; manter a separação de hosts e a verificação do APK. Campanha alternativa removida da árvore ativa. |
+| Worker/realtime | Nomes de módulos internos atualizados; classe `EldoriaRoom`, binding `ELDORIA_ROOM`, IDs de salas, rotas, subprotocolo e migração do Durable Object preservados por compatibilidade. Não criar novo namespace nem migrar estado sem ensaio. |
+| D1/economia | Preservar histórico de migrações, chaves persistidas, idempotência e contratos públicos; revisar duplicação sem apagar tabelas/dados. |
+| Artes e interface | Carregamento sob demanda, orçamento de bytes e memória; preservar paths estáticos ainda consumidos por caches e APKs antigos até prova de substituição. |
+| Castelos/heróis/tropas/dragões/alianças/eventos | Manter todos os sistemas e seus testes; consolidar implementações só com equivalência de regras, concorrência e persistência comprovada. |
+| Android/autenticação | Preservar applicationId, assinatura, sessão, códigos de erro, URLs e OAuth; homologar upgrade físico. |
+| CI e segurança | Workflows mortos removidos, gates preservados. Nomes/IDs de checks e referências cruzadas devem ser auditados antes de novos renomes. |
+| Documentação | Atualizar documentação vigente; manter registros históricos necessários à auditoria e recuperação. |
+
+## Critério de conclusão
+
+Para cada exclusão ou migração: registrar consumidor, referências, razão, diff, teste de regressão e rollback. Verificar CI do SHA exato, Preview isolado, caches, duas contas com coleta 5M e replay, D1, 900 CCU/24h, p95 ≤ 300 ms, erro < 0,1% e Android físico ≥ 30 FPS. Comercial continua desligado. Código aprovado em CI não equivale a deploy ou homologação remota.
+
+A auditoria inicial de inventário não equivale a uma prova de ausência de referências dinâmicas. Contratos legados restantes devem ser migrados com compatibilidade explícita, nunca substituídos globalmente por texto.

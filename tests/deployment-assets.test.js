@@ -44,7 +44,7 @@ test("Worker-only modules stay in the Worker bundle and out of public static ass
 });
 
 test("Durable Object source must not leak via public static hosting", () => {
-  assert.ok(ignore.split("\n").some(line => line.trim() === "eldoria-room.js"));
+  assert.ok(ignore.split("\n").some(line => line.trim() === "realtime-room.js"));
 });
 
 test("staging load probe is excluded from public assets", () => {
@@ -77,7 +77,7 @@ test("maintenance shell scripts and server-side invalidation never ship as stati
  for(const source of [ignore,betaIgnore]){
   const rules=new Set(source.split(/\r?\n/));
   assert.ok(rules.has("scripts/*.sh"));
-  assert.ok(rules.has("scripts/eldoria-world-notify.js"));
+  assert.ok(rules.has("scripts/world-notify.js"));
  }
 });
 

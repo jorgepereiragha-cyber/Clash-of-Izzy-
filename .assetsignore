@@ -90,7 +90,7 @@ scripts/validate-3d-assets.js
 scripts/validate-core-loop.sh
 
 # Durable Object server implementation must not be a public static asset.
-eldoria-room.js
+realtime-room.js
 
 scripts/staging-load-smoke.mjs
 scripts/cloudflare-remote-audit.mjs
@@ -100,7 +100,7 @@ android-sideload/**
 package-lock.json
 
 # Server-only presence shard selection must not be publicly served.
-scripts/eldoria-realtime-routing.js
+scripts/realtime-routing.js
 # Exclude additional Worker-only modules from the public static asset root.
 city-layout-rules.js
 intermediate-production.js
@@ -156,7 +156,7 @@ resource-expedition-overflow.js
 
 # Keep maintenance scripts and server-only invalidation code out of browser uploads.
 scripts/*.sh
-scripts/eldoria-world-notify.js
+scripts/world-notify.js
 
 # Server-only nickname availability module.
 nickname-availability.js

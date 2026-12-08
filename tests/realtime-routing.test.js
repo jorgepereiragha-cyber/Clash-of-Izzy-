@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { ELDORIA_ROOM_SHARDS, shardForPlayerId, roomNameForShard, parseRealtimeShard }
-  from "../scripts/eldoria-realtime-routing.js";
+  from "../scripts/realtime-routing.js";
 
 test("1,000 synthetic identities spread evenly across eight presence rooms", () => {
   assert.equal(ELDORIA_ROOM_SHARDS, 8);
@@ -45,11 +45,11 @@ test("Worker binds only vetted rooms, protects tickets, and supports old clients
   assert.match(worker, /getAll\("room"\)\.length>1/);
   assert.match(worker, /roomNameForShard\(shard\)/);
   assert.match(client, /"\?room=" \+ room/);
-  assert.ok(ignore.split("\n").some(line => line.trim() === "scripts/eldoria-realtime-routing.js"));
+  assert.ok(ignore.split("\n").some(line => line.trim() === "scripts/realtime-routing.js"));
 });
 
 test("committed rally mutations invalidate all beta rooms without leaking state",async()=>{
- const {notifyCommittedRallyMutation}=await import("../scripts/eldoria-world-notify.js");
+ const {notifyCommittedRallyMutation}=await import("../scripts/world-notify.js");
  const calls=[];
  const env={ENVIRONMENT:"beta",ELDORIA_ROOM:{idFromName:name=>name,get:name=>({fetch:async req=>{calls.push({name,method:req.method,path:new URL(req.url).pathname,body:await req.text()});return new Response(null,{status:204});}})}};
  const success=new Response("receipt",{status:201});
@@ -65,7 +65,7 @@ test("committed rally mutations invalidate all beta rooms without leaking state"
 });
 
 test("a failed realtime room cannot turn a committed rally into a failed receipt", async () => {
- const {notifyCommittedRallyMutation}=await import("../scripts/eldoria-world-notify.js");
+ const {notifyCommittedRallyMutation}=await import("../scripts/world-notify.js");
  const attempted=[];
  const env={ENVIRONMENT:"beta",ELDORIA_ROOM:{
   idFromName:name=>name,
@@ -86,8 +86,8 @@ test("a failed realtime room cannot turn a committed rally into a failed receipt
 
 
 test("300 simulated sockets receive one world invalidation each across eight shards",async()=>{
- const {EldoriaRoom}=await import("../eldoria-room.js");
- const {notifyWorldChanged}=await import("../scripts/eldoria-world-notify.js");
+ const {EldoriaRoom}=await import("../realtime-room.js");
+ const {notifyWorldChanged}=await import("../scripts/world-notify.js");
  const groups=new Map(Array.from({length:ELDORIA_ROOM_SHARDS},(_,i)=>[roomNameForShard(i),[]]));
  groups.set(roomNameForShard(null),[]);
  const received=Array.from({length:300},()=>[]);
@@ -113,9 +113,9 @@ test("300 simulated sockets receive one world invalidation each across eight sha
 
 
 test("production invalidation requires explicit opt-in on both sender and room",async()=>{
- const {worldInvalidationEnabled}=await import("../scripts/eldoria-realtime-routing.js");
- const {notifyWorldChanged}=await import("../scripts/eldoria-world-notify.js");
- const {EldoriaRoom}=await import("../eldoria-room.js");
+ const {worldInvalidationEnabled}=await import("../scripts/realtime-routing.js");
+ const {notifyWorldChanged}=await import("../scripts/world-notify.js");
+ const {EldoriaRoom}=await import("../realtime-room.js");
  for(const [vars,enabled] of [[{ENVIRONMENT:"production"},false],[{ENVIRONMENT:"production",WORLD_REALTIME_INVALIDATION_ENABLED:"false"},false],[{ENVIRONMENT:"production",WORLD_REALTIME_INVALIDATION_ENABLED:true},false],[{ENVIRONMENT:"preview",WORLD_REALTIME_INVALIDATION_ENABLED:"true"},false],[{ENVIRONMENT:"preview"},false],[{ENVIRONMENT:"preview",PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED:"false"},false],[{ENVIRONMENT:"preview",PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED:true},false],[{ENVIRONMENT:"preview",PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED:"true"},true],[{ENVIRONMENT:"production",PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED:"true"},false],[{ENVIRONMENT:"production",WORLD_REALTIME_INVALIDATION_ENABLED:"true"},true],[{ENVIRONMENT:"beta"},true]]){
   assert.equal(worldInvalidationEnabled(vars),enabled);
   const messages=[];
