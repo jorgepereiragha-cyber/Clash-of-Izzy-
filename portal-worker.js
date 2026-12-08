@@ -3,7 +3,7 @@
 // Canonical asset allowlist, shared with the CI and protected deployment audit.
 export const PORTAL_ASSET_PATHS = Object.freeze([
   "/portal.html", "/apoie.html", "/favicon.svg",
-  "/styles/coi-theme.css", "/assets/brand/hero-emblem.svg", "/assets/brand/royal-king.webp",
+  "/styles/coi-theme.css", "/assets/brand/royal-king.webp",
   "/assets/art/izzy-banner-loja-vip-herois.webp",
   "/assets/art/heroes/izzy-arthelion-aurendal.webp", "/assets/art/heroes/izzy-meridran-astrolume.webp",
   "/assets/art/heroes/izzy-kharzun-ventobravo.webp"

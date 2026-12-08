@@ -12,7 +12,8 @@ test("o inventário do portal contém a arte Clash of Izzy mas não telas de jog
  for(const key of ["king","worldmap","city","hero","download-capa"]) {
   assert.ok(!PORTAL_ASSET_PATHS.includes("/assets/brand/izzy-"+key+".webp"));
  }
- assert.ok(PORTAL_ASSET_PATHS.includes("/assets/art/izzy-banner-loja-vip-herois.webp"));
+ assert.ok(!PORTAL_ASSET_PATHS.includes("/assets/brand/hero-emblem.svg"));
+ for (const path of ["/assets/art/izzy-banner-loja-vip-herois.webp", "/assets/art/heroes/izzy-arthelion-aurendal.webp", "/assets/art/heroes/izzy-meridran-astrolume.webp", "/assets/art/heroes/izzy-kharzun-ventobravo.webp"]) assert.ok(PORTAL_ASSET_PATHS.includes(path));
  for(const path of ["/market.html","/world.html","/kingdom.html","/beta-access.html","/api/game/state","/sw.js"])
   assert.ok(!PORTAL_ASSET_PATHS.includes(path));
 });

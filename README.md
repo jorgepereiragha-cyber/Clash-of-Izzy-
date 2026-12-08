@@ -12,7 +12,7 @@ Jogo de estratégia medieval com interface Web 3D, API em Cloudflare Workers e p
 - **Verificação:** [GitHub Actions](https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/actions) e [saúde do jogo](https://clash-of-izzy.jorgepereiragha.workers.dev/api/health). Um commit na `main` não comprova que está em produção.
 - **Histórico e recuperação:** [notas de versão](docs/RELEASE_NOTES.md) e [protocolo de publicação segura](docs/PROTOCOLO_RELEASE_SEGURO_2026-11-22.md).
 
-Use **Clash of Izzy** nos nomes exibidos. Preserve os identificadores persistidos, as migrações aplicadas, URLs consumidas pelo APK e os nomes de bindings até existir um plano explícito de compatibilidade e reversão. As cópias do portal servidas por Workers distintos devem continuar equivalentes.
+Use **Clash of Izzy** como única identidade do projeto e **Clash of Izzy Oficial** como título do site. [Diretrizes vigentes](docs/DECISOES_CLASH_OF_IZZY.md) substituem decisões de identidade e campanhas anteriores; material histórico não autoriza lançamento nem reintrodução de conteúdo descontinuado. Preserve os identificadores persistidos, as migrações aplicadas, URLs consumidas pelo APK e os nomes de bindings até existir um plano explícito de compatibilidade e reversão. As cópias do portal servidas por Workers distintos devem continuar equivalentes.
 
 A versão do cache do Service Worker está em [`sw.js`](sw.js), a fonte de verdade para o código publicado.
 

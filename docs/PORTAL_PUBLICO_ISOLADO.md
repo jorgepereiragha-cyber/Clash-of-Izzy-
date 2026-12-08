@@ -6,8 +6,7 @@ oferece download do APK oficial Android**. Não contém jogo, login, WebSocket,
 loja, painel administrativo, PWA ou endpoints de pagamento.
 
 ## Implementação
-- `portal-worker.js` aceita somente GET/HEAD e permite os cinco caminhos
-  promocionais (HTML, CSS, favicon e emblema). Todas as outras URLs, inclusive
+- `portal-worker.js` aceita somente GET/HEAD e permite exclusivamente os caminhos do inventário vigente: página oficial, CSS, favicon, capa e retratos oficiais, e página de apoio com arte social preservada enquanto seus contratos forem necessários. Todas as outras URLs, inclusive
   `/kingdom.html`, `/api/*`, `/sw.js` e `/manifest.json`, são recusadas.
 - `wrangler.portal.jsonc` cria **outro Worker**, `clash-of-izzy-portal`,
   com diretório estático **isolado** `public-portal/`. Não tem acesso
@@ -20,8 +19,7 @@ loja, painel administrativo, PWA ou endpoints de pagamento.
 ## Publicação controlada
 1. Executar os testes `node --test tests/portal-isolation.test.js`
    e o pipeline normal; revisar propaganda e links.
-2. Em homologação, publicar **somente o portal**, separadamente:
-   `npx wrangler --config wrangler.portal.jsonc deploy`.
+2. Homologar primeiro em ambiente isolado. Publicar **somente o portal** pelo workflow manual protegido `publicar-portal-cloudflare.yml`, na main aprovada, sem publicar o jogo ou escrever no D1.
    Verificar o endereço atribuído ao Worker e confirmar que
    `/kingdom.html` e `/api/game/state` retornam 404.
 3. Apontar o domínio público de marketing ao novo Worker

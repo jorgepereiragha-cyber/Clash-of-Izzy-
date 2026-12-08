@@ -28,7 +28,7 @@ test("portal isolado redireciona a raiz para a propaganda, sem abrir o jogo", as
 
 test("portal isolado só publica os arquivos essenciais de marketing",async()=>{
   const env=mockEnv();
-  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/hero-emblem.svg","/assets/brand/royal-king.webp","/assets/art/izzy-banner-loja-vip-herois.webp","/assets/art/heroes/izzy-arthelion-aurendal.webp","/assets/art/heroes/izzy-meridran-astrolume.webp","/assets/art/heroes/izzy-kharzun-ventobravo.webp"];
+  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/royal-king.webp","/assets/art/izzy-banner-loja-vip-herois.webp","/assets/art/heroes/izzy-arthelion-aurendal.webp","/assets/art/heroes/izzy-meridran-astrolume.webp","/assets/art/heroes/izzy-kharzun-ventobravo.webp"];
   for(const path of allow){
     const response=await portalWorker.fetch(req(path),env);
     assert.equal(response.status,200,path);
@@ -43,7 +43,7 @@ test("links diretos de jogo, API, loja e PWA não são entregues pelo portal pú
     "/market.html","/events.html","/alliance.html","/sw.js","/manifest.json",
     "/api/game/state","/api/health","/api/store/checkout","/api/realtime/eldoria",
     "/worker.js","/hero-catalog.js","/assets/art/heroes/portraits.svg",
-    "/assets/brand/izzy-king.webp","/assets/brand/izzy-worldmap.webp","/assets/brand/izzy-city.webp","/assets/brand/izzy-hero.webp","/assets/brand/izzy-download-capa.webp",
+    "/assets/brand/hero-emblem.svg","/assets/brand/izzy-king.webp","/assets/brand/izzy-worldmap.webp","/assets/brand/izzy-city.webp","/assets/brand/izzy-hero.webp","/assets/brand/izzy-download-capa.webp",
     "/.git/config","/%2e%2e/kingdom.html"
   ];
   for(const path of blocked){

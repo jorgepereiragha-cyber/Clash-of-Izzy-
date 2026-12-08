@@ -141,7 +141,7 @@ main{width:min(780px,calc(100% - 1.5rem));margin-inline:auto;margin-bottom:clamp
       try { release = await fetchReleaseJson("/releases/latest"); }
       catch (error) { transientFailure=true; throw error; }
       if (!release || release.draft !== false || release.prerelease !== false || !Array.isArray(release.assets) || typeof release.tag_name !== "string" || !/^v([2-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(release.tag_name)) throw new Error("release não oficial");
-      // v2.0.0 is the legacy Eldoria installer, not a Clash of Izzy release.
+      // v2.0.0 predates the current approved official installer.
       if (release.tag_name === "v2.0.0") throw new Error("release anterior à versão 2.0.1");
       const exactAsset = expected => uniqueReleaseAsset(release, expected);
       const apk = exactAsset(filename), hash = exactAsset(filename + ".sha256");
