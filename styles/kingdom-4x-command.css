@@ -417,3 +417,10 @@
 @media(prefers-reduced-motion:reduce){
  .coi-fourx header .resources .resource.bump{animation:none;transition:none}
 }
+
+/* Keep desktop city controls close without shrinking the scene or touch targets. */
+@media (min-width: 901px) {
+ .coi-fourx .coi-city-panel:has(.coi-graphics-controls) > .coi-city-stage,
+ .coi-fourx .coi-city-panel > #coiCityLayout,
+ .coi-fourx .coi-city-panel > .coi-graphics-controls { margin-block-end: 5px; }
+}
