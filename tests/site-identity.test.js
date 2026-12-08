@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { VIP_HEROES, VIP_SALES_LOCK } from "../vip-shop-catalog.js";
 
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 
@@ -43,4 +44,29 @@ test("retired alternate campaign is absent from the active tree", async () => {
   for (const path of ["docs/goat23-site-raiz/index.html", "docs/goat23-site-raiz/README.md"]) {
     await assert.rejects(read(path), { code: "ENOENT" }, path);
   }
+});
+
+test("o nome oficial aparece nas superfícies do jogo e no instalador", async () => {
+  const pages = ["index.html", "portal.html", "public-portal/portal.html", "account.html",
+    "admin.html", "alliance.html", "apoie.html", "arena.html", "beta-access.html",
+    "equipment-ui.html", "events.html", "kingdom.html", "market.html", "offline.html", "world.html"];
+  for (const page of pages) {
+    const title = (await read(page)).match(/<title>([^<]*)<\/title>/)?.[1];
+    assert.match(title ?? "", /Clash of Izzy/, page);
+    assert.doesNotMatch(title, /GOAT 23|Eldoria/i, page);
+  }
+  const manifest = JSON.parse(await read("manifest.json"));
+  assert.equal(manifest.name, "Clash of Izzy");
+  assert.equal(manifest.short_name, "Clash of Izzy");
+  const gradle = await read("android-sideload/app/build.gradle");
+  const labels = [...gradle.matchAll(/appLabel:\s*'([^']+)'/g)].map(match => match[1]);
+  assert.ok(labels.length > 0);
+  assert.ok(labels.every(label => label === "Clash of Izzy"));
+});
+
+test("a vitrine usa o nome oficial sem trocar as chaves já gravadas", () => {
+  const legacyKeys = VIP_HEROES.filter(hero => hero.key.startsWith("eldoria_"));
+  assert.ok(legacyKeys.length > 0);
+  for (const hero of legacyKeys) assert.equal(hero.pantheon, "Clash of Izzy", hero.key);
+  assert.equal(VIP_SALES_LOCK.enabled, false);
 });

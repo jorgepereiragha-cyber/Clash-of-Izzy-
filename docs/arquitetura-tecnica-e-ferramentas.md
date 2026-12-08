@@ -127,3 +127,9 @@ O nome de apresentação vigente é **Clash of Izzy**; o título da aba do site 
 | Build, homologação e recuperação | Workflows vigentes, arquivos de lock e testes | Rascunhos e disparadores aposentados, preservando o histórico no Git |
 
 Antes de retirar algo, procure referências no código, estilos, Service Worker, testes, workflows, links externos e configurações dos ambientes. Se ainda existir consumidor, preserve o contrato ou adapte seus consumidores e prove compatibilidade. Não use o nome do arquivo nem um hash igual como única prova: o jogo e o portal isolado têm cópias intencionais para publicação independente. Rode os testes focados, os testes dos dois pacotes e o CI integral da candidata antes de integrar.
+
+### Inventário do portal promocional
+
+- **Ativo:** a capa oficial e os três retratos usados no portal, a identidade e os recursos de apoio ainda referenciados. O verificador de publicação confere os bytes do portal e das artes vigentes.
+- **Retirado do portal isolado:** cinco cópias da vitrine antiga sem consumidores no HTML novo. Esses caminhos retornam 404 no portal; os originais no host do jogo e no histórico Git ficam preservados. Quatro deles ainda compõem cenas no jogo, por isso a retirada é limitada ao portal.
+- **Fora da entrega oficial:** pacotes de treino, capturas, protótipos e exportações antigas não entram por nome ou por estarem no diretório de trabalho. Só entram arquivos versionados e vinculados aos manifestos atuais.
