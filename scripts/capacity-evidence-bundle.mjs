@@ -17,7 +17,10 @@ const MEASURE=[
 ];
 const CONTEXT=["sha","databaseUuid","databaseName","isolatedBeta","paymentsDisabled","authorized","fromEpochMs","toEpochMs"];
 const MAX_BYTES=8*1024*1024;
-const rejected=(blockedAt,reason)=>({status:"INCONCLUSIVO",blockedAt,launchAuthorized:false,reasons:[reason]});
+const rejected=(blockedAt,reason,env)=>({
+  ...classifyCapacitySequence(null,env),blockedAt,reasons:[reason],
+  receiptBytesVerified:false,provenanceVerified:false,
+});
 function artifact(dir, filename, expected){
   const path=join(dir,filename);
   if(!lstatSync(path).isFile()) throw Error(filename+" is not a regular file");
@@ -56,7 +59,7 @@ export function classifyCapacityBundle(root,env={}){
       match(artifact(dir,"measurements.json",e.measurementsArtifactSha256??""),e,stage,"measurements",MEASURE);
     }
     return {...classifyCapacitySequence(reports,env),receiptBytesVerified:true,provenanceVerified:false};
-  }catch(error){return rejected(currentStage,error.message)}
+  }catch(error){return rejected(currentStage,error.message,env)}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const result=classifyCapacityBundle(process.argv[2],process.env);
