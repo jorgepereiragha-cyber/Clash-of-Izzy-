@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - izzy/fix-galeria-retratos-6663a421
+      - izzy/fix-pantheon-portraits-a7e0c291
 
 permissions:
   contents: read
