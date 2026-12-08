@@ -8,8 +8,17 @@ export const DUE_MARCH_KINGDOMS_SQL =
   "SELECT kingdom_id FROM marches WHERE status='marching' AND arrives_at<=? " +
   "GROUP BY kingdom_id ORDER BY MIN(arrives_at), kingdom_id LIMIT ?";
 
+// Explicit preview opt-in: cooldowns persist between scheduled invocations.
+export const MARCH_RETRY_DELAY_MS = 5 * 60 * 1000;
+export const DUE_MARCH_KINGDOMS_WITH_RETRY_SQL =
+  "SELECT m.kingdom_id,r.retry_after_ms FROM marches m LEFT JOIN march_scheduler_retry r ON r.kingdom_id=m.kingdom_id " +
+  "WHERE m.status='marching' AND m.arrives_at<=? AND (r.retry_after_ms IS NULL OR r.retry_after_ms<=?) " +
+  "GROUP BY m.kingdom_id,r.retry_after_ms ORDER BY MIN(m.arrives_at),m.kingdom_id LIMIT ?";
+const DEFER_SQL = "INSERT INTO march_scheduler_retry(kingdom_id,retry_after_ms) VALUES(?,?) ON CONFLICT(kingdom_id) DO UPDATE SET retry_after_ms=MAX(march_scheduler_retry.retry_after_ms,excluded.retry_after_ms)";
+const CLEAR_SQL = "DELETE FROM march_scheduler_retry WHERE kingdom_id=? AND retry_after_ms=?";
+
 export async function resolveDueMarchKingdoms({
-  db, now, resolveKingdom, onFailure = () => {},
+  db, now, resolveKingdom, onFailure = () => {}, persistentRetry = false,
   realmLimit = MAX_DUE_KINGDOMS_PER_TICK,
   marchLimit = MAX_DUE_MARCHES_PER_KINGDOM,
 } = {}) {
@@ -22,7 +31,10 @@ export async function resolveDueMarchKingdoms({
     Math.floor(Number(marchLimit) || 1)));
   const queryAt = typeof now === "string" && Number.isFinite(Date.parse(now))
     ? now : new Date().toISOString();
-  const due = await db.prepare(DUE_MARCH_KINGDOMS_SQL).bind(queryAt, maxRealms).all();
+  const queryMs = Date.parse(queryAt);
+  const due = persistentRetry
+    ? await db.prepare(DUE_MARCH_KINGDOMS_WITH_RETRY_SQL).bind(queryAt, queryMs, maxRealms).all()
+    : await db.prepare(DUE_MARCH_KINGDOMS_SQL).bind(queryAt, maxRealms).all();
   let completed = 0, failed = 0;
   // Diagnostic failures must never prevent other due kingdoms from settling.
   const reportFailure = async (id, error) => {
@@ -41,8 +53,16 @@ export async function resolveDueMarchKingdoms({
       completed++;
     } catch (error) {
       failed++;
+      if (persistentRetry) {
+        try { await db.prepare(DEFER_SQL).bind(id,queryMs+MARCH_RETRY_DELAY_MS).run(); }
+        catch (retryError) { await reportFailure(id,retryError); }
+      }
       await reportFailure(id, error);
-      // Never let one realm with failing state block the others this tick.
+      continue;
+    }
+    if (persistentRetry && row.retry_after_ms != null) {
+      try { await db.prepare(CLEAR_SQL).bind(id,row.retry_after_ms).run(); }
+      catch (retryError) { await reportFailure(id,retryError); }
     }
   }
   return { selected: completed + failed, completed, failed };
