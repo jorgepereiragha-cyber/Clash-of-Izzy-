@@ -116,6 +116,23 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
   assert.doesNotMatch(publicHtml,/href="\/(?:kingdom|world|arena)\.html"/);
 });
 
+test("os destaques usam apenas artes locais e ficam abaixo do download",async()=>{
+  const html=await readFile(new URL("../public-portal/portal.html",import.meta.url),"utf8");
+  const section=html.match(/<section class="highlights"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(section && html.indexOf('id="download-apk"') < html.indexOf('<section class="highlights"'));
+  assert.match(html,/width:min\(780px,/);
+  assert.match(section,/As imagens são ilustrativas/);
+  assert.equal([...section.matchAll(/<article class="highlight">/g)].length,3);
+  assert.doesNotMatch(section,/<(?:a\s|script|iframe|form)|mailto:|https?:/i);
+  for(const key of ["city","worldmap","hero"]){
+    const asset="/assets/brand/goat23-"+key+".webp";
+    assert.match(section,new RegExp('src="'+asset+'"[^>]+loading="lazy"'));
+    const bytes=await readFile(new URL("../public-portal"+asset,import.meta.url));
+    assert.equal(bytes.subarray(8,12).toString(),"WEBP");
+    assert.ok(bytes.length<130_000);
+  }
+});
+
 
 test("Clash of Izzy preserves mirrored portals and official installer validation",async()=>{
  const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
