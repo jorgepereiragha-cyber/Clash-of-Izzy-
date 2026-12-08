@@ -1,0 +1,210 @@
+FIAÇÃO DO SERVIDOR — MAPA: EXPLORAÇÃO E NÍVEIS DE TERRITÓRIO
+================================================================
+Módulo: map-catalog.js (raiz do worktree) — funções puras, já criado.
+Status: PRONTO PARA COLAR. Não altera nenhuma rota existente.
+worker.js NÃO foi editado por este trabalho; o agente pai cola o bloco.
+
+TABELAS USADAS (todas já existem — nenhuma migração nova):
+- players (id, player_id, gems)
+- kingdoms (id, castle_level, food, wood, stone, iron, gold)
+- kingdom_events (id, kingdom_id, event_type, payload_json, created_at)
+- resource_ledger (kingdom_id, resource, amount, reason, created_at)
+- world_territories (id, territory_key, name, level, owner_kingdom_id,
+  territory_kind, map_region, resource_type, resource_rate)
+NENHUMA tabela nova é necessária. A lista exata de migrações do preflight
+(.github/scripts/d1_preview_candidate_schema.py) NÃO muda.
+
+ATENÇÃO — GEMAS: kingdoms NÃO tem coluna de gemas. As gemas vivem em
+players.gems (migrations/0001_init.sql). O resgate credita recursos em
+kingdoms e gemas em players, no mesmo lote (padrão de worker.js:2300).
+O extrato (resource_ledger) registra só os 5 recursos do reino; as gemas
+seguem o padrão dos prêmios de rally, sem linha no ledger.
+
+FLAG: nenhuma variável nova. As rotas só abrem quando
+GAME_4X_SYSTEMS_ENABLED === "true" (mesma trava das rotas de mapa atuais).
+Se a flag estiver desligada, as rotas respondem 404, como as demais de 4X.
+
+----------------------------------------------------------------------
+PASSO 1 — IMPORT (worker.js, linha 6, logo após a linha existente)
+----------------------------------------------------------------------
+Linha existente:
+  import {parseWorldSector, readWorldSector} from "./world-map-sector.js";
+
+Colar logo abaixo:
+  import {explorationProgressView, validateExplorationClaim,
+    explorationClaimRequestKey, validateTerritoryUpgrade,
+    MAP_EXPLORATION_EVENT_TYPE,
+    MAP_TERRITORY_UPGRADE_EVENT_TYPE} from "./map-catalog.js";
+
+----------------------------------------------------------------------
+PASSO 2 — ROTAS (worker.js, logo após o bloco /api/game/world-sector,
+que termina na linha 3285, e ANTES do bloco /api/game/resource-expeditions/
+da linha 3286)
+----------------------------------------------------------------------
+Bloco existente (referência, não colar):
+      if(url.pathname==="/api/game/world-sector"&&request.method==="GET"&&canonicalWorldEnabled(env)){
+        ...
+        return json(await readWorldSector(env.DB,kingdom,sector));
+      }
+
+Colar logo após o fechamento desse if:
+
+      if(url.pathname==="/api/game/map-exploration"&&request.method==="GET"){
+        if(env.GAME_4X_SYSTEMS_ENABLED!=="true")return json({error:"Mapa indisponível."},404);
+        const limited=await rateLimitDecision(env,"map-exploration-read-player",playerId,120,60);
+        if(limited)return limited;
+        const kingdom=await env.DB.prepare("SELECT k.id,k.castle_level FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
+        if(!kingdom)return json({error:"Reino não encontrado."},404);
+        const claimed=await env.DB.prepare("SELECT CAST(json_extract(payload_json,'$.tier') AS INTEGER) AS tier FROM kingdom_events WHERE kingdom_id=? AND event_type=? ORDER BY tier").bind(kingdom.id,MAP_EXPLORATION_EVENT_TYPE).all();
+        return json({exploration:explorationProgressView({castleLevel:kingdom.castle_level,claimedTiers:(claimed.results||[]).map(r=>r.tier)})});
+      }
+      if(url.pathname==="/api/game/map-exploration/claim"&&request.method==="POST"){
+        if(env.GAME_4X_SYSTEMS_ENABLED!=="true")return json({error:"Mapa indisponível."},404);
+        const limited=await rateLimitDecision(env,"map-exploration-write-player",playerId,20,60);
+        if(limited)return limited;
+        const body=await readBody(request,1024);
+        if(body.__bodyError)return json({error:"Solicitação inválida."},body.__bodyError==="payload_too_large"?413:400);
+        const tier=Number(body?.tier);
+        if(!Number.isSafeInteger(tier)||tier<1||tier>5)return json({error:"Degrau de exploração inválido."},400);
+        const kingdom=await env.DB.prepare("SELECT k.id,k.castle_level,p.id AS player_id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
+        if(!kingdom)return json({error:"Reino não encontrado."},404);
+        const claimed=await env.DB.prepare("SELECT CAST(json_extract(payload_json,'$.tier') AS INTEGER) AS tier FROM kingdom_events WHERE kingdom_id=? AND event_type=?").bind(kingdom.id,MAP_EXPLORATION_EVENT_TYPE).all();
+        const claimedTiers=(claimed.results||[]).map(r=>r.tier);
+        const check=validateExplorationClaim({castleLevel:kingdom.castle_level,tier,claimedTiers});
+        if(!check.ok)return json({error:check.error},409);
+        return json(await claimExplorationTier(env,kingdom,check));
+      }
+      if(url.pathname==="/api/game/territory/upgrade"&&request.method==="POST"){
+        if(env.GAME_4X_SYSTEMS_ENABLED!=="true")return json({error:"Mapa indisponível."},404);
+        const limited=await rateLimitDecision(env,"map-territory-write-player",playerId,20,60);
+        if(limited)return limited;
+        const body=await readBody(request,1024);
+        if(body.__bodyError)return json({error:"Solicitação inválida."},body.__bodyError==="payload_too_large"?413:400);
+        const territoryId=Number(body?.territoryId);
+        if(!Number.isSafeInteger(territoryId)||territoryId<1)return json({error:"Território inválido."},400);
+        const kingdom=await env.DB.prepare("SELECT k.id,k.castle_level FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
+        if(!kingdom)return json({error:"Reino não encontrado."},404);
+        const territory=await env.DB.prepare("SELECT id,territory_key,name,level,owner_kingdom_id,territory_kind,map_region FROM world_territories WHERE id=?").bind(territoryId).first();
+        if(!territory)return json({error:"Território não encontrado."},404);
+        const check=validateTerritoryUpgrade({castleLevel:kingdom.castle_level,fromLevel:territory.level,ownerKingdomId:territory.owner_kingdom_id,kingdomId:kingdom.id,territoryKind:territory.territory_kind});
+        if(!check.ok)return json({error:check.error},409);
+        return json(await upgradeMapTerritory(env,kingdom,territory,check));
+      }
+
+----------------------------------------------------------------------
+PASSO 3 — HANDLERS (colar no worker.js junto às demais funções de jogo,
+por exemplo logo antes de "async function processMarches")
+----------------------------------------------------------------------
+async function claimExplorationTier(env,kingdom,check){
+  // Um débito condicional, dois créditos, um evento e o extrato — um só lote.
+  // O débito só passa se o evento do degrau NÃO existir (idempotência) e se
+  // houver recurso suficiente; o resto da cadeia só roda se changes()=1.
+  // Um replay do mesmo POST encontra o evento e o débito retorna 0 mudanças.
+  // Contagem dos "?" do débito: 5 no SET + 1 no id + 5 de suficiência +
+  // 1 no kingdom_id do NOT EXISTS + 1 no event_type + 1 no tier = 14 binds.
+  const cost=check.cost,reward=check.reward;
+  const resources=["food","wood","stone","iron","gold"];
+  const costOf=(r)=>Number(cost[r]||0);
+  const rewardOf=(r)=>Number(reward[r]||0);
+  const requestKey=explorationClaimRequestKey(kingdom.id,check.tier);
+  const debit=env.DB.prepare(
+    "UPDATE kingdoms SET food=food-?,wood=wood-?,stone=stone-?,iron=iron-?,gold=gold-? "+
+    "WHERE id=? AND food>=? AND wood>=? AND stone>=? AND iron>=? AND gold>=? "+
+    "AND NOT EXISTS(SELECT 1 FROM kingdom_events WHERE kingdom_id=? AND event_type=? "+
+    "AND json_extract(payload_json,'$.tier')=?)"
+  ).bind(costOf("food"),costOf("wood"),costOf("stone"),costOf("iron"),costOf("gold"),
+    kingdom.id,costOf("food"),costOf("wood"),costOf("stone"),costOf("iron"),costOf("gold"),
+    kingdom.id,MAP_EXPLORATION_EVENT_TYPE,check.tier);
+  const credit=env.DB.prepare(
+    "UPDATE kingdoms SET food=food+?,wood=wood+?,stone=stone+?,iron=iron+?,gold=gold+? "+
+    "WHERE id=? AND changes()=1"
+  ).bind(rewardOf("food"),rewardOf("wood"),rewardOf("stone"),rewardOf("iron"),rewardOf("gold"),kingdom.id);
+  const gemsCredit=env.DB.prepare(
+    "UPDATE players SET gems=gems+? WHERE id=? AND changes()>0"
+  ).bind(Number(reward.gems||0),kingdom.player_id);
+  const event=env.DB.prepare(
+    "INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) "+
+    "SELECT ?,?,? WHERE changes()=1"
+  ).bind(kingdom.id,MAP_EXPLORATION_EVENT_TYPE,JSON.stringify({tier:check.tier,requestKey,cost,reward}));
+  const ledgerRows=resources.filter((r)=>costOf(r)>0||rewardOf(r)>0);
+  const ledger=env.DB.prepare(
+    "INSERT INTO resource_ledger(kingdom_id,resource,amount,reason) "+
+    ledgerRows.map(()=> "SELECT ?,?,?,? WHERE changes()>0").join(" UNION ALL ")
+  ).bind(...ledgerRows.flatMap((r)=>[kingdom.id,r,rewardOf(r)-costOf(r),"map_exploration_claim"]));
+  const results=await env.DB.batch([debit,credit,gemsCredit,event,ledger]);
+  if(Number(results[0]?.meta?.changes)!==1)
+    return {ok:false,status:409,error:"Degrau já resgatado ou recursos insuficientes."};
+  const claimed=await env.DB.prepare("SELECT CAST(json_extract(payload_json,'$.tier') AS INTEGER) AS tier FROM kingdom_events WHERE kingdom_id=? AND event_type=? ORDER BY tier").bind(kingdom.id,MAP_EXPLORATION_EVENT_TYPE).all();
+  return {ok:true,tier:check.tier,
+    exploration:explorationProgressView({castleLevel:kingdom.castle_level,claimedTiers:(claimed.results||[]).map(r=>r.tier)}),
+    cost,reward};
+}
+
+async function upgradeMapTerritory(env,kingdom,territory,check){
+  // CAS no nível + dono: se o território mudou de dono ou de nível entre a
+  // leitura e o débito, nada é debitado e nada sobe. O evento carrega a chave
+  // determinística map-territory-upgrade:<reino>:<território>:level-<n>.
+  const cost=check.cost;
+  const resources=["food","wood","stone","iron","gold"];
+  const costOf=(r)=>Number(cost[r]||0);
+  const requestKey=`map-territory-upgrade:${kingdom.id}:${territory.id}:level-${check.toLevel}`;
+  const debit=env.DB.prepare(
+    "UPDATE kingdoms SET food=food-?,wood=wood-?,stone=stone-?,iron=iron-?,gold=gold-? "+
+    "WHERE id=? AND food>=? AND wood>=? AND stone>=? AND iron>=? AND gold>=? "+
+    "AND EXISTS(SELECT 1 FROM world_territories WHERE id=? AND owner_kingdom_id=? AND level=? AND territory_kind='resource')"
+  ).bind(costOf("food"),costOf("wood"),costOf("stone"),costOf("iron"),costOf("gold"),
+    kingdom.id,costOf("food"),costOf("wood"),costOf("stone"),costOf("iron"),costOf("gold"),
+    territory.id,kingdom.id,territory.level);
+  const levelUp=env.DB.prepare(
+    "UPDATE world_territories SET level=? WHERE id=? AND owner_kingdom_id=? AND level=? AND territory_kind='resource' AND changes()=1"
+  ).bind(check.toLevel,territory.id,kingdom.id,territory.level);
+  const event=env.DB.prepare(
+    "INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) "+
+    "SELECT ?,?,? WHERE changes()=1"
+  ).bind(kingdom.id,MAP_TERRITORY_UPGRADE_EVENT_TYPE,JSON.stringify({territoryId:territory.id,fromLevel:territory.level,toLevel:check.toLevel,requestKey,cost}));
+  const ledgerRows=resources.filter((r)=>costOf(r)>0);
+  const ledger=env.DB.prepare(
+    "INSERT INTO resource_ledger(kingdom_id,resource,amount,reason) "+
+    ledgerRows.map(()=> "SELECT ?,?,?,? WHERE changes()>0").join(" UNION ALL ")
+  ).bind(...ledgerRows.flatMap((r)=>[kingdom.id,r,-costOf(r),"map_territory_upgrade"]));
+  const results=await env.DB.batch([debit,levelUp,event,ledger]);
+  if(Number(results[0]?.meta?.changes)!==1)
+    return {ok:false,status:409,error:"Território alterado ou recursos insuficientes."};
+  return {ok:true,territoryId:territory.id,fromLevel:territory.level,toLevel:check.toLevel,
+    rateMultiplier:check.rateMultiplier,cost};
+}
+
+----------------------------------------------------------------------
+CONSULTAS D1 (resumo — todas já estão no bloco acima)
+----------------------------------------------------------------------
+Leitura do reino (claim): SELECT k.id,k.castle_level,p.id AS player_id
+  FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?
+Degraus resgatados:
+  SELECT CAST(json_extract(payload_json,'$.tier') AS INTEGER) AS tier
+  FROM kingdom_events WHERE kingdom_id=? AND event_type='map_exploration_claim'
+  ORDER BY tier
+Débito do resgate (idempotente):
+  UPDATE kingdoms SET food=food-?, ... WHERE id=? AND food>=? AND ...
+  AND NOT EXISTS(SELECT 1 FROM kingdom_events WHERE kingdom_id=?
+  AND event_type='map_exploration_claim' AND json_extract(payload_json,'$.tier')=?)
+Crédito de recursos: UPDATE kingdoms SET ... WHERE id=? AND changes()=1
+Crédito de gemas: UPDATE players SET gems=gems+? WHERE id=? AND changes()>0
+Evento: INSERT INTO kingdom_events ... SELECT ?,?,? WHERE changes()=1
+Extrato: INSERT INTO resource_ledger(kingdom_id,resource,amount,reason)
+  SELECT ?,?,?,? WHERE changes()>0 (um SELECT por recurso, UNION ALL)
+Leitura do território:
+  SELECT id,territory_key,name,level,owner_kingdom_id,territory_kind,map_region
+  FROM world_territories WHERE id=?
+Subida de nível (CAS): UPDATE world_territories SET level=? WHERE id=?
+  AND owner_kingdom_id=? AND level=? AND territory_kind='resource' AND changes()=1
+
+----------------------------------------------------------------------
+O QUE ESTE BLOCO NÃO FAZ (fora do escopo, decisão do agente pai)
+----------------------------------------------------------------------
+- Não muda tempo de marcha por distância (hoje é base fixa por tipo).
+- Não cria arte, tela de Trono, tela de participantes de rally nem linhas
+  de rota no mapa — o catálogo só nomeia e rege; a UI vem depois.
+- Não liga os covis sazonais de Natal a nenhuma rota nova (usam a caça
+  existente; a janela já é filtrada por world-monsters.js).
+- Não toca em hero-catalog.js, hero-expansion.js, worker.js de outros
+  sistemas, migrações, deploy, APK ou produção.
