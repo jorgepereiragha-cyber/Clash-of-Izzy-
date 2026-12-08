@@ -6,8 +6,16 @@ import {randomUUID} from "node:crypto";
 const config=JSON.parse(await readFile(process.env.STAGING_CONFIG_PATH||"wrangler.4x-smoke.generated.jsonc","utf8"));
 const PREVIEW_ID="6674c0ac-3636-4e57-bff8-23cf60ab9637";
 const PROD_ID="7e63af59-d9ff-4159-a9cf-b02e35b92605";
+assert.equal(config.d1_databases?.length,1,"Exactly one isolated D1 binding is required");
+assert.equal(config.d1_databases?.[0]?.binding,"DB");
 assert.equal(config.d1_databases?.[0]?.database_id,PREVIEW_ID);
 assert.notEqual(config.d1_databases?.[0]?.database_id,PROD_ID);
+assert.equal(config.vars?.ENVIRONMENT,"preview");
+assert.equal(config.workers_dev,false);
+assert.deepEqual(config.triggers?.crons,[]);
+for(const flag of ["COMMERCIAL_SALES_ENABLED","MP_PAYMENTS_ENABLED","NUBANK_PIX_ENABLED","PAYMENTS_LIVE_ENABLED"]){
+  assert.equal(config.vars?.[flag],"false",flag+" must remain disabled");
+}
 assert.equal(config.vars?.GAME_4X_SYSTEMS_ENABLED,"true");
 assert.equal(config.name,"clash-of-izzy-4x-api-smoke");
 const account=process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -25,15 +33,15 @@ async function db(sql,params=[]){
   return value.result?.[0]?.results||[];
 }
 const gameUrl=process.env.GAME_SMOKE_BASE||"http://127.0.0.1:8787";
-assert.equal(new URL(gameUrl).hostname,"127.0.0.1");
+assert.match(gameUrl,/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/,"Only the loopback Preview tunnel may receive test traffic");
 let playerId=null,kingdomId=null,gameToken=null;
-let expeditionFixture=null;
+let expeditionFixture=null,peer=null;
 const actions=[];
-async function game(path,method="GET",body=null){
+async function game(path,method="GET",body=null,token=gameToken){
   const headers={"accept":"application/json"};
   if(method==="POST")headers["content-type"]="application/json";
-  if(gameToken)headers.authorization="Bearer "+gameToken;
-  const response=await fetch(gameUrl+path,{method,headers,
+  if(token)headers.authorization="Bearer "+token;
+  const response=await fetch(gameUrl+path,{method,headers,redirect:"error",
     body:body===null?undefined:JSON.stringify(body),signal:AbortSignal.timeout(55000)});
   let data;try{data=await response.json()}catch{data={error:"invalid json"}}
   return {status:response.status,data};
@@ -174,6 +182,18 @@ try{
   }
   // Real HTTP/D1 Preview expedition proof. Advance only the synthetic expedition clock.
   const ep="/api/game/resource-expeditions/";
+  const second=await game("/api/game/start","POST",{},null);
+  const secondId=second.data?.state?.player?.player_id;
+  if(/^izzy_[a-f0-9]{32}$/.test(secondId||"")&&secondId!==playerId){
+    peer={playerId:secondId,kingdomId:null,token:second.data?.token};
+  }
+  assert.equal(second.status,201,"Second synthetic player was not created");
+  assert.ok(peer&&typeof peer.token==="string"&&peer.token!==gameToken,"Synthetic sessions must differ");
+  const peerOwned=await db("SELECT id FROM kingdoms WHERE player_id=(SELECT id FROM players WHERE player_id=?)",[peer.playerId]);
+  assert.equal(peerOwned.length,1);
+  peer.kingdomId=Number(peerOwned[0].id);
+  assert.ok(Number.isSafeInteger(peer.kingdomId)&&peer.kingdomId>0&&peer.kingdomId!==kingdomId);
+  const peerGame=(path,method="GET",body=null)=>game(path,method,body,peer.token);
   const beforeMarch=(await game("/api/game/state")).data.state;
   const militia=state=>Number(state.troops.find(t=>t.unit_type==="militia"&&t.tier===1)?.quantity||0);
   assert.ok(militia(beforeMarch)>0);
@@ -183,6 +203,11 @@ try{
   assert.equal(map.status,200);
   const node=map.data.nodes.find(n=>!n.occupied_by&&!n.reserved_by_rally&&n.collection_amount===5000000);
   assert.match(node?.id||"",/^node_\d{3}$/);
+  const peerMap=await peerGame("/api/game/rally/world");
+  const peerNode=peerMap.data.nodes?.find(n=>n.id===node.id);
+  report("two-realms-see-one-node",peerMap.status===200&&peerNode?.resource_type===node.resource_type&&
+    Number.isSafeInteger(node.map_x)&&Number.isSafeInteger(node.map_y)&&
+    peerNode.map_x===node.map_x&&peerNode.map_y===node.map_y);
   const snapshot=(await db("SELECT id,current_resources,last_regen,occupied_by,reserved_by_rally FROM resource_nodes WHERE id=?",[node.id]))[0];
   assert.equal(snapshot.occupied_by,null);assert.equal(snapshot.reserved_by_rally,null);
   const requestId=randomUUID(),id=kingdomId+":"+requestId;
@@ -190,6 +215,9 @@ try{
   const payload={nodeId:node.id,requestId,units:{militia:1}};
   const dispatch=await game(ep+"dispatch","POST",payload);
   assert.equal(dispatch.status,201);assert.equal(dispatch.data.id,id);
+  const peerList=await peerGame(ep+"list");
+  report("two-realms-expedition-privacy",peerList.status===200&&
+    Array.isArray(peerList.data.expeditions)&&peerList.data.expeditions.length===0);
   const repeatedDispatch=await game(ep+"dispatch","POST",payload);
   report("remote-expedition-dispatch-idempotent",repeatedDispatch.status===200&&repeatedDispatch.data.replayed===true);
   const outbound=(await game("/api/game/state")).data.state;
@@ -213,8 +241,52 @@ try{
   report("remote-expedition-return-exactly-once",Number(overflow[0].n)===1&&Number(overflow[0].total)===5000000&&militia(afterMarch)===militia(beforeMarch));
   const ledger=await db("SELECT COUNT(*) AS n FROM resource_ledger WHERE kingdom_id=? AND reason=?",[kingdomId,"expedition:"+id]);
   report("remote-expedition-no-duplicate-ordinary-credit",Number(ledger[0].n)===0);
+  const ownerOverflow=await game(ep+"overflow-list");
+  const peerOverflow=await peerGame(ep+"overflow-list");
+  report("two-realms-overflow-privacy",ownerOverflow.status===200&&peerOverflow.status===200&&
+    ownerOverflow.data.entries?.some(entry=>entry.id===id&&entry.amount===5000000&&entry.remaining===5000000)&&
+    Array.isArray(peerOverflow.data.entries)&&peerOverflow.data.entries.length===0);
+  const resource=harvest.data.resource;
+  assert.ok(["food","wood","stone","iron"].includes(resource),"Unexpected resource type");
+  const storage=async()=> (await db("SELECT "+resource+" AS balance, "+resource+"_capacity AS capacity FROM kingdoms WHERE id=?",[kingdomId]))[0];
+  // Only synthetic balances in the Preview fixture are seeded; credit is via normal HTTP.
+  await db("UPDATE kingdoms SET "+resource+"="+resource+"_capacity-1000 WHERE id=?",[kingdomId]);
+  const available=await storage();
+  assert.equal(Number(available.capacity)-Number(available.balance),1000);
+  const claimId=randomUUID(), claim={id,requestId:claimId,amount:500};
+  const claimResults=await Promise.all([game(ep+"overflow-claim","POST",claim),game(ep+"overflow-claim","POST",claim)]);
+  const afterClaim=await storage();
+  const afterOverflow=await game(ep+"overflow-list");
+  const remaining=afterOverflow.data.entries?.find(e=>e.id===id)?.remaining;
+  const receipt=(await db("SELECT COUNT(*) AS n,COALESCE(SUM(amount),0) AS total FROM resource_ledger WHERE kingdom_id=? AND reason=?",[kingdomId,"expedition-overflow:"+id+":"+claimId]))[0];
+  report("two-realms-5m-reconciled-after-claim",claimResults.every(r=>r.status===200)&&
+    claimResults.filter(r=>r.data.replayed===true).length===1&&
+    claimResults.filter(r=>r.data.replayed===false).length===1&&
+    Number(receipt.n)===1&&Number(receipt.total)===500&&
+    Number(afterClaim.balance)-Number(available.balance)===500&&
+    afterOverflow.status===200&&remaining===4999500&&Number(receipt.total)+remaining===5000000&&
+    militia((await game("/api/game/state")).data.state)===militia(beforeMarch));
   console.log("PREVIEW_HTTP_SMOKE_RESULT=success; no production queries or writes");
 }finally{
+  if(peer){
+    try{
+      const owned=await db("SELECT id FROM kingdoms WHERE player_id=(SELECT id FROM players WHERE player_id=?)",[peer.playerId]);
+      assert.ok(owned.length<=1,"Unexpected synthetic peer kingdom count; cleanup refused");
+      if(owned.length){
+        const k=Number(owned[0].id);
+        assert.ok(Number.isSafeInteger(k)&&k>0&&k!==kingdomId);
+        await db("DELETE FROM world_territories WHERE territory_key=? AND owner_kingdom_id=?",
+          ["kingdom_castle_"+k,k]);
+      }
+      await db("DELETE FROM players WHERE player_id=?",[peer.playerId]);
+      const remaining=await db("SELECT COUNT(*) AS n FROM players WHERE player_id=?",[peer.playerId]);
+      assert.equal(Number(remaining[0]?.n),0,"Synthetic peer cleanup failed");
+      console.log("PREVIEW_SYNTHETIC_PEER_CLEANUP=success");
+    }catch(error){
+      console.error("PREVIEW_SYNTHETIC_PEER_CLEANUP=failed",String(error?.message||error));
+      process.exitCode=1;
+    }
+  }
   if(playerId&&/^izzy_[a-f0-9]{32}$/.test(playerId)){
     try{
       if(expeditionFixture){
