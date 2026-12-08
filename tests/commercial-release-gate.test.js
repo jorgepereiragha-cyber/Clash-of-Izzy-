@@ -39,3 +39,35 @@ test("full production deploy blocks unapproved VIP migration 0061 before remote 
   }
   assert.match(gate,/pending=commercial-applied\s+if pending:[\s\S]*?raise SystemExit\(1\)/);
 });
+
+test("production history preflight rejects unknown, duplicate, empty and failed D1 ledger results",async()=>{
+  const {spawnSync}=await import("node:child_process");
+  const {fileURLToPath}=await import("node:url");
+  const script=`import sys,tempfile
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+from d1_deploy_history_gate import validate_history
+with tempfile.TemporaryDirectory() as root:
+    for name in ["0001_base.sql","0002_next.sql"]:
+        Path(root,name).touch()
+    def payload(names):
+        return {"success":True,"result":[{"success":True,"results":[{"name":n} for n in names]}]}
+    assert validate_history(payload(["0001_base.sql"]),root)==({"0001_base.sql"},["0002_next.sql"])
+    assert validate_history(payload(["0002_next.sql","0001_base.sql"]),root)==({"0001_base.sql","0002_next.sql"},[])
+    invalid=[payload([]),payload(["0003_unknown.sql"]),payload(["0001_base.sql","0001_base.sql"]),payload([None]),{"success":False}, {"success":True,"result":[{"success":False,"results":[]}]}]
+    for value in invalid:
+        try:
+            validate_history(value,root)
+        except ValueError:
+            continue
+        raise AssertionError("Invalid history accepted")
+print("8 history validation cases passed")
+`;
+  const result=spawnSync(process.env.PYTHON || (process.platform==="win32"?"python":"python3"),["-c",script,fileURLToPath(new URL("../.github/scripts/",import.meta.url))],{encoding:"utf8"});
+  assert.equal(result.status,0,result.error?.message||result.stderr);
+  assert.match(result.stdout,/8 history validation cases passed/);
+  const workflow=await readFile(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
+  const guard=workflow.indexOf('validate_history(payload, "migrations")');
+  assert.ok(guard>=0&&guard<workflow.indexOf("Capture D1 pre-deployment restore point"));
+  assert.match(workflow,/except ValueError as error:\s+raise SystemExit\(/);
+});
