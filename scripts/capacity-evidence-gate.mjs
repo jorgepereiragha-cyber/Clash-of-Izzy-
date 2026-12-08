@@ -14,6 +14,8 @@ export function readCapacityConfig(env={}){
  if(settlements!==Math.ceil(players/6)||reconnects!==players/2||seconds<minimumSeconds||seconds>maximumSeconds)throw Error("Invalid or weakened stage gate");
  const sha=env.EXPECTED_SHA,database=env.EXPECTED_BETA_UUID;
  if(!/^[a-f0-9]{40}$/.test(sha??"")||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(database??""))throw Error("Exact approved SHA and beta UUID required");
+ // The evidence target must never be the known production or shared Preview D1.
+ if(new Set(["7e63af59-d9ff-4159-a9cf-b02e35b92605","6674c0ac-3636-4e57-bff8-23cf60ab9637"]).has(database.toLowerCase()))throw Error("Production or shared Preview UUID cannot qualify isolated beta capacity");
  const heartbeatP95=read("HEARTBEAT_P95_MS",300),heartbeatP99=read("HEARTBEAT_P99_MS",600);
  if(heartbeatP95<1||heartbeatP95>300||heartbeatP99<heartbeatP95||heartbeatP99>600)throw Error("Invalid heartbeat SLO");
  return {players,settlements,reconnects,seconds,sha,database,heartbeatP95,heartbeatP99};
@@ -51,6 +53,7 @@ export function classifyCapacityEvidence(e,c){
  if(!e.d1||!["statementsPerSecond","rowsWrittenPerSecond","batchesPerSecond","serviceP95Ms","writesPerActivePlayerSecond"].every(k=>validN(e.d1[k]))||!validCount(e.d1.overloadErrors)||e.workerDoMetricsVerified!==true)missing.push("Missing D1/Worker/DO measurements");
  const endpoints=["/api/game/state","/api/game/action","/api/realtime/eldoria/ticket"];
  if(!e.endpoints||!endpoints.every(k=>triple(e.endpoints[k])&&validCount(e.endpoints[k].samples)&&e.endpoints[k].samples>0)||!triple(e.heartbeat)||!validCount(e.heartbeat.samples)||e.heartbeat.samples===0)missing.push("Missing endpoint or heartbeat percentiles");
+ if(["barrierAccounts","minimumActiveAccounts","successfulDistinctReconnects"].some(k=>e[k]>c.players))missing.push("Distinct account count exceeds configured stage population");
  if(missing.length)return result("INCONCLUSIVO",missing);
  if(e.plannedAttempts===0||e.attempts===0||e.errors>e.attempts||e.attempts>e.plannedAttempts)return result("INCONCLUSIVO",["Invalid attempt denominator"]);
  const fails=[];
@@ -63,7 +66,10 @@ export function classifyCapacityEvidence(e,c){
 }
 
 export function classifyCapacitySequence(reports, env={}){
- const result=(status,stage,reasons=[])=>({status,blockedAt:stage,launchAuthorized:false,reasons});
+ const mode=env.CAPACITY_REQUIRE_24H??"false";
+ const qualificationMode=mode==="true"?"24h":mode==="false"?"diagnostic":"invalid";
+ const result=(status,stage,reasons=[])=>({status,blockedAt:stage,qualificationMode,requiredFinalSoakSeconds:qualificationMode==="24h"?86400:qualificationMode==="diagnostic"?1800:null,launchAuthorized:false,reasons});
+ if(qualificationMode==="invalid")return result("INCONCLUSIVO",null,["Invalid CAPACITY_REQUIRE_24H"]);
  if(!Array.isArray(reports))return result("INCONCLUSIVO",100,["Missing ordered reports"]);
  const order=reports.map(r=>r?.stage).join(",");
  if(order!=="100,300,900"&&order!=="100,300,600,900")return result("INCONCLUSIVO",null,["Expected 100 → 300 → [600 optional] → 900"]);
