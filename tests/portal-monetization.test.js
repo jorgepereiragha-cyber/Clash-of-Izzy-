@@ -19,8 +19,10 @@ test('isolated portal markets Android only without game routes or PWA', async ()
   assert.match(portal, /url\.origin === "https:\/\/github\.com" && !url\.username && !url\.password/);
   assert.doesNotMatch(portal, /href="\/(?:kingdom|world|arena|events|alliance)\.html"/);
   assert.doesNotMatch(portal, /beforeinstallprompt|install-pwa|href="\/manifest\.json"/);
-  assert.match(index, /http-equiv="refresh" content="0;url=\/portal\.html"/);
-  assert.match(index, /href="\/portal\.html"/);
+  assert.doesNotMatch(index, /http-equiv="refresh"/);
+  assert.match(index, /href="\/">Clash of Izzy/);
+  assert.match(index, /id="download-apk" aria-disabled="true"/);
+  assert.equal(index.split("<script>")[1],portal.split("<script>")[1],"preserve the exact same fail-closed download validation");
   assert.doesNotMatch(index, /href="\/(?:kingdom|world|arena|events|alliance)\.html"/);
   assert.match(navigation, /path === "\/index\.html" \|\| path === "\/portal\.html"/);
   assert.match(sw, /"\/portal\.html"/);

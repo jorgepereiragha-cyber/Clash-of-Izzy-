@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 test("public GOAT 23 brand replaces old and third-party game names",async()=>{
- const paths=["arena.html","alliance.html","equipment-ui.html","landing.js","email-system.js","index.html","manifest.json","events.html","kingdom.html","world.html","market.html","account.html"];
+ const paths=["arena.html","alliance.html","equipment-ui.html","landing.js","email-system.js","manifest.json","events.html","kingdom.html","world.html","market.html","account.html"];
  for(const path of paths){
   const source=await read(path);
   assert.doesNotMatch(source,/Clash of Eldoria|Clash of Izzy|Clash of Kings|\bCoK\b/i,path);
  }
  for(const path of ["arena.html","alliance.html","equipment-ui.html","manifest.json"])
   assert.match(await read(path),/GOAT 23/i,path);
- for (const path of ["portal.html","public-portal/portal.html"]) {
+ for (const path of ["index.html","portal.html","public-portal/portal.html"]) {
   const source=await read(path);
   assert.match(source, /Clash of Izzy/);
   assert.doesNotMatch(source,/GOAT 23|Clash of Eldoria|Clash of Kings|\bCoK\b/i);

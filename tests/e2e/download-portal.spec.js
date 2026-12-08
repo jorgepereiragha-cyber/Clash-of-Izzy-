@@ -10,7 +10,8 @@ const digest = "sha256:" + "a".repeat(64);
 test("Android: marketing homepage promotes gated APK, not browser gameplay", async ({ page }) => {
   await page.route(releases, route => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }));
   await page.goto("/");
-  await expect(page).toHaveURL(/\/portal(?:\.html)?$/);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('a[href^="mailto:"], input[type="email"]')).toHaveCount(0);
   await expect(page.locator("h1")).toContainText("Clash of Izzy");
   const links = page.getByRole("navigation", {name:"Identidade do site"}).getByRole("link");
   await expect(links).toHaveCount(1);
