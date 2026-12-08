@@ -6,9 +6,9 @@ export const PORTAL_ASSET_PATHS = Object.freeze([
   "/styles/coi-theme.css", "/assets/brand/hero-emblem.svg", "/assets/brand/royal-king.webp",
   "/assets/brand/izzy-king.webp", "/assets/brand/izzy-worldmap.webp", "/assets/brand/izzy-city.webp", "/assets/brand/izzy-hero.webp",
   "/assets/brand/izzy-download-capa.webp",
-  "/assets/brand/izzy-banner-loja-vip-herois.webp",
-  "/assets/heroes/izzy-arthelion-aurendal.webp", "/assets/heroes/izzy-meridran-astrolume.webp",
-  "/assets/heroes/izzy-kharzun-ventobravo.webp"
+  "/assets/art/izzy-banner-loja-vip-herois.webp",
+  "/assets/art/heroes/izzy-arthelion-aurendal.webp", "/assets/art/heroes/izzy-meridran-astrolume.webp",
+  "/assets/art/heroes/izzy-kharzun-ventobravo.webp"
 ]);
 const PUBLIC_FILES = new Set([...PORTAL_ASSET_PATHS, "/portal", "/apoie"]);
 const publicHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };

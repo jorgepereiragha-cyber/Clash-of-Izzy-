@@ -28,7 +28,7 @@ test("portal isolado redireciona a raiz para a propaganda, sem abrir o jogo", as
 
 test("portal isolado só publica os arquivos essenciais de marketing",async()=>{
   const env=mockEnv();
-  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/hero-emblem.svg","/assets/brand/royal-king.webp","/assets/brand/izzy-king.webp","/assets/brand/izzy-worldmap.webp","/assets/brand/izzy-city.webp","/assets/brand/izzy-hero.webp","/assets/brand/izzy-download-capa.webp","/assets/brand/izzy-banner-loja-vip-herois.webp","/assets/heroes/izzy-arthelion-aurendal.webp","/assets/heroes/izzy-meridran-astrolume.webp","/assets/heroes/izzy-kharzun-ventobravo.webp"];
+  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/hero-emblem.svg","/assets/brand/royal-king.webp","/assets/brand/izzy-king.webp","/assets/brand/izzy-worldmap.webp","/assets/brand/izzy-city.webp","/assets/brand/izzy-hero.webp","/assets/brand/izzy-download-capa.webp","/assets/art/izzy-banner-loja-vip-herois.webp","/assets/art/heroes/izzy-arthelion-aurendal.webp","/assets/art/heroes/izzy-meridran-astrolume.webp","/assets/art/heroes/izzy-kharzun-ventobravo.webp"];
   for(const path of allow){
     const response=await portalWorker.fetch(req(path),env);
     assert.equal(response.status,200,path);
@@ -86,18 +86,18 @@ test("identidade oficial usa capa VIP responsiva sem ativar download inexistente
   const sharedCss=await readFile(new URL("../styles/coi-theme.css",import.meta.url),"utf8");
   assert.equal(main,publicHtml,"site oficial e site isolado devem ter a mesma apresentação");
   assert.equal(publicCss,sharedCss,"tokens da marca devem estar sincronizados");
-  assert.match(publicHtml,/<title>Clash of Izzy oficial<\/title>/);
+  assert.match(publicHtml,/<title>Clash of Izzy Oficial<\/title>/);
   assert.match(publicHtml,/<h1>Clash of Izzy<\/h1>/);
   assert.match(publicHtml,/class="hero"/);
   assert.doesNotMatch(publicHtml,/class="gallery"/);
   assert.match(publicHtml,/@media\(max-width:44rem\)/);
   assert.match(publicHtml,/src="\/assets\/brand\/izzy-banner-loja-vip-herois.webp"/);
-  const banner=await readFile(new URL("../public-portal/assets/brand/izzy-banner-loja-vip-herois.webp",import.meta.url));
+  const banner=await readFile(new URL("../public-portal/assets/art/izzy-banner-loja-vip-herois.webp",import.meta.url));
   assert.deepEqual(banner,await readFile(new URL("../assets/art/izzy-banner-loja-vip-herois.webp",import.meta.url)));
   assert.equal(banner.subarray(8,12).toString(),"WEBP");
   assert.ok(banner.length < 600_000,"limite de transferência por imagem");
   for (const name of ["arthelion-aurendal","meridran-astrolume","kharzun-ventobravo"]) {
-    const asset = "assets/heroes/izzy-"+name+".webp";
+    const asset = "assets/art/heroes/izzy-"+name+".webp";
     assert.ok(publicHtml.includes('src="/'+asset+'"'));
     const bytes = await readFile(new URL("../public-portal/"+asset,import.meta.url));
     assert.deepEqual(bytes, await readFile(new URL("../assets/art/heroes/izzy-"+name+".webp",import.meta.url)));
@@ -111,7 +111,7 @@ test("identidade oficial usa capa VIP responsiva sem ativar download inexistente
   assert.doesNotMatch(publicHtml,/<details|share-row|id="share-portal"|href="\/apoie\.html"/);
   assert.doesNotMatch(publicHtml,/id="checksum-link"|id="download-retry"|id="release-status-link"/);
   assert.doesNotMatch(publicHtml,/<a[^>]*href=/);
-  assert.ok(publicHtml.indexOf("<h1 ") < publicHtml.indexOf('id="download-apk"'));
+  assert.ok(publicHtml.indexOf("<h1>") < publicHtml.indexOf('id="download-apk"'));
   assert.doesNotMatch(publicHtml,/class="tagline"/);
   assert.match(publicHtml,/function validAsset\(asset, expectedName\)/);
   assert.doesNotMatch(publicHtml,/href="\/(?:kingdom|world|arena)\.html"/);
@@ -134,7 +134,7 @@ test("os heróis VIP usam apenas artes locais e ficam abaixo do download",async(
     assert.ok(section.includes(skill),skill);
   }
   for(const key of ["arthelion-aurendal","meridran-astrolume","kharzun-ventobravo"]){
-    const asset="/assets/heroes/izzy-"+key+".webp";
+    const asset="/assets/art/heroes/izzy-"+key+".webp";
     assert.match(section,new RegExp('src="'+asset+'"[^>]+loading="lazy"'));
     const bytes=await readFile(new URL("../public-portal"+asset,import.meta.url));
     assert.equal(bytes.subarray(8,12).toString(),"WEBP");
