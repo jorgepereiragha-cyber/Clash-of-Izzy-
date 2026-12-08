@@ -45,6 +45,21 @@ jobs:
         run: |
           python3 .github/scripts/d1_preview_smoke_schema.py
           python3 .github/scripts/d1_preview_candidate_schema.py
+      - name: Provar trava incondicional de SHA sem credenciais
+        run: |
+          python3 - <<'PY'
+          import os,pathlib,subprocess,textwrap
+          workflow=pathlib.Path(".github/workflows/4x-preview-http-smoke.yml").read_text()
+          step=workflow.split("      - name: Travar o SHA da candidata antes de ler credenciais\n",1)[1].split("\n      - name:",1)[0]
+          guard=textwrap.dedent(step.split("        run: |\n",1)[1])
+          head=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          other=("0" if head[0]!="0" else "1")+head[1:]
+          cases=[(head,head,True),("",head,False),(head[:7],head,False),(other,head,False),(head,other,False),(other,other,False)]
+          for approved,github_sha,expected in cases:
+              result=subprocess.run(["bash","-c",guard],env={**os.environ,"APPROVED_SHA":approved,"GITHUB_SHA":github_sha},capture_output=True)
+              assert (result.returncode==0)==expected, "Unexpected SHA guard result"
+          print("Six SHA authorization cases verified without remote credentials")
+          PY
   live-preview:
     needs: preview-schema-proof
     if: >-
@@ -79,11 +94,9 @@ jobs:
           APPROVED_SHA: ${{ inputs.approved_candidate_sha }}
         run: |
           set -euo pipefail
-          if test -f migrations/0054_hero_summon_pity.sql; then
-            [[ "$APPROVED_SHA" =~ ^[a-f0-9]{40}$ ]]
-            test "$APPROVED_SHA" = "$GITHUB_SHA"
-            test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
-          fi
+          [[ "$APPROVED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
       - name: Normalizar credenciais e gerar configuracao isolada e efemera
         shell: bash
         env:
