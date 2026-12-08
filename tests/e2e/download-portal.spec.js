@@ -10,8 +10,21 @@ const digest = "sha256:" + "a".repeat(64);
 test("Android: marketing homepage promotes gated APK, not browser gameplay", async ({ page }) => {
   await page.route(releases, route => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }));
   await page.goto("/");
-  await expect(page).toHaveURL(/\/portal(?:\.html)?$/);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('a[href^="mailto:"], input[type="email"]')).toHaveCount(0);
   await expect(page.locator("h1")).toContainText("Clash of Izzy");
+  const links = page.getByRole("navigation", {name:"Identidade do site"}).getByRole("link");
+  await expect(links).toHaveCount(1);
+  await expect(links).toHaveText("Clash of Izzy");
+  const illustration = await page.locator("header.hero picture img").evaluate(async image => {
+    await image.decode();
+    return {url:image.currentSrc, width:image.naturalWidth, topGap:image.getBoundingClientRect().top-image.closest(".hero").getBoundingClientRect().top};
+  });
+  expect(illustration.url).toContain("/assets/brand/izzy-download-capa.webp");
+  expect(illustration.width).toBeGreaterThan(1000);
+  expect(Math.abs(illustration.topGap)).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
   await expect(page.locator(".tagline")).toHaveCount(0);
   await expect(page.locator("#download-apk")).toHaveText("Baixar APK Android");
   for(const id of ["download-apk"]) {
@@ -89,14 +102,14 @@ test("Android: capa responsiva e botão acima da galeria, sem menus secundários
     await page.goto("/portal.html");
     await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
     await expect(page.locator("#download-apk")).toBeInViewport({ratio:0.9});
-    await expect(page.locator("h1")).toBeInViewport({ratio:0.9});
-    await expect.poll(()=>page.locator(".hero img").evaluate(img=>img.complete && img.naturalWidth>700)).toBe(true);
-    await expect(page.locator(".gallery img")).toHaveCount(3);
+    await expect(page.locator(".hero picture img")).toBeInViewport({ratio:0.9});
+    await expect.poll(()=>page.locator(".hero picture img").evaluate(img=>img.complete && img.naturalWidth>700)).toBe(true);
+    await expect(page.locator(".gallery img")).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:join(evidenceDir,`portal-${width}x${height}-downloads-indisponiveis.png`),animations:"disabled"});
-    const [title,cta,gallery]=await Promise.all(["h1","#download-apk",".gallery"].map(selector=>page.locator(selector).boundingBox()));
-    expect(title.y+title.height).toBeLessThan(cta.y);
-    expect(cta.y+cta.height).toBeLessThan(gallery.y);
+    const [art,cta]=await Promise.all([".hero picture img","#download-apk"].map(selector=>page.locator(selector).boundingBox()));
+    expect(cta.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs((cta.x+cta.width/2)-(art.x+art.width/2))).toBeLessThan(2);
     await expect(page.locator(".download:visible")).toHaveCount(1);
     await expect(page.locator("details, .share-row")).toHaveCount(0);
   }
