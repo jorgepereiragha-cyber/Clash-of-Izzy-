@@ -117,6 +117,24 @@ async function installApiFixtures(page, overrides = {}) {
   return { actions, stateRequests };
 }
 
+test("the entry guide opens only on request and returns focus after closing", async ({ page }) => {
+  await installApiFixtures(page);
+  await page.route("**/api/game/onboarding", route => route.fulfill({
+    json:{claimed:false,name:false,farm:false,training:false,eligible:false}
+  }));
+  await page.goto("/kingdom.html");
+  const guide = page.locator("#goat23Entrada");
+  const launch = page.getByRole("button", {name:"Abrir jornada de entrada"});
+  await expect(guide).toBeHidden();
+  await expect(launch).toBeVisible();
+  await launch.click();
+  await expect(guide).toBeVisible();
+  await expect(guide.getByRole("button",{name:"Continuar"})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(guide).toBeHidden();
+  await expect(launch).toBeFocused();
+});
+
 test.describe("Mobile kingdom rendering", () => {
   test("renders resources, buildings, queues and troop controls on Pixel 5", async ({ page }) => {
     const { stateRequests } = await installApiFixtures(page);

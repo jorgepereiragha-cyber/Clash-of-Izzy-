@@ -18,10 +18,15 @@
   ];
   const KEY = "coi_entrada_step";
   const root = document.getElementById("goat23Entrada");
-  if (!root) return;
+  const openButton = document.getElementById("goat23EntradaOpen");
+  if (!root || !openButton) return;
   let step = 0;
   try { step = Math.min(FLOW.length - 1, Math.max(0, Number(localStorage.getItem(KEY)) || 0)); } catch {}
   function save() { try { localStorage.setItem(KEY, String(step)); } catch {} }
+  function close() {
+    root.hidden = true;
+    openButton.focus({preventScroll:true});
+  }
   function render() {
     const item = FLOW[step];
     root.hidden = false;
@@ -56,25 +61,22 @@
         else if (item.target.startsWith("/")) location.href = item.target;
       }
       step = Math.min(FLOW.length - 1, step + 1);
-      if (step === FLOW.length - 1 && next.textContent === "Entrar no reino") { save(); root.hidden = true; return; }
+      if (step === FLOW.length - 1 && next.textContent === "Entrar no reino") { save(); close(); return; }
       save(); render();
     });
     const skip = document.createElement("button");
     skip.type = "button"; skip.className = "secondary";
     skip.textContent = "Pular a jornada";
-    skip.addEventListener("click", () => { save(); root.hidden = true; });
+    skip.addEventListener("click", () => { save(); close(); });
     actions.append(next, skip);
     copy.append(kicker, title, text, progress, actions);
     card.append(art, copy);
     root.append(card);
     root.setAttribute("aria-live", "polite");
+    next.focus({preventScroll:true});
   }
-  // Só guia quem ainda está no começo: a jornada não reaparece para quem
-  // já chegou ao fim dela (passo salvo E8) ou já resgatou o tutorial.
-  document.addEventListener("coi:kingdom-render", () => {
-    const done = document.getElementById("onboardingPanel")?.hidden === true &&
-      document.getElementById("onboardingClaim")?.disabled === true;
-    if (!done && step < FLOW.length - 1) render();
-  }, { once: true });
-  if (step < FLOW.length - 1) render(); else root.hidden = true;
+  // The guide is optional: never block the city's controls or connection
+  // recovery, including when the authenticated state is not yet available.
+  openButton.addEventListener("click", render);
+  root.addEventListener("keydown", event => { if (event.key === "Escape") close(); });
 })();
