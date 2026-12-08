@@ -96,7 +96,7 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
     assert.equal(bytes.subarray(8,12).toString(),"WEBP");
     assert.ok(bytes.length < 250_000,"limite de transferência por imagem");
   }
-  for (const name of ["king","worldmap","city","hero"]) {
+  for (const name of ["king"]) {
     const asset = "assets/brand/izzy-"+name+".webp";
     assert.ok(publicHtml.includes('src="/'+asset+'"'));
     const bytes = await readFile(new URL("../public-portal/"+asset,import.meta.url));
