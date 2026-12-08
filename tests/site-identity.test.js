@@ -12,10 +12,9 @@ test("portal shows Clash of Izzy as the visible game name", async () => {
   const portal = await read("portal.html");
   const title = portal.match(/<title>([^<]*)<\/title>/)[1];
   assert.equal(title, "Clash of Izzy Oficial");
-  assert.match(portal, /<h1 class="sr-only">Clash of <span class="golden">Izzy<\/span><\/h1>/);
+  assert.match(portal, /<h1>Clash of Izzy<\/h1>/);
   assert.doesNotMatch(portal, /GOAT 23|Clash of Eldoria|Clash of Kings/i);
-  const nav = portal.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)[1];
-  assert.equal(nav.trim(), '<a href="/portal.html">Clash of Izzy</a>');
+  assert.doesNotMatch(portal, /<nav\b/);
   // Links oficiais continuam apontando para o portal publicado.
   assert.ok(portal.includes("clash-of-izzy-portal.jorgepereiragha.workers.dev"));
 });
