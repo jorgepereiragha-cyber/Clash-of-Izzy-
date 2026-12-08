@@ -161,3 +161,19 @@ test("sequence reports explicit diagnostic versus 24h qualification without auth
  assert.equal(full.requiredFinalSoakSeconds,86400);
  for(const result of [diagnostic,short,invalid,full])assert.equal(result.launchAuthorized,false);
 });
+
+
+test("bundle rejections preserve qualification context and never certify unverified receipts",()=>{
+ const root=mkdtempSync(join(tmpdir(),"izzy-rejected-qualification-"));
+ try{
+  for(const [mode,qualification,seconds] of [["false","diagnostic",1800],["true","24h",86400],["invalid","invalid",null]]){
+   const result=classifyCapacityBundle(root,{...bundleEnv,CAPACITY_REQUIRE_24H:mode});
+   assert.equal(result.status,"INCONCLUSIVO");
+   assert.equal(result.qualificationMode,qualification);
+   assert.equal(result.requiredFinalSoakSeconds,seconds);
+   assert.equal(result.receiptBytesVerified,false);
+   assert.equal(result.provenanceVerified,false);
+   assert.equal(result.launchAuthorized,false);
+  }
+ }finally{rmSync(root,{recursive:true,force:true})}
+});
