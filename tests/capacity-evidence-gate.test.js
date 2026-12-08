@@ -57,3 +57,47 @@ test("different SHA, overlapping windows and reused measurements do not pass",()
   assert.equal(result.status,"INCONCLUSIVO");assert.equal(result.blockedAt,300);
  }
 });
+
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { classifyCapacityBundle } from "../scripts/capacity-evidence-bundle.mjs";
+const bundleEnv={EXPECTED_SHA:config.sha,EXPECTED_BETA_UUID:config.database};
+function withBundle(tweak,check){
+ const root=mkdtempSync(join(tmpdir(),"izzy-no-network-bundle-"));
+ try {
+  let start=1_700_000_000_000;
+  const reports=[100,300,900].map(stage=>{
+   const time=stage===900?1800:900;
+   const summary={...structuredClone(e),worldAudit:structuredClone(worldAudit),sustainedSeconds:time,
+      barrierAccounts:stage,minimumActiveAccounts:stage,concurrentSettlements:Math.ceil(stage/6),
+      successfulDistinctReconnects:stage/2,fromEpochMs:start,toEpochMs:start+time*1000};
+   summary.generators.forEach(g=>g.accounts=stage/2);start=summary.toEpochMs+1;
+   const dir=join(root,String(stage));mkdirSync(dir);
+   for(const [kind,key] of [["sql","sqlArtifactSha256"],["measurements","measurementsArtifactSha256"]]){
+    const bytes=JSON.stringify({kind,stage,...summary});
+    writeFileSync(join(dir,kind+".json"),bytes);
+    summary[key]=createHash("sha256").update(bytes).digest("hex");
+   }
+   return {stage,evidence:summary};
+  });
+  tweak(root,reports);
+  writeFileSync(join(root,"reports.json"),JSON.stringify(reports));
+  check(classifyCapacityBundle(root,bundleEnv));
+ }finally{rmSync(root,{recursive:true,force:true})}
+}
+test("verify actual receipts for all three stages, never authorize a release",()=>{
+ withBundle(()=>{},r=>{assert.equal(r.status,"PASS");assert.equal(r.receiptBytesVerified,true);assert.equal(r.provenanceVerified,false);assert.equal(r.launchAuthorized,false);});
+});
+test("reject a summary claiming a changed metric despite matching artifact hashes",()=>{
+ withBundle((_,xs)=>{xs[1].evidence.errors=1;},r=>{assert.equal(r.status,"INCONCLUSIVO");assert.equal(r.blockedAt,300);assert.match(r.reasons[0],/summary field errors/);});
+});
+test("reject missing or replaced receipts instead of accepting hash-shaped strings",()=>{
+ withBundle(root=>{rmSync(join(root,"900","sql.json"));},r=>{assert.equal(r.status,"INCONCLUSIVO");assert.equal(r.blockedAt,900);});
+ withBundle(root=>{writeFileSync(join(root,"900","sql.json"),"{}");},r=>{assert.equal(r.status,"INCONCLUSIVO");assert.match(r.reasons[0],/SHA-256/);});
+});
+test("reject symlink receipts and unrelated measurement windows",()=>{
+ withBundle(root=>{const path=join(root,"900","sql.json");rmSync(path);symlinkSync(join(root,"300","sql.json"),path);},r=>{assert.equal(r.status,"INCONCLUSIVO");assert.match(r.reasons[0],/regular file/);});
+ withBundle((root,xs)=>{const e=xs[2].evidence;const bytes=JSON.stringify({kind:"measurements",stage:900,...e,toEpochMs:e.toEpochMs-1});writeFileSync(join(root,"900","measurements.json"),bytes);e.measurementsArtifactSha256=createHash("sha256").update(bytes).digest("hex");},r=>{assert.equal(r.status,"INCONCLUSIVO");assert.match(r.reasons[0],/toEpochMs/);});
+});
