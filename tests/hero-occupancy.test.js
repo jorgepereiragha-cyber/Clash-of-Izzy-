@@ -178,15 +178,15 @@ test("marcha sem o herói ocupado: capacidade perde o bônus dele e o recupera a
   const { sql, db } = fixture();
   try {
     const withHero = await marchCapacityForKingdom(db, 10);
-    assert.equal(withHero.heroName, "hero_gold");
+    assert.equal(withHero.heroName, "Ouro");
     assert.equal(withHero.heroBonusPercent, 16.5);
     sql.prepare("INSERT INTO marches(kingdom_id,march_type,units_json,hero_key,status,started_at,arrives_at) VALUES(10,'gather','{}','hero_gold','marching','2026-12-08T00:00:00.000Z','2026-12-08T01:00:00.000Z')").run();
     const withoutHero = await marchCapacityForKingdom(db, 10);
-    assert.equal(withoutHero.heroName, "hero_purple");
+    assert.equal(withoutHero.heroName, "Roxo");
     assert.equal(withoutHero.heroBonusPercent, 12);
     sql.prepare("UPDATE marches SET status='completed' WHERE hero_key='hero_gold'").run();
     const freed = await marchCapacityForKingdom(db, 10);
-    assert.equal(freed.heroName, "hero_gold");
+    assert.equal(freed.heroName, "Ouro");
   } finally { sql.close(); }
 });
 

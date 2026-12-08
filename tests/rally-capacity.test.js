@@ -11,11 +11,13 @@ function fixture(){
  CREATE TABLE kingdom_buildings(kingdom_id INTEGER,building_type TEXT,level INTEGER);
  CREATE TABLE research(kingdom_id INTEGER,research_key TEXT,level INTEGER);
  CREATE TABLE hero_inventory(kingdom_id INTEGER,hero_key TEXT,level INTEGER,stars INTEGER,rarity TEXT);
- CREATE TABLE heroes(kingdom_id INTEGER,hero_key TEXT,hero_name TEXT);
+ CREATE TABLE heroes(id INTEGER PRIMARY KEY,kingdom_id INTEGER,hero_key TEXT,hero_name TEXT);
  CREATE TABLE alliance_members(kingdom_id INTEGER,alliance_id INTEGER);
  CREATE TABLE army_units(kingdom_id INTEGER,unit_type TEXT,tier INTEGER,quantity INTEGER,PRIMARY KEY(kingdom_id,unit_type,tier));
  CREATE TABLE rallies(id TEXT PRIMARY KEY,leader_kingdom_id INTEGER,alliance_id INTEGER,target_id TEXT,status TEXT,total_power INTEGER,departure_time INTEGER,arrival_time INTEGER,rally_duration INTEGER,created_at INTEGER);
- CREATE TABLE rally_reinforcements(id INTEGER PRIMARY KEY,rally_id TEXT,kingdom_id INTEGER,troop_data TEXT,power INTEGER,UNIQUE(rally_id,kingdom_id));
+ CREATE TABLE rally_reinforcements(id INTEGER PRIMARY KEY,rally_id TEXT,kingdom_id INTEGER,hero_id INTEGER,troop_data TEXT,power INTEGER,UNIQUE(rally_id,kingdom_id));
+ CREATE TABLE marches(id INTEGER PRIMARY KEY,kingdom_id INTEGER,hero_key TEXT,status TEXT,started_at TEXT,arrives_at TEXT);
+ CREATE UNIQUE INDEX idx_marches_hero_occupancy ON marches(kingdom_id,hero_key) WHERE hero_key IS NOT NULL AND status='marching';
  CREATE TABLE resource_nodes(id TEXT PRIMARY KEY,node_type TEXT,level INTEGER);
  INSERT INTO players VALUES(1,'leader'),(2,'ally'),(3,'other');
  INSERT INTO kingdoms VALUES(10,1,'Leader',10),(20,2,'Ally',1),(30,3,'Other',1);
