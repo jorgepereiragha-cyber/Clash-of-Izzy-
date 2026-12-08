@@ -33,12 +33,8 @@ test("jogo dentro do aplicativo compartilha paleta real e mantém a loja Valhall
   assert.match(androidTheme,/#081831/);
 });
 
-test("legacy Royal Skin auto-deploy is retired and cannot dispatch production", async () => {
-  const yaml = await read(".github/workflows/publicar-visual-real-apos-ci.yml");
-  assert.match(yaml, /^on:\s*\n  workflow_dispatch:/m);
-  assert.doesNotMatch(yaml, /workflow_run:|gh workflow run deploy-cloudflare/);
-  assert.doesNotMatch(yaml, /actions:\s*write/);
-  assert.match(yaml, /exit 1/);
+test("retired visual auto-deploy workflow is absent", async () => {
+  await assert.rejects(read(".github/workflows/publicar-visual-real-apos-ci.yml"), { code: "ENOENT" });
 });
 
 test("arte real é embutida nos três ambientes em WebP leve e idêntico",async()=>{

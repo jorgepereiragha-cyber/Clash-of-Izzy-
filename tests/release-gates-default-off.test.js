@@ -34,16 +34,12 @@ test("production deploy stays manual and requires both dispatch confirmations", 
   assert.ok(workflow.includes("name: production"));
 });
 
-test("legacy CI-completion workflows cannot start production deploy", async () => {
+test("retired CI-completion workflows cannot be reintroduced", async () => {
   for (const path of [
     ".github/workflows/liberar-eldoria-prod-apos-ci.yml",
     ".github/workflows/publicar-visual-real-apos-ci.yml"
   ]) {
-    const workflow = await read(path);
-    assert.match(workflow, /^on:\s*\n  workflow_dispatch:/m, path);
-    assert.doesNotMatch(workflow, /workflow_run:|gh workflow run deploy-cloudflare/, path);
-    assert.doesNotMatch(workflow, /actions:\s*write/, path);
-    assert.match(workflow, /exit 1/, path);
+    await assert.rejects(read(path), { code: "ENOENT" }, path);
   }
 });
 
