@@ -1,0 +1,262 @@
+FIAÇÃO DO SERVIDOR — CATÁLOGO E EVOLUÇÃO DE MONSTROS (monster-catalog.js → worker.js)
+=========================================================================
+Clash of Izzy — head 66fc950b. Documento de fiação: NADA aqui foi aplicado.
+O worker.js NÃO foi editado. Para aplicar, colar os blocos A–C nos pontos
+exatos indicados e rodar o teste tests/monster-catalog-evolution.test.js +
+a suíte + homologação na prévia.
+
+O QUE JÁ ESTÁ LIGADO (não duplicar)
+------------------------------------
+- Despacho de caçada: worker.js:2035 → dispatchMonsterHunt
+  (monster-hunt-marches.js). Assentamento idempotente: worker.js:670–686 →
+  monsterHuntSettlement (dispatch_key + token + guarda de vitória).
+- Rotas: GET /api/game/monster-hunt/progress (worker.js:3261) e
+  GET /api/game/world-monsters (worker.js:3270).
+- Regras dos 12 níveis (energia, renascimento, recompensas, teto de 3
+  Anciãos/dia): monster-hunt-policy.js (HUNT_RULES, HUNT_LEVELS) e
+  monster-hunt-marches.js (crédito de pedra/gemas/fragmentos/essência +
+  monster_hunt_daily). O teste do catálogo confere que as recompensas
+  canônicas do monster-catalog.js são idênticas às do HUNT_RULES.
+- Sementes: migrations/0048 (18 spawns base) + 0059 (18 spawns Anciãos)
+  = 36 spawns (12 por região x 3 regiões). O teste confere cada semente.
+- O que falta ligar é SÓ o catálogo em si (nomes/arte/evolução servidos
+  ao cliente) — blocos A–C abaixo — e a correção das CHECKs (§6).
+
+REGRAS DURAS DESTA FIAÇÃO
+--------------------------
+1. NÃO tocar em monster-hunt-policy.js nem em monster-hunt-marches.js
+   nesta fiação. Os valores canônicos já são iguais aos do catálogo
+   (conferido por teste); a consolidação HUNT_RULES ← catálogo é
+   OPCIONAL e futura (§7). Nada aqui muda dano, energia ou recompensa.
+2. NÃO criar migração. Todos os SQLs abaixo usam SOMENTE tabelas que já
+   existem: world_monsters, monster_hunt_progress, monster_hunt_marches,
+   marches, monster_hunt_daily, kingdom_monster_materials, kingdoms,
+   players, resource_ledger. (Ver §6 para a correção das CHECKs de 0049
+   e 0050 — SQL documentado, NÃO criado como arquivo: o preflight da
+   prévia exige lista exata de migrações.)
+3. NÃO mudar o desbloqueio: um nível por vez, na ordem da escada
+   (nextHuntLevel). As 60 entradas de evolução fora da diagonal NÃO têm
+   spawn no D1 (spawn: null) e NÃO entram na listagem até decisão de jogo.
+4. Idempotência: inalterada — o assentamento continua o mesmo caminho
+   (dispatch_key + token + guarda de vitória). Uma vitória credita uma
+   vez, mesmo com retentativa. O catálogo não assenta nada.
+5. Sem vendas: a caça não vende nada; gemas vêm só do jogo. Nenhuma rota
+   nova aceita preço do cliente (o catálogo é dado estático do servidor).
+6. Arte: a rota serve os caminhos de arte do catálogo; os 8 arquivos
+   "em_producao" NÃO existem no worktree (assets/art/monsters/
+   inexistente). O cliente continua usando o símbolo genérico de
+   assets/art/eldoria/monsters.svg até os 8 serem copiados para o
+   worktree (ver MONSTER_ART_PLAN no catálogo). Nunca servir 404 como
+   se fosse retrato: artStatus "em_producao"/"planejada" diz ao cliente
+   para usar o símbolo genérico.
+
+PONTO DE INSERÇÃO — RESUMO
+---------------------------
+worker.js (head 66fc950b), números de linha do head atual:
+  A. import ............ linha 9  (após o import de monster-hunt-policy.js)
+  B. rota do catálogo .. após o bloco GET /api/game/world-monsters
+                         (linhas 3270–3275), imediatamente antes de
+                         `if(url.pathname==="/api/game/world-sector"...` (linha 3276)
+world-monsters.js (head 66fc950b):
+  C. enriquecimento .... na função worldMonsterPreview, no `const monsters=`
+                         (após o filter dos natalinos), antes do return.
+                         Import no topo do arquivo (após a linha 2).
+
+=========================================================================
+BLOCO A — IMPORT (colar após a linha 9 do worker.js)
+=========================================================================
+Âncora (linhas 8–9, texto exato):
+  import {dispatchMonsterHunt, monsterHuntSettlement} from "./monster-hunt-marches.js";
+  import {calculateHuntDamage,huntAttackBonusPercent} from "./monster-hunt-policy.js";
+
+Colar após a linha 9:
+import {MONSTER_LADDER,MONSTER_ENERGY_MAX,MONSTER_ENERGY_RECOVERY_SECONDS,MONSTER_ELDER_DAILY_CAP,MONSTER_ENTRIES,MONSTER_ART_IN_PRODUCTION,monsterApex} from "./monster-catalog.js";
+
+=========================================================================
+BLOCO B — ROTA DO CATÁLOGO (colar após as linhas 3270–3275 do worker.js)
+=========================================================================
+Âncora (texto exato do fim do bloco world-monsters, linhas 3270–3275):
+      if(url.pathname==="/api/game/world-monsters"&&request.method==="GET"){
+        const limited=await rateLimitDecision(env,"world-monsters-read-player",playerId,30,60);
+        if(limited)return limited;
+        const preview=await worldMonsterPreview(env,playerId);
+        return preview?json(preview):json({error:"Reino não encontrado."},404);
+      }
+
+Colar imediatamente após esse bloco, antes da rota /api/game/world-sector:
+      if(url.pathname==="/api/game/monsters/catalog"&&request.method==="GET"){
+        if(!worldMonstersEnabled(env))return json({error:"Catálogo de monstros indisponível."},404);
+        const limited=await rateLimitDecision(env,"monsters-catalog-player",playerId,30,60);
+        if(limited)return limited;
+        return json({ladder:MONSTER_LADDER,energyMax:MONSTER_ENERGY_MAX,energyRecoverySeconds:MONSTER_ENERGY_RECOVERY_SECONDS,elderDailyCap:MONSTER_ELDER_DAILY_CAP,apex:monsterApex(),entries:MONSTER_ENTRIES,artInProduction:MONSTER_ART_IN_PRODUCTION});
+      }
+
+Notas:
+- GET, autenticado (playerId, como as rotas vizinhas), rate limit próprio
+  30/60 por jogador — mesmo padrão de /api/game/world-monsters.
+- Sem consulta ao D1: o catálogo é dado estático do módulo. Nenhuma
+  tabela nova, nenhuma escrita.
+- O cliente usa `entries[].artStatus`: "disponivel" mostra o WebP;
+  "em_producao"/"planejada" mostra o símbolo genérico do tipo
+  (assets/art/eldoria/monsters.svg#<monster_key>). Hoje TODAS as 72
+  entradas caem no genérico (0 arquivos no worktree).
+
+=========================================================================
+BLOCO C — ENRIQUECIMENTO DA LISTAGEM (world-monsters.js, NÃO worker.js)
+=========================================================================
+Motivo: GET /api/game/world-monsters já devolve os spawns do D1; sem este
+bloco o cliente recebe só nome/nível/HP e continua sem saber a arte, a
+raridade, o estágio (base/Ancião) e a recompensa de cada monstro.
+
+C.1 Import — colar após a linha 2 de world-monsters.js. Âncora (texto exato):
+  import { huntProgressView } from "./monster-hunt-state.js";
+  import { canonicalWorldEnabled } from "./shared-world-coordinates.js";
+
+Colar após a linha 2:
+import { monsterEntry } from "./monster-catalog.js";
+
+C.2 Enriquecimento — substituir o trecho exato em worldMonsterPreview:
+  const monsters=(result.results||[]).filter(m=>christmasMonstersVisibleAt()||!CHRISTMAS_MONSTER_KEYS.has(m.monster_key));
+  return {enabled:true,combatEnabled:true,region,monsters,progress};
+
+por:
+  const monsters=(result.results||[]).filter(m=>christmasMonstersVisibleAt()||!CHRISTMAS_MONSTER_KEYS.has(m.monster_key))
+    .map(m=>({...m,catalog:monsterEntry(m.monster_key,m.level)||null}));
+  return {enabled:true,combatEnabled:true,region,monsters,progress};
+
+Notas:
+- monsterEntry(monster_key, level) devolve a entrada canônica do D1
+  (diagonal) ou null. Monstros natalinos (rena_nevasca, urso_aurora,
+  senhor_nevasca_caca) NÃO estão no catálogo de 72: catalog: null — o
+  cliente mantém o comportamento atual para eles.
+- Nenhuma consulta nova: o SELECT já existente devolve monster_key e
+  level; o enriquecimento é lookup em memória no módulo.
+- O modelo 3D do mapa não muda: world-monster-models.js já tem as 6
+  chaves (ash_wolf, iron_boar, frost_bear, marsh_wyrm, stone_golem,
+  ember_drake); o Ancião usa a chave do tipo.
+
+=========================================================================
+CONSULTAS D1 REUTILIZADAS (nenhuma nova; nenhuma tabela nova)
+=========================================================================
+- Listagem: SELECT id,monster_key,name,level,x,z,max_hp,hp,respawn_at,
+  generation FROM world_monsters WHERE map_region=? ORDER BY level,id
+  LIMIT 50  (world-monsters.js, worldMonsterPreview — já existe).
+- Progresso: SELECT energy,updated_at,cleared_level,revision
+  FROM monster_hunt_progress WHERE kingdom_id=?  (monster-hunt-state.js
+  — já existe).
+- Despacho: batch existente em dispatchMonsterHunt — SELECT em
+  world_monsters (id + map_region), SELECT em monster_hunt_progress,
+  SELECT elder_kills FROM monster_hunt_daily WHERE kingdom_id=? AND
+  day=? (dia em UTC), INSERT em monster_hunt_marches/marches,
+  UPDATE em monster_hunt_progress (energia). Tabelas: world_monsters,
+  monster_hunt_progress, monster_hunt_marches, marches, army_units,
+  action_logs, monster_hunt_daily. Nenhuma mudança.
+- Assentamento: statements existentes em monsterHuntSettlement —
+  UPDATE em monster_hunt_marches/world_monsters/monster_hunt_progress/
+  kingdoms/players, INSERT em kingdom_monster_materials,
+  monster_hunt_daily e resource_ledger. Tabelas: as mesmas, mais
+  kingdom_monster_materials e resource_ledger. Nenhuma mudança.
+- Health: worker.js:2518 já exige world_monsters,
+  monster_hunt_progress e monster_hunt_marches quando
+  monsterHuntAccountingEnabled(env). Nenhuma tabela nova no health.
+  (monster_hunt_daily e kingdom_monster_materials existem desde a 0059;
+  o health não as lista — aceitável, pois só são tocadas quando há
+  vitória Anciã; incluí-las no health é opcional e fora desta fiação.)
+
+=========================================================================
+§6 — CORREÇÃO OBRIGATÓRIA DAS CHECKs DE 0049 E 0050 (DOCUMENTADA, NÃO CRIADA)
+=========================================================================
+ACHADO DA AUDITORIA (reproduzido em SQLite :memory: com as migrações
+0048+0049+0050+0059 aplicadas — 36 spawns, 18 Anciãos):
+- dispatch nv 20 FALHA: CHECK constraint failed: level IN (1, 3, 5, 8, 12, 18)
+  (migrations/0050_monster_hunt_marches.sql — INSERT de monster_hunt_marches
+  com level=20).
+- cleared_level=20 FALHA: CHECK constraint failed:
+  cleared_level IN (0,1,3,5,8,12,18)
+  (migrations/0049_monster_hunt_progress.sql — UPDATE de
+  monster_hunt_progress no assentamento de vitória Anciã).
+Consequência: a extensão até o nível 30 existe no código (HUNT_RULES,
+settlement, 0059) mas NENHUMA caçada Anciã pode ser despachada nem
+assentada no D1 hoje. Sem esta correção, o Ápice é inalcançável e o
+teto de 3/dia nunca é exercido. Produção não é afetada hoje (está em
+0055, sem 0059); a prévia com 0059 é afetada.
+
+SQL DA CORREÇÃO (para UMA migração futura — número a designar pelo agente
+pai; NÃO criar o arquivo aqui: o preflight da prévia
+.github/scripts/d1_preview_candidate_schema.py exige lista exata de
+migrações. O arquivo NÃO foi criado por esta tarefa.)
+SQLite não permite ALTER de CHECK: as duas tabelas precisam ser
+reconstruídas com os dados preservados. Testar primeiro no D1
+descartável da prévia, nunca direto em produção.
+-- monster_hunt_progress: aceitar os 12 níveis da escada.
+ALTER TABLE monster_hunt_progress RENAME TO monster_hunt_progress_old;
+CREATE TABLE monster_hunt_progress (
+ kingdom_id INTEGER PRIMARY KEY REFERENCES kingdoms(id) ON DELETE CASCADE,
+ energy INTEGER NOT NULL DEFAULT 120 CHECK(energy BETWEEN 0 AND 120),
+ updated_at INTEGER NOT NULL CHECK(updated_at>0),
+ cleared_level INTEGER NOT NULL DEFAULT 0 CHECK(cleared_level IN (0,1,3,5,8,12,18,20,22,24,26,28,30)),
+ revision INTEGER NOT NULL DEFAULT 0 CHECK(revision>=0)
+);
+INSERT INTO monster_hunt_progress(kingdom_id,energy,updated_at,cleared_level,revision)
+ SELECT kingdom_id,energy,updated_at,cleared_level,revision FROM monster_hunt_progress_old;
+DROP TABLE monster_hunt_progress_old;
+-- monster_hunt_marches: aceitar os 12 níveis da escada.
+ALTER TABLE monster_hunt_marches RENAME TO monster_hunt_marches_old;
+CREATE TABLE monster_hunt_marches (
+  march_id INTEGER PRIMARY KEY REFERENCES marches(id) ON DELETE CASCADE,
+  dispatch_key TEXT NOT NULL UNIQUE,
+  monster_id INTEGER NOT NULL REFERENCES world_monsters(id),
+  generation INTEGER NOT NULL CHECK (generation > 0),
+  level INTEGER NOT NULL CHECK (level IN (1, 3, 5, 8, 12, 18, 20, 22, 24, 26, 28, 30)),
+  damage INTEGER NOT NULL CHECK (damage > 0),
+  energy_cost INTEGER NOT NULL CHECK (energy_cost > 0),
+  outcome TEXT CHECK (outcome IN ('victory', 'wounded', 'unavailable')),
+  damage_dealt INTEGER NOT NULL DEFAULT 0 CHECK (damage_dealt >= 0 AND damage_dealt <= damage)
+);
+INSERT INTO monster_hunt_marches(march_id,dispatch_key,monster_id,generation,level,damage,energy_cost,outcome,damage_dealt)
+ SELECT march_id,dispatch_key,monster_id,generation,level,damage,energy_cost,outcome,damage_dealt FROM monster_hunt_marches_old;
+DROP TABLE monster_hunt_marches_old;
+
+Ordem de aplicação: (1) criar a migração com o número designado;
+(2) aplicar no D1 descartável da prévia; (3) homologar com duas contas:
+despachar e vencer um Ancião nv 20, conferir crédito único e o teto de
+3/dia; (4) só então considerar produção. Sem o passo (3), a 0059
+continua sendo semente sem caçada.
+
+=========================================================================
+§7 — OPCIONAL E FUTURO (não necessário para ativar o catálogo)
+=========================================================================
+- Consolidar HUNT_RULES (monster-hunt-policy.js) como derivação do
+  catálogo canônico, para eliminar a duplicação de valores:
+    import { MONSTER_LADDER, monsterStageAtLevel } from "./monster-catalog.js";
+    export const HUNT_RULES = Object.freeze(Object.fromEntries(
+      MONSTER_LADDER.map((level) => {
+        const s = monsterStageAtLevel(level).stage;
+        return [level, Object.freeze({ energy: s.energyCost,
+          respawnSeconds: s.respawnSeconds, rewardFood: s.rewards.food,
+          rewardWood: s.rewards.wood, rewardStone: s.rewards.stone,
+          rewardGems: s.rewards.gems, rewardFragments: s.rewards.heroFragments,
+          rewardEssence: s.rewards.monsterEssence })];
+      })));
+  Hoje a igualdade é garantida por teste
+  (tests/monster-catalog-evolution.test.js); a consolidação é limpeza,
+  não correção. Não colar junto com os blocos A–C sem rodar a suíte.
+- Spawns das 60 entradas de evolução: exigem INSERTs em world_monsters
+  (mesma tabela, sem tabela nova) e decisão de jogo sobre onde cada
+  variante aparece (região/coordenada) — fora desta fiação.
+- Forja com Essência de Monstro (10 essências + fragmentos refinam 1
+  equipamento): proposta do pacote monstros-nivel-30, sem código.
+- Ledger: o motivo 'caça de Eldoria' em monster-hunt-marches.js continua
+  com o nome antigo — escopo do pacote de identidade, não desta fiação.
+
+=========================================================================
+VERIFICAÇÃO APÓS COLAR
+=========================================================================
+1. node --test tests/monster-catalog-evolution.test.js (8 testes, verde).
+2. node --test tests/monster-hunt-policy.test.js tests/world-monsters.test.js
+   (caça existente, sem regressão).
+3. wrangler dev local: GET /api/game/monsters/catalog devolve 72 entradas;
+   GET /api/game/world-monsters devolve cada spawn com `catalog` (ou null
+   nos 3 natalinos).
+4. Pré-visualização com a migração do §6 aplicada: despachar Ancião nv 20
+   (antes: CHECK falhava), vencer, conferir crédito único + teto 3/dia.

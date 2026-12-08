@@ -41,6 +41,115 @@ const HERO_RARITY = Object.freeze({
   gold:{label:"Dourado · Lendário",fragments:65,maxLevel:90,maxStars:8}
 });
 const HERO_STAR_COST = Object.freeze({2:10,3:20,4:40,5:80,6:150,7:300,8:600});
+export const HERO_EVOLUTION = Object.freeze({
+  soldado_basico:{growth:{hp:0.0262,attack:0.0211,defense:0.0199,speed:0.0112},star:{hp:0.0805,attack:0.0825,defense:0.0838,speed:0.0463},milestone:{stars:3,name:"Despertar: Golpe Rápido",effect:"A infantaria aliada ganha +2.1% de defesa enquanto Darian Ferrovale estiver em campo."}},
+  arqueiro_comum:{growth:{hp:0.025,attack:0.0227,defense:0.0188,speed:0.0117},star:{hp:0.0736,attack:0.0783,defense:0.0762,speed:0.0601},milestone:{stars:3,name:"Despertar: Flecha Simples",effect:"Os arqueiros aliados ganham +3.2% de chance crítica sob o comando de Lyria Falcobruma."}},
+  cavaleiro_iniciante:{growth:{hp:0.0263,attack:0.0209,defense:0.0199,speed:0.0115},star:{hp:0.0878,attack:0.0913,defense:0.0768,speed:0.054},milestone:{stars:3,name:"Despertar: Investida",effect:"A cavalaria aliada ganha +2.7% de ataque nas marchas lideradas por Torven Galopardo."}},
+  curandeiro_aldeia:{growth:{hp:0.0273,attack:0.0199,defense:0.0198,speed:0.0117},star:{hp:0.0819,attack:0.0804,defense:0.087,speed:0.0658},milestone:{stars:3,name:"Despertar: Cura Menor",effect:"Elara Ervalume restaura 3.1% da vida máxima dos aliados no início de cada batalha."}},
+  capitao_espada:{growth:{hp:0.0297,attack:0.023,defense:0.0219,speed:0.0117},star:{hp:0.0963,attack:0.0954,defense:0.0934,speed:0.077},milestone:{stars:3,name:"Despertar: Corte Devastador",effect:"A infantaria aliada ganha +5% de defesa enquanto Rovan Brasaferro estiver em campo."}},
+  mestre_arco:{growth:{hp:0.0283,attack:0.0253,defense:0.0204,speed:0.0123},star:{hp:0.0948,attack:0.0931,defense:0.1059,speed:0.0867},milestone:{stars:3,name:"Despertar: Chuva de Flechas",effect:"Os arqueiros aliados ganham +6.4% de chance crítica sob o comando de Serin Longavento."}},
+  cavaleiro_dragao:{growth:{hp:0.0295,attack:0.0231,defense:0.0219,speed:0.012},star:{hp:0.1165,attack:0.1048,defense:0.0898,speed:0.0664},milestone:{stars:3,name:"Despertar: Sopro de Fogo",effect:"A cavalaria aliada ganha +5.2% de ataque nas marchas lideradas por Veyron Escamaforte."}},
+  sacerdotisa_luar:{growth:{hp:0.0305,attack:0.0224,defense:0.0217,speed:0.0123},star:{hp:0.1111,attack:0.1086,defense:0.1056,speed:0.0838},milestone:{stars:3,name:"Despertar: Cura Lunar",effect:"Maelis Pratalua restaura 4.9% da vida máxima dos aliados no início de cada batalha."}},
+  rei_artur:{growth:{hp:0.0327,attack:0.0251,defense:0.024,speed:0.0127},star:{hp:0.1227,attack:0.1256,defense:0.136,speed:0.0827},milestone:{stars:4,name:"Despertar: Lâmina do Juramento",effect:"A infantaria aliada ganha +9.5% de defesa enquanto Arthelion de Aurendal estiver em campo."}},
+  merlin_arquimago:{growth:{hp:0.0316,attack:0.0278,defense:0.0225,speed:0.0128},star:{hp:0.1255,attack:0.1111,defense:0.1306,speed:0.1047},milestone:{stars:4,name:"Despertar: Meteoro Ancestral",effect:"Meridran Astrolume restaura 14.7% da vida máxima dos aliados no início de cada batalha."}},
+  joana_darc:{growth:{hp:0.0329,attack:0.024,defense:0.0249,speed:0.0126},star:{hp:0.1188,attack:0.112,defense:0.1283,speed:0.0848},milestone:{stars:4,name:"Despertar: Fé Divina",effect:"A infantaria aliada ganha +8.9% de defesa enquanto Serah Valen estiver em campo."}},
+  genghis_khan:{growth:{hp:0.0322,attack:0.0268,defense:0.0229,speed:0.0126},star:{hp:0.1354,attack:0.1161,defense:0.1142,speed:0.0969},milestone:{stars:4,name:"Despertar: Horda Mongol",effect:"A cavalaria aliada ganha +12.8% de ataque nas marchas lideradas por Kharzun Ventobravo."}},
+  kael_sunwarden:{growth:{hp:0.0289,attack:0.0238,defense:0.022,speed:0.0119},star:{hp:0.1107,attack:0.104,defense:0.0929,speed:0.0837},milestone:{stars:3,name:"Despertar: Lâmina Solar",effect:"A infantaria aliada ganha +6% de defesa enquanto Kael estiver em campo."}},
+  amun_ra_solar:{growth:{hp:0.0325,attack:0.0256,defense:0.0238,speed:0.0126},star:{hp:0.1195,attack:0.1365,defense:0.1268,speed:0.0748},milestone:{stars:4,name:"Despertar: Presença do Meio-Dia",effect:"A infantaria aliada ganha +8% de defesa enquanto Amon-Rá estiver em campo."}},
+  anubis_duat:{growth:{hp:0.0333,attack:0.0231,defense:0.0254,speed:0.0125},star:{hp:0.1094,attack:0.1362,defense:0.1247,speed:0.0733},milestone:{stars:4,name:"Despertar: Vigília do Duat",effect:"A infantaria aliada ganha +8.4% de defesa enquanto Anúbis estiver em campo."}},
+  isis_eternal_wings:{growth:{hp:0.0329,attack:0.0243,defense:0.0249,speed:0.0126},star:{hp:0.1182,attack:0.1407,defense:0.1251,speed:0.0829},milestone:{stars:4,name:"Despertar: Manto de Ísis",effect:"Ísis restaura 9.9% da vida máxima dos aliados no início de cada batalha."}},
+  horus_eternal_eye:{growth:{hp:0.032,attack:0.0263,defense:0.0238,speed:0.0124},star:{hp:0.1298,attack:0.1378,defense:0.1103,speed:0.0858},milestone:{stars:4,name:"Despertar: Olho Celeste",effect:"Os arqueiros aliados ganham +10.3% de chance crítica sob o comando de Hórus."}},
+  sekhmet_crimson_lioness:{growth:{hp:0.0326,attack:0.0254,defense:0.0233,speed:0.0127},star:{hp:0.1093,attack:0.1103,defense:0.1308,speed:0.0715},milestone:{stars:4,name:"Despertar: Fúria da Leoa",effect:"A cavalaria aliada ganha +8.4% de ataque nas marchas lideradas por Sekhmet."}},
+  anu:{growth:{hp:0.036,attack:0.0268,defense:0.0262,speed:0.0135},star:{hp:0.1486,attack:0.1565,defense:0.1386,speed:0.0983},milestone:{stars:5,name:"Despertar: Decreto Celeste",effect:"Anu restaura 10.6% da vida máxima dos aliados no início de cada batalha."}},
+  enlil:{growth:{hp:0.0346,attack:0.0294,defense:0.0251,speed:0.0139},star:{hp:0.1616,attack:0.1555,defense:0.1586,speed:0.1027},milestone:{stars:5,name:"Despertar: Tempestade de Enlil",effect:"O dano da habilidade de Enlil aumenta em 11.8% nas batalhas de Tempestade de Enlil."}},
+  enki:{growth:{hp:0.0319,attack:0.027,defense:0.0231,speed:0.0129},star:{hp:0.1184,attack:0.1325,defense:0.1416,speed:0.0993},milestone:{stars:4,name:"Despertar: Corrente da Sabedoria",effect:"Enki restaura 12.8% da vida máxima dos aliados no início de cada batalha."}},
+  inanna:{growth:{hp:0.0344,attack:0.0299,defense:0.0247,speed:0.0139},star:{hp:0.1631,attack:0.1363,defense:0.1548,speed:0.1228},milestone:{stars:5,name:"Despertar: Fúria de Inanna",effect:"O dano da habilidade de Inanna aumenta em 15.1% nas batalhas de Fúria de Inanna."}},
+  gilgamesh:{growth:{hp:0.033,attack:0.0247,defense:0.0239,speed:0.0124},star:{hp:0.107,attack:0.111,defense:0.1179,speed:0.086},milestone:{stars:4,name:"Despertar: Muralha de Uruk",effect:"A linha de frente ganha +10.3% de vida máxima com Gilgamesh em campo."}},
+  ra:{growth:{hp:0.0343,attack:0.0297,defense:0.0245,speed:0.0136},star:{hp:0.1486,attack:0.1339,defense:0.142,speed:0.0824},milestone:{stars:5,name:"Despertar: Disco Solar",effect:"O dano da habilidade de Rá aumenta em 9% nas batalhas de Disco Solar."}},
+  bastet:{growth:{hp:0.0286,attack:0.0258,defense:0.0207,speed:0.0118},star:{hp:0.1146,attack:0.0963,defense:0.1021,speed:0.0874},milestone:{stars:3,name:"Despertar: Garras da Deusa-Gata",effect:"Bastet restaura 12.2% da vida máxima dos aliados no início de cada batalha."}},
+  zeus:{growth:{hp:0.0345,attack:0.0293,defense:0.0246,speed:0.0136},star:{hp:0.1419,attack:0.1214,defense:0.141,speed:0.1033},milestone:{stars:5,name:"Despertar: Raio de Zeus",effect:"O dano da habilidade de Zeus aumenta em 12.7% nas batalhas de Raio de Zeus."}},
+  atena:{growth:{hp:0.0347,attack:0.0271,defense:0.0265,speed:0.0135},star:{hp:0.1238,attack:0.1243,defense:0.1375,speed:0.099},milestone:{stars:5,name:"Despertar: Égide de Atena",effect:"A linha de frente ganha +10.3% de vida máxima com Atena em campo."}},
+  ares:{growth:{hp:0.0321,attack:0.0269,defense:0.0232,speed:0.0125},star:{hp:0.1256,attack:0.1216,defense:0.1102,speed:0.1025},milestone:{stars:4,name:"Despertar: Fúria de Ares",effect:"O dano da habilidade de Ares aumenta em 14.5% nas batalhas de Fúria de Ares."}},
+  apolo:{growth:{hp:0.0311,attack:0.0282,defense:0.0224,speed:0.0129},star:{hp:0.1276,attack:0.1209,defense:0.1359,speed:0.0844},milestone:{stars:4,name:"Despertar: Flecha Solar",effect:"O dano da habilidade de Apolo aumenta em 11.2% nas batalhas de Flecha Solar."}},
+  hades:{growth:{hp:0.0349,attack:0.0281,defense:0.0258,speed:0.0133},star:{hp:0.1542,attack:0.1472,defense:0.1285,speed:0.0909},milestone:{stars:5,name:"Despertar: Portões do Submundo",effect:"Hades causa +9.5% de dano contra muralhas e edifícios."}},
+  eldoria_white_01:{growth:{hp:0.0254,attack:0.0208,defense:0.0219,speed:0.0111},star:{hp:0.0891,attack:0.0885,defense:0.0908,speed:0.0638},milestone:{stars:3,name:"Despertar: Guarda de Corvos",effect:"A infantaria aliada ganha +3.7% de defesa enquanto Brann Corvapedra estiver em campo."}},
+  eldoria_white_02:{growth:{hp:0.0247,attack:0.0221,defense:0.0203,speed:0.0114},star:{hp:0.0758,attack:0.0877,defense:0.0917,speed:0.0485},milestone:{stars:3,name:"Despertar: Campos Rosados",effect:"A cavalaria aliada ganha +2.8% de ataque nas marchas lideradas por Ina Rosaforte."}},
+  eldoria_white_03:{growth:{hp:0.0243,attack:0.0237,defense:0.0198,speed:0.0113},star:{hp:0.0863,attack:0.0882,defense:0.0922,speed:0.0678},milestone:{stars:3,name:"Despertar: Mata do Ouro",effect:"Os arqueiros aliados ganham +4.8% de chance crítica sob o comando de Taren Bosquedouro."}},
+  eldoria_white_04:{growth:{hp:0.0264,attack:0.0207,defense:0.0204,speed:0.0109},star:{hp:0.078,attack:0.0835,defense:0.0732,speed:0.0576},milestone:{stars:3,name:"Despertar: Vale do Cedro",effect:"Milla Valtim restaura 4.1% da vida máxima dos aliados no início de cada batalha."}},
+  eldoria_white_05:{growth:{hp:0.0241,attack:0.022,defense:0.0214,speed:0.0111},star:{hp:0.0811,attack:0.0787,defense:0.0934,speed:0.0572},milestone:{stars:3,name:"Despertar: Círculo de Gelo",effect:"A infantaria aliada ganha +4.5% de defesa enquanto Orin Pedrafria estiver em campo."}},
+  eldoria_white_06:{growth:{hp:0.0239,attack:0.0234,defense:0.02,speed:0.0112},star:{hp:0.0763,attack:0.0791,defense:0.0848,speed:0.0644},milestone:{stars:3,name:"Despertar: Planícies Claras",effect:"A cavalaria aliada ganha +3.4% de ataque nas marchas lideradas por Sela Campolume."}},
+  eldoria_white_07:{growth:{hp:0.024,attack:0.0231,defense:0.0201,speed:0.011},star:{hp:0.0833,attack:0.0843,defense:0.0742,speed:0.0516},milestone:{stars:3,name:"Despertar: Torres do Poente",effect:"Os arqueiros aliados ganham +2.6% de chance crítica sob o comando de Fenric Arcoledo."}},
+  eldoria_white_08:{growth:{hp:0.0266,attack:0.0199,defense:0.0208,speed:0.0111},star:{hp:0.0791,attack:0.0807,defense:0.0828,speed:0.0452},milestone:{stars:3,name:"Despertar: Círculo Âmbar",effect:"Nara Ambravia restaura 2.5% da vida máxima dos aliados no início de cada batalha."}},
+  eldoria_white_09:{growth:{hp:0.0262,attack:0.0205,defense:0.021,speed:0.0107},star:{hp:0.0809,attack:0.0738,defense:0.0733,speed:0.0602},milestone:{stars:3,name:"Despertar: Ponte da Aurora",effect:"A infantaria aliada ganha +3.9% de defesa enquanto Alden Ponteluz estiver em campo."}},
+  eldoria_white_10:{growth:{hp:0.0238,attack:0.023,defense:0.0204,speed:0.0114},star:{hp:0.0881,attack:0.0771,defense:0.0842,speed:0.0543},milestone:{stars:3,name:"Despertar: Forte do Trigo",effect:"A cavalaria aliada ganha +3.8% de ataque nas marchas lideradas por Tessa Grangarda."}},
+  eldoria_white_11:{growth:{hp:0.0243,attack:0.0214,defense:0.0222,speed:0.011},star:{hp:0.0935,attack:0.0786,defense:0.087,speed:0.059},milestone:{stars:3,name:"Despertar: Montes Vinhedos",effect:"A infantaria aliada ganha +4.5% de defesa enquanto Rurik Vinhamar estiver em campo."}},
+  eldoria_white_12:{growth:{hp:0.0241,attack:0.0255,defense:0.0181,speed:0.0111},star:{hp:0.0953,attack:0.0815,defense:0.0789,speed:0.0621},milestone:{stars:3,name:"Despertar: Bosque dos Corvos",effect:"Os arqueiros aliados ganham +3.2% de chance crítica sob o comando de Elin Corvassol."}},
+  eldoria_white_13:{growth:{hp:0.0251,attack:0.0216,defense:0.021,speed:0.0109},star:{hp:0.0699,attack:0.0899,defense:0.0903,speed:0.0558},milestone:{stars:3,name:"Despertar: Campos da Colheita",effect:"A infantaria aliada ganha +2.9% de defesa enquanto Ciro Palhaforte estiver em campo."}},
+  eldoria_white_14:{growth:{hp:0.0265,attack:0.0191,defense:0.0216,speed:0.011},star:{hp:0.078,attack:0.0758,defense:0.082,speed:0.0479},milestone:{stars:3,name:"Despertar: Fontes do Cristal",effect:"Vina Cristalina restaura 2.5% da vida máxima dos aliados no início de cada batalha."}},
+  eldoria_blue_15:{growth:{hp:0.0284,attack:0.0225,defense:0.0236,speed:0.0115},star:{hp:0.0867,attack:0.0942,defense:0.0921,speed:0.0725},milestone:{stars:3,name:"Despertar: Muralha Boreal",effect:"A infantaria aliada ganha +6.4% de defesa enquanto Ivar Ferronévoa estiver em campo."}},
+  eldoria_blue_16:{growth:{hp:0.0283,attack:0.0248,defense:0.0213,speed:0.0118},star:{hp:0.0967,attack:0.098,defense:0.0979,speed:0.0624},milestone:{stars:3,name:"Despertar: Torre do Vento",effect:"Os arqueiros aliados ganham +4.8% de chance crítica sob o comando de Lyss Tecevento."}},
+  eldoria_blue_17:{growth:{hp:0.0286,attack:0.0239,defense:0.0219,speed:0.0117},star:{hp:0.1041,attack:0.0992,defense:0.0919,speed:0.0628},milestone:{stars:3,name:"Despertar: Faróis Altos",effect:"A cavalaria aliada ganha +5.7% de ataque nas marchas lideradas por Corvin Lumealto."}},
+  eldoria_blue_18:{growth:{hp:0.0289,attack:0.0233,defense:0.023,speed:0.0116},star:{hp:0.119,attack:0.0961,defense:0.1,speed:0.0748},milestone:{stars:3,name:"Despertar: Forjas de Arven",effect:"A infantaria aliada ganha +5.7% de defesa enquanto Adria Talhapedra estiver em campo."}},
+  eldoria_blue_19:{growth:{hp:0.0287,attack:0.024,defense:0.0222,speed:0.012},star:{hp:0.1162,attack:0.0964,defense:0.1156,speed:0.0748},milestone:{stars:3,name:"Despertar: Cordilheira Vhal",effect:"A cavalaria aliada ganha +6.1% de ataque nas marchas lideradas por Beren Escamaluz."}},
+  eldoria_blue_20:{growth:{hp:0.0278,attack:0.0257,defense:0.0213,speed:0.012},star:{hp:0.1088,attack:0.1033,defense:0.1153,speed:0.075},milestone:{stars:3,name:"Despertar: Costa das Âncoras",effect:"Os arqueiros aliados ganham +6.2% de chance crítica sob o comando de Veyla Marebrava."}},
+  eldoria_blue_21:{growth:{hp:0.0292,attack:0.0227,defense:0.023,speed:0.0117},star:{hp:0.104,attack:0.0906,defense:0.1018,speed:0.0784},milestone:{stars:3,name:"Despertar: Estradas Rubras",effect:"A infantaria aliada ganha +6.9% de defesa enquanto Garric Ventroura estiver em campo."}},
+  eldoria_blue_22:{growth:{hp:0.0291,attack:0.0223,defense:0.0233,speed:0.0117},star:{hp:0.1001,attack:0.1099,defense:0.0982,speed:0.0662},milestone:{stars:3,name:"Despertar: Prado Estelar",effect:"Isen Roscaelo restaura 5.9% da vida máxima dos aliados no início de cada batalha."}},
+  eldoria_blue_23:{growth:{hp:0.0289,attack:0.0222,defense:0.0231,speed:0.0118},star:{hp:0.0913,attack:0.0923,defense:0.1022,speed:0.06},milestone:{stars:3,name:"Despertar: Jardins Cinzentos",effect:"Selene Cinderval restaura 4.9% da vida máxima dos aliados no início de cada batalha."}},
+  eldoria_blue_24:{growth:{hp:0.0293,attack:0.0236,defense:0.0214,speed:0.0118},star:{hp:0.0912,attack:0.0922,defense:0.0949,speed:0.076},milestone:{stars:3,name:"Despertar: Mar da Bruma",effect:"A cavalaria aliada ganha +5.4% de ataque nas marchas lideradas por Tork Brumamar."}},
+  eldoria_blue_25:{growth:{hp:0.0276,attack:0.025,defense:0.0217,speed:0.012},star:{hp:0.0888,attack:0.1095,defense:0.117,speed:0.0594},milestone:{stars:3,name:"Despertar: Rio das Safiras",effect:"Os arqueiros aliados ganham +4% de chance crítica sob o comando de Naia Cristalflo."}},
+  eldoria_blue_26:{growth:{hp:0.0277,attack:0.0251,defense:0.0219,speed:0.0118},star:{hp:0.1017,attack:0.1107,defense:0.0981,speed:0.0641},milestone:{stars:3,name:"Despertar: Mirante das Runas",effect:"Os arqueiros aliados ganham +4.6% de chance crítica sob o comando de Aeron Falcorruna."}},
+  eldoria_blue_27:{growth:{hp:0.0283,attack:0.0231,defense:0.0231,speed:0.0119},star:{hp:0.0938,attack:0.0944,defense:0.1169,speed:0.0643},milestone:{stars:3,name:"Despertar: Santuário Vesper",effect:"Livra Vesper restaura 5% da vida máxima dos aliados no início de cada batalha."}},
+  eldoria_purple_28:{growth:{hp:0.0315,attack:0.0259,defense:0.0242,speed:0.0124},star:{hp:0.1054,attack:0.13,defense:0.1161,speed:0.0678},milestone:{stars:4,name:"Despertar: Fortaleza Alada",effect:"Os arqueiros aliados ganham +8% de chance crítica sob o comando de Eldrin Setearcos."}},
+  eldoria_purple_29:{growth:{hp:0.0319,attack:0.0254,defense:0.0247,speed:0.0124},star:{hp:0.1383,attack:0.1267,defense:0.1112,speed:0.0773},milestone:{stars:4,name:"Despertar: Vale Celeste",effect:"Aelira Valnox restaura 9.9% da vida máxima dos aliados no início de cada batalha."}},
+  eldoria_purple_30:{growth:{hp:0.0315,attack:0.0254,defense:0.0248,speed:0.0126},star:{hp:0.1111,attack:0.1038,defense:0.1274,speed:0.089},milestone:{stars:4,name:"Despertar: Coração da Montanha",effect:"A infantaria aliada ganha +11.1% de defesa enquanto Vardek Solferro estiver em campo."}},
+  eldoria_purple_31:{growth:{hp:0.0312,attack:0.026,defense:0.0248,speed:0.0125},star:{hp:0.1248,attack:0.134,defense:0.1172,speed:0.0741},milestone:{stars:4,name:"Despertar: Escarpas dos Dragões",effect:"A cavalaria aliada ganha +8.7% de ataque nas marchas lideradas por Sylena Dragonave."}},
+  eldoria_purple_32:{growth:{hp:0.0316,attack:0.0256,defense:0.0246,speed:0.0126},star:{hp:0.1142,attack:0.1181,defense:0.1306,speed:0.0813},milestone:{stars:4,name:"Despertar: Trono do Estuário",effect:"A infantaria aliada ganha +9.5% de defesa enquanto Draven Corsal estiver em campo."}},
+  eldoria_purple_33:{growth:{hp:0.0319,attack:0.0258,defense:0.0245,speed:0.0127},star:{hp:0.137,attack:0.1095,defense:0.133,speed:0.0988},milestone:{stars:4,name:"Despertar: Biblioteca da Aurora",effect:"Miren Aureliar restaura 13.1% da vida máxima dos aliados no início de cada batalha."}},
+  eldoria_purple_34:{growth:{hp:0.0314,attack:0.0266,defense:0.0239,speed:0.0126},star:{hp:0.1367,attack:0.1072,defense:0.1261,speed:0.0884},milestone:{stars:4,name:"Despertar: Patrulha Celeste",effect:"Os arqueiros aliados ganham +11.9% de chance crítica sob o comando de Keldra Pratocéu."}},
+  eldoria_purple_35:{growth:{hp:0.0316,attack:0.0254,defense:0.0253,speed:0.0127},star:{hp:0.1269,attack:0.1338,defense:0.1397,speed:0.0931},milestone:{stars:4,name:"Despertar: Portões Rúnicos",effect:"A infantaria aliada ganha +13.1% de defesa enquanto Eryon Coraçãoruna estiver em campo."}},
+  eldoria_purple_36:{growth:{hp:0.032,attack:0.0253,defense:0.0249,speed:0.0126},star:{hp:0.1162,attack:0.1376,defense:0.1291,speed:0.1008},milestone:{stars:4,name:"Despertar: Fonte da Montanha",effect:"Thalia Neromanto restaura 12.9% da vida máxima dos aliados no início de cada batalha."}},
+  eldoria_gold_37:{growth:{hp:0.0344,attack:0.0273,defense:0.0269,speed:0.0135},star:{hp:0.1271,attack:0.1588,defense:0.1462,speed:0.0815},milestone:{stars:5,name:"Despertar: Coroa Real",effect:"A infantaria aliada ganha +9.9% de defesa enquanto Aurelion Auriforte estiver em campo."}},
+  eldoria_gold_38:{growth:{hp:0.0349,attack:0.0274,defense:0.0266,speed:0.0133},star:{hp:0.1327,attack:0.1276,defense:0.1342,speed:0.1215},milestone:{stars:5,name:"Despertar: Templo Radiante",effect:"Zerya Coroasolar restaura 18.1% da vida máxima dos aliados no início de cada batalha."}},
+  eldoria_gold_39:{growth:{hp:0.0343,attack:0.0275,defense:0.0265,speed:0.0135},star:{hp:0.1381,attack:0.123,defense:0.1462,speed:0.0791},milestone:{stars:5,name:"Despertar: Trono Astral",effect:"A infantaria aliada ganha +10.4% de defesa enquanto Vhaldrin Espadaestelar estiver em campo."}},
+  eldoria_gold_40:{growth:{hp:0.0343,attack:0.0285,defense:0.026,speed:0.0135},star:{hp:0.1656,attack:0.125,defense:0.1357,speed:0.1036},milestone:{stars:5,name:"Despertar: Jardim Celeste",effect:"Os arqueiros aliados ganham +15.1% de chance crítica sob o comando de Iskaria Alvorada."}},
+  eldoria_gold_41:{growth:{hp:0.0343,attack:0.0283,defense:0.0264,speed:0.0138},star:{hp:0.163,attack:0.1393,defense:0.165,speed:0.0984},milestone:{stars:5,name:"Despertar: Estepes Reais",effect:"A cavalaria aliada ganha +14.4% de ataque nas marchas lideradas por Tyren Valcar."}},
+  eldoria_gold_42:{growth:{hp:0.0348,attack:0.0275,defense:0.0267,speed:0.0137},star:{hp:0.1477,attack:0.1317,defense:0.1588,speed:0.109},milestone:{stars:5,name:"Despertar: Ninho das Chamas",effect:"Maeritha Fênixmar restaura 15.1% da vida máxima dos aliados no início de cada batalha."}},
+  eldoria_gold_43:{growth:{hp:0.0347,attack:0.0276,defense:0.0267,speed:0.0134},star:{hp:0.1534,attack:0.1262,defense:0.1374,speed:0.1088},milestone:{stars:5,name:"Despertar: Salões Radiantes",effect:"A infantaria aliada ganha +15.6% de defesa enquanto Caldor Lendaurora estiver em campo."}},
+  eldoria_gold_44:{growth:{hp:0.0346,attack:0.028,defense:0.0262,speed:0.0135},star:{hp:0.1343,attack:0.1444,defense:0.1423,speed:0.1043},milestone:{stars:5,name:"Despertar: Observatório Solar",effect:"Os arqueiros aliados ganham +14.3% de chance crítica sob o comando de Lysandra Coronalume."}},
+  eldoria_gold_45:{growth:{hp:0.0342,attack:0.0281,defense:0.0265,speed:0.0135},star:{hp:0.1605,attack:0.1448,defense:0.1415,speed:0.0844},milestone:{stars:5,name:"Despertar: Céu das Torres",effect:"A cavalaria aliada ganha +11.4% de ataque nas marchas lideradas por Fenrion Tormenta."}},
+  eldoria_gold_46:{growth:{hp:0.0343,attack:0.0276,defense:0.0265,speed:0.0135},star:{hp:0.1465,attack:0.1285,defense:0.1502,speed:0.0882},milestone:{stars:5,name:"Despertar: Palácio dos Ventos",effect:"Orarya Tronoalto restaura 12.1% da vida máxima dos aliados no início de cada batalha."}},
+  eldoria_gold_47:{growth:{hp:0.0344,attack:0.0276,defense:0.027,speed:0.0134},star:{hp:0.1435,attack:0.1599,defense:0.1394,speed:0.0914},milestone:{stars:5,name:"Despertar: Jardins Eternos",effect:"Saryndra Infinitaflor restaura 13.2% da vida máxima dos aliados no início de cada batalha."}},
+});
+
+// Evolução por herói: cada herói cresce no seu próprio ritmo. A tabela
+// HERO_EVOLUTION é dado explícito (gerada por scripts/gen-hero-evolution.mjs
+// e revisada), não uma fórmula genérica igual para todos: vetor de
+// crescimento por nível, bônus por estrela e marco de evolução próprios.
+// skillPower NÃO foi tocado (âncoras documentadas: Tyren/Saryndra x6,6).
+// Retrato canônico: os campos `art` (deuses) e `portrait_webp` (base)
+// são duas grafias do mesmo retrato pintado. O resolvedor unifica: WebP
+// quando o catálogo aponta um arquivo existente, símbolo SVG + status
+// "em_producao" quando ainda não há retrato pintado. Nunca inventa caminho.
+export function resolveHeroPortrait(template) {
+  const webp = template?.art || template?.portrait_webp || null;
+  return { webp, symbol: template?.portrait || "commander", status: webp ? "pintado" : "em_producao" };
+}
+export function getHeroEvolution(heroKey) {
+  const key = String(heroKey || "");
+  return Object.hasOwn(HERO_EVOLUTION, key) ? HERO_EVOLUTION[key] : null;
+}
+// Multiplicador de evolução por atributo, com teto 5x. Em nível 1 e 1
+// estrela o multiplicador é 1: os atributos-base do catálogo não mudam.
+export function heroEvolutionMultiplier(heroKey, level, stars, baseLevel = 1) {
+  const evo = getHeroEvolution(heroKey);
+  const out = { hp: 1, attack: 1, defense: 1, speed: 1 };
+  if (!evo) return out;
+  const levels = Math.max(0, level - baseLevel), ups = Math.max(0, stars - 1);
+  for (const stat of ["hp", "attack", "defense", "speed"]) {
+    out[stat] = Math.min(5, 1 + evo.growth[stat] * levels + evo.star[stat] * ups);
+  }
+  return out;
+}
 const HERO_SUMMON_RARITY_ODDS = Object.freeze({white:55,blue:30,purple:13,gold:2});
 export function getHeroSummonOdds() {
   const counts = Object.fromEntries(Object.keys(HERO_SUMMON_RARITY_ODDS).map(key => [key, 0]));
@@ -204,14 +313,30 @@ export function heroView(row = {}) {
   const stars = integerInRange(row.stars, 1, 1, rarity.maxStars);
   const baseLevel = template ? 1 : integerInRange(row.seasonal_base_level, 1, 1, 100);
   const baseStats = template?.stats || parseStats(row.seasonal_stats_json) || parseStats(row.stats_json);
-  const progressionMultiplier = 1 + Math.max(0, level - baseLevel) * 0.03 + (stars - 1) * 0.15;
+  // Evolução própria de cada herói (crescimento por nível + bônus por
+  // estrela); heróis sem template (sazonais/legado) mantêm o multiplicador
+  // genérico anterior, para que valores absurdos continuem sendo
+  // descartados do mesmo jeito (1e308 vira infinito e zera).
+  const legacyMultiplier = 1 + Math.max(0, level - baseLevel) * 0.03 + (stars - 1) * 0.15;
+  const evolutionMultipliers = template
+    ? heroEvolutionMultiplier(heroKey, level, stars, baseLevel)
+    : { hp: legacyMultiplier, attack: legacyMultiplier, defense: legacyMultiplier, speed: legacyMultiplier };
   const stats = baseStats
     ? Object.fromEntries(Object.entries(baseStats).map(([key, value]) => {
         const numeric = Number(value);
-        const scaled = numeric * progressionMultiplier;
+        const scaled = numeric * (evolutionMultipliers[key] || 1);
         return [key, Number.isFinite(scaled) && scaled >= 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(scaled)) : 0];
       }))
     : {};
+  const evolution = getHeroEvolution(heroKey);
+  const evolutionView = template && evolution ? {
+    growth: evolution.growth,
+    star_bonus: evolution.star,
+    milestone: evolution.milestone,
+    milestone_unlocked: stars >= evolution.milestone.stars,
+    next_milestone_stars: stars < evolution.milestone.stars ? evolution.milestone.stars : null,
+  } : null;
+  const resolvedPortrait = resolveHeroPortrait(template);
 
   const seasonalRarity = !template && Object.hasOwn(SEASONAL_PORTRAITS, heroKey) ? row.seasonal_rarity : null;
   const rarityLabel = seasonalRarity === "mythic"
@@ -245,7 +370,9 @@ export function heroView(row = {}) {
     fragments_to_next: template && stars < rarity.maxStars ? HERO_STAR_COST[stars + 1] || null : null,
     can_evolve: Boolean(template && stars < rarity.maxStars && HERO_STAR_COST[stars + 1]),
     portrait_symbol: portrait,
-    portrait_webp: template?.portrait_webp || null,
+    portrait_webp: resolvedPortrait.webp,
+    portrait_status: resolvedPortrait.status,
+    evolution: evolutionView,
     portrait_alt: name + " — " + title,
     // Retrato WebP individual quando existir (ex.: deuses reais); null usa o símbolo SVG.
     art: template?.art || null,

@@ -337,11 +337,20 @@
     const key=typeof hero.hero_key==="string"&&/^[a-z0-9_]+$/.test(hero.hero_key)?hero.hero_key:null;
     // Stable gameplay IDs are not necessarily the filenames of the original Izzy artwork.
     // Keep a strict key-to-local-path contract; never trust an arbitrary URL from state.
+    // Merged with the catalog (273004ab): the four gold heroes linked by the
+    // catalog (Tyren, Saryndra, Vhaldrin, Fenrion) also declare a renamed
+    // file, so they join the allowlist. Design gods (art declared but not
+    // painted yet) are NOT listed: their supplied path never matches the
+    // key-derived file, so they keep the honest SVG fallback.
     const renamedPortraits={
       arqueiro_comum:"izzy-lyria-falcobruma",
       rei_artur:"izzy-arthelion-aurendal",
       merlin_arquimago:"izzy-meridran-astrolume",
-      genghis_khan:"izzy-kharzun-ventobravo"
+      genghis_khan:"izzy-kharzun-ventobravo",
+      eldoria_gold_39:"izzy-vhaldrin",
+      eldoria_gold_41:"izzy-tyren",
+      eldoria_gold_45:"izzy-fenrion",
+      eldoria_gold_47:"izzy-saryndra"
     };
     // These three active pantheon heroes declare individual artwork in the
     // catalog's art field rather than portrait_webp. Keep the allowlist exact.
