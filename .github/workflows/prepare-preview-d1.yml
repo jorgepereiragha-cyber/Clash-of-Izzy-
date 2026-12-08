@@ -8,6 +8,11 @@ on:
         required: true
         default: release/one-shared-realm-early-access
         type: string
+      approved_candidate_sha:
+        description: "SHA completo aprovado, obrigatório para candidatas com 0054"
+        required: false
+        type: string
+        default: ""
       confirm_preview_id:
         description: "Digite exatamente o UUID do D1 Preview"
         required: true
@@ -73,6 +78,19 @@ jobs:
         with:
           ref: ${{ inputs.target_branch }}
 
+      - name: Pin exact candidate before retrieving Cloudflare credentials
+        shell: bash
+        env:
+          APPROVED_SHA: ${{ inputs.approved_candidate_sha }}
+          SELECTED_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          set -euo pipefail
+          if test -f migrations/0054_hero_summon_pity.sql; then
+            test "$SELECTED_BRANCH" = "main"
+            [[ "$APPROVED_SHA" =~ ^[a-f0-9]{40}$ ]]
+            test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+          fi
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -134,6 +152,24 @@ jobs:
           print("UUID do D1 Preview confirmado; produção não foi selecionada.")
           PY
 
+      - name: Refuse occupied or unrecognized candidate Preview before any migration
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if ! test -f migrations/0054_hero_summon_pity.sql; then exit 0; fi
+          python3 - <<'PYTHON'
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          import d1_preview_candidate_schema as candidate
+          import d1_selective_recovery_0045_0046 as recovery
+          token, account = recovery.credentials()
+          _, _, query = recovery.remote_binding("preview", token, account)
+          proof = candidate.inspect_before_prepare(query)
+          print("PREVIEW_PREPARE_PREFLIGHT=" + proof["profile"])
+          PYTHON
+
       - name: Capture Preview D1 Time Travel bookmark
         shell: bash
         run: |
@@ -160,6 +196,24 @@ jobs:
 
       - name: Verify Preview migration status after apply
         run: npx wrangler --config wrangler.preview-migrations.jsonc d1 migrations list PREVIEW_DB --remote
+
+      - name: Verify exact candidate Preview after apply
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if ! test -f migrations/0054_hero_summon_pity.sql; then exit 0; fi
+          python3 - <<'PYTHON'
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          import d1_preview_candidate_schema as candidate
+          import d1_selective_recovery_0045_0046 as recovery
+          token, account = recovery.credentials()
+          _, _, query = recovery.remote_binding("preview", token, account)
+          proof = candidate.inspect_candidate(query)
+          print("PREVIEW_PREPARE_POSTFLIGHT=" + proof["profile"])
+          PYTHON
 
       - name: Confirm no production deploy was performed
         run: |
