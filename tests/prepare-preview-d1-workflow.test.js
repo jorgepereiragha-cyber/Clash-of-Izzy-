@@ -26,3 +26,11 @@ test("Preview D1 migration workflow cannot migrate or deploy production", async 
   assert.doesNotMatch(workflow, /wrangler[^\n]* deploy(?! --dry-run)/);
   assert.doesNotMatch(workflow, /d1 (?:create|delete|execute|export)\b/);
 });
+
+
+test("Preview prep installs locked dependencies and Chromium before tests and credentials", async () => {
+ const workflow = await read(".github/workflows/prepare-preview-d1.yml");
+ const ordered = ["npm ci --ignore-scripts", "npx playwright install --with-deps chromium", "run: npm test", "RAW_CLOUDFLARE_API_TOKEN:"].map(s => workflow.indexOf(s));
+ assert.ok(ordered.every((n,i)=>n>=0&&(i===0||n>ordered[i-1])));
+ assert.match(workflow,/persist-credentials: false/);
+});

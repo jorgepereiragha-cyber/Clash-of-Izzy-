@@ -72,7 +72,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Travar o SHA da candidata antes de ler credenciais
         shell: bash
         env:
@@ -160,14 +160,14 @@ jobs:
                        "Preview must be empty of payment records")
           print("D1 Preview ready: exact reviewed ledger for this checkout, schema, FK, seeds and empty player/payment counts.")
           PY
+      - name: Instalar Chromium para a validacao visual mobile 4X
+        run: npx playwright install --with-deps chromium
       - name: Provar coleta e retorno com perfil de producao em D1 local isolado
         shell: bash
         run: |
           set -euo pipefail
           # Reuse the existing two-account integration; no remote D1 operations in this test.
           node --test --test-name-pattern="actual local production Worker and D1 settle individual expeditions" tests/beta-runtime-local.test.js
-      - name: Instalar Chromium para a validacao visual mobile 4X
-        run: npx playwright install --with-deps chromium
       - name: Iniciar Worker remotamente, testar API real e encerrar o runner
         shell: bash
         run: |

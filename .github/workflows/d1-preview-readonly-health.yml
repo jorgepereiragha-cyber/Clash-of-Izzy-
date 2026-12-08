@@ -36,3 +36,21 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/check-d1-preview-readonly.mjs
+
+      - name: Verify exact candidate schema and empty data (read-only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if ! test -f migrations/0054_hero_summon_pity.sql; then exit 0; fi
+          python3 - <<'PYTHON'
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          import d1_preview_candidate_schema as candidate
+          import d1_selective_recovery_0045_0046 as recovery
+          token, account = recovery.credentials()
+          _, _, query = recovery.remote_binding("preview", token, account)
+          proof = candidate.inspect_candidate(query)
+          print("PREVIEW_READONLY_EXACT_PROFILE=" + proof["profile"])
+          PYTHON
