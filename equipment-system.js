@@ -343,7 +343,15 @@
       merlin_arquimago:"izzy-meridran-astrolume",
       genghis_khan:"izzy-kharzun-ventobravo"
     };
-    const filename=key&&(Object.hasOwn(renamedPortraits,key)?renamedPortraits[key]:key);
+    // These three active pantheon heroes declare individual artwork in the
+    // catalog's art field rather than portrait_webp. Keep the allowlist exact.
+    const catalogArtPortraits={
+      anubis_duat:"izzy-anubis",
+      isis_eternal_wings:"izzy-isis",
+      horus_eternal_eye:"izzy-horus"
+    };
+    const usesCatalogArt=Boolean(key&&Object.hasOwn(catalogArtPortraits,key));
+    const filename=key&&(usesCatalogArt?catalogArtPortraits[key]:Object.hasOwn(renamedPortraits,key)?renamedPortraits[key]:key);
     const webp=filename?"/assets/art/heroes/"+filename+".webp":null;
     const svg=()=>{
       const portrait=document.createElementNS("http://www.w3.org/2000/svg","svg");
@@ -359,7 +367,8 @@
       portrait.append(use);
       return portrait;
     };
-    if(!webp||hero.portrait_webp!==webp)return svg();
+    const suppliedPath=usesCatalogArt?hero.art:hero.portrait_webp;
+    if(!webp||suppliedPath!==webp)return svg();
     const img=document.createElement("img");
     img.className="hero-roster-portrait";
     img.alt=alt;
