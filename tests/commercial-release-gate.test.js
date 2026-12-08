@@ -19,8 +19,8 @@ test("new financial routes are gated before checkout dispatch and old webhooks r
   for(const route of ["/api/store/purchase-request","/api/store/checkout","/api/store/pix-instructions","/api/support/checkout"]){
     assert.ok(guard.includes('"'+route+'"'),route);
   }
-  assert.ok(guard.includes("mercadoPago:false,nubankPix:false"));
-  assert.ok(guard.includes("COMMERCIAL_SALES_DISABLED"));
+  assert.ok(guard.includes('mercadoPago:false,nubankPix:false'));
+  assert.ok(guard.includes('COMMERCIAL_SALES_DISABLED'));
   assert.ok(guard.includes('env.MP_PAYMENTS_ENABLED!=="true"'));
   assert.ok(!guard.includes("/api/webhook/mp"));
 });
