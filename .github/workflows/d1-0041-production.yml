@@ -40,6 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
           npm test
           node --input-type=module <<'JS'
           import assert from "node:assert/strict";
@@ -143,6 +144,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
           npm test
           node --input-type=module <<'JS'
           import assert from "node:assert/strict";
