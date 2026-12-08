@@ -1,6 +1,7 @@
 // Original hunt progression and energy policy. Server only; no client-supplied
 // power, energy or victories are trusted. Values are provisional beta tuning.
 import { COMBAT_UNIT_RULES } from "./game-adapter.js";
+import { parseTroopStackKey } from "./troop-tiers.js";
 
 // Trinta milicianos iniciais conseguem derrotar o lobo com uma formação completa.
 export const HUNT_UNIT_DAMAGE=Object.freeze(Object.fromEntries(Object.entries(COMBAT_UNIT_RULES)
@@ -10,8 +11,14 @@ export function huntAttackBonusPercent(hero={},dragon={}){
  const percent=value=>Number.isFinite(value)?Math.max(0,Math.min(100,value)):0;
  return percent(hero?.attackPercent)+percent(dragon?.attackPercent);
 }
+// O dano usa o tier real da pilha (poder x 4 x tier): uma pilha T16 causa
+// 16x o dano da mesma tropa em T1. Chaves planas legadas valem T1.
 export function calculateHuntDamage(units,hero={},dragon={},extraAttackPercent=0){
- const base=Object.entries(units).reduce((sum,[type,count])=>sum+HUNT_UNIT_DAMAGE[type]*count,0);
+ const base=Object.entries(units).reduce((sum,[key,count])=>{
+  const parsed=parseTroopStackKey(key);
+  if(!parsed||!Number.isSafeInteger(count)||count<1)return sum;
+  return sum+HUNT_UNIT_DAMAGE[parsed.unitType]*parsed.tier*count;
+ },0);
  // Bônus extra do servidor (ex.: missão do dia concluída). Nunca vem do cliente.
  const extra=Number.isFinite(extraAttackPercent)?Math.max(0,Math.min(100,extraAttackPercent)):0;
  return Math.floor(base*(1+(huntAttackBonusPercent(hero,dragon)+extra)/100));
