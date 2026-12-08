@@ -47,7 +47,7 @@ test("portal: verifies exact HTML, CSS and brand image with read-only GET", asyn
   const { fetchImpl, requests } = createFetch();
   const report = await verifyDeployedAssets({ target: "portal", readLocal, fetchImpl, revision: "abcdef123" });
   assert.deepEqual(report, { target: "portal", checked: 12, exactBytes: true });
-  assert.equal(requests.length, 8);
+  assert.equal(requests.length, report.checked);
   assert(requests.every(x => x.method === "GET" && x.url.includes("coi_revision=abcdef123")));
   assert(requests.every(x => x.url.startsWith(TARGETS.portal.origin)));
 });

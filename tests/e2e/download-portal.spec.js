@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
 const releases = "https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases/latest";
-const prefix = "https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases/download/v2.0.0/";
+const prefix = "https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases/download/v2.0.1/";
 const apk = "clash-of-izzy-android.apk";
 const digest = "sha256:" + "a".repeat(64);
 
@@ -41,7 +41,7 @@ test("Android: only signed release names on official GitHub download host are of
   await page.route(releases, route => route.fulfill({
     status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json",
     body: JSON.stringify({
-      draft: false, prerelease: false, tag_name: "v2.0.0",
+      draft: false, prerelease: false, tag_name: "v2.0.1",
       assets: [
         { name: apk, state: "uploaded", size: 4000000, digest, browser_download_url: prefix + apk },
         { name: apk + ".sha256", state: "uploaded", size: 96, digest, browser_download_url: prefix + apk + ".sha256" }
@@ -53,15 +53,15 @@ test("Android: only signed release names on official GitHub download host are of
   await expect(download).toHaveAttribute("href", prefix + apk);
   await expect(download).not.toHaveAttribute("aria-disabled", "true");
   await expect(page.locator("#checksum-link")).toHaveCount(0);
-  await expect(page.getByText("Versão v2.0.0 disponível")).toBeVisible();
-  await expect(page.locator("#download-status")).toContainText("Versão v2.0.0 disponível");
+  await expect(page.getByText("Versão v2.0.1 disponível")).toBeVisible();
+  await expect(page.locator("#download-status")).toContainText("Versão v2.0.1 disponível");
 });
 
 test("Android: reject download redirection to another domain even if release metadata contains an asset", async ({ page }) => {
   await page.route(releases, route => route.fulfill({
     status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json",
     body: JSON.stringify({
-      draft: false, prerelease: false, tag_name: "v2.0.0",
+      draft: false, prerelease: false, tag_name: "v2.0.1",
       assets: [
         { name: apk, state: "uploaded", size: 4000000, digest, browser_download_url: "https://evil.example/app.apk" },
         { name: apk + ".sha256", state: "uploaded", size: 96, digest, browser_download_url: prefix + apk + ".sha256" }
@@ -79,7 +79,7 @@ test("Android: reject incorrect asset paths and duplicated release assets", asyn
     {name:apk,state:"uploaded",size:4000000,digest,browser_download_url:prefix+apk+"/extra"},
     {name:apk+".sha256",state:"uploaded",size:96,digest,browser_download_url:prefix+apk+".sha256"}
   ];
-  await page.route(releases,route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify({draft:false,prerelease:false,tag_name:"v2.0.0",assets})}));
+  await page.route(releases,route=>route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify({draft:false,prerelease:false,tag_name:"v2.0.1",assets})}));
   await page.goto("/portal.html");
   await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
   await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
@@ -177,7 +177,7 @@ test("Android: retry and reconnect recover only the validated official download"
     calls++;
     if(mode==="offline")return route.abort("failed");
     return route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify({
-      draft:false,prerelease:false,tag_name:"v2.0.0",assets:[
+      draft:false,prerelease:false,tag_name:"v2.0.1",assets:[
         {name:apk,state:"uploaded",size:4000000,digest,browser_download_url:prefix+apk},
         {name:apk+".sha256",state:"uploaded",size:96,digest,browser_download_url:prefix+apk+".sha256"}
       ]})});
@@ -202,7 +202,7 @@ test("Android: retry and reconnect recover only the validated official download"
 
 test("Android: falha temporária da API não é ausência de APK e não contorna a validação", async ({page})=>{
   let status=429;
-  await page.route(releases,route=>route.fulfill({status,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify(status===200?{draft:false,prerelease:false,tag_name:"v2.0.0",assets:[{name:apk,state:"uploaded",size:4000000,digest,browser_download_url:prefix+apk},{name:apk+".sha256",state:"uploaded",size:96,digest,browser_download_url:prefix+apk+".sha256"}]}:{})}));
+  await page.route(releases,route=>route.fulfill({status,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:JSON.stringify(status===200?{draft:false,prerelease:false,tag_name:"v2.0.1",assets:[{name:apk,state:"uploaded",size:4000000,digest,browser_download_url:prefix+apk},{name:apk+".sha256",state:"uploaded",size:96,digest,browser_download_url:prefix+apk+".sha256"}]}:{})}));
   await page.goto("/portal.html");
   await expect(page.locator("#download-status")).toContainText("Não foi possível consultar a versão oficial");
   await expect(page.locator("#download-apk")).not.toHaveAttribute("href",/./);
@@ -223,7 +223,7 @@ test("Android: a reconnect during an in-flight failure retries the official look
       await waiting;
       return route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},body:"{}"});
     }
-    return route.fulfill({json:{draft:false,prerelease:false,tag_name:"v2.0.0",assets:[
+    return route.fulfill({json:{draft:false,prerelease:false,tag_name:"v2.0.1",assets:[
       {name:apk,state:"uploaded",size:4000000,digest,browser_download_url:prefix+apk},
       {name:apk+".sha256",state:"uploaded",size:96,digest,browser_download_url:prefix+apk+".sha256"}
     ]},headers:{"access-control-allow-origin":"*"}});
@@ -270,5 +270,33 @@ test("brand assets are identical between homepage and public portal and every re
     expect(gameBytes.subarray(0,4).toString()).toBe("RIFF");
     expect(gameBytes.subarray(8,12).toString()).toBe("WEBP");
     expect(gameBytes.equals(portalBytes),path).toBe(true);
+  }
+});
+
+test("Android: site e portal bloqueiam o instalador antigo mesmo com checksum válido", async ({ page }) => {
+  const legacy = prefix.replace("v2.0.1", "v2.0.0");
+  let tag = "v2.0.0";
+  await page.route(releases, route => {
+    const href = tag === "v2.0.0" ? legacy : prefix;
+    return route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: {
+        draft: false, prerelease: false, tag_name: tag,
+        assets: [
+          { name: apk, state: "uploaded", size: 4000000, digest, browser_download_url: href + apk },
+          { name: apk + ".sha256", state: "uploaded", size: 96, digest, browser_download_url: href + apk + ".sha256" },
+        ],
+      },
+    });
+  });
+  for (const url of ["/", "/portal.html"]) {
+    tag = "v2.0.0";
+    await page.goto(url);
+    await expect(page.locator("#download-status")).toHaveText("O APK oficial ainda não está disponível.");
+    await expect(page.locator("#download-apk")).toHaveAttribute("aria-disabled", "true");
+    await expect(page.locator("#download-apk")).not.toHaveAttribute("href", /./);
+    tag = "v2.0.1";
+    await page.reload();
+    await expect(page.locator("#download-apk")).toHaveAttribute("href", prefix + apk);
   }
 });
