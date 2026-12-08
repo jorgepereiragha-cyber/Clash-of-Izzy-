@@ -26,6 +26,10 @@ on:
         type: boolean
         default: false
         required: true
+      apk_homologado_sha256:
+        description: "SHA-256 do arquivo APK assinado testado nos aparelhos, nao do certificado"
+        type: string
+        required: true
       confirmacao:
         description: "Digite PUBLICAR_APK_GRATUITO (free) ou PUBLICAR_APK_OFICIAL (commercial)"
         type: string
@@ -52,6 +56,7 @@ jobs:
       RELEASE_CONFIRMATION: ${{ inputs.confirmacao }}
       RELEASE_MODE: ${{ inputs.modo }}
       RELEASE_HOMOLOGATED: ${{ inputs.confirm_homologacao }}
+      HOMOLOGATED_APK_SHA256: ${{ inputs.apk_homologado_sha256 }}
       EXPECTED_ELDORIA_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
@@ -68,6 +73,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" == "$GITHUB_SHA" ]] || { echo "::error::Main avancou ou nao pode ser confirmada; revalidar a release no SHA atual."; exit 1; }
           [[ "$RELEASE_HOMOLOGATED" == "true" ]] || { echo "::error::Homologacao obrigatoria"; exit 1; }
+          [[ "$HOMOLOGATED_APK_SHA256" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Informe o SHA-256 do APK homologado (64 hexadecimais minusculos)."; exit 1; }
           case "$RELEASE_MODE:$RELEASE_CONFIRMATION" in
             free:PUBLICAR_APK_GRATUITO|commercial:PUBLICAR_APK_OFICIAL) ;;
             *) echo "::error::Modo ou confirmacao invalida"; exit 1 ;;
@@ -206,6 +212,12 @@ jobs:
           (cd "$RUNNER_TEMP" && sha256sum clash-of-izzy-android.apk > clash-of-izzy-android.apk.sha256)
           (cd "$RUNNER_TEMP" && sha256sum -c clash-of-izzy-android.apk.sha256)
           echo "APK SHA-256: $(cut -d' ' -f1 "$RUNNER_TEMP/clash-of-izzy-android.apk.sha256")" >> "$GITHUB_STEP_SUMMARY"
+      - name: Confirmar bytes identicos ao APK testado nos aparelhos
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(sha256sum "$RUNNER_TEMP/clash-of-izzy-android.apk")"
+          [[ "${actual%% *}" == "$HOMOLOGATED_APK_SHA256" ]] || { echo "::error::O APK recompilado diverge do APK homologado. Nada sera publicado."; exit 1; }
       - name: Revalidar backend imediatamente antes de disponibilizar APK
         run: node scripts/check-android-release-server.mjs
       - name: Revalidar politica de distribuicao imediatamente antes de liberar APK
