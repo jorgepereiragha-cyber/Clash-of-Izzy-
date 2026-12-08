@@ -20,8 +20,19 @@
   const root = document.getElementById("goat23Entrada");
   if (!root) return;
   let step = 0;
-  try { step = Math.min(FLOW.length - 1, Math.max(0, Number(localStorage.getItem(KEY)) || 0)); } catch {}
+  let dismissed = false;
+  let started = false;
+  try {
+    const saved = localStorage.getItem(KEY);
+    dismissed = saved === "done";
+    step = Math.min(FLOW.length - 1, Math.max(0, Math.floor(Number(saved) || 0)));
+  } catch {}
   function save() { try { localStorage.setItem(KEY, String(step)); } catch {} }
+  function dismiss() {
+    dismissed = true;
+    root.hidden = true;
+    try { localStorage.setItem(KEY, "done"); } catch {}
+  }
   function render() {
     const item = FLOW[step];
     root.hidden = false;
@@ -56,25 +67,31 @@
         else if (item.target.startsWith("/")) location.href = item.target;
       }
       step = Math.min(FLOW.length - 1, step + 1);
-      if (step === FLOW.length - 1 && next.textContent === "Entrar no reino") { save(); root.hidden = true; return; }
+      if (step === FLOW.length - 1 && next.textContent === "Entrar no reino") { dismiss(); return; }
       save(); render();
     });
     const skip = document.createElement("button");
     skip.type = "button"; skip.className = "secondary";
     skip.textContent = "Pular a jornada";
-    skip.addEventListener("click", () => { save(); root.hidden = true; });
+    skip.addEventListener("click", dismiss);
     actions.append(next, skip);
     copy.append(kicker, title, text, progress, actions);
     card.append(art, copy);
     root.append(card);
     root.setAttribute("aria-live", "polite");
   }
-  // Só guia quem ainda está no começo: a jornada não reaparece para quem
-  // já chegou ao fim dela (passo salvo E8) ou já resgatou o tutorial.
-  document.addEventListener("coi:kingdom-render", () => {
-    const done = document.getElementById("onboardingPanel")?.hidden === true &&
-      document.getElementById("onboardingClaim")?.disabled === true;
-    if (!done && step < FLOW.length - 1) render();
-  }, { once: true });
-  if (step < FLOW.length - 1) render(); else root.hidden = true;
+  // A jornada visual só inicia com um reino sincronizado de nível inicial.
+  // O emissor é window, não document. Erros de conexão e reinos existentes
+  // não podem ser cobertos pelo modal. Nenhuma recompensa é marcada aqui.
+  function startIfEligible(buildings) {
+    if (started || dismissed || !Array.isArray(buildings)) return;
+    const castle = buildings.find(building => building.building_type === "castle");
+    const level = Number(castle?.level);
+    if (!Number.isInteger(level) || level < 1) return;
+    started = true;
+    if (level === 1) render();
+  }
+  root.hidden = true;
+  window.addEventListener("coi:kingdom-render", event => startIfEligible(event.detail?.buildings));
+  startIfEligible(window.__coiKingdomBuildings);
 })();
