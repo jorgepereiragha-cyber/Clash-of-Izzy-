@@ -290,6 +290,8 @@ test("active pantheon portraits use only their own catalog art and keep safe fal
     {...heroView({hero_key:"isis_eternal_wings"}),art:"https://invalid.example/portrait.webp"},
   ];
   await page.setViewportSize({width:390,height:844});
+  // Freeze decorative aura motion for deterministic scrolling and screenshots.
+  await page.emulateMedia({reducedMotion:"reduce"});
   await page.addInitScript(token=>localStorage.setItem("coi_game_token",token),TOKEN);
   await page.route("**/api/game/state",route=>route.fulfill({json:{state}}));
   await page.goto("/equipment-ui.html");
