@@ -683,16 +683,17 @@ async function claimExplorationTier(env,kingdom,check){
   if(!checkResult.ok)return {...checkResult,status:409};
   const reward=checkResult.reward;
   const requestKey=explorationClaimRequestKey(kingdom.id,check.tier);
-  const guard=actionGuardPredicate();
+  const guard="EXISTS(SELECT 1 FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?)";
   const result=await env.DB.batch([
     env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE changes()>0").bind(kingdom.id,"__internal_action_guard",requestKey),
     env.DB.prepare("INSERT OR IGNORE INTO map_exploration_claims(kingdom_id,tier,claimed_at) VALUES(?,?,strftime('%s','now'))").bind(kingdom.id,check.tier),
-    env.DB.prepare("UPDATE kingdoms SET food=food+?,wood=wood+?,stone=stone+?,iron=iron+?,gems=gems+? WHERE id=? AND "+guard).bind(reward.food||0,reward.wood||0,reward.stone||0,reward.iron||0,reward.gems||0,kingdom.id,kingdom.id,requestKey),
+    env.DB.prepare("UPDATE kingdoms SET food=food+?,wood=wood+?,stone=stone+?,iron=iron+? WHERE id=? AND "+guard).bind(reward.food||0,reward.wood||0,reward.stone||0,reward.iron||0,kingdom.id,kingdom.id,requestKey),
+    env.DB.prepare("UPDATE players SET gems=gems+? WHERE id=? AND changes()>0").bind(reward.gems||0,kingdom.player_id),
     env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE "+guard+" AND changes()>0").bind(kingdom.id,MAP_EXPLORATION_EVENT_TYPE,JSON.stringify({tier:check.tier,reward}),kingdom.id,requestKey),
     env.DB.prepare("DELETE FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?").bind(kingdom.id,requestKey)
   ]);
   if(!result[1]?.meta?.changes)return {ok:false,status:409,error:"O degrau já foi resgatado."};
-  if(!result[2]?.meta?.changes||!result[3]?.meta?.changes)return {ok:false,status:409,error:"Não foi possível creditar a recompensa de exploração."};
+  if(!result[2]?.meta?.changes||!result[3]?.meta?.changes||!result[4]?.meta?.changes)return {ok:false,status:409,error:"Não foi possível creditar a recompensa de exploração."};
   return {ok:true,tier:check.tier,reward};
 }
 async function upgradeTerritory(env,kingdom,check){
@@ -703,7 +704,7 @@ async function upgradeTerritory(env,kingdom,check){
   if(!checkResult.ok)return {...checkResult,status:409};
   const cost=checkResult.cost;
   const requestKey="map-territory:"+kingdom.id+":"+territory.id+":"+fromLevel+"->"+checkResult.toLevel;
-  const guard=actionGuardPredicate();
+  const guard="EXISTS(SELECT 1 FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?)";
   const result=await env.DB.batch([
     env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE changes()>0").bind(kingdom.id,"__internal_action_guard",requestKey),
     env.DB.prepare("UPDATE kingdoms SET food=food-?,wood=wood-?,stone=stone-?,iron=iron-? WHERE id=? AND food>=? AND wood>=? AND stone>=? AND iron>=? AND "+guard).bind(cost.food||0,cost.wood||0,cost.stone||0,cost.iron||0,kingdom.id,cost.food||0,cost.wood||0,cost.stone||0,cost.iron||0,kingdom.id,requestKey),
@@ -3398,6 +3399,7 @@ async function handleFetch(request,env){
         return json(await readWorldSector(env.DB,kingdom,sector));
       }
       if(url.pathname==="/api/game/map/exploration"&&request.method==="GET"){
+        if(env.GAME_4X_SYSTEMS_ENABLED!=="true")return json({error:"Mapa indisponível."},404);
         const limited=await rateLimitDecision(env,"map-exploration-read-player",playerId,30,60);
         if(limited)return limited;
         const kingdom=await env.DB.prepare("SELECT k.id,k.castle_level,k.map_region FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
@@ -3406,9 +3408,10 @@ async function handleFetch(request,env){
         return json({exploration:explorationProgressView({castleLevel:Number(kingdom.castle_level||1),claimedTiers:claimed.map(r=>Number(r.tier))})});
       }
       if(url.pathname==="/api/game/map/exploration/claim"&&request.method==="POST"){
+        if(env.GAME_4X_SYSTEMS_ENABLED!=="true")return json({error:"Mapa indisponível."},404);
         const limited=await rateLimitDecision(env,"map-exploration-claim-player",playerId,10,60);
         if(limited)return limited;
-        const kingdom=await env.DB.prepare("SELECT k.id,k.castle_level FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
+        const kingdom=await env.DB.prepare("SELECT k.id,k.castle_level,p.id AS player_id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
         if(!kingdom)return json({error:"Reino não encontrado."},404);
         const check=await readBody(request);
         if(!check||!Number.isSafeInteger(check.tier))return json({error:"Degrau de exploração inválido."},400);
@@ -3416,6 +3419,7 @@ async function handleFetch(request,env){
         return claimedResult.ok?json(claimedResult):json({error:claimedResult.error},claimedResult.status||409);
       }
       if(url.pathname==="/api/game/map/territory/upgrade"&&request.method==="POST"){
+        if(env.GAME_4X_SYSTEMS_ENABLED!=="true")return json({error:"Mapa indisponível."},404);
         const limited=await rateLimitDecision(env,"map-territory-upgrade-player",playerId,10,60);
         if(limited)return limited;
         const kingdom=await env.DB.prepare("SELECT k.id,k.castle_level FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?").bind(playerId).first();
