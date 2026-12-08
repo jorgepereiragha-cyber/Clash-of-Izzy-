@@ -36,7 +36,7 @@ test("active players still reconcile their own queues and marches when loading t
 });
 
 
-test("kingdom state groups its 14 independent D1 reads into one invocation batch", async () => {
+test("kingdom state groups its 15 independent D1 reads into one invocation batch", async () => {
   const worker = await read("worker.js");
   const start = worker.indexOf("async function gameState(env,playerId)");
   const end = worker.indexOf("\nasync function gameAction", start);
@@ -46,7 +46,7 @@ test("kingdom state groups its 14 independent D1 reads into one invocation batch
   const batchEnd = state.indexOf("]);", batchStart);
   assert.ok(batchStart >= 0 && batchEnd > batchStart, "game state reads must be grouped in one D1 batch");
   const batch = state.slice(batchStart, batchEnd);
-  assert.equal(batch.split("env.DB.prepare(").length - 1, 15);
+  assert.equal(batch.split("env.DB.prepare(").length - 1, 16);
   assert.ok(state.includes("const fresh=stateResults[0]?.results?.[0]||null"));
   assert.ok(state.includes("const recentEvents=stateResults[12],queues=stateResults[13],castleSkins=stateResults[14]"));
   assert.ok(!batch.includes("await Promise.all(["));
@@ -78,7 +78,7 @@ test("shop, cosmetics, heroes and pets collapse independent state reads into D1 
   const worker = await read("worker.js");
   const pets = await read("pets.js");
   const shopStart = worker.indexOf("async function getShopState(env,kingdomId)");
-  const shopEnd = worker.indexOf("function rollHeroRarity()", shopStart);
+  const shopEnd = worker.indexOf("function rollHeroRarity(goldChancePercent", shopStart);
   const cosmeticStart = worker.indexOf("async function getCosmeticState(env,kingdomId)");
   const cosmeticEnd = worker.indexOf("const SHOP_ITEMS", cosmeticStart);
   const heroStart = worker.indexOf("async function syncHeroSystems(env,kingdomId)");

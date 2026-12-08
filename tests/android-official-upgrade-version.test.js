@@ -29,8 +29,8 @@ test("public release still requires manual confirmation, signed certificate, ser
   }
 });
 
-test("official publication and GOAT 23 portal agree on minimum generation", () => {
-  const gate = official.split("\n").find(line => line.includes("Versao oficial deve ser GOAT 23"));
+test("official publication and Clash of Izzy portal agree on minimum generation", () => {
+  const gate = official.split("\n").find(line => line.includes("Versao oficial deve ser Clash of Izzy"));
   assert.ok(gate, "official generation gate required");
   assert.ok(official.indexOf(gate) < official.indexOf("Conferir assinatura comercial"));
   // Execute exactly the Bash predicate used by the workflow; no remote calls.

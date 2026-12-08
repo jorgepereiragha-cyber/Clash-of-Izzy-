@@ -80,7 +80,7 @@ export class EldoriaRoom {
 
     const sockets = this.ctx.getWebSockets();
     if (sockets.length >= MAX_CONNECTIONS) {
-      return new Response("Capacidade de conexão em tempo real do GOAT 23 atingida", { status: 503 });
+      return new Response("Capacidade de conexão em tempo real do Clash of Izzy atingida", { status: 503 });
     }
 
     const ticket = String(request.headers.get("X-COI-Realtime-Ticket") || "");
@@ -89,7 +89,7 @@ export class EldoriaRoom {
     // Recheck after the asynchronous ticket transaction; another handshake may have filled the room.
     // No await between this check and acceptWebSocket.
     if (this.ctx.getWebSockets().length >= MAX_CONNECTIONS) {
-      return new Response("Capacidade de conexão em tempo real do GOAT 23 atingida", { status: 503 });
+      return new Response("Capacidade de conexão em tempo real do Clash of Izzy atingida", { status: 503 });
     }
 
     const [client, server] = Object.values(new WebSocketPair());

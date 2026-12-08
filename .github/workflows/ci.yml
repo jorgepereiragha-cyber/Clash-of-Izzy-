@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, goat23/avancar-tudo, goat23/qa-quatro-melhorias, release/integracao-oficial-20261128, feat/eldoria-expedition-overflow-20261129, feat/eldoria-production-promotion-draft-20261130, perf/eldoria-mobile-light-profile-20261129, fix/eldoria-free-apk-release-20261201, fix/eldoria-reconcile-official-distribution-20261130]
   pull_request:
-    branches: [main, release/one-shared-realm-early-access, release/integracao-oficial-20261128, fix/eldoria-reconcile-main-580-20261129, feat/eldoria-expedition-overflow-20261129, fix/eldoria-reconcile-official-distribution-20261130]
+    branches: [main, goat23/aplicacao-total, goat23/capacidade-marchas-diagnostico, release/one-shared-realm-early-access, release/integracao-oficial-20261128, fix/eldoria-reconcile-main-580-20261129, feat/eldoria-expedition-overflow-20261129, fix/eldoria-reconcile-official-distribution-20261130]
 
 concurrency:
   group: clash-of-izzy-ci-${{ github.ref }}
@@ -45,6 +45,11 @@ jobs:
         run: npm run db:migrate:preview:local
       - name: Prove essential 0037-0039 repair with isolated local Wrangler D1
         run: node scripts/prove-d1-core-offline.mjs
+      - name: Validate exact candidate Preview schema profile
+        run: |
+          if test -f .github/scripts/d1_preview_candidate_schema.py; then
+            python3 .github/scripts/d1_preview_candidate_schema.py
+          fi
       - name: Validate service worker
         run: node --check sw.js
       - name: Validate 3D asset manifest and local GLB files

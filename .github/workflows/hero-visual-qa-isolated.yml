@@ -1,0 +1,42 @@
+name: QA visual de herois (isolado)
+
+on:
+  push:
+    branches:
+      - izzy/fix-galeria-retratos-6663a421
+      - izzy/fix-pantheon-portraits-a7e0c291
+
+permissions:
+  contents: read
+
+jobs:
+  hero-visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependencias do lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Preparar D1 estritamente local
+        run: npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --local
+      - name: Executar testes da galeria
+        run: npm run test:e2e -- tests/e2e/hero-gallery.spec.js
+      - name: Arquivar evidencias e diagnosticos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hero-visual-qa
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 7

@@ -335,7 +335,33 @@
   function heroPortraitElement(hero){
     const alt=hero.portrait_alt||hero.name||"Retrato de herói";
     const key=typeof hero.hero_key==="string"&&/^[a-z0-9_]+$/.test(hero.hero_key)?hero.hero_key:null;
-    const webp=key?"/assets/art/heroes/"+key+".webp":null;
+    // Stable gameplay IDs are not necessarily the filenames of the original Izzy artwork.
+    // Keep a strict key-to-local-path contract; never trust an arbitrary URL from state.
+    // Merged with the catalog (273004ab): the four gold heroes linked by the
+    // catalog (Tyren, Saryndra, Vhaldrin, Fenrion) also declare a renamed
+    // file, so they join the allowlist. Design gods (art declared but not
+    // painted yet) are NOT listed: their supplied path never matches the
+    // key-derived file, so they keep the honest SVG fallback.
+    const renamedPortraits={
+      arqueiro_comum:"izzy-lyria-falcobruma",
+      rei_artur:"izzy-arthelion-aurendal",
+      merlin_arquimago:"izzy-meridran-astrolume",
+      genghis_khan:"izzy-kharzun-ventobravo",
+      eldoria_gold_39:"izzy-vhaldrin",
+      eldoria_gold_41:"izzy-tyren",
+      eldoria_gold_45:"izzy-fenrion",
+      eldoria_gold_47:"izzy-saryndra"
+    };
+    // These three active pantheon heroes declare individual artwork in the
+    // catalog's art field rather than portrait_webp. Keep the allowlist exact.
+    const catalogArtPortraits={
+      anubis_duat:"izzy-anubis",
+      isis_eternal_wings:"izzy-isis",
+      horus_eternal_eye:"izzy-horus"
+    };
+    const usesCatalogArt=Boolean(key&&Object.hasOwn(catalogArtPortraits,key));
+    const filename=key&&(usesCatalogArt?catalogArtPortraits[key]:Object.hasOwn(renamedPortraits,key)?renamedPortraits[key]:key);
+    const webp=filename?"/assets/art/heroes/"+filename+".webp":null;
     const svg=()=>{
       const portrait=document.createElementNS("http://www.w3.org/2000/svg","svg");
       portrait.setAttribute("class","hero-roster-portrait");
@@ -350,7 +376,8 @@
       portrait.append(use);
       return portrait;
     };
-    if(!webp||hero.portrait_webp!==webp)return svg();
+    const suppliedPath=usesCatalogArt?hero.art:hero.portrait_webp;
+    if(!webp||suppliedPath!==webp)return svg();
     const img=document.createElement("img");
     img.className="hero-roster-portrait";
     img.alt=alt;
@@ -392,9 +419,9 @@
       name.textContent=hero.name||hero.hero_key||"Herói";
       const title=document.createElement("p");
       title.className="hero-roster-title";
-      title.textContent=hero.title||"Campeão do GOAT 23";
+      title.textContent=hero.title||"Campeão do Clash of Izzy";
       const origin=document.createElement("p");origin.className="hero-roster-faction";
-      origin.textContent=hero.identity_faction||"Reino do GOAT 23";
+      origin.textContent=hero.identity_faction||"Reino do Clash of Izzy";
       const aura=document.createElement("p");aura.className="hero-roster-aura";
       aura.textContent=hero.aura_label?"Aura: "+hero.aura_label:"";
       const meta=document.createElement("div");

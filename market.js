@@ -184,6 +184,18 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     results.replaceChildren();
     for(const hero of summons){
       const entry=node("li","",hero.name);
+      // Retrato pintado quando o servidor informa um WebP canônico; sem
+      // ele, a entrada segue só com o nome (nunca quebra a lista).
+      if(typeof hero.portrait_webp==="string"&&hero.portrait_webp.startsWith("/assets/art/heroes/")&&hero.portrait_webp.endsWith(".webp")){
+        const img=document.createElement("img");
+        img.className="summon-portrait";
+        img.alt=hero.name||"Herói convocado";
+        img.loading="lazy";
+        img.decoding="async";
+        img.addEventListener("error",()=>img.remove(),{once:true});
+        img.src=hero.portrait_webp;
+        entry.prepend(img);
+      }
       entry.append(node("span","",hero.result_type==="duplicate"?"+"+fmt(hero.fragments)+" fragmentos":"Novo herói"));
       results.append(entry);
     }

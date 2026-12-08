@@ -2,27 +2,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
-test("public GOAT 23 brand replaces old and third-party game names",async()=>{
- const paths=["arena.html","alliance.html","equipment-ui.html","landing.js","email-system.js","index.html","manifest.json","events.html","kingdom.html","world.html","market.html","account.html"];
+test("public Clash of Izzy brand replaces old and third-party game names",async()=>{
+ const paths=["arena.html","alliance.html","equipment-ui.html","landing.js","email-system.js","portal.html","public-portal/portal.html","index.html","manifest.json","events.html","kingdom.html","world.html","market.html","account.html"];
  for(const path of paths){
-  const source=await read(path);
-  assert.doesNotMatch(source,/Clash of Eldoria|Clash of Izzy|Clash of Kings|\bCoK\b/i,path);
+  // O nome do arquivo CSS goat23-visual-padrao-cok.css é um identificador
+  // técnico do pacote visual, não o nome do jogo CoK — ignorado aqui.
+  const source=(await read(path)).replaceAll("goat23-visual-padrao-cok.css","");
+  assert.doesNotMatch(source,/GOAT 23|Clash of Eldoria|Clash of Kings|\bCoK\b/i,path);
  }
- for(const path of ["arena.html","alliance.html","equipment-ui.html","manifest.json"])
-  assert.match(await read(path),/GOAT 23/i,path);
- for (const path of ["portal.html","public-portal/portal.html"]) {
-  const source=await read(path);
-  assert.match(source, /Clash of Izzy/);
-  assert.doesNotMatch(source,/GOAT 23|Clash of Eldoria|Clash of Kings|\bCoK\b/i);
- }
+ for(const path of ["arena.html","alliance.html","equipment-ui.html","portal.html","manifest.json"])
+  assert.match(await read(path),/Clash of Izzy/i,path);
  const android=await read("android-sideload/app/build.gradle");
- assert.equal((android.match(/appLabel:\s*'GOAT 23'/g)||[]).length,2,'release and beta Android labels');
+ assert.equal((android.match(/appLabel:\s*'Clash of Izzy'/g)||[]).length,2,'release and beta Android labels');
  assert.match(android,/applicationId\s+'com\.clashofizzy\.android'/);
  assert.equal(await read("favicon.svg"),await read("public-portal/favicon.svg"));
 });
 
 
-test("visible event and hero labels use GOAT 23 without changing stable asset identifiers",async()=>{
+test("visible event and hero labels use Clash of Izzy without changing stable asset identifiers",async()=>{
  for(const path of ["events.html","event-catalog.js","hero-catalog.js","castle-science.js","dragon-catalog.js","equipment-system.js","assets/art/events/siege-of-eldoria.svg"]){
   assert.doesNotMatch(await read(path),/\b(?:de|do) Eldoria\b/,path);
  }
@@ -36,11 +33,11 @@ test("mapa e novos registros usam os rótulos oficiais sem alterar chaves de per
  assert.match(world,/<h1>Mapa Mundial<\/h1>/);
  assert.doesNotMatch(world,/<h1>Mapa de Eldoria<\/h1>/);
  assert.doesNotMatch(kingdom,/k\.kingdom_name\|\|"Reino de Eldoria"/);
- assert.match(worker,/\x27welcome:v1\x27,\x27Boas-vindas ao GOAT 23\x27/);
- assert.match(worker,/\x27royal_throne_\x27\|\|realm_id,\x27Trono Imperial do GOAT 23\x27/);
- assert.match(worker,/\.bind\("Reino do GOAT 23",5000\+1000,5000\+500/);
+ assert.match(worker,/\x27welcome:v1\x27,\x27Boas-vindas ao Clash of Izzy\x27/);
+ assert.match(worker,/\x27royal_throne_\x27\|\|realm_id,\x27Trono Imperial do Clash of Izzy\x27/);
+ assert.match(worker,/\.bind\("Reino do Clash of Izzy",5000\+1000,5000\+500/);
  assert.doesNotMatch(await read("market.html"),/Mercador de Eldoria/);
  assert.doesNotMatch(await read("scripts/royal-journey-state.js"),/Explore o mapa de Eldoria/);
- assert.match(await read("apoie.html"),/Apoie a construção de GOAT 23/);
+ assert.match(await read("apoie.html"),/Apoie a construção do Clash of Izzy/);
  assert.equal(await read("apoie.html"),await read("public-portal/apoie.html"));
 });

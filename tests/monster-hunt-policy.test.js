@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {HUNT_LEVELS,HUNT_RULES,huntEnergyAt,nextHuntLevel,evaluateMonsterHunt} from "../monster-hunt-policy.js";
 const monster={id:1,map_region:1,level:1,hp:240,max_hp:240,respawn_at:0,generation:1};
 const request={monster,kingdomRegion:1,now:1000};
-test("hunt progression follows six actual spawn levels, not imaginary missing levels",()=>{
- assert.deepEqual([0,...HUNT_LEVELS].map(nextHuntLevel),[1,3,5,8,12,18,18]);
+test("hunt progression follows twelve actual spawn levels, not imaginary missing levels",()=>{
+ assert.deepEqual([0,...HUNT_LEVELS].map(nextHuntLevel),[1,3,5,8,12,18,20,22,24,26,28,30,30]);
  assert.equal(nextHuntLevel(2),null);
  for(let i=1;i<HUNT_LEVELS.length;i++){
   const prev=HUNT_RULES[HUNT_LEVELS[i-1]],cur=HUNT_RULES[HUNT_LEVELS[i]];

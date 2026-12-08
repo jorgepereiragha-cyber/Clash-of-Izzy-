@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { EXPANSION_HERO_TEMPLATES } from "../hero-expansion.js";
 
-test("os 47 retratos do Jarvas usam os símbolos que o elenco existente já referencia", async () => {
+test("os 47 retratos de expansão usam os símbolos que o elenco existente já referencia", async () => {
   const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
-  const ref = "docs/goat23-jarvas/goat23-skins-unicas/";
+  const ref = "tests/fixtures/herois-unicos/";
   const [atlas, source, specText] = await Promise.all([
     read("assets/art/heroes/portraits.svg"),
     read(ref + "arte/herois-unicos.svg"),
@@ -22,13 +22,14 @@ test("os 47 retratos do Jarvas usam os símbolos que o elenco existente já refe
     const symbol = EXPANSION_HERO_TEMPLATES[hero.key]?.portrait;
     assert.ok(symbol, hero.key);
     assert.ok(before.has(hero.portraitSymbol), hero.portraitSymbol);
-    // Preserve the immutable Jarvas source; only this approved visible title changes.
+    // Preservar a fonte original; só este título visível aprovado muda.
     const original = before.get(hero.portraitSymbol);
+    const originalWithNewBrand = original.replace("<title>GOAT 23 — ", "<title>Clash of Izzy — ");
     const expected = hero.key === "eldoria_gold_37"
-      ? original.replace("(Coroa de Eldoria)</title>", "(Coroa Real)</title>")
-      : original;
+      ? originalWithNewBrand.replace("(Coroa de Eldoria)</title>", "(Coroa Real)</title>")
+      : originalWithNewBrand;
     if (hero.key === "eldoria_gold_37") {
-      assert.notEqual(expected, original, "the explicit title migration must match the original");
+      assert.notEqual(expected, originalWithNewBrand, "the explicit title migration must match the original");
     }
     assert.equal(after.get(symbol),
       '<svg width="320" height="480" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">' +

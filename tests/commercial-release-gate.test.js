@@ -24,3 +24,50 @@ test("new financial routes are gated before checkout dispatch and old webhooks r
   assert.ok(guard.includes('env.MP_PAYMENTS_ENABLED!=="true"'));
   assert.ok(!guard.includes("/api/webhook/mp"));
 });
+
+test("full production deploy blocks unapproved VIP migration 0061 before remote writes", async () => {
+  const workflow=await readFile(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
+  const start=workflow.indexOf("Bloquear migrations comerciais pendentes no deploy completo");
+  const end=workflow.indexOf("Capture D1 pre-deployment restore point",start);
+  assert.ok(start>=0&&end>start,"commercial gate must precede the remote deployment phase");
+  const gate=workflow.slice(start,end);
+  const list=gate.match(/commercial=\{([\s\S]*?)\}/);
+  assert.ok(list,"explicit protected migration set required");
+  const protectedNames=new Set([...list[1].matchAll(/"([^"]+\.sql)"/g)].map(m=>m[1]));
+  for(const migration of ["0040_support_packages.sql","0042_level_packs_p1_p8.sql","0043_fix_vip_catalog.sql","0044_reconcile_level_packs.sql","0061_vip_promotion_50.sql"]){
+    assert.ok(protectedNames.has(migration),migration);
+  }
+  assert.match(gate,/pending=commercial-applied\s+if pending:[\s\S]*?raise SystemExit\(1\)/);
+});
+
+test("production history preflight rejects unknown, duplicate, empty and failed D1 ledger results",async()=>{
+  const {spawnSync}=await import("node:child_process");
+  const {fileURLToPath}=await import("node:url");
+  const script=`import sys,tempfile
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+from d1_deploy_history_gate import validate_history
+with tempfile.TemporaryDirectory() as root:
+    for name in ["0001_base.sql","0002_next.sql"]:
+        Path(root,name).touch()
+    def payload(names):
+        return {"success":True,"result":[{"success":True,"results":[{"name":n} for n in names]}]}
+    assert validate_history(payload(["0001_base.sql"]),root)==({"0001_base.sql"},["0002_next.sql"])
+    assert validate_history(payload(["0002_next.sql","0001_base.sql"]),root)==({"0001_base.sql","0002_next.sql"},[])
+    invalid=[payload([]),payload(["0003_unknown.sql"]),payload(["0001_base.sql","0001_base.sql"]),payload([None]),{"success":False}, {"success":True,"result":[{"success":False,"results":[]}]}]
+    for value in invalid:
+        try:
+            validate_history(value,root)
+        except ValueError:
+            continue
+        raise AssertionError("Invalid history accepted")
+print("8 history validation cases passed")
+`;
+  const result=spawnSync(process.env.PYTHON || (process.platform==="win32"?"python":"python3"),["-c",script,fileURLToPath(new URL("../.github/scripts/",import.meta.url))],{encoding:"utf8"});
+  assert.equal(result.status,0,result.error?.message||result.stderr);
+  assert.match(result.stdout,/8 history validation cases passed/);
+  const workflow=await readFile(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
+  const guard=workflow.indexOf('validate_history(payload, "migrations")');
+  assert.ok(guard>=0&&guard<workflow.indexOf("Capture D1 pre-deployment restore point"));
+  assert.match(workflow,/except ValueError as error:\s+raise SystemExit\(/);
+});

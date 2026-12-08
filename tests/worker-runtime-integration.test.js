@@ -1026,34 +1026,46 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       stateA = (await api("/api/game/state", { token: tokenA })).data.state;
       const neutral = stateA.territories.find(item => item.territory_kind==="resource" && item.resource_type && !item.owner_kingdom_id && !item.alliance_id);
       assert.ok(neutral?.id, "mapa possui território neutro para marcha");
-      await action(tokenA, { type: "march", targetId: -1, marchType: "gather", units: { militia: 1 } }, 400);
+      // DV-11: com as flags vivas no wrangler.jsonc, a coleta legada é bloqueada
+      // por desenho com 409 LEGACY_GATHER_DISABLED antes da validação do alvo
+      // (worker.js:1980). O caminho "alvo inválido → 400" é coberto com "scout",
+      // que passa pelo mesmo validador de alvo sem o bloqueio de coleta.
+      const blockedGather = await action(tokenA, { type: "march", targetId: -1, marchType: "gather", units: { militia: 1 } }, 409, "coleta legada bloqueada antes da validação do alvo (DV-11)");
+      assert.equal(blockedGather.code, "LEGACY_GATHER_DISABLED", "bloqueio de coleta legada usa o código vivo");
+      await action(tokenA, { type: "march", targetId: -1, marchType: "scout", units: { militia: 1 } }, 400, "alvo inválido");
       const beforeInvalidMarches=stateA.marches.length;
       const beforeInvalidTroops=troopCount("militia",stateA);
       assert.ok(Number.isSafeInteger(Number(neutral.id)));
       assert.ok(["food","wood","stone","iron"].includes(neutral.resource_type));
       const localTargetSql=async sql=>runCli(["--config","wrangler.jsonc","d1","execute","clash-of-izzy-db","--local","--persist-to",persistDir,"--command",sql]);
+      // O 409 aqui também vem do bloqueio de coleta legada (DV-11), que dispara
+      // antes da validação do recurso; a fixture NULL/restore é mantida.
       await localTargetSql("UPDATE world_territories SET resource_type=NULL WHERE id="+Number(neutral.id));
       try{
-        await action(tokenA,{type:"march",targetId:neutral.id,marchType:"gather",units:{militia:1}},409,"coleta sem recurso");
+        await action(tokenA,{type:"march",targetId:neutral.id,marchType:"gather",units:{militia:1}},409,"coleta legada bloqueada antes da validação do recurso (DV-11)");
       }finally{
         await localTargetSql("UPDATE world_territories SET resource_type='"+neutral.resource_type+"' WHERE id="+Number(neutral.id));
       }
+      // Ordens inválidas cobertas via "scout": "gather" é bloqueado com 409
+      // antes da validação de unidades (DV-11), então não exercitaria o 400.
       for(const invalid of [
-        {marchType:"gather"},
-        {marchType:"gather",units:null},
-        {marchType:"gather",units:[]},
-        {marchType:"gather",units:{}},
-        {marchType:"gather",units:{militia:1.5}},
-        {marchType:"gather",units:{militia:"1"}},
-        {marchType:"gather",units:{militia:true}},
-        {marchType:"gather",units:{militia:10001}},
-        {marchType:"gather",units:{militia:1,unknown_unit:1}},
+        {marchType:"scout"},
+        {marchType:"scout",units:null},
+        {marchType:"scout",units:[]},
+        {marchType:"scout",units:{}},
+        {marchType:"scout",units:{militia:1.5}},
+        {marchType:"scout",units:{militia:"1"}},
+        {marchType:"scout",units:{militia:true}},
+        {marchType:"scout",units:{militia:10001}},
+        {marchType:"scout",units:{militia:1,unknown_unit:1}},
         {units:{militia:1}}
       ]) await action(tokenA,{type:"march",targetId:neutral.id,...invalid},400);
       stateA=(await api("/api/game/state",{token:tokenA})).data.state;
       assert.equal(stateA.marches.length,beforeInvalidMarches,"invalid orders create no marches");
       assert.equal(troopCount("militia",stateA),beforeInvalidTroops,"invalid orders debit no troops");
-      await action(tokenA, { type: "march", targetId: neutral.id, marchType: "gather", units: { militia: 1 } }, 200);
+      // Marcha válida via "scout": a coleta legada ("gather") é bloqueada com 409
+      // nas flags vivas (DV-11); o fluxo de marcha persistida é o mesmo.
+      await action(tokenA, { type: "march", targetId: neutral.id, marchType: "scout", units: { militia: 1 } }, 200);
       stateA = (await api("/api/game/state", { token: tokenA })).data.state;
       assert.ok(stateA.marches.some(item => item.status === "marching"), "marcha fica persistida no servidor");
       assert.ok(stateA.queues.some(item => item.status === "running" && item.queue_type === "construction"));

@@ -16,10 +16,10 @@ test("invite APK stays private until uploaded bytes and server are revalidated",
  assert.match(workflow.slice(end),/--prerelease --latest=false/);
 });
 
-test("assinatura beta também verifica pacote Android, versão desta execução e rótulo GOAT 23",()=>{
+test("assinatura beta também verifica pacote Android, versão desta execução e rótulo Clash of Izzy",()=>{
  const yaml=readFileSync(new URL("../.github/workflows/android-beta-apk.yml",import.meta.url),"utf8");
  const step=yaml.split("      - name: Validar assinatura, ID e hash do APK beta")[1].split("      - name: Publicar somente artefato")[0];
- for(const contract of ["package: name='com.clashofizzy.android.beta'","versionCode='${GITHUB_RUN_NUMBER}'","versionName='2.0.${GITHUB_RUN_NUMBER}-acesso'","application-label:'GOAT 23'"])
+ for(const contract of ["package: name='com.clashofizzy.android.beta'","versionCode='${GITHUB_RUN_NUMBER}'","versionName='2.0.${GITHUB_RUN_NUMBER}-acesso'","application-label:'Clash of Izzy'"])
   assert.ok(step.includes(contract),contract);
  assert.match(step,/exit 1/);
 });

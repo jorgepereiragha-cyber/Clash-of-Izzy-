@@ -131,7 +131,7 @@ jobs:
           [[ -n "$actual" && "$actual" == "$expected" ]] || { echo "::error::Certificado nao corresponde ao pin."; exit 1; }
           badging="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$src")"
           metadata="$(sed -n '1p' <<< "$badging")"
-          grep -Fxq "application-label:'GOAT 23'" <<< "$badging"
+          grep -Fxq "application-label:'Clash of Izzy'" <<< "$badging"
           [[ "$metadata" == *"name='com.clashofizzy.android'"* ]] || exit 1
           [[ "$metadata" == *"versionCode='$ANDROID_VERSION_CODE'"* ]] || exit 1
           [[ "$metadata" == *"versionName='$ANDROID_VERSION_NAME'"* ]] || exit 1

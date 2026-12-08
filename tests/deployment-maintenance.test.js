@@ -48,11 +48,15 @@ const workerSource=readFileSync(new URL("../worker.js",import.meta.url),"utf8");
 // handler, asset access or cron routine can be called while maintenance is active.
 test("P6–P7: the real Worker dispatch exits before any cron or HTTP write", async () => {
   const from=workerSource.indexOf("export default {");
-  const through=workerSource.indexOf('  if(request.method==="OPTIONS")',from);
+  // O despacho real termina no "};" do objeto; o corpo do jogo vive em
+  // handleFetch, fora do objeto, e é substituído aqui pelo throw de sempre.
+  const through=workerSource.indexOf("\n};",from);
   assert.ok(from>=0 && through>from);
   const context={ deploymentMaintenanceEnabled, deploymentMaintenanceResponse,
-    betaMaintenanceEnabled:()=>false, betaMaintenanceResponse:()=>null, Request };
-  const handlers=vm.runInNewContext("("+workerSource.slice(from,through).replace("export default ","")+" throw Error('request reached game code'); } })",context);
+    betaMaintenanceEnabled:()=>false, betaMaintenanceResponse:()=>null, Request, URL,
+    recordRouteLatency:()=>{},
+    handleFetch:async()=>{ throw Error("request reached game code"); } };
+  const handlers=vm.runInNewContext("("+workerSource.slice(from,through).replace("export default ","")+"})",context);
   const env=new Proxy({...production},{get(obj,key) {
     assert.ok(Object.hasOwn(obj,key),"unexpected binding: "+String(key)); return obj[key];
   }});

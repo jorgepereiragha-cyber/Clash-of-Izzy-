@@ -1,0 +1,39 @@
+/* Pacote de Novo Jogador — Clash of Izzy.
+   Paleta travada: #101a2b / #14243a / #f5edda / #f2d18a.
+   Cartões legíveis em 390 px; nada cobre botão do jogo. */
+:root {
+  --coi-bg: #101a2b;
+  --coi-panel: #14243a;
+  --coi-cream: #f5edda;
+  --coi-gold: #f2d18a;
+  --coi-gold-dim: #c9a45c;
+  --coi-muted: #9db1c7;
+}
+.coi-welcome { box-sizing: border-box; background: var(--coi-bg); color: var(--coi-cream);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; padding: 16px; border-radius: 12px; }
+.coi-welcome h2 { margin: 0 0 4px; font-size: 20px; color: var(--coi-gold); }
+.coi-welcome p { margin: 0 0 12px; color: var(--coi-muted); font-size: 14px; line-height: 1.5; }
+.coi-welcome-art { width: 100%; border-radius: 10px; display: block; margin-bottom: 12px; }
+.coi-stage { background: var(--coi-panel); border: 1px solid #2a3f5c; border-radius: 10px;
+  padding: 12px; margin-bottom: 10px; }
+.coi-stage h3 { margin: 0 0 6px; font-size: 16px; color: var(--coi-cream); }
+.coi-stage h3 .coi-stage-num { color: var(--coi-gold); margin-right: 6px; }
+.coi-stage ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+.coi-stage .coi-claimed { color: #7fc98a; font-weight: 600; }
+.coi-stage .coi-locked { color: var(--coi-muted); }
+.coi-founder { background: linear-gradient(135deg, #14243a, #2a2113); border: 1px solid var(--coi-gold);
+  border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+.coi-founder h3 { margin: 0 0 6px; font-size: 16px; color: var(--coi-gold); }
+.coi-founder .coi-serial { font-size: 13px; color: var(--coi-cream); }
+.coi-founder .coi-days { font-size: 13px; color: var(--coi-gold); font-weight: 600; }
+.coi-founder .coi-seal { font-size: 13px; color: var(--coi-muted); }
+.coi-founder img.coi-seal-art { width: 72px; height: 72px; border-radius: 8px; float: right; margin-left: 10px; }
+.coi-btn { display: inline-block; background: var(--coi-gold); color: #101a2b; border: 0;
+  border-radius: 8px; padding: 10px 18px; font-weight: 700; font-size: 15px; cursor: pointer;
+  min-height: 48px; }
+.coi-btn[disabled] { background: #5a5344; color: #cbbf9f; cursor: default; }
+@media (max-width: 390px) {
+  .coi-welcome { padding: 12px; }
+  .coi-welcome h2 { font-size: 18px; }
+  .coi-founder img.coi-seal-art { width: 56px; height: 56px; }
+}

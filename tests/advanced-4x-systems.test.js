@@ -97,5 +97,7 @@ test("health requires migration 0041 whenever 4X is enabled, not only in beta",a
   assert.match(health,/checks\.schema=missingTables\.length===0&&missingTriggers\.length===0/);
   assert.match(health,/ready\?200:503/);
   const config=JSON.parse(await read("wrangler.jsonc"));
-  assert.equal(config.vars.GAME_4X_SYSTEMS_ENABLED,"false");
+  // DV-11 (08/12/2026): the file records live production, where 4X is on.
+  // Health must therefore require the 0041 tables in production too.
+  assert.equal(config.vars.GAME_4X_SYSTEMS_ENABLED,"true");
 });

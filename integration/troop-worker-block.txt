@@ -1,0 +1,276 @@
+FIAÇÃO DO SERVIDOR — EVOLUÇÃO DE TROPAS (troop-catalog.js → worker.js)
+=========================================================================
+Clash of Izzy — head 66fc950b. Documento de fiação: NADA aqui foi aplicado.
+O worker.js NÃO foi editado. Para aplicar, colar os blocos A–E nos pontos
+exatos indicados e rodar a suíte + homologação na prévia.
+
+REGRAS DURAS DESTA FIAÇÃO
+--------------------------
+1. NÃO tocar em game-adapter.js. O teto de combate ao vivo continua T10
+   (makeStack recusa tier > 10). T11–T19 em combate seguem BLOQUEADAS até
+   homologação tier a tier na prévia (issue #746). Nada neste bloco ativa,
+   contorna ou afrouxa esse teto.
+2. NÃO criar migração. Todos os SQLs abaixo usam SOMENTE tabelas que já
+   existem: kingdoms, kingdom_buildings, research, army_units,
+   kingdom_queues, kingdom_events, action_logs, inventory_items.
+   (Ver §6 para o caso em que uma migração seria inevitável — documentado,
+   NÃO criado: o preflight da prévia exige lista exata de migrações.)
+3. NÃO mudar o treino T1. A ação "train" continua produzindo só T1 e
+   continua rejeitando tier !== 1 (TRAINING_TIER_UNAVAILABLE).
+4. A evolução é CONVERSÃO (T → T+1), não criação: o total de tropas do
+   reino não muda, então a evolução NÃO consome capacidade de exército e
+   NÃO conta como tropa pendente (bloco D corrige as duas leituras).
+5. Idempotência no padrão já usado pelo treino: guarda de ação
+   (__internal_action_guard em kingdom_events) + completion_token da fila
+   + UPDATEs guardados por changes()=1. Reexecutar a mesma evolução não
+   duplica tropas: a segunda liquidação falha no débito da origem.
+
+PRÉ-REQUISITOS
+--------------
+- Migração 0062_troop_tiers_t11_t19.sql aplicada NO AMBIENTE DE DESTINO
+  (o CHECK de army_units.tier trava em 10 sem ela). No head atual ela
+  existe no worktree e NÃO está aplicada em produção (produção está em
+  0055). Aplicar primeiro na prévia isolada.
+- Flag nova (somente leitura de env, sem valor padrão verdadeiro):
+  TROOP_EVOLUTION_T11_19_ENABLED — "true" SOMENTE na prévia e SOMENTE
+  após a homologação do tier em questão (issue #746). Em produção e na
+  beta ela deve permanecer ausente/"false". Evolução para T11+ com a
+  flag desligada retorna 400 TROOP_TIER_NOT_HOMOLOGATED.
+- wrangler.jsonc: declarar a flag como "false" em todos os ambientes
+  (nunca "true" no versionado).
+
+PONTO DE INSERÇÃO — RESUMO
+---------------------------
+worker.js (head 66fc950b), números de linha do head atual:
+  A. import ............ linha 22  (após o import de kingdom-queue-rules.js)
+  B. ação "evolve" ..... após a ação "train" (linhas 1882–1928),
+                         imediatamente antes de `}else if(type==="research"){` (linha 1930)
+  C. liquidação ........ processDueKingdomQueues, ramo training (linha 2343–2344)
+  D. capacidade ........ linhas 1901 e 1917 (leituras de filas de treino)
+  E. visão do reino .... linha 1124 (objeto de resposta, ao lado de trainingOptions)
+
+=========================================================================
+BLOCO A — IMPORT (colar após a linha 22)
+=========================================================================
+import {
+  TROOP_CATALOG,
+  canEvolve,
+  evolveCost,
+  evolveDurationSeconds,
+  evolutionQueueKey,
+  parseEvolutionQueueKey,
+  isCombatAllowed,
+} from "./troop-catalog.js";
+
+=========================================================================
+BLOCO B — AÇÃO "evolve" (colar entre o fim da ação "train" e o início
+da ação "research", linha 1930)
+=========================================================================
+  }else if(type==="evolve"){
+    // Evolução de tropas: converte `quantity` unidades de (unit, fromTier)
+    // para (unit, fromTier+1). Regras puras em troop-catalog.js (canEvolve).
+    // O treino direto continua sendo só T1; a subida de tier é só por aqui.
+    const unit=body.unit,fromTier=body.tier,quantity=body.quantity;
+    if(typeof unit!=="string"||!Object.hasOwn(TROOP_TYPES,unit)||
+      !Number.isSafeInteger(fromTier)||fromTier<1||fromTier>18||
+      !Number.isSafeInteger(quantity)||quantity<1||quantity>100)
+      return json({error:"Informe uma tropa válida, um tier de origem de 1 a 18 e uma quantidade inteira de 1 a 100."},400);
+    const toTier=fromTier+1;
+    // Guarda de homologação T11–T19 (issue #746): sem a flag, nem a
+    // evolução para T11+ é aceita. O combate continua travado em T10
+    // no game-adapter.js independentemente desta flag.
+    if(toTier>=11&&env.TROOP_EVOLUTION_T11_19_ENABLED!=="true")
+      return json({error:"Evolução para T"+toTier+" travada: tiers 11–19 aguardam homologação na prévia.",code:"TROOP_TIER_NOT_HOMOLOGATED"},400);
+    const def=TROOP_TYPES[unit];
+    const requiredBuilding=TRAINING_FACILITIES[unit];
+    const [trainingHall,barracks,academy,owned,castleRow,militaryRow,defenseRow]=await Promise.all([
+      env.DB.prepare("SELECT level FROM kingdom_buildings WHERE kingdom_id=? AND building_type=?").bind(k.id,requiredBuilding).first(),
+      env.DB.prepare("SELECT level FROM kingdom_buildings WHERE kingdom_id=? AND building_type='barracks'").bind(k.id).first(),
+      env.DB.prepare("SELECT level FROM kingdom_buildings WHERE kingdom_id=? AND building_type='academy'").bind(k.id).first(),
+      env.DB.prepare("SELECT COALESCE(SUM(quantity),0) AS total FROM army_units WHERE kingdom_id=? AND unit_type=? AND tier=?").bind(k.id,unit,fromTier).first(),
+      env.DB.prepare("SELECT castle_level,prestige FROM kingdoms WHERE id=?").bind(k.id).first(),
+      env.DB.prepare("SELECT COALESCE(level,0) AS level FROM research WHERE kingdom_id=? AND research_key='military'").bind(k.id).first(),
+      env.DB.prepare("SELECT COALESCE(level,0) AS level FROM research WHERE kingdom_id=? AND research_key='defense'").bind(k.id).first(),
+    ]);
+    if(!trainingHall||trainingHall.level<1)return json({error:"Construa o edifício de treinamento exigido."},409);
+    if(!barracks)return json({error:"Construa o quartel antes de evoluir tropas."},409);
+    const check=canEvolve({
+      castleLevel:Number(castleRow?.castle_level||1),
+      prestige:Number(castleRow?.prestige||0),
+      academyLevel:Number(academy?.level||0),
+      researchMilitary:Number(militaryRow?.level||0),
+      researchDefense:Number(defenseRow?.level||0),
+      facilityLevel:Number(trainingHall.level||1),
+      ownedAtTier:Number(owned?.total||0),
+      t11t19Homologated:env.TROOP_EVOLUTION_T11_19_ENABLED==="true",
+    },unit,fromTier,quantity);
+    if(!check.ok)return json({error:check.reason,code:check.code},409);
+    const cost=check.cost;
+    // A evolução ocupa UMA das 2 filas de treino (mesma lane de "training":
+    // o CHECK de kingdom_queues só aceita construction/training/research).
+    // A chave evolve:<unit>:<toTier> distingue a evolução do treino T1.
+    const activeTraining=await env.DB.prepare("SELECT queue_slot FROM kingdom_queues WHERE kingdom_id=? AND queue_type='training' AND status='running'").bind(k.id).all();
+    const occupiedTrainingSlots=new Set((activeTraining.results||[]).map(row=>Number(row.queue_slot)||1));
+    const queueSlot=!occupiedTrainingSlots.has(1)?1:!occupiedTrainingSlots.has(2)?2:0;
+    if(!queueSlot)return json({error:"As duas filas de treinamento estão ocupadas. Aguarde uma delas terminar."},409);
+    const valhallaMultipliers=await getValhallaMultipliers(env);
+    const durationSeconds=await scaleKingdomQueueDurationSeconds(env,k.id,evolveDurationSeconds(unit,quantity,fromTier,Number(trainingHall.level||1)),"training",valhallaMultipliers);
+    const startedAt=new Date().toISOString(),completesAt=new Date(Date.now()+durationSeconds*1000).toISOString();
+    const actionId=crypto.randomUUID(),guard="EXISTS(SELECT 1 FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?)";
+    const queueKey=evolutionQueueKey(unit,toTier);
+    const debit=env.DB.prepare("UPDATE kingdoms SET food=food-?,wood=wood-?,iron=iron-?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND food>=? AND wood>=? AND iron>=? AND EXISTS(SELECT 1 FROM kingdom_buildings WHERE kingdom_id=? AND building_type=? AND level>=?) AND EXISTS(SELECT 1 FROM army_units WHERE kingdom_id=? AND unit_type=? AND tier=? AND quantity>=?) AND NOT EXISTS(SELECT 1 FROM kingdom_queues WHERE kingdom_id=? AND queue_type='training' AND queue_slot=? AND status='running')")
+      .bind(cost.food,cost.wood,cost.iron,k.id,cost.food,cost.wood,cost.iron,k.id,requiredBuilding,fromTier+1,k.id,unit,fromTier,quantity,k.id,queueSlot);
+    const statements=[debit,env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE changes()>0").bind(k.id,"__internal_action_guard",actionId)];
+    statements.push(env.DB.prepare("INSERT INTO kingdom_queues(kingdom_id,queue_type,queue_slot,target_key,quantity,from_level,to_level,reward_item,status,started_at,completes_at) SELECT ?,?,?,?,?,?,?,?,'running',?,? WHERE "+guard)
+      .bind(k.id,"training",queueSlot,queueKey,quantity,fromTier,toTier,"",startedAt,completesAt,k.id,actionId));
+    statements.push(env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE "+guard)
+      .bind(k.id,"troop_evolution_started",JSON.stringify({unit,fromTier,toTier,quantity,queueSlot,cost,durationSeconds,completesAt}),k.id,actionId));
+    statements.push(env.DB.prepare("INSERT INTO action_logs(kingdom_id,player_id,action_type,details_json) SELECT ?,?,?,? WHERE "+guard)
+      .bind(k.id,p.id,"troop_evolution_started",JSON.stringify({unit,fromTier,toTier,quantity,queueSlot,cost,durationSeconds}),k.id,actionId));
+    statements.push(env.DB.prepare("DELETE FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?").bind(k.id,actionId));
+    const result=await env.DB.batch(statements);
+    if(!result[1]?.meta?.changes)return json({error:"Recursos insuficientes, tropas insuficientes no tier de origem ou fila de treinamento ocupada. Atualize e tente novamente."},409);
+
+=========================================================================
+BLOCO C — LIQUIDAÇÃO DA EVOLUÇÃO (processDueKingdomQueues, ~linha 2343)
+Passo 1 — calcular a evolução UMA VEZ no início do loop, logo após a
+linha do `guard` (~linha 2332), antes do `if(queue.queue_type===...)`:
+  const evolution=queue.queue_type==="training"?parseEvolutionQueueKey(queue.target_key):null;
+
+Passo 2 — substituir o ramo `}else if(queue.queue_type==="training"){ ... }`
+(~linhas 2343–2344) por:
+=========================================================================
+    }else if(queue.queue_type==="training"){
+      if(evolution){
+        // Conversão T→T+1. O débito da origem é guardado por quantity>=?
+        // e pelo completion_token; o crédito só executa se o débito
+        // afetou exatamente 1 linha (changes()=1 — mesmo padrão do
+        // hospital_heal). Se o débito falhar, NENHUMA tropa é criada nem
+        // destruída: a fila já está concluída e o caso fica visível nos
+        // logs como fila concluída sem conversão (não deve ocorrer: a
+        // origem é revalidada no bloco B; validar em homologação).
+        statements.push(env.DB.prepare("UPDATE army_units SET quantity=quantity-? WHERE kingdom_id=? AND unit_type=? AND tier=? AND quantity>=? AND "+guard)
+          .bind(queue.quantity,queue.kingdom_id,evolution.unitType,evolution.fromTier,queue.quantity,queue.id,completionToken));
+        statements.push(env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT ?,?,?,? WHERE "+guard+" AND changes()=1 ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity")
+          .bind(queue.kingdom_id,evolution.unitType,evolution.toTier,queue.quantity,queue.id,completionToken));
+      }else{
+        statements.push(env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT ?,?,1,? WHERE "+guard+" ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity")
+          .bind(queue.kingdom_id,queue.target_key,queue.quantity,queue.id,completionToken));
+      }
+    }
+
+Passo 3 — no mesmo processDueKingdomQueues, ajustar o evento da fila
+(~linhas 2354–2357) para distinguir a evolução, usando o `evolution`
+já calculado no passo 1:
+  - eventType: trocar o ternário de "training" por:
+      queue.queue_type==="training"
+        ? (evolution ? "troop_evolved" : "troops_trained")
+        : ...
+  - eventPayload: para evolução, usar
+      {unit:evolution.unitType,fromTier:evolution.fromTier,toTier:evolution.toTier,quantity:queue.quantity,queueId:queue.id}
+
+NOTA DE IDEMPOTÊNCIA (liquidação): o UPDATE da fila para status
+'completed' já é guardado por `eligible` + completion_token (código
+existente, linha 2330–2332). A conversão usa o mesmo `guard`
+(EXISTS ... status='completed' AND completion_token=?), então uma
+segunda liquidação da mesma fila não encontra a fila como 'running' e
+não reconverte. O débito da origem com `quantity>=?` impede converter
+tropa que não existe.
+
+=========================================================================
+BLOCO D — CAPACIDADE: EVOLUÇÃO NÃO É TROPA PENDENTE
+A evolução converte tropas existentes: o total do exército não muda.
+As duas leituras de filas de treino contam `quantity` como tropa a mais;
+filas evolve:* devem ser excluídas, senão a capacidade trava sem motivo.
+=========================================================================
+D1. Linha 1901 — trocar a leitura de pendingArmy na ação "train":
+  DE:
+      env.DB.prepare("SELECT COALESCE(SUM(quantity),0) AS total FROM kingdom_queues WHERE kingdom_id=? AND queue_type='training' AND status='running'").bind(k.id).first()
+  PARA:
+      env.DB.prepare("SELECT COALESCE(SUM(quantity),0) AS total FROM kingdom_queues WHERE kingdom_id=? AND queue_type='training' AND status='running' AND target_key NOT LIKE 'evolve:%'").bind(k.id).first()
+
+D2. Linha 1917 — trocar o subselect de filas no débito da ação "train":
+  DE:
+      "+(SELECT COALESCE(SUM(quantity),0) FROM kingdom_queues WHERE kingdom_id=? AND queue_type='training' AND status='running')+"
+  PARA:
+      "+(SELECT COALESCE(SUM(quantity),0) FROM kingdom_queues WHERE kingdom_id=? AND queue_type='training' AND status='running' AND target_key NOT LIKE 'evolve:%')+"
+
+D3. O mesmo filtro `target_key NOT LIKE 'evolve:%'` deve ser aplicado a
+qualquer outra soma de "tropas em treino" que venha a ser adicionada; a
+fila de evolução NUNCA soma em capacidade, marcha ou hospital.
+
+=========================================================================
+BLOCO E — EXPOSIÇÃO NA VISÃO DO REINO (linha 1124)
+Adicionar ao objeto de resposta, ao lado de `trainingOptions`:
+=========================================================================
+  troopEvolutionOptions: TROOP_CATALOG.filter(row=>row.tier<=10||env.TROOP_EVOLUTION_T11_19_ENABLED==="true").map(row=>({
+    key: row.key, unitType: row.unitType, tier: row.tier, name: row.name,
+    branch: row.branch, lane: row.lane, range: row.range,
+    powerPerUnit: row.powerPerUnit, hpPerUnit: row.hpPerUnit,
+    trainCostPerUnit: row.trainCostPerUnit, evolveCostPerUnit: row.evolveCostPerUnit,
+    facility: row.facility, requiredFacilityLevel: row.requiredFacilityLevel,
+    unlock: row.unlock, tierBonusPercent: row.tierBonusPercent,
+    combatAllowed: row.combatAllowed, combatStatus: row.combatStatus,
+    art: row.art,
+  })),
+  troopEvolutionHomologation: {
+    issue: "#746", liveCombatMaxTier: 10,
+    t11t19Combat: "bloqueado_homologacao_pendente",
+    t11t19EvolutionEnabled: env.TROOP_EVOLUTION_T11_19_ENABLED==="true",
+  },
+
+=========================================================================
+§6 — SE UMA MIGRAÇÃO FOSSE INEVITÁVEL (DOCUMENTADO, NÃO CRIADO)
+=========================================================================
+Nenhuma migração é necessária para esta fiação: a evolução reutiliza
+queue_type='training' com target_key 'evolve:<unit>:<toTier>' e
+from_level/to_level = tier de origem/destino (colunas já existentes).
+
+A ÚNICA razão para criar uma migração seria querer um queue_type próprio
+('evolution') em vez de reutilizar 'training'. Isso exigiria estender o
+CHECK de kingdom_queues (migração 0016), algo como:
+
+  -- NÃO APLICAR sem atualizar o preflight da prévia
+  -- (.github/scripts/d1_preview_candidate_schema.py), que exige lista
+  -- exata de migrações. Criar este arquivo SEM AVISAR quebraria o preflight.
+  ALTER TABLE kingdom_queues ... -- SQLite não permite ALTER CHECK:
+  -- seria preciso recriar a tabela (mesmo padrão das migrações 0004/0016),
+  -- com CHECK (queue_type IN ('construction','training','research','evolution')).
+
+Decisão registrada: NÃO criar. Reutilizar 'training' é suficiente e
+mantém o perfil de migrações do preflight intacto (0062 já cobre o CHECK
+de army_units.tier 1–19). Se um dia a separação de filas for exigida,
+abrir a decisão com o agente pai ANTES de escrever qualquer .sql.
+
+=========================================================================
+CONSULTAS D1 USADAS (todas em tabelas existentes)
+=========================================================================
+- Leitura: kingdoms (castle_level, prestige), kingdom_buildings (nível do
+  edifício de treino, quartel, academia), research (military, defense),
+  army_units (posse no tier de origem), kingdom_queues (filas de treino
+  ocupadas, por queue_slot).
+- Escrita: kingdoms (débito food/wood/iron), kingdom_queues (INSERT da
+  fila evolve:* + UPDATE para completed com completion_token),
+  army_units (UPDATE débito da origem + INSERT/UPSERT do destino),
+  kingdom_events (__internal_action_guard, troop_evolution_started,
+  troop_evolved), action_logs (troop_evolution_started,
+  training_completed/troop_evolved via processDueKingdomQueues).
+- Nenhuma escrita em marches, battle_reports ou world_territories.
+
+=========================================================================
+CHECKLIST ANTES DE ATIVAR (prévia isolada, duas contas)
+=========================================================================
+1. Aplicar 0062 na prévia; confirmar CHECK tier 1–19 em army_units.
+2. Rodar `node --test tests/troop-catalog-evolution.test.js` (verde) e a
+   suíte completa; nada em game-adapter.test.js pode mudar (o teto T10
+   continua lá: tests/game-adapter.test.js:222).
+3. Treinar T1 (inalterado) → evoluir T1→T2 (castelo 4) → confirmar
+   conversão exata, sem duplicação, e fila liberada.
+4. Tentar evoluir para T11 com a flag desligada → 400
+   TROOP_TIER_NOT_HOMOLOGATED. Ligar a flag SÓ na prévia, evoluir,
+   confirmar persistência — e confirmar que o COMBATE com T11 continua
+   recusando (game-adapter.js, sem alteração).
+5. Reexecutar a liquidação da mesma fila (duplo processDueKingdomQueues)
+   → nenhuma tropa duplicada.
+6. Confirmar que a evolução não altera a capacidade do exército
+   (bloco D) e não aparece como tropa pendente no treino.

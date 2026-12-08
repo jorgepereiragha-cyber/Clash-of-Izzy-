@@ -1,0 +1,253 @@
+SKIN-CATALOG — BLOCO DE FIAÇÃO DO SERVIDOR (worker.js)
+===========================================================
+Arquivo: integration/skin-worker-block.txt
+Head de referência: 66fc950b (worktree convergencia-474a49d).
+Status: CÓDIGO PRONTO PARA COLAR. Nada aqui foi aplicado — worker.js NÃO
+foi editado. A integração é do agente pai (rebase + PR + CI + homologação).
+
+O QUE ESTE BLOCO FAZ (e o que NÃO faz)
+----------------------------------------
+Faz:
+  1. Liga o catálogo único (skin-catalog.js) ao Worker como allowlist
+     das skins pagas de castelo expostas, vendidas e equipáveis.
+  2. Trava a Aurora dos Fundadores como NUNCA vendável em todas as
+     rotas que tocam a tabela `skins` (catálogo, compra, admin).
+  3. Devolve o selo de Pioneiro de Izzy no estado do reino, derivado
+     da linha de founder_skin_grants (permanente, sem tabela nova).
+  4. Reusa a varredura de expiração JÁ LIGADA em getCosmeticState
+     (worker.js:153) — não duplica o sweep.
+
+Não faz:
+  - NÃO cria tabela nem migração. Todas as consultas abaixo usam SÓ
+    tabelas que já existem: skins (0001), player_skins (0001),
+    kingdoms.equipped_skin_id (0027), kingdom_cosmetics (0009+0029),
+    founder_skin_grants / founder_counter (0060),
+    founder_eligibility (0064), kingdom_mailbox (0009),
+    kingdom_events (0001). Nenhum arquivo de migração foi criado.
+  - NÃO muda a concessão da fundadora (handleFounderSkin em
+    new-player-package.js já é atômica: serial = contador+1 com guarda
+    granted < 300 no mesmo batch, INSERT OR IGNORE + changes()=1).
+  - NÃO muda preços em BRL das 6 pagas (são PROPOSTA no catálogo;
+    homologação comercial antes de qualquer venda).
+  - NÃO liga vendas: VIP_SALES_LOCK continua desligado; este bloco só
+    governa O QUE pode ser exposto quando vendas existirem.
+
+PONTO 1 — IMPORT (worker.js:62, logo após o import de new-player-package.js)
+-----------------------------------------------------------------------------
+ANTES (linha 62):
+  import { handleWelcomePackage, handleFounderSkin, isFounderSkinActive, FOUNDER_BONUSES, sweepExpiredFounderSkinStatements } from "./new-player-package.js";
+
+DEPOIS (adicionar UMA linha):
+  import { handleWelcomePackage, handleFounderSkin, isFounderSkinActive, FOUNDER_BONUSES, sweepExpiredFounderSkinStatements } from "./new-player-package.js";
+  import { SKIN_CATALOG, PAID_CASTLE_SKIN_NAMES, FOUNDER_SKIN_ITEM_ID, founderGrantState, skinCombatBonuses } from "./skin-catalog.js";
+
+PONTO 2 — SELO DE PIONEIRO NO ESTADO DO REINO (worker.js:150-161, getCosmeticState)
+-------------------------------------------------------------------------------------
+A varredura de expiração JÁ ESTÁ LIGADA na linha 153 — não mexer nela.
+Adicionar, logo após o `await ensureCosmeticDefaults(env,kingdomId);`, a
+leitura da concessão (tolerante, como o sweep: se a 0060 não rodou, segue
+sem selo) e incluir o selo no return.
+
+ANTES (linhas 150-161, trecho relevante):
+  async function getCosmeticState(env,kingdomId){
+   // Expiração da skin de fundador (30 dias): varre na leitura do state.
+   // Tolerante: se a migração 0060 ainda não rodou neste D1, o state segue.
+   try{ await env.DB.batch(sweepExpiredFounderSkinStatements(env.DB,kingdomId,new Date().toISOString())); }catch{}
+   await ensureCosmeticDefaults(env,kingdomId);
+   const [owned,claims,wallet]=await env.DB.batch([...]);
+   const gallery=buildSkinSetGallery(owned.results||[]);
+   return {owned:..., ..., skinSets:gallery.sets, skinSetBonuses:gallery.bonuses};
+
+DEPOIS (inserir após ensureCosmeticDefaults; estender o return):
+   await ensureCosmeticDefaults(env,kingdomId);
+   // Selo de Pioneiro: deriva da linha de founder_skin_grants e é
+   // PERMANENTE — existe enquanto a linha existir, ativa ou expirada
+   // a skin. A linha NUNCA é apagada (não há DELETE em founder_skin_grants).
+   let founderSeal=null,founderSkin=null;
+   try{
+     const grant=await env.DB.prepare("SELECT serial, granted_at, expires_at FROM founder_skin_grants WHERE kingdom_id=?").bind(kingdomId).first();
+     if(grant){ const state=founderGrantState(grant,new Date().toISOString()); founderSeal=state.seal; founderSkin={serial:state.serial,active:state.active,daysLeft:state.daysLeft,expiresAt:state.expiresAt}; }
+   }catch{}
+   const [owned,claims,wallet]=await env.DB.batch([...]); // inalterado
+   const gallery=buildSkinSetGallery(owned.results||[]);
+   return {owned:owned.results||[],claimed:(claims.results||[]).map(x=>x.collection_id),shards:wallet?.results?.[0]?.shards||0,skins:COSMETIC_SKINS,collections:COSMETIC_COLLECTIONS,seasonal:SEASONAL_COSMETICS,seasonEnd:SEASON_END,seasonActive:Date.now()<Date.parse(SEASON_END),fusions:SKIN_FUSIONS,skinSets:gallery.sets,skinSetBonuses:gallery.bonuses,founderSeal,founderSkin};
+
+CONSULTA D1 (só tabelas existentes):
+  SELECT serial, granted_at, expires_at FROM founder_skin_grants WHERE kingdom_id=?
+
+PONTO 3 — BÔNUS DE COMBATE: ALLOWLIST DA SKIN PAGA (worker.js:925-957, getEquippedCastleSkinCombatBonuses)
+-------------------------------------------------------------------------------------------------------------
+Hoje a função soma o bônus de QUALQUER linha de `skins` equipada. Com a
+allowlist, só as 6 do catálogo contam; qualquer outra linha (admin antigo,
+nome fora do catálogo) vale 0. O bônus da fundadora JÁ EXISTE aqui
+(linhas 938-952, com teto 2,5%) — não mexer; só acrescentar o filtro.
+
+ANTES (linhas 926-935):
+   const id=Number(skinId);
+   let row=null;
+   if(Number.isSafeInteger(id)&&id>=1){
+    row=await env.DB.prepare(
+     "SELECT s.id,s.name,s.attack_bonus_percent,s.defense_bonus_percent " +
+     "FROM skins s JOIN player_skins ps ON ps.skin_id=s.id " +
+     "JOIN players p ON p.id=ps.player_id JOIN kingdoms k ON k.player_id=p.id " +
+     "WHERE k.id=? AND s.id=? LIMIT 1"
+    ).bind(kingdomId,id).first();
+   }
+
+DEPOIS (mesma consulta + filtro de nome pela allowlist do catálogo):
+   const id=Number(skinId);
+   let row=null;
+   if(Number.isSafeInteger(id)&&id>=1){
+    row=await env.DB.prepare(
+     "SELECT s.id,s.name,s.attack_bonus_percent,s.defense_bonus_percent " +
+     "FROM skins s JOIN player_skins ps ON ps.skin_id=s.id " +
+     "JOIN players p ON p.id=ps.player_id JOIN kingdoms k ON k.player_id=p.id " +
+     "WHERE k.id=? AND s.id=? LIMIT 1"
+    ).bind(kingdomId,id).first();
+    // Allowlist do catálogo: só as 6 skins pagas da edição inicial dão
+    // bônus. Nome fora de PAID_CASTLE_SKIN_NAMES vale 0, sem erro.
+    if(row && !PAID_CASTLE_SKIN_NAMES.includes(String(row.name))) row=null;
+   }
+
+CONSULTA D1 (inalterada; só tabelas existentes):
+  SELECT s.id,s.name,s.attack_bonus_percent,s.defense_bonus_percent
+  FROM skins s JOIN player_skins ps ON ps.skin_id=s.id
+  JOIN players p ON p.id=ps.player_id JOIN kingdoms k ON k.player_id=p.id
+  WHERE k.id=? AND s.id=? LIMIT 1
+
+PONTO 4 — CATÁLOGO DA LOJA: EXPOR SÓ AS 6 (worker.js:2660-2671, /api/store/catalog)
+-----------------------------------------------------------------------------------
+A consulta atual devolve as 6 primeiras por id. Trocar o critério para a
+allowlist por NOME (a ordem de inserção pelo admin não é garantia).
+
+ANTES (linha 2668):
+      const [skins,packages]=await Promise.all([
+        env.DB.prepare("SELECT id,name,price_brl,attack_bonus_percent,defense_bonus_percent FROM skins ORDER BY id LIMIT ?").bind(INITIAL_PAID_SKIN_LIMIT).all(),
+
+DEPOIS:
+      const [skins,packages]=await Promise.all([
+        env.DB.prepare("SELECT id,name,price_brl,attack_bonus_percent,defense_bonus_percent FROM skins WHERE name IN (?,?,?,?,?,?) ORDER BY id").bind(...PAID_CASTLE_SKIN_NAMES).all(),
+
+CONSULTA D1 (só a tabela existente `skins`):
+  SELECT id,name,price_brl,attack_bonus_percent,defense_bonus_percent
+  FROM skins WHERE name IN (?,?,?,?,?,?) ORDER BY id
+
+NOTA: a Aurora dos Fundadores NUNCA aparece aqui — ela não vive na
+tabela `skins` (vive em kingdom_cosmetics kind='founder') e o nome dela
+não está em PAID_CASTLE_SKIN_NAMES.
+
+PONTO 5 — COMPRA: REJEITAR NOME FORA DO CATÁLOGO (worker.js:2790, rota de purchase-request)
+---------------------------------------------------------------------------------------------
+A consulta atual aceita qualquer skin entre as 6 primeiras por id.
+Acrescentar a allowlist por nome (defesa em profundidade; a trava
+principal é o Ponto 4 + Ponto 6).
+
+ANTES (linha 2790):
+      :await env.DB.prepare("SELECT id,name,price_brl FROM skins WHERE id=? AND id IN (SELECT id FROM skins ORDER BY id LIMIT ?)").bind(itemId,INITIAL_PAID_SKIN_LIMIT).first();
+
+DEPOIS:
+      :await env.DB.prepare("SELECT id,name,price_brl FROM skins WHERE id=? AND name IN (?,?,?,?,?,?)").bind(itemId,...PAID_CASTLE_SKIN_NAMES).first();
+
+CONSULTA D1 (só a tabela existente `skins`):
+  SELECT id,name,price_brl FROM skins WHERE id=? AND name IN (?,?,?,?,?,?)
+
+PONTO 6 — ADMIN: SÓ CADASTRAR O QUE ESTÁ NO CATÁLOGO (worker.js:3452-3457, /api/admin/skins)
+----------------------------------------------------------------------------------------------
+Hoje a rota aceita QUALQUER nome (50–1000 BRL) e só trava em 200 linhas.
+Travar: nome fora da allowlist → 400; nome da fundadora → 400 com
+mensagem própria; bônus explícitos do catálogo (o trigger da migração
+0028 preserva valores explícitos e só preenche por fórmula quando 0).
+
+ANTES (linhas 3452-3456):
+    if(url.pathname==="/api/admin/skins"){
+      const name=String(body.name||"").trim(),price=Number(body.price);if(!name||!Number.isFinite(price)||price<50||price>1000)return json({error:"Informe nome e preço entre R$ 50 e R$ 1.000."},400);
+      const count=await env.DB.prepare("SELECT COUNT(*) AS total FROM skins").first();if(count.total>=200)return json({error:"Limite de 200 skins atingido."},409);
+      await env.DB.prepare("INSERT INTO skins(name,price_brl) VALUES(?,?)").bind(name,price).run();return json({success:true,message:"Skin cadastrada no catálogo."});
+    }
+
+DEPOIS:
+    if(url.pathname==="/api/admin/skins"){
+      const name=String(body.name||"").trim(),price=Number(body.price);if(!name||!Number.isFinite(price)||price<50||price>1000)return json({error:"Informe nome e preço entre R$ 50 e R$ 1.000."},400);
+      // A Aurora dos Fundadores NUNCA entra na tabela paga `skins`.
+      if(name===FOUNDER_SKIN_NAME||name===FOUNDER_SKIN_ITEM_ID)return json({error:"A Aurora dos Fundadores nunca pode ser vendida nem cadastrada como skin paga."},400);
+      if(!PAID_CASTLE_SKIN_NAMES.includes(name))return json({error:"Skin fora do catálogo oficial (skin-catalog.js). Cadastre só as 6 da edição inicial."},400);
+      const count=await env.DB.prepare("SELECT COUNT(*) AS total FROM skins").first();if(count.total>=200)return json({error:"Limite de 200 skins atingido."},409);
+      const entry=SKIN_CATALOG.find(s=>s.name===name);
+      await env.DB.prepare("INSERT INTO skins(name,price_brl,attack_bonus_percent,defense_bonus_percent) VALUES(?,?,?,?)").bind(name,price,entry.efeito.attackPercent,entry.efeito.defensePercent).run();return json({success:true,message:"Skin cadastrada no catálogo."});
+    }
+
+CONSULTAS D1 (só tabelas existentes):
+  SELECT COUNT(*) AS total FROM skins
+  INSERT INTO skins(name,price_brl,attack_bonus_percent,defense_bonus_percent) VALUES(?,?,?,?)
+
+PONTO 7 — ADMIN UNLOCK: MESMA ALLOWLIST (worker.js:3441-3446, /api/admin/unlock-skin)
+--------------------------------------------------------------------------------------
+ANTES (linha 3444):
+      const skin=await env.DB.prepare("SELECT id FROM skins WHERE name=? AND id IN (SELECT id FROM skins ORDER BY id LIMIT ?)").bind(name,INITIAL_PAID_SKIN_LIMIT).first();if(!skin)return json({error:"Skin não cadastrada ou bloqueada na edição inicial."},404);
+
+DEPOIS:
+      if(name===FOUNDER_SKIN_NAME||name===FOUNDER_SKIN_ITEM_ID)return json({error:"A Aurora dos Fundadores nunca pode ser liberada por admin."},400);
+      const skin=await env.DB.prepare("SELECT id FROM skins WHERE name=? AND name IN (?,?,?,?,?,?)").bind(name,...PAID_CASTLE_SKIN_NAMES).first();if(!skin)return json({error:"Skin não cadastrada ou bloqueada na edição inicial."},404);
+
+CONSULTA D1 (só a tabela existente `skins`):
+  SELECT id FROM skins WHERE name=? AND name IN (?,?,?,?,?,?)
+
+PONTO 8 — EQUIPAR: REJEITAR SKIN FORA DO CATÁLOGO (worker.js:1150-1170, castle_skin_equip)
+-------------------------------------------------------------------------------------------
+Defesa em profundidade: mesmo com posse em player_skins, equipar exige
+nome na allowlist. Inserir a checagem logo após a validação do skinId
+(linha 1161), antes do batch:
+
+DEPOIS da linha `if(!Number.isSafeInteger(skinId)||skinId<1)return json({error:"Skin de castelo inválida."},400);`, inserir:
+      const ownedSkin=await env.DB.prepare("SELECT s.name FROM skins s JOIN player_skins ps ON ps.skin_id=s.id WHERE ps.player_id=? AND s.id=?").bind(p.id,skinId).first();
+      if(!ownedSkin||!PAID_CASTLE_SKIN_NAMES.includes(String(ownedSkin.name)))return json({error:"Skin de castelo fora do catálogo oficial."},404);
+
+CONSULTA D1 (só tabelas existentes):
+  SELECT s.name FROM skins s JOIN player_skins ps ON ps.skin_id=s.id
+  WHERE ps.player_id=? AND s.id=?
+
+O QUE JÁ ESTÁ LIGADO E NÃO SE REPETE
+-------------------------------------
+- Expiração da Aurora em 30 dias NO SERVIDOR: sweepExpiredFounderSkinStatements
+  já é chamado em getCosmeticState (worker.js:153) a cada leitura do state.
+  Ele limpa equipped_slot quando expires_at passa e grava UMA carta de
+  despedida (INSERT OR IGNORE, source_key='founder-skin-expired'). Não
+  há renovação automática nem cobrança em nenhum ponto do código.
+- Selo permanente: a linha de founder_skin_grants nunca é apagada; o
+  Ponto 2 deriva o selo dela. Não há DELETE em founder_skin_grants em
+  nenhum arquivo do repo (verificar com: grep -rn "DELETE FROM founder_skin_grants" --include="*.js" .).
+- Concessão atômica 300: handleFounderSkin (new-player-package.js) com
+  serial = contador+1 e guarda granted < 300 no mesmo batch; segunda
+  tentativa = 409; janela de 30 dias da criação do reino; elegibilidade
+  0064 (reinos criados antes da ativação não resgatam).
+- Bônus da fundadora no combate: getEquippedCastleSkinCombatBonuses
+  (worker.js:938-952) soma +0,5/+0,5/+0,5 só com a concessão ativa,
+  com teto 2,5%/2%.
+- Conjuntos de panteão: getSkinSetBonuses (skin-sets.js) com tetos;
+  equipar exige posse (skin_set_equip, worker.js:1273-1281).
+
+ORDEM DE APLICAÇÃO (para o agente pai)
+----------------------------------------
+1. Rebase sobre a main + PR + CI (o catálogo novo e o teste precisam
+   passar no CI antes de qualquer fiação).
+2. Colar os Pontos 1–8 no worker.js, na ordem acima.
+3. Cadastrar as 6 skins pagas pela rota /api/admin/skins COM OS NOMES
+   E BÔNUS EXATOS do catálogo (o trigger da 0028 preserva os valores
+   explícitos). Conferir: SELECT id,name,price_brl,
+   attack_bonus_percent,defense_bonus_percent FROM skins ORDER BY id;
+   tem que devolver exatamente as 6, com os 6 pares distintos.
+4. Homologar na prévia isolada com duas contas: expor o catálogo,
+   equipar uma paga, verificar o bônus no combate, tentar cadastrar
+   "Aurora dos Fundadores" por admin (tem que dar 400), resgatar a
+   fundadora com o contador em 299 (serial 300) e com o contador em
+   300 (409, sem oferta), avançar o relógio 30 dias e confirmar que a
+   skin sai e o selo fica.
+5. NUNCA aplicar em produção sem a homologação acima + preços BRL
+   aprovados por Jorge (as 6 são PROPOSTA).
+
+TABELAS USADAS (todas já existem; nenhuma migração nova)
+----------------------------------------------------------
+skins (0001) · player_skins (0001) · kingdoms (0001, equipped_skin_id
+via 0027) · kingdom_cosmetics (0009+0029) · kingdom_mailbox (0009) ·
+kingdom_events (0001) · founder_skin_grants (0060) ·
+founder_counter (0060) · founder_eligibility (0064).

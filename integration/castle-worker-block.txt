@@ -1,0 +1,88 @@
+Fiação do servidor — catálogo do castelo (castle-catalog.js)
+============================================================
+Worktree: ~/workspace/goat23-visual/convergencia-474a49d (head 66fc950b)
+Arquivo novo: castle-catalog.js (raiz do worktree)
+Teste: tests/castle-catalog-evolution.test.js
+
+O QUE ISTO FAZ
+  Liga a ficha do castelo ao estado do jogo: o cliente passa a receber
+  `castlePanel` (nível, Prestígio, muralha com número, desbloqueios,
+  capacidades e próximo nível) junto com o estado, e pode pedir a mesma
+  ficha sozinho com a ação `castle_panel`.
+
+O QUE ISTO NÃO MUDA
+  - Nenhuma regra de custo, nível, bônus ou saldo. Os handlers "upgrade" e
+    "castle_vip_upgrade" continuam exatamente como estão; o catálogo
+    espelha as fórmulas deles e a paridade é cobrada por teste
+    (tests/castle-catalog-evolution.test.js, "custos base dos edifícios
+    são os mesmos de worker.js BUILDINGS").
+  - Nenhuma tabela nova, nenhuma migração. Todas as consultas usam tabelas
+    que já existem (kingdoms, kingdom_buildings, research).
+  - Nenhum comportamento de fila, combate, marcha ou Prestígio.
+
+BLOCO 1 — import (worker.js, logo após a linha 58)
+-------------------------------------------------
+Âncora exata (linha 58, não editar a linha, só inserir depois dela):
+  import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
+
+Código pronto para colar:
+  import { castlePanel } from "./castle-catalog.js";
+
+BLOCO 2 — ficha no estado do jogo (worker.js, linha 1126)
+----------------------------------------------------------
+Âncora exata (trecho da linha 1126, dentro do objeto de estado):
+  defenseCatalog:advancedState?DEFENSE_CATALOG:null,castleVip:getCastleVipState(fresh),
+
+Código pronto para colar (inserir imediatamente após `castleVip:getCastleVipState(fresh),`):
+  castlePanel:castlePanel({kingdom:fresh,buildings:buildings.results||[],research:research.results||[]}),
+
+Por que funciona aqui: nesse escopo já existem `fresh` (linha do reino,
+stateResults[0]), `buildings` (stateResults[1], com .results) e `research`
+(stateResults[5], com .results). Nenhuma consulta D1 nova neste ponto.
+
+BLOCO 3 — ação de leitura `castle_panel` (worker.js, antes da linha 1770)
+---------------------------------------------------------------------------
+Âncora exata (linha 1770, não editar a linha, só inserir o novo ramo antes dela):
+  }else if(type==="castle_vip_upgrade"||type==="prestige"){
+
+Código pronto para colar (inserir imediatamente antes dessa linha):
+  }else if(type==="castle_panel"){
+    const [kingdomRow,buildingRows,researchRows]=await env.DB.batch([
+      env.DB.prepare("SELECT castle_level,prestige,wall_hp,wall_max_hp FROM kingdoms WHERE id=?").bind(k.id),
+      env.DB.prepare("SELECT building_type,level FROM kingdom_buildings WHERE kingdom_id=?").bind(k.id),
+      env.DB.prepare("SELECT research_key,level FROM research WHERE kingdom_id=?").bind(k.id)
+    ]);
+    const panel=castlePanel({
+      kingdom:kingdomRow.results?.[0]||k,
+      buildings:buildingRows.results||[],
+      research:researchRows.results||[]
+    });
+    return json({ok:true,castlePanel:panel});
+
+Observações:
+  - Ação só de leitura: não debita recurso, não cria fila, não grava evento.
+  - `k` já existe no escopo de gameAction (SELECT * FROM kingdoms) e serve
+    de fallback se a leitura do reino voltar vazia.
+  - O cliente chama com POST /api/game/action, body {type:"castle_panel"}.
+
+CONSULTAS D1 USADAS (somente tabelas existentes)
+-------------------------------------------------
+  SELECT castle_level,prestige,wall_hp,wall_max_hp FROM kingdoms WHERE id=?
+  SELECT building_type,level FROM kingdom_buildings WHERE kingdom_id=?
+  SELECT research_key,level FROM research WHERE kingdom_id=?
+  (Bloco 2 não adiciona consultas: reutiliza as do estado.)
+
+MIGRAÇÃO
+--------
+  Nenhuma. Nenhuma tabela nova é inevitável: a ficha é calculada a partir
+  de kingdoms + kingdom_buildings + research, que já existem. Não criar
+  arquivo de migração para este trabalho.
+
+VERIFICAÇÃO APÓS COLAR
+-----------------------
+  1. node --test tests/castle-catalog-evolution.test.js
+  2. npm run check   (wrangler deploy --dry-run)
+  3. Homologação na prévia isolada, com duas contas: abrir kingdom.html,
+     conferir a ficha (nível, Prestígio, muralha HP/máx, próximo
+     desbloqueio) contra os números do D1; repetir a ação castle_panel
+     duas vezes e conferir resposta idêntica sem efeito colateral.

@@ -1,0 +1,393 @@
+// Loja VIP — GOAT 23 / Clash of Izzy
+// DESENHO DE CATÁLOGO APENAS. Vendas, PIX e Mercado Pago DESLIGADOS.
+// Nada neste arquivo ativa compra, cobra valor ou concede item no jogo.
+// Fontes reais (repo, leitura em 07/12/2026):
+//   - hero-catalog.js (18 templates base) + hero-expansion.js (47 expansão; 65 invocáveis + 5 sazonais = 70)
+//   - dragon-catalog.js (9 dragões; só o equipado dá bônus; teto de bônus 5.5)
+//   - skin-sets.js (4 conjuntos de panteão, 5 peças cada; tetos de bônus de conjunto)
+//   - castle-vip.js (Prestígio P1–P7 do castelo; custos em gemas e bônus reais — progressão
+//     SEPARADA da Loja VIP, não confundir)
+//   - equipment-system.js (slots, raridades, bônus de conjunto lendário, forja por raridade)
+//   - level-packs.js (pacotes P1–P8, preços em centavos de BRL; P4–P8 são PROPOSTAS comerciais)
+//   - master-pack.js (Pacote Master: R$ 399,00; 10.000 gemas; 3 dragões dourados; único)
+//   - ~/workspace/goat23-visual/herois-deuses/cards/goat23-herois-deuses.json
+//     (15 heróis-deuses, status "design": 8 dourados / 6 roxos / 1 azul; números
+//     propostos, não dados do servidor — usados aqui só para os deuses sem
+//     correspondente no catálogo real; Anúbis, Ísis e Hórus já existem em
+//     hero-catalog.js e o catálogo real é canônico sobre eles)
+// Itens marcados source:"real" reproduzem números do repo. Itens source:"proposta"
+// são valores de design novos, calibrados nas faixas reais, e precisam de homologação
+// comercial e de balanceamento antes de qualquer ativação.
+
+export const VIP_SALES_LOCK = Object.freeze({
+  enabled: false,
+  salesDisabled: true,
+  pixDisabled: true,
+  mercadoPagoDisabled: true,
+  // A trava é aplicada no Worker (nunca só na interface). Enquanto enabled === false,
+  // getVipShopView() devolve o catálogo como vitrine e purchaseAvailable === false.
+  reason:
+    "Vendas desligadas até a homologação completa: prévia #818 com duas contas, " +
+    "Android/visual em aparelho físico, carga até 900 e 24h de estabilidade.",
+  unlockGate: Object.freeze([
+    "Homologar a prévia #818 isolada com duas contas (mapa, marcha, 5 milhões, idempotência)",
+    "Aprovar preços em BRL e em gemas com o dono do jogo (P4–P8 dos level-packs já são propostas)",
+    "Confirmar no Worker: compra só após confirmação do provedor, ledger idempotente, sem duplicação",
+    "Testar restore de backup e trava de manutenção antes de ligar qualquer venda",
+  ]),
+});
+
+// 1 ponto VIP por gema gasta na Loja VIP (PROPOSTA) + caminho gratuito abaixo.
+// Os limiares usam a mesma escala dos custos reais de Prestígio (castle-vip.js:
+// 1.000 / 2.500 / 5.000 / 10.000 / 20.000 / 40.000 / 80.000 gemas) para não criar
+// uma segunda economia com escala incompatível.
+export const VIP_TIERS = Object.freeze([
+  { level: 1, name: "VIP 1 · Senhor", pointsRequired: 1000, cumulativePointsRequired: 1000 },
+  { level: 2, name: "VIP 2 · Barão", pointsRequired: 5000, cumulativePointsRequired: 5000 },
+  { level: 3, name: "VIP 3 · Conde", pointsRequired: 15000, cumulativePointsRequired: 15000 },
+  { level: 4, name: "VIP 4 · Duque", pointsRequired: 40000, cumulativePointsRequired: 40000 },
+  { level: 5, name: "VIP 5 · Rei", pointsRequired: 80000, cumulativePointsRequired: 80000 },
+  { level: 6, name: "VIP Máximo · Soberano", pointsRequired: 150000, cumulativePointsRequired: 150000 },
+]);
+
+// Caminho gratuito (PROPOSTA): ~393 pontos/dia de jogo ativo
+// (login diário 100 + missões diárias 150 + evento semanal 1.000/7 dias).
+// VIP 1 em ~3 dias; VIP Máximo em ~12 meses. Nenhum herói, dragão ou equipamento
+// é exclusivo de pagamento: a Loja VIP antecipa e acelera, nunca tranca poder.
+export const VIP_FREE_PATH = Object.freeze({
+  dailyLoginPoints: 100,
+  dailyQuestPoints: 150,
+  weeklyEventPoints: 1000,
+  estimatedPointsPerDay: 393,
+  estimatedDaysToVip1: 3,
+  estimatedDaysToVipMax: 382,
+});
+
+// Tetos de equilíbrio (PROPOSTA, ancorados nos tetos reais do código):
+//  - skin-sets.js: ataque 2,5% / defesa 2,5% / vida 2% / crítico 0,75% (soma de conjuntos)
+//  - dragon-catalog.js: bônus de dragão com teto 5,5
+//  - hero-catalog.js: faixas de bônus de combate por raridade (ouro: ataque/defesa 13–20%)
+// A Loja VIP COMPARTILHA esses tetos — nunca soma além deles.
+export const VIP_BALANCE_CAPS = Object.freeze({
+  attackPercent: 2.5,
+  defensePercent: 2.5,
+  healthPercent: 2,
+  criticalChancePercent: 0.75,
+  dragonBonusCap: 5.5,
+  heroCombatBandGold: Object.freeze({ attack: [13, 20], defense: [13, 20] }),
+  forbidden: Object.freeze([
+    "vitória automática em batalha",
+    "treinamento ou construção instantâneos",
+    "duplicação de recursos",
+    "imunidade a ataque ou bypass de escudo/muralha",
+    "acesso ao Trono sem disputa",
+    "herói, dragão ou equipamento que não exista no caminho gratuito",
+  ]),
+});
+
+// ---------------------------------------------------------------------------
+// HERÓIS — os mais fortes do catálogo. Fragmentos: roxo = 40, dourado = 65
+// (HERO_RARITY.fragments, real). Preços em gemas: PROPOSTA.
+// ---------------------------------------------------------------------------
+export const VIP_HEROES = Object.freeze([
+  // --- Roxo / Épico — REAL (hero-catalog.js) — VIP 1 ---
+  { key: "merlin_arquimago", name: "Meridran Astrolume", title: "Arquiteto dos Arcanos", pantheon: "Aurendal", rarity: "purple", type: "suporte", stats: { hp: 2800, attack: 650, defense: 250, speed: 65 }, skill: "Meteoro Ancestral", skillPower: 5.0, fragmentsToSummon: 40, vipTier: 1, gemPrice: 1200, source: "real", unlocks: "Herói épico jogável; nível máx. 70, 7 estrelas" },
+  { key: "genghis_khan", name: "Kharzun Ventobravo", title: "Senhor das Mil Selas", pantheon: "Estepes", rarity: "purple", type: "cavalaria", stats: { hp: 3200, attack: 600, defense: 300, speed: 85 }, skill: "Horda Mongol", skillPower: 4.8, fragmentsToSummon: 40, vipTier: 1, gemPrice: 1200, source: "real", unlocks: "Herói épico jogável; nível máx. 70, 7 estrelas" },
+  { key: "rei_artur", name: "Arthelion de Aurendal", title: "Soberano das Sete Lâminas", pantheon: "Aurendal", rarity: "purple", type: "infantaria", stats: { hp: 3500, attack: 500, defense: 400, speed: 55 }, skill: "Lâmina do Juramento", skillPower: 4.5, fragmentsToSummon: 40, vipTier: 1, gemPrice: 1200, source: "real", unlocks: "Herói épico jogável; nível máx. 70, 7 estrelas" },
+  { key: "joana_darc", name: "Serah Valen", title: "Sentinela da Chama Viva", pantheon: "Aurendal", rarity: "purple", type: "infantaria", stats: { hp: 4000, attack: 450, defense: 550, speed: 60 }, skill: "Fé Divina", skillPower: 4.0, fragmentsToSummon: 40, vipTier: 1, gemPrice: 1200, source: "real", unlocks: "Herói épico jogável; nível máx. 70, 7 estrelas" },
+  // --- Deuses egípcios, roxo / Épico — REAL (hero-catalog.js) — VIP 2 ---
+  { key: "sekhmet_crimson_lioness", name: "Sekhmet", title: "A Leoa Carmesim", pantheon: "Egito", rarity: "purple", type: "cavalaria", stats: { hp: 4500, attack: 690, defense: 450, speed: 76 }, skill: "Fúria da Leoa", skillPower: 4.9, fragmentsToSummon: 40, vipTier: 2, gemPrice: 1800, source: "real", unlocks: "Herói-deusa do Egito; nível máx. 70, 7 estrelas" },
+  { key: "horus_eternal_eye", name: "Hórus", title: "Olho da Eternidade", pantheon: "Egito", rarity: "purple", type: "arqueiro", stats: { hp: 3900, attack: 700, defense: 420, speed: 70 }, skill: "Olho Celeste", skillPower: 4.8, fragmentsToSummon: 40, vipTier: 2, gemPrice: 1800, source: "real", unlocks: "Herói-deus do Egito; nível máx. 70, 7 estrelas" },
+  { key: "amun_ra_solar", name: "Amon-Rá", title: "Soberano do Disco Solar", pantheon: "Egito", rarity: "purple", type: "infantaria", stats: { hp: 4100, attack: 640, defense: 430, speed: 62 }, skill: "Presença do Meio-Dia", skillPower: 4.7, fragmentsToSummon: 40, vipTier: 2, gemPrice: 1800, source: "real", unlocks: "Herói-deus do Egito; nível máx. 70, 7 estrelas" },
+  { key: "isis_eternal_wings", name: "Ísis", title: "Senhora das Asas Eternas", pantheon: "Egito", rarity: "purple", type: "suporte", stats: { hp: 4300, attack: 520, defense: 560, speed: 60 }, skill: "Manto de Ísis", skillPower: 4.6, fragmentsToSummon: 40, vipTier: 2, gemPrice: 1800, source: "real", unlocks: "Herói-deusa do Egito; nível máx. 70, 7 estrelas" },
+  { key: "anubis_duat", name: "Anúbis", title: "Guardião das Balanças do Duat", pantheon: "Egito", rarity: "purple", type: "infantaria", stats: { hp: 4700, attack: 430, defense: 650, speed: 50 }, skill: "Vigília do Duat", skillPower: 4.5, fragmentsToSummon: 40, vipTier: 2, gemPrice: 1800, source: "real", unlocks: "Herói-deus do Egito; nível máx. 70, 7 estrelas" },
+  // --- Roxo / Épico de expansão — REAL (hero-expansion.js) — VIP 2 ---
+  { key: "eldoria_purple_34", name: "Keldra Pratocéu", title: "Arqueira do Firmamento", pantheon: "Eldoria", rarity: "purple", type: "arqueiro", stats: { hp: 4420, attack: 857, defense: 581, speed: 71 }, skill: "Dom de Patrulha Celeste", skillPower: 4.98, fragmentsToSummon: 40, vipTier: 2, gemPrice: 1800, source: "real", unlocks: "Herói épico jogável; nível máx. 70, 7 estrelas" },
+  { key: "eldoria_purple_29", name: "Aelira Valnox", title: "Sentinela das Estrelas", pantheon: "Eldoria", rarity: "purple", type: "suporte", stats: { hp: 4540, attack: 697, defense: 633, speed: 65 }, skill: "Dom de Vale Celeste", skillPower: 5.1, fragmentsToSummon: 40, vipTier: 2, gemPrice: 1800, source: "real", unlocks: "Herói épico jogável; nível máx. 70, 7 estrelas" },
+  { key: "eldoria_purple_28", name: "Eldrin Setearcos", title: "Comandante dos Sete Arcos", pantheon: "Eldoria", rarity: "purple", type: "arqueiro", stats: { hp: 4355, attack: 785, defense: 545, speed: 71 }, skill: "Dom de Fortaleza Alada", skillPower: 4.98, fragmentsToSummon: 40, vipTier: 2, gemPrice: 1800, source: "real", unlocks: "Herói épico jogável; nível máx. 70, 7 estrelas" },
+  // --- Deuses sumérios / Anunnaki — PROPOSTA, ALINHADA ao catálogo entregue em
+  // ~/workspace/goat23-visual/herois-deuses/cards/goat23-herois-deuses.json
+  // (status "design"; números propostos, não dados do servidor). Retratos originais em
+  // herois-deuses/art/portraits/goat23-<nome>.webp. Raridade e fragmentos seguem a
+  // regra real de HERO_RARITY (ouro 65 fragmentos, roxo 40).
+  { key: "enlil", name: "Enlil", title: "Senhor do Vento e da Tempestade", pantheon: "Suméria · Anunnaki", rarity: "gold", type: "dano", portrait: "/assets/art/heroes/izzy-enlil.webp", stats: { hp: 3400, attack: 680, defense: 320, speed: 60 }, skill: "Tempestade de Enlil", skillPower: 5.0, fragmentsToSummon: 65, vipTier: 3, gemPrice: 3500, source: "proposta", unlocks: "Herói-deus sumério (Anunnaki); nível máx. 90, 8 estrelas" },
+  { key: "inanna", name: "Inanna", title: "Rainha do Céu e da Guerra", pantheon: "Suméria · Anunnaki", rarity: "gold", type: "dano", portrait: "/assets/art/heroes/izzy-inanna.webp", stats: { hp: 3200, attack: 700, defense: 300, speed: 80 }, skill: "Fúria de Inanna", skillPower: 5.2, fragmentsToSummon: 65, vipTier: 3, gemPrice: 3500, source: "proposta", unlocks: "Herói-deusa suméria (Anunnaki); nível máx. 90, 8 estrelas" },
+  { key: "anu", name: "Anu", title: "Pai do Céu", pantheon: "Suméria · Anunnaki", rarity: "gold", type: "suporte", portrait: "/assets/art/heroes/izzy-anu.webp", stats: { hp: 3800, attack: 480, defense: 420, speed: 50 }, skill: "Decreto Celeste", skillPower: 4.6, fragmentsToSummon: 65, vipTier: 3, gemPrice: 3500, source: "proposta", unlocks: "Herói-deus sumério (Anunnaki); nível máx. 90, 8 estrelas" },
+  { key: "enki", name: "Enki", title: "Senhor das Águas e da Sabedoria", pantheon: "Suméria · Anunnaki", rarity: "purple", type: "suporte", portrait: "/assets/art/heroes/izzy-enki.webp", stats: { hp: 3000, attack: 620, defense: 280, speed: 70 }, skill: "Corrente da Sabedoria", skillPower: 4.7, fragmentsToSummon: 40, vipTier: 2, gemPrice: 1800, source: "proposta", unlocks: "Herói-deus sumério (Anunnaki); nível máx. 70, 7 estrelas" },
+  { key: "gilgamesh", name: "Gilgamesh", title: "Rei de Uruk, Dois Terços Divino", pantheon: "Suméria · Anunnaki", rarity: "purple", type: "tanque", portrait: "/assets/art/heroes/izzy-gilgamesh.webp", stats: { hp: 4200, attack: 560, defense: 480, speed: 55 }, skill: "Muralha de Uruk", skillPower: 4.4, fragmentsToSummon: 40, vipTier: 2, gemPrice: 1800, source: "proposta", unlocks: "Herói semidivino (não deus); nível máx. 70, 7 estrelas" },
+  // --- Deuses gregos — PROPOSTA, ALINHADA ao mesmo catálogo entregue ---
+  { key: "zeus", name: "Zeus", title: "Pai dos Deuses", pantheon: "Grécia", rarity: "gold", type: "dano", portrait: "/assets/art/heroes/izzy-zeus.webp", stats: { hp: 3600, attack: 740, defense: 340, speed: 62 }, skill: "Raio de Zeus", skillPower: 5.4, fragmentsToSummon: 65, vipTier: 4, gemPrice: 3500, source: "proposta", unlocks: "Herói-deus grego; maior multiplicador da linha de deuses (×5,4); nível máx. 90, 8 estrelas" },
+  { key: "atena", name: "Atena", title: "Deusa da Estratégia", pantheon: "Grécia", rarity: "gold", type: "tanque", portrait: "/assets/art/heroes/izzy-atena.webp", stats: { hp: 3800, attack: 580, defense: 520, speed: 58 }, skill: "Égide de Atena", skillPower: 4.6, fragmentsToSummon: 65, vipTier: 3, gemPrice: 3500, source: "proposta", unlocks: "Herói-deusa grega; nível máx. 90, 8 estrelas" },
+  { key: "hades", name: "Hades", title: "Senhor do Submundo", pantheon: "Grécia", rarity: "gold", type: "cerco", portrait: "/assets/art/heroes/izzy-hades.webp", stats: { hp: 3900, attack: 640, defense: 440, speed: 48 }, skill: "Portões do Submundo", skillPower: 5.0, fragmentsToSummon: 65, vipTier: 4, gemPrice: 3500, source: "proposta", unlocks: "Herói-deus grego; nível máx. 90, 8 estrelas" },
+  { key: "ares", name: "Ares", title: "Deus da Guerra", pantheon: "Grécia", rarity: "purple", type: "dano", portrait: "/assets/art/heroes/izzy-ares.webp", stats: { hp: 3600, attack: 710, defense: 360, speed: 68 }, skill: "Fúria de Ares", skillPower: 5.0, fragmentsToSummon: 40, vipTier: 3, gemPrice: 2400, source: "proposta", unlocks: "Herói-deus grego; nível máx. 70, 7 estrelas" },
+  { key: "apolo", name: "Apolo", title: "Arqueiro do Sol", pantheon: "Grécia", rarity: "purple", type: "dano", portrait: "/assets/art/heroes/izzy-apolo.webp", stats: { hp: 2800, attack: 700, defense: 240, speed: 78 }, skill: "Flecha Solar", skillPower: 4.9, fragmentsToSummon: 40, vipTier: 3, gemPrice: 2400, source: "proposta", unlocks: "Herói-deus grego; nível máx. 70, 7 estrelas" },
+  // --- Deuses egípcios NOVOS (sem correspondente no catálogo real) — PROPOSTA ---
+  // O catálogo de deuses entregue também propõe versões alternativas de Anúbis,
+  // Ísis e Hórus — NÃO incluídas aqui: esses três já existem em hero-catalog.js
+  // com números reais, e o catálogo real é canônico. Os retratos
+  // goat23-anubis/isis/horus.webp servem como arte dos heróis reais.
+  { key: "ra", name: "Rá", title: "Senhor do Sol", pantheon: "Egito", rarity: "gold", type: "dano", portrait: "/assets/art/heroes/izzy-ra.webp", stats: { hp: 3400, attack: 720, defense: 300, speed: 60 }, skill: "Disco Solar", skillPower: 5.3, fragmentsToSummon: 65, vipTier: 4, gemPrice: 3500, source: "proposta", unlocks: "Herói-deus egípcio; nível máx. 90, 8 estrelas" },
+  { key: "bastet", name: "Bastet", title: "Protetora do Lar", pantheon: "Egito", rarity: "blue", type: "suporte", portrait: "/assets/art/heroes/izzy-bastet.webp", stats: { hp: 2600, attack: 640, defense: 240, speed: 90 }, skill: "Garras da Deusa-Gata", skillPower: 4.2, fragmentsToSummon: 15, vipTier: 1, gemPrice: 900, source: "proposta", unlocks: "Herói-deusa egípcia; nível máx. 50, 6 estrelas" },
+  // --- Dourado / Lendário — REAL (hero-expansion.js) — VIP 3 e VIP 4 ---
+  // Nível máx. 90, 8 estrelas, 65 fragmentos para invocar. Faixa de bônus de
+  // combate real (hero-catalog.js): ataque/defesa 13–20% no máximo da progressão.
+  { key: "eldoria_gold_41", name: "Tyren Valcar", title: "Cavaleiro da Coroa", pantheon: "Eldoria", rarity: "gold", type: "cavalaria", stats: { hp: 7365, attack: 1287, defense: 988, speed: 95 }, skill: "Dom de Estepes Reais", skillPower: 6.6, fragmentsToSummon: 65, vipTier: 3, gemPrice: 3500, source: "real", unlocks: "Herói lendário dourado; nível máx. 90, 8 estrelas" },
+  { key: "eldoria_gold_47", name: "Saryndra Infinitaflor", title: "Dama da Rosa Dourada", pantheon: "Eldoria", rarity: "gold", type: "suporte", stats: { hp: 7410, attack: 1205, defense: 1059, speed: 80 }, skill: "Dom de Jardins Eternos", skillPower: 6.6, fragmentsToSummon: 65, vipTier: 3, gemPrice: 3500, source: "real", unlocks: "Herói lendário dourado; nível máx. 90, 8 estrelas" },
+  { key: "eldoria_gold_39", name: "Vhaldrin Espadaestelar", title: "General das Estrelas", pantheon: "Eldoria", rarity: "gold", type: "infantaria", stats: { hp: 7620, attack: 1223, defense: 1079, speed: 73 }, skill: "Dom de Trono Astral", skillPower: 6.36, fragmentsToSummon: 65, vipTier: 3, gemPrice: 3500, source: "real", unlocks: "Herói lendário dourado; nível máx. 90, 8 estrelas" },
+  { key: "eldoria_gold_45", name: "Fenrion Tormenta", title: "Lança da Tempestade", pantheon: "Eldoria", rarity: "gold", type: "cavalaria", stats: { hp: 7300, attack: 1251, defense: 988, speed: 93 }, skill: "Dom de Céu das Torres", skillPower: 6.36, fragmentsToSummon: 65, vipTier: 3, gemPrice: 3500, source: "real", unlocks: "Herói lendário dourado; nível máx. 90, 8 estrelas" },
+  { key: "eldoria_gold_40", name: "Iskaria Alvorada", title: "Senhora dos Mil Ventos", pantheon: "Eldoria", rarity: "gold", type: "arqueiro", stats: { hp: 7160, attack: 1305, defense: 935, speed: 86 }, skill: "Dom de Jardim Celeste", skillPower: 6.48, fragmentsToSummon: 65, vipTier: 3, gemPrice: 3500, source: "real", unlocks: "Herói lendário dourado; nível máx. 90, 8 estrelas" },
+  { key: "eldoria_gold_46", name: "Orarya Tronoalto", title: "Protetora do Firmamento", pantheon: "Eldoria", rarity: "gold", type: "suporte", stats: { hp: 7345, attack: 1193, defense: 1041, speed: 79 }, skill: "Dom de Palácio dos Ventos", skillPower: 6.48, fragmentsToSummon: 65, vipTier: 3, gemPrice: 3500, source: "real", unlocks: "Herói lendário dourado; nível máx. 90, 8 estrelas" },
+  { key: "eldoria_gold_37", name: "Aurelion Auriforte", title: "Rei da Primeira Aurora", pantheon: "Eldoria", rarity: "gold", type: "infantaria", stats: { hp: 7490, attack: 1199, defense: 1043, speed: 71 }, skill: "Dom da Coroa Real", skillPower: 6.12, fragmentsToSummon: 65, vipTier: 4, gemPrice: 3500, source: "real", unlocks: "Herói lendário dourado; nível máx. 90, 8 estrelas" },
+  { key: "eldoria_gold_43", name: "Caldor Lendaurora", title: "Mestre das Lâminas", pantheon: "Eldoria", rarity: "gold", type: "infantaria", stats: { hp: 7555, attack: 1187, defense: 1079, speed: 71 }, skill: "Dom de Salões Radiantes", skillPower: 6.12, fragmentsToSummon: 65, vipTier: 4, gemPrice: 3500, source: "real", unlocks: "Herói lendário dourado; nível máx. 90, 8 estrelas" },
+  { key: "eldoria_gold_38", name: "Zerya Coroasolar", title: "Imperatriz da Alvorada", pantheon: "Eldoria", rarity: "gold", type: "suporte", stats: { hp: 7475, attack: 1181, defense: 1041, speed: 77 }, skill: "Dom de Templo Radiante", skillPower: 6.24, fragmentsToSummon: 65, vipTier: 4, gemPrice: 3500, source: "real", unlocks: "Herói lendário dourado; nível máx. 90, 8 estrelas" },
+  { key: "eldoria_gold_44", name: "Lysandra Coronalume", title: "Vigia do Sol Duplo", pantheon: "Eldoria", rarity: "gold", type: "arqueiro", stats: { hp: 7420, attack: 1269, defense: 935, speed: 84 }, skill: "Dom de Observatório Solar", skillPower: 6.24, fragmentsToSummon: 65, vipTier: 4, gemPrice: 3500, source: "real", unlocks: "Herói lendário dourado; nível máx. 90, 8 estrelas" },
+  { key: "eldoria_gold_42", name: "Maeritha Fênixmar", title: "Guardião da Fênix", pantheon: "Eldoria", rarity: "gold", type: "suporte", stats: { hp: 7410, attack: 1145, defense: 1041, speed: 75 }, skill: "Dom de Ninho das Chamas", skillPower: 6.0, fragmentsToSummon: 65, vipTier: 4, gemPrice: 3500, source: "real", unlocks: "Herói lendário dourado; nível máx. 90, 8 estrelas" },
+]);
+
+// ---------------------------------------------------------------------------
+// DRAGÕES na Loja VIP — REAL (dragon-catalog.js). Só o dragão equipado dá bônus.
+// ---------------------------------------------------------------------------
+export const VIP_DRAGONS = Object.freeze([
+  { key: "storm_rune", name: "Fúria Rúnica", rarity: "purple", element: "Raio", attack: 2.9, defense: 2.2, skill: "Fulgor Rúnico", unlockCost: { food: 22000, wood: 18000, stone: 15000, gold: 8500, castle: 12 }, vipTier: 2, gemPrice: 2000, source: "real", unlocks: "Dragão roxo; bônus só quando equipado" },
+  { key: "jade_guardian", name: "Guardião Esmeralda", rarity: "purple", element: "Terra", attack: 2.2, defense: 3.0, skill: "Muralha Esmeralda", unlockCost: { food: 24000, wood: 16000, stone: 18000, gold: 9000, castle: 12 }, vipTier: 2, gemPrice: 2000, source: "real", unlocks: "Dragão roxo; bônus só quando equipado" },
+  { key: "abyss_wing", name: "Asa do Abismo", rarity: "purple", element: "Sombra", attack: 2.7, defense: 2.7, skill: "Véu do Abismo", unlockCost: { food: 23000, wood: 20000, stone: 16000, gold: 9000, castle: 12 }, vipTier: 2, gemPrice: 2000, source: "real", unlocks: "Dragão roxo; bônus só quando equipado" },
+  { key: "sun_ascendant", name: "Ascendente Solar", rarity: "gold", element: "Sol", attack: 5.4, defense: 4.3, skill: "Coroa Solar", master: true, vipTier: 4, gemPrice: null, brlPrice: 399.0, source: "real", unlocks: "Dragão dourado do Pacote Master (R$ 399,00 — real); bônus só quando equipado" },
+  { key: "astral_aegis", name: "Égide Astral", rarity: "gold", element: "Estrelas", attack: 4.2, defense: 5.5, skill: "Égide Estelar", master: true, vipTier: 4, gemPrice: null, brlPrice: 399.0, source: "real", unlocks: "Dragão dourado do Pacote Master (R$ 399,00 — real); bônus só quando equipado" },
+  { key: "imperial_drake", name: "Dragão da Coroa", rarity: "gold", element: "Ouro", attack: 5.0, defense: 5.0, skill: "Juramento Imperial", master: true, vipTier: 4, gemPrice: null, brlPrice: 399.0, source: "real", unlocks: "Dragão dourado do Pacote Master (R$ 399,00 — real); bônus só quando equipado" },
+]);
+
+// ---------------------------------------------------------------------------
+// SKINS — conjuntos de panteão: REAL (skin-sets.js, preços e bônus do catálogo).
+// A moeda do preço não é rotulada no arquivo; nesta proposta ela é tratada como
+// gemas e precisa ser confirmada no Worker antes de qualquer venda.
+// Skins de castelo: PROPOSTA (visuais dos estágios P1–P7, direção do pacote visual).
+// ---------------------------------------------------------------------------
+export const VIP_SKIN_SETS = Object.freeze([
+  {
+    id: "egyptian_solar_court", name: "Corte Solar do Egito", theme: "Egito", vipTier: 2,
+    pieces: Object.freeze([
+      { id: "eg_ra_crown", name: "Diadema do Meio-Dia", slot: "head", price: 1400, rarity: "lendária" },
+      { id: "eg_anubis_armor", name: "Égide do Guardião do Duat", slot: "body", price: 1600, rarity: "lendária" },
+      { id: "eg_horus_blade", name: "Lança do Olho Celeste", slot: "weapon", price: 1500, rarity: "lendária" },
+      { id: "eg_isis_ankh", name: "Ankh das Asas Eternas", slot: "relic", price: 1300, rarity: "lendária" },
+      { id: "eg_sekhmet_aura", name: "Aura da Leoa Carmesim", slot: "aura", price: 1800, rarity: "mítica" },
+    ]),
+    thresholds: Object.freeze([
+      { pieces: 2, label: "Juramento do Nilo", bonuses: { defensePercent: 0.5 } },
+      { pieces: 3, label: "Bênção das Duas Terras", bonuses: { attackPercent: 0.75, defensePercent: 0.5 } },
+      { pieces: 5, label: "Ascensão do Panteão Solar", bonuses: { attackPercent: 1.5, defensePercent: 1, healthPercent: 1, criticalChancePercent: 0.5 } },
+    ]),
+    source: "real",
+  },
+  {
+    id: "sumerian_first_light", name: "Aurora dos Anunnaki", theme: "Suméria", vipTier: 2,
+    pieces: Object.freeze([
+      { id: "su_enlil_crown", name: "Coroa dos Ventos de Enlil", slot: "head", price: 1200, rarity: "lendária" },
+      { id: "su_inanna_armor", name: "Manto Estelar de Inanna", slot: "body", price: 1500, rarity: "lendária" },
+      { id: "su_enki_scepter", name: "Cetro das Águas de Enki", slot: "weapon", price: 1400, rarity: "lendária" },
+      { id: "su_utu_disc", name: "Disco Solar de Utu", slot: "relic", price: 1300, rarity: "lendária" },
+      { id: "su_ninhursag_aura", name: "Aura da Montanha-Mãe", slot: "aura", price: 1700, rarity: "mítica" },
+    ]),
+    thresholds: Object.freeze([
+      { pieces: 2, label: "Pacto de Uruk", bonuses: { healthPercent: 0.5 } },
+      { pieces: 3, label: "Sabedoria das Tábuas", bonuses: { attackPercent: 0.5, defensePercent: 0.5 } },
+      { pieces: 5, label: "Despertar dos Anunnaki", bonuses: { attackPercent: 1, defensePercent: 0.5, healthPercent: 1.5 } },
+    ]),
+    source: "real",
+  },
+  {
+    id: "mesopotamian_ishtar_gate", name: "Portões de Ishtar", theme: "Mesopotâmia", vipTier: 3,
+    pieces: Object.freeze([
+      { id: "me_marduk_crown", name: "Coroa do Dragão de Marduk", slot: "head", price: 1450, rarity: "lendária" },
+      { id: "me_ishtar_armor", name: "Couraça da Estrela de Ishtar", slot: "body", price: 1550, rarity: "lendária" },
+      { id: "me_gilgamesh_axe", name: "Machado do Rei Gilgamesh", slot: "weapon", price: 1500, rarity: "lendária" },
+      { id: "me_tiamat_scale", name: "Escama Abissal de Tiamat", slot: "relic", price: 1350, rarity: "lendária" },
+      { id: "me_nergal_aura", name: "Aura do Leão de Nergal", slot: "aura", price: 1750, rarity: "mítica" },
+    ]),
+    thresholds: Object.freeze([
+      { pieces: 2, label: "Guardiões da Porta Azul", bonuses: { defensePercent: 0.5 } },
+      { pieces: 3, label: "Realeza da Babilônia", bonuses: { attackPercent: 0.5, defensePercent: 0.75 } },
+      { pieces: 5, label: "Império das Duas Margens", bonuses: { attackPercent: 1, defensePercent: 1.5, healthPercent: 1 } },
+    ]),
+    source: "real",
+  },
+  {
+    id: "poseidon_abyssal_tide", name: "Maré Abissal de Poseidon", theme: "Grécia · Oceano", vipTier: 3,
+    pieces: Object.freeze([
+      { id: "po_poseidon_crown", name: "Diadema das Marés", slot: "head", price: 1450, rarity: "lendária" },
+      { id: "po_amphitrite_armor", name: "Armadura de Anfitrite", slot: "body", price: 1550, rarity: "lendária" },
+      { id: "po_trident", name: "Tridente da Fenda Oceânica", slot: "weapon", price: 1650, rarity: "lendária" },
+      { id: "po_tethys_pearl", name: "Pérola de Tétis", slot: "relic", price: 1300, rarity: "lendária" },
+      { id: "po_abyss_aura", name: "Aura do Abismo Atlântico", slot: "aura", price: 1850, rarity: "mítica" },
+    ]),
+    thresholds: Object.freeze([
+      { pieces: 2, label: "Chamado das Correntes", bonuses: { healthPercent: 0.5, defensePercent: 0.25 } },
+      { pieces: 3, label: "Proteção de Anfitrite", bonuses: { defensePercent: 1, healthPercent: 0.5 } },
+      { pieces: 5, label: "Soberania dos Sete Mares", bonuses: { attackPercent: 1, defensePercent: 0.5, healthPercent: 1, criticalChancePercent: 0.25 } },
+    ]),
+    source: "real",
+  },
+]);
+
+// Skins de castelo — PROPOSTA. São visuais: o poder do castelo vem do Prestígio
+// P1–P7 (castle-vip.js, real), não da compra da skin. A skin P7 é a mais forte
+// visualmente e só muda a aparência + moldura do nome no mapa.
+export const VIP_CASTLE_SKINS = Object.freeze([
+  { id: "castle_skin_solar", name: "Castelo Solar de Aurendal", prestigeRequired: 1, vipTier: 4, gemPrice: 4000, bonus: "somente visual", source: "proposta", unlocks: "Visual dourado do castelo no mapa e na cidade" },
+  { id: "castle_skin_obsidian", name: "Castelo de Obsidiana do Duat", prestigeRequired: 3, vipTier: 4, gemPrice: 6000, bonus: "somente visual", source: "proposta", unlocks: "Visual de obsidiana e ouro antigo no mapa e na cidade" },
+  { id: "castle_skin_throne", name: "Castelo do Trono Dourado", prestigeRequired: 5, vipTier: 5, gemPrice: 9000, bonus: "somente visual", source: "proposta", unlocks: "Visual P6–P7 com estandarte do Trono; moldura dourada do nome" },
+  { id: "castle_skin_sovereign", name: "Castelo do Soberano", prestigeRequired: 7, vipTier: 6, gemPrice: 12000, bonus: "somente visual", source: "proposta", unlocks: "Visual máximo P7; aura do Trono na cidade; moldura exclusiva VIP Máximo" },
+]);
+
+// ---------------------------------------------------------------------------
+// MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
+// REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
+// gems → "Diamantes" (moeda premium); tests/diamond-nomenclature.test.js
+// exige "Diamantes" na UI pública e proíbe "gemas" nela — o contrato interno
+// continua `gems`, o nome público é Diamante. Por isso `gemPrice` nos demais
+// itens do catálogo = preço em Diamantes. Ouro compra verde/azul; Diamante
+// compra roxo/dourado. Vendas continuam DESLIGADAS (VIP_SALES_LOCK).
+// ---------------------------------------------------------------------------
+export const EQUIPMENT_CURRENCIES = Object.freeze({
+  ouro: { key: "ouro", label: "Ouro", kind: "soft", contract: "gold", source: "real", note: "Recurso do jogo. Compra equipamentos verde e azul." },
+  diamante: { key: "diamante", label: "Diamante", kind: "premium", contract: "gems", source: "real", note: "Moeda premium da loja; nome público do contrato `gems`. Compra equipamentos roxo e dourado." },
+});
+
+// ---------------------------------------------------------------------------
+// RARIDADES DE EQUIPAMENTO — Dourado > Roxo > Azul > Verde (07/12/2026).
+// ATENÇÃO — ordem a confirmar com o dono do jogo: na mensagem de voz o verde
+// foi chamado de "terceiro, o mais fraquinho", mas com 4 raridades (azul, roxo,
+// verde, dourado) o verde é o 4º e mais fraco. Adotado o padrão do gênero
+// (verde < azul < roxo < dourado — o mesmo de RoK: comum < avançado < elite <
+// épico < lendário; e de Lords Mobile: comum < incomum < raro < épico <
+// lendário < mítico). Se Jorge quiser verde acima do azul, trocar rank 3/4.
+// MAPEAMENTO REAL: o ladder existente do repo (equipment-system.js e
+// migrations/0045: comum/raro/épico/lendário) mapeia 1:1 — verde=comum,
+// azul=raro, roxo=épico, dourado=lendário. Nada do código precisa mudar de
+// chave; só a apresentação (cor + nome) passa a usar as 4 cores.
+// ---------------------------------------------------------------------------
+export const EQUIPMENT_RARITIES = Object.freeze([
+  { key: "dourado", label: "Dourado", rank: 1, mapsTo: "lendario", color: "#f5b301", source: "real", note: "Mais alto. Arte lendária real: mjolnir_fragment, coroa_izzy, aegis_asgard, asgardian_greaves, valkyrie_charm." },
+  { key: "roxo", label: "Roxo", rank: 2, mapsTo: "epico", color: "#9b4dff", source: "real", note: "Segundo mais alto." },
+  { key: "azul", label: "Azul", rank: 3, mapsTo: "raro", color: "#3f8cff", source: "real", note: "Terceiro." },
+  { key: "verde", label: "Verde", rank: 4, mapsTo: "comum", color: "#3fae5a", source: "real", note: "Mais fraco. Porta de entrada da forja." },
+]);
+
+// ---------------------------------------------------------------------------
+// EQUIPAMENTOS — 4 raridades × 5 slots + 4 pacotes de fragmentos = 24 itens.
+// REAL (equipment-system.js): slots arma/capacete/armadura/botas/acessório;
+// forja por raridade (a próxima raridade só libera com a anterior possuída no
+// mesmo slot); conjunto dourado completo: +1% ATQ / +1% DEF / +0,5% Vida.
+// Bônus por peça + bônus de conjunto somam DENTRO dos tetos reais
+// (skins+equipamentos: ATQ ≤2,5% / DEF ≤2,5% / Vida ≤2% / Crítico ≤0,75%):
+// dourado completo = peças (ATQ 1,2% / DEF 1,2% / Vida 0,8%) + conjunto
+// (1,0% / 1,0% / 0,5%) = 2,2% / 2,2% / 1,3% — dentro do teto.
+// Preços: PROPOSTA. O catálogo de equipamentos do servidor não é estático —
+// vem do estado do Worker; confirmar valores antes de qualquer venda.
+// `price` é o campo canônico; `gemPrice` (diamante) e `goldPrice` (ouro) são
+// aliases de compatibilidade com o restante do catálogo.
+// ---------------------------------------------------------------------------
+export const VIP_EQUIPMENT = Object.freeze([
+  // --- VERDE (comum) — Conjunto do Recruta de Izzy · Ouro · VIP 1 ---
+  { id: "vip_gear_verde_arma", name: "Espada de Ferro do Recruta", set: "Recruta de Izzy", slot: "weapon", rarity: "verde", bonus: "ATQ +0,2%", setBonus: "Conjunto verde completo: ATQ +0,4% / DEF +0,4% / Vida +0,2%", requiresItem: "nenhum", vipTier: 1, price: { currency: "ouro", amount: 120000 }, goldPrice: 120000, gemPrice: null, source: "proposta", unlocks: "Arma verde; base da forja — libera a azul do mesmo slot" },
+  { id: "vip_gear_verde_capacete", name: "Elmo de Ferro do Recruta", set: "Recruta de Izzy", slot: "helmet", rarity: "verde", bonus: "DEF +0,2%", setBonus: "Conjunto verde completo: ATQ +0,4% / DEF +0,4% / Vida +0,2%", requiresItem: "nenhum", vipTier: 1, price: { currency: "ouro", amount: 100000 }, goldPrice: 100000, gemPrice: null, source: "proposta", unlocks: "Capacete verde; base da forja" },
+  { id: "vip_gear_verde_armadura", name: "Couraça de Ferro do Recruta", set: "Recruta de Izzy", slot: "armor", rarity: "verde", bonus: "Vida +0,2%", setBonus: "Conjunto verde completo: ATQ +0,4% / DEF +0,4% / Vida +0,2%", requiresItem: "nenhum", vipTier: 1, price: { currency: "ouro", amount: 120000 }, goldPrice: 120000, gemPrice: null, source: "proposta", unlocks: "Armadura verde; base da forja" },
+  { id: "vip_gear_verde_botas", name: "Botas de Couro do Recruta", set: "Recruta de Izzy", slot: "boots", rarity: "verde", bonus: "Velocidade de marcha +0,2%", setBonus: "Conjunto verde completo: ATQ +0,4% / DEF +0,4% / Vida +0,2%", requiresItem: "nenhum", vipTier: 1, price: { currency: "ouro", amount: 80000 }, goldPrice: 80000, gemPrice: null, source: "proposta", unlocks: "Botas verdes; base da forja" },
+  { id: "vip_gear_verde_acessorio", name: "Amuleto de Pedra do Recruta", set: "Recruta de Izzy", slot: "accessory", rarity: "verde", bonus: "ATQ +0,1% / DEF +0,1%", setBonus: "Conjunto verde completo: ATQ +0,4% / DEF +0,4% / Vida +0,2%", requiresItem: "nenhum", vipTier: 1, price: { currency: "ouro", amount: 90000 }, goldPrice: 90000, gemPrice: null, source: "proposta", unlocks: "Acessório verde; base da forja" },
+  { id: "vip_gear_verde_fragmentos", name: "Pacote de Fragmentos Verdes", set: "Recruta de Izzy", slot: "fragmentos", rarity: "verde", bonus: "Fragmentos para forjar equipamento verde", setBonus: "—", requiresItem: "nenhum", vipTier: 1, price: { currency: "ouro", amount: 50000 }, goldPrice: 50000, gemPrice: null, source: "proposta", unlocks: "Fragmentos para a forja verde (mecânica real do jogo)" },
+  // --- AZUL (raro) — Conjunto do Guardião de Aurendal · Ouro · VIP 1–2 ---
+  { id: "vip_gear_azul_arma", name: "Lâmina do Guardião", set: "Guardião de Aurendal", slot: "weapon", rarity: "azul", bonus: "ATQ +0,4%", setBonus: "Conjunto azul completo: ATQ +0,6% / DEF +0,6% / Vida +0,3%", requiresItem: "arma verde do mesmo slot possuída", vipTier: 1, price: { currency: "ouro", amount: 300000 }, goldPrice: 300000, gemPrice: null, source: "proposta", unlocks: "Arma azul; libera a roxa do mesmo slot" },
+  { id: "vip_gear_azul_capacete", name: "Elmo do Guardião", set: "Guardião de Aurendal", slot: "helmet", rarity: "azul", bonus: "DEF +0,4%", setBonus: "Conjunto azul completo: ATQ +0,6% / DEF +0,6% / Vida +0,3%", requiresItem: "capacete verde do mesmo slot possuído", vipTier: 1, price: { currency: "ouro", amount: 250000 }, goldPrice: 250000, gemPrice: null, source: "proposta", unlocks: "Capacete azul" },
+  { id: "vip_gear_azul_armadura", name: "Couraça do Guardião", set: "Guardião de Aurendal", slot: "armor", rarity: "azul", bonus: "Vida +0,4%", setBonus: "Conjunto azul completo: ATQ +0,6% / DEF +0,6% / Vida +0,3%", requiresItem: "armadura verde do mesmo slot possuída", vipTier: 2, price: { currency: "ouro", amount: 300000 }, goldPrice: 300000, gemPrice: null, source: "proposta", unlocks: "Armadura azul" },
+  { id: "vip_gear_azul_botas", name: "Botas do Guardião", set: "Guardião de Aurendal", slot: "boots", rarity: "azul", bonus: "Velocidade de marcha +0,4%", setBonus: "Conjunto azul completo: ATQ +0,6% / DEF +0,6% / Vida +0,3%", requiresItem: "botas verdes do mesmo slot possuídas", vipTier: 2, price: { currency: "ouro", amount: 200000 }, goldPrice: 200000, gemPrice: null, source: "proposta", unlocks: "Botas azuis" },
+  { id: "vip_gear_azul_acessorio", name: "Amuleto do Guardião", set: "Guardião de Aurendal", slot: "accessory", rarity: "azul", bonus: "ATQ +0,2% / DEF +0,2%", setBonus: "Conjunto azul completo: ATQ +0,6% / DEF +0,6% / Vida +0,3%", requiresItem: "acessório verde do mesmo slot possuído", vipTier: 2, price: { currency: "ouro", amount: 220000 }, goldPrice: 220000, gemPrice: null, source: "proposta", unlocks: "Acessório azul" },
+  { id: "vip_gear_azul_fragmentos", name: "Pacote de Fragmentos Azuis", set: "Guardião de Aurendal", slot: "fragmentos", rarity: "azul", bonus: "Fragmentos para forjar equipamento azul", setBonus: "—", requiresItem: "nenhum", vipTier: 2, price: { currency: "ouro", amount: 120000 }, goldPrice: 120000, gemPrice: null, source: "proposta", unlocks: "Fragmentos para a forja azul (mecânica real do jogo)" },
+  // --- ROXO (épico) — Conjunto do Campeão do Trono · Diamante · VIP 2–3 ---
+  { id: "vip_gear_roxo_arma", name: "Lâmina do Campeão", set: "Campeão do Trono", slot: "weapon", rarity: "roxo", bonus: "ATQ +0,6%", setBonus: "Conjunto roxo completo: ATQ +0,8% / DEF +0,8% / Vida +0,4%", requiresItem: "arma azul do mesmo slot possuída", vipTier: 2, price: { currency: "diamante", amount: 900 }, goldPrice: null, gemPrice: 900, source: "proposta", unlocks: "Arma roxa; libera a dourada do mesmo slot" },
+  { id: "vip_gear_roxo_capacete", name: "Elmo do Campeão", set: "Campeão do Trono", slot: "helmet", rarity: "roxo", bonus: "DEF +0,6%", setBonus: "Conjunto roxo completo: ATQ +0,8% / DEF +0,8% / Vida +0,4%", requiresItem: "capacete azul do mesmo slot possuído", vipTier: 2, price: { currency: "diamante", amount: 800 }, goldPrice: null, gemPrice: 800, source: "proposta", unlocks: "Capacete roxo" },
+  { id: "vip_gear_roxo_armadura", name: "Couraça do Campeão", set: "Campeão do Trono", slot: "armor", rarity: "roxo", bonus: "Vida +0,6%", setBonus: "Conjunto roxo completo: ATQ +0,8% / DEF +0,8% / Vida +0,4%", requiresItem: "armadura azul do mesmo slot possuída", vipTier: 3, price: { currency: "diamante", amount: 900 }, goldPrice: null, gemPrice: 900, source: "proposta", unlocks: "Armadura roxa" },
+  { id: "vip_gear_roxo_botas", name: "Botas do Campeão", set: "Campeão do Trono", slot: "boots", rarity: "roxo", bonus: "Velocidade de marcha +0,6%", setBonus: "Conjunto roxo completo: ATQ +0,8% / DEF +0,8% / Vida +0,4%", requiresItem: "botas azuis do mesmo slot possuídas", vipTier: 3, price: { currency: "diamante", amount: 700 }, goldPrice: null, gemPrice: 700, source: "proposta", unlocks: "Botas roxas" },
+  { id: "vip_gear_roxo_acessorio", name: "Amuleto do Campeão", set: "Campeão do Trono", slot: "accessory", rarity: "roxo", bonus: "ATQ +0,3% / DEF +0,3%", setBonus: "Conjunto roxo completo: ATQ +0,8% / DEF +0,8% / Vida +0,4%", requiresItem: "acessório azul do mesmo slot possuído", vipTier: 3, price: { currency: "diamante", amount: 750 }, goldPrice: null, gemPrice: 750, source: "proposta", unlocks: "Acessório roxo" },
+  { id: "vip_gear_roxo_fragmentos", name: "Pacote de Fragmentos Roxos", set: "Campeão do Trono", slot: "fragmentos", rarity: "roxo", bonus: "Fragmentos para forjar equipamento roxo", setBonus: "—", requiresItem: "nenhum", vipTier: 2, price: { currency: "diamante", amount: 600 }, goldPrice: null, gemPrice: 600, source: "proposta", unlocks: "Fragmentos para a forja roxa (mecânica real do jogo)" },
+  // --- DOURADO (lendário) — Conjunto do Soberano · Diamante · VIP 3–4 ---
+  { id: "vip_gear_dourado_arma", name: "Lâmina Lendária do Soberano", set: "Soberano", slot: "weapon", rarity: "dourado", bonus: "ATQ +0,8%", setBonus: "Conjunto dourado completo: +1% ATQ / +1% DEF / +0,5% Vida (REAL)", requiresItem: "arma roxa do mesmo slot possuída", vipTier: 3, price: { currency: "diamante", amount: 2500 }, goldPrice: null, gemPrice: 2500, source: "proposta", unlocks: "Arma dourada (lendária); conta para o conjunto dourado (+1% ATQ / +1% DEF / +0,5% Vida, real)" },
+  { id: "vip_gear_dourado_capacete", name: "Elmo Lendário da Coroa", set: "Soberano", slot: "helmet", rarity: "dourado", bonus: "DEF +0,8%", setBonus: "Conjunto dourado completo: +1% ATQ / +1% DEF / +0,5% Vida (REAL)", requiresItem: "capacete roxo do mesmo slot possuído", vipTier: 3, price: { currency: "diamante", amount: 2500 }, goldPrice: null, gemPrice: 2500, source: "proposta", unlocks: "Capacete dourado (lendário); conta para o conjunto dourado" },
+  { id: "vip_gear_dourado_armadura", name: "Couraça Lendária de Aurendal", set: "Soberano", slot: "armor", rarity: "dourado", bonus: "Vida +0,8%", setBonus: "Conjunto dourado completo: +1% ATQ / +1% DEF / +0,5% Vida (REAL)", requiresItem: "armadura roxa do mesmo slot possuída", vipTier: 3, price: { currency: "diamante", amount: 2500 }, goldPrice: null, gemPrice: 2500, source: "proposta", unlocks: "Armadura dourada (lendária); conta para o conjunto dourado" },
+  { id: "vip_gear_dourado_botas", name: "Botas Lendárias do Vento", set: "Soberano", slot: "boots", rarity: "dourado", bonus: "Velocidade de marcha +0,8%", setBonus: "Conjunto dourado completo: +1% ATQ / +1% DEF / +0,5% Vida (REAL)", requiresItem: "botas roxas do mesmo slot possuídas", vipTier: 4, price: { currency: "diamante", amount: 2500 }, goldPrice: null, gemPrice: 2500, source: "proposta", unlocks: "Botas douradas (lendárias); conta para o conjunto dourado" },
+  { id: "vip_gear_dourado_acessorio", name: "Amuleto Lendário do Trono", set: "Soberano", slot: "accessory", rarity: "dourado", bonus: "ATQ +0,4% / DEF +0,4%", setBonus: "Conjunto dourado completo: +1% ATQ / +1% DEF / +0,5% Vida (REAL)", requiresItem: "acessório roxo do mesmo slot possuído", vipTier: 4, price: { currency: "diamante", amount: 2500 }, goldPrice: null, gemPrice: 2500, source: "proposta", unlocks: "Acessório dourado (lendário); conta para o conjunto dourado" },
+  { id: "vip_gear_dourado_fragmentos", name: "Pacote de Fragmentos Dourados", set: "Soberano", slot: "fragmentos", rarity: "dourado", bonus: "Fragmentos para forjar equipamento dourado", setBonus: "—", requiresItem: "nenhum", vipTier: 2, price: { currency: "diamante", amount: 900 }, goldPrice: null, gemPrice: 900, source: "proposta", unlocks: "Fragmentos para forjar equipamento dourado na forja (mecânica real do jogo)" },
+]);
+
+// Benefícios de conveniência por tier (PROPOSTA) — nunca decidem batalha.
+export const VIP_PERKS = Object.freeze([
+  { level: 1, perks: ["Recompensa diária VIP (recursos, teto diário)", "Moldura de nome bronze no mapa"] },
+  { level: 2, perks: ["+1 fila de construção", "Acesso antecipado de 30 dias a heróis novos"] },
+  { level: 3, perks: ["+1 slot de marcha", "Recompensa diária VIP maior (recursos, teto diário)"] },
+  { level: 4, perks: ["Efeito de marcha dourado", "Moldura de nome prata no mapa"] },
+  { level: 5, perks: ["Aura do Trono na cidade", "Moldura de nome ouro no mapa"] },
+  { level: 6, perks: ["Aura do Soberano", "Nome com moldura exclusiva VIP Máximo", "Prioridade no suporte"] },
+]);
+
+export const VIP_RULES = Object.freeze({
+  howToEarnPoints: Object.freeze([
+    "1 ponto VIP por gema gasta na Loja VIP (PROPOSTA).",
+    "Caminho gratuito: login diário 100 + missões diárias 150 + evento semanal 1.000 pontos (PROPOSTA).",
+    "Nível VIP nunca é comprado direto: ele é consequência dos pontos acumulados.",
+  ]),
+  vipExclusive: Object.freeze([
+    "Visuais: skins de castelo, moldura de nome, aura do Trono, efeito de marcha.",
+    "Acesso antecipado de 30 dias a heróis novos (depois entram no caminho gratuito).",
+    "Conveniência: +1 fila de construção e +1 slot de marcha, no máximo.",
+  ]),
+  alwaysFree: Object.freeze([
+    "Todos os heróis (invocação gratuita com as chances reais: comum 55%, raro 30%, épico 13%, dourado 2%).",
+    "Todos os dragões, todos os equipamentos e todos os conjuntos de skins.",
+    "Castelo até o nível 30 e Prestígio P1–P7 (progressão real de castle-vip.js).",
+    "Mapa mundial, coleta, monstros, alianças, Trono e eventos.",
+  ]),
+  notSold: Object.freeze([
+    "Preços em BRL de itens novos da Loja VIP: a definir após homologação comercial.",
+    "Nada desta loja é vendido enquanto VIP_SALES_LOCK.enabled === false.",
+  ]),
+});
+
+export function vipTierForPoints(points) {
+  const value = Math.max(0, Math.floor(Number(points) || 0));
+  let current = null;
+  for (const tier of VIP_TIERS) {
+    if (value >= tier.cumulativePointsRequired) current = tier;
+  }
+  return current;
+}
+
+export function vipShopView() {
+  return {
+    salesLock: VIP_SALES_LOCK,
+    purchaseAvailable: VIP_SALES_LOCK.enabled === true,
+    tiers: VIP_TIERS,
+    freePath: VIP_FREE_PATH,
+    balanceCaps: VIP_BALANCE_CAPS,
+    rules: VIP_RULES,
+    heroes: VIP_HEROES,
+    dragons: VIP_DRAGONS,
+    skinSets: VIP_SKIN_SETS,
+    castleSkins: VIP_CASTLE_SKINS,
+    equipment: VIP_EQUIPMENT,
+    equipmentRarities: EQUIPMENT_RARITIES,
+    equipmentCurrencies: EQUIPMENT_CURRENCIES,
+    perks: VIP_PERKS,
+    counts: {
+      heroes: VIP_HEROES.length,
+      heroesReal: VIP_HEROES.filter((h) => h.source === "real").length,
+      heroesProposed: VIP_HEROES.filter((h) => h.source === "proposta").length,
+      dragons: VIP_DRAGONS.length,
+      skinSets: VIP_SKIN_SETS.length,
+      skinPieces: VIP_SKIN_SETS.reduce((n, s) => n + s.pieces.length, 0),
+      castleSkins: VIP_CASTLE_SKINS.length,
+      equipment: VIP_EQUIPMENT.length,
+      equipmentByRarity: Object.fromEntries(
+        EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),
+      ),
+    },
+  };
+}

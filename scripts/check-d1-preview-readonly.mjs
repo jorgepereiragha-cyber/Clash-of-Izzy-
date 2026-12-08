@@ -26,10 +26,16 @@ export function canonicalHistory(files) {
   if (new Set(expected).size !== expected.length) throw new Error("Duplicate migration filename.");
   // Historical filenames already applied by Wrangler cannot be renamed.
   // Permit only the exact legacy groups observed in the successful local migration run.
+  // Audited addition (DV-10, 08/12/2026): prefix 0054 is shared by exactly two
+  // files, both recorded in D1 by full filename — 0054_civilizations.sql
+  // (applied to production D1 2026-12-06, recovered from the live schema) and
+  // 0054_hero_summon_pity.sql (candidate). Neither can be renamed without
+  // breaking the ledger.
   const legacy = new Map([
     ["0002", ["0002_seed_catalog.sql","0002_world.sql"]],
     ["0004", ["0004_alliance_social.sql","0004_castle_prestige.sql","0004_mage_unit.sql"]],
-    ["0012", ["0012_game_search.sql","0012_mercadopago_payment_link.sql"]]
+    ["0012", ["0012_game_search.sql","0012_mercadopago_payment_link.sql"]],
+    ["0054", ["0054_civilizations.sql","0054_hero_summon_pity.sql"]]
   ]);
   const groups = new Map();
   for (const name of expected) {

@@ -10,7 +10,8 @@ const digest = "sha256:" + "a".repeat(64);
 test("Android: marketing homepage promotes gated APK, not browser gameplay", async ({ page }) => {
   await page.route(releases, route => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }));
   await page.goto("/");
-  await expect(page).toHaveURL(/\/portal(?:\.html)?$/);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('a[href^="mailto:"], input[type="email"]')).toHaveCount(0);
   await expect(page.locator("h1")).toContainText("Clash of Izzy");
   const links = page.getByRole("navigation", {name:"Identidade do site"}).getByRole("link");
   await expect(links).toHaveCount(1);
@@ -117,6 +118,49 @@ test("Android: capa responsiva e botão acima dos destaques, sem menus secundár
   }
 });
 
+// Verify the actual lazy-loaded art, not just the presence of the highlight cards.
+// Separate tests avoid sharing one timeout across seven viewport sizes.
+for (const [width, height] of [[320, 720], [360, 800], [390, 844], [412, 915], [768, 1024], [844, 390], [1440, 900]]) {
+  test(`Android: destaques reais carregados e sem overflow (${width}x${height})`, async ({ page }) => {
+    const evidenceDir = join(process.cwd(), "test-results", "visual-preview", "portal");
+    await mkdir(evidenceDir, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await page.route(releases, route => route.fulfill({
+      status: 404, headers: { "access-control-allow-origin": "*" }, body: "{}"
+    }));
+    await page.goto("/portal.html");
+    await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
+    const images = page.locator(".highlights .highlight img");
+    await expect(images).toHaveCount(3);
+    for (const [index, key] of ["city", "worldmap", "hero"].entries()) {
+      const image = images.nth(index);
+      await expect(image).toHaveAttribute("src", "/assets/brand/izzy-" + key + ".webp");
+      await image.scrollIntoViewIfNeeded();
+      await expect(image).toBeVisible();
+      await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0)).toBe(true);
+      const rendered = await image.evaluate(async img => {
+        await img.decode();
+        const url = new URL(img.currentSrc);
+        const rect = img.getBoundingClientRect();
+        return { local: url.origin === location.origin, path: url.pathname,
+          naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight,
+          left: rect.left, right: rect.right, width: rect.width, height: rect.height };
+      });
+      expect(rendered.local).toBe(true);
+      expect(rendered.path).toBe("/assets/brand/izzy-" + key + ".webp");
+      expect(rendered.naturalWidth / rendered.naturalHeight).toBeCloseTo(1.5, 1);
+      expect(rendered.width).toBeGreaterThan(0);
+      expect(rendered.height).toBeGreaterThan(0);
+      expect(rendered.left).toBeGreaterThanOrEqual(-1);
+      expect(rendered.right).toBeLessThanOrEqual(width + 1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.locator("#download-apk")).not.toHaveAttribute("href", /./);
+    await page.screenshot({ path: join(evidenceDir, `portal-${width}x${height}-destaques-completos.png`), fullPage: true, animations: "disabled" });
+  });
+}
+
 test("Android: sem release oficial, não oferecer instalador por convite",async({page})=>{
  let inviteRequests=0;
  await page.route("https://api.github.com/repos/jorgepereiragha-cyber/Clash-of-Izzy-/releases?per_page=100",route=>{inviteRequests++;return route.fulfill({status:200,contentType:"application/json",body:"[]"});});
@@ -209,5 +253,27 @@ test("Android: when JavaScript is unavailable the portal links to official relea
     await expect(fallback).toHaveAttribute("href", "https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases");
   } finally {
     await context.close();
+  }
+});
+
+test("brand assets are identical between homepage and public portal and every referenced WebP exists", async () => {
+  const {readFile}=await import("node:fs/promises");
+  const root=new URL("../../",import.meta.url);
+  const pages=await Promise.all(["index.html","portal.html","public-portal/portal.html"].map(path=>readFile(new URL(path,root),"utf8")));
+  const [home,portal,publicPortal]=pages;
+  expect(portal).toBe(publicPortal);
+  for(const page of pages){
+    expect(page).toContain('srcset="/assets/brand/izzy-download-capa.webp"');
+    expect(page).toContain('src="/assets/brand/izzy-king.webp"');
+    expect(page).not.toMatch(/\/assets\/brand\/(?:goat23-|eldoria-)[^"'\s]+\.webp/);
+  }
+  const brandPaths=new Set(pages.flatMap(page=>Array.from(page.matchAll(/\/assets\/brand\/[a-z0-9-]+\.webp/g),match=>match[0])));
+  expect(brandPaths.size).toBeGreaterThanOrEqual(5);
+  for(const path of brandPaths){
+    const gameBytes=await readFile(new URL(path.slice(1),root));
+    const portalBytes=await readFile(new URL("public-portal"+path,root));
+    expect(gameBytes.subarray(0,4).toString()).toBe("RIFF");
+    expect(gameBytes.subarray(8,12).toString()).toBe("WEBP");
+    expect(gameBytes.equals(portalBytes),path).toBe(true);
   }
 });

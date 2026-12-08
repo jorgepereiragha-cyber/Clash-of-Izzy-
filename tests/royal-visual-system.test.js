@@ -55,16 +55,16 @@ test("arte real é embutida nos três ambientes em WebP leve e idêntico",async(
   read("android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java"),
   read("portal-worker.js")
  ]);
- assert.match(portal,/src="\/assets\/brand\/goat23-king\.webp"/);
+ assert.match(portal,/src="\/assets\/brand\/izzy-king\.webp"/);
  assert.match(kingdom,/class="brand-royal-seal"/);
  assert.match(java,/heroEmblem\.setImageResource\(R\.drawable\.royal_king\)/);
  assert.match(worker,/assets\/brand\/royal-king\.webp/);
 });
 
-test("telas internas exibem a marca GOAT 23", async () => {
+test("telas internas exibem a marca Clash of Izzy", async () => {
   for (const path of ["admin.html","events.html","market.html","apoie.html","public-portal/apoie.html"]) {
     const html=await read(path);
-    assert.match(html,/GOAT 23/i,path);
-    assert.doesNotMatch(html,/Clash of (?:Eldoria|Izzy)/i,path);
+    assert.match(html,/Clash of Izzy/i,path);
+    assert.doesNotMatch(html,/GOAT 23|Clash of Eldoria/i,path);
   }
 });

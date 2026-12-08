@@ -3,16 +3,16 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { EVENT_CATALOG, getEventPresentation } from "../event-catalog.js";
 
-test("o catálogo mundial contém sete eventos únicos, incluindo Shiva e Khali", () => {
-  assert.equal(EVENT_CATALOG.length, 7);
-  assert.equal(new Set(EVENT_CATALOG.map(event => event.key)).size, 7);
+test("o catálogo mundial contém oito eventos únicos, incluindo Shiva e Khali", () => {
+  assert.equal(EVENT_CATALOG.length, 8);
+  assert.equal(new Set(EVENT_CATALOG.map(event => event.key)).size, 8);
   assert.ok(EVENT_CATALOG.some(event => event.name === "Shiva"));
   assert.ok(EVENT_CATALOG.some(event => event.name === "Khali"));
 });
 
 test("somente Anjo da Morte mostra recompensa já implementada como crédito real", () => {
   const previews = EVENT_CATALOG.filter(event => event.rewardMode === "preview");
-  assert.equal(previews.length, 5);
+  assert.equal(previews.length, 6);
   assert.ok(previews.every(event => !event.href));
   assert.equal(EVENT_CATALOG.find(event => event.key === "angel_of_death").rewardMode, "actual");
   assert.equal(EVENT_CATALOG.find(event => event.key === "valhalla").rewardMode, "conditional");

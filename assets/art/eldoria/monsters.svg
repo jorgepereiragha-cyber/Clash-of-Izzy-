@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg">
-<!-- GOAT 23 tactical bestiary: original, recognisable shapes at marker scale. -->
+<!-- Clash of Izzy tactical bestiary: original, recognisable shapes at marker scale. -->
 <defs>
  <linearGradient id="g23-wolf" x2=".8" y2="1"><stop stop-color="#a3b6bc"/><stop offset=".48" stop-color="#526775"/><stop offset="1" stop-color="#252d39"/></linearGradient>
  <linearGradient id="g23-boar" x2="1" y2="1"><stop stop-color="#af8865"/><stop offset=".55" stop-color="#704940"/><stop offset="1" stop-color="#3d272d"/></linearGradient>

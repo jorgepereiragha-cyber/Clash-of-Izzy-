@@ -26,6 +26,14 @@ on:
         type: boolean
         default: false
         required: true
+      approved_source_sha:
+        description: "SHA Git completo homologado na main"
+        type: string
+        required: true
+      approved_apk_sha256:
+        description: "SHA-256 do APK assinado efetivamente homologado nos aparelhos"
+        type: string
+        required: true
       confirmacao:
         description: "Digite PUBLICAR_APK_GRATUITO (free) ou PUBLICAR_APK_OFICIAL (commercial)"
         type: string
@@ -53,6 +61,8 @@ jobs:
       RELEASE_MODE: ${{ inputs.modo }}
       RELEASE_HOMOLOGATED: ${{ inputs.confirm_homologacao }}
       EXPECTED_ELDORIA_SHA: ${{ github.sha }}
+      QA_APPROVED_SOURCE_SHA: ${{ inputs.approved_source_sha }}
+      QA_APPROVED_APK_SHA256: ${{ inputs.approved_apk_sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,13 +76,15 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          [[ "$QA_APPROVED_SOURCE_SHA" =~ ^[a-f0-9]{40}$ && "$QA_APPROVED_SOURCE_SHA" == "$GITHUB_SHA" ]] || { echo "::error::SHA de origem homologado nao corresponde ao checkout."; exit 1; }
+          [[ "$QA_APPROVED_APK_SHA256" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Informe o SHA-256 do APK homologado."; exit 1; }
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" == "$GITHUB_SHA" ]] || { echo "::error::Main avancou ou nao pode ser confirmada; revalidar a release no SHA atual."; exit 1; }
           [[ "$RELEASE_HOMOLOGATED" == "true" ]] || { echo "::error::Homologacao obrigatoria"; exit 1; }
           case "$RELEASE_MODE:$RELEASE_CONFIRMATION" in
             free:PUBLICAR_APK_GRATUITO|commercial:PUBLICAR_APK_OFICIAL) ;;
             *) echo "::error::Modo ou confirmacao invalida"; exit 1 ;;
           esac
-          [[ "$ANDROID_VERSION_NAME" =~ ^([2-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::Versao oficial deve ser GOAT 23 2.0.0 ou superior, em semver canonico"; exit 1; }
+          [[ "$ANDROID_VERSION_NAME" =~ ^([2-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::Versao oficial deve ser Clash of Izzy 2.0.0 ou superior, em semver canonico"; exit 1; }
           [[ "$ANDROID_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "::error::VersionCode invalido"; exit 1; }
           (( ANDROID_VERSION_CODE > 4 )) || { echo "::error::VersionCode deve ser >= 5 para atualizar o APK oficial 2.0.0 (versionCode 4)"; exit 1; }
           tag="v$ANDROID_VERSION_NAME"
@@ -197,12 +209,13 @@ jobs:
           [[ "$actual_cert" == "$normalized_cert" ]] || { echo "::error::Certificado APK diferente do aprovado; release cancelada."; exit 1; }
           badging="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$src")"
           package_info="$(sed -n '1p' <<< "$badging")"
-          grep -Fxq "application-label:'GOAT 23'" <<< "$badging" || {
+          grep -Fxq "application-label:'Clash of Izzy'" <<< "$badging" || {
             echo "::error::Nome publico do APK divergente"; exit 1;
           }
           [[ "$package_info" == *"name='com.clashofizzy.android'"* && "$package_info" == *"versionCode='$ANDROID_VERSION_CODE'"* && "$package_info" == *"versionName='$ANDROID_VERSION_NAME'"* ]] || { echo "::error::Pacote ou versao Android nao corresponde ao esperado."; exit 1; }
           cp "$src" "$RUNNER_TEMP/clash-of-izzy-android.apk"
           test -s "$RUNNER_TEMP/clash-of-izzy-android.apk"
+          [[ "$(sha256sum "$RUNNER_TEMP/clash-of-izzy-android.apk" | cut -d' ' -f1)" == "$QA_APPROVED_APK_SHA256" ]] || { echo "::error::APK recompilado difere do APK homologado; publicar proibido."; exit 1; }
           (cd "$RUNNER_TEMP" && sha256sum clash-of-izzy-android.apk > clash-of-izzy-android.apk.sha256)
           (cd "$RUNNER_TEMP" && sha256sum -c clash-of-izzy-android.apk.sha256)
           echo "APK SHA-256: $(cut -d' ' -f1 "$RUNNER_TEMP/clash-of-izzy-android.apk.sha256")" >> "$GITHUB_STEP_SUMMARY"
@@ -224,7 +237,7 @@ jobs:
             "$RUNNER_TEMP/clash-of-izzy-android.apk" \
             "$RUNNER_TEMP/clash-of-izzy-android.apk.sha256" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "GOAT 23 Android $tag" \
+            --title "Clash of Izzy Android $tag" \
             --notes "APK Android assinado, instalado fora da Play Store. Confira a integridade pelo SHA-256. Requer internet e backend do jogo."
           verified="$(mktemp -d "$RUNNER_TEMP/izzy-verified.XXXXXX")"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$verified" \
@@ -232,6 +245,7 @@ jobs:
           cmp "$RUNNER_TEMP/clash-of-izzy-android.apk" "$verified/clash-of-izzy-android.apk"
           cmp "$RUNNER_TEMP/clash-of-izzy-android.apk.sha256" "$verified/clash-of-izzy-android.apk.sha256"
           (cd "$verified" && sha256sum -c clash-of-izzy-android.apk.sha256)
+          [[ "$(sha256sum "$verified/clash-of-izzy-android.apk" | cut -d' ' -f1)" == "$QA_APPROVED_APK_SHA256" ]] || { echo "::error::APK do draft diverge da homologacao."; exit 1; }
           # A draft can take time to upload and verify. Recheck live readiness
           # before exposing the verified bytes; on failure keep the draft private.
           node scripts/check-android-release-server.mjs

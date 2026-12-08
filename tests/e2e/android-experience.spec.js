@@ -173,6 +173,13 @@ test("city zoom toolbar follows renderer lifecycle events and keeps accessible t
   await page.addInitScript(() => localStorage.setItem("coi_graphics_preference", "2d"));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/kingdom.html");
+  // O navegador novo cria um reino inicial. Interaja com a jornada real,
+  // como o jogador, antes de testar o zoom; não force cliques nem oculte o modal.
+  await expect(page.locator("#status")).toContainText("Reino sincronizado");
+  const guide = page.locator("#goat23Entrada");
+  await expect(guide).toBeVisible();
+  await guide.getByRole("button", { name: "Pular a jornada" }).click();
+  await expect(guide).toBeHidden();
   await expect(page.locator("#coiGraphicsStatus")).toContainText("2D leve");
   await expect(page.locator("#city #kingdom3d")).toHaveCount(0);
   const controls = page.locator("#coiCityCameraControls");

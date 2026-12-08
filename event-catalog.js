@@ -13,6 +13,17 @@ const EVENT_CATALOG = [
     action: "Abrir batalha"
   },
   {
+    key: "festa_luzes_inverno",
+    name: "Festa das Luzes de Inverno",
+    epithet: "A Aurora sobre o Reino",
+    image: "/assets/art/events/festa-luzes-inverno.svg",
+    imageAlt: "Castelo dourado na neve sob aurora boreal, com lanternas e pinheiros",
+    description: "Evento sazonal de inverno: missões diárias, Presentes Perdidos no mapa, monstros natalinos e o chefe mundial Senhor da Nevasca. As Estrelas de Inverno abrem marcos até a Guardiã da Aurora.",
+    rewardMode: "preview",
+    rewardText: "Prévia: até 4.300 gemas nos marcos, fragmentos de herói, decoração Castelo das Luzes e a heroína sazonal Lúmina no marco final. Recompensas ainda não são creditadas.",
+
+  },
+  {
     key: "valhalla",
     name: "Ascensão de Valhalla",
     epithet: "Temporada das Runas",

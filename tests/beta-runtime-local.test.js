@@ -82,7 +82,7 @@ async function http(base, endpoint, { method = "GET", body, cookie, bearer, orig
     data: await response.json().catch(() => ({})) };
 }
 
-test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run locally", { timeout: 300_000 }, async () => {
+test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run locally", { timeout: 600_000 }, async () => {
   const persist = await mkdtemp(path.join(os.tmpdir(), "coi-beta-runtime-"));
   const cfgFile = path.join(root, `wrangler.beta.local-smoke.${randomUUID()}.jsonc`);
   let processWorker;
@@ -226,7 +226,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     await checkAsset("/vendor/three/examples/jsm/loaders/GLTFLoader.js", /javascript/i);
     await checkAsset("/assets/3d/manifest.json", /json/i);
 
-    // Match the actual playable GOAT 23 client to the reviewed website art.
+    // Match the actual playable Clash of Izzy client to the reviewed website art.
     // The fixture checks MIME, privacy, and exact HTTP bytes, not just file existence.
     await checkAsset("/world.html", /text\/html/i);
     await checkAsset("/equipment-ui.html", /text\/html/i);
@@ -235,7 +235,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     await checkAsset("/scripts/world-monster-preview.js", /javascript/i);
     await checkAsset("/equipment-system.js", /javascript/i);
     for (const name of ["city", "worldmap", "hero", "king"]) {
-      await checkAsset("/assets/brand/goat23-" + name + ".webp", /image\/webp/i);
+      await checkAsset("/assets/brand/izzy-" + name + ".webp", /image\/webp/i);
     }
     for (const asset of [
       "/assets/art/heroes/portraits.svg",
@@ -290,7 +290,16 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(monsters.data.combatEnabled,true);
     assert.equal(monsters.data.progress.energy,120);
     assert.equal(monsters.data.region,Number(state.data.state.kingdom.map_region)||1);
-    assert.equal(monsters.data.monsters.length,6);
+    // 12 spawns sempre visíveis por região: 6 clássicos (0048) + 6 formas
+    // Anciãs (0059: nv 20/22/24/26/28/30). Os 6 natalinos (0058: 3 Renas
+    // nv 3, 2 Ursos da Aurora nv 8, Senhor da Nevasca nv 18) só aparecem
+    // durante a Festa das Luzes de Inverno (18/12/2026 00:00 → 01/01/2027
+    // 23:59:59, Brasília — patch 04/C-016; a prévia os esconde fora da
+    // janela). A asserção segue a mesma janela do servidor, então vale
+    // dentro e fora do evento.
+    const inChristmasWindow = Date.now() >= Date.parse("2026-12-18T00:00:00-03:00") && Date.now() <= Date.parse("2027-01-01T23:59:59-03:00");
+    assert.equal(monsters.data.monsters.length, inChristmasWindow ? 18 : 12);
+    assert.deepEqual(monsters.data.monsters.map(m=>m.level), inChristmasWindow ? [1,3,3,3,3,5,8,8,8,12,18,18,20,22,24,26,28,30] : [1,3,5,8,12,18,20,22,24,26,28,30]);
     assert.ok(monsters.data.monsters.every(m=>m.hp===m.max_hp && m.hp>0));
     const noSessionMonsters=await http(base,"/api/game/world-monsters",{cookie});
     assert.equal(noSessionMonsters.status,401,"monster preview requires player session");

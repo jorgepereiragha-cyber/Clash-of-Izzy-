@@ -42,7 +42,7 @@ jobs:
       - name: Refusar publicacao legada quando jogo ativo ou em manutencao
         run: node scripts/check-legacy-production-path.mjs
 
-      - name: Confirmar binding D1 e flags fechadas sem escrita
+      - name: Confirmar binding D1, 4X igual a producao viva e flags comerciais fechadas sem escrita
         shell: bash
         run: |
           set -euo pipefail
@@ -54,12 +54,18 @@ jobs:
             throw Error("Target is not the expected production D1 binding.");
           }
           const vars = config.vars || {};
-          for (const name of ["GAME_4X_SYSTEMS_ENABLED","LEVEL_PACKS_ENABLED",
+          // DV-11 (08/12/2026): GAME_4X_SYSTEMS_ENABLED is live-approved
+          // production state (the file now records the live "true"). Refusing
+          // it here would block every deploy of the live configuration — and
+          // the old gate did worse: it verified the file said "false" and then
+          // deployed the file, which would have switched live 4X off. Only
+          // the commercial flags must stay closed in a code-only deploy.
+          for (const name of ["LEVEL_PACKS_ENABLED",
              "LEVEL_PACKS_PUBLIC_ENABLED","LEVEL_PACKS_PROPOSED_PRICES_APPROVED"]) {
             if (vars[name] !== "false") throw Error("Unsafe feature flag in deployment: " + name);
           }
           if (vars.ENVIRONMENT !== "production") throw Error("Expected production environment.");
-          console.log("Production binding verified; 4X and commercial flags remain disabled.");
+          console.log("Production binding verified; 4X matches live production and commercial flags remain disabled.");
           JS
 
       - name: Testar regras de jogo e migracoes apenas no D1 local

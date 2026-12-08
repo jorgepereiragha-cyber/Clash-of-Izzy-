@@ -4,11 +4,15 @@ import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 
-test("production 4X and level-pack gates remain explicit string false until release approval", async () => {
+test("production 4X matches live production and level-pack gates remain explicit string false", async () => {
   const config = JSON.parse(await read("wrangler.jsonc"));
   assert.equal(config.vars.ENVIRONMENT, "production");
+  // DV-11 (08/12/2026): 4X is live-approved production state; the file
+  // records "true" so a redeploy cannot switch it off. Only the level-pack
+  // (commercial) gates must stay disabled as strings.
+  assert.equal(config.vars.GAME_4X_SYSTEMS_ENABLED, "true",
+    "GAME_4X_SYSTEMS_ENABLED must match live production");
   for (const name of [
-    "GAME_4X_SYSTEMS_ENABLED",
     "LEVEL_PACKS_ENABLED",
     "LEVEL_PACKS_PUBLIC_ENABLED",
     "LEVEL_PACKS_PROPOSED_PRICES_APPROVED"

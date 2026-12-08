@@ -58,7 +58,7 @@ test("Login Google no APK nao tenta interpretar URL ausente do WebView", () => {
 test("Candidato 2.0.1 atualiza 2.0.0 sem alterar identidade nem certificado", () => {
   assert.match(candidate, /ANDROID_VERSION_CODE: "5"/);
   assert.match(candidate, /ANDROID_VERSION_NAME: "2.0.1"/);
-  assert.ok(candidate.includes("application-label:'GOAT 23'"));
+  assert.ok(candidate.includes("application-label:'Clash of Izzy'"));
   assert.match(candidate, /apk\.provenance\.txt/);
   assert.match(candidate, /ANDROID_RELEASE_CERT_SHA256/);
 });

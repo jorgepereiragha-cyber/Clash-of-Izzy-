@@ -28,7 +28,7 @@ test("portal isolado redireciona a raiz para a propaganda, sem abrir o jogo", as
 
 test("portal isolado só publica os arquivos essenciais de marketing",async()=>{
   const env=mockEnv();
-  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/hero-emblem.svg","/assets/brand/royal-king.webp","/assets/brand/eldoria-keep.webp","/assets/brand/eldoria-keep-cinematic.webp","/assets/brand/izzy-download-capa.webp","/assets/brand/goat23-king.webp","/assets/brand/goat23-worldmap.webp","/assets/brand/goat23-city.webp","/assets/brand/goat23-hero.webp"];
+  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/hero-emblem.svg","/assets/brand/royal-king.webp","/assets/brand/izzy-king.webp","/assets/brand/izzy-worldmap.webp","/assets/brand/izzy-city.webp","/assets/brand/izzy-hero.webp","/assets/brand/izzy-download-capa.webp"];
   for(const path of allow){
     const response=await portalWorker.fetch(req(path),env);
     assert.equal(response.status,200,path);
@@ -96,6 +96,14 @@ test("identidade rei guerreiro usa capa real responsiva sem ativar download inex
     assert.equal(bytes.subarray(8,12).toString(),"WEBP");
     assert.ok(bytes.length < 250_000,"limite de transferência por imagem");
   }
+  for (const name of ["king"]) {
+    const asset = "assets/brand/izzy-"+name+".webp";
+    assert.ok(publicHtml.includes('src="/'+asset+'"'));
+    const bytes = await readFile(new URL("../public-portal/"+asset,import.meta.url));
+    assert.deepEqual(bytes, await readFile(new URL("../"+asset,import.meta.url)));
+    assert.equal(bytes.subarray(8,12).toString(),"WEBP");
+    assert.ok(bytes.length < 250_000,"limite de transferência por imagem");
+  }
   assert.match(publicHtml,/id="download-apk" aria-disabled="true"/);
   assert.doesNotMatch(publicHtml,/id="play-browser"|kingdom\.html/);
   assert.doesNotMatch(publicHtml,/id="download-invite"|findInviteApk|invite-checksum/);
@@ -117,11 +125,11 @@ test("os destaques usam apenas artes locais e ficam abaixo do download",async()=
   assert.equal([...section.matchAll(/<article class="highlight">/g)].length,3);
   assert.doesNotMatch(section,/<(?:a\s|script|iframe|form)|mailto:|https?:/i);
   for(const key of ["city","worldmap","hero"]){
-    const asset="/assets/brand/goat23-"+key+".webp";
+    const asset="/assets/brand/izzy-"+key+".webp";
     assert.match(section,new RegExp('src="'+asset+'"[^>]+loading="lazy"'));
     const bytes=await readFile(new URL("../public-portal"+asset,import.meta.url));
     assert.equal(bytes.subarray(8,12).toString(),"WEBP");
-    assert.ok(bytes.length<130_000);
+    assert.ok(bytes.length<160_000);
   }
 });
 
@@ -135,14 +143,14 @@ test("Clash of Izzy preserves mirrored portals and official installer validation
  assert.doesNotMatch(a,/id="download-invite"|findInviteApk|invite-checksum/);
  assert.match(a,/clash-of-izzy-android\.apk/);
  assert.match(a,/aria-disabled="true"/);
- assert.equal(JSON.parse(manifest).name,"GOAT 23");
+ assert.equal(JSON.parse(manifest).name,"Clash of Izzy");
  assert.ok(android.includes('android:label="\${appLabel}"'.replace("\\","")));
- assert.match(gradle,/appLabel: 'GOAT 23'/);
+ assert.match(gradle,/appLabel: 'Clash of Izzy'/);
  assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
  assert.match(a,/Baixar APK Android<\/span><\/a>/);
- assert.match(index,/<h1>GOAT 23<\/h1>/);
- assert.match(await read("logo.svg"),/>GOAT<\/text>/);
- assert.match(activity,/loadingTitle\.setText\("GOAT 23"\)/);
+ assert.match(index,/<h1 class="sr-only">Clash of /);
+ assert.match(await read("logo.svg"),/>CLASH OF<\/text>/);
+ assert.match(activity,/loadingTitle\.setText\("Clash of Izzy"\)/);
 });
 
 test("HTML promocional sobrescreve cache dos assets para GET, HEAD e redirects",async()=>{

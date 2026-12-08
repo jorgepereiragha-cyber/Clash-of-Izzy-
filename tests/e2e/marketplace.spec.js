@@ -84,9 +84,9 @@ test("Mercador, Loja de Heróis e aceleradores funcionam no viewport Android", a
   await page.goto("/market.html");
   await expect(page.getByRole("heading", { name: "Mercador do reino", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Loja de Heróis", exact: true })).toBeVisible();
-  await expect(page.locator(".market-heading")).toHaveCSS("background-image",/goat23-city\.webp/);
-  await expect(page.locator("#hero-shop .section-heading")).toHaveCSS("background-image",/goat23-hero\.webp/);
-  for(const asset of ["goat23-city.webp","goat23-hero.webp"]){
+  await expect(page.locator(".market-heading")).toHaveCSS("background-image",/izzy-city\.webp/);
+  await expect(page.locator("#hero-shop .section-heading")).toHaveCSS("background-image",/izzy-hero\.webp/);
+  for(const asset of ["izzy-city.webp","izzy-hero.webp"]){
     const response=await page.request.get("/assets/brand/"+asset);
     expect(response.ok()).toBe(true);
     expect((await response.body()).subarray(8,12).toString("ascii")).toBe("WEBP");
