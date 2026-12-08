@@ -116,3 +116,10 @@ test("beta keeps the active model manifest while excluding the public PWA manife
   const manifest = JSON.parse(await readFile(new URL("../assets/3d/manifest.json", import.meta.url), "utf8"));
   assert.ok(manifest && Object.keys(manifest).length > 0);
 });
+
+
+test("unused prototype monster and VIP styles do not return to the public tree", async () => {
+  for (const path of ["styles/goat23-monstros.css", "styles/goat23-promo-vip50.css"]) {
+    await assert.rejects(readFile(new URL("../" + path, import.meta.url)), { code: "ENOENT" }, path);
+  }
+});

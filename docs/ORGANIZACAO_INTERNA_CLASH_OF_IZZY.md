@@ -18,3 +18,9 @@
 Para cada exclusão ou migração: registrar consumidor, referências, razão, diff, teste de regressão e rollback. Verificar CI do SHA exato, Preview isolado, caches, duas contas com coleta 5M e replay, D1, 900 CCU/24h, p95 ≤ 300 ms, erro < 0,1% e Android físico ≥ 30 FPS. Comercial continua desligado. Código aprovado em CI não equivale a deploy ou homologação remota.
 
 A auditoria inicial de inventário não equivale a uma prova de ausência de referências dinâmicas. Contratos legados restantes devem ser migrados com compatibilidade explícita, nunca substituídos globalmente por texto.
+
+## Revisão de estilos e interface
+
+- Removidos dois protótipos CSS sem importador localizado: fichas de monstros e promoção VIP 50%. Consultas pelos nomes dos arquivos e seletores, conferência das páginas de reino, mapa, eventos, equipamentos e mercado, Service Worker e módulos de monstros/promoção não encontraram consumidores ativos. O Git preserva os originais para eventual reaproveitamento. Nenhuma regra de economia, catálogo, arte ou funcionalidade comercial foi excluída ou ativada.
+- Atualizada a identidade nos comentários dos estilos ativos de cenário, HUD e recrutamento. Os nomes de arquivo e seletores públicos permanecem nesta revisão para preservar caches/clientes antigos; substituição integral exige atualização coordenada do HTML, JS, SW e testes.
+- Teste de inventário impede a reintrodução dos dois protótipos como assets ativos. Esta revisão não comprova métricas de FPS nem ausência de consumidores externos.
