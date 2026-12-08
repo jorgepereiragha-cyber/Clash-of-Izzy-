@@ -3,17 +3,20 @@
 // operations see the same lock. Completion, return and global capacity integration
 // must be implemented before enabling any endpoint.
 import {rallyTravelSeconds} from "./rally.js";
+import {parseTroopUnits,troopKeyTypeExpr,troopKeyTierExpr} from "./troop-tiers.js";
 import {MAX_MARCH_CAPACITY} from "./march-capacity.js";
 import {expeditionHarvestEnabled} from "./resource-expedition-accounting.js";
 const TYPES=["militia","swordsman","spearman","archer","crossbowman","cavalry","knight","mage","catapult","ram","trebuchet"];
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Formação de expedição por pilha canônica "tipo:tier" (issue #746).
+// Chaves planas legadas valem T1; T20 é rejeitado. `types` é o número de
+// pilhas, usado como contagem esperada do débito atômico.
 export function canonicalExpeditionUnits(raw,capacity){
  if(!raw||typeof raw!=="object"||Array.isArray(raw)||!Number.isSafeInteger(capacity)||capacity<1||capacity>MAX_MARCH_CAPACITY)return null;
- const keys=Object.keys(raw);
- if(!keys.length||keys.some(key=>!TYPES.includes(key)||!Number.isSafeInteger(raw[key])||raw[key]<1))return null;
- const units=Object.fromEntries(TYPES.filter(key=>Object.hasOwn(raw,key)).map(key=>[key,raw[key]]));
+ const units=parseTroopUnits(raw,{maxPerStack:MAX_MARCH_CAPACITY,maxTotal:capacity});
+ if(!units)return null;
  const quantity=Object.values(units).reduce((sum,n)=>sum+n,0);
- return Number.isSafeInteger(quantity)&&quantity<=capacity?{json:JSON.stringify(units),types:keys.length,quantity}:null;
+ return {json:JSON.stringify(units),types:Object.keys(units).length,quantity};
 }
 export async function dispatchResourceExpedition(db,{kingdomId,nodeId,requestId,units,capacity,maxSlots,marchSpeedPercent=0,now=Math.floor(Date.now()/1000)}={}){
  // All capacity/speed arguments must come from the server, never the request body.
@@ -42,9 +45,9 @@ export async function dispatchResourceExpedition(db,{kingdomId,nodeId,requestId,
  if(travel===null||!Number.isSafeInteger(now+travel))return {ok:false,code:"INVALID_TRAVEL"};
  const {json,types}=formation;
  const results=await db.batch([
-  db.prepare(`UPDATE army_units SET quantity=quantity-CAST((SELECT value FROM json_each(?) WHERE key=unit_type) AS INTEGER)
-   WHERE kingdom_id=? AND tier=1 AND unit_type IN (SELECT key FROM json_each(?))
-   AND (SELECT COUNT(*) FROM json_each(?) r JOIN army_units a ON a.kingdom_id=? AND a.tier=1 AND a.unit_type=r.key WHERE a.quantity>=CAST(r.value AS INTEGER))=?
+  db.prepare(`UPDATE army_units SET quantity=quantity-CAST((SELECT value FROM json_each(?) WHERE ${troopKeyTypeExpr("key")}=unit_type AND ${troopKeyTierExpr("key")}=tier) AS INTEGER)
+   WHERE kingdom_id=? AND EXISTS(SELECT 1 FROM json_each(?) req WHERE ${troopKeyTypeExpr("req.key")}=army_units.unit_type AND ${troopKeyTierExpr("req.key")}=army_units.tier)
+   AND (SELECT COUNT(*) FROM json_each(?) r JOIN army_units a ON a.kingdom_id=? AND a.tier=${troopKeyTierExpr("r.key")} AND a.unit_type=${troopKeyTypeExpr("r.key")} WHERE a.quantity>=CAST(r.value AS INTEGER))=?
    AND EXISTS(SELECT 1 FROM kingdoms WHERE id=? AND map_x=? AND map_z=?)
    AND EXISTS(SELECT 1 FROM resource_nodes WHERE id=? AND map_x=? AND map_y=? AND occupied_by IS NULL AND reserved_by_rally IS NULL)
    AND NOT EXISTS(SELECT 1 FROM resource_expeditions WHERE kingdom_id=? AND request_id=?)
@@ -124,7 +127,7 @@ export async function settleEmptyResourceExpedition(db,{kingdomId,id,now=Math.fl
    AND NOT EXISTS(SELECT 1 FROM resource_nodes WHERE id=? AND reserved_by_rally=?)`)
    .bind(id,kingdomId,row.revision,now,row.units_json,row.node_id,"expedition:"+id),
   db.prepare(`INSERT INTO army_units(kingdom_id,unit_type,tier,quantity)
-   SELECT ?,key,1,CAST(value AS INTEGER) FROM json_each(?) WHERE changes()=1
+   SELECT ?,${troopKeyTypeExpr("key")},${troopKeyTierExpr("key")},CAST(value AS INTEGER) FROM json_each(?) WHERE changes()=1
    ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity`).bind(kingdomId,formation.json)
  ]);
  if(Number(result[0]?.meta?.changes)===1)return {ok:true,replayed:false};
@@ -159,7 +162,7 @@ export async function settleLoadedResourceExpedition(db,{kingdomId,id,now=Math.f
   db.prepare(`UPDATE kingdoms SET ${resource}=${resource}+?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND changes()=1`).bind(amount,kingdomId),
   db.prepare("INSERT INTO resource_ledger(kingdom_id,resource,amount,reason) SELECT ?,?,?,? WHERE changes()=1").bind(kingdomId,resource,amount,"expedition:"+id),
   db.prepare(`INSERT INTO army_units(kingdom_id,unit_type,tier,quantity)
-   SELECT ?,key,1,CAST(value AS INTEGER) FROM json_each(?) WHERE changes()=1
+   SELECT ?,${troopKeyTypeExpr("key")},${troopKeyTierExpr("key")},CAST(value AS INTEGER) FROM json_each(?) WHERE changes()=1
    ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity`).bind(kingdomId,formation.json)
  ]);
  if(Number(result[0]?.meta?.changes)===1)return {ok:true,replayed:false,resource,amount};
