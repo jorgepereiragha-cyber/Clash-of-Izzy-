@@ -5,7 +5,7 @@ export const PORTAL_ASSET_PATHS = Object.freeze([
   "/portal.html", "/apoie.html", "/favicon.svg",
   "/styles/coi-theme.css", "/assets/brand/hero-emblem.svg", "/assets/brand/royal-king.webp",
   "/assets/brand/eldoria-keep.webp", "/assets/brand/eldoria-keep-cinematic.webp",
-  "/assets/brand/goat23-king.webp", "/assets/brand/goat23-worldmap.webp", "/assets/brand/goat23-city.webp", "/assets/brand/goat23-hero.webp"
+  "/assets/brand/izzy-fortaleza.webp","/assets/brand/goat23-king.webp", "/assets/brand/goat23-worldmap.webp", "/assets/brand/goat23-city.webp", "/assets/brand/goat23-hero.webp"
 ]);
 const PUBLIC_FILES = new Set([...PORTAL_ASSET_PATHS, "/portal", "/apoie"]);
 const publicHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };

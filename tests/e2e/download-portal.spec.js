@@ -12,6 +12,17 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
   await page.goto("/");
   await expect(page).toHaveURL(/\/portal(?:\.html)?$/);
   await expect(page.locator("h1")).toContainText("Clash of Izzy");
+  const links = page.getByRole("navigation", {name:"Identidade do site"}).getByRole("link");
+  await expect(links).toHaveCount(1);
+  await expect(links).toHaveText("Clash of Izzy");
+  const illustration = await page.locator("header.hero img").evaluate(async image => {
+    await image.decode();
+    return {url:image.currentSrc, width:image.naturalWidth, topGap:image.getBoundingClientRect().top-image.closest(".hero").getBoundingClientRect().top};
+  });
+  expect(illustration.url).toContain("/assets/brand/izzy-fortaleza.webp");
+  expect(illustration.width).toBeGreaterThan(1000);
+  expect(Math.abs(illustration.topGap)).toBeLessThanOrEqual(2);
+
   await expect(page.locator(".tagline")).toHaveCount(0);
   await expect(page.locator("#download-apk")).toHaveText("Baixar APK Android");
   for(const id of ["download-apk"]) {

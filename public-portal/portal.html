@@ -11,22 +11,25 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Clash of Izzy — O Reino no Seu Celular">
 <meta name="twitter:description" content="Estratégia medieval 4X para Android. Acompanhe o lançamento do APK oficial.">
-<meta name="twitter:image" content="https://clash-of-izzy-portal.jorgepereiragha.workers.dev/assets/brand/goat23-king.webp">
+<meta name="twitter:image" content="https://clash-of-izzy-portal.jorgepereiragha.workers.dev/assets/brand/izzy-fortaleza.webp">
 <link rel="canonical" href="https://clash-of-izzy-portal.jorgepereiragha.workers.dev/portal.html">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://clash-of-izzy-portal.jorgepereiragha.workers.dev/assets/brand/goat23-king.webp">
+<meta property="og:image" content="https://clash-of-izzy-portal.jorgepereiragha.workers.dev/assets/brand/izzy-fortaleza.webp">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="preload" href="/assets/brand/goat23-king.webp" as="image" type="image/webp">
+<link rel="preload" href="/assets/brand/izzy-fortaleza.webp" as="image" type="image/webp">
 <link rel="stylesheet" href="/styles/coi-theme.css">
 <title>Clash of Izzy — O Reino no Seu Celular | APK Android</title>
 <style>
 :root{color-scheme:dark;--gold:#f5d893;--paper:#f3efdf;--line:#5a5235}
 *{box-sizing:border-box}
 body{margin:0;background:#111810;color:var(--paper);font:1rem/1.5 system-ui,sans-serif}
-main{width:min(74rem,calc(100% - 2rem));margin:clamp(1rem,4vw,3rem) auto}
+.site-nav{width:min(74rem,calc(100% - 2rem));margin:0 auto;padding:1rem 0 .75rem;border-bottom:1px solid var(--line)}
+.site-nav a{display:inline-flex;align-items:center;min-height:44px;color:var(--gold);font:700 1.25rem Georgia,serif;text-decoration:none}
+.site-nav a:focus-visible{outline:2px solid var(--gold);outline-offset:5px}
+main{width:min(74rem,calc(100% - 2rem));margin:clamp(1rem,4vw,2rem) auto}
 .hero{position:relative;isolation:isolate;display:grid;align-items:end;min-height:clamp(28rem,66vw,40rem);overflow:hidden;border:1px solid var(--line);border-radius:1.15rem;background:#1b2215}
-.hero img{position:absolute;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:52% 36%}
-.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#0c130c 0%,#0c130cde 20%,transparent 75%)}
+.hero img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:52% 36%}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#0c130c 0%,#0c130cde 25%,transparent 75%),linear-gradient(90deg,#0c130c55,transparent 70%)}
 .intro{padding:clamp(1.3rem,6vw,4rem);max-width:38rem}
 h1{margin:0;color:var(--gold);font:bold clamp(2.35rem,8vw,6rem)/1 Georgia,serif;letter-spacing:-.045em}
 .intro p{margin:.65rem 0 1.2rem;font-size:clamp(1rem,2vw,1.25rem)}
@@ -38,7 +41,7 @@ figure{margin:0;border:1px solid var(--line);border-radius:.8rem;overflow:hidden
 figure img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}
 figcaption{padding:.7rem .9rem}
 footer{text-align:center;color:#cfc6a9;padding:1.65rem 0 .5rem}
-@media(max-width:44rem){.gallery{grid-template-columns:1fr}.hero img{object-position:50% 30%}}
+@media(max-width:44rem){.gallery{grid-template-columns:1fr}.hero img{object-position:67% 30%}}
 
 .download[aria-disabled="true"]{background:#303a2e;color:#eee6d4;cursor:default}
 .status,.actions .checksum{font-size:.875rem}
@@ -48,12 +51,13 @@ footer{text-align:center;color:#cfc6a9;padding:1.65rem 0 .5rem}
 </style>
 </head>
 <body>
+<nav class="site-nav" aria-label="Identidade do site"><a href="/portal.html">Clash of Izzy</a></nav>
 <main>
 <header class="hero">
-<img src="/assets/brand/goat23-king.webp" alt="Rei de armadura dourada diante de seu exército e de um dragão." fetchpriority="high">
+<picture><source type="image/webp" srcset="/assets/brand/izzy-fortaleza.webp"><img src="/assets/brand/goat23-king.webp" alt="" fetchpriority="high"></picture>
 <div class="intro">
 <h1>Clash of <span class="golden">Izzy</span></h1>
-<p>Estratégia medieval para Android.</p>
+<p>Construa seu reino, lidere suas tropas e dispute o trono. Estratégia medieval para Android.</p>
 <div class="actions">
       <a class="download" id="download-apk" aria-disabled="true" aria-label="Baixar APK Android" tabindex="-1">Baixar APK Android</a>
       <p class="status" id="download-status" role="status" aria-live="polite">A versão ainda não foi verificada.</p>
@@ -65,6 +69,7 @@ footer{text-align:center;color:#cfc6a9;padding:1.65rem 0 .5rem}
 </header>
 <section aria-labelledby="arte">
 <h2 id="arte">Artes do reino</h2>
+<p>Ilustrações do universo de Clash of Izzy.</p>
 <div class="gallery">
 <figure><img src="/assets/brand/goat23-worldmap.webp" alt="Mapa ilustrado com montanhas, rio e castelos." loading="lazy"><figcaption>Mapa do mundo</figcaption></figure>
 <figure><img src="/assets/brand/goat23-city.webp" alt="Cidade medieval com muralhas, rio e ponte." loading="lazy"><figcaption>Cidade</figcaption></figure>
