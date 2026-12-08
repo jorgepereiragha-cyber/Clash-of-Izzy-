@@ -212,6 +212,7 @@ jobs:
           for k in keys:
               assert c["vars"][k]=="true"
               c["vars"][k]="true"
+          assert c["vars"]["CIVILIZATION_ENABLED"]=="true","Perfil de civilizacoes divergente"
           for k in """COMMERCIAL_SALES_ENABLED MP_PAYMENTS_ENABLED LEVEL_PACKS_ENABLED LEVEL_PACKS_PUBLIC_ENABLED LEVEL_PACKS_PROPOSED_PRICES_APPROVED NUBANK_PIX_ENABLED NUBANK_PIX_RECEIVER_VERIFIED""".split():
               assert c["vars"][k]=="false"
           c["vars"]["PRODUCTION_MAINTENANCE_MODE"]="true"
@@ -247,6 +248,11 @@ jobs:
               return rows[0]["results"]
           assert request("")["uuid"]==uuid
           expected={p.name for p in pathlib.Path("migrations").glob("*.sql") if int(p.name[:4])<=53 and int(p.name[:4]) not in (42,43,44)}
+          # Live D1 contains these two recovered names in addition to the original baseline.
+          # Never accept other files by numeric prefix (0054 pity and 0057 are distinct).
+          known_production_history={"0054_civilizations.sql","0055_mailbox_hunt_loot.sql"}
+          assert all(pathlib.Path("migrations",name).is_file() for name in known_production_history),"Arquivos DV-10 ausentes"
+          expected.update(known_production_history)
           history=[r["name"] for r in query("SELECT name FROM d1_migrations ORDER BY id")]
           assert len(history)==len(expected) and set(history)==expected,"Historico divergente"
           local=sqlite3.connect(":memory:")
