@@ -28,3 +28,7 @@ A auditoria inicial de inventário não equivale a uma prova de ausência de ref
 ## Revisão do pacote promocional — 08/12/2026
 
 Removidas seis cópias de arte do host promocional isolado (777.175 bytes): emblema e cinco WebP da apresentação substituída. Não referenciadas pelo HTML, CSS ou favicon atuais do portal isolado. A arte social usada na página de apoio permanece. Originais do jogo e histórico Git preservados até auditoria dos demais consumidores. Inventário e testes de isolamento exigem a ausência das seis rotas. Diretrizes anteriores de identidade foram substituídas por `DECISOES_CLASH_OF_IZZY.md`; registros históricos não são fonte de requisitos atuais. Nenhum gate comercial ou operacional foi alterado.
+
+## Inventário controlado de nomes técnicos
+
+Quatro caminhos internos foram renomeados sem mudar seus blobs: dois registros visuais e dois testes de identidade. Os demais 40 caminhos de nome histórico estão classificados no teste `tests/project-identity-inventory.test.js` por operação, assets, documentação, runtime e regressões. O teste bloqueia novos caminhos com identidade descontinuada e a reintrodução dos quatro caminhos retirados. As exceções são transitórias, não constituem projetos ativos e devem diminuir com migração comprovada; não autorizam exclusão de dados, rotas, checks ou componentes utilizados. Busca por referências na branch padrão não substitui a validação do SHA candidato.
