@@ -1,0 +1,23 @@
+name: Izzy capacity evidence validator (offline)
+on:
+  push:
+    branches: [izzy/verificar-provas-capacidade-900]
+    paths:
+      - 'scripts/capacity-evidence-*.mjs'
+      - 'tests/capacity-evidence-gate.test.js'
+      - '.github/workflows/capacity-evidence-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline-evidence-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test capacity evidence and 24-hour qualification without network or credentials
+        run: node --test tests/capacity-evidence-gate.test.js
