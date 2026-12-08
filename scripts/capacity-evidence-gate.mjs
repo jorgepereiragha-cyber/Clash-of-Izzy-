@@ -14,6 +14,8 @@ export function readCapacityConfig(env={}){
  if(settlements!==Math.ceil(players/6)||reconnects!==players/2||seconds<minimumSeconds||seconds>maximumSeconds)throw Error("Invalid or weakened stage gate");
  const sha=env.EXPECTED_SHA,database=env.EXPECTED_BETA_UUID;
  if(!/^[a-f0-9]{40}$/.test(sha??"")||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(database??""))throw Error("Exact approved SHA and beta UUID required");
+ // The evidence target must never be the known production or shared Preview D1.
+ if(new Set(["7e63af59-d9ff-4159-a9cf-b02e35b92605","6674c0ac-3636-4e57-bff8-23cf60ab9637"]).has(database.toLowerCase()))throw Error("Production or shared Preview UUID cannot qualify isolated beta capacity");
  const heartbeatP95=read("HEARTBEAT_P95_MS",300),heartbeatP99=read("HEARTBEAT_P99_MS",600);
  if(heartbeatP95<1||heartbeatP95>300||heartbeatP99<heartbeatP95||heartbeatP99>600)throw Error("Invalid heartbeat SLO");
  return {players,settlements,reconnects,seconds,sha,database,heartbeatP95,heartbeatP99};
