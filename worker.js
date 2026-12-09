@@ -18,7 +18,7 @@ import { simulateBattle, calculateMarchDuration, applyTierLosses, combatRulesVer
 import { parseTroopUnits, readPersistedTroopUnits, troopUnitsToRows, troopKeyTypeExpr, troopKeyTierExpr } from "./troop-tiers.js";
 import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,hospitalHealCost,hospitalAdmission } from "./hospital-policy.js";
 import { scienceEnabled,SCIENCE_CATALOG,sciencePercent,scienceRequirement,scienceDuration,scienceView,scienceUpgradeCost,hospitalScienceCapacity,imperialScienceCap,imperialCombatBonuses } from "./castle-science.js";
-import { HERO_TEMPLATES, HERO_RARITY, HERO_STAR_COST, HERO_SUMMON_RARITY_ODDS, heroView, getHeroCombatBonuses, getHeroSummonOdds, resolveHeroPortrait } from "./hero-catalog.js";
+import { HERO_TEMPLATES, HERO_RARITY, HERO_STAR_COST, HERO_SUMMON_RARITY_ODDS, heroView, getHeroCombatBonuses, getHeroSummonOdds, getStandardHeroSummonPool, resolveHeroPortrait } from "./hero-catalog.js";
 import { ANGEL_DEATH_EVENT, getAngelDeathWeekendWindow, simulateAngelDeathAttack, angelDeathRewardForRank, sameAngelDeathAttackUnits } from "./angel-death-event.js";
 import { consumeRateLimit } from "./api-rate-limit.js";
 import { buildTrigramSearchQuery, fuzzyTokenDistance } from "./search-ranking.js";
@@ -1745,9 +1745,9 @@ async function gameAction(env,playerId,body){
       // e só quando nenhuma anterior foi roxa ou dourada. A promoção nunca vira
       // dourado e nunca toca no contador de pity.
       if(quantity===10&&i===quantity-1&&!hasPurpleOrBetter&&rarity!=="gold")rarity="purple";
-      const pool=Object.entries(HERO_TEMPLATES).filter(([,hero])=>hero.rarity===rarity&&hero.status!=="design");
+      const pool=getStandardHeroSummonPool(rarity);
       if(!pool.length)throw new Error("Nenhum herói disponível para a raridade sorteada.");
-      const pick=Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*pool.length),heroKey=pool[pick][0];
+      const pick=Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*pool.length),heroKey=pool[pick];
       const duplicate=owned.has(heroKey),fragmentGain=HERO_RARITY[rarity].fragments;
       if(rarity==="gold"){hasGold=true;afterLastGold=0;sinceGold=0;}
       else{sinceGold++;afterLastGold++;}

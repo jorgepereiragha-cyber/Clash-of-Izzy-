@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   HERO_TEMPLATES, HERO_RARITY, HERO_STAR_COST, HERO_SUMMON_RARITY_ODDS,
-  heroView, getHeroSummonOdds, resolveHeroPortrait, getHeroEvolution,
+  heroView, getHeroSummonOdds, getStandardHeroSummonPool, resolveHeroPortrait, getHeroEvolution,
   heroEvolutionMultiplier,
 } from "../hero-catalog.js";
 import { HERO_DESIGN_REGISTRY, getDesignHero } from "../hero-catalog-design.js";
@@ -26,6 +26,24 @@ test("catálogo completo: 77 templates, 65 invocáveis, 12 deuses em desenho", (
     ["white", 55, 18], ["blue", 30, 18], ["purple", 13, 18], ["gold", 2, 11],
   ]);
   assert.equal(HERO_SUMMON_RARITY_ODDS.white + HERO_SUMMON_RARITY_ODDS.blue + HERO_SUMMON_RARITY_ODDS.purple + HERO_SUMMON_RARITY_ODDS.gold, 100);
+});
+
+test("convocação e probabilidades usam o mesmo pool, sem deuses em proposta ou Valhalla", () => {
+  const seasonal = ["odin_awakened", "thor_ragnarok", "freya_vanir", "loki_chaos", "valhalla_king"];
+  const planned = new Set([...design.map(([key]) => key), ...seasonal, ...Object.keys(HERO_DESIGN_REGISTRY)]);
+  const seen = new Set();
+  for (const { rarity, heroCount } of getHeroSummonOdds()) {
+    const keys = getStandardHeroSummonPool(rarity);
+    assert.deepEqual(keys, playable.filter(([, hero]) => hero.rarity === rarity).map(([key]) => key));
+    assert.equal(keys.length, heroCount);
+    assert.ok(Object.isFrozen(keys));
+    for (const key of keys) {
+      assert.ok(!planned.has(key) && !seen.has(key), key);
+      seen.add(key);
+    }
+  }
+  assert.equal(seen.size, 65);
+  assert.deepEqual(getStandardHeroSummonPool("unknown"), []);
 });
 
 test("nenhum nome, título, habilidade ou vetor de atributos se repete", () => {
