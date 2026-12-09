@@ -70,15 +70,32 @@ test("worker hero_summon valida requestId, consulta o registro e guarda o débit
   assert.ok(!summon.includes(".run()"));
 });
 
-test("cliente envia requestId único por tentativa de invocação", async () => {
+test("cliente reusa o mesmo requestId no reenvio da mesma tentativa de invocação", async () => {
   for (const file of ["../market.js", "../equipment-system.js"]) {
     const client = await readFile(new URL(file, import.meta.url), "utf8");
-    assert.match(client, /type:"hero_summon",quantity:[^}]*requestId:crypto\.randomUUID\(\)/);
+    // Um requestId por tentativa, criado pelo helper — nunca um UUID novo
+    // direto no clique, senão o reenvio após timeout vira outra compra.
+    assert.match(client, /function summonRequestId\(quantity\)/);
+    assert.match(client, /coi_hero_summon_pending/);
+    assert.match(client, /sessionStorage\.getItem\(SUMMON_PENDING_KEY\)/);
+    assert.match(client, /sessionStorage\.setItem\(SUMMON_PENDING_KEY/);
+    assert.match(client, /function clearSummonPending\(\)/);
+    assert.match(client, /function isAmbiguousSummonError\(error\)/);
+    // request() classifica o erro HTTP para distinguir falha definitiva
+    // (4xx: nada aplicado) de ambígua (5xx/rede/timeout: pode ter aplicado).
+    assert.match(client, /error\.status=response\.status/);
+    assert.doesNotMatch(client, /type:"hero_summon"[^}]*requestId:crypto\.randomUUID\(\)/,
+      "invocação com UUID novo por clique: o reenvio debitaria de novo");
   }
   const market = await readFile(new URL("../market.js", import.meta.url), "utf8");
+  assert.match(market, /requestId:summonRequestId\(Number\(target\.dataset\.quantity\)\)/);
   assert.ok(!market.includes('type:"hero_summon",quantity:Number(target.dataset.quantity)}'),
     "market.js ainda tem invocação sem requestId");
   const equipment = await readFile(new URL("../equipment-system.js", import.meta.url), "utf8");
+  assert.match(equipment, /requestId:summonRequestId\(1\)/);
+  assert.match(equipment, /requestId:summonRequestId\(10\)/);
   assert.ok(!equipment.includes('type:"hero_summon",quantity:1}'),
+    "equipment-system.js ainda tem invocação sem requestId");
+  assert.ok(!equipment.includes('type:"hero_summon",quantity:10}'),
     "equipment-system.js ainda tem invocação sem requestId");
 });
