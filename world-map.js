@@ -5,7 +5,7 @@ import { throneVisualState, worldCastleTier, worldHomePosition, territoryRelatio
 import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom, tacticalWorldCoordinate, layoutTacticalMarkers, WORLD_MAP_ZOOM_LEVELS } from "./world-map-viewport.js";
 import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
-import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
+import { startRealtimePresence } from "./scripts/realtime-client.js";
 import { createOverflowPanel } from "./scripts/expedition-overflow-panel.js";
 
 const API = "/api";
@@ -791,7 +791,7 @@ function renderDetails() {
   }
   const resource = territory.territory_kind==="throne"?{icon:"👑",label:"Trono Imperial"}:(RESOURCE[territory.resource_type] || { icon: "📍", label: "Recurso" });
   const terrain = TERRAIN[territory.terrain] || { icon: "🗺️", label: "Terreno" };
-  const title=make("div",territory.territory_kind === "throne" ? "territory-title goat23-scene goat23-scene--throne" : "territory-title");
+  const title=make("div",territory.territory_kind === "throne" ? "territory-title izzy-scene izzy-scene--throne" : "territory-title");
   const resourceArt=territory.territory_kind!=="throne"&&territory.territory_kind!=="castle"?worldResourceArt(territory.resource_type,document):null;
   title.append(resourceArt||make("span","",resource.icon),document.createTextNode(territory.name));
   root.append(title);

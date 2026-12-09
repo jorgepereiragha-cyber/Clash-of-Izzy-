@@ -96,7 +96,7 @@ Arte original gerada para o GOAT 23, 07/12/2026 (sem referência a COK/mod):
 - `assets/art/heroes/goat23-kharzun-ventobravo.webp` — retrato de Kharzun Ventobravo (recorte inferior-direito da folha 2×2).
 - `assets/art/goat23-worldmap.webp` — mapa mundial (fundo de orientação).
 - `assets/art/goat23-city.webp` — cidade/castelo.
-- `assets/art/goat23-throne.webp` — Trono.
+- `assets/art/izzy-throne.webp` — Trono.
 
 ## Recrutamento de heróis (07/12/2026)
 

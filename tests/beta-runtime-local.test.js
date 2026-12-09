@@ -230,7 +230,7 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     // The fixture checks MIME, privacy, and exact HTTP bytes, not just file existence.
     await checkAsset("/world.html", /text\/html/i);
     await checkAsset("/equipment-ui.html", /text\/html/i);
-    await checkAsset("/styles/goat23-game-art.css", /text\/css/i);
+    await checkAsset("/styles/izzy-game-art.css", /text\/css/i);
     await checkAsset("/scripts/castle-skin-visuals.js", /javascript/i);
     await checkAsset("/scripts/world-monster-preview.js", /javascript/i);
     await checkAsset("/equipment-system.js", /javascript/i);

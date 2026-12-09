@@ -1,0 +1,111 @@
+/* Clash of Izzy art direction. All illustrations are existing official site art.
+   The scenic headers never replace the playable map or city render. */
+.izzy-game-art {
+  --goat-ink: #101a15;
+  --goat-panel: #18291f;
+  --goat-gold: #e8c676;
+  --goat-parchment: #fff1c9;
+  --goat-edge: #88724a;
+  background-color: var(--goat-ink);
+}
+.izzy-game-art .coi-global-nav { box-sizing: border-box; min-inline-size: 0; }
+.izzy-game-art .izzy-scene {
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem .9rem;
+  align-content: end;
+  align-items: end;
+  min-height: clamp(82px, 17vw, 150px);
+  padding: clamp(12px, 3vw, 22px);
+  margin-block: 0 .8rem;
+  border: 1px solid var(--goat-edge);
+  border-radius: 12px;
+  color: var(--goat-parchment);
+  background:
+    linear-gradient(90deg, #0c160fee 0%, #0c160faf 47%, #0c160f18 100%),
+    linear-gradient(0deg, #0c160fef 0%, transparent 70%),
+    var(--goat-scene) center var(--goat-image-y, 48%) / cover no-repeat,
+    var(--goat-panel);
+}
+.izzy-game-art .izzy-scene h1,
+.izzy-game-art .izzy-scene h2 {
+  margin: 0;
+  color: var(--goat-parchment);
+  letter-spacing: .02em;
+  text-shadow: 0 2px 4px #000;
+}
+.izzy-scene--city { --goat-scene: url("/assets/brand/izzy-city.webp"); --goat-image-y: 48%; justify-content: space-between; }
+.izzy-game-art .izzy-scene--world { --goat-scene: url("/assets/brand/izzy-worldmap.webp"); display: grid; }
+.izzy-scene--world > span { color: var(--goat-gold); font-size: .7rem; font-weight: 750; letter-spacing: .08em; }
+.izzy-scene--heroes { --goat-scene: url("/assets/brand/izzy-hero.webp"); --goat-image-y: 34%; }
+.izzy-scene--skins { --goat-scene: url("/assets/brand/izzy-city.webp"); --goat-image-y: 64%; }
+.izzy-scene--skins p,
+.izzy-scene--heroes .hero-roster-count { color: #fff4d9; }
+.izzy-game-art .izzy-scene--throne { --goat-scene: url("/assets/brand/izzy-king.webp"); --goat-image-y: 32%; font-size: clamp(17px, 4vw, 23px); }
+.izzy-game-art .coi-city-stage,
+.izzy-game-art #worldMap,
+.izzy-game-art .map-tactical-hud { border-color: var(--goat-edge); box-shadow: inset 0 0 0 1px #ead08130; }
+.izzy-game-art .hero-roster-section,
+.izzy-game-art .pantheon-skin-sets,
+.izzy-game-art .norse-skins { background: linear-gradient(150deg, #243728, #111e17); border-color: var(--goat-edge); }
+.izzy-game-art .hero-roster-card[data-hero-rarity] {
+  background:
+    radial-gradient(ellipse at 0% 0%, var(--hero-rarity-glow, #edd28533), transparent 65%),
+    linear-gradient(145deg, #26372a, #101c16);
+}
+.izzy-game-art .hero-roster-portrait { background: radial-gradient(ellipse, #42513b, #101a15 78%); }
+.izzy-game-art .hero-roster-name { color: var(--goat-parchment); }
+.izzy-game-art .coi-skin-art {
+  background: radial-gradient(ellipse at 50% 35%, #485541, #18291f 66%, #101a15);
+  border-color: var(--goat-edge);
+}
+.izzy-game-art .izzy-castle-skin-card,
+.izzy-game-art .norse-skin-card { background: linear-gradient(145deg, #2a3a2b, #16251c); }
+.izzy-game-art .izzy-castle-skin-card button:focus-visible,
+.izzy-game-art .coi-city-heading a:focus-visible { outline: 2px solid var(--goat-parchment); outline-offset: 2px; }
+/* In the desktop two-column layout, keep the heading compact so it
+   doesn't push the playable city and command controls down the page. */
+@media (min-width: 901px) {
+  .izzy-game-art .izzy-scene--city {
+    box-sizing: border-box;
+    min-height: 64px;
+    padding: 8px 16px;
+    margin-block-end: 6px;
+  }
+}
+@media (max-width: 420px) {
+  .izzy-game-art .izzy-scene { min-height: 82px; padding: 10px; gap: 6px; }
+  .izzy-game-art .izzy-scene--city a { min-height: 44px; display: inline-flex; align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .izzy-game-art .hero-roster-portrait { animation: none; }
+}
+
+/* The merchant uses the same art direction without changing server offers,
+   purchase controls, rarity outlines or the accessible mobile layout. */
+body.izzy-market {
+  background: radial-gradient(ellipse at 50% -20%, #344c36, var(--goat-ink) 58%, #080f0b);
+  --market-panel: var(--goat-panel);
+  --market-line: var(--goat-edge);
+  --market-gold: var(--goat-gold);
+  --market-muted: #d1dbc9;
+}
+.izzy-market .market-heading.izzy-scene { min-height: 132px; padding: clamp(14px, 4vw, 26px); }
+.izzy-market .izzy-scene--heroes p { color: var(--goat-parchment); }
+.izzy-market .market-section { background: linear-gradient(145deg, #243728, #111e17); }
+.izzy-market .market-tabs { background: #101a15f5; }
+.izzy-market .market-card:not([data-hero-rarity]) {
+  border-color: var(--goat-edge);
+  background: linear-gradient(145deg, #26372a, #101c16);
+}
+.izzy-market .wallet-card {
+  border-color: #88724a;
+  background: linear-gradient(145deg, #293b2d, #16241b);
+}
+.izzy-market .market-portrait { background: radial-gradient(ellipse, #42513b, #101a15 78%); }
+.izzy-market .market-back:focus-visible,
+.izzy-market #market-refresh:focus-visible {
+  outline: 2px solid var(--goat-parchment);
+  outline-offset: 3px;
+}

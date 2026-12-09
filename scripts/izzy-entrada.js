@@ -17,7 +17,7 @@
     { id: "E8", title: "A ciência", text: "Inicie a primeira pesquisa na Academia e resgate a recompensa do dia.", target: "#dailyRewardsPanel" },
   ];
   const KEY = "coi_entrada_step";
-  const root = document.getElementById("goat23Entrada");
+  const root = document.getElementById("izzyEntrada");
   if (!root) return;
   let step = 0;
   let dismissed = false;
@@ -38,14 +38,14 @@
     root.hidden = false;
     root.innerHTML = "";
     const card = document.createElement("div");
-    card.className = "goat23-entrada-card";
+    card.className = "izzy-entrada-card";
     const art = document.createElement("div");
-    art.className = "goat23-entrada-art";
+    art.className = "izzy-entrada-art";
     if (step === 0) art.style.backgroundImage = "url(/assets/art/entrada/izzy-entrada-splash.webp)";
     else if (item.art) art.style.backgroundImage = "url(" + item.art + ")";
-    else art.classList.add("goat23-entrada-art--sigla");
+    else art.classList.add("izzy-entrada-art--sigla");
     const copy = document.createElement("div");
-    copy.className = "goat23-entrada-copy";
+    copy.className = "izzy-entrada-copy";
     const kicker = document.createElement("small");
     kicker.textContent = "Jornada de entrada · " + item.id + " de E8";
     const title = document.createElement("h2");
@@ -56,7 +56,7 @@
     progress.max = FLOW.length; progress.value = step + 1;
     progress.setAttribute("aria-label", "Etapa " + (step + 1) + " de " + FLOW.length + " da entrada");
     const actions = document.createElement("div");
-    actions.className = "goat23-entrada-actions";
+    actions.className = "izzy-entrada-actions";
     const next = document.createElement("button");
     next.type = "button";
     next.textContent = step === FLOW.length - 1 ? "Entrar no reino" : "Continuar";

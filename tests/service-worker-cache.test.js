@@ -304,7 +304,7 @@ test("Clash of Izzy visual revision replaces old shell and runtime assets togeth
  await h.lifecycle("activate");
  assert.equal(h.stores.has("clash-of-izzy-shell-v88"),false);
  assert.equal(h.stores.has("clash-of-izzy-runtime-v1"),false);
- for(const path of ["/styles/goat23-game-art.css","/scripts/kingdom-entity-art-boot.js","/scripts/world-map-terrain.js","/styles/skin-art.css","/scripts/skin-art.js","/assets/art/skins/castle-previews.svg"]){
+ for(const path of ["/styles/izzy-game-art.css","/scripts/kingdom-entity-art-boot.js","/scripts/world-map-terrain.js","/styles/skin-art.css","/scripts/skin-art.js","/assets/art/skins/castle-previews.svg"]){
    assert.ok(h.stores.get(SHELL_CACHE).has(path),path);
    assert.equal((await h.dispatch(path)).result.status,200,path);
  }
