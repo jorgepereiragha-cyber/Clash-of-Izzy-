@@ -10,7 +10,39 @@
     }
     return "";
   }
-  const requestedSkinSearch=new URLSearchParams(location.search).get("search")||"";
+    const SUMMON_PENDING_KEY="coi_hero_summon_pending";
+    const SUMMON_UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    let summonPending=null;
+    function readSummonPending(){
+      if(summonPending&&SUMMON_UUID_RE.test(summonPending.requestId)&&(summonPending.quantity===1||summonPending.quantity===10))return summonPending;
+      try{
+        const saved=window.sessionStorage.getItem(SUMMON_PENDING_KEY);
+        if(!saved)return null;
+        const parsed=JSON.parse(saved);
+        if(parsed&&SUMMON_UUID_RE.test(parsed.requestId)&&(parsed.quantity===1||parsed.quantity===10)){summonPending=parsed;return parsed;}
+      }catch{}
+      return null;
+    }
+    function summonRequestId(quantity){
+      const pending=readSummonPending();
+      if(pending&&pending.quantity===quantity)return pending.requestId;
+      const next={requestId:crypto.randomUUID(),quantity};
+      summonPending=next;
+      try{window.sessionStorage.setItem(SUMMON_PENDING_KEY,JSON.stringify(next));}catch{}
+      return next.requestId;
+    }
+    function clearSummonPending(){
+      summonPending=null;
+      try{window.sessionStorage.removeItem(SUMMON_PENDING_KEY);}catch{}
+    }
+    function isAmbiguousSummonError(error){
+      if(error instanceof TypeError)return true;
+      if(error&&error.name==="AbortError")return true;
+      const status=Number(error&&error.status);
+      if(Number.isFinite(status))return status>=500;
+      return true;
+    }
+    const requestedSkinSearch=new URLSearchParams(location.search).get("search")||"";
   const normalizeSearch=value=>String(value||"").normalize("NFKD").replace(/[\p{M}]/gu,"").toLocaleLowerCase("pt-BR");
   const $=id=>document.getElementById(id);
   const fmt=value=>Number(value||0).toLocaleString("pt-BR");
@@ -40,7 +72,12 @@
   async function request(path,options={}){
     const response=await fetch(API+path,{...options,headers:{...(options.headers||{}),...(token?{Authorization:"Bearer "+token}:{})}});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error||"Falha ao sincronizar equipamentos.");
+    if(!response.ok){
+      const error=new Error(data.error||"Falha ao sincronizar equipamentos.");
+      error.status=response.status;
+      throw error;
+    }
+    
     return data;
   }
   function renderForge(){
@@ -662,17 +699,26 @@
       state=result.state;
       if(action.type==="hero_summon"){
         lastSummonResults=Array.isArray(result.battle?.summons)?result.battle.summons:[];
+        clearSummonPending();
         const status=$("hero-summon-status");
         if(status){
           const newCount=lastSummonResults.filter(item=>item.result_type==="new").length;
           const duplicateCount=lastSummonResults.length-newCount;
-          status.textContent="Convocação concluída: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s).";
+          status.textContent=result.duplicate
+              ?"Convocação recuperada sem nova cobrança: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s)."
+            :"Convocação concluída: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s).";
         }
       }else setStatus(success);
     }
     catch(error){
       if(action.type==="hero_summon"){
-        const status=$("hero-summon-status");if(status)status.textContent=error.message;
+        const status=$("hero-summon-status");
+        if(isAmbiguousSummonError(error){
+          if(status)status.textContent="A convocação pode não ter retornado. Toque em CONVOCAR novamente para conferir — a mesma tentativa será reutilizada sem nova cobrança.";
+        }else{
+          clearSummonPending();
+          if(status)status.textContent=error.message;
+        }
       }else setStatus(error.message,true);
       try{await refresh()}catch{}
     }
@@ -698,8 +744,8 @@
     $("equip-btn").addEventListener("click",()=>window.equipEquipment());
     $("unequip-btn").addEventListener("click",()=>window.unequipEquipment());
     $("claim-norse-collection").addEventListener("click",()=>window.claimNorseCollection());
-    $("hero-summon-one").addEventListener("click",()=>perform({type:"hero_summon",quantity:1,requestId:crypto.randomUUID()},"Convocação realizada."));
-    $("hero-summon-ten").addEventListener("click",()=>perform({type:"hero_summon",quantity:10,requestId:crypto.randomUUID()},"Convocação realizada."));
+    $("hero-summon-one").addEventListener("click",()=>perform({type:"hero_summon",quantity:1,requestId:summonRequestId(1)},"Convocação realizada."));
+    $("hero-summon-ten").addEventListener("click",()=>perform({type:"hero_summon",quantity:10,requestId:summonRequestId(10)},"Convocação realizada."));
     refresh().catch(error=>setStatus(error.message,true));
   });
 })();
