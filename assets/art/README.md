@@ -86,21 +86,21 @@ O mesmo catálogo define passivos de combate específicos por herói. Eles progr
 
 A convocação padrão usa 70% comum, 25% raro e 5% lendário. O pool atual possui quatro comuns, cinco raros e quatro lendários, correspondendo a 17,5%, 5% e 1,25% por herói, respectivamente. Uma convocação custa 100 gemas; dez custam 900. Repetições entregam 5, 15 ou 40 fragmentos conforme a raridade. Não há garantia de lendário em um número fixo de tentativas; heróis sazonais de Valhalla não fazem parte do sorteio padrão.
 
-## Pacote visual padrão COK (07/12/2026)
+## Direção visual do Clash of Izzy (07/12/2026)
 
-Arte original gerada para o GOAT 23, 07/12/2026 (sem referência a COK/mod):
+Arte original criada para o Clash of Izzy em 07/12/2026:
 
-- `assets/art/heroes/goat23-lyria-falcobruma.webp` — retrato de Lyria Falcobruma (recorte superior-esquerdo da folha 2×2).
-- `assets/art/heroes/goat23-arthelion-aurendal.webp` — retrato de Arthelion de Aurendal (recorte superior-direito da folha 2×2).
-- `assets/art/heroes/goat23-meridran-astrolume.webp` — retrato de Meridran Astrolume (recorte inferior-esquerdo da folha 2×2).
-- `assets/art/heroes/goat23-kharzun-ventobravo.webp` — retrato de Kharzun Ventobravo (recorte inferior-direito da folha 2×2).
-- `assets/art/goat23-worldmap.webp` — mapa mundial (fundo de orientação).
-- `assets/art/goat23-city.webp` — cidade/castelo.
-- `assets/art/goat23-throne.webp` — Trono.
+- `assets/art/heroes/izzy-lyria-falcobruma.webp` — retrato de Lyria Falcobruma (recorte superior-esquerdo da folha 2×2).
+- `assets/art/heroes/izzy-arthelion-aurendal.webp` — retrato de Arthelion de Aurendal (recorte superior-direito da folha 2×2).
+- `assets/art/heroes/izzy-meridran-astrolume.webp` — retrato de Meridran Astrolume (recorte inferior-esquerdo da folha 2×2).
+- `assets/art/heroes/izzy-kharzun-ventobravo.webp` — retrato de Kharzun Ventobravo (recorte inferior-direito da folha 2×2).
+- `assets/art/izzy-worldmap.webp` — mapa mundial (fundo de orientação).
+- `assets/art/izzy-city.webp` — cidade/castelo.
+- `assets/art/izzy-throne.webp` — Trono.
 
 ## Recrutamento de heróis (07/12/2026)
 
-Arte original gerada para o GOAT 23, 07/12/2026 (sem referência a COK/mod):
+Arte original criada para o Clash of Izzy em 07/12/2026:
 
 - `assets/art/goat23-altar-convocacao.webp` — Altar de Convocação.
 
