@@ -2,6 +2,7 @@ import {notifyWorldChanged} from "./scripts/world-notify.js";
 import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
 import { getPetBonuses } from "./pets.js";
 import {marchCapacityForKingdom,countTroops} from "./march-capacity.js";
+import {parseTroopUnits,parseTroopStackKey,troopKeyTypeExpr,troopKeyTierExpr} from "./troop-tiers.js";
 import {expeditionTroopSuffix,expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestEnabled,legacyGatherAdmissionBlocked} from "./resource-expedition-accounting.js";
 
 const UNIT_POWER=Object.freeze({
@@ -18,18 +19,14 @@ const rallyTroopsSql=rally=>`(SELECT COALESCE(SUM(CAST(t.value AS INTEGER)),0) F
 function reply(data,status=200){
  return Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 }
+// Formação de rally por pilha canônica "tipo:tier" (issue #746). Chaves
+// planas legadas valem T1; T20 é rejeitado. O teto total continua 200.000.
 function parseTroops(value){
- if(!value||typeof value!=="object"||Array.isArray(value))return null;
- const entries=Object.entries(value);
- if(!entries.length||entries.length>Object.keys(UNIT_POWER).length)return null;
- const troops={};let total=0;
- for(const [type,raw] of entries){
-  if(!Object.hasOwn(UNIT_POWER,type)||!Number.isSafeInteger(raw)||raw<1)return null;
-  total+=raw;if(total>MAX_TOTAL_TROOPS)return null;
-  troops[type]=raw;
- }
- return troops;
+ return parseTroopUnits(value,{maxPerStack:MAX_TOTAL_TROOPS,maxTotal:MAX_TOTAL_TROOPS});
 }
+// Crédito de retorno por pilha: o tipo e o tier saem da chave do JSON,
+// então uma guarnição T16 volta como T16 (nunca como T1).
+const RETURN_TROOPS_SQL="INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT CAST(o.key AS INTEGER),"+troopKeyTypeExpr("j.key")+","+troopKeyTierExpr("j.key")+",CAST(j.value AS INTEGER) FROM json_each(?,'$.owners') o,json_each(o.value) j WHERE changes()=1 ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity";
 async function validateMarchCapacity(env,kingdomId,troops){
  const capacity=await marchCapacityForKingdom(env.DB,kingdomId);
  const total=countTroops(troops);
@@ -41,7 +38,11 @@ async function validateMarchCapacity(env,kingdomId,troops){
  return null;
 }
 function troopPower(troops){
- return Object.entries(troops).reduce((sum,[type,count])=>sum+UNIT_POWER[type]*count,0);
+ // O poder usa o tier real da pilha (poder base x tier), como no combate.
+ return Object.entries(troops).reduce((sum,[key,count])=>{
+  const parsed=parseTroopStackKey(key);
+  return sum+(parsed?UNIT_POWER[parsed.unitType]*parsed.tier*count:0);
+ },0);
 }
 function resourceForNode(type){return NODE_RESOURCE[type]||null;}
 function betaFiveMillion(env){return env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true";}
@@ -65,21 +66,22 @@ async function kingdomForPlayer(env,publicPlayerId){
  ).bind(publicPlayerId).first();
  return row?Number(row.id):null;
 }
+// Débito atômico por pilha (tipo, tier): cada chave "tipo:tier" debita só
+// a sua linha em army_units, e a disponibilidade é conferida pilha a
+// pilha no mesmo UPDATE. Chaves planas legadas debitam T1.
 function withdrawalStatement(troopsJson,kingdomId,extraSql,extraBindings){
- const types=Object.keys(JSON.parse(troopsJson));
- const placeholders=types.map(()=>"?").join(",");
  const sql=`UPDATE army_units
- SET quantity=quantity-CAST(json_extract(?, '$."'||unit_type||'"') AS INTEGER)
- WHERE kingdom_id=? AND tier=1 AND unit_type IN (${placeholders})
+ SET quantity=quantity-CAST(json_extract(?,'$."'||unit_type||':'||tier||'"') AS INTEGER)
+ WHERE kingdom_id=? AND EXISTS(SELECT 1 FROM json_each(?) req WHERE ${troopKeyTypeExpr("req.key")}=army_units.unit_type AND ${troopKeyTierExpr("req.key")}=army_units.tier)
  AND ${extraSql}
  AND NOT EXISTS (
    SELECT 1 FROM json_each(?) requested
    LEFT JOIN army_units available
-     ON available.kingdom_id=? AND available.tier=1 AND available.unit_type=requested.key
+     ON available.kingdom_id=? AND available.tier=${troopKeyTierExpr("requested.key")} AND available.unit_type=${troopKeyTypeExpr("requested.key")}
    WHERE CAST(requested.value AS INTEGER)<1
       OR COALESCE(available.quantity,0)<CAST(requested.value AS INTEGER)
  )`;
- return {sql,bindings:[troopsJson,kingdomId,...types,...extraBindings,troopsJson,kingdomId]};
+ return {sql,bindings:[troopsJson,kingdomId,troopsJson,...extraBindings,troopsJson,kingdomId]};
 }
 async function loadNodes(env,kingdomId){
  const rows=await env.DB.prepare(
@@ -253,7 +255,7 @@ async function collectResources(env,kingdomId,body,returnTroops=false){
    env.DB.prepare("UPDATE resource_nodes SET occupied_by=NULL,occupation_start=NULL,garrison_json='{}',current_resources=?,last_regen=? WHERE id=? AND occupied_by=? AND reserved_by_rally IS NULL AND garrison_json=? AND occupation_start IS ? AND last_regen=? AND current_resources=?").bind(next,stockClock,nodeId,kingdomId,node.garrison_json,node.occupation_start,node.last_regen,node.current_resources),
    env.DB.prepare(`UPDATE kingdoms SET ${resource}=${resource}+?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND changes()=1`).bind(amount,kingdomId),
    env.DB.prepare("INSERT INTO resource_ledger(kingdom_id,resource,amount,reason) SELECT ?,?,?,? WHERE changes()=1").bind(kingdomId,resource,amount,"coleta e retorno: "+nodeId),
-   env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT CAST(o.key AS INTEGER),j.key,1,CAST(j.value AS INTEGER) FROM json_each(?,'$.owners') o,json_each(o.value) j WHERE changes()=1 ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity").bind(node.garrison_json)
+   env.DB.prepare(RETURN_TROOPS_SQL).bind(node.garrison_json)
   ]);
   if(Number(result[0]?.meta?.changes||0)!==1)return reply({error:"O estado do nó mudou; atualize e tente novamente."},409);
   return reply({success:true,collected:amount,resource_type:resource,returned:countTroops(owners.find(([id])=>Number(id)===kingdomId)?.[1]||{}),returned_allies:owners.filter(([id])=>Number(id)!==kingdomId).reduce((sum,[,troops])=>sum+countTroops(troops),0)});
@@ -302,7 +304,7 @@ async function recallNode(env,kingdomId,body){
  const result=await env.DB.batch([
   env.DB.prepare("UPDATE resource_nodes SET occupied_by=NULL,occupation_start=NULL,garrison_json='{}',current_resources=MIN(max_resources,current_resources+CAST(MAX(0,?-last_regen)*regen_rate/3600 AS INTEGER)),last_regen=MAX(last_regen,?) WHERE id=? AND occupied_by=? AND reserved_by_rally IS NULL AND garrison_json=?")
    .bind(now,now,nodeId,kingdomId,node.garrison_json),
-  env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT CAST(o.key AS INTEGER),j.key,1,CAST(j.value AS INTEGER) FROM json_each(?,'$.owners') o,json_each(o.value) j WHERE changes()=1 ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity").bind(node.garrison_json)
+  env.DB.prepare(RETURN_TROOPS_SQL).bind(node.garrison_json)
  ]);
  if(Number(result[0]?.meta?.changes||0)!==1)return reply({error:"O estado do nó mudou; atualize e tente novamente."},409);
  const returned=owners.find(([id])=>Number(id)===kingdomId)?.[1]||{};
@@ -338,7 +340,7 @@ export async function processDueRallies(env,batchSize=1){
    // it. Missing reservations can be legacy partial settlements: quarantine.
    const cancelled=await env.DB.batch([
     env.DB.prepare("UPDATE rallies SET status='cancelled' WHERE id=? AND status='marching' AND EXISTS(SELECT 1 FROM resource_nodes WHERE id=? AND reserved_by_rally=? AND occupied_by IS NOT NULL)").bind(rally.id,rally.target_id,rally.id),
-    env.DB.prepare("INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) SELECT CAST(o.key AS INTEGER),j.key,1,CAST(j.value AS INTEGER) FROM json_each(?,'$.owners') o,json_each(o.value) j WHERE changes()=1 ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity").bind(JSON.stringify({owners})),
+    env.DB.prepare(RETURN_TROOPS_SQL).bind(JSON.stringify({owners})),
     env.DB.prepare("UPDATE resource_nodes SET reserved_by_rally=NULL WHERE id=? AND reserved_by_rally=? AND changes()>0").bind(rally.target_id,rally.id)
    ]);
    if(cancelled[0]?.meta?.changes)changed=true;

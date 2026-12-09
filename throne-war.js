@@ -1,6 +1,7 @@
 // Rules for the Throne War. Dates are computed from the per-realm unlock
 // timestamp kept in D1; browser clocks do not authorize combat or coronations.
 import {marchCapacityForKingdom} from "./march-capacity.js";
+import {parseTroopUnits,parseTroopStackKey,troopKeyTypeExpr,troopKeyTierExpr} from "./troop-tiers.js";
 export const THRONE_SHIELD_DAYS=35;
 export const THRONE_PREPARATION_HOURS=24;
 export const THRONE_CONTEST_HOURS=8;
@@ -15,9 +16,11 @@ function throneTimestamp(value){
   if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/i.test(input))return NaN;
   return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(input)?input:input+"Z");
 }
+// Poder de cerco por unidade em T1; o poder real é base x tier (issue #746).
+// Mago: 7 — mesma proporção do combate (mago 12 / cavaleiro 14 x 8 do trono).
 export const THRONE_UNIT_POWER=Object.freeze({
   militia:1,swordsman:3,spearman:3,archer:3,cavalry:5,
-  knight:8,crossbowman:5,catapult:9,ram:8,trebuchet:12
+  knight:8,mage:7,crossbowman:5,catapult:9,ram:8,trebuchet:12
 });
 export function throneTimeline(openedAt,at=new Date()){
   const opened=throneTimestamp(openedAt);
@@ -41,26 +44,26 @@ export function throneTimeline(openedAt,at=new Date()){
     remainingSeconds:Math.max(0,Math.ceil((nextStageAt-now)/1000)),
     shielded:now<shieldEnd};
 }
+// Cerco por pilha canônica "tipo:tier" (issue #746): o poder é base x tier
+// e as baixas são debitadas da pilha certa. Chaves planas legadas valem
+// T1; T20 é rejeitado. O cerco continua exigindo 200 a 10.000 tropas.
 export function validateThroneArmy(raw){
   if(!raw||typeof raw!=="object"||Array.isArray(raw))throw Error("Selecione as tropas de cerco");
-  const entries=Object.entries(raw);
-  if(!entries.length||entries.length>10)throw Error("Formação de cerco inválida");
-  const army={};
+  const units=parseTroopUnits(raw,{maxPerStack:10000,maxTotal:10000});
+  if(!units)throw Error("Formação de cerco inválida");
   let quantity=0,power=0;
-  for(const [unit,value] of entries){
-    if(!Object.hasOwn(THRONE_UNIT_POWER,unit)||
-       !Number.isSafeInteger(value)||value<1||value>10000)
-      throw Error("Tropa ou quantidade inválida");
-    army[unit]=value;quantity+=value;power+=THRONE_UNIT_POWER[unit]*value;
+  for(const [key,value] of Object.entries(units)){
+    const parsed=parseTroopStackKey(key);
+    quantity+=value;power+=THRONE_UNIT_POWER[parsed.unitType]*parsed.tier*value;
   }
   if(quantity<200||quantity>10000)throw Error("O cerco exige de 200 a 10.000 tropas");
-  return {units:army,quantity,power};
+  return {units,quantity,power};
 }
 export function throneCombat(attackerPower,defenderPower){
   const attack=Number(attackerPower),defense=Number(defenderPower);
   if(!Number.isSafeInteger(attack)||!Number.isSafeInteger(defense)||
      attack<1||defense<1)throw Error("Poder de combate inválido");
-  return {won:attack>=defense,attackPower:attack,defenderPower:defense};
+  return {won:attack>=defense,attackerPower:attack,defenderPower:defense};
 }
 export function mayCoronate(throne,openedAt,now=new Date()){
   const cycle=Number(throne?.occupation_cycle);
@@ -160,10 +163,10 @@ export async function assaultThrone(env,kingdom,body,now=new Date()){
   // Phase, event cycle, ownership revision, replay ID, full troop availability,
   // and per-kingdom cooldown are validated on the server in the debit itself.
   const debit=env.DB.prepare(
-    "UPDATE army_units SET quantity=quantity-CAST((SELECT value FROM json_each(?) WHERE key=army_units.unit_type) AS INTEGER) "+
-    "WHERE kingdom_id=? AND tier=1 AND unit_type IN (SELECT key FROM json_each(?)) "+
-    "AND (SELECT COUNT(*) FROM json_each(?) req JOIN army_units u ON u.kingdom_id=? AND u.tier=1 "+
-      "AND u.unit_type=req.key AND u.quantity>=CAST(req.value AS INTEGER))=? "+
+    "UPDATE army_units SET quantity=quantity-CAST((SELECT value FROM json_each(?) WHERE "+troopKeyTypeExpr("key")+"=army_units.unit_type AND "+troopKeyTierExpr("key")+"=army_units.tier) AS INTEGER) "+
+    "WHERE kingdom_id=? AND EXISTS(SELECT 1 FROM json_each(?) req WHERE "+troopKeyTypeExpr("req.key")+"=army_units.unit_type AND "+troopKeyTierExpr("req.key")+"=army_units.tier) "+
+    "AND (SELECT COUNT(*) FROM json_each(?) req JOIN army_units u ON u.kingdom_id=? AND u.tier="+troopKeyTierExpr("req.key")+" "+
+      "AND u.unit_type="+troopKeyTypeExpr("req.key")+" AND u.quantity>=CAST(req.value AS INTEGER))=? "+
     "AND EXISTS(SELECT 1 FROM realm_thrones t WHERE t.realm_id=? AND t.revision=? "+
       "AND (t.crowned_cycle IS NULL OR t.crowned_cycle<>?) "+
       "AND datetime('now')>=datetime(?) AND datetime('now')<datetime(?)) "+
@@ -177,20 +180,20 @@ export async function assaultThrone(env,kingdom,body,now=new Date()){
     "casualties_json,attacker_power,defender_power,won) "+
     "SELECT ?,?,?,?,?,?,?,?,?,? WHERE changes()=?"
   ).bind(realmId,timeline.cycle,kingdomId,Number(membership.alliance_id),requestId,unitsJson,
-    lossesJson,combat.attackPower,combat.defenderPower,combat.won?1:0,types);
+    lossesJson,combat.attackerPower,combat.defenderPower,combat.won?1:0,types);
   const capture=env.DB.prepare(
     "UPDATE realm_thrones SET occupying_alliance_id=?,occupying_kingdom_id=?, "+
     "occupied_since=?,occupation_cycle=?,occupying_power=?,revision=revision+1 "+
     "WHERE realm_id=? AND revision=? AND ?=1 AND changes()=1 "+
     "AND EXISTS(SELECT 1 FROM throne_assaults WHERE kingdom_id=? AND request_id=?)"
   ).bind(Number(membership.alliance_id),kingdomId,timestamp,timeline.cycle,
-    combat.attackPower,realmId,Number(row.revision),combat.won?1:0,kingdomId,requestId);
+    combat.attackerPower,realmId,Number(row.revision),combat.won?1:0,kingdomId,requestId);
   const record=env.DB.prepare(
     "INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) "+
     "SELECT ?,'throne_assault',? WHERE changes()=1 AND EXISTS "+
     "(SELECT 1 FROM throne_assaults WHERE kingdom_id=? AND request_id=?)"
   ).bind(kingdomId,JSON.stringify({realmId,won:combat.won,cycle:timeline.cycle,
-    losses,attackerPower:combat.attackPower,defenderPower:combat.defenderPower}),kingdomId,requestId);
+    losses,attackerPower:combat.attackerPower,defenderPower:combat.defenderPower}),kingdomId,requestId);
   try{
     // Chain the fresh INSERT through its event record into capture. A historical
     // request_id must never authorize any new side effect on replay.

@@ -149,23 +149,23 @@ test("desbloqueios por tier: castelo crescente, Prestígio só em T11+, Academia
   }
 });
 
-test("T11–T19 marcadas como bloqueadas em combate (issue #746); T1–T10 ativas", () => {
-  assert.equal(TROOP_LIVE_COMBAT_MAX_TIER, 10);
+test("T1–T19 ativas em combate (issue #746); obter T11+ segue travado pela homologação", () => {
+  assert.equal(TROOP_LIVE_COMBAT_MAX_TIER, 19);
   assert.equal(TROOP_T11_19_HOMOLOGATION.issue, "#746");
   assert.equal(TROOP_T11_19_HOMOLOGATION.status, "pendente");
-  for (let tier = 1; tier <= 10; tier++) {
-    assert.equal(isCombatAllowed(tier), true);
+  for (let tier = 1; tier <= 19; tier++) {
+    assert.equal(isCombatAllowed(tier), true, "T" + tier);
     assert.equal(combatStatus(tier), "ativo");
     assert.equal(getTroop("militia", tier).combatAllowed, true);
     assert.equal(getTroop("militia", tier).combatBlockedReason, null);
+    assert.equal(getTroop("trebuchet", tier).combatAllowed, true);
   }
-  for (let tier = 11; tier <= 19; tier++) {
-    assert.equal(isCombatAllowed(tier), false, "T" + tier);
-    assert.equal(combatStatus(tier), "bloqueado_homologacao_pendente");
-    const entry = getTroop("trebuchet", tier);
-    assert.equal(entry.combatAllowed, false);
-    assert.match(entry.combatBlockedReason, /#746/);
-  }
+  // A evolução PARA T11+ continua exigindo a homologação (flag), mesmo com o combate ativo.
+  const blocked = canEvolve({ ...MAX_STATE, t11t19Homologated: false }, "knight", 10, 5);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.code, "T11_19_NOT_HOMOLOGATED");
+  const allowed = canEvolve(MAX_STATE, "knight", 10, 5);
+  assert.equal(allowed.ok, true);
 });
 
 test("bônus de % por tier é idêntico ao módulo troop-tier-bonuses.cjs", () => {

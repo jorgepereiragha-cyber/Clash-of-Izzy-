@@ -18,14 +18,14 @@
 //   (worker.js, TROOP_CAPACITY_PER_BARRACKS_LEVEL); 2 filas de treino;
 //   lote de 1 a 100 por ordem (worker.js, ação "train").
 //
-// REGRA DURA — T11–T19 EM COMBATE (issue #746):
-// O teto de combate ao vivo é T10 e vive em game-adapter.js (makeStack
-// recusa tier > 10). Este catálogo NÃO o remove nem o contorna: os tiers
-// 11–19 estão marcados como `combatStatus: "bloqueado_homologacao_pendente"`
-// e `combatAllowed: false`. O desbloqueio de combate das T11–T19 só pode
-// acontecer após homologação tier a tier na prévia (issue #746). A
-// evolução até T11+ também é travada por guarda de homologação no servidor
-// (ver integration/troop-worker-block.txt) — o catálogo só a descreve.
+// REGRA — T11–T19 EM COMBATE (issue #746):
+// O teto de combate ao vivo é T19 e vive em game-adapter.js (makeStack
+// usa o tier real, 1–19, e rejeita T20). Este catálogo espelha esse teto
+// em TROOP_LIVE_COMBAT_MAX_TIER. O que continua travado é a OBTENÇÃO de
+// T11+: a evolução até esses tiers exige a guarda de homologação no
+// servidor (flag TROOP_EVOLUTION_T11_19_ENABLED, ver
+// integration/troop-worker-block.txt) até a homologação tier a tier na
+// prévia — o catálogo só a descreve em TROOP_T11_19_HOMOLOGATION.
 //
 // NOMES: cada uma das 209 entradas (11 tipos × 19 tiers) tem um nome
 // distinto, formado por "<rótulo do tipo> <epíteto do tier>". Nenhum nome
@@ -43,8 +43,10 @@
 export const TROOP_CATALOG_VERSION = "1.0.0";
 export const TROOP_MIN_TIER = 1;
 export const TROOP_MAX_TIER = 19;
-// Teto de combate AO VIVO (game-adapter.js). Não mudar aqui.
-export const TROOP_LIVE_COMBAT_MAX_TIER = 10;
+// Teto de combate AO VIVO (game-adapter.js, makeStack). T1–T19 em combate;
+// T20 é rejeitado. A obtenção de T11+ continua guardada pela flag de
+// evolução (issue #746) e não muda aqui.
+export const TROOP_LIVE_COMBAT_MAX_TIER = 19;
 // Capacidade e filas — espelhos das constantes vivas do worker.js.
 export const TROOP_CAPACITY_PER_BARRACKS_LEVEL = 500;
 export const TRAINING_SLOTS = 2;
@@ -53,12 +55,14 @@ export const TRAINING_BATCH_MAX = 100;
 export const EVOLUTION_BATCH_MIN = 1;
 export const EVOLUTION_BATCH_MAX = 100;
 
-// Guarda de homologação das T11–T19 (issue #746).
+// Guarda de homologação das T11–T19 (issue #746). Ela trava a OBTENÇÃO
+// (evolução para T11+) até a homologação tier a tier na prévia; o código
+// de combate já aceita T1–T19 e só rejeita T20.
 export const TROOP_T11_19_HOMOLOGATION = Object.freeze({
   issue: "#746",
   status: "pendente",
-  combatStatus: "bloqueado_homologacao_pendente",
-  note: "T11–T19 catalogadas e persistíveis após a migração 0062, mas BLOQUEADAS em combate até homologação tier a tier na prévia. O desbloqueio de combate NÃO faz parte deste módulo.",
+  combatStatus: "ativo",
+  note: "T11–T19 catalogadas e persistíveis após a migração 0062; o combate aceita T1–T19. A evolução para T11+ continua travada pela flag TROOP_EVOLUTION_T11_19_ENABLED até homologação na prévia.",
 });
 
 // Epítetos de tier — um por tier, em progressão de patente a mito.
@@ -240,7 +244,7 @@ export function requiredFacilityLevel(tier) {
   return tier;
 }
 
-/** true quando o tier pode entrar em combate ao vivo (teto T10, issue #746). */
+/** true quando o tier pode entrar em combate ao vivo (teto T19, issue #746). */
 export function isCombatAllowed(tier) {
   return Number.isInteger(tier) && tier >= TROOP_MIN_TIER && tier <= TROOP_LIVE_COMBAT_MAX_TIER;
 }
@@ -517,7 +521,7 @@ function buildCatalog() {
         tierBonusPercent: bonus,
         combatAllowed: allowed,
         combatStatus: combatStatus(tier),
-        combatBlockedReason: allowed ? null : "T11–T19 bloqueadas em combate até homologação na prévia (issue #746).",
+        combatBlockedReason: allowed ? null : "Tier fora do teto de combate ao vivo (issue #746).",
         // Arte: símbolo SVG genérico por tipo (existe); WebP distinta por
         // tier NÃO existe — marcada em_producao, nunca fingida.
         art: Object.freeze({

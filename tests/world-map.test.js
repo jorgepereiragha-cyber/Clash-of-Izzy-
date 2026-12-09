@@ -52,8 +52,10 @@ test("strategic 3D world map and territory controls parse before deployment", ()
 });
 
 test("territory actions submit intent and troop quantities to the server API", () => {
-  for (const marker of ['request("/game/state")', 'request("/game/action"', 'type: "march"', 'targetId: target.id', 'marchType, units', 'selectedUnits[type] || 0', 'availableTypes.has(unitType)']) assert.ok(script.includes(marker), "missing march contract: " + marker);
-  assert.ok(script.includes('Number(unit.tier) === 1'));
+  // Contrato por pilha "tipo:tier" (issue #746): as chaves de selectedUnits
+  // são "tipo:tier" (ex.: "militia:16") e a disponibilidade é por pilha.
+  for (const marker of ['request("/game/state")', 'request("/game/action"', 'type: "march"', 'targetId: target.id', 'marchType, units', 'selectedUnits[key] || 0', 'availableStacks.has(stackKey)']) assert.ok(script.includes(marker), "missing march contract: " + marker);
+  assert.ok(script.includes('Number(unit.tier) >= 1 && Number(unit.tier) <= 19'));
 });
 
 test("world map renders untrusted territory labels with DOM text, not HTML injection", () => {

@@ -208,24 +208,28 @@ test("contrato canônico representa T1 a T19 sem converter níveis ou duplicar s
  assert.equal(normalized.find(row=>row.unit_type==="militia"&&row.tier===19).quantity,12);
  assert.deepEqual(canonicalTroopFormation([...rows].reverse(),{maxTier:19}),normalized);
  assert.equal(normalized.reduce((n,row)=>n+row.quantity,0),28);
- assert.throws(()=>canonicalTroopFormation(rows));
+ assert.equal(canonicalTroopFormation(rows).length,4);
+ assert.throws(()=>canonicalTroopFormation(rows,{maxTier:10}));
  for(const tier of [0,20,1.5,"19",null])assert.throws(()=>canonicalTroopFormation([{unit_type:"militia",tier,quantity:1}],{maxTier:19}));
  for(const quantity of [0,-1,1.5,"5",200001])assert.throws(()=>canonicalTroopFormation([{unit_type:"militia",tier:19,quantity}],{maxTier:19}));
  assert.throws(()=>canonicalTroopFormation([{unit_type:"militia",tier:19,quantity:100001},{unit_type:"archer",tier:1,quantity:100000}],{maxTier:19}));
  assert.throws(()=>canonicalTroopFormation([{unit_type:"__proto__",tier:19,quantity:1}],{maxTier:19}));
  assert.throws(()=>canonicalTroopFormation([], {maxTier:20}));
  assert.throws(()=>canonicalTroopFormation(null,{maxTier:19}));
- assert.throws(()=>simulateBattle({army:[{unit_type:"militia",tier:19,quantity:1}],rulesVersion:2}));
+ assert.equal(simulateBattle({army:[{unit_type:"militia",tier:19,quantity:1}],rulesVersion:2}).troopResults[0].tier,19);
 });
 
 
-test("combate legado não converte tropas T11–T19 em T10 silenciosamente",()=>{
- for(const tier of [11,16,19,20,"19"]){
-  assert.throws(()=>simulateBattle({army:[{unit_type:"militia",tier,quantity:2}],rulesVersion:1}),/Nível de tropa ainda não homologado/);
+test("combate usa o tier real T11–T19 e rejeita T20 (issue #746)",()=>{
+ for(const tier of [1,10,11,16,19]){
+  for(const rulesVersion of [1,2]){
+   const result=simulateBattle({army:[{unit_type:"militia",tier,quantity:2}],rulesVersion});
+   assert.equal(result.troopResults[0].tier,tier);
+   assert.equal(result.troopResults[0].losses+result.troopResults[0].survivors,2);
+  }
  }
- for(const tier of [1,10]){
-  const result=simulateBattle({army:[{unit_type:"militia",tier,quantity:2}],rulesVersion:1});
-  assert.equal(result.troopResults[0].tier,tier);
-  assert.equal(result.troopResults[0].losses+result.troopResults[0].survivors,2);
+ for(const tier of [0,20,"19",1.5,null]){
+  assert.throws(()=>simulateBattle({army:[{unit_type:"militia",tier,quantity:2}],rulesVersion:1}),/Nível de tropa inválido|Formação inválida/);
+  assert.throws(()=>simulateBattle({army:[{unit_type:"militia",tier,quantity:2}],rulesVersion:2}),/Nível de tropa inválido|Formação inválida/);
  }
 });
