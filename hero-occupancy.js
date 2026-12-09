@@ -86,10 +86,52 @@ export async function bestAvailableHero(db, kingdomId) {
   return (await db.prepare(BEST_AVAILABLE_HERO_SQL).bind(Number(kingdomId)).first()) || null;
 }
 
-// Herói de uma marcha na liquidação: o herói registrado no despacho
-// (marches.hero_key). Marchas legadas sem herói registrado usam o melhor
-// herói livre atual, como antes.
-export async function heroForMarchSettlement(db, kingdomId, heroKey) {
+// Snapshot do herói no despacho da marcha (PASSO 5 — congelar herói).
+//
+// Decisão: o bônus de combate do herói é congelado no despacho e vale até o
+// retorno da marcha. Um level-up no meio da marcha NÃO muda o bônus aplicado
+// na liquidação; o herói volta a valer o novo nível na próxima marcha (o
+// snapshot morre com a marcha resolvida). É o mesmo padrão da caçada, que já
+// congela o dano no despacho (monster_hunt_marches.damage).
+//
+// O snapshot guarda só o que o combate usa: hero_key, level, stars, rarity e
+// o id da linha heroes (para os equipamentos do herói, lidos na liquidação).
+// Equipamentos NÃO são congelados por esta PR: trocar equipamento no meio da
+// marcha ainda vale na liquidação — vetor separado, fora deste passo.
+// Marchas legadas (hero_snapshot_json NULL) liquidam como antes, relendo o
+// herói atual; marchas sem herói também seguem como antes.
+export function heroSnapshotForDispatch(hero) {
+  if (!hero || !isValidHeroKey(hero.hero_key)) return null;
+  const level = Math.max(1, Math.floor(Number(hero.level) || 1));
+  const stars = Math.max(1, Math.floor(Number(hero.stars) || 1));
+  const snapshot = {hero_key: hero.hero_key, level, stars, rarity: String(hero.rarity || "white")};
+  if (Number.isSafeInteger(Number(hero.id)) && Number(hero.id) >= 1) snapshot.id = Number(hero.id);
+  return JSON.stringify(snapshot);
+}
+
+export function heroFromMarchSnapshot(snapshotJson, heroKey) {
+  if (typeof snapshotJson !== "string" || !snapshotJson) return null;
+  let parsed;
+  try { parsed = JSON.parse(snapshotJson); } catch { return null; }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  if (!isValidHeroKey(parsed.hero_key)) return null;
+  if (isValidHeroKey(heroKey) && parsed.hero_key !== heroKey) return null;
+  const level = Math.floor(Number(parsed.level));
+  const stars = Math.floor(Number(parsed.stars));
+  if (!Number.isSafeInteger(level) || level < 1) return null;
+  if (!Number.isSafeInteger(stars) || stars < 1) return null;
+  const hero = {hero_key: parsed.hero_key, level, stars, rarity: String(parsed.rarity || "white"), name: parsed.hero_key};
+  if (Number.isSafeInteger(Number(parsed.id)) && Number(parsed.id) >= 1) hero.id = Number(parsed.id);
+  return hero;
+}
+
+// Herói de uma marcha na liquidação: o snapshot do despacho
+// (marches.hero_snapshot_json) quando existe, sem reler o herói atual.
+// Marchas legadas sem snapshot usam o herói registrado no despacho
+// (marches.hero_key); sem ele, o melhor herói livre atual, como antes.
+export async function heroForMarchSettlement(db, kingdomId, heroKey, snapshotJson) {
+  const frozen = heroFromMarchSnapshot(snapshotJson, heroKey);
+  if (frozen) return frozen;
   if (isValidHeroKey(heroKey)) {
     const row = await db.prepare(
       "SELECT h.id,hi.hero_key,hi.level,hi.stars,hi.rarity,hi.experience,COALESCE(h.hero_name,hi.hero_key) AS name " +

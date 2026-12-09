@@ -1,0 +1,16 @@
+-- Snapshot do herói no despacho da marcha (PASSO 5, congelar herói).
+-- Aditiva: nenhum dado existente muda; marches.hero_snapshot_json nasce NULL
+-- e marchas legadas sem snapshot liquidam como antes (herói atual).
+-- APLICAR ANTES de qualquer deploy do código que lê marches.hero_snapshot_json
+-- (worker.js/processMarches): sem esta migração, a liquidação falha com
+-- "no such column: marches.hero_snapshot_json". Esta migração ainda NÃO está
+-- aplicada no Preview nem na produção — a inclusão no perfil/aplicação é da
+-- frente de reconciliação D1 (#830), não desta PR.
+-- O snapshot guarda hero_key/nível/estrelas/raridade (e o id da linha heroes)
+-- do herói despachado; o bônus de combate é derivado dele na liquidação, sem
+-- reler o herói atual. Um level-up no meio da marcha não muda o bônus; o herói
+-- volta a valer o novo nível na próxima marcha. É o mesmo padrão da caçada,
+-- que já congela o dano no despacho (monster_hunt_marches.damage).
+-- Número 0070: 0069 é da PR #858 (idempotência de invocação), aberta em
+-- paralelo; quem mergear por segundo reempilha o perfil (ver PR).
+ALTER TABLE marches ADD COLUMN hero_snapshot_json TEXT;
