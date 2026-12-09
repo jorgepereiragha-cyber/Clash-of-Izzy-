@@ -10,8 +10,8 @@ function fixture(){
  CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,player_id INTEGER,kingdom_name TEXT,castle_level INTEGER);
  CREATE TABLE kingdom_buildings(kingdom_id INTEGER,building_type TEXT,level INTEGER);
  CREATE TABLE research(kingdom_id INTEGER,research_key TEXT,level INTEGER);
- CREATE TABLE hero_inventory(kingdom_id INTEGER,hero_key TEXT,level INTEGER,stars INTEGER,rarity TEXT);
- CREATE TABLE heroes(id INTEGER PRIMARY KEY,kingdom_id INTEGER,hero_key TEXT,hero_name TEXT);
+ CREATE TABLE hero_inventory(kingdom_id INTEGER,hero_key TEXT,level INTEGER,stars INTEGER,rarity TEXT,experience INTEGER DEFAULT 0);
+ CREATE TABLE heroes(id INTEGER PRIMARY KEY,kingdom_id INTEGER,hero_key TEXT,hero_name TEXT,assigned_to TEXT);
  CREATE TABLE alliance_members(kingdom_id INTEGER,alliance_id INTEGER);
  CREATE TABLE army_units(kingdom_id INTEGER,unit_type TEXT,tier INTEGER,quantity INTEGER,PRIMARY KEY(kingdom_id,unit_type,tier));
  CREATE TABLE rallies(id TEXT PRIMARY KEY,leader_kingdom_id INTEGER,alliance_id INTEGER,target_id TEXT,status TEXT,total_power INTEGER,departure_time INTEGER,arrival_time INTEGER,rally_duration INTEGER,created_at INTEGER);
