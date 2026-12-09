@@ -37,7 +37,7 @@ import { distributeValhallaDailyRunes } from "./valhalla-rewards.js";
 import { handleValhallaAdmin } from "./valhalla-admin.js";
 import { handleRally, processDueRallies, detachedTroops, DETACHED_TROOPS_SQL } from "./rally.js";
 import {marchCapacity,marchCapacityForKingdom,withinMarchCapacity} from "./march-capacity.js";
-import {bestAvailableHero,heroForMarchSettlement,heroFreeGuardSql,heroFreeGuardBindings} from "./hero-occupancy.js";
+import {bestAvailableHero,heroForMarchSettlement,heroFreeGuardSql,heroFreeGuardBindings,heroSnapshotForDispatch} from "./hero-occupancy.js";
 import {marchSlots} from "./march-slots.js";
 import {handleResourceExpedition,expeditionDispatchEnabled} from "./resource-expedition-api.js";
 import {reconcileKingdomResourceExpeditions,reconcileDueResourceExpeditions,listKingdomResourceExpeditions} from "./resource-expeditions.js";
@@ -724,7 +724,7 @@ async function upgradeTerritory(env,kingdom,check){
 async function processMarches(env,kingdomId,batchSize=50){
  const now=new Date().toISOString();
  const beta=monsterHuntAccountingEnabled(env);
- const due=await env.DB.prepare("SELECT m.id,m.units_json,m.march_type,m.target_territory_id,m.hero_key"+
+ const due=await env.DB.prepare("SELECT m.id,m.units_json,m.march_type,m.target_territory_id,m.hero_key,m.hero_snapshot_json"+
    (beta?",h.monster_id,h.level AS hunt_level FROM marches m LEFT JOIN monster_hunt_marches h ON h.march_id=m.id":" FROM marches m")+
    " WHERE m.kingdom_id=? AND m.status='marching' AND m.arrives_at<=? ORDER BY m.arrives_at,m.id LIMIT ?")
    .bind(kingdomId,now,Math.max(1,Math.min(50,Math.floor(Number(batchSize)||50)))).all();
@@ -753,10 +753,12 @@ async function processMarches(env,kingdomId,batchSize=50){
     statements[0]=guardTerritoryAttackSettlement(env.DB,{resolvedAt,resolutionToken,marchId:m.id,kingdomId,now,target});
     const [kingdom,hero,dragon,military,defense]=await Promise.all([
      env.DB.prepare("SELECT castle_level,prestige,equipped_skin_id FROM kingdoms WHERE id=?").bind(kingdomId).first(),
-     // Liquidação usa o herói registrado no despacho (m.hero_key); sem ele
-     // (marcha legada), o melhor herói livre atual. Nunca se reescolhe "o
-     // melhor" ignorando quem foi despachado.
-     heroForMarchSettlement(env.DB,kingdomId,m.hero_key),
+     // Liquidação usa o snapshot do despacho (m.hero_snapshot_json) quando
+     // existe; sem ele (marcha legada), o herói registrado no despacho
+     // (m.hero_key) e, sem ele, o melhor herói livre atual. Nunca se
+     // reescolhe "o melhor" ignorando quem foi despachado, nem se relê o
+     // herói atual quando o snapshot existe.
+     heroForMarchSettlement(env.DB,kingdomId,m.hero_key,m.hero_snapshot_json),
      env.DB.prepare("SELECT dragon_key,level,bond FROM dragons WHERE kingdom_id=?").bind(kingdomId).first(),
      env.DB.prepare("SELECT level FROM research WHERE kingdom_id=? AND research_key='military'").bind(kingdomId).first(),
      env.DB.prepare("SELECT level FROM research WHERE kingdom_id=? AND research_key='defense'").bind(kingdomId).first()
@@ -2155,8 +2157,13 @@ async function gameAction(env,playerId,body){
     const marchDebitSql="UPDATE army_units SET quantity=quantity-CAST((SELECT value FROM json_each(?) WHERE "+troopKeyTypeExpr("key")+"=army_units.unit_type AND "+troopKeyTierExpr("key")+"=army_units.tier) AS INTEGER) WHERE kingdom_id=? AND EXISTS(SELECT 1 FROM json_each(?) req WHERE "+troopKeyTypeExpr("req.key")+"=army_units.unit_type AND "+troopKeyTierExpr("req.key")+"=army_units.tier) AND (SELECT COUNT(*) FROM json_each(?) AS requested JOIN army_units AS available ON available.kingdom_id=? AND available.tier="+troopKeyTierExpr("requested.key")+" AND available.unit_type="+troopKeyTypeExpr("requested.key")+" WHERE available.quantity>=CAST(requested.value AS INTEGER))=? AND (SELECT COUNT(*) FROM marches WHERE kingdom_id=? AND status='marching')<? AND EXISTS(SELECT 1 FROM world_territories t JOIN kingdoms k ON k.id=? WHERE t.id=? AND t.map_region=COALESCE(NULLIF(k.map_region,0),1) AND t.territory_kind NOT IN ('castle','throne') AND substr(t.territory_key,1,13)<>'royal_throne_' AND ((?='attack' AND t.owner_kingdom_id IS NULL) OR (? IN ('gather','scout') AND (t.owner_kingdom_id IS NULL OR t.owner_kingdom_id=k.id))) AND (?<>'gather' OR t.resource_type IN ('food','wood','stone','iron')))"+(activeHero?.hero_key?" AND "+heroFreeGuardSql():"");
     const debit=env.DB.prepare(withExpeditionSlotGuard(marchDebitSql,env,"army_units.kingdom_id"))
       .bind(unitsJson,k.id,unitsJson,unitsJson,k.id,unitTypes.length,k.id,slots.max,k.id,target.id,marchType,marchType,marchType,...(activeHero?.hero_key?heroFreeGuardBindings(k.id,activeHero.hero_key):[]));
-    const createMarch=env.DB.prepare("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,hero_key,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,?,? WHERE changes()=?")
-      .bind(k.id,target.id,marchType,unitsJson,activeHero?.hero_key||null,"marching",new Date(started).toISOString(),arrival,unitTypes.length);
+    // Snapshot do herói no despacho (PASSO 5): hero_key/nível/estrelas/
+    // raridade congelados na marcha; a liquidação usa o snapshot em vez de
+    // reler o herói atual, então um level-up no meio da marcha não muda o
+    // bônus. Sem herói, o snapshot é NULL e a liquidação segue como antes.
+    const heroSnapshotJson=heroSnapshotForDispatch(activeHero);
+    const createMarch=env.DB.prepare("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,hero_key,hero_snapshot_json,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE changes()=?")
+      .bind(k.id,target.id,marchType,unitsJson,activeHero?.hero_key||null,heroSnapshotJson,"marching",new Date(started).toISOString(),arrival,unitTypes.length);
     const result=await env.DB.batch([
       debit,
       createMarch,
