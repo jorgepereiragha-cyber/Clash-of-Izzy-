@@ -51,11 +51,23 @@ export function planMarchFormation(type,quality="balanced"){
 const UNIT_TYPES=Object.freeze(["militia","swordsman","spearman","archer","crossbowman","cavalry","knight","mage","catapult","ram","trebuchet"]);
 // Only the authenticated server snapshot feeds this presentation; unknown or
 // malformed content is ignored, and representative count is strictly bounded.
+// Composição por pilha "tipo:tier" (issue #746): chaves planas legadas
+// valem T1. Devolve [{type,tier,count}] ordenado por tipo e tier, para a
+// chave visual e a exibição da marcha distinguirem T1 de T16.
 export function readMarchComposition(value){
  let row=value;
  if(typeof row==="string"){if(row.length>4096)return [];try{row=JSON.parse(row);}catch{return [];}}
  if(!row||typeof row!=="object"||Array.isArray(row))return [];
- return UNIT_TYPES.flatMap(type=>{const count=Object.hasOwn(row,type)?row[type]:0;return Number.isSafeInteger(count)&&count>0?[{type,count}]:[];});
+ const stacks=[];
+ for(const [key,count] of Object.entries(row)){
+  if(!Number.isSafeInteger(count)||count<1)continue;
+  const separator=key.indexOf(":");
+  const type=separator<0?key:key.slice(0,separator);
+  const tier=separator<0?1:Number(key.slice(separator+1));
+  if(!UNIT_TYPES.includes(type)||!Number.isSafeInteger(tier)||tier<1||tier>19)continue;
+  stacks.push({type,tier,count});
+ }
+ return stacks.sort((a,b)=>UNIT_TYPES.indexOf(a.type)-UNIT_TYPES.indexOf(b.type)||a.tier-b.tier);
 }
 export function planMarchRepresentatives(value,budget){
  const limit=Math.max(0,Math.min(3,Math.floor(Number(budget)||0)));

@@ -1,6 +1,7 @@
 // Server-only protected storage; automatic settlement remains opt-in.
 import {expeditionOverflowSettlementEnabled} from "./resource-expedition-accounting.js";
 import {canonicalExpeditionUnits,settleLoadedResourceExpedition} from "./resource-expeditions.js";
+import {troopKeyTypeExpr,troopKeyTierExpr} from "./troop-tiers.js";
 import {MAX_MARCH_CAPACITY} from "./march-capacity.js";
 const RESOURCE=new Set(["food","wood","stone","iron"]);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -30,7 +31,7 @@ export async function settleExpeditionOverflow(db,{kingdomId,id,now=Math.floor(D
    .bind(id,kingdomId,row.revision,now,resource,amount,row.units_json,kingdomId,amount,row.node_id,"expedition:"+id),
   db.prepare("INSERT INTO resource_expedition_overflow(expedition_id,kingdom_id,resource,original_amount,remaining) SELECT id,kingdom_id,cargo_resource,cargo_amount,cargo_amount FROM resource_expeditions WHERE id=? AND kingdom_id=? AND changes()=1").bind(id,kingdomId),
   db.prepare(`INSERT INTO army_units(kingdom_id,unit_type,tier,quantity)
-   SELECT ?,key,1,CAST(value AS INTEGER) FROM json_each(?) WHERE changes()=1
+   SELECT ?,${troopKeyTypeExpr("key")},${troopKeyTierExpr("key")},CAST(value AS INTEGER) FROM json_each(?) WHERE changes()=1
    ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=quantity+excluded.quantity`).bind(kingdomId,formation.json)
  ]);
  if(changes(result[0])===1)return {ok:true,replayed:false,resource,amount};

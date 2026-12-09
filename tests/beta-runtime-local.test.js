@@ -424,6 +424,46 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
       initialMilitia, "another refresh cannot duplicate returned troops");
     console.log("Beta scout march passed: dispatch, local deadline, concurrent return and no duplicate troops.");
 
+    // Tiered scout (issue #746): T16 troops debit and return on their own
+    // tier, never from T1, and exactly once under concurrent reads.
+    const militia16Count = state => Number(state.troops.find(
+      unit => unit.unit_type === "militia" && Number(unit.tier) === 16
+    )?.quantity || 0);
+    const firstKingdomId = Number(start.data.state.kingdom.id);
+    await command([...common, "execute", "clash-of-izzy-beta-db", "--local",
+      "--persist-to", persist, "--command",
+      "INSERT INTO army_units(kingdom_id,unit_type,tier,quantity) VALUES(" + firstKingdomId + ",'militia',16,10) ON CONFLICT(kingdom_id,unit_type,tier) DO UPDATE SET quantity=10"]);
+    const tieredStart = (await http(base, "/api/game/state", {cookie,bearer:start.data.token})).data.state;
+    assert.equal(militia16Count(tieredStart), 10, "T16 militia seeded for the tiered scout");
+    const tieredScout = await http(base, "/api/game/action", {
+      method:"POST", body:{type:"march",marchType:"scout",targetId:scoutTarget.id,units:{"militia:16":3}},
+      cookie,bearer:start.data.token
+    });
+    assert.equal(tieredScout.status, 200, "tiered scout march starts: " + JSON.stringify(tieredScout.data).slice(0,1000));
+    const tieredOutbound = tieredScout.data.state;
+    const activeTieredScout = tieredOutbound.marches.find(m => m.status === "marching" &&
+      m.march_type === "scout" && Number(m.target_territory_id) === Number(scoutTarget.id));
+    assert.ok(activeTieredScout, "tiered scout march is persisted");
+    assert.equal(militia16Count(tieredOutbound), 7, "T16 troops are debited from their own tier");
+    assert.equal(militiaCount(tieredOutbound), initialMilitia, "T1 militia untouched by a T16 march");
+    const tieredScoutId = Number(activeTieredScout.id);
+    assert.ok(Number.isSafeInteger(tieredScoutId) && tieredScoutId > 0);
+    await command([...common, "execute", "clash-of-izzy-beta-db", "--local",
+      "--persist-to", persist, "--command",
+      "UPDATE marches SET arrives_at=datetime('now','-1 minute') WHERE id=" + tieredScoutId +
+      " AND kingdom_id=" + firstKingdomId + " AND status='marching'"]);
+    const tieredReturns = await Promise.all(Array.from({length:2}, () =>
+      http(base, "/api/game/state", {cookie,bearer:start.data.token})));
+    for (const result of tieredReturns) assert.equal(result.status, 200, "concurrent state read succeeds");
+    const tieredReturned = await http(base, "/api/game/state", {cookie,bearer:start.data.token});
+    assert.equal(tieredReturned.status, 200);
+    assert.equal(militia16Count(tieredReturned.data.state), 10, "T16 scout returns exactly once");
+    assert.equal(militiaCount(tieredReturned.data.state), initialMilitia, "T1 militia still untouched after the T16 return");
+    assert.ok(!tieredReturned.data.state.marches.some(m => Number(m.id) === tieredScoutId && m.status === "marching"));
+    assert.equal(militia16Count((await http(base, "/api/game/state", {cookie,bearer:start.data.token})).data.state),
+      10, "another refresh cannot duplicate returned T16 troops");
+    console.log("Beta tiered scout passed: T16 debit and return on its own tier, exactly once.");
+
     // Reuse legacy gameplay already shipped in the beta rather than copying
     // old production code. Exercise real state mutations with synthetic realms.
     const actionFor = (sessionCookie, gameToken, body) =>
@@ -899,11 +939,13 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     const wound=await sendHunt(huntOrder(wolf));
     assert.equal(wound.status,200,JSON.stringify(wound.data).slice(0,300));
     const woundMarch=wound.data.state.marches.find(m=>m.march_type==="hunt"&&m.status==="marching");
-    assert.deepEqual([(await completeHunt(woundMarch.id)).hunt_outcome,(await readHunt()).monsters[0].hp],
-      ["wounded",wolf.hp-Math.floor(huntBefore.progress.unitDamage.militia*3*(1+huntBefore.progress.attackBonusPercent/100))]);
+    const militiaDamage = huntBefore.progress.unitDamage["militia:1"];
+      assert.ok(Number.isFinite(militiaDamage));
+      assert.deepEqual([(await completeHunt(woundMarch.id)).hunt_outcome,(await readHunt()).monsters[0].hp],
+      ["wounded",wolf.hp-Math.floor(militiaDamage*3*(1+huntBefore.progress.attackBonusPercent/100))]);
 
     await localSql("UPDATE world_monsters SET hp=6 WHERE id="+wolf.id);
-    const order=huntOrder(wolf);
+      const order=huntOrder(wolf);
     const sent=await Promise.all([sendHunt(order),sendHunt(order)]);
     for (const result of sent) assert.equal(result.status,200,JSON.stringify(result.data).slice(0,300));
     const huntMarch=sent[0].data.state.marches.find(m=>m.march_type==="hunt"&&m.status==="marching");

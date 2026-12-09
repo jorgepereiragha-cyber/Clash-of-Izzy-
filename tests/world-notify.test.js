@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { notifyWorldChanged } from "../scripts/world-notify.js";
-import { readRealtimePacket } from "../scripts/eldoria-realtime-client.js";
+import { readRealtimePacket } from "../scripts/realtime-client.js";
 import { EldoriaRoom } from "../realtime-room.js";
 
 test("beta notification fans out to legacy and eight shards and tolerates failure",async()=>{

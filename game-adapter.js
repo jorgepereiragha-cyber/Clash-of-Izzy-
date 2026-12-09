@@ -32,10 +32,10 @@ export function tacticalActiveUnits(quantity){
   if(!Number.isSafeInteger(quantity)||quantity<1||quantity>200000)return 0;
   return quantity<=40?quantity:Math.floor(Math.sqrt(40*quantity));
 }
-// Data contract for multi-tier formations. Advanced tiers are accepted only by
-// explicit offline consumers; existing tactical callers retain their T10 limit.
+// Data contract for multi-tier formations (issue #746). Every live caller uses
+// the real tier, 1-19; T20 is rejected. Callers that pass maxTier keep it.
 export const TROOP_TIER_CONTRACT_MAX=19;
-export function canonicalTroopFormation(rows,{maxTier=10}={}){
+export function canonicalTroopFormation(rows,{maxTier=19}={}){
   if(!Number.isSafeInteger(maxTier)||maxTier<1||maxTier>TROOP_TIER_CONTRACT_MAX)throw Error("Limite de nível inválido.");
   if(!Array.isArray(rows))throw Error("Formação inválida.");
   const stacks=new Map();let total=0;
@@ -50,15 +50,19 @@ export function canonicalTroopFormation(rows,{maxTier=10}={}){
   return [...stacks.values()].sort((a,b)=>laneOrder[UNIT_RULES[a.unit_type].lane]-laneOrder[UNIT_RULES[b.unit_type].lane]||a.unit_type.localeCompare(b.unit_type,"en")||a.tier-b.tier);
 }
 
-// Live combat keeps its existing T10 ceiling until the entire lifecycle is ready.
+// Live combat uses the real tier (1-19). Obtaining T11+ still requires the
+// server evolution homologation gate (issue #746); this module only stops
+// refusing troops that already exist at those tiers.
 function canonicalArmy(rows){return canonicalTroopFormation(rows||[]);}
 function makeStack(row, side, index, rulesVersion=1) {
   const rule = UNIT_RULES[row.unit_type] || UNIT_RULES.militia;
   const quantity = clamp(Math.floor(Number(row.quantity) || 0), 0, rulesVersion===2?200000:100000);
-  // Never reinterpret an advanced troop as T10: settlement must retain its real tier.
-  // T11–T19 remain unavailable in live combat until all persistence consumers are ready.
-  if (Number(row.tier) > 10) throw new Error("Nível de tropa ainda não homologado para combate.");
-  const tier = clamp(Math.floor(Number(row.tier) || 1), 1, 10);
+  // Never reinterpret a troop as another tier: combat keeps the real tier.
+  // Only an absent tier (undefined) still means T1 (legacy rows); null is
+  // not a legacy value and must be rejected like any other non-integer, so
+  // T20 (and null) is rejected instead of being clamped or defaulted.
+  const tier = row.tier === undefined ? 1 : row.tier;
+  if (!Number.isSafeInteger(tier) || tier < 1 || tier > 19) throw new Error("Nível de tropa inválido: esperado 1 a 19.");
   const hpPerUnit = rule.hp * tier;
   return {
     key: row.unit_type,
@@ -216,6 +220,36 @@ export function applyUnitLosses(army = [], losses = {}) {
     const pendingLosses = remainingLosses.get(key) || 0;
     const lost = Math.min(quantity, pendingLosses);
     remainingLosses.set(key, pendingLosses - lost);
+    survivors[key] = (survivors[key] || 0) + quantity - lost;
+  }
+  return survivors;
+}
+
+/**
+ * Aplica as baixas por pilha (tipo, tier) e devolve os sobreviventes por
+ * pilha, com chaves "tipo:tier" (ex.: "militia:16"). As perdas vêm de
+ * simulateBattle().troopResults, então cada tier perde só as suas tropas:
+ * nunca transfere baixas de T16 para T1 nem cria sobreviventes.
+ * Pilhas sem registro de baixa sobrevivem integralmente. Diferente de
+ * applyUnitLosses (agregado por tipo, preservado para compatibilidade),
+ * esta função conserva a identidade do tier na liquidação.
+ */
+export function applyTierLosses(army = [], troopResults = []) {
+  const lossesByStack = new Map();
+  for (const row of Array.isArray(troopResults) ? troopResults : []) {
+    if (!Object.hasOwn(UNIT_RULES, row?.unit_type) || !Number.isSafeInteger(row?.tier) || row.tier < 1 || row.tier > 19) continue;
+    const key = row.unit_type + ":" + row.tier;
+    lossesByStack.set(key, Math.max(0, Math.floor(Number(row.losses) || 0)));
+  }
+  const survivors = {};
+  for (const unit of Array.isArray(army) ? army : []) {
+    if (!Object.hasOwn(UNIT_RULES, unit?.unit_type)) continue;
+    const tier = unit.tier === undefined || unit.tier === null ? 1 : unit.tier;
+    if (!Number.isSafeInteger(tier) || tier < 1 || tier > 19) continue;
+    const key = unit.unit_type + ":" + tier;
+    const quantity = Math.max(0, Math.floor(Number(unit.quantity) || 0));
+    const lost = Math.min(quantity, lossesByStack.get(key) || 0);
+    lossesByStack.set(key, (lossesByStack.get(key) || 0) - lost);
     survivors[key] = (survivors[key] || 0) + quantity - lost;
   }
   return survivors;
