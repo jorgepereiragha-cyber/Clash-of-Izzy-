@@ -9,7 +9,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { selectKingdomQualityProfile, calculateKingdomPixelRatio, createFrameTimingSampler, createFrameSessionSampler, createAdaptivePixelScaleController } from "./kingdom-quality.js";
 import { readGraphicsChoice, getGraphicsStorage } from "./kingdom-visual-preferences.js";
-import { planArmyFigures, createProceduralUnit, troopAnimationPhase } from "./kingdom-army-visual.js";
+import { planArmyFigures, createProceduralUnit, createTroopRankMarker, troopAnimationPhase } from "./kingdom-army-visual.js";
 import { readCityFootprint, cityModelAnchor, cityModelFit, CITY_TILE_WORLD, planCityStreetCells } from "./city-art-layout.js";
 import { projectDragonVisual, makeDragonFigure, makeImportedDragonFigure, disposeImportedDragonFigure, poseDragon } from "./kingdom-dragon-visual.js";
 import { derivePbrTextureData, forEachPeriodicSurfaceCell, cityContactShadowSize, CITY_DAYLIGHT } from "./kingdom-materials.js";
@@ -1686,6 +1686,7 @@ if (host && "WebGLRenderingContext" in window) {
       instance.mixer?.uncacheRoot(instance.root);
       scene.remove(instance.root);
       if (instance.procedural) disposeDetachedObject3D(instance.root);
+      else if (instance.rankMarker) disposeDetachedObject3D(instance.rankMarker);
     }
     activeTroops = [];
     armyMixers = [];
@@ -1699,6 +1700,9 @@ if (host && "WebGLRenderingContext" in window) {
       root.position.set(entry.x, 0, entry.z);
       root.rotation.y = Math.PI;
       root.userData.coIUnitType = entry.type;
+      root.userData.coIMilitaryTier = entry.militaryTier;
+      const rankMarker = createTroopRankMarker(THREE,entry.militaryTier);
+      if (rankMarker) root.add(rankMarker);
       scene.add(root);
       let mixer = null;
       if (!procedural) {
@@ -1714,7 +1718,7 @@ if (host && "WebGLRenderingContext" in window) {
           armyMixers.push(mixer);
         }
       }
-      activeTroops.push({ root, mixer, procedural });
+      activeTroops.push({ root, mixer, procedural, rankMarker });
     }
     startArmyAnimationLoop();
     if (!animationFrame) renderer?.render(scene, camera);
@@ -1899,7 +1903,7 @@ if (host && "WebGLRenderingContext" in window) {
         castleGateAsset:activeModels.find(model=>model.userData.coIType==="castle")?.userData.coICastleGateAsset||null,
         importedBuildings:activeModels.filter(model=>model.userData.coIAssetId).map(model=>({type:model.userData.coIType,assetId:model.userData.coIAssetId})),
         specialLandmarks:activeModels.filter(model=>model.userData.coISpecial).map(model=>({type:model.userData.coIType,x:model.position.x,z:model.position.z})),
-        troopFigures: activeTroops.map(entry => ({type:entry.root.userData.coIUnitType, procedural:entry.procedural})),
+        troopFigures: activeTroops.map(entry => ({type:entry.root.userData.coIUnitType, militaryTier:entry.root.userData.coIMilitaryTier, procedural:entry.procedural})),
         dragonVisual: activeDragon ? {key:activeDragon.key,level:activeDragon.level,animated:canAnimateDragon(),imported:Boolean(activeDragon.figure.imported),scale:activeDragon.figure.root.scale.toArray()} : null,
         animationLoop: { active: Boolean(animationFrame), ...animationFrameTiming.snapshot(), session: animationSessionTiming.snapshot() }
       };

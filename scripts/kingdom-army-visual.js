@@ -4,32 +4,65 @@ export const UNIT_STYLES = Object.freeze({
   crossbowman:"crossbow", cavalry:"horse", knight:"horse", mage:"mage",
   catapult:"siege", ram:"ram", trebuchet:"siege"
 });
-export function planArmyFigures(troops, tier = "balanced") {
-  const budget = tier === "low" ? 4 : tier === "high" ? 12 : 8;
+// The military tier is independent of the graphics quality profile.
+export function troopVisualRank(value) {
+  const n = value === undefined ? 1 : Number(value);
+  if (!Number.isSafeInteger(n) || n < 1 || n > 19) return null;
+  const band = n <= 5 ? 0 : n <= 10 ? 1 : n <= 15 ? 2 : 3;
+  return {tier:n,band,color:[0x93775c,0xc4cdd6,0xd2a947,0xa982ed][band]};
+}
+export function planArmyFigures(troops, quality = "balanced") {
+  const budget = quality === "low" ? 4 : quality === "high" ? 12 : 8;
   const counts = new Map();
   for (const row of Array.isArray(troops) ? troops : []) {
     const type = row?.unit_type;
     if (!Object.hasOwn(UNIT_STYLES, type)) continue;
+    const rank = troopVisualRank(row.tier);
     const n = Number(row.quantity);
-    if (!Number.isSafeInteger(n) || n <= 0) continue;
-    counts.set(type, Math.min(Number.MAX_SAFE_INTEGER, (counts.get(type) || 0) + n));
+    if (!rank || !Number.isSafeInteger(n) || n <= 0) continue;
+    if (!counts.has(type)) counts.set(type,new Map());
+    const stacks=counts.get(type);
+    stacks.set(rank.tier,Math.min(Number.MAX_SAFE_INTEGER,(stacks.get(rank.tier)||0)+n));
   }
   const types = Object.keys(UNIT_STYLES).filter(type => counts.has(type));
+  const stacksByType=new Map(types.map(type=>[type,[...counts.get(type)].sort((a,b)=>b[0]-a[0])]));
   const figures = [];
-  // One representative of each type first, then extras; stable across state refreshes.
+  // Preserve class coverage first; represent distinct tiers before repeating
+  // a stack, with a stable order and the original mobile figure budget.
   for (let round = 0; round < 5 && figures.length < budget; round++) {
     for (const type of types) {
       if (figures.length >= budget) break;
-      const cap = Math.min(tier === "low" ? 2 : tier === "high" ? 5 : 3,
-        Math.max(1, Math.ceil(Math.log2(counts.get(type) + 1))));
-      if (round < cap) figures.push(type);
+      const stacks=stacksByType.get(type);
+      const total=stacks.reduce((sum,[,n])=>Math.min(Number.MAX_SAFE_INTEGER,sum+n),0);
+      const cap=Math.min(quality === "low" ? 2 : quality === "high" ? 5 : 3,
+        Math.max(stacks.length,Math.ceil(Math.log2(total+1))));
+      if (round < cap) {
+        const [militaryTier]=stacks[round%stacks.length];
+        figures.push({type,militaryTier});
+      }
     }
   }
-  return figures.map((type,index) => ({
-    type, style:UNIT_STYLES[type],
+  return figures.map(({type,militaryTier},index) => ({
+    type, style:UNIT_STYLES[type], militaryTier,
     x:(index % 6 - (Math.min(6, figures.length - Math.floor(index/6)*6)-1)/2)*.86,
     z:4.25 + Math.floor(index/6)*1.05
   }));
+}
+
+// One bounded, privately owned ring per visible figure. It is a rank cue,
+// not a substitute for the final individually authored troop models.
+export function createTroopRankMarker(THREE,militaryTier) {
+  const rank=troopVisualRank(militaryTier);
+  if (!rank) return null;
+  const marker=new THREE.Mesh(
+    new THREE.RingGeometry(.23,.29,16),
+    new THREE.MeshBasicMaterial({color:rank.color,side:THREE.DoubleSide})
+  );
+  marker.rotation.x=-Math.PI/2;
+  marker.position.y=.035;
+  marker.name="coi-troop-rank-marker";
+  marker.userData.coIMilitaryTier=rank.tier;
+  return marker;
 }
 
 export function createProceduralUnit(THREE, type, tier) {
