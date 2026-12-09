@@ -13,10 +13,26 @@ const unitsEnd = worker.indexOf("const TRAINING_FACILITIES", unitsStart);
 assert.ok(unitsStart >= 0 && unitsEnd > unitsStart);
 const recalculate = runInNewContext(
   worker.slice(unitsStart, unitsEnd) + worker.slice(start, end) + "\nrecalculateKingdomPower",
-  { troopStats, advanced4xEnabled: () => false }
+  {
+    troopStats,
+    advanced4xEnabled: env => env.testAdvanced4x === true,
+    defensePowerFromRows: rows => {
+      assert.deepEqual(rows, [{ defense_type: "tower", level: 3 }]);
+      return 80;
+    },
+    assigned4xHeroLevel: async (env, id, slot) => {
+      assert.equal(id, 1);
+      assert.equal(slot, "defense:tower");
+      return 2;
+    },
+    towerHeroMultiplier: level => {
+      assert.equal(level, 2);
+      return 1.25;
+    }
+  }
 );
 
-function fixture(rows) {
+function fixture(rows, testAdvanced4x = false) {
   let savedPower;
   const db = {
     prepare(query) {
@@ -26,6 +42,10 @@ function fixture(rows) {
           return { async run() { savedPower = idOrPower; } };
         }
         assert.equal(idOrPower, 1);
+        if (query === "SELECT defense_type,level FROM city_defenses WHERE kingdom_id=?") {
+          assert.equal(testAdvanced4x, true);
+          return { async all() { return { results: [{ defense_type: "tower", level: 3 }] }; } };
+        }
         return { query };
       }};
     },
@@ -42,7 +62,7 @@ function fixture(rows) {
       ];
     }
   };
-  return { env: { DB: db }, saved: () => savedPower };
+  return { env: { DB: db, testAdvanced4x }, saved: () => savedPower };
 }
 const stack = (tier, quantity=100, unit_type="militia") => ({unit_type, tier, quantity});
 
@@ -68,4 +88,27 @@ test("global power sums mixed stacks and excludes invalid rows without affecting
   assert.equal(result.sources.troops, expected);
   assert.equal(result.total, 695+expected);
   assert.equal(f.saved(), result.total);
+});
+
+test("global power preserves T1 power and applies each tier for all 11 troop types", async () => {
+  const base = { militia: 2, swordsman: 5, spearman: 4, archer: 5, cavalry: 9,
+    knight: 14, mage: 12, crossbowman: 7, catapult: 22, ram: 20, trebuchet: 30 };
+  for (const [type, power] of Object.entries(base)) {
+    for (let tier = 1; tier <= 19; tier++) {
+      const f = fixture([stack(tier, 3, type)]);
+      const result = await recalculate(f.env, 1);
+      assert.equal(result.sources.troops, 3 * power * tier, type + " T" + tier);
+      assert.equal(f.saved(), 695 + 3 * power * tier);
+    }
+  }
+});
+
+test("tier power preserves the existing advanced 4X defense contribution", async () => {
+  const f = fixture([stack(10)], true);
+  const result = await recalculate(f.env, 1);
+  assert.equal(result.sources.troops, 2000);
+  assert.equal(result.sources.defenses, 100);
+  assert.equal(result.total, 2795);
+  assert.equal(f.saved(), 2795);
+  assert.equal((await recalculate(f.env, 1)).total, 2795);
 });
