@@ -42,6 +42,11 @@ test("formação usa somente tipos válidos e limites de 200-10000 tropas",()=>{
  const v=validateThroneArmy({militia:100,swordsman:100,knight:300});
  assert.equal(v.quantity,500);
  assert.equal(v.power,100+300+2400);
+ // O poder usa o tier real (base x tier) e o mago entra no cerco (issue #746).
+ assert.equal(validateThroneArmy({"knight:16":200}).power,8*16*200);
+ assert.equal(validateThroneArmy({"mage:16":200}).power,7*16*200);
+ assert.equal(validateThroneArmy({militia:200}).power,200);
+ assert.throws(()=>validateThroneArmy({"knight:20":200}));
  for(const army of [{militia:199},{militia:10001},{fake_unit:1000},{militia:-100},
    {militia:100.5},[],{},null,{"__proto__":1}]){
   assert.throws(()=>validateThroneArmy(army));
@@ -124,7 +129,7 @@ test("cerco válido usa um D1 batch transacional de perda, tentativa, ocupação
    {units:{knight:200},requestId:"00000000-0000-4000-8000-000000000001"},at(35));
  assert.equal(result.ok,true);
  assert.equal(result.combat.won,true);
- assert.equal(result.combat.losses.knight,24);
+ assert.equal(result.combat.losses["knight:1"],24);
  assert.equal(db.calls.filter(x=>x==="BATCH").length,1);
  assert.ok(db.calls.some(sql=>sql.includes("NOT EXISTS(SELECT 1 FROM throne_assaults WHERE kingdom_id=?")));
  assert.ok(db.calls.some(sql=>sql.includes("created_at>datetime('now','-5 minutes')")));

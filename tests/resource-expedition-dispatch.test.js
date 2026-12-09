@@ -74,7 +74,7 @@ test("insufficient troops and existing legacy reservations block dispatch withou
  }finally{sql.close();}
 });
 test("canonical expedition formations reject invalid keys, amounts and capacity",()=>{
- assert.equal(canonicalExpeditionUnits({archer:2,militia:1},3).json,'{"militia":1,"archer":2}');
+ assert.equal(canonicalExpeditionUnits({archer:2,militia:1},3).json,'{"militia:1":1,"archer:1":2}');
  for(const value of [{unknown:1},{militia:0},{militia:1.5},{militia:4},JSON.parse('{"__proto__":1}')])assert.equal(canonicalExpeditionUnits(value,3),null);
 });
 

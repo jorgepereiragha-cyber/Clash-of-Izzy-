@@ -31,7 +31,6 @@ const accepted = {
     "docs/GOAT23_DEPLOY_MAINTENANCE.md",
     "docs/INTEGRACAO_SETE_ETAPAS_ELDORIA.md",
     "docs/MARCO_VALIDACAO_DEPLOY_ELDORIA.md",
-    "docs/REALTIME_ELDORIA.md",
     "docs/goat23-direcao-visual-mapa-e-forja.md"
   ],
   "regressoes": [

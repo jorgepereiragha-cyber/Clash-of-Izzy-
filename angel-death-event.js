@@ -77,13 +77,20 @@ export function sameAngelDeathAttackUnits(snapshot, units) {
 }
 
 export function simulateAngelDeathAttack({ army, castleLevel = 1, heroLevel = 1, dragonLevel = 1, militaryLevel = 0, attackBonusPercent = 0, defenseBonusPercent = 0, seed = 1 }) {
-  const stacks = (army || []).filter(row => Number(row.quantity) > 0 && COMBAT_UNIT_RULES[row.unit_type]);
+  // O tier real (1-19) vale para poder e baixas; T20 é rejeitado aqui e
+  // no worker (a chave "tipo_tier" só aceita 1-19). A ausência de tier
+  // continua valendo T1, como nas formações legadas.
+  const stacks = (army || []).filter(row => Number(row.quantity) > 0 && COMBAT_UNIT_RULES[row.unit_type])
+    .map(row => ({ ...row, tier: row.tier === undefined || row.tier === null ? 1 : row.tier }));
   if (!stacks.length) throw new Error("Selecione pelo menos uma tropa válida.");
+  for (const row of stacks) {
+    if (!Number.isSafeInteger(row.tier) || row.tier < 1 || row.tier > 19) throw new Error("Nível de tropa inválido: esperado 1 a 19.");
+  }
   let totalPower = 0;
   let totalTroops = 0;
   for (const row of stacks) {
     const quantity = clamp(Math.floor(Number(row.quantity) || 0), 0, 50000);
-    const tier = clamp(Math.floor(Number(row.tier) || 1), 1, 10);
+    const tier = row.tier;
     totalPower += quantity * COMBAT_UNIT_RULES[row.unit_type].power * tier;
     totalTroops += quantity;
   }
@@ -94,7 +101,9 @@ export function simulateAngelDeathAttack({ army, castleLevel = 1, heroLevel = 1,
     + clamp(Number(dragonLevel) || 1, 1, 100) * 0.002
     + clamp(Number(militaryLevel) || 0, 0, 30) * 0.01
     + clamp(Number(attackBonusPercent) || 0, 0, 30) / 100;
-  const damage = Math.max(1, Math.floor(totalPower * bonus * 18));
+  // totalPower já inclui o tier (poder base x tier); o fator é 9, não 18:
+  // com 18 o dano saía dobrado (T1: 365 em vez de 182; T16: 5840 em vez de 2920).
+  const damage = Math.max(1, Math.floor(totalPower * bonus * 9));
   let random = Number(seed) >>> 0;
   const nextRandom = () => {
     random = (Math.imul(random ^ (random >>> 15), 1 | random) + 0x6d2b79f5) | 0;
@@ -128,7 +137,7 @@ export function simulateAngelDeathAttack({ army, castleLevel = 1, heroLevel = 1,
 
   const losses = {};
   for (const entry of allocations) {
-    const key = entry.row.unit_type + "_" + clamp(Math.floor(Number(entry.row.tier) || 1), 1, 10);
+    const key = entry.row.unit_type + "_" + entry.row.tier;
     losses[key] = (losses[key] || 0) + entry.loss;
   }
   const troopsLost = Object.values(losses).reduce((sum, loss) => sum + loss, 0);

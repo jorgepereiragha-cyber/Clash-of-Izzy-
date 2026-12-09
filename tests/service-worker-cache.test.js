@@ -327,3 +327,21 @@ test("seasonal art loads on demand without adding downloads to shell install", a
   h.offline();
   for (const path of paths) assert.equal((await h.dispatch(path)).result.status, 200, path);
 });
+
+test("PWA transition precaches the active realtime client instead of the retired module path", async () => {
+  const newPath = "/scripts/realtime-client.js";
+  const oldPath = "/scripts/eldoria-realtime-client.js";
+  const priorCache = "clash-of-izzy-shell-v105";
+  const h = makeHarness(path => {
+    if (path === oldPath) throw new Error("retired filename");
+    return makeResponse();
+  });
+  await (await h.caches.open(priorCache)).put(oldPath, makeResponse());
+  await h.lifecycle("install");
+  await h.lifecycle("activate");
+  assert.ok(h.networkCalls.includes(newPath), "fetch the module linked by the kingdom and map");
+  assert.ok(!h.networkCalls.includes(oldPath), "do not request a removed asset");
+  assert.ok(!h.stores.has(priorCache), "retire the old shell and its stale imports");
+  assert.ok(h.stores.get(SHELL_CACHE).has(newPath), "warm the renamed module for offline use");
+  assert.ok((await readFile(new URL(".." + newPath, import.meta.url), "utf8")).includes("coi-eldoria"));
+});

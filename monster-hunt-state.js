@@ -16,5 +16,8 @@ export async function huntProgressView(db,kingdomId,now=Math.floor(Date.now()/10
  const unlockedLevel=nextHuntLevel(clearedLevel);
  if(!state||unlockedLevel===null)return null;
  const combat=await huntCombatForKingdom(db,kingdomId);
- return {attackBonusPercent:huntAttackBonusPercent(combat.hero,combat.dragon),energy:state.energy,maxEnergy:HUNT_ENERGY_MAX,recoverySeconds:HUNT_ENERGY_RECOVERY_SECONDS,nextEnergyAt:state.energy===HUNT_ENERGY_MAX?null:state.updatedAt+HUNT_ENERGY_RECOVERY_SECONDS,clearedLevel,unlockedLevel,energyCosts:Object.fromEntries(Object.entries(HUNT_RULES).map(([level,rules])=>[level,rules.energy])),unitDamage:HUNT_UNIT_DAMAGE};
+ // Dano por pilha no formato canônico "tipo:tier" (poder x 4 x tier), para
+ // a prévia do mapa multiplicar pelo tier real da formação enviada.
+ const unitDamageByStack=Object.fromEntries(Object.entries(HUNT_UNIT_DAMAGE).flatMap(([type,damage])=>Array.from({length:19},(_,index)=>[type+":"+(index+1),damage*(index+1)])));
+ return {attackBonusPercent:huntAttackBonusPercent(combat.hero,combat.dragon),energy:state.energy,maxEnergy:HUNT_ENERGY_MAX,recoverySeconds:HUNT_ENERGY_RECOVERY_SECONDS,nextEnergyAt:state.energy===HUNT_ENERGY_MAX?null:state.updatedAt+HUNT_ENERGY_RECOVERY_SECONDS,clearedLevel,unlockedLevel,energyCosts:Object.fromEntries(Object.entries(HUNT_RULES).map(([level,rules])=>[level,rules.energy])),unitDamage:unitDamageByStack};
 }
