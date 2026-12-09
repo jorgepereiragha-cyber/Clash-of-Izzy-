@@ -109,6 +109,7 @@ city-defense-rules.js
 player-progression-4x.js
 commander-profile.js
 hero-assignments-4x.js
+hero-occupancy.js
 pix-reconciliation.js
 dragon-catalog.js
 master-pack.js

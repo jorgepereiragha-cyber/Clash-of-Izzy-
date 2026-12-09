@@ -1,3 +1,4 @@
+import {bestAvailableHero} from "./hero-occupancy.js";
 // Capacidade autoritativa de marcha do Clash of Izzy.
 // Progressão inspirada em RPGs de estratégia: castelo + academia + herói + pesquisa.
 // Não inclui bônus pagos ou inventados, nem altera atributo de batalha.
@@ -38,11 +39,9 @@ export async function marchCapacityForKingdom(db,kingdomId){
     db.prepare("SELECT castle_level FROM kingdoms WHERE id=?").bind(kingdomId).first(),
     db.prepare("SELECT level FROM kingdom_buildings WHERE kingdom_id=? AND building_type='academy'").bind(kingdomId).first(),
     db.prepare("SELECT level FROM research WHERE kingdom_id=? AND research_key='military'").bind(kingdomId).first(),
-    db.prepare("SELECT hi.level,hi.stars,hi.rarity,COALESCE(h.hero_name,hi.hero_key) AS name "+
-      "FROM hero_inventory hi LEFT JOIN heroes h ON h.kingdom_id=hi.kingdom_id AND h.hero_key=hi.hero_key "+
-      "WHERE hi.kingdom_id=? ORDER BY "+
-      "CASE hi.rarity WHEN 'gold' THEN 4 WHEN 'purple' THEN 3 WHEN 'blue' THEN 2 ELSE 1 END DESC,"+
-      " hi.level DESC,hi.stars DESC,hi.hero_key LIMIT 1").bind(kingdomId).first()
+    // Bônus de herói: só o melhor herói LIVRE (hero-occupancy.js). Um herói
+    // em marcha, caçada, rally ou cargo não dá bônus a outra marcha.
+    bestAvailableHero(db,kingdomId)
   ]);
   if(!kingdom)throw Error("Reino não encontrado");
   return marchCapacity({castleLevel:kingdom.castle_level,academyLevel:academy?.level||0,

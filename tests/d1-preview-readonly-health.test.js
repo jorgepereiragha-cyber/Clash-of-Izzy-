@@ -114,6 +114,7 @@ test("candidate audit follows the isolated Preview profile, not the complete rep
   const legacyOrder = [...expected];
   [legacyOrder[0],legacyOrder[1]] = [legacyOrder[1],legacyOrder[0]];
   assert.equal((await check({history:legacyOrder})).safeToReview4XPreviewSmoke,true);
-  assert.throws(()=>canonicalHistory([...migrationFiles,"0068_unreviewed.sql"]),/Unreviewed Preview/);
+  assert.throws(()=>canonicalHistory([...migrationFiles,"9999_unreviewed.sql"]),/Unreviewed Preview/);
+  assert.throws(()=>canonicalHistory([...migrationFiles,"0068_unreviewed.sql"]),/Unexpected duplicate migration number: 0068/);
   assert.throws(()=>canonicalHistory(migrationFiles.filter(n=>n!=="0057_hero_equipment_slots.sql")),/Missing reviewed Preview source/);
 });
