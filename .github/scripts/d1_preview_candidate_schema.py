@@ -213,7 +213,7 @@ def inspect_before_prepare(query):
             result = inspect_profile(query, CANDIDATE_WITH_LADDER)
             return {**result, "profile": "candidate-before-exploration"}
         q = len(CANDIDATE_WITH_EXPLORATION)
-        if target == CANDIDATE_WITH_OCCUPANCY and tuple(baseline[-q:]) == CANDIDATE_WITH_EXPLORATION and free.expected_history(baseline[:-q], True):
+        if target in (CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY) and tuple(baseline[-q:]) == CANDIDATE_WITH_EXPLORATION and free.expected_history(baseline[:-q], True):
             result = inspect_profile(query, CANDIDATE_WITH_EXPLORATION)
             return {**result, "profile": "candidate-before-occupancy"}
         r = len(CANDIDATE_WITH_OCCUPANCY)
@@ -320,7 +320,7 @@ def self_test():
             if target in (CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-exploration"
                 apply_candidate_locally(db, (EXPLORATION_MIGRATION,))
-            if target == CANDIDATE_WITH_OCCUPANCY:
+            if target in (CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-occupancy"
                 apply_candidate_locally(db, (OCCUPANCY_MIGRATION,))
             if target == CANDIDATE_WITH_SUMMON_IDEMPOTENCY:
