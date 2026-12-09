@@ -7,7 +7,7 @@ import {listExpeditionOverflow,claimExpeditionOverflow,loadedSettlementForEnviro
 import {marchCapacityForKingdom} from "./march-capacity.js";
 import {marchSlots} from "./march-slots.js";
 import {getPetBonuses} from "./pets.js";
-import {notifyWorldChanged} from "./scripts/eldoria-world-notify.js";
+import {notifyWorldChanged} from "./scripts/world-notify.js";
 
 const reply=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 

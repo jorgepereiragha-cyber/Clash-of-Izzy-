@@ -65,7 +65,7 @@ function makeHarness(responder = () => makeResponse(), { failCacheWrites = false
   vm.runInNewContext(source, {
     self, caches, URL, Headers, Response, console: { warn() {} },
     fetch: async request => {
-      networkCalls.push(request.url);
+      networkCalls.push(typeof request === "string" ? request : request.url);
       if (shouldRejectNetwork) throw new Error("offline");
       return responder(request);
     },
@@ -308,4 +308,22 @@ test("Clash of Izzy visual revision replaces old shell and runtime assets togeth
    assert.ok(h.stores.get(SHELL_CACHE).has(path),path);
    assert.equal((await h.dispatch(path)).result.status,200,path);
  }
+});
+
+test("seasonal art loads on demand without adding downloads to shell install", async () => {
+  const h = makeHarness();
+  await h.lifecycle("install");
+  const paths = ["festa-luzes-inverno", "senhor-da-nevasca", "castelo-das-luzes"].map(
+    name => "/assets/art/events/" + name + ".webp",
+  );
+  for (const path of [...paths, "/assets/art/izzy-revelacao-dourada.webp"]) {
+    assert.equal(h.networkCalls.includes(path), false, path);
+    assert.equal(h.stores.get(SHELL_CACHE).has(path), false, path);
+  }
+  for (const path of paths) {
+    assert.equal((await h.dispatch(path)).result.status, 200, path);
+    assert.equal(h.stores.get(RUNTIME_CACHE).has(path), true, path);
+  }
+  h.offline();
+  for (const path of paths) assert.equal((await h.dispatch(path)).result.status, 200, path);
 });

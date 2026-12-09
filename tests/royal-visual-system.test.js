@@ -11,7 +11,7 @@ test("site oficial e portal de propaganda compartilham marca real sem rotas de j
   ]);
   assert.equal(portal,publicPortal);
   assert.equal(publicCss,theme);
-  for(const text of ['class="hero"','izzy-download-capa.webp',"Clash of Izzy",'class="golden"',"--gold:#f5d893","@media(max-width:44rem)"]){
+  for(const text of ['class="hero"','izzy-banner-loja-vip-herois.webp',"Clash of Izzy",'<title>Clash of Izzy Oficial</title>',"--gold:#f5d893","@media(max-width:44rem)"]){
     assert.ok(portal.includes(text),text);
   }
   assert.match(portal,/id="download-apk" aria-disabled="true"/);
@@ -33,12 +33,8 @@ test("jogo dentro do aplicativo compartilha paleta real e mantém a loja Valhall
   assert.match(androidTheme,/#081831/);
 });
 
-test("legacy Royal Skin auto-deploy is retired and cannot dispatch production", async () => {
-  const yaml = await read(".github/workflows/publicar-visual-real-apos-ci.yml");
-  assert.match(yaml, /^on:\s*\n  workflow_dispatch:/m);
-  assert.doesNotMatch(yaml, /workflow_run:|gh workflow run deploy-cloudflare/);
-  assert.doesNotMatch(yaml, /actions:\s*write/);
-  assert.match(yaml, /exit 1/);
+test("retired visual auto-deploy workflow is absent", async () => {
+  await assert.rejects(read(".github/workflows/publicar-visual-real-apos-ci.yml"), { code: "ENOENT" });
 });
 
 test("arte real é embutida nos três ambientes em WebP leve e idêntico",async()=>{
@@ -55,7 +51,7 @@ test("arte real é embutida nos três ambientes em WebP leve e idêntico",async(
   read("android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java"),
   read("portal-worker.js")
  ]);
- assert.match(portal,/src="\/assets\/brand\/izzy-king\.webp"/);
+ assert.match(portal,/src="\/assets\/art\/izzy-banner-loja-vip-herois\.webp"/);
  assert.match(kingdom,/class="brand-royal-seal"/);
  assert.match(java,/heroEmblem\.setImageResource\(R\.drawable\.royal_king\)/);
  assert.match(worker,/assets\/brand\/royal-king\.webp/);

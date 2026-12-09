@@ -1,4 +1,4 @@
-# Atlas de entidades Eldoria — integração incremental
+# Clash of Izzy — atlas de entidades: integração incremental
 
 O manifesto 3D mantém version=2 e as coleções models, props, units, files e scannedMaterials. entityArt usa chaves canônicas e referências aos símbolos reais; não declara GLB, KTX2, WebP ou animações inexistentes. Os nove dragões compartilham o GLB existente quando disponível; o atlas inclui emblemas distintos, não retratos finais nem animação 2D. Os 70 retratos SVG existentes são reutilizados. A arte nova é vetorial decorativa original.
 

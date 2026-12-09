@@ -1,4 +1,4 @@
-name: Provar e aplicar realocacao canonica Eldoria (protegida)
+name: Provar e aplicar realocacao canonica Clash of Izzy (protegida)
 on:
   workflow_dispatch:
     inputs:

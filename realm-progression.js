@@ -1,4 +1,4 @@
-// Fonte canônica da política de abertura dos mundos de Eldoria.
+// Fonte canônica da política de abertura dos mundos de Clash of Izzy.
 // A população corresponde aos reinos registrados (um reino por player_id).
 // Jogadores existentes não são migrados e o mundo desbloqueado não fecha depois.
 export const REALM_THRESHOLDS=Object.freeze([0,700,1000]);

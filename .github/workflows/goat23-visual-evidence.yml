@@ -1,4 +1,4 @@
-name: GOAT 23 visual evidence (local only)
+name: Clash of Izzy visual evidence (local only)
 on:
   push:
     branches: [goat23/avancar-tudo]

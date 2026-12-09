@@ -76,7 +76,7 @@ jobs:
           import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
           import {specialCityEnabled} from "./city-layout-rules.js";
           import {worldMonstersEnabled} from "./world-monsters.js";
-          import {worldInvalidationEnabled} from "./scripts/eldoria-realtime-routing.js";
+          import {worldInvalidationEnabled} from "./scripts/realtime-routing.js";
           import {expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionOverflowAccessEnabled,expeditionOverflowSettlementEnabled} from "./resource-expedition-accounting.js";
           const config=JSON.parse(readFileSync("wrangler.jsonc","utf8"));
           const env=config.vars;

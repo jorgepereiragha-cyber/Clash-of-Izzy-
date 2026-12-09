@@ -9,13 +9,16 @@ import { checkPublicPortalAssets } from "../scripts/check-public-portal-assets.m
 test("o inventário do portal contém a arte Clash of Izzy mas não telas de jogo ou pagamentos",async()=>{
  const {files}=await checkPublicPortalAssets();
  assert.equal(files,PORTAL_ASSET_PATHS.length);
- for(const key of ["king","worldmap","city","hero"])
-  assert.ok(PORTAL_ASSET_PATHS.includes("/assets/brand/izzy-"+key+".webp"));
+ for(const key of ["king","worldmap","city","hero","download-capa"]) {
+  assert.ok(!PORTAL_ASSET_PATHS.includes("/assets/brand/izzy-"+key+".webp"));
+ }
+ assert.ok(!PORTAL_ASSET_PATHS.includes("/assets/brand/hero-emblem.svg"));
+ for (const path of ["/assets/art/izzy-banner-loja-vip-herois.webp", "/assets/art/heroes/izzy-arthelion-aurendal.webp", "/assets/art/heroes/izzy-meridran-astrolume.webp", "/assets/art/heroes/izzy-kharzun-ventobravo.webp"]) assert.ok(PORTAL_ASSET_PATHS.includes(path));
  for(const path of ["/market.html","/world.html","/kingdom.html","/beta-access.html","/api/game/state","/sw.js"])
   assert.ok(!PORTAL_ASSET_PATHS.includes(path));
 });
 test("a auditoria bloqueia inclusão de jogo, links, sumiço de arte e HTML divergente",async(t)=>{
- const tmp=await mkdtemp(join(tmpdir(),"goat23-portal-check-"));
+ const tmp=await mkdtemp(join(tmpdir(),"izzy-portal-check-"));
  t.after(()=>rm(tmp,{recursive:true,force:true}));
  const directory=join(tmp,"public"),rootPortal=join(tmp,"portal.html"),args={directory,rootPortal};
  await mkdir(directory);
@@ -26,7 +29,7 @@ test("a auditoria bloqueia inclusão de jogo, links, sumiço de arte e HTML dive
  }
  await writeFile(rootPortal,"conteúdo inicial");
  await checkPublicPortalAssets(args);
- for(const path of ["kingdom.html","market.html",".env"]){
+ for(const path of ["kingdom.html","market.html",".env","assets/brand/izzy-download-capa.webp"]){
   const extra=join(directory,path);
   await writeFile(extra,"conteúdo sintético");
   await assert.rejects(checkPublicPortalAssets(args),/fora do inventário/);
@@ -38,6 +41,6 @@ test("a auditoria bloqueia inclusão de jogo, links, sumiço de arte e HTML dive
  await rm(link);
  await writeFile(rootPortal,"outro HTML");
  await assert.rejects(checkPublicPortalAssets(args),/não corresponde/);
- await rm(join(directory,"assets/brand/izzy-worldmap.webp"));
- await assert.rejects(checkPublicPortalAssets(args),/izzy-worldmap/);
+ await rm(join(directory,"assets/art/izzy-banner-loja-vip-herois.webp"));
+ await assert.rejects(checkPublicPortalAssets(args),/izzy-banner-loja-vip-herois/);
 });

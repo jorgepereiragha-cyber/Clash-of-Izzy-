@@ -74,7 +74,7 @@ test("P8: health reports maintenance without weakening existing checks", () => {
 });
 
 test("P8 realtime: existing socket can pong but paused room cannot mutate ticket storage", async()=>{
-  const {EldoriaRoom}=await import("../eldoria-room.js");
+  const {EldoriaRoom}=await import("../realtime-room.js");
   const writes=[];
   const messages=[];
   const socket={send:value=>messages.push(JSON.parse(value)),close(){}};
