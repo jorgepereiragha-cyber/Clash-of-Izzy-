@@ -73,3 +73,17 @@ export function disposeObject3DResources(root) {
 export function disposeGLTFResources(gltf) {
   return disposeResourceRegistry(collectGLTFResources(gltf));
 }
+
+// SkeletonUtils.clone creates per-instance skeletons while sharing mesh geometry,
+// materials and textures with the GLTF template. Release only the owned skeletons.
+export function disposeClonedSkeletons(root, templateRoot) {
+  const shared = new Set();
+  templateRoot?.traverse(node => {
+    if (node.skeleton) shared.add(node.skeleton);
+  });
+  const owned = new Set();
+  root?.traverse(node => {
+    if (node.skeleton && !shared.has(node.skeleton)) owned.add(node.skeleton);
+  });
+  for (const skeleton of owned) disposeOnce(skeleton, "dispose");
+}

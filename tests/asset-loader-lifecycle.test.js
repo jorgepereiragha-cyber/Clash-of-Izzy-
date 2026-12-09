@@ -5,6 +5,7 @@ import {
   createResourceRegistry,
   collectObject3DResources,
   disposeResourceRegistry,
+  disposeClonedSkeletons,
 } from "../engine/resource-disposal.js";
 
 const assetLoader = await readFile(new URL("../engine/asset-loader.js", import.meta.url), "utf8");
@@ -66,4 +67,30 @@ test("asset loaders reject external URLs and non-approved file paths", () => {
   assert.ok(assetLoader.includes("!/\\.glb$/i.test(parsed.pathname)"));
   assert.match(textureManager, /parsed\.pathname\.startsWith\('\/assets\/textures\/'\)/);
   assert.match(textureManager, /!\['png','jpg','jpeg','webp','avif'\]\.includes\(extension\)/);
+});
+
+
+test("cloned skeleton disposal preserves the template, other instances and shared mesh resources", () => {
+  const calls = { template: 0, first: 0, second: 0, geometry: 0, material: 0 };
+  const template = { dispose() { calls.template++; } };
+  const first = { dispose() { calls.first++; } };
+  const second = { dispose() { calls.second++; } };
+  const geometry = { dispose() { calls.geometry++; } };
+  const material = { dispose() { calls.material++; } };
+  const tree = (...skeletons) => ({ traverse(visit) {
+    for (const skeleton of skeletons) visit({ skeleton, geometry, material });
+  } });
+  const source = tree(template);
+  const firstRoot = tree(first, first, template);
+  const secondRoot = tree(second);
+  disposeClonedSkeletons(firstRoot, source);
+  disposeClonedSkeletons(firstRoot, source);
+  assert.deepEqual(calls, { template: 0, first: 1, second: 0, geometry: 0, material: 0 });
+  disposeClonedSkeletons(secondRoot, source);
+  assert.deepEqual(calls, { template: 0, first: 1, second: 1, geometry: 0, material: 0 });
+});
+
+test("asset instance teardown stops and uncaches animations before releasing owned skeletons", () => {
+  assert.match(assetLoader, /mixer\.stopAllAction\(\);\s*mixer\.uncacheRoot\(root\);/);
+  assert.match(assetLoader, /root\.removeFromParent\(\);\s*disposeClonedSkeletons\(root, gltf\.scene\);/);
 });
