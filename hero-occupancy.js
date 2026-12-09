@@ -99,9 +99,9 @@ export async function bestAvailableHero(db, kingdomId) {
 // Equipamentos NÃO são congelados por esta PR: trocar equipamento no meio da
 // marcha ainda vale na liquidação — vetor separado, fora deste passo.
 // Marchas legadas (hero_snapshot_json NULL) liquidam como antes, relendo o
-// herói atual; marchas sem herói também seguem como antes.
+// herói atual. Marchas novas sem herói gravam um JSON explícito, não SQL NULL.
 export function heroSnapshotForDispatch(hero) {
-  if (!hero || !isValidHeroKey(hero.hero_key)) return null;
+  if (!hero || !isValidHeroKey(hero.hero_key)) return JSON.stringify({hero_key: null});
   const level = Math.max(1, Math.floor(Number(hero.level) || 1));
   const stars = Math.max(1, Math.floor(Number(hero.stars) || 1));
   const snapshot = {hero_key: hero.hero_key, level, stars, rarity: String(hero.rarity || "white")};
@@ -130,8 +130,8 @@ export function heroFromMarchSnapshot(snapshotJson, heroKey) {
 // Marchas legadas sem snapshot usam o herói registrado no despacho
 // (marches.hero_key); sem ele, o melhor herói livre atual, como antes.
 export async function heroForMarchSettlement(db, kingdomId, heroKey, snapshotJson) {
-  const frozen = heroFromMarchSnapshot(snapshotJson, heroKey);
-  if (frozen) return frozen;
+  // Apenas SQL NULL é legado. Snapshot explícito sem herói ou inválido não ganha bônus ao liquidar.
+  if (snapshotJson != null) return heroFromMarchSnapshot(snapshotJson, heroKey);
   if (isValidHeroKey(heroKey)) {
     const row = await db.prepare(
       "SELECT h.id,hi.hero_key,hi.level,hi.stars,hi.rarity,hi.experience,COALESCE(h.hero_name,hi.hero_key) AS name " +

@@ -2160,7 +2160,7 @@ async function gameAction(env,playerId,body){
     // Snapshot do herói no despacho (PASSO 5): hero_key/nível/estrelas/
     // raridade congelados na marcha; a liquidação usa o snapshot em vez de
     // reler o herói atual, então um level-up no meio da marcha não muda o
-    // bônus. Sem herói, o snapshot é NULL e a liquidação segue como antes.
+    // bônus. Sem herói, grava um snapshot explícito para não escolher outro na liquidação.
     const heroSnapshotJson=heroSnapshotForDispatch(activeHero);
     const createMarch=env.DB.prepare("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,hero_key,hero_snapshot_json,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=?")
       .bind(k.id,target.id,marchType,unitsJson,activeHero?.hero_key||null,heroSnapshotJson,"marching",new Date(started).toISOString(),arrival,unitTypes.length);

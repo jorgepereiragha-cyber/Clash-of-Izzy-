@@ -80,14 +80,15 @@ test("migração 0070 aplica sobre o esquema 0002 e cria hero_snapshot_json", as
 });
 
 test("snapshot do despacho congela nível/estrelas/raridade; inválido é rejeitado", () => {
-  assert.equal(heroSnapshotForDispatch(null), null);
-  assert.equal(heroSnapshotForDispatch({}), null);
-  assert.equal(heroSnapshotForDispatch({ hero_key: "Hero_Maiusculo", level: 10, stars: 1, rarity: "gold" }), null);
+  const noHero = JSON.stringify({ hero_key: null });
+  assert.equal(heroSnapshotForDispatch(null), noHero);
+  assert.equal(heroSnapshotForDispatch({}), noHero);
+  assert.equal(heroSnapshotForDispatch({ hero_key: "Hero_Maiusculo", level: 10, stars: 1, rarity: "gold" }), noHero);
   const snapshot = heroSnapshotForDispatch({ id: 11, hero_key: "anu", level: 10, stars: 1, rarity: "gold" });
   assert.equal(snapshot, JSON.stringify({ hero_key: "anu", level: 10, stars: 1, rarity: "gold", id: 11 }));
   assert.deepEqual(heroFromMarchSnapshot(snapshot, "anu"),
     { hero_key: "anu", level: 10, stars: 1, rarity: "gold", name: "anu", id: 11 });
-  // Sem id na linha, o snapshot nasce sem id; sem herói, nasce NULL.
+  // Sem id na linha, o snapshot nasce sem id.
   assert.equal(heroSnapshotForDispatch({ hero_key: "anu", level: 10, stars: 1, rarity: "gold" }),
     JSON.stringify({ hero_key: "anu", level: 10, stars: 1, rarity: "gold" }));
   assert.equal(heroFromMarchSnapshot(null, "anu"), null);
@@ -132,6 +133,23 @@ test("level-up no meio da marcha não muda o herói da liquidação; sem snapsho
     const frozenOrphan = await heroForMarchSettlement(db, 10, "anu", snapshot);
     assert.equal(frozenOrphan.hero_key, "anu");
     assert.equal(frozenOrphan.level, 10);
+  } finally { sql.close(); }
+});
+
+test("marcha nova despachada sem herói não ganha bônus quando um herói fica livre", async () => {
+  const { sql, db } = fixture();
+  try {
+    sql.exec("UPDATE heroes SET assigned_to='defense:tower' WHERE hero_key='anu'; UPDATE heroes SET assigned_to='industry:mill' WHERE hero_key='gilgamesh'");
+    const dispatched = await bestAvailableHero(db, 10);
+    assert.equal(dispatched, null);
+    const snapshot = heroSnapshotForDispatch(dispatched);
+    sql.prepare("INSERT INTO marches(kingdom_id, march_type, hero_key, hero_snapshot_json) VALUES(10, 'attack', NULL, ?)").run(snapshot);
+    sql.exec("UPDATE heroes SET assigned_to=NULL WHERE hero_key='anu'");
+    assert.equal((await bestAvailableHero(db, 10)).hero_key, "anu");
+    const march = sql.prepare("SELECT hero_key, hero_snapshot_json FROM marches").get();
+    assert.equal(await heroForMarchSettlement(db, 10, march.hero_key, march.hero_snapshot_json), null);
+    assert.equal(await heroForMarchSettlement(db, 10, null, "{inválido"), null);
+    assert.equal((await heroForMarchSettlement(db, 10, null, null)).hero_key, "anu");
   } finally { sql.close(); }
 });
 
