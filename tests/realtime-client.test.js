@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { readGameToken, readRealtimePacket, requestRealtimeTicket, startRealtimePresence, realtimeRetryDelay, realtimeHeartbeatDelay, realtimeRetryAfterMs } from "../scripts/eldoria-realtime-client.js";
+import { readGameToken, readRealtimePacket, requestRealtimeTicket, startRealtimePresence, realtimeRetryDelay, realtimeHeartbeatDelay, realtimeRetryAfterMs } from "../scripts/realtime-client.js";
 
 test("realtime client reads only existing game session storage", () => {
   const fail = { getItem() { throw new Error("storage blocked"); } };
@@ -52,7 +52,7 @@ test("ticket request uses same-origin POST and Bearer, and rejects malformed tic
 
 test("kingdom displays realtime status without exposing principal token in a URL", async () => {
   const html = await readFile(new URL("../kingdom.html", import.meta.url), "utf8");
-  const client = await readFile(new URL("../scripts/eldoria-realtime-client.js", import.meta.url), "utf8");
+  const client = await readFile(new URL("../scripts/realtime-client.js", import.meta.url), "utf8");
   assert.match(html, /id="eldoriaPresence"/);
   assert.match(html, /startRealtimePresence\(\)/);
   assert.match(client, /"wss:\/\/" \+ windowRef\.location\.host/);

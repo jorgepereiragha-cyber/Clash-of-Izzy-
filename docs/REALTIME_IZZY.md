@@ -25,7 +25,7 @@ Fluxo implementado na branch:
 
 O token principal nunca é colocado na URL, no nome da sala ou no protocolo WebSocket.
 
-Exemplo conceitual. O cliente de presença já está conectado à tela `kingdom.html` pelo módulo `scripts/eldoria-realtime-client.js`:
+Exemplo conceitual. O cliente de presença já está conectado à tela `kingdom.html` pelo módulo `scripts/realtime-client.js`:
 
 ```js
 const ticketResponse = await request("/realtime/eldoria/ticket", {

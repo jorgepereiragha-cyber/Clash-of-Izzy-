@@ -35,12 +35,14 @@ export async function assign4xHero(env,kingdomId,heroKey,slot,heroType){
     "UPDATE heroes SET assigned_to=? WHERE kingdom_id=? AND hero_key=? "+
     "AND EXISTS(SELECT 1 FROM hero_inventory hi WHERE hi.kingdom_id=heroes.kingdom_id AND hi.hero_key=heroes.hero_key) "+
     "AND NOT EXISTS(SELECT 1 FROM heroes occupied WHERE occupied.kingdom_id=? AND occupied.assigned_to=? AND occupied.hero_key<>?) "+
+    "AND NOT EXISTS(SELECT 1 FROM marches m WHERE m.kingdom_id=heroes.kingdom_id AND m.hero_key=heroes.hero_key AND m.status='marching') "+
+    "AND NOT EXISTS(SELECT 1 FROM rally_reinforcements rr JOIN rallies r ON r.id=rr.rally_id WHERE rr.hero_id=heroes.id AND r.status IN ('gathering','marching')) "+
     facility
   ).bind(slot,kingdomId,heroKey,kingdomId,slot,heroKey,...params);
   const result=await statement.run();
   return Number(result?.meta?.changes)===1
     ?{ok:true,heroKey,slot}
-    :{ok:false,status:409,error:"Posto ocupado, edifício indisponível ou herói não pertence ao reino."};
+    :{ok:false,status:409,error:"Posto ocupado, edifício indisponível, herói em marcha/rally ou herói não pertence ao reino."};
 }
 export async function unassign4xHero(env,kingdomId,heroKey){
   if(typeof heroKey!=="string"||heroKey.length<1||heroKey.length>100)

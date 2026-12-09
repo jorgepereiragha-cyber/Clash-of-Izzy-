@@ -115,7 +115,7 @@ test("passivos dos heróis escalam de forma limitada por nível e estrelas", () 
   assert.deepEqual(card.combat_bonuses, maxed);
 });
 
-test("82 heróis invocáveis e sazonais possuem aura própria e história de Eldoria",async()=>{
+test("82 identidades cadastradas (incluindo design e sazonais) possuem aura própria e história de Eldoria",async()=>{
   const {HERO_IDENTITIES}=await import("../hero-identities.js");
   const ids=[...Object.keys(HERO_TEMPLATES),"odin_awakened","thor_ragnarok","freya_vanir","loki_chaos","valhalla_king"];
   assert.equal(ids.length,82);
@@ -135,11 +135,13 @@ test("nomes do catálogo de recrutamento são únicos",()=>{
   assert.equal(new Set(names).size,names.length);
 });
 
-test("catálogo contém exatamente 82 identidades distintas: 77 invocáveis e cinco sazonais",async()=>{
+test("catálogo contém 65 invocáveis, 12 em design e cinco sazonais",async()=>{
  const names=Object.values(HERO_TEMPLATES).map(hero=>hero.name);
  const keys=Object.keys(HERO_TEMPLATES);
  const seasonal=["odin_awakened","thor_ragnarok","freya_vanir","loki_chaos","valhalla_king"];
  assert.equal(keys.length,77);
+ assert.equal(Object.values(HERO_TEMPLATES).filter(hero=>hero.status!=="design").length,65);
+ assert.equal(Object.values(HERO_TEMPLATES).filter(hero=>hero.status==="design").length,12);
  assert.equal(new Set(names).size,77);
  assert.equal(new Set([...keys,...seasonal]).size,82);
  const rarityCount=Object.groupBy(Object.values(HERO_TEMPLATES),hero=>hero.rarity);

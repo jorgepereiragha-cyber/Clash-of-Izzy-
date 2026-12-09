@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {randomUUID} from "node:crypto";
+import {assertBothPreviewExpeditions} from "./preview-expedition-evidence.mjs";
 const config=JSON.parse(await readFile(process.env.STAGING_CONFIG_PATH||"wrangler.4x-smoke.generated.jsonc","utf8"));
 const PREVIEW_ID="6674c0ac-3636-4e57-bff8-23cf60ab9637";
 const PROD_ID="7e63af59-d9ff-4159-a9cf-b02e35b92605";
@@ -35,7 +36,8 @@ async function db(sql,params=[]){
 const gameUrl=process.env.GAME_SMOKE_BASE||"http://127.0.0.1:8787";
 assert.match(gameUrl,/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/,"Only the loopback Preview tunnel may receive test traffic");
 let playerId=null,kingdomId=null,gameToken=null;
-let expeditionFixture=null,peer=null;
+const expeditionFixtures=[];
+let peer=null;
 const actions=[];
 async function game(path,method="GET",body=null,token=gameToken){
   const headers={"accept":"application/json"};
@@ -194,80 +196,262 @@ try{
   peer.kingdomId=Number(peerOwned[0].id);
   assert.ok(Number.isSafeInteger(peer.kingdomId)&&peer.kingdomId>0&&peer.kingdomId!==kingdomId);
   const peerGame=(path,method="GET",body=null)=>game(path,method,body,peer.token);
-  const beforeMarch=(await game("/api/game/state")).data.state;
-  const militia=state=>Number(state.troops.find(t=>t.unit_type==="militia"&&t.tier===1)?.quantity||0);
-  assert.ok(militia(beforeMarch)>0);
-  assert.equal(beforeMarch.resourceExpeditionDispatchEnabled,true);
-  assert.equal(beforeMarch.resourceExpeditionOverflowEnabled,true);
-  const map=await game("/api/game/rally/world");
-  assert.equal(map.status,200);
-  const node=map.data.nodes.find(n=>!n.occupied_by&&!n.reserved_by_rally&&n.collection_amount===5000000);
-  assert.match(node?.id||"",/^node_\d{3}$/);
-  const peerMap=await peerGame("/api/game/rally/world");
-  const peerNode=peerMap.data.nodes?.find(n=>n.id===node.id);
-  report("two-realms-see-one-node",peerMap.status===200&&peerNode?.resource_type===node.resource_type&&
-    Number.isSafeInteger(node.map_x)&&Number.isSafeInteger(node.map_y)&&
-    peerNode.map_x===node.map_x&&peerNode.map_y===node.map_y);
-  const snapshot=(await db("SELECT id,current_resources,last_regen,occupied_by,reserved_by_rally FROM resource_nodes WHERE id=?",[node.id]))[0];
-  assert.equal(snapshot.occupied_by,null);assert.equal(snapshot.reserved_by_rally,null);
-  const requestId=randomUUID(),id=kingdomId+":"+requestId;
-  expeditionFixture={snapshot,id};
-  const payload={nodeId:node.id,requestId,units:{militia:1}};
-  const dispatch=await game(ep+"dispatch","POST",payload);
-  assert.equal(dispatch.status,201);assert.equal(dispatch.data.id,id);
-  const peerList=await peerGame(ep+"list");
-  report("two-realms-expedition-privacy",peerList.status===200&&
-    Array.isArray(peerList.data.expeditions)&&peerList.data.expeditions.length===0);
-  const repeatedDispatch=await game(ep+"dispatch","POST",payload);
-  report("remote-expedition-dispatch-idempotent",repeatedDispatch.status===200&&repeatedDispatch.data.replayed===true);
-  const outbound=(await game("/api/game/state")).data.state;
-  report("remote-expedition-reserves-troop-once",militia(outbound)===militia(beforeMarch)-1&&outbound.resourceExpeditions.some(e=>e.id===id&&e.phase==="outbound"));
-  const early=await game(ep+"harvest","POST",{id});
-  report("remote-expedition-rejects-early-harvest",early.status===409);
-  await db("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id=? AND kingdom_id=? AND phase='outbound'",[id,kingdomId]);
-  const gathering=await game(ep+"list");
-  assert.equal(gathering.status,200);assert.ok(gathering.data.expeditions.some(e=>e.id===id&&e.phase==="gathering"));
-  const harvest=await game(ep+"harvest","POST",{id});
-  assert.equal(harvest.status,200);assert.equal(harvest.data.amount,5000000);
-  const replayHarvest=await game(ep+"harvest","POST",{id});
-  report("remote-expedition-harvest-5m-idempotent",replayHarvest.status===200&&replayHarvest.data.replayed===true&&replayHarvest.data.amount===5000000);
-  await db("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id=? AND kingdom_id=? AND phase='returning'",[id,kingdomId]);
-  const returns=await Promise.all(Array.from({length:4},()=>game(ep+"list")));
-  assert.ok(returns.every(r=>r.status===200));
-  const shipment=await db("SELECT phase,cargo_amount FROM resource_expeditions WHERE id=? AND kingdom_id=?",[id,kingdomId]);
-  assert.deepEqual(shipment,[{phase:"completed",cargo_amount:5000000}]);
-  const overflow=await db("SELECT COUNT(*) AS n,COALESCE(SUM(remaining),0) AS total FROM resource_expedition_overflow WHERE kingdom_id=? AND expedition_id=?",[kingdomId,id]);
-  const afterMarch=(await game("/api/game/state")).data.state;
-  report("remote-expedition-return-exactly-once",Number(overflow[0].n)===1&&Number(overflow[0].total)===5000000&&militia(afterMarch)===militia(beforeMarch));
-  const ledger=await db("SELECT COUNT(*) AS n FROM resource_ledger WHERE kingdom_id=? AND reason=?",[kingdomId,"expedition:"+id]);
-  report("remote-expedition-no-duplicate-ordinary-credit",Number(ledger[0].n)===0);
-  const ownerOverflow=await game(ep+"overflow-list");
-  const peerOverflow=await peerGame(ep+"overflow-list");
-  report("two-realms-overflow-privacy",ownerOverflow.status===200&&peerOverflow.status===200&&
-    ownerOverflow.data.entries?.some(entry=>entry.id===id&&entry.amount===5000000&&entry.remaining===5000000)&&
-    Array.isArray(peerOverflow.data.entries)&&peerOverflow.data.entries.length===0);
-  const resource=harvest.data.resource;
-  assert.ok(["food","wood","stone","iron"].includes(resource),"Unexpected resource type");
-  const storage=async()=> (await db("SELECT "+resource+" AS balance, "+resource+"_capacity AS capacity FROM kingdoms WHERE id=?",[kingdomId]))[0];
-  // Only synthetic balances in the Preview fixture are seeded; credit is via normal HTTP.
-  await db("UPDATE kingdoms SET "+resource+"="+resource+"_capacity-1000 WHERE id=?",[kingdomId]);
-  const available=await storage();
-  assert.equal(Number(available.capacity)-Number(available.balance),1000);
-  const claimId=randomUUID(), claim={id,requestId:claimId,amount:500};
-  const claimResults=await Promise.all([game(ep+"overflow-claim","POST",claim),game(ep+"overflow-claim","POST",claim)]);
-  const afterClaim=await storage();
-  const afterOverflow=await game(ep+"overflow-list");
-  const remaining=afterOverflow.data.entries?.find(e=>e.id===id)?.remaining;
-  const receipt=(await db("SELECT COUNT(*) AS n,COALESCE(SUM(amount),0) AS total FROM resource_ledger WHERE kingdom_id=? AND reason=?",[kingdomId,"expedition-overflow:"+id+":"+claimId]))[0];
-  report("two-realms-5m-reconciled-after-claim",claimResults.every(r=>r.status===200)&&
-    claimResults.filter(r=>r.data.replayed===true).length===1&&
-    claimResults.filter(r=>r.data.replayed===false).length===1&&
-    Number(receipt.n)===1&&Number(receipt.total)===500&&
-    Number(afterClaim.balance)-Number(available.balance)===500&&
-    afterOverflow.status===200&&remaining===4999500&&Number(receipt.total)+remaining===5000000&&
-    militia((await game("/api/game/state")).data.state)===militia(beforeMarch));
-  console.log("PREVIEW_HTTP_SMOKE_RESULT=success; no production queries or writes");
+  async function collectFiveMillion({game,peerGame,kingdomId,label}){
+    const check=(name,ok)=>report(label+"-"+name,ok);
+    const beforeMarch=(await game("/api/game/state")).data.state;
+    const militia=state=>Number(state.troops.find(t=>t.unit_type==="militia"&&t.tier===1)?.quantity||0);
+    assert.ok(militia(beforeMarch)>0);
+    assert.equal(beforeMarch.resourceExpeditionDispatchEnabled,true);
+    assert.equal(beforeMarch.resourceExpeditionOverflowEnabled,true);
+    const map=await game("/api/game/rally/world");
+    assert.equal(map.status,200);
+    const node=map.data.nodes.find(n=>!n.occupied_by&&!n.reserved_by_rally&&n.collection_amount===5000000&&!expeditionFixtures.some(f=>f.snapshot.id===n.id));
+    assert.match(node?.id||"",/^node_\d{3}$/);
+    const peerMap=await peerGame("/api/game/rally/world");
+    const peerNode=peerMap.data.nodes?.find(n=>n.id===node.id);
+    check("two-realms-see-one-node",peerMap.status===200&&peerNode?.resource_type===node.resource_type&&
+      Number.isSafeInteger(node.map_x)&&Number.isSafeInteger(node.map_y)&&
+      peerNode.map_x===node.map_x&&peerNode.map_y===node.map_y);
+    const snapshot=(await db("SELECT id,current_resources,last_regen,occupied_by,reserved_by_rally FROM resource_nodes WHERE id=?",[node.id]))[0];
+    assert.equal(snapshot.occupied_by,null);assert.equal(snapshot.reserved_by_rally,null);
+    const requestId=randomUUID(),id=kingdomId+":"+requestId;
+    expeditionFixtures.push({snapshot,id});
+    const resource=node.resource_type;
+    assert.ok(["food","wood","stone","iron"].includes(resource),"Unexpected resource type");
+    const storage=async()=> (await db("SELECT "+resource+" AS balance, "+resource+"_capacity AS capacity FROM kingdoms WHERE id=?",[kingdomId]))[0];
+    // Seed only the current synthetic account in the isolated database.
+    await db("UPDATE kingdoms SET "+resource+"="+resource+"_capacity WHERE id=?",[kingdomId]);
+    const full=await storage();
+    assert.equal(Number(full.balance),Number(full.capacity),"Synthetic warehouse must start full");
+    const payload={nodeId:node.id,requestId,units:{militia:1}};
+    const dispatch=await game(ep+"dispatch","POST",payload);
+    assert.equal(dispatch.status,201);assert.equal(dispatch.data.id,id);
+    const peerList=await peerGame(ep+"list");
+    check("two-realms-expedition-privacy",peerList.status===200&&
+      Array.isArray(peerList.data.expeditions)&&!peerList.data.expeditions.some(entry=>entry.id===id));
+    const repeatedDispatch=await game(ep+"dispatch","POST",payload);
+    check("remote-expedition-dispatch-idempotent",repeatedDispatch.status===200&&repeatedDispatch.data.replayed===true);
+    const outbound=(await game("/api/game/state")).data.state;
+    check("remote-expedition-reserves-troop-once",militia(outbound)===militia(beforeMarch)-1&&outbound.resourceExpeditions.some(e=>e.id===id&&e.phase==="outbound"));
+    const early=await game(ep+"harvest","POST",{id});
+    check("remote-expedition-rejects-early-harvest",early.status===409);
+    await db("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id=? AND kingdom_id=? AND phase='outbound'",[id,kingdomId]);
+    const gathering=await game(ep+"list");
+    assert.equal(gathering.status,200);assert.ok(gathering.data.expeditions.some(e=>e.id===id&&e.phase==="gathering"));
+    const harvest=await game(ep+"harvest","POST",{id});
+    assert.equal(harvest.status,200);assert.equal(harvest.data.amount,5000000);
+    const replayHarvest=await game(ep+"harvest","POST",{id});
+    check("remote-expedition-harvest-5m-idempotent",replayHarvest.status===200&&replayHarvest.data.replayed===true&&replayHarvest.data.amount===5000000);
+    await db("UPDATE resource_expeditions SET phase_started_at=unixepoch()-120,phase_due_at=unixepoch()-1 WHERE id=? AND kingdom_id=? AND phase='returning'",[id,kingdomId]);
+    const returns=await Promise.all(Array.from({length:4},()=>game(ep+"list")));
+    assert.ok(returns.every(r=>r.status===200));
+    const shipment=await db("SELECT phase,cargo_amount FROM resource_expeditions WHERE id=? AND kingdom_id=?",[id,kingdomId]);
+    assert.deepEqual(shipment,[{phase:"completed",cargo_amount:5000000}]);
+    const overflow=await db("SELECT COUNT(*) AS n,COALESCE(SUM(remaining),0) AS total FROM resource_expedition_overflow WHERE kingdom_id=? AND expedition_id=?",[kingdomId,id]);
+    const afterMarch=(await game("/api/game/state")).data.state;
+    check("remote-expedition-return-exactly-once",Number(overflow[0].n)===1&&Number(overflow[0].total)===5000000&&militia(afterMarch)===militia(beforeMarch));
+    const ledger=await db("SELECT COUNT(*) AS n FROM resource_ledger WHERE kingdom_id=? AND reason=?",[kingdomId,"expedition:"+id]);
+    check("remote-expedition-no-duplicate-ordinary-credit",Number(ledger[0].n)===0);
+    const ownerOverflow=await game(ep+"overflow-list");
+    const peerOverflow=await peerGame(ep+"overflow-list");
+    check("two-realms-overflow-privacy",ownerOverflow.status===200&&peerOverflow.status===200&&
+      ownerOverflow.data.entries?.some(entry=>entry.id===id&&entry.amount===5000000&&entry.remaining===5000000)&&
+      Array.isArray(peerOverflow.data.entries)&&!peerOverflow.data.entries.some(entry=>entry.id===id));
+    assert.equal(harvest.data.resource,resource);
+    // Only synthetic balances in the Preview fixture are seeded; credit is via normal HTTP.
+    await db("UPDATE kingdoms SET "+resource+"="+resource+"_capacity-1000 WHERE id=?",[kingdomId]);
+    const available=await storage();
+    assert.equal(Number(available.capacity)-Number(available.balance),1000);
+    const claimId=randomUUID(), claim={id,requestId:claimId,amount:500};
+    const claimResults=await Promise.all([game(ep+"overflow-claim","POST",claim),game(ep+"overflow-claim","POST",claim)]);
+    const afterClaim=await storage();
+    const afterOverflow=await game(ep+"overflow-list");
+    const remaining=afterOverflow.data.entries?.find(e=>e.id===id)?.remaining;
+    const receipt=(await db("SELECT COUNT(*) AS n,COALESCE(SUM(amount),0) AS total FROM resource_ledger WHERE kingdom_id=? AND reason=?",[kingdomId,"expedition-overflow:"+id+":"+claimId]))[0];
+    check("5m-reconciled-after-claim",claimResults.every(r=>r.status===200)&&
+      claimResults.filter(r=>r.data.replayed===true).length===1&&
+      claimResults.filter(r=>r.data.replayed===false).length===1&&
+      Number(receipt.n)===1&&Number(receipt.total)===500&&
+      Number(afterClaim.balance)-Number(available.balance)===500&&
+      afterOverflow.status===200&&remaining===4999500&&Number(receipt.total)+remaining===5000000&&
+      militia((await game("/api/game/state")).data.state)===militia(beforeMarch));
+    return {kingdomId,expeditionId:id,nodeId:node.id,credited:Number(receipt.total),remaining};
+  }
+  const firstProof=await collectFiveMillion({game,peerGame,kingdomId,label:"account-A"});
+  const secondProof=await collectFiveMillion({game:peerGame,peerGame:game,kingdomId:peer.kingdomId,label:"account-B"});
+  assertBothPreviewExpeditions([firstProof,secondProof]);
+  report("two-independent-accounts-reconciled-5m-each",true);
+  // Prova remota da trava de ocupação de heróis (migração 0068, PR #848).
+  // Usa as mesmas duas contas sintéticas da prova de 5M, no mesmo D1 Preview
+  // isolado. A marcha escolhe o herói sozinha (melhor herói LIVRE); o rally
+  // recebe hero_key no corpo. Nada aqui toca produção, pagamentos ou loja.
+  async function proveHeroOccupancy(){
+    const HERO="kael_sunwarden";
+    const check=(name,ok)=>report("hero-occupancy-"+name,ok);
+    const militiaQty=async kid=>{
+      const rows=await db("SELECT quantity FROM army_units WHERE kingdom_id=? AND unit_type='militia' AND tier=1",[kid]);
+      return Number(rows[0]?.quantity??-1);
+    };
+    const marchingRows=async kid=>db("SELECT id,hero_key,status FROM marches WHERE kingdom_id=? AND status='marching' ORDER BY id",[kid]);
+    const heroAssignedTo=async kid=>{
+      const rows=await db("SELECT assigned_to FROM heroes WHERE kingdom_id=? AND hero_key=?",[kid,HERO]);
+      return rows[0]?.assigned_to??null;
+    };
+    const settleMarch=async(useGame,kid,id)=>{
+      await db("UPDATE marches SET arrives_at='2000-01-01T00:00:00.000Z' WHERE id=? AND kingdom_id=? AND status='marching'",[id,kid]);
+      const settled=await useGame("/api/game/state");
+      assert.equal(settled.status,200,JSON.stringify(settled.data?.error));
+      const rows=await db("SELECT status FROM marches WHERE id=? AND kingdom_id=?",[id,kid]);
+      return rows[0]?.status==="completed";
+    };
+    const marchIdsA=[];
+    const marchIdsB=[];
+    const rallyRows=[];
+    try{
+      // O herói está em cargo na torre (passo anterior deste smoke); sem liberar,
+      // a guarda de cargo bloquearia a marcha 1 e a prova testaria o caso errado.
+      const unassigned=await game("/api/game/action","POST",{type:"unassign_hero_4x",heroKey:HERO});
+      assert.equal(unassigned.status,200,JSON.stringify(unassigned.data?.error));
+      check("hero-unassigned-before-march",(await heroAssignedTo(kingdomId))==null);
+      // Território neutro para as marchas de reconhecimento (mesmo critério do
+      // teste de integração local).
+      const fresh=(await game("/api/game/state")).data.state;
+      const target=fresh.territories.find(item=>item.territory_kind==="resource"&&item.resource_type&&!item.owner_kingdom_id&&!item.alliance_id);
+      assert.ok(target?.id,"no neutral territory for march proof");
+      // Marcha 1: herói livre vai registrado no despacho.
+      const march1=await game("/api/game/action","POST",{type:"march",targetId:target.id,marchType:"scout",units:{militia:1}});
+      assert.equal(march1.status,200,JSON.stringify(march1.data?.error));
+      let rows=await marchingRows(kingdomId);
+      marchIdsA.push(...rows.map(row=>row.id));
+      check("march-1-records-hero",rows.length===1&&rows[0].hero_key===HERO);
+      // Marcha 2, simultânea: despacha, mas sem herói (kael ocupado).
+      const march2=await game("/api/game/action","POST",{type:"march",targetId:target.id,marchType:"scout",units:{militia:1}});
+      assert.equal(march2.status,200,JSON.stringify(march2.data?.error));
+      rows=await marchingRows(kingdomId);
+      marchIdsA.push(...rows.map(row=>row.id).filter(id=>!marchIdsA.includes(id)));
+      check("march-2-no-hero-while-occupied",rows.length===2&&rows.some(row=>row.hero_key===HERO)&&rows.some(row=>row.hero_key===null));
+      // Isolamento entre reinos: a conta B usa o próprio kael sem conflito.
+      const peerFresh=(await peerGame("/api/game/state")).data.state;
+      const peerTarget=peerFresh.territories.find(item=>item.territory_kind==="resource"&&item.resource_type&&!item.owner_kingdom_id&&!item.alliance_id);
+      assert.ok(peerTarget?.id,"no neutral territory for peer march proof");
+      const peerMarch=await peerGame("/api/game/action","POST",{type:"march",targetId:peerTarget.id,marchType:"scout",units:{militia:1}});
+      assert.equal(peerMarch.status,200,JSON.stringify(peerMarch.data?.error));
+      const peerRows=await marchingRows(peer.kingdomId);
+      marchIdsB.push(...peerRows.map(row=>row.id));
+      check("peer-march-records-own-hero",peerRows.length===1&&peerRows[0].hero_key===HERO);
+      // Liberação: liquidar a marcha 1 devolve o herói; a marcha 3 volta a registrá-lo.
+      const march1Id=rows.find(row=>row.hero_key===HERO).id;
+      assert.equal(await settleMarch(game,kingdomId,march1Id),true,"march 1 did not settle");
+      const march3=await game("/api/game/action","POST",{type:"march",targetId:target.id,marchType:"scout",units:{militia:1}});
+      assert.equal(march3.status,200,JSON.stringify(march3.data?.error));
+      rows=await marchingRows(kingdomId);
+      marchIdsA.push(...rows.map(row=>row.id).filter(id=>!marchIdsA.includes(id)));
+      check("march-3-records-hero-after-release",rows.some(row=>row.hero_key===HERO));
+      // Liberação antes do rally: a marcha 3 voltou a ocupar o herói. Sem
+      // liquidar as marchas 2 e 3, o rally 1 receberia 409 da guarda de
+      // ocupação (marches 'marching' com esse hero_key) e o segundo rally
+      // — que deve provar a rejeição sem débito — nem seria executado.
+      for(const id of [...new Set(marchIdsA)]){
+        assert.equal(await settleMarch(game,kingdomId,id),true,"march did not settle before rally proof: "+id);
+      }
+      const occupiedBeforeRally=await db("SELECT COUNT(*) AS n FROM marches WHERE kingdom_id=? AND hero_key=? AND status='marching'",[kingdomId,HERO]);
+      assert.equal(Number(occupiedBeforeRally[0]?.n),0,"hero still occupied by a marching march before rally proof");
+      check("hero-free-before-rally",(await heroAssignedTo(kingdomId))==null);
+      // Aliança das duas contas (rally exige alliance_members).
+      const alliance=await game("/api/game/action","POST",{type:"alliance_create",name:"Guardioes Prova",tag:"PROV"});
+      assert.equal(alliance.status,200,JSON.stringify(alliance.data?.error));
+      const joined=await peerGame("/api/game/action","POST",{type:"alliance_join",tag:"PROV"});
+      assert.equal(joined.status,200,JSON.stringify(joined.data?.error));
+      const allianceState=(await peerGame("/api/game/state")).data.state;
+      check("alliance-two-accounts",allianceState.alliance?.tag==="PROV"&&Number(allianceState.alliance?.member_count)===2);
+      // Rally 1 com o herói: 201 e hero_id registrado; débito de 1 milícia.
+      const map=await game("/api/game/rally/world");
+      assert.equal(map.status,200,JSON.stringify(map.data?.error));
+      const freeNodes=(map.data.nodes||[]).filter(node=>!node.occupied_by&&!node.reserved_by_rally&&!expeditionFixtures.some(fixture=>fixture.snapshot.id===node.id));
+      assert.ok(freeNodes.length>=2,"need two free nodes for rally proof");
+      const [node1,node2]=freeNodes;
+      const militiaBefore=await militiaQty(kingdomId);
+      const rally1=await game("/api/game/rally/create","POST",{target_id:node1.id,troops:{"militia:1":1},hero_key:HERO});
+      assert.equal(rally1.status,201,JSON.stringify(rally1.data?.error));
+      const rallyId=rally1.data?.rally_id;
+      assert.match(rallyId||"",/^[0-9a-f-]{36}$/i);
+      rallyRows.push({rallyId,nodeId:node1.id});
+      const recorded=await db("SELECT h.hero_key FROM rally_reinforcements rr JOIN heroes h ON h.id=rr.hero_id WHERE rr.rally_id=? AND rr.kingdom_id=?",[rallyId,kingdomId]);
+      check("rally-1-records-hero",recorded.length===1&&recorded[0].hero_key===HERO);
+      check("rally-1-debits-troops-once",(await militiaQty(kingdomId))===militiaBefore-1);
+      // Rally 2 com o mesmo herói (outro nó livre): 409 de herói ocupado, sem débito.
+      const rally2=await game("/api/game/rally/create","POST",{target_id:node2.id,troops:{"militia:1":1},hero_key:HERO});
+      check("rally-2-same-hero-rejected-409",rally2.status===409&&String(rally2.data?.error||"").includes("Herói ocupado"));
+      check("rally-2-does-not-debit",(await militiaQty(kingdomId))===militiaBefore-1);
+      const rally2Rows=await db("SELECT COUNT(*) AS n FROM rallies WHERE leader_kingdom_id=? AND target_id=?",[kingdomId,node2.id]);
+      check("rally-2-creates-no-rally",Number(rally2Rows[0]?.n)===0);
+    }finally{
+      // Limpeza da prova: marchas liquidadas pelo caminho do jogo; rally sem
+      // endpoint de cancelamento é removido por DELETE direto (dados sintéticos
+      // do Preview isolado) e o nó é liberado. Marcha 'marching' restante
+      // travaria a próxima prova do mesmo herói.
+      for(const [kid,ids,useGame] of [[kingdomId,marchIdsA,game],[peer.kingdomId,marchIdsB,peerGame]]){
+        for(const id of [...new Set(ids)]){
+          try{
+            const current=await db("SELECT status FROM marches WHERE id=? AND kingdom_id=?",[id,kid]);
+            if(current[0]?.status!=="marching")continue;
+            if(!(await settleMarch(useGame,kid,id))){
+              await db("DELETE FROM marches WHERE id=? AND kingdom_id=? AND status='marching'",[id,kid]);
+              console.log("PREVIEW_HERO_OCCUPANCY_MARCH_FORCE_REMOVED="+id);
+            }
+          }catch(error){
+            console.error("PREVIEW_HERO_OCCUPANCY_MARCH_CLEANUP=failed",id,String(error?.message||error));
+            process.exitCode=1;
+          }
+        }
+      }
+      for(const {rallyId,nodeId} of rallyRows){
+        try{
+          await db("DELETE FROM rally_reinforcements WHERE rally_id=?",[rallyId]);
+          await db("DELETE FROM rallies WHERE id=?",[rallyId]);
+          await db("UPDATE resource_nodes SET reserved_by_rally=NULL WHERE id=? AND reserved_by_rally=?",[nodeId,rallyId]);
+        }catch(error){
+          console.error("PREVIEW_HERO_OCCUPANCY_RALLY_CLEANUP=failed",rallyId,String(error?.message||error));
+          process.exitCode=1;
+        }
+      }
+      // Limpeza da aliança criada pela prova: alliances.leader_kingdom_id
+      // referencia kingdoms(id) sem ON DELETE, então deletar o jogador
+      // líder na limpeza externa falharia por chave estrangeira enquanto
+      // a aliança existir. Remover membros e aliança aqui, antes da
+      // limpeza das contas.
+      try{
+        const allianceRows=await db("SELECT id FROM alliances WHERE leader_kingdom_id=?",[kingdomId]);
+        for(const row of allianceRows){
+          await db("DELETE FROM alliance_members WHERE alliance_id=?",[row.id]);
+          await db("DELETE FROM alliances WHERE id=?",[row.id]);
+        }
+      }catch(error){
+        console.error("PREVIEW_HERO_OCCUPANCY_ALLIANCE_CLEANUP=failed",String(error?.message||error));
+        process.exitCode=1;
+      }
+      const remaining=await db("SELECT COUNT(*) AS n FROM marches WHERE kingdom_id IN (?,?) AND status='marching'",[kingdomId,peer.kingdomId]);
+      check("hero-occupancy-cleanup-no-marching-left",Number(remaining[0]?.n)===0);
+      const ralliesLeft=await db("SELECT COUNT(*) AS n FROM rallies WHERE leader_kingdom_id=? AND status IN ('gathering','marching')",[kingdomId]);
+      check("hero-occupancy-cleanup-no-rally-left",Number(ralliesLeft[0]?.n)===0);
+    }
+  }
+  await proveHeroOccupancy();
 }finally{
+  for(const {snapshot,id} of expeditionFixtures){
+    try{
+      const current=(await db("SELECT current_resources,last_regen,occupied_by,reserved_by_rally FROM resource_nodes WHERE id=?",[snapshot.id]))[0];
+      assert.equal(current.occupied_by,null,"Preview node occupied by unrelated player; cleanup refused");
+      assert.ok(current.reserved_by_rally===null||current.reserved_by_rally==="expedition:"+id,"Unrelated reservation; cleanup refused");
+      await db("UPDATE resource_nodes SET current_resources=?,last_regen=?,reserved_by_rally=NULL WHERE id=? AND occupied_by IS NULL AND (reserved_by_rally IS NULL OR reserved_by_rally=?) AND current_resources=? AND last_regen=?",[snapshot.current_resources,snapshot.last_regen,snapshot.id,"expedition:"+id,current.current_resources,current.last_regen]);
+      const restored=(await db("SELECT id,current_resources,last_regen,occupied_by,reserved_by_rally FROM resource_nodes WHERE id=?",[snapshot.id]))[0];
+      assert.deepEqual(restored,snapshot,"Preview node snapshot restoration failed");
+      console.log("PREVIEW_EXPEDITION_NODE_RESTORED=success");
+    }catch(error){
+      console.error("PREVIEW_EXPEDITION_NODE_RESTORED=failed",String(error?.message||error));
+      process.exitCode=1;
+    }
+  }
   if(peer){
     try{
       const owned=await db("SELECT id FROM kingdoms WHERE player_id=(SELECT id FROM players WHERE player_id=?)",[peer.playerId]);
@@ -289,16 +473,6 @@ try{
   }
   if(playerId&&/^izzy_[a-f0-9]{32}$/.test(playerId)){
     try{
-      if(expeditionFixture){
-        const {snapshot,id}=expeditionFixture;
-        const current=(await db("SELECT current_resources,last_regen,occupied_by,reserved_by_rally FROM resource_nodes WHERE id=?",[snapshot.id]))[0];
-        assert.equal(current.occupied_by,null,"Preview node occupied by unrelated player; cleanup refused");
-        assert.ok(current.reserved_by_rally===null||current.reserved_by_rally==="expedition:"+id,"Unrelated reservation; cleanup refused");
-        await db("UPDATE resource_nodes SET current_resources=?,last_regen=?,reserved_by_rally=NULL WHERE id=? AND occupied_by IS NULL AND (reserved_by_rally IS NULL OR reserved_by_rally=?) AND current_resources=? AND last_regen=?",[snapshot.current_resources,snapshot.last_regen,snapshot.id,"expedition:"+id,current.current_resources,current.last_regen]);
-        const restored=(await db("SELECT id,current_resources,last_regen,occupied_by,reserved_by_rally FROM resource_nodes WHERE id=?",[snapshot.id]))[0];
-        assert.deepEqual(restored,snapshot,"Preview node snapshot restoration failed");
-        console.log("PREVIEW_EXPEDITION_NODE_RESTORED=success");
-      }
       if(kingdomId){
         await db("DELETE FROM world_territories WHERE territory_key=? AND owner_kingdom_id=?",
           ["kingdom_castle_"+kingdomId,kingdomId]);
@@ -312,4 +486,19 @@ try{
       process.exitCode=1;
     }
   }
+  // Verificação final da limpeza das DUAS contas sintéticas: nenhuma das
+  // duas pode restar no Preview isolado, ou a próxima prova começa suja.
+  const syntheticIds=[playerId,peer?.playerId].filter(id=>typeof id==="string"&&/^izzy_[a-f0-9]{32}$/.test(id));
+  if(syntheticIds.length===2){
+    try{
+      const leftovers=await db("SELECT COUNT(*) AS n FROM players WHERE player_id IN (?,?)",syntheticIds);
+      assert.equal(Number(leftovers[0]?.n),0,"Synthetic players cleanup failed");
+      console.log("PREVIEW_SYNTHETIC_PLAYERS_CLEANUP=success");
+    }catch(error){
+      console.error("PREVIEW_SYNTHETIC_PLAYERS_CLEANUP=failed",String(error?.message||error));
+      process.exitCode=1;
+    }
+  }
 }
+
+if(!process.exitCode)console.log("PREVIEW_HTTP_SMOKE_RESULT=success; no production queries or writes");

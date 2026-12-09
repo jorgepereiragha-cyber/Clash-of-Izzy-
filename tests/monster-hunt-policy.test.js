@@ -38,7 +38,7 @@ test("persisted hunt progress reads only its kingdom and does not mutate energy 
  try{
   sql.exec("PRAGMA foreign_keys=ON; CREATE TABLE kingdoms(id INTEGER PRIMARY KEY); INSERT INTO kingdoms VALUES(1),(2)");
   const migration=await readFile(new URL("../migrations/0049_monster_hunt_progress.sql",import.meta.url),"utf8");
-  sql.exec("CREATE TABLE heroes(id INTEGER PRIMARY KEY,kingdom_id INTEGER,hero_key TEXT); CREATE TABLE hero_inventory(kingdom_id INTEGER,hero_key TEXT,level INTEGER,rarity TEXT,stars INTEGER); CREATE TABLE dragons(kingdom_id INTEGER,dragon_key TEXT,level INTEGER,bond INTEGER); ");
+  sql.exec("CREATE TABLE heroes(id INTEGER PRIMARY KEY,kingdom_id INTEGER,hero_key TEXT,hero_name TEXT,assigned_to TEXT); CREATE TABLE hero_inventory(kingdom_id INTEGER,hero_key TEXT,level INTEGER,rarity TEXT,stars INTEGER,experience INTEGER DEFAULT 0); CREATE TABLE marches(id INTEGER PRIMARY KEY,kingdom_id INTEGER,hero_key TEXT,status TEXT); CREATE TABLE rallies(id TEXT PRIMARY KEY,status TEXT); CREATE TABLE rally_reinforcements(kingdom_id INTEGER,hero_id INTEGER,rally_id TEXT); CREATE TABLE dragons(kingdom_id INTEGER,dragon_key TEXT,level INTEGER,bond INTEGER); ");
   sql.exec(migration);sql.exec(migration);
   const db={prepare(q){return{bind(...args){return{first:async()=>sql.prepare(q).get(...args)}}}}};
   const fresh=await huntProgressView(db,1,1000);
