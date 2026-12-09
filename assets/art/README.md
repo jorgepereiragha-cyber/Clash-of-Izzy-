@@ -84,7 +84,7 @@ Os atributos de apresentação vêm do catálogo canônico `hero-catalog.js` e, 
 
 O mesmo catálogo define passivos de combate específicos por herói. Eles progridem de 45% do valor máximo na primeira estrela/nível até 100% no nível e estrelas máximos. Os perfis têm limites por atributo: ataque até 2,8%, defesa até 2,2%, vida até 1,6% e acerto crítico até 1,2%. O Worker calcula esses valores e os aplica ao PvE e ao Anjo da Morte; o cliente só os apresenta. Os limites globais do simulador (30% para ataque, defesa e vida) continuam em vigor. PvP não é declarado como beneficiado por esta camada.
 
-A convocação padrão usa 70% comum, 25% raro e 5% lendário. O pool atual possui quatro comuns, cinco raros e quatro lendários, correspondendo a 17,5%, 5% e 1,25% por herói, respectivamente. Uma convocação custa 100 gemas; dez custam 900. Repetições entregam 5, 15 ou 40 fragmentos conforme a raridade. Não há garantia de lendário em um número fixo de tentativas; heróis sazonais de Valhalla não fazem parte do sorteio padrão.
+A convocação padrão usa as probabilidades-base do catálogo canônico: 55% branca, 30% azul, 13% roxa e 2% dourada. O sorteio exclui os 12 heróis em design e os cinco registros sazonais de Valhalla: são 65 templates elegíveis. Uma convocação custa 100 gemas; dez custam 900. Fragmentos por repetição e probabilidades por herói seguem `HERO_RARITY` e `getHeroSummonOdds()`; a convocação de dez garante pelo menos um roxo ou dourado. O Worker implementa pity dourado, descrito abaixo. Essas regras no código não constituem homologação remota.
 
 ## Direção visual do Clash of Izzy (07/12/2026)
 
@@ -102,8 +102,6 @@ Arte original criada para o Clash of Izzy em 07/12/2026:
 
 Arte original criada para o Clash of Izzy em 07/12/2026:
 
-- `assets/art/goat23-altar-convocacao.webp` — Altar de Convocação.
+- `assets/art/izzy-altar-convocacao.webp` — Altar de Convocação.
 
-Pity (suave a partir de 70, duro em 90) e banners são proposta de design e
-dependem de decisão do dono do jogo e de implementação no Worker
-(`hero_summon_pity`); o medidor na tela fica oculto até haver dado do servidor.
+O Worker já implementa pity dourado por reino (`hero_summon_pity`): aumento de chance a partir da 70ª convocação sem dourado, limitado a 12% antes da garantia na 90ª. Banners separados não estão implementados nessa regra. O medidor depende dos dados retornados pelo servidor; persistência, replay e concorrência ainda exigem homologação no Preview.
