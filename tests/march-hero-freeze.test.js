@@ -8,6 +8,7 @@ import {
   bestAvailableHero,
   heroForMarchSettlement,
   heroFromMarchSnapshot,
+  heroGearFromSnapshot,
   heroOccupancyForKingdom,
   heroSnapshotForDispatch,
 } from "../hero-occupancy.js";
@@ -136,6 +137,31 @@ test("level-up no meio da marcha não muda o herói da liquidação; sem snapsho
   } finally { sql.close(); }
 });
 
+test("snapshot congela equipamentos do despacho; troca depois não muda o bônus", () => {
+  const hero = {id: 11, hero_key: "anu", level: 10, stars: 1, rarity: "gold"};
+  const equipment = [{item_key: "mjolnir_fragment", level: 5, is_locked: 0, enhancement: 2}];
+  const research = [{research_key: "gear_forging", level: 4}];
+  const snapshot = heroSnapshotForDispatch(hero, equipment, research);
+  assert.deepEqual(JSON.parse(snapshot).equipment, equipment);
+  assert.deepEqual(JSON.parse(snapshot).gear_research, research);
+  assert.deepEqual(heroGearFromSnapshot(snapshot), {equipment, gearResearch: research});
+  // Sem linhas de equipamento/pesquisa, o snapshot nasce como antes
+  // (sem as chaves) e a liquidação lê o equipamento atual, como antes.
+  assert.equal(heroSnapshotForDispatch(hero),
+    JSON.stringify({hero_key: "anu", level: 10, stars: 1, rarity: "gold", id: 11}));
+  assert.equal(heroGearFromSnapshot(heroSnapshotForDispatch(hero)), null);
+  assert.equal(heroGearFromSnapshot(null), null);
+  assert.equal(heroGearFromSnapshot("{json inválido"), null);
+  assert.equal(heroGearFromSnapshot(JSON.stringify({hero_key: null})), null);
+  // Linhas inválidas não entram no snapshot.
+  const dirty = heroSnapshotForDispatch(hero,
+    [{item_key: "", level: 5, is_locked: 0, enhancement: 2}, {item_key: "mjolnir_fragment", level: 0, is_locked: 1, enhancement: 99}],
+    [{research_key: "military", level: 3}]);
+  assert.deepEqual(JSON.parse(dirty).equipment,
+    [{item_key: "mjolnir_fragment", level: 1, is_locked: 1, enhancement: 10}]);
+  assert.equal(JSON.parse(dirty).gear_research, undefined);
+});
+
 test("marcha nova despachada sem herói não ganha bônus quando um herói fica livre", async () => {
   const { sql, db } = fixture();
   try {
@@ -174,8 +200,10 @@ test("worker.js: despacho grava o snapshot e a liquidação o usa", async () => 
   const worker = await readFile(new URL("../worker.js", import.meta.url), "utf8");
   assert.ok(worker.includes("heroSnapshotForDispatch} from \"./hero-occupancy.js\""),
     "worker.js deve importar heroSnapshotForDispatch");
-  assert.ok(worker.includes("const heroSnapshotJson=heroSnapshotForDispatch(activeHero);"),
-    "despacho deve congelar o snapshot do herói ativo");
+  assert.ok(worker.includes("heroGearFromSnapshot,heroFreeGuardSql"),
+    "worker.js deve importar heroGearFromSnapshot");
+  assert.ok(worker.includes("const heroSnapshotJson=heroSnapshotForDispatch(activeHero,equippedRows.results||[],gearResearchRows.results||[]);"),
+    "despacho deve congelar o snapshot do herói ativo com os equipamentos");
   assert.ok(worker.includes("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,hero_key,hero_snapshot_json,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=?"),
     "INSERT da marcha deve gravar hero_snapshot_json");
   const start = worker.indexOf("async function processMarches");
@@ -186,6 +214,8 @@ test("worker.js: despacho grava o snapshot e a liquidação o usa", async () => 
     "processMarches deve ler o snapshot da marcha");
   assert.ok(processMarches.includes("heroForMarchSettlement(env.DB,kingdomId,m.hero_key,m.hero_snapshot_json)"),
     "liquidação deve passar o snapshot para heroForMarchSettlement");
+  assert.ok(processMarches.includes("heroGearFromSnapshot(m.hero_snapshot_json)"),
+    "liquidação deve usar os equipamentos congelados no snapshot quando existirem");
 });
 
 test("SQL real do Worker insere o snapshot somente quando o débito foi aplicado", async () => {
