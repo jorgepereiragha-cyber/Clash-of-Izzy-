@@ -76,7 +76,6 @@
       const error=new Error(data.error||"Falha ao sincronizar equipamentos.");
       error.status=response.status;
       throw error;
-    }
     
     return data;
   }
