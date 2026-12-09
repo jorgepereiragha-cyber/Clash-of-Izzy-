@@ -157,9 +157,10 @@ def schema_without_platform_tables(query):
 def expected_full_profile(profile=None):
     target = checkout_profile()
     profile = target if profile is None else profile
-    # CANDIDATE_WITH_EXPLORATION é aceito literalmente porque o ramo
-    # candidate-before-occupancy inspeciona esse perfil intermediário.
-    free.require(profile in (CANDIDATE, CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, target), "Unreviewed candidate profile")
+    # CANDIDATE_WITH_EXPLORATION e CANDIDATE_WITH_OCCUPANCY são aceitos
+    # literalmente porque os ramos candidate-before-occupancy e
+    # candidate-before-summon-idempotency inspecionam esses perfis intermediários.
+    free.require(profile in (CANDIDATE, CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, target), "Unreviewed candidate profile")
     with connect_reference() as local:
         apply_candidate_locally(local, profile)
         q = reader(local)
