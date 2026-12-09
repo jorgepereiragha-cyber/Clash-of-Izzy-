@@ -2162,7 +2162,7 @@ async function gameAction(env,playerId,body){
     // reler o herói atual, então um level-up no meio da marcha não muda o
     // bônus. Sem herói, o snapshot é NULL e a liquidação segue como antes.
     const heroSnapshotJson=heroSnapshotForDispatch(activeHero);
-    const createMarch=env.DB.prepare("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,hero_key,hero_snapshot_json,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE changes()=?")
+    const createMarch=env.DB.prepare("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,hero_key,hero_snapshot_json,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=?")
       .bind(k.id,target.id,marchType,unitsJson,activeHero?.hero_key||null,heroSnapshotJson,"marching",new Date(started).toISOString(),arrival,unitTypes.length);
     const result=await env.DB.batch([
       debit,

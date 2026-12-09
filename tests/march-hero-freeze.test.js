@@ -158,7 +158,7 @@ test("worker.js: despacho grava o snapshot e a liquidação o usa", async () => 
     "worker.js deve importar heroSnapshotForDispatch");
   assert.ok(worker.includes("const heroSnapshotJson=heroSnapshotForDispatch(activeHero);"),
     "despacho deve congelar o snapshot do herói ativo");
-  assert.ok(worker.includes("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,hero_key,hero_snapshot_json,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE changes()=?"),
+  assert.ok(worker.includes("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,hero_key,hero_snapshot_json,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=?"),
     "INSERT da marcha deve gravar hero_snapshot_json");
   const start = worker.indexOf("async function processMarches");
   const end = worker.indexOf("const CASTLE_MATERIALS", start);
@@ -168,6 +168,24 @@ test("worker.js: despacho grava o snapshot e a liquidação o usa", async () => 
     "processMarches deve ler o snapshot da marcha");
   assert.ok(processMarches.includes("heroForMarchSettlement(env.DB,kingdomId,m.hero_key,m.hero_snapshot_json)"),
     "liquidação deve passar o snapshot para heroForMarchSettlement");
+});
+
+test("SQL real do Worker insere o snapshot somente quando o débito foi aplicado", async () => {
+  const worker = await readFile(new URL("../worker.js", import.meta.url), "utf8");
+  const statement = worker.match(/const createMarch=env\.DB\.prepare\("(INSERT INTO marches\([^"\n]+hero_snapshot_json[^"\n]+)"\)/)?.[1];
+  assert.ok(statement, "SQL de despacho ausente");
+  const { sql } = fixture();
+  try {
+    const snapshot = heroSnapshotForDispatch({ id: 11, hero_key: "anu", level: 10, stars: 1, rarity: "gold" });
+    const insert = sql.prepare(statement);
+    const bindings = [10, 20, "attack", "{}", "anu", snapshot, "marching", "2026-12-09T00:00:00Z", "2026-12-09T01:00:00Z", 1];
+    sql.prepare("UPDATE army_units SET quantity=quantity-1 WHERE kingdom_id=10 AND unit_type='militia' AND tier=1").run();
+    assert.equal(Number(insert.run(...bindings).changes), 1);
+    assert.equal(sql.prepare("SELECT hero_snapshot_json FROM marches").get().hero_snapshot_json, snapshot);
+    sql.prepare("UPDATE army_units SET quantity=quantity-1 WHERE kingdom_id=-1").run();
+    assert.equal(Number(insert.run(...bindings).changes), 0, "sem débito, sem marcha");
+    assert.equal(Number(sql.prepare("SELECT COUNT(*) AS n FROM marches").get().n), 1);
+  } finally { sql.close(); }
 });
 
 test("perfil do Preview aceita a migração 0070 como último candidato", async () => {
