@@ -347,6 +347,16 @@ try{
       rows=await marchingRows(kingdomId);
       marchIdsA.push(...rows.map(row=>row.id).filter(id=>!marchIdsA.includes(id)));
       check("march-3-records-hero-after-release",rows.some(row=>row.hero_key===HERO));
+      // Liberação antes do rally: a marcha 3 voltou a ocupar o herói. Sem
+      // liquidar as marchas 2 e 3, o rally 1 receberia 409 da guarda de
+      // ocupação (marches 'marching' com esse hero_key) e o segundo rally
+      // — que deve provar a rejeição sem débito — nem seria executado.
+      for(const id of [...new Set(marchIdsA)]){
+        assert.equal(await settleMarch(game,kingdomId,id),true,"march did not settle before rally proof: "+id);
+      }
+      const occupiedBeforeRally=await db("SELECT COUNT(*) AS n FROM marches WHERE kingdom_id=? AND hero_key=? AND status='marching'",[kingdomId,HERO]);
+      assert.equal(Number(occupiedBeforeRally[0]?.n),0,"hero still occupied by a marching march before rally proof");
+      check("hero-free-before-rally",(await heroAssignedTo(kingdomId))==null);
       // Aliança das duas contas (rally exige alliance_members).
       const alliance=await game("/api/game/action","POST",{type:"alliance_create",name:"Guardioes Prova",tag:"PROV"});
       assert.equal(alliance.status,200,JSON.stringify(alliance.data?.error));
@@ -405,6 +415,21 @@ try{
           process.exitCode=1;
         }
       }
+      // Limpeza da aliança criada pela prova: alliances.leader_kingdom_id
+      // referencia kingdoms(id) sem ON DELETE, então deletar o jogador
+      // líder na limpeza externa falharia por chave estrangeira enquanto
+      // a aliança existir. Remover membros e aliança aqui, antes da
+      // limpeza das contas.
+      try{
+        const allianceRows=await db("SELECT id FROM alliances WHERE leader_kingdom_id=?",[kingdomId]);
+        for(const row of allianceRows){
+          await db("DELETE FROM alliance_members WHERE alliance_id=?",[row.id]);
+          await db("DELETE FROM alliances WHERE id=?",[row.id]);
+        }
+      }catch(error){
+        console.error("PREVIEW_HERO_OCCUPANCY_ALLIANCE_CLEANUP=failed",String(error?.message||error));
+        process.exitCode=1;
+      }
       const remaining=await db("SELECT COUNT(*) AS n FROM marches WHERE kingdom_id IN (?,?) AND status='marching'",[kingdomId,peer.kingdomId]);
       check("hero-occupancy-cleanup-no-marching-left",Number(remaining[0]?.n)===0);
       const ralliesLeft=await db("SELECT COUNT(*) AS n FROM rallies WHERE leader_kingdom_id=? AND status IN ('gathering','marching')",[kingdomId]);
@@ -458,6 +483,19 @@ try{
       console.log("PREVIEW_SYNTHETIC_PLAYER_CLEANUP=success");
     }catch(error){
       console.error("PREVIEW_SYNTHETIC_PLAYER_CLEANUP=failed",String(error?.message||error));
+      process.exitCode=1;
+    }
+  }
+  // Verificação final da limpeza das DUAS contas sintéticas: nenhuma das
+  // duas pode restar no Preview isolado, ou a próxima prova começa suja.
+  const syntheticIds=[playerId,peer?.playerId].filter(id=>typeof id==="string"&&/^izzy_[a-f0-9]{32}$/.test(id));
+  if(syntheticIds.length===2){
+    try{
+      const leftovers=await db("SELECT COUNT(*) AS n FROM players WHERE player_id IN (?,?)",syntheticIds);
+      assert.equal(Number(leftovers[0]?.n),0,"Synthetic players cleanup failed");
+      console.log("PREVIEW_SYNTHETIC_PLAYERS_CLEANUP=success");
+    }catch(error){
+      console.error("PREVIEW_SYNTHETIC_PLAYERS_CLEANUP=failed",String(error?.message||error));
       process.exitCode=1;
     }
   }
