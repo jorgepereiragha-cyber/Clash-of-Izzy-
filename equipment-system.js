@@ -712,7 +712,7 @@
     catch(error){
       if(action.type==="hero_summon"){
         const status=$("hero-summon-status");
-        if(isAmbiguousSummonError(error){
+        if(isAmbiguousSummonError(error)){
           if(status)status.textContent="A convocação pode não ter retornado. Toque em CONVOCAR novamente para conferir — a mesma tentativa será reutilizada sem nova cobrança.";
         }else{
           clearSummonPending();
