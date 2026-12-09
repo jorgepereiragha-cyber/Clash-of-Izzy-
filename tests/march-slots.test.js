@@ -57,7 +57,8 @@ test("map offers four editable quick formations and disables occupied queues",as
 test("atomic dispatch refuses stale ownership, realm, throne, castle and gather resource without troop debit",async()=>{
  const worker=await read("worker.js");
  const action=worker.slice(worker.indexOf('}else if(type==="march"){'),worker.indexOf('}else if(type==="battle"){'));
- const debit=action.match(/const marchDebitSql="([^"\n]+)";/)?.[1];
+ const debit=action.match(/const marchDebitSql="([^"\n]+)"\+\(activeHero\?\.hero_key\?" AND "\+heroFreeGuardSql\(\):""\);/)?.[1];
+ assert.ok(action.includes("heroFreeGuardBindings(k.id,activeHero.hero_key)"),"dispatch binds the occupancy guard");
  assert.ok(action.includes('env.DB.prepare(withExpeditionSlotGuard(marchDebitSql,env,"army_units.kingdom_id"))'));
  assert.ok(debit,"extract exact worker troop debit SQL");
  assert.equal(withExpeditionSlotGuard(debit,{},"army_units.kingdom_id"),debit);
