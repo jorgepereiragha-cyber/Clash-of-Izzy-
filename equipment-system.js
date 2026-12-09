@@ -698,8 +698,8 @@
     $("equip-btn").addEventListener("click",()=>window.equipEquipment());
     $("unequip-btn").addEventListener("click",()=>window.unequipEquipment());
     $("claim-norse-collection").addEventListener("click",()=>window.claimNorseCollection());
-    $("hero-summon-one").addEventListener("click",()=>perform({type:"hero_summon",quantity:1},"Convocação realizada."));
-    $("hero-summon-ten").addEventListener("click",()=>perform({type:"hero_summon",quantity:10},"Convocação realizada."));
+    $("hero-summon-one").addEventListener("click",()=>perform({type:"hero_summon",quantity:1,requestId:crypto.randomUUID()},"Convocação realizada."));
+    $("hero-summon-ten").addEventListener("click",()=>perform({type:"hero_summon",quantity:10,requestId:crypto.randomUUID()},"Convocação realizada."));
     refresh().catch(error=>setStatus(error.message,true));
   });
 })();
