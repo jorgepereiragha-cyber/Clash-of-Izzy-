@@ -31,11 +31,9 @@ const accepted = {
     "docs/GOAT23_DEPLOY_MAINTENANCE.md",
     "docs/INTEGRACAO_SETE_ETAPAS_ELDORIA.md",
     "docs/MARCO_VALIDACAO_DEPLOY_ELDORIA.md",
-    "docs/REALTIME_ELDORIA.md",
     "docs/goat23-direcao-visual-mapa-e-forja.md"
   ],
   "runtime": [
-    "scripts/eldoria-realtime-client.js",
     "scripts/goat23-entrada.js",
     "scripts/goat23-novo-jogador.js",
     "scripts/goat23-visual-cards.js",
@@ -48,7 +46,6 @@ const accepted = {
   ],
   "regressoes": [
     "tests/e2e/goat23-game-art.spec.js",
-    "tests/eldoria-realtime-client.test.js",
     "tests/goat23-bestiary-forge.test.js",
     "tests/goat23-castle-silhouette.test.js",
     "tests/goat23-game-art.test.js",

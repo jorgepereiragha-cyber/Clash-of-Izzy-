@@ -36,7 +36,7 @@ test("room routing validates identities and rejects unbounded shard names", () =
 
 test("Worker binds only vetted rooms, protects tickets, and supports old clients", async () => {
   const worker = await readFile(new URL("../worker.js", import.meta.url), "utf8");
-  const client = await readFile(new URL("../scripts/eldoria-realtime-client.js", import.meta.url), "utf8");
+  const client = await readFile(new URL("../scripts/realtime-client.js", import.meta.url), "utf8");
   const ignore = await readFile(new URL("../.assetsignore", import.meta.url), "utf8");
   assert.match(worker, /gameIdentity\(request,env\)/);
   assert.match(worker, /X-COI-Shard-Support/);
