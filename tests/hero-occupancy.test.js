@@ -34,7 +34,7 @@ function fixture() {
   CREATE UNIQUE INDEX idx_marches_hero_occupancy ON marches(kingdom_id,hero_key) WHERE status='marching' AND hero_key IS NOT NULL;
   CREATE UNIQUE INDEX idx_heroes_cargo_slot_unique ON heroes(kingdom_id,assigned_to) WHERE assigned_to IN ('industry:mill','defense:tower');
   CREATE TABLE monster_hunt_marches(march_id INTEGER PRIMARY KEY,dispatch_key TEXT,monster_id INTEGER,generation INTEGER);
-  CREATE TABLE rallies(id TEXT PRIMARY KEY,leader_kingdom_id INTEGER,alliance_id INTEGER,target_id TEXT,status TEXT,total_power INTEGER,departure_time INTEGER,arrival_time INTEGER,rally_duration INTEGER,created_at INTEGER);
+  CREATE TABLE rallies(id TEXT PRIMARY KEY,leader_kingdom_id INTEGER,alliance_id INTEGER,target_type TEXT,target_id TEXT,status TEXT,total_power INTEGER,departure_time INTEGER,arrival_time INTEGER,rally_duration INTEGER,created_at INTEGER);
   CREATE TABLE rally_reinforcements(id INTEGER PRIMARY KEY,rally_id TEXT,kingdom_id INTEGER,troop_data TEXT,hero_id INTEGER,power INTEGER,joined_at INTEGER,UNIQUE(rally_id,kingdom_id));
   CREATE TABLE resource_nodes(id TEXT PRIMARY KEY,node_type TEXT,map_x INTEGER,map_y INTEGER,level INTEGER,current_resources INTEGER,max_resources INTEGER,regen_rate INTEGER,occupied_by INTEGER,occupation_start INTEGER,garrison_json TEXT,reserved_by_rally TEXT,last_regen INTEGER,created_at INTEGER);
   CREATE TABLE alliance_members(kingdom_id INTEGER,alliance_id INTEGER);
@@ -288,12 +288,16 @@ test("invocação duplicada vira fragmentos sem 2ª linha (mesmo SQL do worker h
       sql.prepare("INSERT INTO heroes(kingdom_id,hero_key,hero_name,level,experience,rarity) SELECT ?,?,?,1,0,? WHERE 1=1 ON CONFLICT(kingdom_id,hero_key) DO UPDATE SET rarity=excluded.rarity,hero_name=CASE WHEN heroes.hero_name IS NULL OR heroes.hero_name='' THEN excluded.hero_name ELSE heroes.hero_name END").run(10, heroKey, "Herói Novo", "legendary");
       sql.prepare("INSERT INTO hero_summon_history(kingdom_id,hero_key,rarity,result_type) VALUES(?,?,?,?)").run(10, heroKey, rarity, "duplicate");
     };
+    // Aquisição inicial não concede fragmentos; apenas duplicatas posteriores.
     summon("hero_novo", "gold", 40);
+    assert.equal(sql.prepare("SELECT fragments FROM hero_inventory WHERE kingdom_id=10 AND hero_key='hero_novo'").get().fragments, 0);
+    summon("hero_novo", "gold", 40);
+    assert.equal(sql.prepare("SELECT fragments FROM hero_inventory WHERE kingdom_id=10 AND hero_key='hero_novo'").get().fragments, 40);
     summon("hero_novo", "gold", 40);
     assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM hero_inventory WHERE kingdom_id=10 AND hero_key='hero_novo'").get().n, 1);
     assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM heroes WHERE kingdom_id=10 AND hero_key='hero_novo'").get().n, 1);
     assert.equal(sql.prepare("SELECT fragments FROM hero_inventory WHERE kingdom_id=10 AND hero_key='hero_novo'").get().fragments, 80);
-    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM hero_summon_history WHERE hero_key='hero_novo'").get().n, 2);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM hero_summon_history WHERE hero_key='hero_novo'").get().n, 3);
   } finally { sql.close(); }
 });
 
