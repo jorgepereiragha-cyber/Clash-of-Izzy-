@@ -79,7 +79,7 @@ test("cliente reusa o mesmo requestId no reenvio da mesma tentativa de invocaç�
     assert.match(client, /coi_hero_summon_pending/);
     assert.match(client, /sessionStorage\.getItem\(SUMMON_PENDING_KEY\)/);
     assert.match(client, /sessionStorage\.setItem\(SUMMON_PENDING_KEY/);
-    assert.match(client, /function clearSummonPending\(\)/);
+    assert.match(client, /function clearSummonPending\(action\)/);
     assert.match(client, /function isAmbiguousSummonError\(error\)/);
     // request() classifica o erro HTTP para distinguir falha definitiva
     // (4xx: nada aplicado) de ambígua (5xx/rede/timeout: pode ter aplicado).
@@ -98,4 +98,31 @@ test("cliente reusa o mesmo requestId no reenvio da mesma tentativa de invocaç�
     "equipment-system.js ainda tem invocação sem requestId");
   assert.ok(!equipment.includes('type:"hero_summon",quantity:10}'),
     "equipment-system.js ainda tem invocação sem requestId");
+});
+
+test("reenvio preserva invocações de 1 e 10 ao alternar telas e recarregar", async () => {
+  const saved = new Map();
+  const window = { sessionStorage: {
+    getItem: key => saved.get(key) ?? null,
+    setItem: (key, value) => saved.set(key, value),
+  }};
+  const load = async path => {
+    const client = await readFile(new URL(path, import.meta.url), "utf8");
+    const start = client.indexOf("const SUMMON_PENDING_KEY");
+    const end = client.indexOf("function isAmbiguousSummonError", start);
+    assert.ok(start >= 0 && end > start);
+    return new Function("window", "crypto", client.slice(start, end) +
+      "return {summonRequestId, clearSummonPending};")(window, globalThis.crypto);
+  };
+  const market = await load("../market.js");
+  const altar = await load("../equipment-system.js");
+  const first = market.summonRequestId(1);
+  const ten = altar.summonRequestId(10);
+  assert.notEqual(first, ten);
+  const reloaded = await load("../market.js");
+  assert.equal(reloaded.summonRequestId(1), first);
+  reloaded.clearSummonPending({quantity: 10, requestId: ten});
+  assert.equal((await load("../equipment-system.js")).summonRequestId(1), first);
+  reloaded.clearSummonPending({quantity: 1, requestId: first});
+  assert.notEqual(market.summonRequestId(1), first);
 });

@@ -37,34 +37,36 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
   }
   const SUMMON_PENDING_KEY="coi_hero_summon_pending";
   const SUMMON_UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  let summonPending=null;
+  const summonPending=new Map();
   function readSummonPending(){
-    if(summonPending&&SUMMON_UUID_RE.test(summonPending.requestId)&&(summonPending.quantity===1||summonPending.quantity===10))return summonPending;
     try{
-      const saved=window.sessionStorage.getItem(SUMMON_PENDING_KEY);
-      if(!saved)return null;
-      const parsed=JSON.parse(saved);
-      if(parsed&&SUMMON_UUID_RE.test(parsed.requestId)&&(parsed.quantity===1||parsed.quantity===10)){summonPending=parsed;return parsed;}
-    }catch{}
-    return null;
+      const raw=JSON.parse(window.sessionStorage.getItem(SUMMON_PENDING_KEY)||"null");
+      if(raw&&typeof raw==="object"){
+        // Preserve attempts created by an older build with a single slot.
+        const candidates=raw.requestId?{[raw.quantity]:raw.requestId}:raw;
+        return new Map([1,10].filter(q=>SUMMON_UUID_RE.test(candidates[q]||"")).map(q=>[q,candidates[q]]));
+      }
+      return new Map();
+    }catch{return new Map(summonPending);}
   }
-  // Uma tentativa de invocação = um requestId, reutilizado em todo reenvio
-  // da MESMA tentativa (timeout, queda de rede, recarregamento da página).
-  // O servidor devolve o resultado original com duplicate:true, sem novo
-  // débito nem novo sorteio. Outra quantidade é outra tentativa: id novo.
-  // Mesmo padrão do ataque do Anjo da Morte (events.js): tentativa pendente
-  // em sessionStorage, reutilizada no reenvio.
+  function saveSummonPending(pending){
+    summonPending.clear();
+    for(const [quantity,id] of pending)summonPending.set(quantity,id);
+    try{window.sessionStorage.setItem(SUMMON_PENDING_KEY,JSON.stringify(Object.fromEntries(pending)));}catch{}
+  }
   function summonRequestId(quantity){
     const pending=readSummonPending();
-    if(pending&&pending.quantity===quantity)return pending.requestId;
-    const next={requestId:crypto.randomUUID(),quantity};
-    summonPending=next;
-    try{window.sessionStorage.setItem(SUMMON_PENDING_KEY,JSON.stringify(next));}catch{}
-    return next.requestId;
+    if(pending.has(quantity))return pending.get(quantity);
+    const id=crypto.randomUUID();
+    pending.set(quantity,id);
+    saveSummonPending(pending);
+    return id;
   }
-  function clearSummonPending(){
-    summonPending=null;
-    try{window.sessionStorage.removeItem(SUMMON_PENDING_KEY);}catch{}
+  function clearSummonPending(action){
+    const pending=readSummonPending();
+    if(pending.get(action.quantity)!==action.requestId)return;
+    pending.delete(action.quantity);
+    saveSummonPending(pending);
   }
   function isAmbiguousSummonError(error){
     // Sem resposta definitiva do servidor, a invocação pode ter sido
@@ -437,14 +439,14 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
       acceptState(result);
       if(action.type==="hero_summon"){
         renderSummons(result.battle?.summons||[]);
-        clearSummonPending();
+        clearSummonPending(action);
         if(result.duplicate)setStatus("Convocação recuperada sem nova cobrança. Os heróis e fragmentos são os da tentativa anterior.");
         else setStatus(success);
       }else setStatus(success);
     }catch(error){
       if(action.type==="hero_summon"&&isAmbiguousSummonError(error))setStatus("A convocação pode não ter retornado. Toque em CONVOCAR novamente para conferir — a mesma tentativa será reutilizada sem nova cobrança.", "error");
       else{
-        if(action.type==="hero_summon")clearSummonPending();
+        if(action.type==="hero_summon")clearSummonPending(action);
         setStatus(error.message||"Operação não concluída.", "error");
       }
       try{acceptState(await request("/api/game/state"));}

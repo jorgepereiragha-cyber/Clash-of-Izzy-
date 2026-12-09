@@ -12,28 +12,36 @@
   }
     const SUMMON_PENDING_KEY="coi_hero_summon_pending";
     const SUMMON_UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    let summonPending=null;
+    const summonPending=new Map();
     function readSummonPending(){
-      if(summonPending&&SUMMON_UUID_RE.test(summonPending.requestId)&&(summonPending.quantity===1||summonPending.quantity===10))return summonPending;
       try{
-        const saved=window.sessionStorage.getItem(SUMMON_PENDING_KEY);
-        if(!saved)return null;
-        const parsed=JSON.parse(saved);
-        if(parsed&&SUMMON_UUID_RE.test(parsed.requestId)&&(parsed.quantity===1||parsed.quantity===10)){summonPending=parsed;return parsed;}
-      }catch{}
-      return null;
+        const raw=JSON.parse(window.sessionStorage.getItem(SUMMON_PENDING_KEY)||"null");
+        if(raw&&typeof raw==="object"){
+          // Preserve attempts created by an older build with a single slot.
+          const candidates=raw.requestId?{[raw.quantity]:raw.requestId}:raw;
+          return new Map([1,10].filter(q=>SUMMON_UUID_RE.test(candidates[q]||"")).map(q=>[q,candidates[q]]));
+        }
+        return new Map();
+      }catch{return new Map(summonPending);}
+    }
+    function saveSummonPending(pending){
+      summonPending.clear();
+      for(const [quantity,id] of pending)summonPending.set(quantity,id);
+      try{window.sessionStorage.setItem(SUMMON_PENDING_KEY,JSON.stringify(Object.fromEntries(pending)));}catch{}
     }
     function summonRequestId(quantity){
       const pending=readSummonPending();
-      if(pending&&pending.quantity===quantity)return pending.requestId;
-      const next={requestId:crypto.randomUUID(),quantity};
-      summonPending=next;
-      try{window.sessionStorage.setItem(SUMMON_PENDING_KEY,JSON.stringify(next));}catch{}
-      return next.requestId;
+      if(pending.has(quantity))return pending.get(quantity);
+      const id=crypto.randomUUID();
+      pending.set(quantity,id);
+      saveSummonPending(pending);
+      return id;
     }
-    function clearSummonPending(){
-      summonPending=null;
-      try{window.sessionStorage.removeItem(SUMMON_PENDING_KEY);}catch{}
+    function clearSummonPending(action){
+      const pending=readSummonPending();
+      if(pending.get(action.quantity)!==action.requestId)return;
+      pending.delete(action.quantity);
+      saveSummonPending(pending);
     }
     function isAmbiguousSummonError(error){
       if(error instanceof TypeError)return true;
@@ -698,7 +706,7 @@
       state=result.state;
       if(action.type==="hero_summon"){
         lastSummonResults=Array.isArray(result.battle?.summons)?result.battle.summons:[];
-        clearSummonPending();
+        clearSummonPending(action);
         const status=$("hero-summon-status");
         if(status){
           const newCount=lastSummonResults.filter(item=>item.result_type==="new").length;
@@ -715,7 +723,7 @@
         if(isAmbiguousSummonError(error)){
           if(status)status.textContent="A convocação pode não ter retornado. Toque em CONVOCAR novamente para conferir — a mesma tentativa será reutilizada sem nova cobrança.";
         }else{
-          clearSummonPending();
+          clearSummonPending(action);
           if(status)status.textContent=error.message;
         }
       }else setStatus(error.message,true);
