@@ -56,7 +56,6 @@ export const HERO_CARGO_CONFLICT_SQL =
   "NOT EXISTS(SELECT 1 FROM heroes occupied WHERE occupied.kingdom_id=? AND occupied.hero_key=? AND occupied.assigned_to IS NOT NULL)";
 export const HERO_RALLY_CONFLICT_SQL =
   "NOT EXISTS(SELECT 1 FROM rally_reinforcements rr JOIN rallies r ON r.id=rr.rally_id JOIN heroes h ON h.id=rr.hero_id WHERE h.kingdom_id=? AND h.hero_key=? AND r.status IN ('gathering','marching'))";
-
 export function heroFreeGuardSql() {
   return HERO_MARCH_CONFLICT_SQL + " AND " + HERO_CARGO_CONFLICT_SQL + " AND " + HERO_RALLY_CONFLICT_SQL;
 }
@@ -94,18 +93,56 @@ export async function bestAvailableHero(db, kingdomId) {
 // snapshot morre com a marcha resolvida). É o mesmo padrão da caçada, que já
 // congela o dano no despacho (monster_hunt_marches.damage).
 //
-// O snapshot guarda só o que o combate usa: hero_key, level, stars, rarity e
-// o id da linha heroes (para os equipamentos do herói, lidos na liquidação).
-// Equipamentos NÃO são congelados por esta PR: trocar equipamento no meio da
-// marcha ainda vale na liquidação — vetor separado, fora deste passo.
+// O snapshot guarda só o que o combate usa: hero_key, level, stars, rarity,
+// o id da linha heroes e os equipamentos do herói (itens + pesquisas de
+// equipamento) fotografados no despacho. Trocar equipamento ou subir pesquisa
+// de equipamento no meio da marcha NÃO muda o bônus da liquidação.
 // Marchas legadas (hero_snapshot_json NULL) liquidam como antes, relendo o
 // herói atual. Marchas novas sem herói gravam um JSON explícito, não SQL NULL.
-export function heroSnapshotForDispatch(hero) {
+//
+// Itens de equipamento e pesquisas de equipamento fotografados no despacho.
+// Só entram no snapshot os campos que equipmentBonuses usa (item_key, level,
+// is_locked, enhancement; research_key, level); nada de catálogo vai junto.
+const SNAPSHOT_GEAR_RESEARCH_KEYS = ["gear_forging", "gear_ward", "gear_vitality", "gear_logistics"];
+function sanitizeSnapshotEquipment(rows) {
+  if (!Array.isArray(rows)) return [];
+  const out = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const itemKey = typeof row.item_key === "string" ? row.item_key : "";
+    if (itemKey.length < 1 || itemKey.length > 100) continue;
+    const level = Math.floor(Number(row.level));
+    const enhancement = Math.floor(Number(row.enhancement));
+    out.push({
+      item_key: itemKey,
+      level: Number.isSafeInteger(level) && level >= 1 ? level : 1,
+      is_locked: row.is_locked ? 1 : 0,
+      enhancement: Number.isSafeInteger(enhancement) && enhancement >= 0 ? Math.min(10, enhancement) : 0,
+    });
+  }
+  return out.slice(0, 8);
+}
+function sanitizeSnapshotGearResearch(rows) {
+  if (!Array.isArray(rows)) return [];
+  const out = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    if (!SNAPSHOT_GEAR_RESEARCH_KEYS.includes(row.research_key)) continue;
+    const level = Math.floor(Number(row.level));
+    out.push({research_key: row.research_key, level: Number.isSafeInteger(level) && level >= 0 ? Math.min(10, level) : 0});
+  }
+  return out;
+}
+export function heroSnapshotForDispatch(hero, equipmentRows, gearResearchRows) {
   if (!hero || !isValidHeroKey(hero.hero_key)) return JSON.stringify({hero_key: null});
   const level = Math.max(1, Math.floor(Number(hero.level) || 1));
   const stars = Math.max(1, Math.floor(Number(hero.stars) || 1));
   const snapshot = {hero_key: hero.hero_key, level, stars, rarity: String(hero.rarity || "white")};
   if (Number.isSafeInteger(Number(hero.id)) && Number(hero.id) >= 1) snapshot.id = Number(hero.id);
+  const equipment = sanitizeSnapshotEquipment(equipmentRows);
+  if (equipment.length > 0) snapshot.equipment = equipment;
+  const gearResearch = sanitizeSnapshotGearResearch(gearResearchRows);
+  if (gearResearch.length > 0) snapshot.gear_research = gearResearch;
   return JSON.stringify(snapshot);
 }
 
@@ -123,6 +160,21 @@ export function heroFromMarchSnapshot(snapshotJson, heroKey) {
   const hero = {hero_key: parsed.hero_key, level, stars, rarity: String(parsed.rarity || "white"), name: parsed.hero_key};
   if (Number.isSafeInteger(Number(parsed.id)) && Number(parsed.id) >= 1) hero.id = Number(parsed.id);
   return hero;
+}
+
+// Equipamentos congelados no despacho: {equipment, gearResearch} ou null
+// quando o snapshot não traz equipamentos (legado ou herói sem equipamento
+// fotografado). O chamador usa a leitura viva nesses casos, como antes.
+export function heroGearFromSnapshot(snapshotJson) {
+  if (typeof snapshotJson !== "string" || !snapshotJson) return null;
+  let parsed;
+  try { parsed = JSON.parse(snapshotJson); } catch { return null; }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  if (!Array.isArray(parsed.equipment)) return null;
+  return {
+    equipment: sanitizeSnapshotEquipment(parsed.equipment),
+    gearResearch: sanitizeSnapshotGearResearch(parsed.gear_research),
+  };
 }
 
 // Herói de uma marcha na liquidação: o snapshot do despacho
