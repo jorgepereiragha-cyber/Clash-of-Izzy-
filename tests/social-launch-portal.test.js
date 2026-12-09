@@ -10,7 +10,7 @@ test("official and isolated portal display exactly the same social launch metada
   assert.match(portal,/twitter:card/);
   assert.match(portal,/rel="canonical"/);
   assert.match(portal,/og:image/);
-  assert.match(portal,/O APK será oferecido quando a release oficial estiver publicada/);
+  assert.match(portal,/O APK oficial para Android será oferecido quando a release oficial estiver publicada/);
 });
 test("minimal portal preserves sharing metadata without visible social menus or payment links",()=>{
  const portal=read("public-portal/portal.html");
@@ -19,4 +19,13 @@ test("minimal portal preserves sharing metadata without visible social menus or 
  assert.doesNotMatch(portal,/id="download-invite"|findInviteApk|invite-checksum/);
  assert.doesNotMatch(portal,/NUBANK_PIX_KEY|MP_ACCESS_TOKEN|paymentReference/);
  assert.match(portal,/og:image/);
+});
+
+test("official landing and both portal copies use only the official browser title", () => {
+  for (const path of ["index.html", "portal.html", "public-portal/portal.html"]) {
+    const html = read(path);
+    assert.deepEqual([...html.matchAll(/<title>([^<]*)<\/title>/gi)].map(match => match[1]), ["Clash of Izzy Oficial"], path);
+    assert.match(html, /<meta property="og:title" content="Clash of Izzy Oficial">/);
+    assert.match(html, /<meta name="twitter:title" content="Clash of Izzy Oficial">/);
+  }
 });

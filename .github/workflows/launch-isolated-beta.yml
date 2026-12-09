@@ -148,7 +148,7 @@ jobs:
           npm run vendor:three
           # The isolated checkout may contain the unified release's separate mask.
           if test -f .assetsignore.beta; then cp .assetsignore.beta .assetsignore; fi
-          for item in index.html portal.html apoie.html admin.html offline.html manifest.json 'public-portal/**' beta-access.js 'beta/**' eldoria-nickname-availability.js; do
+          for item in index.html portal.html apoie.html admin.html offline.html manifest.json 'public-portal/**' beta-access.js 'beta/**' nickname-availability.js; do
             grep -Fxq -- "$item" .assetsignore || { echo "Missing beta asset exclusion: $item"; exit 1; }
           done
           if grep -Fxq -- beta-access.html .assetsignore; then echo 'Invitation entry excluded'; exit 1; fi

@@ -1,4 +1,4 @@
-name: GOAT 23 dependency audit (no deploy)
+name: Clash of Izzy dependency audit (no deploy)
 
 on:
   push:

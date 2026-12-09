@@ -1,22 +1,13 @@
-# GOAT 23 — Decisões registadas (aprovadas por Jorge, 04–05/12/2026)
+# Clash of Izzy — decisões vigentes
 
-Estas são as decisões que destravam o avanço do jogo. Quando uma delas mudar,
-atualizar este arquivo no mesmo PR da mudança.
+Identidade atualizada em 08/12/2026. As decisões de arquitetura e regras anteriores permanecem sujeitas à homologação; nenhuma aprovação de publicação ou comércio é implícita.
 
 ## Decisões
 
 1. **Pacote do APK: manter `com.clashofizzy.android`.**
    Quem já instalou atualiza direto. Trocar o pacote criaria um app novo e
    quebraria a atualização direta. Não trocar nesta fase.
-2. **Nome: GOAT 23 como nome de tudo o que o jogador vê.**
-   Portal, entrada do jogo, títulos e telas passam a mostrar GOAT 23.
-   Não mudam nesta fase: URLs oficiais (`clash-of-izzy…workers.dev`),
-   nome do Worker (`clash-of-izzy`), nome do banco D1 (`clash-of-izzy-db`),
-   pacote Android e nomes de arquivos de arte. Trocar isso é migração,
-   não renomeação de tela, e será decidida à parte.
-   "Eldoria" continua como nome do mundo compartilhado até decisão em contrário;
-   `EldoriaRoom`, `eldoria-android-v1` e identificadores de código não mudam
-   por busca-e-substituição cega (173 ocorrências no código — varrer item a item).
+2. **Nome: Clash of Izzy.** Site e portal: Clash of Izzy Oficial. A mesma identidade deve aparecer no jogo, APK, telas, artes e metadados. Descontinuar campanhas paralelas e excluir componentes sem consumidor comprovado. Preservar URLs, pacote Android, identificadores persistidos e bindings necessários à compatibilidade até migração homologada.
 3. **Equipamentos: novos bônus aprovados.**
    Coleta +0,5 ponto por + nas Botas (teto 15%); construção +0,3 ponto por +
    na Armadura, pesquisa +0,3 ponto por + no Elmo, treino +0,3 ponto por +
@@ -32,9 +23,16 @@ atualizar este arquivo no mesmo PR da mudança.
    real, definir procedimento manual de reembolso, prazo de entrega e suporte,
    e publicar os termos. Mercado Pago antes do Pix; Pix manual por último.
 
+## Escopo vigente e exclusões
+
+- Um único mundo compartilhado, um único trono, castelos individuais e arte original. A abertura progressiva de mapas não é requisito do lançamento atual; o código histórico permanece apenas onde necessário à migração e compatibilidade.
+- Meta de homologação: 900 jogadores simultâneos durante 24 horas, p95 ≤ 300 ms, erros < 0,1%, sem perda nem duplicação; Android físico ≥ 30 FPS; coleta de 5 milhões com duas contas e reconciliação integral. Nenhuma meta substitui evidência real.
+- Nenhuma marca anterior constitui produto ativo. Toda proposta conflitante fica descontinuada como requisito vigente. Excluir componentes comprovadamente órfãos; manter identificadores de dados, rotas e migrações necessários até substituição comprovada.
+- Fonte dos gates atuais: `qualification-release-20261208.md`. Não utilizar valores, datas ou estados históricos como autorização operacional.
+
 ## Ordem de execução (Preview primeiro, produção por último)
 
-1. Nome GOAT 23 (esta fase).
+1. Identidade única Clash of Izzy e limpeza de componentes obsoletos.
 2. Teste-gate de flags + preparo de redeploy protegido (esta fase).
 3. Tela de entrada do jogo (não existe hoje; o app abre direto no reino).
 4. Sistema de % e tropas T1–T19 (hoje só T1–T10 em combate ao vivo; issue #746).
@@ -42,7 +40,7 @@ atualizar este arquivo no mesmo PR da mudança.
 6. Correio, mochila, skins e teletransporte do jogador (não existe hoje).
 7. Loja e pagamentos só em rascunho/sandbox, por último.
 
-## Bloqueios que só o Jorge resolve
+## Bloqueios registrados na avaliação anterior — revalidar antes de publicar
 
 - **Keystore do APK:** nunca validada; sem keystore/senha válidas (nunca no
   chat), não há release assinada.

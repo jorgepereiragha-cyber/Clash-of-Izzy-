@@ -67,6 +67,7 @@ test("atomic dispatch refuses stale ownership, realm, throne, castle and gather 
  assert.ok(action.includes("heroFreeGuardBindings(k.id,activeHero.hero_key)"),"dispatch binds the occupancy guard");
  assert.match(debitExpr,/heroFreeGuardSql\(\)/,"debit appends the hero occupancy guard");
  const debit=new Function("troopKeyTypeExpr","troopKeyTierExpr","heroFreeGuardSql","activeHero","return "+debitExpr)(troopKeyTypeExpr,troopKeyTierExpr,()=>" AND 1=1",null);
+  assert.ok(action.includes('env.DB.prepare(withExpeditionSlotGuard(marchDebitSql,env,"army_units.kingdom_id"))'));
  // O débito é por pilha (tipo + tier via instr(...':')...), nunca tier=1 fixo.
  assert.match(debit,/instr\(key,':'\)/);
  assert.doesNotMatch(debit,/tier=1/);

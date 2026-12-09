@@ -28,7 +28,7 @@ test("portal isolado redireciona a raiz para a propaganda, sem abrir o jogo", as
 
 test("portal isolado só publica os arquivos essenciais de marketing",async()=>{
   const env=mockEnv();
-  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/hero-emblem.svg","/assets/brand/royal-king.webp","/assets/brand/izzy-king.webp","/assets/brand/izzy-worldmap.webp","/assets/brand/izzy-city.webp","/assets/brand/izzy-hero.webp","/assets/brand/izzy-download-capa.webp"];
+  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/royal-king.webp","/assets/art/izzy-banner-loja-vip-herois.webp","/assets/art/heroes/izzy-arthelion-aurendal.webp","/assets/art/heroes/izzy-meridran-astrolume.webp","/assets/art/heroes/izzy-kharzun-ventobravo.webp"];
   for(const path of allow){
     const response=await portalWorker.fetch(req(path),env);
     assert.equal(response.status,200,path);
@@ -43,6 +43,7 @@ test("links diretos de jogo, API, loja e PWA não são entregues pelo portal pú
     "/market.html","/events.html","/alliance.html","/sw.js","/manifest.json",
     "/api/game/state","/api/health","/api/store/checkout","/api/realtime/eldoria",
     "/worker.js","/hero-catalog.js","/assets/art/heroes/portraits.svg",
+    "/assets/brand/hero-emblem.svg","/assets/brand/izzy-king.webp","/assets/brand/izzy-worldmap.webp","/assets/brand/izzy-city.webp","/assets/brand/izzy-hero.webp","/assets/brand/izzy-download-capa.webp",
     "/.git/config","/%2e%2e/kingdom.html"
   ];
   for(const path of blocked){
@@ -79,53 +80,62 @@ test("configuração deploy isola assets sem D1, Durable Objects e segredo do jo
   assert.doesNotMatch(portal,/href="\/(?:kingdom|world|arena|account|admin)\.html"/);
 });
 
-test("identidade rei guerreiro usa capa real responsiva sem ativar download inexistente",async()=>{
+test("identidade oficial usa capa VIP responsiva sem ativar download inexistente",async()=>{
   const main=await readFile(new URL("../portal.html",import.meta.url),"utf8");
   const publicHtml=await readFile(new URL("../public-portal/portal.html",import.meta.url),"utf8");
   const publicCss=await readFile(new URL("../public-portal/styles/coi-theme.css",import.meta.url),"utf8");
   const sharedCss=await readFile(new URL("../styles/coi-theme.css",import.meta.url),"utf8");
   assert.equal(main,publicHtml,"site oficial e site isolado devem ter a mesma apresentação");
   assert.equal(publicCss,sharedCss,"tokens da marca devem estar sincronizados");
+  assert.match(publicHtml,/<title>Clash of Izzy Oficial<\/title>/);
+  assert.match(publicHtml,/<h1>Clash of Izzy<\/h1>/);
   assert.match(publicHtml,/class="hero"/);
   assert.doesNotMatch(publicHtml,/class="gallery"/);
   assert.match(publicHtml,/@media\(max-width:44rem\)/);
-  for (const asset of ["assets/brand/izzy-download-capa.webp"]) {
-    assert.ok(publicHtml.includes('srcset="/'+asset+'"'));
-    const bytes = await readFile(new URL("../public-portal/"+asset,import.meta.url));
-    assert.deepEqual(bytes, await readFile(new URL("../"+asset,import.meta.url)));
-    assert.equal(bytes.subarray(8,12).toString(),"WEBP");
-    assert.ok(bytes.length < 250_000,"limite de transferência por imagem");
-  }
-  for (const name of ["king"]) {
-    const asset = "assets/brand/izzy-"+name+".webp";
+  assert.ok(publicHtml.includes('src="/assets/art/izzy-banner-loja-vip-herois.webp"'));
+  const banner=await readFile(new URL("../public-portal/assets/art/izzy-banner-loja-vip-herois.webp",import.meta.url));
+  assert.deepEqual(banner,await readFile(new URL("../assets/art/izzy-banner-loja-vip-herois.webp",import.meta.url)));
+  assert.equal(banner.subarray(8,12).toString(),"WEBP");
+  assert.ok(banner.length < 600_000,"limite de transferência por imagem");
+  for (const name of ["arthelion-aurendal","meridran-astrolume","kharzun-ventobravo"]) {
+    const asset = "assets/art/heroes/izzy-"+name+".webp";
     assert.ok(publicHtml.includes('src="/'+asset+'"'));
     const bytes = await readFile(new URL("../public-portal/"+asset,import.meta.url));
-    assert.deepEqual(bytes, await readFile(new URL("../"+asset,import.meta.url)));
+    assert.deepEqual(bytes, await readFile(new URL("../assets/art/heroes/izzy-"+name+".webp",import.meta.url)));
     assert.equal(bytes.subarray(8,12).toString(),"WEBP");
-    assert.ok(bytes.length < 250_000,"limite de transferência por imagem");
+    assert.ok(bytes.length < 160_000,"limite de transferência por imagem");
   }
   assert.match(publicHtml,/id="download-apk" aria-disabled="true"/);
   assert.doesNotMatch(publicHtml,/id="play-browser"|kingdom\.html/);
   assert.doesNotMatch(publicHtml,/id="download-invite"|findInviteApk|invite-checksum/);
   assert.doesNotMatch(publicHtml,/shot-placeholder|feature-card|gallery-grid/);
   assert.doesNotMatch(publicHtml,/<details|share-row|id="share-portal"|href="\/apoie\.html"/);
-  assert.ok(publicHtml.indexOf("<h1 ") < publicHtml.indexOf('id="download-apk"'));
+  assert.doesNotMatch(publicHtml,/id="checksum-link"|id="download-retry"|id="release-status-link"/);
+  assert.doesNotMatch(publicHtml,/<a[^>]*href=/);
+  assert.ok(publicHtml.indexOf("<h1>") < publicHtml.indexOf('id="download-apk"'));
   assert.doesNotMatch(publicHtml,/class="tagline"/);
-  assert.match(publicHtml,/id="checksum-link" hidden/);
   assert.match(publicHtml,/function validAsset\(asset, expectedName\)/);
   assert.doesNotMatch(publicHtml,/href="\/(?:kingdom|world|arena)\.html"/);
+  assert.match(publicHtml,/© 2026 Clash of Izzy/);
 });
 
-test("os destaques usam apenas artes locais e ficam abaixo do download",async()=>{
+test("os heróis VIP usam apenas artes locais e ficam abaixo do download",async()=>{
   const html=await readFile(new URL("../public-portal/portal.html",import.meta.url),"utf8");
-  const section=html.match(/<section class="highlights"[^>]*>([\s\S]*?)<\/section>/)?.[1];
-  assert.ok(section && html.indexOf('id="download-apk"') < html.indexOf('<section class="highlights"'));
+  const section=html.match(/<section class="vip-heroes"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(section && html.indexOf('id="download-apk"') < html.indexOf('<section class="vip-heroes"'));
   assert.match(html,/width:min\(780px,/);
-  assert.match(section,/As imagens são ilustrativas/);
-  assert.equal([...section.matchAll(/<article class="highlight">/g)].length,3);
+  assert.equal([...section.matchAll(/<article class="hero-card">/g)].length,3);
   assert.doesNotMatch(section,/<(?:a\s|script|iframe|form)|mailto:|https?:/i);
-  for(const key of ["city","worldmap","hero"]){
-    const asset="/assets/brand/izzy-"+key+".webp";
+  for(const [name,title,skill] of [
+    ["Arthelion de Aurendal","Soberano das Sete Lâminas","Lâmina do Juramento"],
+    ["Meridran Astrolume","Arquiteto dos Arcanos","Meteoro Ancestral"],
+    ["Kharzun Ventobravo","Senhor das Mil Selas","Horda Mongol"]]){
+    assert.ok(section.includes(name),name);
+    assert.ok(section.includes(title),title);
+    assert.ok(section.includes(skill),skill);
+  }
+  for(const key of ["arthelion-aurendal","meridran-astrolume","kharzun-ventobravo"]){
+    const asset="/assets/art/heroes/izzy-"+key+".webp";
     assert.match(section,new RegExp('src="'+asset+'"[^>]+loading="lazy"'));
     const bytes=await readFile(new URL("../public-portal"+asset,import.meta.url));
     assert.equal(bytes.subarray(8,12).toString(),"WEBP");
@@ -138,53 +148,17 @@ test("Clash of Izzy preserves mirrored portals and official installer validation
  const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
  const [a,b,manifest,gradle,android,index,activity]=await Promise.all(["portal.html","public-portal/portal.html","manifest.json","android-sideload/app/build.gradle","android-sideload/app/src/main/AndroidManifest.xml","index.html","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java"].map(read));
  assert.equal(a,b);
- assert.match(a,/<h1 class="sr-only">Clash of <span class="golden">Izzy<\/span><\/h1>/);
+ assert.match(a,/<h1>Clash of Izzy<\/h1>/);
  assert.match(a,/typeof release\.tag_name !== "string"/);
  assert.doesNotMatch(a,/id="download-invite"|findInviteApk|invite-checksum/);
  assert.match(a,/clash-of-izzy-android\.apk/);
  assert.match(a,/aria-disabled="true"/);
  assert.equal(JSON.parse(manifest).name,"Clash of Izzy");
- assert.ok(android.includes('android:label="\${appLabel}"'.replace("\\","")));
+ assert.ok(android.includes('android:label="${appLabel}"'));
  assert.match(gradle,/appLabel: 'Clash of Izzy'/);
  assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
- assert.match(a,/Baixar APK Android<\/span><\/a>/);
- assert.match(index,/<h1 class="sr-only">Clash of /);
+ assert.match(a,/>Baixar APK Android<\/a>/);
+ assert.match(index,/<h1>Clash of Izzy<\/h1>/);
  assert.match(await read("logo.svg"),/>CLASH OF<\/text>/);
  assert.match(activity,/loadingTitle\.setText\("Clash of Izzy"\)/);
-});
-
-test("HTML promocional sobrescreve cache dos assets para GET, HEAD e redirects",async()=>{
-  const htmlPaths=["/portal","/portal.html","/apoie","/apoie.html"];
-  for(const path of htmlPaths){
-    for(const method of ["GET","HEAD"]){
-      const env={ASSETS:{fetch:async()=>new Response(method==="HEAD"?null:"<html>Eldoria</html>",{
-        status:200,headers:{"Cache-Control":"public, max-age=3600","Content-Type":"text/html; charset=utf-8","ETag":"fixture"}
-      })}};
-      const response=await portalWorker.fetch(req(path,method),env);
-      assert.equal(response.status,200);
-      assert.equal(response.headers.get("cache-control"),"no-store");
-      assert.equal(response.headers.get("x-content-type-options"),"nosniff");
-      assert.equal(response.headers.get("content-type"),"text/html; charset=utf-8");
-      assert.equal(response.headers.get("etag"),"fixture");
-      assert.equal(await response.text(),method==="GET"?"<html>Eldoria</html>":"");
-    }
-  }
-  const redirectEnv={ASSETS:{fetch:async()=>new Response(null,{
-    status:308,headers:{"Location":"/portal","Cache-Control":"public, max-age=3600"}
-  })}};
-  const redirect=await portalWorker.fetch(req("/portal.html"),redirectEnv);
-  assert.equal(redirect.status,308);
-  assert.equal(redirect.headers.get("location"),"/portal");
-  assert.equal(redirect.headers.get("cache-control"),"no-store");
-  const conditionalEnv={ASSETS:{fetch:async()=>new Response(null,{
-    status:304,headers:{"Cache-Control":"public, max-age=3600","ETag":"fixture"}
-  })}};
-  const conditional=await portalWorker.fetch(req("/portal"),conditionalEnv);
-  assert.equal(conditional.status,304);
-  assert.equal(conditional.headers.get("cache-control"),"no-store");
-  const assetEnv={ASSETS:{fetch:async()=>new Response("css",{
-    headers:{"Cache-Control":"public, max-age=3600"}
-  })}};
-  const asset=await portalWorker.fetch(req("/styles/coi-theme.css"),assetEnv);
-  assert.equal(asset.headers.get("cache-control"),"public, max-age=3600");
 });

@@ -1,4 +1,4 @@
-import { ELDORIA_ROOM_SHARDS, roomNameForShard, worldInvalidationEnabled } from "./eldoria-realtime-routing.js";
+import { ELDORIA_ROOM_SHARDS, roomNameForShard, worldInvalidationEnabled } from "./realtime-routing.js";
 
 // Best effort, enabled only in approved environments. No identity, troop data or coordinates
 // are sent: clients must fetch their own authenticated state from D1.

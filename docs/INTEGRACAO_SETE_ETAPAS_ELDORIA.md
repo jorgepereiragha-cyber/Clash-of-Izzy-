@@ -1,4 +1,4 @@
-# Integração oficial de Eldoria — sete etapas e evidências
+# Clash of Izzy — integração em sete etapas e evidências
 Escopo: branch beta, sem operação remota, pagamentos ou publicação. Referência de qualidade CoK, arte e regras próprias. Este documento organiza os bloqueadores existentes; não constitui homologação.
 
 | Etapa | Dependências existentes (revisar SHA/diff antes de integrar) | Gate de aceitação |

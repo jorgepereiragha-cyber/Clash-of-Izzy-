@@ -91,7 +91,7 @@ function makeApi(baseUrl) {
 
 
 import { performance } from "node:perf_hooks";
-import { shardForPlayerId } from "../scripts/eldoria-realtime-routing.js";
+import { shardForPlayerId } from "../scripts/realtime-routing.js";
 
 // Real local transport/DO/D1 test, never a remote stress test.
 // Seed synthetic identities; replace six transport slots with complete game sessions.

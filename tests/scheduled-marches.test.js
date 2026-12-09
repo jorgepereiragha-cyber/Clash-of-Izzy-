@@ -29,7 +29,7 @@ test("Cloudflare agenda a resolução automática de marchas a cada minuto", asy
 test("normal world PvE marches return all troops; permanent losses are reserved for the weekend boss event", async () => {
   const worker = await readFile(new URL("../worker.js", import.meta.url), "utf8");
   const processMarches = worker.slice(worker.indexOf("async function processMarches"), worker.indexOf("const CASTLE_MATERIALS"));
-  assert.ok(processMarches.includes("survivors[u.unit_type]=u.quantity"));
+  assert.ok(processMarches.includes('survivors[u.unit_type+":"+u.tier]=u.quantity'));
   assert.ok(!processMarches.includes("u.quantity-Math.max(0,Number(losses[u.unit_type]||0))"));
   const battleStart = worker.indexOf('}else if(type==="battle"){');
   const battleEnd = worker.indexOf('}else if(type==="rename"){', battleStart);

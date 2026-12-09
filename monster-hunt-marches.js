@@ -1,4 +1,5 @@
 import { evaluateMonsterHunt, HUNT_ELDER_DAILY_CAP, HUNT_ENERGY_MAX, HUNT_RULES } from "./monster-hunt-policy.js";
+import { troopKeyTypeExpr, troopKeyTierExpr } from "./troop-tiers.js";
 import { respawnDueMonsters, CHRISTMAS_MONSTER_KEYS, christmasMonstersVisibleAt } from "./world-monsters.js";
 import {withExpeditionSlotGuard} from "./resource-expedition-accounting.js";
 import {heroFreeGuardSql,heroFreeGuardBindings} from "./hero-occupancy.js";
@@ -47,10 +48,10 @@ export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, mo
 
   // A precondição de versão vincula o gasto de energia ao mesmo lote do destacamento.
   const result = await db.batch([
-    db.prepare(withExpeditionSlotGuard(`UPDATE army_units SET quantity=quantity-CAST((SELECT value FROM json_each(?) WHERE key=unit_type) AS INTEGER)
-      WHERE kingdom_id=? AND tier=1 AND unit_type IN (SELECT key FROM json_each(?))
+    db.prepare(withExpeditionSlotGuard(`UPDATE army_units SET quantity=quantity-CAST((SELECT value FROM json_each(?) WHERE ${troopKeyTypeExpr("key")}=unit_type AND ${troopKeyTierExpr("key")}=tier) AS INTEGER)
+      WHERE kingdom_id=? AND EXISTS(SELECT 1 FROM json_each(?) req WHERE ${troopKeyTypeExpr("req.key")}=army_units.unit_type AND ${troopKeyTierExpr("req.key")}=army_units.tier)
       AND (SELECT COUNT(*) FROM json_each(?) requested JOIN army_units available
-        ON available.kingdom_id=? AND available.tier=1 AND available.unit_type=requested.key
+        ON available.kingdom_id=? AND available.tier=${troopKeyTierExpr("requested.key")} AND available.unit_type=${troopKeyTypeExpr("requested.key")}
         WHERE available.quantity>=CAST(requested.value AS INTEGER))=?
       AND (SELECT COUNT(*) FROM marches WHERE kingdom_id=? AND status='marching')<?
       AND COALESCE((SELECT revision FROM monster_hunt_progress WHERE kingdom_id=?),-1)=?

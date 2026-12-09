@@ -211,15 +211,15 @@ function renderMaterials(){const list=document.getElementById('materialsList');i
 document.getElementById('openMaterials').addEventListener('click',()=>{renderMaterials();materialsPanel.classList.add('open')});document.getElementById('materialsClose').addEventListener('click',()=>materialsPanel.classList.remove('open'));
 
 const territoryPanel=document.getElementById('territoryPanel'),territoryList=document.getElementById('territoryList'),territoryTroops=document.getElementById('territoryTroops'),territoryNotice=document.getElementById('territoryNotice');
-const unitLabels={militia:'Milícia',swordsman:'Espadachim',spearman:'Lanceiro',archer:'Arqueiro',cavalry:'Cavalaria',knight:'Cavaleiro',crossbowman:'Besteiro',catapult:'Catapulta',ram:'Aríete',trebuchet:'Trabuquete'};
+const unitLabels={militia:'Milícia',swordsman:'Espadachim',spearman:'Lanceiro',archer:'Arqueiro',cavalry:'Cavalaria',knight:'Cavaleiro',mage:'Mago',crossbowman:'Besteiro',catapult:'Catapulta',ram:'Aríete',trebuchet:'Trabuquete'};
 let territoryBusy=false;
 function selectedTerritoryUnits(){const result={};territoryTroops.querySelectorAll('input[data-unit]').forEach(input=>{const qty=Math.max(0,Math.floor(Number(input.value)||0));if(qty>0)result[input.dataset.unit]=qty});return result}
 function renderTerritories(){
  if(!kingdomSession){territoryList.textContent='Conecte seu reino para consultar o mapa.';return}
  const troops=kingdomSession.troops||[];territoryTroops.replaceChildren();
- const available=troops.filter(u=>Number(u.tier)===1&&Number(u.quantity)>0);
- if(!available.length){const empty=document.createElement('small');empty.textContent='Você não possui tropas de nível 1 disponíveis. Treine tropas antes de marchar.';territoryTroops.append(empty)}
- for(const unit of available){const label=document.createElement('label');label.className='territoryTroop';const name=document.createElement('span');name.textContent=(unitLabels[unit.unit_type]||unit.unit_type)+' · '+Number(unit.quantity).toLocaleString('pt-BR');const input=document.createElement('input');input.type='number';input.min='0';input.max=String(unit.quantity);input.value='0';input.dataset.unit=unit.unit_type;input.setAttribute('aria-label','Quantidade de '+(unitLabels[unit.unit_type]||unit.unit_type));label.append(name,input);territoryTroops.append(label)}
+ const available=troops.filter(u=>Number(u.tier)>=1&&Number(u.tier)<=19&&Number(u.quantity)>0);
+ if(!available.length){const empty=document.createElement('small');empty.textContent='Você não possui tropas disponíveis. Treine tropas antes de marchar.';territoryTroops.append(empty)}
+ for(const unit of available){const label=document.createElement('label');label.className='territoryTroop';const name=document.createElement('span');name.textContent=(unitLabels[unit.unit_type]||unit.unit_type)+' T'+Number(unit.tier)+' · '+Number(unit.quantity).toLocaleString('pt-BR');const input=document.createElement('input');input.type='number';input.min='0';input.max=String(unit.quantity);input.value='0';input.dataset.unit=unit.unit_type+':'+Number(unit.tier);input.setAttribute('aria-label','Quantidade de '+(unitLabels[unit.unit_type]||unit.unit_type)+' T'+Number(unit.tier));label.append(name,input);territoryTroops.append(label)}
  territoryList.replaceChildren();
  const territories=kingdomSession.territories||[];
  for(const territory of territories){
@@ -760,6 +760,10 @@ async function requestOfficialPurchase(item,kind,button){
   button.textContent='Tentar pagamento novamente';
  }
 }
+// Só a apresentação muda. IDs e nomes gravados continuam válidos para pedidos antigos.
+function catalogDisplayName(name){
+ return String(name??'').replace(/^(Pacote (?:Inicial|Diário|Premium Diário|Master)) de Eldoria$/, '$1 do Clash of Izzy');
+}
 async function loadCatalog(){
  const box=document.getElementById('catalog');
  try{
@@ -774,7 +778,7 @@ async function loadCatalog(){
    box.append(note);
    for(const pack of info.packages||[]){
     const card=document.createElement('article');card.className='storeCard';
-    const title=document.createElement('strong');title.textContent=pack.name;
+    const title=document.createElement('strong');title.textContent=catalogDisplayName(pack.name);
     const detail=document.createElement('p');detail.className='muted';
     const resources=pack.levelPack?.resources||pack.bonus?.resources||{};
     const names={food:'comida',wood:'madeira',stone:'pedra',iron:'ferro',gold:'ouro'};
@@ -793,7 +797,7 @@ async function loadCatalog(){
   if(!entries.length){box.textContent='Nenhum item cadastrado no catálogo neste momento.';return}
   for(const item of entries){
    const b=document.createElement('button');const label=document.createElement('span');const detail=document.createElement('small');const price=document.createElement('b');
-   label.textContent=(item.levelPack?'Pacote '+item.levelPack.phase:item.kind)+' · '+item.name;
+   label.textContent=(item.levelPack?'Pacote '+item.levelPack.phase:item.kind)+' · '+catalogDisplayName(item.name);
    const resources=item.levelPack?.resources||{};
    const resourceNames={wood:'madeira',food:'comida',stone:'pedra',iron:'ferro',gold:'ouro'};
    const resourceText=Object.entries(resources).filter(([,qty])=>Number(qty)>0)

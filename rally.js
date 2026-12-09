@@ -4,6 +4,7 @@ import { getPetBonuses } from "./pets.js";
 import {marchCapacityForKingdom,countTroops} from "./march-capacity.js";
 import {parseTroopUnits,parseTroopStackKey,troopKeyTypeExpr,troopKeyTierExpr} from "./troop-tiers.js";
 import {heroFreeGuardSql,heroFreeGuardBindings,isValidHeroKey} from "./hero-occupancy.js";
+import {expeditionTroopSuffix,expeditionAccountingEnabled,expeditionDispatchEnabled,expeditionHarvestEnabled,legacyGatherAdmissionBlocked} from "./resource-expedition-accounting.js";
 
 const UNIT_POWER=Object.freeze({
  militia:2,swordsman:5,spearman:4,archer:5,cavalry:9,knight:14,

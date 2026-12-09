@@ -5,7 +5,7 @@ import { throneVisualState, worldCastleTier, worldHomePosition, territoryRelatio
 import { clampMapViewport, mapViewportTransform, nextMapZoom, tacticalWorldBounds, tacticalWorldPoint, anchoredMapZoom, tacticalWorldCoordinate, layoutTacticalMarkers, WORLD_MAP_ZOOM_LEVELS } from "./world-map-viewport.js";
 import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualProgress, marchTimestamp, readMarchComposition, marchCountdown, prioritizeMarches } from "./scripts/march-visual-path.js";
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
-import { startRealtimePresence } from "./scripts/eldoria-realtime-client.js";
+import { startRealtimePresence } from "./scripts/realtime-client.js";
 import { createOverflowPanel } from "./scripts/expedition-overflow-panel.js";
 
 const API = "/api";
@@ -623,25 +623,25 @@ function updateMarchCapacityLabel(){
 function applyMarchPreset(mode){
   if(busy||!state)return;
   if(mode==="clear"){clearMarchFormation();return;}
-  const troops=(state.troops||[]).filter(x=>Number(x.tier)===1&&Number(x.quantity)>0)
-    .map(x=>({...x,usable:Math.min(10000,Math.floor(Number(x.quantity)))}));
+  const troops=(state.troops||[]).filter(x=>Number(x.tier)>=1&&Number(x.tier)<=19&&Number(x.quantity)>0)
+    .map(x=>({...x,key:x.unit_type+":"+Number(x.tier),usable:Math.min(10000,Math.floor(Number(x.quantity)))}));
   const cap=Math.max(0,Math.floor(Number(state?.marchCapacity?.maximum)||0));
   let remaining=mode==="gather"?Math.min(cap,50):cap;
   const preference=["militia","spearman","swordsman","archer","crossbowman","cavalry","knight","catapult","ram","trebuchet","mage"];
-  troops.sort((a,b)=>(preference.indexOf(a.unit_type)+1||99)-(preference.indexOf(b.unit_type)+1||99));
+  troops.sort((a,b)=>(preference.indexOf(a.unit_type)+1||99)-(preference.indexOf(b.unit_type)+1||99)||Number(a.tier)-Number(b.tier));
   const chosen={};
   if(mode==="balanced"&&troops.length){
     const share=Math.floor(remaining/troops.length);
     for(const troop of troops){
       const qty=Math.min(share,troop.usable);
-      if(qty>0){chosen[troop.unit_type]=qty;remaining-=qty;}
+      if(qty>0){chosen[troop.key]=qty;remaining-=qty;}
     }
   }
   for(const troop of troops){
     if(remaining<1)break;
-    const used=chosen[troop.unit_type]||0;
+    const used=chosen[troop.key]||0;
     const qty=Math.min(remaining,troop.usable-used);
-    if(qty>0){chosen[troop.unit_type]=used+qty;remaining-=qty;}
+    if(qty>0){chosen[troop.key]=used+qty;remaining-=qty;}
   }
   selectedUnits=chosen;
   renderTroops();
@@ -652,10 +652,10 @@ for(const [id,mode] of [["presetGather","gather"],["presetBalanced","balanced"],
 }
 function renderTroops() {
   const root = $("troops");
-  const available = (state.troops || []).filter(unit => Number(unit.tier) === 1 && Number(unit.quantity) > 0);
-  const availableTypes = new Set(available.map(unit => unit.unit_type));
-  for (const unitType of Object.keys(selectedUnits)) {
-    if (!availableTypes.has(unitType)) delete selectedUnits[unitType];
+  const available = (state.troops || []).filter(unit => Number(unit.tier) >= 1 && Number(unit.tier) <= 19 && Number(unit.quantity) > 0);
+  const availableStacks = new Set(available.map(unit => unit.unit_type + ":" + Number(unit.tier)));
+  for (const stackKey of Object.keys(selectedUnits)) {
+    if (!availableStacks.has(stackKey)) delete selectedUnits[stackKey];
   }
   if (!available.length) {
     root.replaceChildren(make("div", "muted", "Você ainda não possui tropas disponíveis para marchar."));
@@ -664,40 +664,42 @@ function renderTroops() {
     return;
   }
   const rows = new Map(Array.from(root.children, row => [row.dataset.unitType, row]));
-  for (const [type, row] of rows) {
-    if (!availableTypes.has(type)) row.remove();
+  for (const [stackKey, row] of rows) {
+    if (!availableStacks.has(stackKey)) row.remove();
   }
   for (const unit of available) {
     const type = unit.unit_type;
+    const tier = Number(unit.tier);
+    const key = type + ":" + tier;
     const name = UNIT_NAMES[type] || type;
-    let row = rows.get(type);
+    let row = rows.get(key);
     if (!row) {
       row = make("div", "troop-row");
-      row.dataset.unitType = type;
+      row.dataset.unitType = key;
       const label = make("label", "");
       const input = make("input");
       input.type = "number";
-      input.id = "march-unit-" + type;
+      input.id = "march-unit-" + type + "-" + tier;
       input.min = "0";
       input.step = "1";
       input.inputMode = "numeric";
-      input.setAttribute("aria-label", "Quantidade de " + name);
+      input.setAttribute("aria-label", "Quantidade de " + name + " T" + tier);
       label.htmlFor = input.id;
       input.addEventListener("input", () => {
-        selectedUnits[type] = clamp(Math.floor(Number(input.value) || 0), 0, Number(input.max));
-        if (input.value && Number(input.value) !== selectedUnits[type]) input.value = String(selectedUnits[type]);
+        selectedUnits[key] = clamp(Math.floor(Number(input.value) || 0), 0, Number(input.max));
+        if (input.value && Number(input.value) !== selectedUnits[key]) input.value = String(selectedUnits[key]);
         updateActionButtons();
         updateMarchCapacityLabel();
       });
-      input.addEventListener("blur", () => { input.value = String(selectedUnits[type] || 0); });
+      input.addEventListener("blur", () => { input.value = String(selectedUnits[key] || 0); });
       row.append(label, input);
       root.append(row);
     }
     const [label, input] = row.children;
-    label.textContent = name + " · " + fmt(unit.quantity);
+    label.textContent = name + " T" + tier + " · " + fmt(unit.quantity);
     input.max = String(Math.min(10000, Number(unit.quantity)));
-    selectedUnits[type] = clamp(selectedUnits[type] || 0, 0, Number(input.max));
-    const quantity = String(selectedUnits[type]);
+    selectedUnits[key] = clamp(selectedUnits[key] || 0, 0, Number(input.max));
+    const quantity = String(selectedUnits[key]);
     if (input.value !== quantity && (document.activeElement !== input || input.value !== "")) {
       input.value = quantity;
     }
@@ -720,7 +722,7 @@ function updateActionButtons() {
   $("hunt").hidden=!hunting;
   $("hunt").disabled=unavailable||!hasTroops||!marchAvailable||!hunting||Boolean(huntRestriction());
   if(hunting){
-    const baseDamage=Object.entries(selectedUnits).reduce((sum,[type,count])=>sum+(selectedHunt.progress?.unitDamage?.[type]||0)*count,0);
+    const baseDamage=Object.entries(selectedUnits).reduce((sum,[stack,count])=>sum+(selectedHunt.progress?.unitDamage?.[stack]||0)*count,0);
     const attackBonus=Number(selectedHunt.progress?.attackBonusPercent)||0;
     const damage=Math.floor(baseDamage*(1+attackBonus/100));
     $("marchHint").textContent=huntRestriction()||
@@ -883,7 +885,7 @@ function renderMarches() {
       }
     }
     const composition=readMarchComposition(march.units_json);
-    if(composition.length)card.append(make("div","muted","Formação: "+composition.map(u=>UNIT_NAMES[u.type]+" × "+fmt(u.count)).join(" · ")));
+    if(composition.length)card.append(make("div","muted","Formação: "+composition.map(u=>UNIT_NAMES[u.type]+" T"+u.tier+" × "+fmt(u.count)).join(" · ")));
     const report=scoutReports.get(Number(march.id));
     if(march.march_type==="scout"&&report){
       const label=RESOURCE[report.resourceType]?.label||"Sem recurso";

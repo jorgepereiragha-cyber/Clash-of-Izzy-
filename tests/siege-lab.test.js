@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createSiegeScenario, advanceSiegeTurn } from "../scripts/siege-lab-sim.js";
+import { createSiegeScenario, advanceSiegeTurn } from "./fixtures/siege-lab/scripts/siege-lab-sim.js";
 
 test("siege laboratory is deterministic and requires a breach before infantry attacks the tower", () => {
   const initial = createSiegeScenario();
@@ -42,9 +42,9 @@ test("unbounded and invalid inputs fail closed and do not create negative hit po
 
 test("3D siege demo is independent of game transactions and playable on mobile", async () => {
   const [page,visual,logic] = await Promise.all([
-    readFile(new URL("../siege-lab.html", import.meta.url), "utf8"),
-    readFile(new URL("../scripts/siege-lab.js", import.meta.url), "utf8"),
-    readFile(new URL("../scripts/siege-lab-sim.js", import.meta.url), "utf8")
+    readFile(new URL("./fixtures/siege-lab/index.html", import.meta.url), "utf8"),
+    readFile(new URL("./fixtures/siege-lab/scripts/siege-lab.js", import.meta.url), "utf8"),
+    readFile(new URL("./fixtures/siege-lab/scripts/siege-lab-sim.js", import.meta.url), "utf8")
   ]);
   for (const marker of ['id="siegeViewport"', 'id="attackGate"', 'id="attackWall"', 'id="resetSiege"', 'role="status"', 'viewport-fit=cover', 'scripts/siege-lab.js']) {
     assert.ok(page.includes(marker), marker);

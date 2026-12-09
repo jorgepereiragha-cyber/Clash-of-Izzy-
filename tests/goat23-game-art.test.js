@@ -6,11 +6,12 @@ const read = (name) => readFileSync(new URL("../" + name, import.meta.url));
 const source = (name) => read(name).toString("utf8");
 const art = source("styles/goat23-game-art.css");
 
-test("game surfaces use the board and portal's same four optimized artworks", () => {
+test("game surfaces keep four optimized artworks outside the standalone portal", () => {
   for (const name of ["city", "worldmap", "hero", "king"]) {
     const path = "assets/brand/izzy-" + name + ".webp";
     const bytes = read(path);
-    assert.deepEqual(bytes, read("public-portal/" + path));
+    assert.throws(() => read("public-portal/" + path), { code: "ENOENT" });
+    assert.equal(bytes.toString("ascii",0,4), "RIFF");
     assert.equal(bytes.toString("ascii",8,12), "WEBP");
     assert.ok(bytes.length < 160_000);
     assert.ok(art.includes("/" + path));

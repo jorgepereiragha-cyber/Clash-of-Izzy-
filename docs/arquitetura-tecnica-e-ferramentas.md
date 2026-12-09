@@ -114,3 +114,22 @@ O verificador local do manifesto é uma primeira barreira de integridade, não u
 ## Métricas antes de otimizar ou prometer desempenho
 
 Comparar a mesma cena antes e depois em um aparelho Android de referência: tamanho do download, tempo de carregamento, memória, triângulos, draw calls, frame time, estabilidade, aquecimento e bateria. Registrar aparelho, versão do sistema, perfil gráfico e condições de teste. Não declarar FPS, compatibilidade universal ou desempenho global sem medições reproduzíveis. Preservar o fallback 2D e os perfis gráficos de menor capacidade.
+
+## Organização e retirada segura de legado
+
+O nome de apresentação vigente é **Clash of Izzy**; o título da aba do site e do portal é **Clash of Izzy Oficial**. Nomes em rotas antigas, migrações já aplicadas, chaves persistidas, sessões, nomes de Durable Objects e identificadores/assinaturas do APK são contratos de compatibilidade, não uma segunda marca.
+
+| Superfície | Fonte usada em execução | O que fica fora do pacote |
+| --- | --- | --- |
+| Site, portal e APK | Páginas oficiais, Worker promocional separado e artefato de release | Campanhas antigas, protótipos e fontes de arte para Android |
+| Cidade, mapa, heróis, dragões, tropas, monstros, eventos e economia | Módulos carregados pelo cliente e catálogos/estado confirmados pela API | Especificações e propostas de balanceamento em `docs/`; dependências de testes em `tests/` |
+| Worker, D1 e tempo real | Bundle do Worker, configurações específicas por ambiente e histórico de migrações | Ferramentas e configurações de servidor fora dos arquivos estáticos |
+| Build, homologação e recuperação | Workflows vigentes, arquivos de lock e testes | Rascunhos e disparadores aposentados, preservando o histórico no Git |
+
+Antes de retirar algo, procure referências no código, estilos, Service Worker, testes, workflows, links externos e configurações dos ambientes. Se ainda existir consumidor, preserve o contrato ou adapte seus consumidores e prove compatibilidade. Não use o nome do arquivo nem um hash igual como única prova: o jogo e o portal isolado têm cópias intencionais para publicação independente. Rode os testes focados, os testes dos dois pacotes e o CI integral da candidata antes de integrar.
+
+### Inventário do portal promocional
+
+- **Ativo:** a capa oficial e os três retratos usados no portal, a identidade e os recursos de apoio ainda referenciados. O verificador de publicação confere os bytes do portal e das artes vigentes.
+- **Retirado do portal isolado:** cinco cópias da vitrine antiga sem consumidores no HTML novo. Esses caminhos retornam 404 no portal; os originais no host do jogo e no histórico Git ficam preservados. Quatro deles ainda compõem cenas no jogo, por isso a retirada é limitada ao portal.
+- **Fora da entrega oficial:** pacotes de treino, capturas, protótipos e exportações antigas não entram por nome ou por estarem no diretório de trabalho. Só entram arquivos versionados e vinculados aos manifestos atuais.

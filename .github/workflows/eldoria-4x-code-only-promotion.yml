@@ -1,4 +1,4 @@
-name: Ativar Eldoria 4X sem migracoes D1 (SHA homologado da main)
+name: Ativar Clash of Izzy 4X sem migracoes D1 (SHA homologado da main)
 on:
   pull_request:
     paths:

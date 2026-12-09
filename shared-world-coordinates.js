@@ -1,4 +1,4 @@
-// All player castles belong to one shared world (Eldoria).
+// All player castles belong to one shared world (Clash of Izzy).
 // Coordinates expand in 20 columns; map_region stays at 1 and is retained
 // only for compatibility with the existing D1 schema.
 export function getSharedWorldCoordinates(kingdomId) {

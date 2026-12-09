@@ -1,4 +1,4 @@
-# Direção visual de Eldoria — primeira integração
+# Clash of Izzy — direção visual: primeira integração
 
 Castelo original procedural com torreão central habitável, portão, torres redondas, fundações, janelas, bandeiras e quatro estágios de evolução (1, 10, 20, 30). Usa paletas de skins existentes. Quinze edifícios não centrais recebem volumes específicos; modelos GLB licenciados continuam disponíveis apenas para seus tipos. Rótulos 3D preservam áreas de toque de 44px com fundo menos opaco. Sem alterar coordenadas, níveis, economia, inventário, D1, APIs ou regras.
 
