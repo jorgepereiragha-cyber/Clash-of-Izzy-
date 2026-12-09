@@ -145,7 +145,7 @@ test("bestAvailableHero exclui herói em marcha, em rally e em cargo, e libera a
     sql.prepare("UPDATE heroes SET assigned_to='industry:mill' WHERE hero_key='hero_purple'").run();
     assert.equal((await bestAvailableHero(db, 10)).hero_key, "hero_blue");
     const now = Math.floor(Date.now() / 1000);
-    sql.prepare("INSERT INTO rallies VALUES('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',10,1,'node_001','gathering',0,?,?,300,?)").run(now + 300, now + 600, now);
+    sql.prepare("INSERT INTO rallies(id,leader_kingdom_id,alliance_id,target_id,status,total_power,departure_time,arrival_time,rally_duration,created_at) VALUES('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',10,1,'node_001','gathering',0,?,?,300,?)").run(now + 300, now + 600, now);
     sql.prepare("INSERT INTO rally_reinforcements(rally_id,kingdom_id,troop_data,hero_id,power) VALUES('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',10,'{\"militia\":10}',3,20)").run();
     assert.equal(await bestAvailableHero(db, 10), null);
     // Resolver a marcha libera o herói de ouro; encerrar o rally libera o azul.
@@ -164,7 +164,7 @@ test("heroOccupancyForKingdom distingue marcha, caçada, rally e cargo", async (
     const now = Math.floor(Date.now() / 1000);
     sql.prepare("INSERT INTO marches(id,kingdom_id,march_type,units_json,hero_key,status,started_at,arrives_at) VALUES(1,10,'attack','{}','hero_gold','marching','2026-12-08T00:00:00.000Z','2026-12-08T01:00:00.000Z')").run();
     sql.prepare("INSERT INTO monster_hunt_marches VALUES(1,'10:request-1',7,1)").run();
-    sql.prepare("INSERT INTO rallies VALUES('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',10,1,'node_001','gathering',0,?,?,300,?)").run(now + 300, now + 600, now);
+    sql.prepare("INSERT INTO rallies(id,leader_kingdom_id,alliance_id,target_id,status,total_power,departure_time,arrival_time,rally_duration,created_at) VALUES('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',10,1,'node_001','gathering',0,?,?,300,?)").run(now + 300, now + 600, now);
     sql.prepare("INSERT INTO rally_reinforcements(rally_id,kingdom_id,troop_data,hero_id,power) VALUES('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',10,'{\"militia\":10}',2,20)").run();
     sql.prepare("UPDATE heroes SET assigned_to='defense:tower' WHERE hero_key='hero_blue'").run();
     const occupied = await heroOccupancyForKingdom(db, 10);
