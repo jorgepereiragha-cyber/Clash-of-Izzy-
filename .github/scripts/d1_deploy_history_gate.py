@@ -36,6 +36,9 @@ def validate_history(payload, migrations_dir, expected):
     local = {path.name for path in Path(migrations_dir).glob("*.sql") if path.is_file()}
     if not local:
         raise ValueError("No checked-out SQL migrations")
+    missing_sources = sorted(expected - local)
+    if missing_sources:
+        raise ValueError("Expected migration sources absent from checkout: " + repr(missing_sources))
     applied = set(names)
     unknown = sorted(applied - local)
     if unknown:
