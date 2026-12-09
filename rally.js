@@ -1,4 +1,4 @@
-import {notifyWorldChanged} from "./scripts/eldoria-world-notify.js";
+import {notifyWorldChanged} from "./scripts/world-notify.js";
 import {canonicalWorldEnabled} from "./shared-world-coordinates.js";
 import { getPetBonuses } from "./pets.js";
 import {marchCapacityForKingdom,countTroops} from "./march-capacity.js";

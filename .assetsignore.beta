@@ -100,7 +100,7 @@ scripts/validate-3d-assets.js
 scripts/validate-core-loop.sh
 
 # Durable Object server implementation must not be a public static asset.
-eldoria-room.js
+realtime-room.js
 
 scripts/staging-load-smoke.mjs
 scripts/cloudflare-remote-audit.mjs
@@ -110,7 +110,7 @@ android-sideload/**
 package-lock.json
 
 # Server-only presence shard selection must not be publicly served.
-scripts/eldoria-realtime-routing.js
+scripts/realtime-routing.js
 # Exclude additional Worker-only modules from the public static asset root.
 city-layout-rules.js
 intermediate-production.js
@@ -166,10 +166,10 @@ resource-expedition-overflow.js
 
 # Keep maintenance scripts and server-only invalidation code out of browser uploads.
 scripts/*.sh
-scripts/eldoria-world-notify.js
+scripts/world-notify.js
 
 # Server-only nickname availability module.
-eldoria-nickname-availability.js
+nickname-availability.js
 
 # Private authentication implementation, legacy imports, backups and signing material.
 google-identity.js
@@ -193,7 +193,7 @@ scripts/*.py
 *.pem
 *.key
 
-# GOAT 23: proposals and server-side policy modules are not browser assets.
+# Clash of Izzy: proposals and server-side policy modules are not browser assets.
 maintenance-window.cjs
 teleport-rules.cjs
 troop-tier-bonuses.cjs
@@ -203,3 +203,11 @@ deployment-maintenance.js
 # Server-only seasonal event modules (including transitive imports).
 christmas-preview-state.js
 christmas-preview-policy.js
+
+# Android art sources and internal integration notes are not game web assets.
+android/**
+integration/**
+
+# Bundled server configuration; the browser uses the Worker API instead.
+christmas-event.json
+promocao-vip-50.json
