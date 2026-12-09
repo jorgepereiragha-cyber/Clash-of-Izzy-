@@ -55,6 +55,12 @@ with tempfile.TemporaryDirectory() as root:
     expected={"0001_base.sql","0002_next.sql"}
     assert validate_history(payload(["0001_base.sql"]),root,expected)==({"0001_base.sql"},["0002_next.sql"])
     assert validate_history(payload(["0002_next.sql","0001_base.sql"]),root,expected)==({"0001_base.sql","0002_next.sql"},[])
+    try:
+        validate_history(payload(["0001_base.sql"]),root,expected | {"0004_missing.sql"})
+    except ValueError as error:
+        assert "Expected migration sources absent from checkout" in str(error), str(error)
+    else:
+        raise AssertionError("Missing expected SQL source accepted")
     invalid=[payload([]),payload(["0003_unknown.sql"]),payload(["0001_base.sql","0001_base.sql"]),payload([None]),{"success":False}, {"success":True,"result":[{"success":False,"results":[]} ]},payload(["0001_base.sql","0003_extra.sql"])]
     for value in invalid:
         try:
@@ -74,11 +80,11 @@ except ValueError:
     pass
 else:
     raise AssertionError("Preview-only migration accepted in production profile")
-print("11 history validation cases passed")
+print("12 history validation cases passed")
 `;
   const result=spawnSync(process.env.PYTHON || (process.platform==="win32"?"python":"python3"),["-c",script,fileURLToPath(new URL("../.github/scripts/",import.meta.url)),fileURLToPath(new URL("../migrations/",import.meta.url))],{encoding:"utf8"});
   assert.equal(result.status,0,result.error?.message||result.stderr);
-  assert.match(result.stdout,/11 history validation cases passed/);
+  assert.match(result.stdout,/12 history validation cases passed/);
   const workflow=await readFile(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
   const guard=workflow.indexOf('validate_history(payload, "migrations", expected)');
   assert.ok(guard>=0&&guard<workflow.indexOf("Capture D1 pre-deployment restore point"));
