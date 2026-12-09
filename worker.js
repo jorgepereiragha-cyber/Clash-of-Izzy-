@@ -37,6 +37,7 @@ import { distributeValhallaDailyRunes } from "./valhalla-rewards.js";
 import { handleValhallaAdmin } from "./valhalla-admin.js";
 import { handleRally, processDueRallies, detachedTroops, DETACHED_TROOPS_SQL } from "./rally.js";
 import {marchCapacity,marchCapacityForKingdom,withinMarchCapacity} from "./march-capacity.js";
+import {bestAvailableHero,heroForMarchSettlement,heroFreeGuardSql,heroFreeGuardBindings} from "./hero-occupancy.js";
 import {marchSlots} from "./march-slots.js";
 import {handleResourceExpedition,expeditionDispatchEnabled} from "./resource-expedition-api.js";
 import {reconcileKingdomResourceExpeditions,reconcileDueResourceExpeditions,listKingdomResourceExpeditions} from "./resource-expeditions.js";
@@ -618,7 +619,9 @@ async function applyProduction(env,kingdomId){
     gold:1.5*(levels.market||1)
   };
   await ensureEquipmentTables(env,kingdomId);
-  const activeHero=await env.DB.prepare("SELECT h.id FROM heroes h JOIN hero_inventory hi ON hi.kingdom_id=h.kingdom_id AND hi.hero_key=h.hero_key WHERE h.kingdom_id=? ORDER BY hi.level DESC,hi.stars DESC,hi.hero_key,h.id LIMIT 1").bind(kingdomId).first();
+  // Produção usa o melhor herói LIVRE (hero-occupancy.js): o equipamento do
+  // herói em marcha, caçada, rally ou cargo não produz aqui ao mesmo tempo.
+  const activeHero=await bestAvailableHero(env.DB,kingdomId);
   const [equippedRows,gearResearchRows]=await Promise.all([
     activeHero?env.DB.prepare("SELECT ke.item_key,ke.level,ke.is_locked,ke.enhancement FROM kingdom_equipment ke JOIN hero_equipment he ON he.item_key=ke.item_key JOIN heroes h ON h.id=he.hero_id WHERE ke.kingdom_id=? AND he.hero_id=? AND h.kingdom_id=?").bind(kingdomId,activeHero.id,kingdomId).all():Promise.resolve({results:[]}),
     env.DB.prepare("SELECT research_key,level FROM research WHERE kingdom_id=? AND research_key IN ('gear_forging','gear_ward','gear_vitality','gear_logistics')").bind(kingdomId).all()
@@ -721,7 +724,7 @@ async function upgradeTerritory(env,kingdom,check){
 async function processMarches(env,kingdomId,batchSize=50){
  const now=new Date().toISOString();
  const beta=monsterHuntAccountingEnabled(env);
- const due=await env.DB.prepare("SELECT m.id,m.units_json,m.march_type,m.target_territory_id"+
+ const due=await env.DB.prepare("SELECT m.id,m.units_json,m.march_type,m.target_territory_id,m.hero_key"+
    (beta?",h.monster_id,h.level AS hunt_level FROM marches m LEFT JOIN monster_hunt_marches h ON h.march_id=m.id":" FROM marches m")+
    " WHERE m.kingdom_id=? AND m.status='marching' AND m.arrives_at<=? ORDER BY m.arrives_at,m.id LIMIT ?")
    .bind(kingdomId,now,Math.max(1,Math.min(50,Math.floor(Number(batchSize)||50)))).all();
@@ -750,7 +753,10 @@ async function processMarches(env,kingdomId,batchSize=50){
     statements[0]=guardTerritoryAttackSettlement(env.DB,{resolvedAt,resolutionToken,marchId:m.id,kingdomId,now,target});
     const [kingdom,hero,dragon,military,defense]=await Promise.all([
      env.DB.prepare("SELECT castle_level,prestige,equipped_skin_id FROM kingdoms WHERE id=?").bind(kingdomId).first(),
-     env.DB.prepare("SELECT h.id,h.level,hi.hero_key,hi.rarity,hi.stars FROM heroes h JOIN hero_inventory hi ON hi.kingdom_id=h.kingdom_id AND hi.hero_key=h.hero_key WHERE h.kingdom_id=? ORDER BY hi.level DESC,hi.stars DESC,hi.hero_key,h.id LIMIT 1").bind(kingdomId).first(),
+     // Liquidação usa o herói registrado no despacho (m.hero_key); sem ele
+     // (marcha legada), o melhor herói livre atual. Nunca se reescolhe "o
+     // melhor" ignorando quem foi despachado.
+     heroForMarchSettlement(env.DB,kingdomId,m.hero_key),
      env.DB.prepare("SELECT dragon_key,level,bond FROM dragons WHERE kingdom_id=?").bind(kingdomId).first(),
      env.DB.prepare("SELECT level FROM research WHERE kingdom_id=? AND research_key='military'").bind(kingdomId).first(),
      env.DB.prepare("SELECT level FROM research WHERE kingdom_id=? AND research_key='defense'").bind(kingdomId).first()
@@ -2119,7 +2125,9 @@ async function gameAction(env,playerId,body){
     const unitsJson=JSON.stringify(selected);
     const baseSeconds=marchType==="scout"?15:marchType==="attack"?120:60;
     await ensureEquipmentTables(env,k.id);
-    const activeHero=await env.DB.prepare("SELECT h.id FROM heroes h JOIN hero_inventory hi ON hi.kingdom_id=h.kingdom_id AND hi.hero_key=h.hero_key WHERE h.kingdom_id=? ORDER BY hi.level DESC,hi.stars DESC,hi.hero_key,h.id LIMIT 1").bind(k.id).first();
+    // Marcha usa o melhor herói LIVRE (hero-occupancy.js); o débito abaixo
+    // recusa o despacho se ele já estiver ocupado — sem debitar tropas.
+    const activeHero=await bestAvailableHero(env.DB,k.id);
     const [equippedRows,gearResearchRows]=await Promise.all([
       activeHero?env.DB.prepare("SELECT ke.item_key,ke.level,ke.is_locked,ke.enhancement FROM kingdom_equipment ke JOIN hero_equipment he ON he.item_key=ke.item_key WHERE ke.kingdom_id=? AND he.hero_id=?").bind(k.id,activeHero.id).all():Promise.resolve({results:[]}),
       env.DB.prepare("SELECT research_key,level FROM research WHERE kingdom_id=? AND research_key IN ('gear_forging','gear_ward','gear_vitality','gear_logistics')").bind(k.id).all()
@@ -2137,38 +2145,43 @@ async function gameAction(env,playerId,body){
       const dailyBonus=await dailyMissionAttackBonus(env,p.id,huntAttackBonusPercent(combat.hero,combat.dragon));
       const damage=calculateHuntDamage(selected,combat.hero,combat.dragon,dailyBonus);
       const hunt=await dispatchMonsterHunt(env,{kingdomId:k.id,region,playerId:p.id,monsterId:targetId,generation:body.generation,
-        requestId:body.requestId,unitsJson,unitCount:unitTypes.length,maxSlots:slots.max,damage,startedAt:new Date(started).toISOString(),arrivesAt:arrival});
+        requestId:body.requestId,unitsJson,unitCount:unitTypes.length,maxSlots:slots.max,damage,startedAt:new Date(started).toISOString(),arrivesAt:arrival,heroKey:combat.heroKey});
       if(!hunt.ok)return json({error:hunt.error},hunt.status);
     }else{
     // Debita todas as tropas em uma única atualização condicional. A marcha só é criada
     // se todas as quantidades estiverem disponíveis; D1 confirma ou reverte o lote inteiro.
-    const marchDebitSql="UPDATE army_units SET quantity=quantity-CAST((SELECT value FROM json_each(?) WHERE "+troopKeyTypeExpr("key")+"=army_units.unit_type AND "+troopKeyTierExpr("key")+"=army_units.tier) AS INTEGER) WHERE kingdom_id=? AND EXISTS(SELECT 1 FROM json_each(?) req WHERE "+troopKeyTypeExpr("req.key")+"=army_units.unit_type AND "+troopKeyTierExpr("req.key")+"=army_units.tier) AND (SELECT COUNT(*) FROM json_each(?) AS requested JOIN army_units AS available ON available.kingdom_id=? AND available.tier="+troopKeyTierExpr("requested.key")+" AND available.unit_type="+troopKeyTypeExpr("requested.key")+" WHERE available.quantity>=CAST(requested.value AS INTEGER))=? AND (SELECT COUNT(*) FROM marches WHERE kingdom_id=? AND status='marching')<? AND EXISTS(SELECT 1 FROM world_territories t JOIN kingdoms k ON k.id=? WHERE t.id=? AND t.map_region=COALESCE(NULLIF(k.map_region,0),1) AND t.territory_kind NOT IN ('castle','throne') AND substr(t.territory_key,1,13)<>'royal_throne_' AND ((?='attack' AND t.owner_kingdom_id IS NULL) OR (? IN ('gather','scout') AND (t.owner_kingdom_id IS NULL OR t.owner_kingdom_id=k.id))) AND (?<>'gather' OR t.resource_type IN ('food','wood','stone','iron')))";
+      // Guarda de ocupação no próprio débito: herói em marcha, caçada, rally
+      // ou cargo impede o débito — a marcha nem é criada e nenhuma tropa some.
+    const marchDebitSql="UPDATE army_units SET quantity=quantity-CAST((SELECT value FROM json_each(?) WHERE "+troopKeyTypeExpr("key")+"=army_units.unit_type AND "+troopKeyTierExpr("key")+"=army_units.tier) AS INTEGER) WHERE kingdom_id=? AND EXISTS(SELECT 1 FROM json_each(?) req WHERE "+troopKeyTypeExpr("req.key")+"=army_units.unit_type AND "+troopKeyTierExpr("req.key")+"=army_units.tier) AND (SELECT COUNT(*) FROM json_each(?) AS requested JOIN army_units AS available ON available.kingdom_id=? AND available.tier="+troopKeyTierExpr("requested.key")+" AND available.unit_type="+troopKeyTypeExpr("requested.key")+" WHERE available.quantity>=CAST(requested.value AS INTEGER))=? AND (SELECT COUNT(*) FROM marches WHERE kingdom_id=? AND status='marching')<? AND EXISTS(SELECT 1 FROM world_territories t JOIN kingdoms k ON k.id=? WHERE t.id=? AND t.map_region=COALESCE(NULLIF(k.map_region,0),1) AND t.territory_kind NOT IN ('castle','throne') AND substr(t.territory_key,1,13)<>'royal_throne_' AND ((?='attack' AND t.owner_kingdom_id IS NULL) OR (? IN ('gather','scout') AND (t.owner_kingdom_id IS NULL OR t.owner_kingdom_id=k.id))) AND (?<>'gather' OR t.resource_type IN ('food','wood','stone','iron')))"+(activeHero?.hero_key?" AND "+heroFreeGuardSql():"");
     const debit=env.DB.prepare(withExpeditionSlotGuard(marchDebitSql,env,"army_units.kingdom_id"))
-      .bind(unitsJson,k.id,unitsJson,unitsJson,k.id,unitTypes.length,k.id,slots.max,k.id,target.id,marchType,marchType,marchType);
-    const createMarch=env.DB.prepare("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,? WHERE changes()=?")
-      .bind(k.id,target.id,marchType,unitsJson,"marching",new Date(started).toISOString(),arrival,unitTypes.length);
+      .bind(unitsJson,k.id,unitsJson,unitsJson,k.id,unitTypes.length,k.id,slots.max,k.id,target.id,marchType,marchType,marchType,...(activeHero?.hero_key?heroFreeGuardBindings(k.id,activeHero.hero_key):[]));
+    const createMarch=env.DB.prepare("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,hero_key,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,?,? WHERE changes()=?")
+      .bind(k.id,target.id,marchType,unitsJson,activeHero?.hero_key||null,"marching",new Date(started).toISOString(),arrival,unitTypes.length);
     const result=await env.DB.batch([
       debit,
       createMarch,
       env.DB.prepare("INSERT INTO action_logs(kingdom_id,player_id,action_type,details_json) SELECT ?,?,?,? WHERE changes()>0")
-        .bind(k.id,p.id,"march_started",JSON.stringify({targetId,marchType,units:selected}))
+        .bind(k.id,p.id,"march_started",JSON.stringify({targetId,marchType,units:selected,hero:activeHero?.hero_key||null}))
     ]);
-    if(!result[1]?.meta?.changes)return json({error:"Tropas insuficientes, filas ocupadas ou território alterado. Atualize o reino e tente novamente."},409);
+    if(!result[1]?.meta?.changes)return json({error:"Tropas insuficientes, filas ocupadas ou território alterado."+(activeHero?.hero_key?" Herói ocupado em outra marcha, caçada, rally ou cargo.":"")+" Atualize o reino e tente novamente."},409);
     }
   }else if(type==="battle"){
     const units=await env.DB.prepare("SELECT unit_type,tier,quantity FROM army_units WHERE kingdom_id=? AND quantity>0 ORDER BY unit_type,tier").bind(k.id).all();
     const armyRows=units.results||[];
     const total=armyRows.reduce((n,u)=>n+u.quantity,0);
     if(total<1)return json({error:"Treine tropas antes de iniciar uma batalha."},409);
-    const [hero,dragon,tech,defenseTech,battleState,activeHero]=await Promise.all([
-      env.DB.prepare("SELECT level FROM heroes WHERE kingdom_id=? ORDER BY level DESC LIMIT 1").bind(k.id).first(),
+    const [dragon,tech,defenseTech,battleState]=await Promise.all([
       env.DB.prepare("SELECT dragon_key,level,bond FROM dragons WHERE kingdom_id=?").bind(k.id).first(),
       env.DB.prepare("SELECT level FROM research WHERE kingdom_id=? AND research_key='military'").bind(k.id).first(),
       env.DB.prepare("SELECT level FROM research WHERE kingdom_id=? AND research_key='defense'").bind(k.id).first(),
       env.DB.prepare("SELECT battle_token FROM kingdoms WHERE id=?").bind(k.id).first(),
-      env.DB.prepare("SELECT hero_key,rarity,level,experience,stars FROM hero_inventory WHERE kingdom_id=? ORDER BY level DESC,stars DESC,hero_key LIMIT 1").bind(k.id).first(),
     ]);
-    const gearHero=activeHero?.hero_key?await env.DB.prepare("SELECT id FROM heroes WHERE kingdom_id=? AND hero_key=?").bind(k.id,activeHero.hero_key).first():null;
+    // Batalha instantânea usa o melhor herói LIVRE (hero_inventory é a dona
+    // da progressão); um herói em marcha, caçada, rally ou cargo não dá
+    // bônus aqui. Sem herói livre, a batalha acontece sem bônus de herói.
+    const activeHero=await bestAvailableHero(env.DB,k.id);
+    const hero=activeHero;
+    const gearHero=activeHero?.id?{id:activeHero.id}:null;
     await ensureEquipmentTables(env,k.id);
     const [equippedRows,gearResearchRows]=await Promise.all([
       gearHero?env.DB.prepare("SELECT ke.item_key,ke.level,ke.is_locked,ke.enhancement FROM kingdom_equipment ke JOIN hero_equipment he ON he.item_key=ke.item_key WHERE ke.kingdom_id=? AND he.hero_id=?").bind(k.id,gearHero.id).all():Promise.resolve({results:[]}),

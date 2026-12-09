@@ -60,7 +60,9 @@ test("heróis convocados e herói inicial compartilham uma única identidade de 
   assert.ok(worker.includes("INSERT OR IGNORE INTO hero_inventory"));
   assert.ok(worker.includes("ON CONFLICT(kingdom_id,hero_key) DO UPDATE"));
   assert.ok(worker.includes("const activeHeroKey=(heroInventory.results||[])[0]?.hero_key"));
-  assert.ok(worker.includes("activeHero?.hero_key?await env.DB.prepare"));
+  assert.ok(worker.includes("const activeHero=await bestAvailableHero(env.DB,kingdomId)"));
+  assert.ok(worker.includes("JOIN heroes h ON h.id=he.hero_id WHERE ke.kingdom_id=? AND he.hero_id=? AND h.kingdom_id=?"));
+  assert.ok(worker.includes(".bind(kingdomId,activeHero.id,kingdomId).all()"));
   assert.ok(worker.includes("UPDATE hero_inventory SET level=level+1,experience=experience+100"));
   assert.ok(worker.includes("UPDATE heroes SET level=level+1,experience=experience+100"));
   assert.ok(worker.includes("HERO_RARITY[inventoryHero.rarity]?.maxLevel"));
