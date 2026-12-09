@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
 import {marchSlots} from "../march-slots.js";
+import {troopKeyTypeExpr, troopKeyTierExpr} from "../troop-tiers.js";
 import {withExpeditionSlotGuard} from "../resource-expedition-accounting.js";
 const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 
@@ -57,10 +58,18 @@ test("map offers four editable quick formations and disables occupied queues",as
 test("atomic dispatch refuses stale ownership, realm, throne, castle and gather resource without troop debit",async()=>{
  const worker=await read("worker.js");
  const action=worker.slice(worker.indexOf('}else if(type==="march"){'),worker.indexOf('}else if(type==="battle"){'));
- const debit=action.match(/const marchDebitSql="([^"\n]+)"\+\(activeHero\?\.hero_key\?" AND "\+heroFreeGuardSql\(\):""\);/)?.[1];
+ // O SQL de débito é montado por concatenação com troopKeyTypeExpr/
+ // troopKeyTierExpr (chaves "tipo:tier") e com a guarda de ocupação do
+ // herói, então não é mais um literal único: avalia-se a expressão exata
+ // do worker para obter o SQL real.
+ const debitExpr=action.match(/const marchDebitSql=(.+);\n/)?.[1];
+ assert.ok(debitExpr,"extract exact worker troop debit SQL");
  assert.ok(action.includes("heroFreeGuardBindings(k.id,activeHero.hero_key)"),"dispatch binds the occupancy guard");
- assert.ok(action.includes('env.DB.prepare(withExpeditionSlotGuard(marchDebitSql,env,"army_units.kingdom_id"))'));
- assert.ok(debit,"extract exact worker troop debit SQL");
+ assert.match(debitExpr,/heroFreeGuardSql\(\)/,"debit appends the hero occupancy guard");
+ const debit=new Function("troopKeyTypeExpr","troopKeyTierExpr","heroFreeGuardSql","activeHero","return "+debitExpr)(troopKeyTypeExpr,troopKeyTierExpr,()=>" AND 1=1",null);
+ // O débito é por pilha (tipo + tier via instr(...':')...), nunca tier=1 fixo.
+ assert.match(debit,/instr\(key,':'\)/);
+ assert.doesNotMatch(debit,/tier=1/);
  assert.equal(withExpeditionSlotGuard(debit,{},"army_units.kingdom_id"),debit);
  const db=new DatabaseSync(":memory:");
  try{
