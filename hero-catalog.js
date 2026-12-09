@@ -151,20 +151,29 @@ export function heroEvolutionMultiplier(heroKey, level, stars, baseLevel = 1) {
   return out;
 }
 const HERO_SUMMON_RARITY_ODDS = Object.freeze({white:55,blue:30,purple:13,gold:2});
-export function getHeroSummonOdds() {
-  const counts = Object.fromEntries(Object.keys(HERO_SUMMON_RARITY_ODDS).map(key => [key, 0]));
-  for (const hero of Object.values(HERO_TEMPLATES)) {
-    // Só o pool real do sorteio: templates com status "design" (deuses em
-    // proposta) não são invocáveis e não entram nas taxas exibidas.
-    if (hero.status === "design") continue;
-    if (Object.hasOwn(counts, hero.rarity)) counts[hero.rarity]++;
-  }
-  return Object.entries(HERO_SUMMON_RARITY_ODDS).map(([rarity, chancePercent]) => ({
+// Uma fonte para o sorteio do Worker e para as taxas mostradas ao jogador.
+const STANDARD_SUMMON_POOL = Object.freeze(Object.fromEntries(
+  Object.keys(HERO_SUMMON_RARITY_ODDS).map(rarity => [
     rarity,
-    chancePercent,
-    heroCount: counts[rarity] || 0,
-    perHeroPercent: counts[rarity] ? Number((chancePercent / counts[rarity]).toFixed(4)) : 0
-  }));
+    Object.freeze(Object.entries(HERO_TEMPLATES)
+      .filter(([, hero]) => hero.rarity === rarity && hero.status !== "design")
+      .map(([key]) => key)),
+  ]),
+));
+const EMPTY_SUMMON_POOL = Object.freeze([]);
+export function getStandardHeroSummonPool(rarity) {
+  return Object.hasOwn(STANDARD_SUMMON_POOL, rarity) ? STANDARD_SUMMON_POOL[rarity] : EMPTY_SUMMON_POOL;
+}
+export function getHeroSummonOdds() {
+  return Object.entries(HERO_SUMMON_RARITY_ODDS).map(([rarity, chancePercent]) => {
+    const heroCount = getStandardHeroSummonPool(rarity).length;
+    return {
+      rarity,
+      chancePercent,
+      heroCount,
+      perHeroPercent: heroCount ? Number((chancePercent / heroCount).toFixed(4)) : 0,
+    };
+  });
 }
 
 const HERO_COMBAT_PROFILES = Object.freeze({
