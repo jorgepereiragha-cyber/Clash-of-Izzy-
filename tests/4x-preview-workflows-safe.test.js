@@ -85,6 +85,12 @@ test("Preview preparation and remote smoke share one concurrency lock", async ()
 });
 
 
+test("live-preview enables the Gate B hero-freeze proof instead of skipping it", async () => {
+  const yaml = await read(".github/workflows/4x-preview-http-smoke.yml");
+  const live = yaml.split(/^  live-preview:\s*$/m)[1].split(/^  require-remote-proof:\s*$/m)[0];
+  assert.match(live, /RUN_GATE_B_HERO_FREEZE=true[^\n]*node scripts\/4x-preview-live-smoke\.mjs/);
+});
+
 test("remote smoke installs Chromium before the local two-account integration", async () => {
  const workflow = await read(".github/workflows/4x-preview-http-smoke.yml");
  const live = workflow.split(/^  live-preview:\s*$/m)[1].split(/^  require-remote-proof:\s*$/m)[0];
