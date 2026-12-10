@@ -212,3 +212,6 @@ integration/**
 # Bundled server configuration; the browser uses the Worker API instead.
 christmas-event.json
 promocao-vip-50.json
+
+# Presentes por correio/códigos: módulo só do servidor, nunca asset do navegador.
+mail-gifts.js
