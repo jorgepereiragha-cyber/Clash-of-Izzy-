@@ -26,6 +26,13 @@ test("skins pagas: vitrine, compra e busca filtram pela allowlist de nomes", asy
   assert.ok(uses >= 7, "catálogo, compra, busca (3+fallback) e admin usam a allowlist: " + uses);
   assert.ok(worker.includes(".bind(...PAID_CASTLE_SKIN_NAMES)"), "catálogo liga os nomes oficiais");
   assert.ok(worker.includes(".bind(itemId,...PAID_CASTLE_SKIN_NAMES)"), "compra liga os nomes oficiais");
+  // Fallback LIKE da busca: allowlist antes do LIKE, binds na mesma ordem
+  // (nomes oficiais, padrão, limite) — sem isso o seed genérico vaza na busca.
+  assert.ok(worker.includes(
+    "SELECT name FROM skins WHERE name IN (${PAID_SKIN_NAME_PLACEHOLDERS}) AND name LIKE ? ESCAPE '!' COLLATE NOCASE ORDER BY id LIMIT ?"
+  ), "fallback LIKE filtrado pela allowlist de nomes oficiais");
+  assert.ok(worker.includes(".bind(...PAID_CASTLE_SKIN_NAMES,pattern,categoryLimit)"),
+    "fallback LIKE liga nomes oficiais antes do padrão");
 });
 
 test("Natal: monstros só com flag do evento ligada, nunca só pela data", async () => {
