@@ -237,6 +237,15 @@ export const VIP_CASTLE_SKINS = Object.freeze([
   { id: "castle_skin_sovereign", name: "Castelo do Soberano", prestigeRequired: 7, vipTier: 6, gemPrice: 12000, bonus: "somente visual", source: "proposta", unlocks: "Visual máximo P7; aura do Trono na cidade; moldura exclusiva VIP Máximo" },
 ]);
 
+// Skin VIP de fera (arte enviada por Jorge em 10/12/2026): vitrine somente
+// leitura, preço em Diamantes como proposta e bônus % desenhados dentro dos
+// tetos reais de skin (VIP_BALANCE_CAPS = SKIN_BONUS_CAPS). Nenhum poder
+// aplicado e nenhum botão de compra até os gates de lançamento.
+export const VIP_BEAST_SKINS = Object.freeze([
+  { id: "beast_skin_pantera_alada_blindada", name: "Pantera Alada Blindada de Eldoria", title: "Skin VIP de fera blindada · Clash of Izzy Oficial", rarity: "dourado", vipTier: 6, gemPrice: 18000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2.34, defensePercent: 2, healthPercent: 1.6, criticalChancePercent: 0.6 }), unlocks: "Versão blindada da fera companheira no perfil, na Companhia de mascotes e no marcador de marcha" },
+  { id: "beast_skin_pantera_alada", name: "Pantera Alada de Eldoria", title: "Skin VIP de fera · Clash of Izzy Oficial", rarity: "dourado", vipTier: 6, gemPrice: 15000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2, defensePercent: 1.5, healthPercent: 1.2, criticalChancePercent: 0.5 }), unlocks: "Visual lendário da fera companheira no perfil, na Companhia de mascotes e no marcador de marcha" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -370,6 +379,7 @@ export function vipShopView() {
     dragons: VIP_DRAGONS,
     skinSets: VIP_SKIN_SETS,
     castleSkins: VIP_CASTLE_SKINS,
+    beastSkins: VIP_BEAST_SKINS,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -382,6 +392,7 @@ export function vipShopView() {
       skinSets: VIP_SKIN_SETS.length,
       skinPieces: VIP_SKIN_SETS.reduce((n, s) => n + s.pieces.length, 0),
       castleSkins: VIP_CASTLE_SKINS.length,
+      beastSkins: VIP_BEAST_SKINS.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),

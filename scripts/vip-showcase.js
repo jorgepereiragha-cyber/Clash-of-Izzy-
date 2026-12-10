@@ -49,6 +49,13 @@ export const VIP_CASTLE_ART = Object.freeze({
 // Arte pintada das peças douradas por slot (conjunto lendário real). Arma
 // dourada da vitrine é lâmina e não tem arte própria: usa ícone, sem fingir
 // o martelo lendário como se fosse ela.
+// Skin VIP de fera com arte própria enviada por Jorge: full-bleed na vitrine
+// somente leitura, preço proposta e bônus desenhados sem poder aplicado.
+export const VIP_BEAST_ART = Object.freeze({
+  beast_skin_pantera_alada: "/assets/art/pets/izzy-pantera-alada-vip.webp",
+  beast_skin_pantera_alada_blindada: "/assets/art/pets/izzy-pantera-alada-blindada-vip.webp",
+});
+
 export const VIP_EQUIPMENT_ART = Object.freeze({
   helmet: "/assets/art/equipment/izzy-coroa-real.webp",
   armor: "/assets/art/equipment/izzy-egide-asgard.webp",
@@ -290,6 +297,25 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     castles.append(card);
+  }
+
+  const beasts = section(root, "vip-beast-skins", "Skins VIP de fera", "Arte própria full-bleed · preço em Diamantes como proposta · bônus % desenhados dentro dos tetos reais, sem poder aplicado até os gates.");
+  for (const skin of view.beastSkins || []) {
+    const card = showcaseCard(skin.rarity);
+    card.append(artFigure(VIP_BEAST_ART[skin.id], skin.name + " · Clash of Izzy Oficial", "vip-beast-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + skin.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[skin.rarity] || skin.rarity, "vip-chip-rarity"),
+      el("h4", "", skin.name),
+      el("p", "vip-title", skin.title),
+      el("p", "vip-bonus", "ATQ " + formatPercent(skin.bonuses.attackPercent) + " · DEF " + formatPercent(skin.bonuses.defensePercent) + " · Vida " + formatPercent(skin.bonuses.healthPercent) + " · Crítico " + formatPercent(skin.bonuses.criticalChancePercent) + " · desenhado, aguardando homologação"),
+      el("p", "", skin.unlocks),
+      el("p", "vip-note", sourceLabel(skin) + " · sem poder aplicado e sem botão de compra até os gates"),
+      cardFooter(skin),
+    );
+    card.append(body);
+    beasts.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");
