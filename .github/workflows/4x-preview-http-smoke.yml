@@ -102,7 +102,7 @@ jobs:
           ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-      python3 scripts/gen-4x-smoke-config.py
+          python3 scripts/gen-4x-smoke-config.py
       - name: Confirmar schema autorizado e ausencia de jogadores antes de testar
         shell: bash
         run: |
