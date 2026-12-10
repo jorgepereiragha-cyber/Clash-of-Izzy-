@@ -39,7 +39,7 @@ test("retired visual auto-deploy workflow is absent", async () => {
 
 test("arte real é embutida nos três ambientes em WebP leve e idêntico",async()=>{
  const fs=await import("node:fs/promises");
- const paths=["assets/brand/royal-king.webp","public-portal/assets/brand/royal-king.webp","android-sideload/app/src/main/res/drawable-nodpi/royal_king.webp"];
+ const paths=["assets/brand/royal-king.webp","public-portal/assets/brand/royal-king.webp"];
  const images=await Promise.all(paths.map(path=>fs.readFile(new URL("../"+path,import.meta.url))));
  assert.ok(images[0].length>7000&&images[0].length<20000);
  assert.equal(createHash("sha256").update(images[0]).digest("hex"),"a174f5599f67dcbd88f3b0b2aa388e116e54b8f1df5b96d818226acd562e8b09","Arte aprovada de Eldoria; não restaurar a imagem com a marca Izzy.");
@@ -53,7 +53,8 @@ test("arte real é embutida nos três ambientes em WebP leve e idêntico",async(
  ]);
  assert.match(portal,/src="\/assets\/art\/izzy-banner-loja-vip-herois\.webp"/);
  assert.match(kingdom,/class="brand-royal-seal"/);
- assert.match(java,/heroEmblem\.setImageResource\(R\.drawable\.royal_king\)/);
+ assert.match(java,/heroEmblem\.setImageResource\(R\.drawable\.coi_icon\)/);
+ assert.match(java,/splashArt\.setImageResource\(R\.drawable\.coi_splash\)/);
  assert.match(worker,/assets\/brand\/royal-king\.webp/);
 });
 

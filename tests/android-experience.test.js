@@ -121,7 +121,7 @@ test("Android native launcher presents the independent hero emblem and promo por
   const manifest = await readFile(new URL("../android-sideload/app/src/main/AndroidManifest.xml", import.meta.url), "utf8");
   const kingdom = await readFile(new URL("../kingdom.html", import.meta.url), "utf8");
   const portal = await readFile(new URL("../portal.html", import.meta.url), "utf8");
-  assert.match(activity, /heroEmblem\.setImageResource\(R\.drawable\.royal_king\)/);
+  assert.match(activity, /heroEmblem\.setImageResource\(R\.drawable\.coi_icon\)/);
   assert.match(icon, /fillColor="#E3B865"/);
   assert.ok(manifest.includes('android:icon="@mipmap/ic_launcher"'));
   assert.ok(manifest.includes('android:roundIcon="@mipmap/ic_launcher_round"'));
@@ -137,10 +137,10 @@ test("Android native launcher presents the independent hero emblem and promo por
     assert.match(adaptive, /@drawable\/ic_launcher_foreground/);
     assert.match(adaptive, /@color\/coi_icon_background/);
   }
-  assert.match(foreground, /@drawable\/royal_king/);
-  assert.match(foreground, /android:width="72dp"/);
-  assert.match(legacy, /@drawable\/royal_king/);
-  assert.match(legacyRound, /@drawable\/royal_king/);
+  assert.match(foreground, /@drawable\/coi_icon/);
+  assert.match(foreground, /android:width="108dp"/);
+  assert.match(legacy, /@drawable\/coi_icon/);
+  assert.match(legacyRound, /@drawable\/coi_icon/);
   assert.match(systemSplash, /android:windowSplashScreenAnimatedIcon/);
   assert.match(activity, /heroEmblem\.setAdjustViewBounds\(true\)/);
   const commandSeal = (kingdom.match(/<img\b[^>]*>/gi) || []).find(tag => /\bclass="coi-command-seal"/.test(tag) && /\bid="coiCommandFallback"/.test(tag));
