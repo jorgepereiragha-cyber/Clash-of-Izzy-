@@ -86,6 +86,15 @@ export const VIP_BEAST_ART = Object.freeze({
   beast_skin_pantera_alada_blindada: "/assets/art/pets/izzy-pantera-alada-blindada-vip.webp",
 });
 
+// Kits Soberano com arte pintada própria enviada por Jorge: conjuntos
+// completos de armadura do Lorde, vitrine somente leitura.
+export const VIP_SOVEREIGN_KIT_ART = Object.freeze({
+  sovereign_kit_diamante: "/assets/art/equipment/izzy-kit-soberano-diamante-vip.webp",
+  sovereign_kit_ouro: "/assets/art/equipment/izzy-kit-soberano-ouro-vip.webp",
+  sovereign_kit_roxo: "/assets/art/equipment/izzy-kit-soberano-roxo-vip.webp",
+  sovereign_kit_prata: "/assets/art/equipment/izzy-kit-soberano-prata-vip.webp",
+});
+
 export const VIP_EQUIPMENT_ART = Object.freeze({
   helmet: "/assets/art/equipment/izzy-coroa-real.webp",
   armor: "/assets/art/equipment/izzy-egide-asgard.webp",
@@ -346,6 +355,26 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     beasts.append(card);
+  }
+
+  const sovereignKits = section(root, "vip-sovereign-kits", "Kits Soberano VIP", "Conjuntos completos de armadura do Lorde com arte pintada própria · preço em Diamantes como proposta · bônus % desenhados dentro dos tetos reais, sem poder aplicado até os gates.");
+  for (const kit of view.sovereignKits || []) {
+    const card = showcaseCard(kit.rarity);
+    card.append(artFigure(VIP_SOVEREIGN_KIT_ART[kit.id], kit.name + " · Clash of Izzy Oficial", "vip-kit-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + kit.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[kit.rarity] || kit.rarity, "vip-chip-rarity"),
+      el("h4", "", kit.name),
+      el("p", "vip-title", kit.title),
+      el("p", "", kit.pieces.join(" · ")),
+      el("p", "vip-bonus", "ATQ " + formatPercent(kit.bonuses.attackPercent) + " · DEF " + formatPercent(kit.bonuses.defensePercent) + " · Vida " + formatPercent(kit.bonuses.healthPercent) + " · Crítico " + formatPercent(kit.bonuses.criticalChancePercent) + " · desenhado, aguardando homologação"),
+      el("p", "", kit.unlocks),
+      el("p", "vip-note", sourceLabel(kit) + " · sem poder aplicado e sem botão de compra até os gates"),
+      cardFooter(kit),
+    );
+    card.append(body);
+    sovereignKits.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");

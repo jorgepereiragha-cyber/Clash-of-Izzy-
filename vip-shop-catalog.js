@@ -271,6 +271,18 @@ export const VIP_BEAST_SKINS = Object.freeze([
   { id: "beast_skin_pantera_alada", name: "Pantera Alada de Eldoria", title: "Skin VIP de fera · Clash of Izzy Oficial", rarity: "dourado", vipTier: 6, gemPrice: 15000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2, defensePercent: 1.5, healthPercent: 1.2, criticalChancePercent: 0.5 }), unlocks: "Visual lendário da fera companheira no perfil, na Companhia de mascotes e no marcador de marcha" },
 ]);
 
+// Kits Soberano (artes pintadas enviadas por Jorge em 10/12/2026): conjuntos
+// completos de armadura do Lorde na vitrine somente leitura, preço em
+// Diamantes como proposta e bônus % desenhados dentro dos tetos reais de
+// skin/equipamento (SKIN_BONUS_CAPS: ATQ/DEF 2,5% · Vida 2% · Crítico
+// 0,75%). Nenhum poder aplicado e nenhum botão de compra até os gates.
+export const VIP_SOVEREIGN_KITS = Object.freeze([
+  { id: "sovereign_kit_diamante", name: "Kit Soberano de Diamante de Eldoria", title: "Conjunto VIP de armadura de diamante · Clash of Izzy Oficial", rarity: "gold", vipTier: 6, gemPrice: 28000, source: "proposta", pieces: Object.freeze(["Coroa de Diamante", "Armadura de Diamante", "Escudo de Diamante", "Espada de Diamante"]), bonuses: Object.freeze({ attackPercent: 2.5, defensePercent: 2.5, healthPercent: 2, criticalChancePercent: 0.75 }), unlocks: "Conjunto completo de diamante do Lorde no perfil e na tela do Lorde; bônus desenhado, aguardando homologação" },
+  { id: "sovereign_kit_ouro", name: "Kit Soberano de Ouro de Eldoria", title: "Conjunto VIP de armadura de ouro · Clash of Izzy Oficial", rarity: "gold", vipTier: 6, gemPrice: 25000, source: "proposta", pieces: Object.freeze(["Coroa de Ouro", "Armadura de Ouro", "Escudo do Dragão Dourado", "Espada de Ouro", "Cetro de Ouro"]), bonuses: Object.freeze({ attackPercent: 2.4, defensePercent: 2.3, healthPercent: 1.8, criticalChancePercent: 0.7 }), unlocks: "Conjunto completo de ouro do Lorde no perfil e na tela do Lorde; bônus desenhado, aguardando homologação" },
+  { id: "sovereign_kit_roxo", name: "Kit Soberano Roxo de Eldoria", title: "Conjunto VIP de armadura roxa arcana · Clash of Izzy Oficial", rarity: "purple", vipTier: 5, gemPrice: 20000, source: "proposta", pieces: Object.freeze(["Coroa Roxa Arcana", "Manto e Armadura Roxos", "Escudo Roxo", "Espada Roxa", "Cajado Roxo"]), bonuses: Object.freeze({ attackPercent: 2.2, defensePercent: 2, healthPercent: 1.6, criticalChancePercent: 0.65 }), unlocks: "Conjunto completo roxo arcano do Lorde no perfil e na tela do Lorde; bônus desenhado, aguardando homologação" },
+  { id: "sovereign_kit_prata", name: "Kit Soberano de Prata de Eldoria", title: "Conjunto VIP de armadura de prata · Clash of Izzy Oficial", rarity: "blue", vipTier: 4, gemPrice: 16000, source: "proposta", pieces: Object.freeze(["Elmo de Prata", "Armadura de Prata", "Escudo da Águia de Prata", "Espada de Prata"]), bonuses: Object.freeze({ attackPercent: 1.8, defensePercent: 2, healthPercent: 1.4, criticalChancePercent: 0.5 }), unlocks: "Conjunto completo de prata do Lorde no perfil e na tela do Lorde; bônus desenhado, aguardando homologação" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -406,6 +418,7 @@ export function vipShopView() {
     castleSkins: VIP_CASTLE_SKINS,
     beastSkins: VIP_BEAST_SKINS,
     dragonPacks: VIP_DRAGON_PACKS,
+    sovereignKits: VIP_SOVEREIGN_KITS,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -420,6 +433,7 @@ export function vipShopView() {
       castleSkins: VIP_CASTLE_SKINS.length,
       beastSkins: VIP_BEAST_SKINS.length,
       dragonPacks: VIP_DRAGON_PACKS.length,
+      sovereignKits: VIP_SOVEREIGN_KITS.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),

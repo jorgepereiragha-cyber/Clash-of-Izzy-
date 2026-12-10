@@ -21,6 +21,7 @@
 .vip-art img{width:100%;height:100%;object-fit:cover;display:block}
 .vip-hero-art{height:260px}
 .vip-dragon-art,.vip-castle-art,.vip-beast-art{height:220px}
+.vip-kit-art{height:280px}
 .vip-equipment-art{height:170px}
 .vip-equipment-art img{object-fit:contain;padding:10px;box-sizing:border-box}
 .vip-icon-plate{display:grid;place-items:center}
