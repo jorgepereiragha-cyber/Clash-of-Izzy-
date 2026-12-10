@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/styles/city-layout.css">
 <link rel="stylesheet" href="/styles/kingdom-4x-systems.css">
 <link rel="stylesheet" href="/styles/skin-art.css">
+<link rel="stylesheet" href="/styles/castle-styles.css">
 <script src="/scripts/skin-art.js"></script>
 <link rel="stylesheet" href="/styles/royal-journey.css">
 <link rel="stylesheet" href="/styles/goat23-entrada.css">
@@ -354,6 +355,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  </div>
  <div class="grid2" id="summary"></div>
  <div class="events" id="castleSkins" aria-live="polite"></div>
+<section class="coi-style-atelier" id="castleStyleAtelier" aria-label="Estilos de cidade por facção e prévia de skins de castelo"></section>
 <section class="coi-castle-vip" aria-label="Prestígio do castelo">
 <h3>Prestígio do castelo · P1 a P7</h3><p class="muted">Libera no castelo nível 30. Usa diamantes do jogo, preserva os edifícios e não é um pacote VIP da loja.</p><div id="castleStageArt" aria-live="polite"></div><div id="castleVipProgress" class="events" aria-live="polite"></div>
 </section>
@@ -766,7 +768,7 @@ function renderCastleSkins(){
  root.replaceChildren();
  const skins=Array.isArray(state?.castleSkins)?state.castleSkins:[];
  const equippedId=Number(state?.kingdom?.equipped_skin_id||0);
- const title=document.createElement("strong");title.textContent="👑 Aparência do castelo";root.append(title);
+ const title=document.createElement("strong");title.textContent="Aparência do castelo · Clash of Izzy Oficial";root.append(title);
  const hint=document.createElement("div");hint.className="muted";hint.textContent="Somente skins que pertencem a este jogador podem ser equipadas. A aparência também aparece no mapa compartilhado.";root.append(hint);
  if(!skins.length){const empty=document.createElement("div");empty.className="event";empty.textContent="Você ainda não possui skins de castelo.";root.append(empty);return;}
  const grid=document.createElement("div");grid.className="grid2";
@@ -1492,5 +1494,5 @@ connect().then(()=>{if(initialPlayerSearch){document.getElementById("playerSearc
   <script src="/scripts/pwa-runtime.js" defer></script>
   <script src="/scripts/android-fps-hud.js" defer></script>
 <script type="module">import { startRealtimePresence } from "/scripts/realtime-client.js"; startRealtimePresence();</script>
-<script type="module" src="/scripts/goat23-visual-cards.js"></script>
+<script type="module" src="/scripts/goat23-visual-cards.js"></script><script type="module" src="/scripts/castle-style-preview.js"></script>
 </body></html>
