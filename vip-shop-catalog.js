@@ -300,6 +300,27 @@ export const VIP_EPIC_EQUIPMENT = Object.freeze([
   { id: "epic_escudo", name: "Escudo Épico do Abismo de Eldoria", title: "Escudo épico · Clash of Izzy Oficial", slot: "shield", rarity: "purple", vipTier: 4, gemPrice: 11000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0, defensePercent: 1.1, healthPercent: 0.7, criticalChancePercent: 0 }), unlocks: "Escudo épico do conjunto roxo; bônus desenhado, aguardando homologação" },
 ]);
 
+// Coleção Abismo Violeta (12 artes pintadas enviadas por Jorge em 10/12/2026):
+// equipamentos, skins de personagem, variantes de monstro e conjunto completo
+// na Loja VIP somente leitura. São artes novas, sem substituir monstros,
+// equipamentos épicos ou heróis já aplicados. Preço em Diamantes como
+// proposta e bônus % desenhados dentro dos tetos reais (SKIN_BONUS_CAPS:
+// ATQ/DEF 2,5% · Vida 2% · Crítico 0,75%). Sem poder aplicado nem compra.
+export const VIP_ABYSS_COLLECTION = Object.freeze([
+  { id: "abyss_set_completo", name: "Conjunto Completo do Abismo Violeta de Eldoria", title: "Conjunto VIP completo · Clash of Izzy Oficial", category: "Conjunto completo", rarity: "gold", vipTier: 6, gemPrice: 30000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2.5, defensePercent: 2.5, healthPercent: 2, criticalChancePercent: 0.75 }), unlocks: "Visual do conjunto completo do Abismo Violeta no perfil e na tela do Lorde; bônus desenhado, aguardando homologação" },
+  { id: "abyss_cavaleiro", name: "Skin do Cavaleiro do Abismo Violeta", title: "Skin VIP de personagem · Clash of Izzy Oficial", category: "Skin de personagem", rarity: "gold", vipTier: 6, gemPrice: 24000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2.3, defensePercent: 2.2, healthPercent: 1.7, criticalChancePercent: 0.6 }), unlocks: "Visual de cavaleiro do Abismo Violeta no perfil e nas marchas; bônus desenhado, aguardando homologação" },
+  { id: "abyss_mago", name: "Skin do Mago do Abismo Violeta", title: "Skin VIP de personagem · Clash of Izzy Oficial", category: "Skin de personagem", rarity: "gold", vipTier: 6, gemPrice: 24000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2.4, defensePercent: 1.8, healthPercent: 1.5, criticalChancePercent: 0.7 }), unlocks: "Visual de mago do Abismo Violeta no perfil e nas marchas; bônus desenhado, aguardando homologação" },
+  { id: "abyss_rogue", name: "Skin do Batedor das Cinzas de Eldoria", title: "Skin VIP de personagem · Clash of Izzy Oficial", category: "Skin de personagem", rarity: "purple", vipTier: 5, gemPrice: 19000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2.1, defensePercent: 1.7, healthPercent: 1.3, criticalChancePercent: 0.75 }), unlocks: "Visual de batedor das cinzas no perfil e nas marchas; bônus desenhado, aguardando homologação" },
+  { id: "abyss_espadas", name: "Espadas Gêmeas da Ascensão Ígnea", title: "Skin VIP de arma · Clash of Izzy Oficial", category: "Equipamento", rarity: "gold", vipTier: 6, gemPrice: 22000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.6, defensePercent: 0, healthPercent: 0, criticalChancePercent: 0.5 }), unlocks: "Visual das espadas gêmeas ígneas na forja e no perfil; bônus desenhado, aguardando homologação" },
+  { id: "abyss_armadura", name: "Armadura do Guerreiro do Abismo Violeta", title: "Skin VIP de armadura · Clash of Izzy Oficial", category: "Equipamento", rarity: "gold", vipTier: 6, gemPrice: 23000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.4, defensePercent: 1.5, healthPercent: 1.1, criticalChancePercent: 0 }), unlocks: "Visual da armadura do Abismo Violeta na forja e no perfil; bônus desenhado, aguardando homologação" },
+  { id: "abyss_elmo_luvas", name: "Elmo e Manoplas do Abismo Violeta", title: "Skin VIP de elmo e luvas · Clash of Izzy Oficial", category: "Equipamento", rarity: "purple", vipTier: 5, gemPrice: 18000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.7, defensePercent: 1, healthPercent: 0.7, criticalChancePercent: 0.25 }), unlocks: "Visual do elmo e das manoplas do Abismo Violeta; bônus desenhado, aguardando homologação" },
+  { id: "abyss_escudo_botas", name: "Escudo e Botas do Guardião do Abismo", title: "Skin VIP de escudo e botas · Clash of Izzy Oficial", category: "Equipamento", rarity: "purple", vipTier: 5, gemPrice: 19000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.2, defensePercent: 1.4, healthPercent: 0.9, criticalChancePercent: 0.1 }), unlocks: "Visual do escudo e das botas do guardião do Abismo; bônus desenhado, aguardando homologação" },
+  { id: "abyss_amuleto_anel", name: "Amuleto e Anel do Vínculo Violeta", title: "Skin VIP de acessórios · Clash of Izzy Oficial", category: "Equipamento", rarity: "purple", vipTier: 5, gemPrice: 17000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.8, defensePercent: 0.8, healthPercent: 0.6, criticalChancePercent: 0.3 }), unlocks: "Visual do amuleto e do anel do Vínculo Violeta; bônus desenhado, aguardando homologação" },
+  { id: "abyss_golem", name: "Skin do Golem de Pedra Violeta", title: "Skin VIP de monstro · Clash of Izzy Oficial", category: "Skin de monstro", rarity: "purple", vipTier: 5, gemPrice: 16000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.6, defensePercent: 1.3, healthPercent: 1, criticalChancePercent: 0 }), unlocks: "Variante visual do golem na coleção VIP, sem substituir o monstro do mapa; bônus desenhado, aguardando homologação" },
+  { id: "abyss_hidra", name: "Skin da Hidra Negra de Eldoria", title: "Skin VIP de monstro · Clash of Izzy Oficial", category: "Skin de monstro", rarity: "purple", vipTier: 5, gemPrice: 17000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.2, defensePercent: 0.8, healthPercent: 0.9, criticalChancePercent: 0.3 }), unlocks: "Variante visual da hidra negra na coleção VIP, sem substituir o monstro do mapa; bônus desenhado, aguardando homologação" },
+  { id: "abyss_lobo_cinzas", name: "Skin do Lobo das Cinzas Ancestral", title: "Skin VIP de monstro · Clash of Izzy Oficial", category: "Skin de monstro", rarity: "gold", vipTier: 6, gemPrice: 21000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.4, defensePercent: 1, healthPercent: 1, criticalChancePercent: 0.45 }), unlocks: "Variante ancestral do Lobo das Cinzas na coleção VIP, sem substituir o monstro e o evento já aplicados; bônus desenhado, aguardando homologação" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -437,6 +458,7 @@ export function vipShopView() {
     dragonPacks: VIP_DRAGON_PACKS,
     sovereignKits: VIP_SOVEREIGN_KITS,
     epicEquipment: VIP_EPIC_EQUIPMENT,
+    abyssCollection: VIP_ABYSS_COLLECTION,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -453,6 +475,7 @@ export function vipShopView() {
       dragonPacks: VIP_DRAGON_PACKS.length,
       sovereignKits: VIP_SOVEREIGN_KITS.length,
       epicEquipment: VIP_EPIC_EQUIPMENT.length,
+      abyssCollection: VIP_ABYSS_COLLECTION.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),

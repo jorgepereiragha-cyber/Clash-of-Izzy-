@@ -108,6 +108,21 @@ export const VIP_EPIC_EQUIPMENT_ART = Object.freeze({
   epic_escudo: "/assets/art/equipment/izzy-epico-escudo.webp",
 });
 
+export const VIP_ABYSS_COLLECTION_ART = Object.freeze({
+  abyss_amuleto_anel: "/assets/art/equipment/izzy-abismo-violeta-amuleto-anel-vip.webp",
+  abyss_espadas: "/assets/art/equipment/izzy-abismo-violeta-espadas-vip.webp",
+  abyss_armadura: "/assets/art/equipment/izzy-abismo-violeta-armadura-vip.webp",
+  abyss_elmo_luvas: "/assets/art/equipment/izzy-abismo-violeta-elmo-luvas-vip.webp",
+  abyss_escudo_botas: "/assets/art/equipment/izzy-abismo-violeta-escudo-botas-vip.webp",
+  abyss_golem: "/assets/art/equipment/izzy-abismo-violeta-golem-vip.webp",
+  abyss_hidra: "/assets/art/equipment/izzy-abismo-violeta-hidra-vip.webp",
+  abyss_lobo_cinzas: "/assets/art/equipment/izzy-abismo-violeta-lobo-cinzas-vip.webp",
+  abyss_cavaleiro: "/assets/art/equipment/izzy-abismo-violeta-cavaleiro-vip.webp",
+  abyss_mago: "/assets/art/equipment/izzy-abismo-violeta-mago-vip.webp",
+  abyss_rogue: "/assets/art/equipment/izzy-abismo-violeta-rogue-vip.webp",
+  abyss_set_completo: "/assets/art/equipment/izzy-abismo-violeta-set-completo-vip.webp",
+});
+
 export const VIP_EPIC_SLOT_ART = Object.freeze({
   weapon: VIP_EPIC_EQUIPMENT_ART.epic_arma,
   helmet: VIP_EPIC_EQUIPMENT_ART.epic_elmo,
@@ -416,6 +431,26 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     epicEquipment.append(card);
+  }
+
+  const abyssCollection = section(root, "vip-abyss-collection", "Coleção Abismo Violeta VIP", "Equipamentos, skins de personagem e variantes de monstro com arte pintada própria · preço em Diamantes como proposta · bônus % desenhados dentro dos tetos reais, sem poder aplicado até os gates.");
+  for (const item of view.abyssCollection || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(VIP_ABYSS_COLLECTION_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-abyss-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      chip(item.category, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", "ATQ " + formatPercent(item.bonuses.attackPercent) + " · DEF " + formatPercent(item.bonuses.defensePercent) + " · Vida " + formatPercent(item.bonuses.healthPercent) + " · Crítico " + formatPercent(item.bonuses.criticalChancePercent) + " · desenhado, aguardando homologação"),
+      el("p", "", item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · sem poder aplicado e sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    abyssCollection.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");
