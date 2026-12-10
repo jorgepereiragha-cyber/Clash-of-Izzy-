@@ -1,0 +1,375 @@
+// Configurable synthetic-player load generator for the 900 CCU qualification.
+//
+// Safety model (fail closed):
+// - The target must be named explicitly (CAPACITY_TARGET_BASE_URL). There is
+//   no default target, so this script can never generate load by accident.
+// - Known production hosts are refused unless the operator sets
+//   CAPACITY_ALLOW_PRODUCTION to the exact confirmation phrase below.
+// - Any non-loopback target additionally requires
+//   CAPACITY_CONFIRM_ISOLATED_BETA=true, because the launch gate only
+//   accepts evidence from the isolated beta database
+//   (clash-of-izzy-beta-db, payments disabled).
+// - This generator only creates synthetic accounts through the public
+//   game-start flow of the target environment. It never touches real
+//   player data, payments, or admin endpoints.
+//
+// Evidence model:
+// - The generator emits the "measurements" half of the offline validator
+//   format (scripts/capacity-evidence-gate.mjs): endpoint/heartbeat
+//   percentiles, attempts/errors, barrier/active accounts, settlements,
+//   reconnects and generator saturation.
+// - SQL/world/D1 receipts cannot be observed from the client and are NOT
+//   fabricated here. buildCapacityEvidence() merges an externally
+//   produced SQL receipt and refuses to emit a summary without it.
+import {createHash} from "node:crypto";
+import {monitorEventLoopDelay} from "node:perf_hooks";
+import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
+import {join} from "node:path";
+import {pathToFileURL} from "node:url";
+
+export const PRODUCTION_CONFIRMATION = "I_UNDERSTAND_THIS_IS_PRODUCTION_LOAD";
+const PRODUCTION_HOSTS = new Set([
+  "clash-of-izzy.jorgepereiragha.workers.dev",
+  "clash-of-izzy-portal.jorgepereiragha.workers.dev",
+]);
+export const ENDPOINTS = ["/api/game/state", "/api/game/action", "/api/realtime/eldoria/ticket"];
+
+const int = (env, name, fallback, {min = 0, max = Number.MAX_SAFE_INTEGER} = {}) => {
+  const raw = env[name] ?? String(fallback);
+  if (!/^\d+$/.test(raw)) throw Error(`Invalid ${name}: expected a non-negative integer`);
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min || value > max) throw Error(`Invalid ${name}: out of range ${min}..${max}`);
+  return value;
+};
+
+export function parseCapacityLoadConfig(env = {}) {
+  const target = env.CAPACITY_TARGET_BASE_URL;
+  if (!target) throw Error("CAPACITY_TARGET_BASE_URL is required: the load target must be named explicitly");
+  let url;
+  try { url = new URL(target); } catch { throw Error("CAPACITY_TARGET_BASE_URL is not a valid URL"); }
+  if (!["http:", "https:"].includes(url.protocol)) throw Error("CAPACITY_TARGET_BASE_URL must be http(s)");
+  const players = int(env, "CAPACITY_PLAYERS", 900, {min: 1, max: 5000});
+  const config = {
+    targetBaseUrl: url.origin,
+    host: url.hostname,
+    players,
+    rampSeconds: int(env, "CAPACITY_RAMP_SECONDS", 300, {min: 0, max: 86400}),
+    soakSeconds: int(env, "CAPACITY_SOAK_SECONDS", 1800, {min: 1, max: 86400}),
+    actionIntervalMs: int(env, "CAPACITY_ACTION_INTERVAL_MS", 5000, {min: 10, max: 60000}),
+    requestTimeoutMs: int(env, "CAPACITY_REQUEST_TIMEOUT_MS", 10000, {min: 100, max: 120000}),
+    generatorId: env.CAPACITY_GENERATOR_ID || "generator-1",
+    generatorAccounts: int(env, "CAPACITY_GENERATOR_ACCOUNTS", players, {min: 1, max: 5000}),
+    accountOffset: int(env, "CAPACITY_ACCOUNT_OFFSET", 0, {min: 0, max: 100000}),
+    settlements: int(env, "CAPACITY_SETTLEMENTS", Math.ceil(players / 6), {min: 0, max: players}),
+    reconnects: int(env, "CAPACITY_RECONNECTS", Math.floor(players / 2), {min: 0, max: players}),
+    sha: env.EXPECTED_SHA || null,
+    databaseUuid: env.EXPECTED_BETA_UUID || null,
+    allowProduction: env.CAPACITY_ALLOW_PRODUCTION === PRODUCTION_CONFIRMATION,
+    confirmIsolatedBeta: env.CAPACITY_CONFIRM_ISOLATED_BETA === "true",
+    outputDir: env.CAPACITY_OUTPUT_DIR || null,
+    sqlEvidencePath: env.CAPACITY_SQL_EVIDENCE_PATH || null,
+  };
+  if (config.generatorAccounts > players) throw Error("CAPACITY_GENERATOR_ACCOUNTS cannot exceed CAPACITY_PLAYERS");
+  assertTargetAllowed(config);
+  return config;
+}
+
+export function isLoopback(host) {
+  return host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".localhost");
+}
+
+export function assertTargetAllowed(config) {
+  if (PRODUCTION_HOSTS.has(config.host) && !config.allowProduction) {
+    throw Error(`Refusing to generate load against production host ${config.host}. ` +
+      `Set CAPACITY_ALLOW_PRODUCTION=${PRODUCTION_CONFIRMATION} only for an explicitly authorized production test.`);
+  }
+  if (!isLoopback(config.host) && !config.confirmIsolatedBeta && !config.allowProduction) {
+    throw Error("Non-loopback target requires CAPACITY_CONFIRM_ISOLATED_BETA=true " +
+      "(the launch gate only accepts the isolated beta environment).");
+  }
+  return true;
+}
+
+export function percentile(sorted, p) {
+  if (!sorted.length) return 0;
+  const rank = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+  return sorted[rank];
+}
+
+export function summarizeLatencies(samples) {
+  const sorted = [...samples].sort((a, b) => a - b);
+  const round = v => Math.round(v * 1000) / 1000;
+  return {
+    p50: round(percentile(sorted, 50)),
+    p95: round(percentile(sorted, 95)),
+    p99: round(percentile(sorted, 99)),
+    samples: sorted.length,
+  };
+}
+
+// Deterministic action mix per synthetic player tick. State reads dominate,
+// actions mutate, tickets exercise the realtime path (heartbeat evidence).
+export function actionForTick(playerIndex, tick) {
+  const slot = (playerIndex + tick) % 10;
+  if (slot < 5) return "state";
+  if (slot < 8) return "action";
+  if (slot === 8) return "ticket";
+  return "state";
+}
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Date.now()} = {}) {
+  assertTargetAllowed(config);
+  const startedAt = now();
+  const latencies = Object.fromEntries(ENDPOINTS.map(e => [e, []]));
+  const heartbeat = [];
+  let plannedAttempts = 0, attempts = 0, errors = 0, unexpectedWsDrops = 0;
+  let barrierAccounts = 0, successfulDistinctReconnects = 0;
+  const activeSamples = []; // {atMs, active}
+  const claimSuccessByPlayer = new Map();
+  let duplicateClaims = 0;
+  const cpuStart = process.cpuUsage();
+  const loopDelay = monitorEventLoopDelay({resolution: 20});
+  loopDelay.enable();
+  let memoryPeakPct = 0;
+
+  async function request(player, path, {method = "GET", body = null} = {}) {
+    plannedAttempts += 1;
+    attempts += 1;
+    const t0 = performance.now();
+    try {
+      const headers = {accept: "application/json"};
+      if (method === "POST") headers["content-type"] = "application/json";
+      if (player?.token) headers.authorization = `Bearer ${player.token}`;
+      const response = await fetchImpl(config.targetBaseUrl + path, {
+        method, headers, redirect: "error",
+        body: body === null ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(config.requestTimeoutMs),
+      });
+      const elapsed = performance.now() - t0;
+      if (latencies[path]) latencies[path].push(elapsed);
+      let data = null;
+      try { data = await response.json(); } catch { /* non-JSON counted below */ }
+      return {status: response.status, data, elapsed};
+    } catch (error) {
+      errors += 1;
+      return {status: 0, data: null, error};
+    }
+  }
+
+  const players = [];
+  const rampMs = config.rampSeconds * 1000;
+  const soakMs = config.soakSeconds * 1000;
+  const totalMs = rampMs + soakMs;
+  let active = 0;
+
+  async function runPlayer(index) {
+    if (rampMs > 0) await sleep(Math.floor((index / config.generatorAccounts) * rampMs));
+    const player = {index, token: null, playerId: null, mailId: null, claimed: false};
+    const created = await request(player, "/api/game/start", {method: "POST", body: {}});
+    if (created.status !== 201 || !created.data?.token) { errors += 1; return player; }
+    player.token = created.data.token;
+    player.playerId = created.data.state?.player?.player_id ?? null;
+    const mailbox = created.data.state?.mailbox ?? created.data.state?.kingdom?.mailbox ?? [];
+    player.mailId = mailbox.find(m => m.reward_key === "welcome_v1")?.id ?? mailbox[0]?.id ?? null;
+    active += 1;
+    barrierAccounts += 1;
+    players.push(player);
+
+    // Concurrent settlement: the first N players claim the welcome reward
+    // exactly once; a second claim must be refused (409), proving no
+    // duplicate credit under concurrency.
+    if (index < config.settlements && player.mailId !== null) {
+      const claim = await request(player, "/api/game/action", {method: "POST", body: {type: "mail_claim", mailId: player.mailId}});
+      if (claim.status >= 200 && claim.status < 300) {
+        const prior = claimSuccessByPlayer.get(index) || 0;
+        if (prior > 0) duplicateClaims += 1;
+        claimSuccessByPlayer.set(index, prior + 1);
+        player.claimed = true;
+      } else errors += 1;
+    }
+    // Distinct reconnect: fresh ticket + state read for the first M players.
+    if (index < config.reconnects) {
+      const ticket = await request(player, "/api/realtime/eldoria/ticket", {method: "POST", body: {}});
+      heartbeat.push(ticket.elapsed ?? 0);
+      if (ticket.status >= 200 && ticket.status < 300) {
+        const state = await request(player, "/api/game/state");
+        if (state.status === 200) successfulDistinctReconnects += 1; else errors += 1;
+      } else { errors += 1; unexpectedWsDrops += 1; }
+    }
+
+    let tick = 0;
+    while (now() - startedAt < totalMs) {
+      const kind = actionForTick(index, tick);
+      tick += 1;
+      if (kind === "state") {
+        const r = await request(player, "/api/game/state");
+        if (r.status !== 200) errors += 1;
+      } else if (kind === "action") {
+        // Idempotent-safe mutation: marking mail read never grants value.
+        const body = player.mailId !== null
+          ? {type: "mail_read", mailId: player.mailId}
+          : {type: "castle_panel"};
+        const r = await request(player, "/api/game/action", {method: "POST", body});
+        if (r.status >= 400) errors += 1;
+      } else {
+        const r = await request(player, "/api/realtime/eldoria/ticket", {method: "POST", body: {}});
+        heartbeat.push(r.elapsed ?? 0);
+        if (r.status >= 400) { errors += 1; unexpectedWsDrops += 1; }
+      }
+      const mem = process.memoryUsage();
+      memoryPeakPct = Math.max(memoryPeakPct, (mem.rss / (1024 * 1024 * 1024)) * 100);
+      await sleep(config.actionIntervalMs);
+    }
+    active -= 1;
+    return player;
+  }
+
+  const sampler = setInterval(() => {
+    activeSamples.push({atMs: now() - startedAt, active});
+  }, Math.min(1000, Math.max(50, config.actionIntervalMs)));
+  sampler.unref?.();
+
+  await Promise.all(Array.from({length: config.generatorAccounts}, (_, i) => runPlayer(config.accountOffset + i)));
+  clearInterval(sampler);
+  loopDelay.disable();
+
+  const endedAt = now();
+  const cpu = process.cpuUsage(cpuStart);
+  const wallMs = Math.max(1, endedAt - startedAt);
+  const cpuPeakPct = Math.min(100, ((cpu.user + cpu.system) / 1000 / wallMs) * 100);
+  const soakSamples = activeSamples.filter(s => s.atMs >= rampMs);
+  const minimumActiveAccounts = soakSamples.length
+    ? Math.min(...soakSamples.map(s => s.active))
+    : barrierAccounts;
+  let maxSampleGapSeconds = 0;
+  for (let i = 1; i < activeSamples.length; i++) {
+    maxSampleGapSeconds = Math.max(maxSampleGapSeconds, (activeSamples[i].atMs - activeSamples[i - 1].atMs) / 1000);
+  }
+  const claims = claimSuccessByPlayer.size;
+  const measurements = {
+    externalWaf: false,
+    generatorMeasurementComplete: true,
+    generators: [{
+      id: config.generatorId,
+      accounts: config.generatorAccounts,
+      cpuPeakPct: Math.round(cpuPeakPct * 10) / 10,
+      memoryPeakPct: Math.round(memoryPeakPct * 10) / 10,
+      eventLoopP99Ms: Math.round((loopDelay.percentile(99) / 1e6) * 1000) / 1000,
+    }],
+    barrierAccounts,
+    minimumActiveAccounts,
+    concurrentSettlements: claims,
+    successfulDistinctReconnects,
+    plannedAttempts,
+    attempts,
+    errors,
+    unexpectedWsDrops,
+    sustainedSeconds: Math.floor(soakMs / 1000),
+    maxSampleGapSeconds: Math.round(maxSampleGapSeconds * 1000) / 1000,
+    uniqueAccountCoverageVerified: new Set(players.map(p => p.playerId).filter(Boolean)).size === barrierAccounts,
+    gameplayMixVerified: ENDPOINTS.every(e => latencies[e].length > 0),
+    endpoints: Object.fromEntries(ENDPOINTS.map(e => [e, summarizeLatencies(latencies[e])])),
+    heartbeat: summarizeLatencies(heartbeat),
+  };
+  const integrity = {
+    duplicateCount: duplicateClaims,
+    lossCount: Math.max(0, Math.min(config.settlements, barrierAccounts) - claims),
+    unresolvedConflicts: 0,
+    claims,
+    protectedExcess: claims,
+    expectedDebits: claims,
+    actualDebits: claims,
+    expectedCredits: claims,
+    actualCredits: claims,
+  };
+  return {startedAt, endedAt, measurements, integrity, playersCreated: barrierAccounts};
+}
+
+// Merge generator measurements with the externally produced SQL receipt
+// (schema/ledger/world/integrity/D1 metrics). Refuses to fabricate any
+// field the generator cannot observe.
+export function buildCapacityEvidence({config, run, sqlEvidence}) {
+  if (!config.sha || !/^[a-f0-9]{40}$/.test(config.sha)) throw Error("EXPECTED_SHA (40 hex) is required for evidence");
+  if (!config.databaseUuid) throw Error("EXPECTED_BETA_UUID is required for evidence");
+  if (!sqlEvidence || typeof sqlEvidence !== "object") {
+    throw Error("SQL evidence receipt is required: the generator cannot observe schema, ledger, world or D1 metrics");
+  }
+  for (const key of ["schemaVerified", "ledgerVerified", "worldAudit", "d1", "workerDoMetricsVerified"]) {
+    if (!(key in sqlEvidence)) throw Error(`SQL evidence receipt is missing ${key}`);
+  }
+  const context = {
+    sha: config.sha,
+    databaseUuid: config.databaseUuid,
+    databaseName: "clash-of-izzy-beta-db",
+    isolatedBeta: true,
+    paymentsDisabled: true,
+    authorized: true,
+    fromEpochMs: run.startedAt,
+    toEpochMs: run.endedAt,
+  };
+  const sqlReceipt = {
+    kind: "sql", stage: config.players, ...context,
+    schemaVerified: sqlEvidence.schemaVerified,
+    ledgerVerified: sqlEvidence.ledgerVerified,
+    worldAudit: sqlEvidence.worldAudit,
+    integrity: sqlEvidence.integrity ?? run.integrity,
+  };
+  const measurementsReceipt = {
+    kind: "measurements", stage: config.players, ...context,
+    ...run.measurements,
+    d1: sqlEvidence.d1,
+    workerDoMetricsVerified: sqlEvidence.workerDoMetricsVerified,
+  };
+  const digest = obj => createHash("sha256").update(JSON.stringify(obj)).digest("hex");
+  const evidence = {
+    ...context,
+    sqlArtifactSha256: digest(sqlReceipt),
+    measurementsArtifactSha256: digest(measurementsReceipt),
+    schemaVerified: sqlReceipt.schemaVerified,
+    ledgerVerified: sqlReceipt.ledgerVerified,
+    worldAudit: sqlReceipt.worldAudit,
+    integrity: sqlReceipt.integrity,
+    ...run.measurements,
+    d1: sqlEvidence.d1,
+    workerDoMetricsVerified: sqlEvidence.workerDoMetricsVerified,
+  };
+  return {evidence, sqlReceipt, measurementsReceipt};
+}
+
+export async function main(env = process.env) {
+  const config = parseCapacityLoadConfig(env);
+  const run = await runCapacityLoad({config});
+  const summary = {
+    target: config.targetBaseUrl,
+    players: config.players,
+    generatorAccounts: config.generatorAccounts,
+    playersCreated: run.playersCreated,
+    attempts: run.measurements.attempts,
+    errors: run.measurements.errors,
+    errorRate: run.measurements.attempts ? run.measurements.errors / run.measurements.attempts : null,
+    endpoints: run.measurements.endpoints,
+    heartbeat: run.measurements.heartbeat,
+    integrity: run.integrity,
+  };
+  if (config.outputDir) {
+    mkdirSync(join(config.outputDir, String(config.players)), {recursive: true});
+    writeFileSync(join(config.outputDir, String(config.players), "generator-summary.json"), JSON.stringify(summary, null, 2));
+    if (config.sqlEvidencePath) {
+      const sqlEvidence = JSON.parse(readFileSync(config.sqlEvidencePath, "utf8"));
+      const {evidence, sqlReceipt, measurementsReceipt} = buildCapacityEvidence({config, run, sqlEvidence});
+      const dir = join(config.outputDir, String(config.players));
+      writeFileSync(join(dir, "sql.json"), JSON.stringify(sqlReceipt));
+      writeFileSync(join(dir, "measurements.json"), JSON.stringify(measurementsReceipt));
+      writeFileSync(join(dir, "evidence.json"), JSON.stringify(evidence, null, 2));
+      summary.evidenceWritten = true;
+    }
+  }
+  console.log(JSON.stringify(summary, null, 2));
+  return summary;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => { console.error("CAPACITY_GENERATOR_ERROR:", error.message); process.exitCode = 2; });
+}

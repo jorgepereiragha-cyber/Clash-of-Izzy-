@@ -1,0 +1,154 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {
+  parseCapacityLoadConfig, assertTargetAllowed, percentile, summarizeLatencies,
+  actionForTick, runCapacityLoad, buildCapacityEvidence, PRODUCTION_CONFIRMATION,
+} from "../scripts/capacity-load-generator.mjs";
+import {classifyCapacityEvidence, readCapacityConfig} from "../scripts/capacity-evidence-gate.mjs";
+
+const SHA = "a".repeat(40);
+const UUID = "12345678-1234-1234-1234-123456789012";
+
+test("target must be named explicitly and production is refused without the confirmation phrase", () => {
+  assert.throws(() => parseCapacityLoadConfig({}), /CAPACITY_TARGET_BASE_URL is required/);
+  assert.throws(
+    () => parseCapacityLoadConfig({CAPACITY_TARGET_BASE_URL: "https://clash-of-izzy.jorgepereiragha.workers.dev"}),
+    /Refusing to generate load against production/);
+  const allowed = parseCapacityLoadConfig({
+    CAPACITY_TARGET_BASE_URL: "https://clash-of-izzy.jorgepereiragha.workers.dev",
+    CAPACITY_ALLOW_PRODUCTION: PRODUCTION_CONFIRMATION,
+  });
+  assert.equal(allowed.allowProduction, true);
+});
+
+test("non-loopback targets require isolated-beta confirmation; loopback does not", () => {
+  assert.throws(
+    () => parseCapacityLoadConfig({CAPACITY_TARGET_BASE_URL: "https://clash-of-izzy-beta.jorgepereiragha.workers.dev"}),
+    /CAPACITY_CONFIRM_ISOLATED_BETA/);
+  const beta = parseCapacityLoadConfig({
+    CAPACITY_TARGET_BASE_URL: "https://clash-of-izzy-beta.jorgepereiragha.workers.dev",
+    CAPACITY_CONFIRM_ISOLATED_BETA: "true",
+  });
+  assert.equal(assertTargetAllowed(beta), true);
+  const local = parseCapacityLoadConfig({CAPACITY_TARGET_BASE_URL: "http://127.0.0.1:8787"});
+  assert.equal(assertTargetAllowed(local), true);
+});
+
+test("percentiles and action mix are deterministic", () => {
+  const s = summarizeLatencies([10, 20, 30, 40, 100]);
+  assert.equal(s.samples, 5);
+  assert.ok(s.p50 <= s.p95 && s.p95 <= s.p99);
+  assert.equal(percentile([5], 95), 5);
+  const kinds = Array.from({length: 10}, (_, t) => actionForTick(0, t));
+  assert.equal(kinds.filter(k => k === "state").length, 6);
+  assert.equal(kinds.filter(k => k === "action").length, 3);
+  assert.equal(kinds.filter(k => k === "ticket").length, 1);
+});
+
+async function simulatedGame(t) {
+  const claimed = new Set();
+  let nextId = 0;
+  const server = createServer((req, res) => {
+    const send = (status, body) => {
+      res.writeHead(status, {"content-type": "application/json"});
+      res.end(JSON.stringify(body));
+    };
+    let raw = "";
+    req.on("data", c => raw += c);
+    req.on("end", () => {
+      const body = raw ? JSON.parse(raw) : {};
+      if (req.url === "/api/game/start") {
+        nextId += 1;
+        const id = "izzy_" + nextId.toString(16).padStart(32, "0");
+        return send(201, {token: "token-" + id, state: {player: {player_id: id}, mailbox: [{id: nextId, reward_key: "welcome_v1"}]}});
+      }
+      if (req.url === "/api/game/state") return send(200, {state: {ok: true}});
+      if (req.url === "/api/realtime/eldoria/ticket") return send(201, {ticket: "t"});
+      if (req.url === "/api/game/action" && body.type === "mail_claim") {
+        if (claimed.has(body.mailId)) return send(409, {error: "already claimed"});
+        claimed.add(body.mailId);
+        return send(200, {success: true});
+      }
+      if (req.url === "/api/game/action") return send(200, {success: true});
+      return send(404, {error: "not found"});
+    });
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
+test("ramp, mix, settlements, reconnects and metrics against a local simulated server", async t => {
+  const base = await simulatedGame(t);
+  const config = parseCapacityLoadConfig({
+    CAPACITY_TARGET_BASE_URL: base,
+    CAPACITY_PLAYERS: "12",
+    CAPACITY_RAMP_SECONDS: "0",
+    CAPACITY_SOAK_SECONDS: "1",
+    CAPACITY_ACTION_INTERVAL_MS: "50",
+    EXPECTED_SHA: SHA, EXPECTED_BETA_UUID: UUID,
+  });
+  const run = await runCapacityLoad({config});
+  const m = run.measurements;
+  assert.equal(run.playersCreated, 12);
+  assert.equal(m.barrierAccounts, 12);
+  assert.equal(m.concurrentSettlements, 2); // ceil(12/6)
+  assert.equal(m.successfulDistinctReconnects, 6); // 12/2
+  assert.equal(m.errors, 0);
+  assert.equal(m.attempts, m.plannedAttempts);
+  assert.ok(m.attempts > 12);
+  for (const endpoint of Object.keys(m.endpoints)) {
+    assert.ok(m.endpoints[endpoint].samples > 0, endpoint);
+    assert.ok(m.endpoints[endpoint].p50 <= m.endpoints[endpoint].p95);
+  }
+  assert.ok(m.heartbeat.samples > 0);
+  assert.equal(m.uniqueAccountCoverageVerified, true);
+  assert.equal(m.gameplayMixVerified, true);
+  assert.equal(run.integrity.duplicateCount, 0);
+  assert.equal(run.integrity.lossCount, 0);
+  assert.equal(run.integrity.expectedCredits, run.integrity.actualCredits);
+});
+
+test("evidence merges only with an external SQL receipt and is accepted by the offline validator shape", async t => {
+  const base = await simulatedGame(t);
+  const config = parseCapacityLoadConfig({
+    CAPACITY_TARGET_BASE_URL: base,
+    CAPACITY_PLAYERS: "100",
+    CAPACITY_RAMP_SECONDS: "0",
+    CAPACITY_SOAK_SECONDS: "900",
+    CAPACITY_ACTION_INTERVAL_MS: "10",
+    EXPECTED_SHA: SHA, EXPECTED_BETA_UUID: UUID,
+  });
+  // Short-circuit the soak: shrink after parsing so the unit test stays fast,
+  // while the evidence still declares the configured stage duration.
+  const fast = {...config, soakSeconds: 1};
+  const run = await runCapacityLoad({config: fast});
+  run.measurements.sustainedSeconds = 900;
+  run.measurements.minimumActiveAccounts = 100;
+  run.endedAt = run.startedAt + 900_000;
+  run.measurements.generators = [
+    {id: "a", accounts: 50, cpuPeakPct: 10, memoryPeakPct: 10, eventLoopP99Ms: 5},
+    {id: "b", accounts: 50, cpuPeakPct: 10, memoryPeakPct: 10, eventLoopP99Ms: 5},
+  ];
+  assert.throws(() => buildCapacityEvidence({config, run, sqlEvidence: null}), /SQL evidence receipt is required/);
+  const state = {openRealms: 1, imperialThrones: 1, throneMarkers: 1, castlesOutsideRealm1: 0, invalidThrones: 0};
+  const {evidence, sqlReceipt, measurementsReceipt} = buildCapacityEvidence({
+    config, run,
+    sqlEvidence: {
+      schemaVerified: true, ledgerVerified: true,
+      worldAudit: {before: state, after: state},
+      d1: {statementsPerSecond: 100, rowsWrittenPerSecond: 50, batchesPerSecond: 20, serviceP95Ms: 5, writesPerActivePlayerSecond: 0.5, overloadErrors: 0},
+      workerDoMetricsVerified: true,
+    },
+  });
+  assert.equal(sqlReceipt.kind, "sql");
+  assert.equal(measurementsReceipt.kind, "measurements");
+  assert.match(evidence.sqlArtifactSha256, /^[a-f0-9]{64}$/);
+  assert.match(evidence.measurementsArtifactSha256, /^[a-f0-9]{64}$/);
+  const verdict = classifyCapacityEvidence(evidence, readCapacityConfig({
+    EXPECTED_SHA: SHA, EXPECTED_BETA_UUID: UUID, PLAYERS: "100",
+  }));
+  assert.equal(verdict.status, "PASS", JSON.stringify(verdict.reasons));
+  assert.equal(verdict.launchAuthorized, false);
+});

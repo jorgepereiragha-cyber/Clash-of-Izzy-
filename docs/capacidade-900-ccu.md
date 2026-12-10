@@ -1,0 +1,115 @@
+# Prova de capacidade 900 CCU — base do gerador e ficha de decisão
+
+Estado: gerador implementado e testado localmente
+(`scripts/capacity-load-generator.mjs`, `tests/capacity-load-generator.test.js`).
+Nenhuma carga foi gerada contra produção ou Preview real. A qualificação
+continua dependendo de decisão de infraestrutura/custo do Jorge e do
+ambiente isolado de beta.
+
+## O que o validador offline exige (auditoria)
+
+`scripts/capacity-evidence-gate.mjs` + `capacity-evidence-bundle.mjs`:
+
+- Sequência obrigatória de estágios: **100 → 300 → [600 opcional] → 900**,
+  janelas de evidência não sobrepostas e recibos SQL/medições reais com
+  SHA-256 conferido (`reports.json` + `<estágio>/sql.json` +
+  `<estágio>/measurements.json`).
+- Alvo exato: SHA aprovado de 40 hex, UUID do banco beta, banco
+  `clash-of-izzy-beta-db`, `isolatedBeta=true`, pagamentos desligados,
+  autorização registrada. Qualquer divergência = INCONCLUSIVO.
+- Duração mínima: 900s nos estágios 100/300/600; 1800s no 900
+  diagnóstico; **86400s (24h) no 900 de qualificação**
+  (`CAPACITY_REQUIRE_24H=true`). Não há como enfraquecer o gate por env.
+- Por estágio: contas na barreira e mínimo ativo = população do estágio,
+  liquidações concorrentes = população/6, reconexões distintas =
+  população/2, erro total (incl. tentativas não executadas) < 0,1%,
+  p95 ≤ 300ms em `/api/game/state`, `/api/game/action` e
+  `/api/realtime/eldoria/ticket`, heartbeat p95 ≤ 300ms e p99 ≤ 600ms,
+  zero quedas inesperadas de WebSocket, gap de amostragem ≤ 5s.
+- Geradores: 2 ou 3 partições somando a população, CPU/memória de pico
+  ≤ 80% e event-loop p99 ≤ 100ms em cada um — gerador saturado invalida
+  a prova (INCONCLUSIVO), não reprova o jogo.
+- Integridade SQL: zero duplicação/perda/conflitos, débitos e créditos
+  esperados = reais e > 0, mundo com 1 reino/1 trono antes e depois,
+  métricas D1/Worker/DO presentes, sem WAF externo mascarando a carga.
+- Mesmo com PASS, `launchAuthorized` continua `false`: a prova é um gate,
+  não uma autorização de publicação.
+
+## Cenários do jogador sintético
+
+Fluxos reais do jogo, sem tocar dados de jogadores reais (contas novas
+pelo fluxo público de início, só no ambiente alvo):
+
+1. **Sessão**: `POST /api/game/start` cria conta sintética e token.
+2. **Reino/estado**: `GET /api/game/state` (50% do mix + leitura extra).
+3. **Ação**: `POST /api/game/action` (30%) com mutação segura e
+   idempotente (`mail_read`), sem conceder valor.
+4. **Realtime/heartbeat**: `POST /api/realtime/eldoria/ticket` (10%),
+   também usado na reconexão distinta de metade da população.
+5. **Liquidação concorrente**: população/6 jogadores resgatam a
+   recompensa de boas-vindas (`mail_claim`) uma única vez; a trava do
+   servidor deve recusar duplicidade — o gerador reconcilia
+   esperado × real e conta duplicação/perda.
+
+Marchas/coleta pesadas (expedições de 5M, rallies) já têm prova própria
+no Preview; na qualificação de capacidade elas entram como mix adicional
+somente depois do smoke, para não misturar dois gates.
+
+## Travas de segurança do gerador
+
+- Sem `CAPACITY_TARGET_BASE_URL` explícito, o gerador não roda.
+- Hosts de produção conhecidos são recusados sem
+  `CAPACITY_ALLOW_PRODUCTION=I_UNDERSTAND_THIS_IS_PRODUCTION_LOAD`.
+- Alvo não-loopback exige `CAPACITY_CONFIRM_ISOLATED_BETA=true`.
+- O gerador não fabrica recibo SQL/D1/mundo: sem
+  `CAPACITY_SQL_EVIDENCE_PATH`, ele emite só o resumo de medições;
+  `buildCapacityEvidence()` recusa montar evidência incompleta.
+
+## Ficha de decisão para o Jorge
+
+### Onde rodar os geradores (2–3 partições de 300–450 contas)
+
+| Opção | Prós | Contras/riscos |
+|---|---|---|
+| 2–3 VMs pequenas em nuvem, mesma região do Worker/D1 | Latência estável, CPU/memória mensuráveis, isolamento do ambiente do Jorge | Custo por hora durante ~26h de sequência; precisa provisionar e descartar |
+| Máquinas locais/escritório | Sem custo de nuvem | Banda/latência doméstica distorce p95; queda de energia/rede invalida 24h; IP residencial pode sofrer rate-limit |
+| Runners de CI (GitHub Actions) | Já existe no projeto | Limite de duração por job inviabiliza 24h; CPU compartilhada satura e invalida a prova |
+
+Recomendação: 3 VMs pequenas descartáveis (300 contas cada), ligadas só
+durante a sequência e desligadas ao final. Custo qualitativo: baixo e
+limitado às horas de prova; o custo dominante é o ambiente beta
+(Worker + D1) sob carga por 24h, não os geradores. Sem preços inventados:
+confirmar na calculadora do provedor escolhido antes de aprovar.
+
+### Ambiente alvo
+
+- Beta isolado existente (`clash-of-izzy-beta-db`), pagamentos
+  desligados, SHA candidato final aprovado, contas sintéticas novas.
+- Nunca produção: além do risco ao jogador, a evidência seria
+  INCONCLUSIVO pelo validador.
+- Pré-condições: migração/schema do SHA candidato aplicados no beta,
+  recibo SQL antes/depois (mundo, integridade, D1) produzido por
+  operação somente-leitura aprovada.
+
+### Ordem de qualificação
+
+1. **Smoke curto local** (loopback, minutos): validar gerador e mix.
+2. **100 jogadores / 900s** no beta isolado.
+3. **300 jogadores / 900s**.
+4. **450 jogadores** (diagnóstico intermediário opcional; o validador
+   aceita 600 como estágio formal opcional — 450 serve como ensaio,
+   não como evidência de sequência).
+5. **900 jogadores / 1800s** diagnóstico.
+6. **900 jogadores / 24h** (`CAPACITY_REQUIRE_24H=true`) — só com os
+   anteriores PASS, geradores sem saturação e janela sem deploy no beta.
+
+Critério de parada em qualquer estágio: duplicação/perda > 0, erro
+≥ 0,1%, p95 > 300ms sustentado ou saturação do gerador — corrigir a
+causa e recomeçar a sequência, sem reaproveitar janela de evidência.
+
+### Decisões que dependem do Jorge
+
+1. Provedor/região das VMs geradoras e teto de custo da sequência.
+2. Janela de 24h sem deploy nem manutenção no beta.
+3. Aprovação do SHA candidato final e do UUID do banco beta para a prova.
+4. Quem produz o recibo SQL (somente leitura) antes/depois de cada estágio.
