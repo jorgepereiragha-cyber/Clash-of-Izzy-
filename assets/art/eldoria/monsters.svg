@@ -1,46 +1,65 @@
 <svg xmlns="http://www.w3.org/2000/svg">
 <!-- Clash of Izzy tactical bestiary: original, recognisable shapes at marker scale. -->
 <defs>
- <linearGradient id="g23-wolf" x2=".8" y2="1"><stop stop-color="#a3b6bc"/><stop offset=".48" stop-color="#526775"/><stop offset="1" stop-color="#252d39"/></linearGradient>
- <linearGradient id="g23-boar" x2="1" y2="1"><stop stop-color="#af8865"/><stop offset=".55" stop-color="#704940"/><stop offset="1" stop-color="#3d272d"/></linearGradient>
- <linearGradient id="g23-bear" x2="1" y2="1"><stop stop-color="#f2f6ec"/><stop offset=".52" stop-color="#b8d0d1"/><stop offset="1" stop-color="#5d8195"/></linearGradient>
- <linearGradient id="g23-wyrm" x2=".9" y2="1"><stop stop-color="#bcbe73"/><stop offset=".48" stop-color="#6b8c5b"/><stop offset="1" stop-color="#284a3b"/></linearGradient>
- <linearGradient id="g23-golem" x2="1" y2="1"><stop stop-color="#a0a293"/><stop offset=".48" stop-color="#68736e"/><stop offset="1" stop-color="#303a3d"/></linearGradient>
- <linearGradient id="g23-drake" x2="1" y2="1"><stop stop-color="#da9a60"/><stop offset=".46" stop-color="#934733"/><stop offset="1" stop-color="#44252b"/></linearGradient>
+ <radialGradient id="izzy-marker-shade" cx=".5" cy=".38" r=".65"><stop stop-color="#26303a"/><stop offset="1" stop-color="#101821"/></radialGradient>
+ <linearGradient id="izzy-wolf" x2=".8" y2="1"><stop stop-color="#a3b6bc"/><stop offset=".48" stop-color="#526775"/><stop offset="1" stop-color="#252d39"/></linearGradient>
+ <linearGradient id="izzy-boar" x2="1" y2="1"><stop stop-color="#af8865"/><stop offset=".55" stop-color="#704940"/><stop offset="1" stop-color="#3d272d"/></linearGradient>
+ <linearGradient id="izzy-bear" x2="1" y2="1"><stop stop-color="#f2f6ec"/><stop offset=".52" stop-color="#b8d0d1"/><stop offset="1" stop-color="#5d8195"/></linearGradient>
+ <linearGradient id="izzy-wyrm" x2=".9" y2="1"><stop stop-color="#bcbe73"/><stop offset=".48" stop-color="#6b8c5b"/><stop offset="1" stop-color="#284a3b"/></linearGradient>
+ <linearGradient id="izzy-golem" x2="1" y2="1"><stop stop-color="#a0a293"/><stop offset=".48" stop-color="#68736e"/><stop offset="1" stop-color="#303a3d"/></linearGradient>
+ <linearGradient id="izzy-drake" x2="1" y2="1"><stop stop-color="#da9a60"/><stop offset=".46" stop-color="#934733"/><stop offset="1" stop-color="#44252b"/></linearGradient>
 </defs>
 <symbol id="ash_wolf" viewBox="0 0 64 64">
- <path d="M9 7 26 18 38 18 55 7 51 31 45 46 32 59 19 46 13 31Z" fill="url(#g23-wolf)" stroke="#292e39" stroke-width="2"/>
+ <path d="M32 1 55 10 63 32 55 54 32 63 9 54 1 32 9 10Z" fill="url(#izzy-marker-shade)" stroke="#6a829d" stroke-width="1.4"/>
+ <path d="M3 29 11 12 29 4m32 31-8 17-18 8" fill="none" stroke="#f3c576" stroke-opacity=".45" stroke-width="1.1"/>
+ <path d="M9 7 26 18 38 18 55 7 51 31 45 46 32 59 19 46 13 31Z" fill="url(#izzy-wolf)" stroke="#292e39" stroke-width="2"/>
  <path d="m13 11 15 19-7 8-6-10Zm38 0L36 30l7 8 6-10Z" fill="#aebdc6"/><path d="m25 31 7-8 7 8 5 16-12 11-12-11Z" fill="#d0d6d4"/>
  <path d="m19 31 9 4-8 2Zm26 0-9 4 8 2Z" fill="#ffc66e"/><path d="m26 46 6-3 6 3-6 6Z" fill="#262c36"/>
  <path d="M14 31l10-10-1 7m27 3L40 21l1 7M19 43l5 5-2-5m23 0-5 5 2-5" fill="none" stroke="#828e8b" stroke-width="1.8"/><path d="M21 35h3m16 0h3" stroke="#fff0ab" stroke-width="1.4" stroke-linecap="round"/>
+ <path d="M7 45 14 43 13 47 8 50ZM47 13l8-5-3 12-5 2Z" fill="#f3c576" fill-opacity=".58"/>
 </symbol>
 <symbol id="iron_boar" viewBox="0 0 64 64">
- <path d="M11 24 6 7 23 16 32 9 41 16 58 7 53 24 58 38 49 52 32 58 15 52 6 38Z" fill="url(#g23-boar)" stroke="#38252a" stroke-width="2"/>
+ <path d="M32 1 55 10 63 32 55 54 32 63 9 54 1 32 9 10Z" fill="url(#izzy-marker-shade)" stroke="#9c5d46" stroke-width="1.4"/>
+ <path d="M3 29 11 12 29 4m32 31-8 17-18 8" fill="none" stroke="#efb797" stroke-opacity=".45" stroke-width="1.1"/>
+ <path d="M11 24 6 7 23 16 32 9 41 16 58 7 53 24 58 38 49 52 32 58 15 52 6 38Z" fill="url(#izzy-boar)" stroke="#38252a" stroke-width="2"/>
  <path d="M21 12 32 5 43 12 41 30 23 30Z" fill="#51454a"/><path d="M13 38Q10 54 25 53L20 43M51 38Q54 54 39 53L44 43" fill="#e7d9ad" stroke="#8b775b" stroke-width="1.5"/>
  <ellipse cx="32" cy="43" rx="15" ry="10" fill="#a97760"/><path d="M24 42h4v5h-4zm12 0h4v5h-4z" fill="#3a2928"/><path d="m16 30 10 3-7 4Zm32 0-10 3 7 4Z" fill="#f8ab62"/>
  <path d="m15 24 5-4m29 4-5-4M9 36l7-4m39 4-7-4M24 16l3 5m7-8 2 8" fill="none" stroke="#bd946f" stroke-width="1.6"/><path d="M22 41q10-6 20 0" fill="none" stroke="#c29172" stroke-width="1.8"/>
+ <path d="M3 32l8-4-2 5-5 3Zm49 9 9-5-5 8-4 2Z" fill="#efb797" fill-opacity=".58"/>
 </symbol>
 <symbol id="frost_bear" viewBox="0 0 64 64">
+ <path d="M32 1 55 10 63 32 55 54 32 63 9 54 1 32 9 10Z" fill="url(#izzy-marker-shade)" stroke="#5696b7" stroke-width="1.4"/>
+ <path d="M3 29 11 12 29 4m32 31-8 17-18 8" fill="none" stroke="#c8f6ff" stroke-opacity=".45" stroke-width="1.1"/>
  <circle cx="14" cy="16" r="11" fill="#a4c4d0"/><circle cx="50" cy="16" r="11" fill="#a4c4d0"/><circle cx="14" cy="16" r="5" fill="#557c90"/><circle cx="50" cy="16" r="5" fill="#557c90"/>
- <path d="M13 22 23 12 41 12 51 22 58 42 45 57 19 57 6 42Z" fill="url(#g23-bear)" stroke="#55798b" stroke-width="2"/><path d="m20 30 8 4-8 3zm24 0-8 4 8 3z" fill="#304759"/>
+ <path d="M13 22 23 12 41 12 51 22 58 42 45 57 19 57 6 42Z" fill="url(#izzy-bear)" stroke="#55798b" stroke-width="2"/><path d="m20 30 8 4-8 3zm24 0-8 4 8 3z" fill="#304759"/>
  <ellipse cx="32" cy="44" rx="14" ry="11" fill="#eff3ee"/><path d="m24 41 8-4 8 4-8 7Z" fill="#344854"/><path d="m32 48-5 4m5-4 5 4" stroke="#526773" stroke-width="2"/>
  <path d="m11 37 8-7-3 7m37 0-8-7 3 7M22 19l4 6m16-6-4 6M20 53l4-3m20 3-4-3" fill="none" stroke="#e1f0ee" stroke-width="2"/><path d="M27 40l5-2 5 2" fill="none" stroke="#a8c2ca" stroke-width="1.5"/>
+ <path d="M8 49l6-3-2 7-6 2Zm44-2 7-6-2 9-6 3Z" fill="#c8f6ff" fill-opacity=".58"/>
 </symbol>
 <symbol id="marsh_wyrm" viewBox="0 0 64 64">
- <path d="M42 7C10 3 7 31 24 38c18 8 28-9 15-15-7-3-11 1-12 6l-10-3C20 8 52 10 53 32c2 22-30 31-43 16l9-8c11 9 23 5 23-3" fill="url(#g23-wyrm)" stroke="#253e33" stroke-width="3"/>
+ <path d="M32 1 55 10 63 32 55 54 32 63 9 54 1 32 9 10Z" fill="url(#izzy-marker-shade)" stroke="#75915c" stroke-width="1.4"/>
+ <path d="M3 29 11 12 29 4m32 31-8 17-18 8" fill="none" stroke="#f2edaa" stroke-opacity=".45" stroke-width="1.1"/>
+ <path d="M42 7C10 3 7 31 24 38c18 8 28-9 15-15-7-3-11 1-12 6l-10-3C20 8 52 10 53 32c2 22-30 31-43 16l9-8c11 9 23 5 23-3" fill="url(#izzy-wyrm)" stroke="#253e33" stroke-width="3"/>
  <path d="m34 4 18 3 8 13-14 7-13-9Z" fill="#9bad61" stroke="#294334" stroke-width="2"/><path d="m46 10 9 3-5 5Z" fill="#f9d273"/><path d="m43 27 3 7 3-9" fill="#e6dbad"/>
  <path d="M17 20l6 2m-8 6 7 1m2 7 5-4m4 5 3-5M20 47l4-4m3 7 5-5m8 1 4-5" stroke="#b2b870" stroke-width="1.5"/><path d="m37 7-6-4 3 10m20-4 6-2-2 9" fill="#c4b477" stroke="#3d5c47" stroke-width="1.4"/>
+ <path d="M48 38v5l-4 4 2-7ZM10 11l9-4-4 6-6 2Z" fill="#f2edaa" fill-opacity=".58"/>
 </symbol>
 <symbol id="stone_golem" viewBox="0 0 64 64">
- <path d="m17 5 28 3 14 18-5 28-14 7-29-7L5 27Z" fill="url(#g23-golem)" stroke="#353f45" stroke-width="2"/>
+ <path d="M32 1 55 10 63 32 55 54 32 63 9 54 1 32 9 10Z" fill="url(#izzy-marker-shade)" stroke="#8b7e64" stroke-width="1.4"/>
+ <path d="M3 29 11 12 29 4m32 31-8 17-18 8" fill="none" stroke="#ffc773" stroke-opacity=".45" stroke-width="1.1"/>
+ <path d="m17 5 28 3 14 18-5 28-14 7-29-7L5 27Z" fill="url(#izzy-golem)" stroke="#353f45" stroke-width="2"/>
  <path d="m17 5 14 13-21 8 7 18-6 10m34-46-9 14 23 4-18 15 13 13M31 18l5 4-4 14 9 5-1 20" fill="none" stroke="#aeb7b3" stroke-width="3"/>
  <path d="m14 28 13 3-3 8-11-4zm36 0-13 3 3 8 11-4z" fill="#ffb65e"/><path d="m24 48 16 0-3 6H27Z" fill="#313d43"/>
  <path d="m15 8 11 10-15 6m40-8-11 7 14 2M11 40l9 3-5 8m36-12-8 7 5 7" fill="none" stroke="#d2c49a" stroke-width="1.6"/><path d="m32 27-2 12 6 5 1 10" fill="none" stroke="#edac62" stroke-width="1.5"/>
+ <path d="M7 24l7-10 4 4-7 9Zm47 25 5-9 2 4-3 8Z" fill="#ffc773" fill-opacity=".58"/>
 </symbol>
 <symbol id="ember_drake" viewBox="0 0 64 64">
- <path d="m7 4 19 17 12-1L57 4l-5 25 8 13-15 2-13 16-13-16-15-2 8-13Z" fill="url(#g23-drake)" stroke="#3a272b" stroke-width="2"/>
+ <path d="M32 1 55 10 63 32 55 54 32 63 9 54 1 32 9 10Z" fill="url(#izzy-marker-shade)" stroke="#bb6948" stroke-width="1.4"/>
+ <path d="M3 29 11 12 29 4m32 31-8 17-18 8" fill="none" stroke="#ffe09e" stroke-opacity=".45" stroke-width="1.1"/>
+ <path d="m7 4 19 17 12-1L57 4l-5 25 8 13-15 2-13 16-13-16-15-2 8-13Z" fill="url(#izzy-drake)" stroke="#3a272b" stroke-width="2"/>
  <path d="m14 9 15 20-9 4-7-9Zm36 0L35 29l9 4 7-9Z" fill="#d17b4c"/>
  <path d="m20 26 12-15 12 15 3 18-15 15-15-15Z" fill="#bd6543"/><path d="m20 32 9 4-9 3zm24 0-9 4 9 3z" fill="#ffe189"/><path d="m25 46 7-4 7 4-7 7Z" fill="#452c2c"/><path d="m32 53 0 8" stroke="#f0b459" stroke-width="2"/>
  <path d="m17 20 7-2m-4 7 8-1m19-4-7-2m4 7-8-1M20 44l7 4m17-4-7 4" fill="none" stroke="#edb475" stroke-width="1.5"/><path d="m30 21 2-7 2 7-2 5Z" fill="#ffdf8e"/>
+ <path d="M5 39l6-4-2 6-6 3Zm47-6 5-10 1 8-5 5Z" fill="#ffe09e" fill-opacity=".58"/>
 </symbol>
 </svg>

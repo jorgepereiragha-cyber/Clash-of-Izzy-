@@ -381,11 +381,6 @@
     const key=typeof hero.hero_key==="string"&&/^[a-z0-9_]+$/.test(hero.hero_key)?hero.hero_key:null;
     // Stable gameplay IDs are not necessarily the filenames of the original Izzy artwork.
     // Keep a strict key-to-local-path contract; never trust an arbitrary URL from state.
-    // Merged with the catalog (273004ab): the four gold heroes linked by the
-    // catalog (Tyren, Saryndra, Vhaldrin, Fenrion) also declare a renamed
-    // file, so they join the allowlist. Design gods (art declared but not
-    // painted yet) are NOT listed: their supplied path never matches the
-    // key-derived file, so they keep the honest SVG fallback.
     const renamedPortraits={
       arqueiro_comum:"izzy-lyria-falcobruma",
       rei_artur:"izzy-arthelion-aurendal",
@@ -396,12 +391,24 @@
       eldoria_gold_45:"izzy-fenrion",
       eldoria_gold_47:"izzy-saryndra"
     };
-    // These three active pantheon heroes declare individual artwork in the
-    // catalog's art field rather than portrait_webp. Keep the allowlist exact.
+    // Only exact local catalog paths for original paintings present in this build.
+    // This never adds heroes to inventory or changes their availability.
     const catalogArtPortraits={
       anubis_duat:"izzy-anubis",
       isis_eternal_wings:"izzy-isis",
-      horus_eternal_eye:"izzy-horus"
+      horus_eternal_eye:"izzy-horus",
+      anu:"izzy-anu",
+      enlil:"izzy-enlil",
+      enki:"izzy-enki",
+      inanna:"izzy-inanna",
+      gilgamesh:"izzy-gilgamesh",
+      ra:"izzy-ra",
+      bastet:"izzy-bastet",
+      zeus:"izzy-zeus",
+      atena:"izzy-atena",
+      ares:"izzy-ares",
+      apolo:"izzy-apolo",
+      hades:"izzy-hades"
     };
     const usesCatalogArt=Boolean(key&&Object.hasOwn(catalogArtPortraits,key));
     const filename=key&&(usesCatalogArt?catalogArtPortraits[key]:Object.hasOwn(renamedPortraits,key)?renamedPortraits[key]:key);

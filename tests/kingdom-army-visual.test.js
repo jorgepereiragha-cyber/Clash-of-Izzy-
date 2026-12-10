@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { UNIT_STYLES, planArmyFigures } from "../scripts/kingdom-army-visual.js";
+import { UNIT_STYLES, planArmyFigures, troopVisualRank } from "../scripts/kingdom-army-visual.js";
 test("all 11 trainable types can appear and invalid rows never create figures", async()=>{
  const worker=await readFile(new URL("../worker.js",import.meta.url),"utf8");
  const catalog=worker.slice(worker.indexOf("const UNITS = {"),worker.indexOf("// Recebedor Pix"));
@@ -72,4 +72,26 @@ test("procedural silhouettes distinguish paired troop roles within the existing 
   return result;
  };
  for(const [a,b] of [["militia","swordsman"],["archer","crossbowman"],["cavalry","knight"],["catapult","trebuchet"]])assert.notEqual(signature(a),signature(b));
+});
+
+
+test("real troop tiers remain distinct, class coverage and quality budgets are preserved",()=>{
+ const rows=[{unit_type:"militia",tier:1,quantity:20},{unit_type:"militia",tier:19,quantity:1},{unit_type:"militia",tier:10,quantity:1},{unit_type:"archer",tier:16,quantity:2},{unit_type:"ram",tier:20,quantity:100},{unit_type:"mage",quantity:1}];
+ const figures=planArmyFigures(rows,"high");
+ assert.deepEqual(figures.filter(x=>x.type==="militia").slice(0,3).map(x=>x.militaryTier),[19,10,1]);
+ assert.deepEqual(new Set(figures.slice(0,3).map(x=>x.type)),new Set(["militia","archer","mage"]));
+ assert.ok(figures.every(x=>x.militaryTier>=1&&x.militaryTier<=19));
+ assert.ok(figures.filter(x=>x.type==="mage").every(x=>x.militaryTier===1));
+ assert.deepEqual(figures,planArmyFigures([...rows].reverse(),"high"));
+ for(const [quality,budget] of [["low",4],["balanced",8],["high",12]]) assert.ok(planArmyFigures(rows,quality).length<=budget);
+ assert.equal(new Set([1,6,11,16].map(n=>troopVisualRank(n).color)).size,4);
+ assert.equal(troopVisualRank(19).tier,19);
+ for(const invalid of [0,20,1.5,NaN,null])assert.equal(troopVisualRank(invalid),null);
+});
+
+test("rank marker uses the military tier in both GLB and procedural figures and owns its disposal",async()=>{
+ const renderer=await readFile(new URL("../scripts/kingdom-3d.js",import.meta.url),"utf8");
+ assert.match(renderer,/createTroopRankMarker\(THREE,entry\.militaryTier\)/);
+ assert.match(renderer,/else if \(instance\.rankMarker\) disposeDetachedObject3D\(instance\.rankMarker\)/);
+ assert.match(renderer,/militaryTier:entry\.root\.userData\.coIMilitaryTier/);
 });
