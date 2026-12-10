@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/styles/valhalla-shop.css">
 <link rel="stylesheet" href="/styles/rally.css">
 <link rel="stylesheet" href="/styles/monster-dragon.css">
+<link rel="stylesheet" href="/styles/march-dragon.css">
 <title>Clash of Izzy Oficial</title>
 <style>
 :root{color-scheme:dark;--gold:#e7bd68;--panel:#14243a;--line:#80643b;--muted:#b9c5d4}
@@ -356,6 +357,11 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
       <button type="button" id="presetBalanced">Equilibrada</button>
       <button type="button" id="presetFill">Preencher</button>
       <button type="button" id="presetClear">Limpar</button>
+    </div>
+    <div class="march-dragon-select" id="marchDragonPanel" aria-labelledby="marchDragonHeading">
+     <h3 id="marchDragonHeading">Dragão da marcha · Clash of Izzy Oficial</h3>
+     <p class="muted" id="marchDragonHint">O dragão equipado acompanha o herói na marcha, com nome, nível e bônus congelados no despacho.</p>
+     <div class="march-dragon-options" id="marchDragonOptions" role="group" aria-label="Escolher o dragão que acompanha a marcha"></div>
     </div>
     <div id="troops" class="troop-list"></div>
     <div class="actions">

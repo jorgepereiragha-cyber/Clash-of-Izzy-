@@ -8,6 +8,7 @@ import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInte
 import { startRealtimePresence } from "./scripts/realtime-client.js";
 import { createOverflowPanel } from "./scripts/expedition-overflow-panel.js";
 import { monsterPresentation } from "./scripts/monster-dragon-visual.js";
+import { marchDragonArt, marchDragonRarity, marchCompanionLabel, marchDragonTitle } from "./scripts/march-dragon-visual.js";
 
 const API = "/api";
 const $ = id => document.getElementById(id);
@@ -595,7 +596,20 @@ function renderMap() {
     const reused=previous?.node.parentNode===root;
     const marker=reused?previous.node:make("span","tactical-march");
     const glyph=cue?.glyph||(march.march_type==="gather"?"◆":"⚑");
-    if(marker.textContent!==glyph)marker.textContent=glyph;
+    const dragonArt=marchDragonArt(march.companion?.dragon);
+    if(dragonArt){
+      // Dragão acompanhante: arte pintada oficial voando com a marcha,
+      // moldura por raridade; sem arte válida, volta ao glifo.
+      marker.classList.add("has-dragon");
+      marker.dataset.rarity=marchDragonRarity(march.companion.dragon);
+      marker.title=marchDragonTitle(march.companion);
+      let img=marker.querySelector("img");
+      if(!img){img=document.createElement("img");img.alt="";img.loading="lazy";marker.replaceChildren(img);}
+      if(img.getAttribute("src")!==dragonArt)img.src=dragonArt;
+    }else{
+      marker.classList.remove("has-dragon");delete marker.dataset.rarity;marker.removeAttribute("title");
+      if(marker.textContent!==glyph)marker.textContent=glyph;
+    }
     marker.dataset.type=march.march_type;
     if(cue){marker.dataset.phase=cue.phase;marker.dataset.loaded=String(cue.loaded);}
     else{delete marker.dataset.phase;delete marker.dataset.loaded;}
@@ -921,6 +935,14 @@ function renderMarches() {
         marchCountdownRows.push({march,label,bar});
       }
     }
+    const companionLabel=marchCompanionLabel(march.companion);
+    if(companionLabel){
+      const row=make("div","march-companion");
+      const art=marchDragonArt(march.companion?.dragon);
+      if(art){row.dataset.rarity=marchDragonRarity(march.companion.dragon);const img=document.createElement("img");img.src=art;img.alt=march.companion.dragon.name;img.loading="lazy";row.append(img);}
+      row.append(make("span","companion-text",companionLabel));
+      card.append(row);
+    }
     const composition=readMarchComposition(march.units_json);
     if(composition.length)card.append(make("div","muted","Formação: "+composition.map(u=>UNIT_NAMES[u.type]+" T"+u.tier+" × "+fmt(u.count)).join(" · ")));
     const report=scoutReports.get(Number(march.id));
@@ -991,7 +1013,38 @@ async function updateRealmCards({background=false}={}){
     label.textContent="Não foi possível consultar o desbloqueio dos mapas.";
   }
 }
+function renderMarchDragonSelect(){
+  const root=$("marchDragonOptions");if(!root||!state)return;
+  const owned=(Array.isArray(state.dragonCollection)?state.dragonCollection:[]).filter(d=>d.owned);
+  root.replaceChildren();
+  if(!owned.length){root.append(make("span","muted","Nenhum dragão na coleção ainda."));return;}
+  for(const dragon of owned){
+    const option=make("button","march-dragon-option");option.type="button";
+    option.dataset.rarity=marchDragonRarity(dragon);
+    option.setAttribute("aria-pressed",String(Boolean(dragon.equipped)));
+    option.disabled=busy||Boolean(dragon.equipped);
+    option.title=dragon.equipped?"Dragão que acompanha a próxima marcha":"Equipar para acompanhar a próxima marcha";
+    const art=marchDragonArt(dragon);
+    if(art){const img=document.createElement("img");img.src=art;img.alt="";img.loading="lazy";option.append(img);}
+    const atk=Number(dragon.attackPercent),def=Number(dragon.defensePercent);
+    option.append(make("span","",dragon.name+" · Nv. "+(dragon.level||1)+(Number.isFinite(atk)&&Number.isFinite(def)?" · ATQ +"+atk.toFixed(2).replace(".",",")+"% · DEF +"+def.toFixed(2).replace(".",",")+"%":"")+(dragon.equipped?" · na marcha":"")));
+    option.addEventListener("click",()=>void equipMarchDragon(dragon.key));
+    root.append(option);
+  }
+}
+async function equipMarchDragon(dragonKey){
+  if(busy||mapCoordinateSyncFailed)return;
+  busy=true;updateActionButtons();renderMarchDragonSelect();
+  try{
+    const result=await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"dragon_equip",dragonKey})});
+    applyWorldState(result);
+    $("marchNotice").textContent="Dragão equipado: ele acompanha o herói na próxima marcha.";
+    setStatus("● Reino sincronizado");
+  }catch(error){$("marchNotice").textContent=error.message;setStatus(error.message,true);}
+  finally{busy=false;updateActionButtons();renderMarchDragonSelect();}
+}
 function render() {
+  renderMarchDragonSelect();
   renderResources();
   renderMap();
   renderDetails();
