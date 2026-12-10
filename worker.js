@@ -2964,12 +2964,12 @@ async function handleFetch(request,env){
     if(!env.SESSION_SECRET)return json({error:"Sessão indisponível."},503);
     const playerId=await gameIdentity(request,env);
     if(!playerId)return json({error:"Sessão do jogador inválida."},401);
-    const limited=await rateLimitDecision(env,"purchase-request-player",playerId,5,3600);
-    if(limited)return limited;
     const body=await readBody(request,8192);
     if(body.__bodyError)return json({error:"Solicitação inválida."},400);
     const kind=String(body.kind||""),itemId=Number(body.itemId),requestKey=String(body.requestKey||"");
     if(!Number.isSafeInteger(itemId)||itemId<1||!requestKey||!/^[a-zA-Z0-9_-]{12,64}$/.test(requestKey)||!["vip_package","skin"].includes(kind))return json({error:"Pacote ou solicitação inválida."},400);
+    const limited=await rateLimitDecision(env,"purchase-request-player",playerId,5,3600);
+    if(limited)return limited;
     const requestedPaymentMethod=String(body.paymentMethod||"mercadopago_link");
     // Canais manuais/legados fora do caminho de venda: so checkout vinculado
     // ao pedido (Mercado Pago) ou Pix com conciliacao bancaria (Nubank).
