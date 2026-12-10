@@ -95,6 +95,27 @@ export const VIP_SOVEREIGN_KIT_ART = Object.freeze({
   sovereign_kit_prata: "/assets/art/equipment/izzy-kit-soberano-prata-vip.webp",
 });
 
+// Equipamentos Épicos por peça (artes pintadas do Jorge): roxo da vitrine e
+// seção própria do conjunto épico completo.
+export const VIP_EPIC_EQUIPMENT_ART = Object.freeze({
+  epic_arma: "/assets/art/equipment/izzy-epico-arma.webp",
+  epic_elmo: "/assets/art/equipment/izzy-epico-elmo.webp",
+  epic_armadura: "/assets/art/equipment/izzy-epico-armadura.webp",
+  epic_botas: "/assets/art/equipment/izzy-epico-botas.webp",
+  epic_luvas: "/assets/art/equipment/izzy-epico-luvas.webp",
+  epic_amuleto: "/assets/art/equipment/izzy-epico-amuleto.webp",
+  epic_anel: "/assets/art/equipment/izzy-epico-anel.webp",
+  epic_escudo: "/assets/art/equipment/izzy-epico-escudo.webp",
+});
+
+export const VIP_EPIC_SLOT_ART = Object.freeze({
+  weapon: VIP_EPIC_EQUIPMENT_ART.epic_arma,
+  helmet: VIP_EPIC_EQUIPMENT_ART.epic_elmo,
+  armor: VIP_EPIC_EQUIPMENT_ART.epic_armadura,
+  boots: VIP_EPIC_EQUIPMENT_ART.epic_botas,
+  accessory: VIP_EPIC_EQUIPMENT_ART.epic_amuleto,
+});
+
 export const VIP_EQUIPMENT_ART = Object.freeze({
   helmet: "/assets/art/equipment/izzy-coroa-real.webp",
   armor: "/assets/art/equipment/izzy-egide-asgard.webp",
@@ -291,7 +312,7 @@ export function renderVipShowcase(root, view = vipShopView()) {
   const equipment = section(root, "vip-equipment", "Equipamentos VIP", view.counts.equipment + " peças em 4 raridades · bônus % por peça e de conjunto, dentro dos tetos reais.");
   for (const item of view.equipment) {
     const card = showcaseCard(item.rarity);
-    const art = item.rarity === "dourado" ? VIP_EQUIPMENT_ART[item.slot] : null;
+    const art = item.rarity === "dourado" ? VIP_EQUIPMENT_ART[item.slot] : item.rarity === "roxo" ? VIP_EPIC_SLOT_ART[item.slot] : null;
     if (art) {
       card.append(artFigure(art, item.name + " · Clash of Izzy Oficial", "vip-equipment-art"));
     } else {
@@ -375,6 +396,26 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     sovereignKits.append(card);
+  }
+
+
+  const epicEquipment = section(root, "vip-epic-equipment", "Equipamentos Épicos", "Conjunto roxo completo por peça, com arte pintada própria · preço em Diamantes como proposta · bônus % desenhados dentro dos tetos reais, sem poder aplicado até os gates.");
+  for (const item of view.epicEquipment || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(VIP_EPIC_EQUIPMENT_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-epic-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", "ATQ " + formatPercent(item.bonuses.attackPercent) + " · DEF " + formatPercent(item.bonuses.defensePercent) + " · Vida " + formatPercent(item.bonuses.healthPercent) + " · Crítico " + formatPercent(item.bonuses.criticalChancePercent) + " · desenhado, aguardando homologação"),
+      el("p", "", item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · sem poder aplicado e sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    epicEquipment.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");

@@ -2,9 +2,9 @@
 // Somente apresentação: nenhum poder, recompensa ou preço é criado aqui.
 // Dragões usam a arte pintada própria do catálogo canônico (dragon-catalog.js,
 // módulo do servidor); este espelho é conferido por trava anti-divergência em teste.
-// Monstros comuns usam a silhueta gravada exclusiva de cada tipo, rotulada
-// honestamente; Ancião e Chefe do mapa têm retrato pintado próprio de fera
-// (pacote do Jorge), nunca arte de outra criatura nem emoji como ícone.
+// Monstros comuns usam retrato pintado próprio por faixa de nível (pacote do
+// Jorge), rotulado pela faixa; Ancião e Chefe do mapa têm retrato pintado
+// próprio de fera, nunca arte de outra criatura nem emoji como ícone.
 export const MONSTER_BOSS_ART = Object.freeze({
   elder: "/assets/art/monsters/izzy-fera-juizo-chefe.webp",
   apex: "/assets/art/monsters/izzy-pantera-alebrije-chefe.webp",
@@ -18,6 +18,24 @@ export const ASH_WOLF_ART = Object.freeze({
   event: "/assets/art/events/izzy-lobo-cinzas-evento.webp",
   landscape: "/assets/art/events/izzy-lobo-cinzas-paisagem.webp",
 });
+
+// Retratos pintados por faixa de nível (pacote do Jorge, 10/12/2026). O Lobo
+// Atroz da faixa 6-10 é arte distinta do Lobo das Cinzas (ash_wolf mantém a
+// arte própria acima, sem duplicar).
+export const MONSTER_BAND_ART = Object.freeze([
+  Object.freeze({ minLevel: 1, maxLevel: 5, name: "Goblin Saqueador", art: "/assets/art/monsters/izzy-monstro-goblin-saqueador.webp" }),
+  Object.freeze({ minLevel: 6, maxLevel: 10, name: "Lobo Atroz", art: "/assets/art/monsters/izzy-monstro-lobo-atroz.webp" }),
+  Object.freeze({ minLevel: 11, maxLevel: 15, name: "Esqueleto Guerreiro", art: "/assets/art/monsters/izzy-monstro-esqueleto-guerreiro.webp" }),
+  Object.freeze({ minLevel: 16, maxLevel: 20, name: "Troll da Montanha", art: "/assets/art/monsters/izzy-monstro-troll-montanha.webp" }),
+  Object.freeze({ minLevel: 21, maxLevel: 25, name: "Grifo Real", art: "/assets/art/monsters/izzy-monstro-grifo-real.webp" }),
+  Object.freeze({ minLevel: 26, maxLevel: 30, name: "Golem de Magma", art: "/assets/art/monsters/izzy-monstro-golem-magma.webp" }),
+  Object.freeze({ minLevel: 31, maxLevel: 40, name: "Hidra do Veneno", art: "/assets/art/monsters/izzy-monstro-hidra-veneno.webp" }),
+]);
+
+export function monsterBandArt(level) {
+  const lv = Math.max(0, Math.floor(Number(level) || 0));
+  return MONSTER_BAND_ART.find((b) => lv >= b.minLevel && lv <= b.maxLevel) || null;
+}
 
 export const DRAGON_ART = Object.freeze({
   ember_wyrm: "/assets/art/dragons/izzy-dragao-brasa-de-arven.webp",
@@ -132,9 +150,13 @@ export function monsterPresentation(row) {
         : "Recompensa prevista · aguardando homologação",
     art: row?.monster_key === "ash_wolf"
       ? (elder || apex ? ASH_WOLF_ART.elder : ASH_WOLF_ART.base)
-      : apex ? MONSTER_BOSS_ART.apex : elder ? MONSTER_BOSS_ART.elder : null,
+      : apex ? MONSTER_BOSS_ART.apex : elder ? MONSTER_BOSS_ART.elder
+      : monsterBandArt(level)?.art || null,
     artNote: row?.monster_key === "ash_wolf"
       ? (elder || apex ? "Retrato pintado do Ancião das Cinzas" : "Retrato pintado do Lobo das Cinzas")
-      : apex || elder ? "Retrato pintado do chefe" : "Retrato em produção",
+      : apex || elder ? "Retrato pintado do chefe"
+      : monsterBandArt(level)
+        ? "Retrato pintado da faixa Nv. " + monsterBandArt(level).minLevel + "–" + monsterBandArt(level).maxLevel + " · " + monsterBandArt(level).name
+        : "Retrato em produção",
   };
 }

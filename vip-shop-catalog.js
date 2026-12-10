@@ -283,6 +283,23 @@ export const VIP_SOVEREIGN_KITS = Object.freeze([
   { id: "sovereign_kit_prata", name: "Kit Soberano de Prata de Eldoria", title: "Conjunto VIP de armadura de prata · Clash of Izzy Oficial", rarity: "blue", vipTier: 4, gemPrice: 16000, source: "proposta", pieces: Object.freeze(["Elmo de Prata", "Armadura de Prata", "Escudo da Águia de Prata", "Espada de Prata"]), bonuses: Object.freeze({ attackPercent: 1.8, defensePercent: 2, healthPercent: 1.4, criticalChancePercent: 0.5 }), unlocks: "Conjunto completo de prata do Lorde no perfil e na tela do Lorde; bônus desenhado, aguardando homologação" },
 ]);
 
+
+// Equipamentos Épicos por peça (artes pintadas enviadas por Jorge em
+// 10/12/2026): conjunto roxo completo na vitrine somente leitura, preço em
+// Diamantes como proposta e bônus % desenhados dentro dos tetos reais
+// (SKIN_BONUS_CAPS: ATQ/DEF 2,5% · Vida 2% · Crítico 0,75%). Nenhum poder
+// aplicado e nenhum botão de compra até os gates.
+export const VIP_EPIC_EQUIPMENT = Object.freeze([
+  { id: "epic_arma", name: "Lâmina Épica do Abismo de Eldoria", title: "Arma épica · Clash of Izzy Oficial", slot: "weapon", rarity: "purple", vipTier: 4, gemPrice: 12000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.2, defensePercent: 0, healthPercent: 0, criticalChancePercent: 0.3 }), unlocks: "Arma épica do conjunto roxo na forja e no perfil do Lorde; bônus desenhado, aguardando homologação" },
+  { id: "epic_elmo", name: "Elmo Épico do Abismo de Eldoria", title: "Capacete épico · Clash of Izzy Oficial", slot: "helmet", rarity: "purple", vipTier: 4, gemPrice: 10000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0, defensePercent: 0.9, healthPercent: 0.6, criticalChancePercent: 0 }), unlocks: "Capacete épico do conjunto roxo; bônus desenhado, aguardando homologação" },
+  { id: "epic_armadura", name: "Armadura Épica do Abismo de Eldoria", title: "Armadura épica · Clash of Izzy Oficial", slot: "armor", rarity: "purple", vipTier: 4, gemPrice: 12000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0, defensePercent: 1, healthPercent: 0.8, criticalChancePercent: 0 }), unlocks: "Armadura épica do conjunto roxo; bônus desenhado, aguardando homologação" },
+  { id: "epic_botas", name: "Botas Épicas do Abismo de Eldoria", title: "Botas épicas · Clash of Izzy Oficial", slot: "boots", rarity: "purple", vipTier: 4, gemPrice: 9000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.3, defensePercent: 0.3, healthPercent: 0.3, criticalChancePercent: 0.1 }), unlocks: "Botas épicas do conjunto roxo; bônus desenhado, aguardando homologação" },
+  { id: "epic_luvas", name: "Luvas Épicas do Abismo de Eldoria", title: "Luvas épicas · Clash of Izzy Oficial", slot: "gloves", rarity: "purple", vipTier: 4, gemPrice: 9000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.6, defensePercent: 0.2, healthPercent: 0, criticalChancePercent: 0.2 }), unlocks: "Luvas épicas do conjunto roxo; bônus desenhado, aguardando homologação" },
+  { id: "epic_amuleto", name: "Amuleto Épico do Abismo de Eldoria", title: "Acessório épico · Clash of Izzy Oficial", slot: "accessory", rarity: "purple", vipTier: 4, gemPrice: 10000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.5, defensePercent: 0.5, healthPercent: 0.4, criticalChancePercent: 0.15 }), unlocks: "Amuleto épico do conjunto roxo; bônus desenhado, aguardando homologação" },
+  { id: "epic_anel", name: "Anel Épico do Abismo de Eldoria", title: "Anel épico · Clash of Izzy Oficial", slot: "ring", rarity: "purple", vipTier: 4, gemPrice: 9000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.4, defensePercent: 0.2, healthPercent: 0.2, criticalChancePercent: 0.2 }), unlocks: "Anel épico do conjunto roxo; bônus desenhado, aguardando homologação" },
+  { id: "epic_escudo", name: "Escudo Épico do Abismo de Eldoria", title: "Escudo épico · Clash of Izzy Oficial", slot: "shield", rarity: "purple", vipTier: 4, gemPrice: 11000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0, defensePercent: 1.1, healthPercent: 0.7, criticalChancePercent: 0 }), unlocks: "Escudo épico do conjunto roxo; bônus desenhado, aguardando homologação" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -419,6 +436,7 @@ export function vipShopView() {
     beastSkins: VIP_BEAST_SKINS,
     dragonPacks: VIP_DRAGON_PACKS,
     sovereignKits: VIP_SOVEREIGN_KITS,
+    epicEquipment: VIP_EPIC_EQUIPMENT,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -434,6 +452,7 @@ export function vipShopView() {
       beastSkins: VIP_BEAST_SKINS.length,
       dragonPacks: VIP_DRAGON_PACKS.length,
       sovereignKits: VIP_SOVEREIGN_KITS.length,
+      epicEquipment: VIP_EPIC_EQUIPMENT.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),

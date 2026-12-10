@@ -23,9 +23,10 @@ test("4 artes leves existentes, identidade certa base x Ancião", async () => {
   assert.equal(elder.seal, "Ancião");
   assert.equal(elder.coordsLabel, "X -30 · Z -20");
   assert.match(elder.rewardNote, /aguardando homologação/);
-  // Outra fera não recebe a arte do lobo.
+  // Outra fera não recebe a arte do Lobo das Cinzas: recebe a da sua faixa.
   const boar = monsterPresentation({ monster_key: "iron_boar", level: 3, hp: 720, max_hp: 720, x: 22, z: -8, catalog: monsterEntry("iron_boar", 3) });
-  assert.equal(boar.art, null);
+  assert.notEqual(boar.art, ASH_WOLF_ART.base);
+  assert.match(boar.art, /goblin-saqueador/);
 });
 
 test("evento em preparação: banner, chefe, contagem proposta e recompensa rotulada", () => {
