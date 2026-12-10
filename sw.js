@@ -7,7 +7,7 @@ CORE_ASSETS.push("/assets/art/events/festa-luzes-inverno.svg");
 // continua ativo. Three.js e imagens são opcionais e nunca bloqueiam a instalação.
 async function precacheApplicationShell() {
  const cache = await caches.open(CACHE_NAME);
- const required = ["/index.html", "/kingdom.html","/assets/art/dragons/izzy-dragao-da-coroa.webp", "/offline.html"];
+ const required = ["/index.html", "/kingdom.html", "/offline.html"];
  // Cache.addAll does not honor Cache-Control: private/no-store or Set-Cookie.
  // Fetch anonymously and inspect *each response* before writing to storage.
  // A rejected essential response blocks this SW install; the older SW remains active.
