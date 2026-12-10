@@ -161,7 +161,7 @@ test("equipment page shows hero portraits, combat passives and exact summon rate
   await expect(page.locator(".hero-roster-card")).toHaveCount(2);
   await expect(page.locator(".hero-summon-result")).toContainText("Merlin");
   await expect(page.locator(".hero-roster-card").nth(1).locator(".hero-roster-portrait use")).toHaveAttribute("href", "/assets/art/heroes/portraits.svg#mage");
-  expect(actions).toEqual([{ type: "hero_summon", quantity: 1 }]);
+  expect(actions).toEqual([{ type: "hero_summon", quantity: 1, requestId: expect.any(String) }]);
 });
 
 test("summon result keeps white, blue, purple and gold labels and matching visual tiers", async ({ page }) => {
@@ -277,12 +277,13 @@ test("renamed hero portraits are local, mapped by stable key and reject mismatch
 });
 
 
-test("active pantheon portraits use only their own catalog art and keep safe fallbacks", async ({page}, testInfo) => {
+test("painted pantheon portraits use only their own catalog art and keep safe fallbacks", async ({page}, testInfo) => {
   const state=makeHeroState();
   const portraits=[
     ["anubis_duat","izzy-anubis"],
     ["isis_eternal_wings","izzy-isis"],
     ["horus_eternal_eye","izzy-horus"],
+    ...["anu","enlil","enki","inanna","gilgamesh","ra","bastet","zeus","atena","ares","apolo","hades"].map(key=>[key,"izzy-"+key]),
   ];
   state.heroInventory=[
     ...portraits.map(([key])=>heroView({hero_key:key})),
@@ -296,7 +297,7 @@ test("active pantheon portraits use only their own catalog art and keep safe fal
   await page.route("**/api/game/state",route=>route.fulfill({json:{state}}));
   await page.goto("/equipment-ui.html");
   const cards=page.locator(".hero-roster-card");
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(portraits.length+2);
   for(const [i,[key,filename]] of portraits.entries()){
     const image=cards.nth(i).locator("img.hero-roster-portrait");
     await image.scrollIntoViewIfNeeded();
@@ -305,6 +306,6 @@ test("active pantheon portraits use only their own catalog art and keep safe fal
     await image.evaluate(img=>img.decode());
     await cards.nth(i).screenshot({path:testInfo.outputPath(key+".png"),animations:"disabled"});
   }
-  await expect(cards.nth(3).locator("use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#anubis");
-  await expect(cards.nth(4).locator("use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#isis");
+  await expect(cards.nth(portraits.length).locator("use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#anubis");
+  await expect(cards.nth(portraits.length+1).locator("use")).toHaveAttribute("href","/assets/art/heroes/portraits.svg#isis");
 });

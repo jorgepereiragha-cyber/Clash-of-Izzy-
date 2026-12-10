@@ -10,7 +10,47 @@
     }
     return "";
   }
-  const requestedSkinSearch=new URLSearchParams(location.search).get("search")||"";
+    const SUMMON_PENDING_KEY="coi_hero_summon_pending";
+    const SUMMON_UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const summonPending=new Map();
+    function readSummonPending(){
+      try{
+        const raw=JSON.parse(window.sessionStorage.getItem(SUMMON_PENDING_KEY)||"null");
+        if(raw&&typeof raw==="object"){
+          // Preserve attempts created by an older build with a single slot.
+          const candidates=raw.requestId?{[raw.quantity]:raw.requestId}:raw;
+          return new Map([1,10].filter(q=>SUMMON_UUID_RE.test(candidates[q]||"")).map(q=>[q,candidates[q]]));
+        }
+        return new Map();
+      }catch{return new Map(summonPending);}
+    }
+    function saveSummonPending(pending){
+      summonPending.clear();
+      for(const [quantity,id] of pending)summonPending.set(quantity,id);
+      try{window.sessionStorage.setItem(SUMMON_PENDING_KEY,JSON.stringify(Object.fromEntries(pending)));}catch{}
+    }
+    function summonRequestId(quantity){
+      const pending=readSummonPending();
+      if(pending.has(quantity))return pending.get(quantity);
+      const id=crypto.randomUUID();
+      pending.set(quantity,id);
+      saveSummonPending(pending);
+      return id;
+    }
+    function clearSummonPending(action){
+      const pending=readSummonPending();
+      if(pending.get(action.quantity)!==action.requestId)return;
+      pending.delete(action.quantity);
+      saveSummonPending(pending);
+    }
+    function isAmbiguousSummonError(error){
+      if(error instanceof TypeError)return true;
+      if(error&&error.name==="AbortError")return true;
+      const status=Number(error&&error.status);
+      if(Number.isFinite(status))return status>=500;
+      return true;
+    }
+    const requestedSkinSearch=new URLSearchParams(location.search).get("search")||"";
   const normalizeSearch=value=>String(value||"").normalize("NFKD").replace(/[\p{M}]/gu,"").toLocaleLowerCase("pt-BR");
   const $=id=>document.getElementById(id);
   const fmt=value=>Number(value||0).toLocaleString("pt-BR");
@@ -40,7 +80,11 @@
   async function request(path,options={}){
     const response=await fetch(API+path,{...options,headers:{...(options.headers||{}),...(token?{Authorization:"Bearer "+token}:{})}});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error||"Falha ao sincronizar equipamentos.");
+    if(!response.ok){
+      const error=new Error(data.error||"Falha ao sincronizar equipamentos.");
+      error.status=response.status;
+      throw error;
+    }
     return data;
   }
   function renderForge(){
@@ -337,11 +381,6 @@
     const key=typeof hero.hero_key==="string"&&/^[a-z0-9_]+$/.test(hero.hero_key)?hero.hero_key:null;
     // Stable gameplay IDs are not necessarily the filenames of the original Izzy artwork.
     // Keep a strict key-to-local-path contract; never trust an arbitrary URL from state.
-    // Merged with the catalog (273004ab): the four gold heroes linked by the
-    // catalog (Tyren, Saryndra, Vhaldrin, Fenrion) also declare a renamed
-    // file, so they join the allowlist. Design gods (art declared but not
-    // painted yet) are NOT listed: their supplied path never matches the
-    // key-derived file, so they keep the honest SVG fallback.
     const renamedPortraits={
       arqueiro_comum:"izzy-lyria-falcobruma",
       rei_artur:"izzy-arthelion-aurendal",
@@ -352,12 +391,24 @@
       eldoria_gold_45:"izzy-fenrion",
       eldoria_gold_47:"izzy-saryndra"
     };
-    // These three active pantheon heroes declare individual artwork in the
-    // catalog's art field rather than portrait_webp. Keep the allowlist exact.
+    // Only exact local catalog paths for original paintings present in this build.
+    // This never adds heroes to inventory or changes their availability.
     const catalogArtPortraits={
       anubis_duat:"izzy-anubis",
       isis_eternal_wings:"izzy-isis",
-      horus_eternal_eye:"izzy-horus"
+      horus_eternal_eye:"izzy-horus",
+      anu:"izzy-anu",
+      enlil:"izzy-enlil",
+      enki:"izzy-enki",
+      inanna:"izzy-inanna",
+      gilgamesh:"izzy-gilgamesh",
+      ra:"izzy-ra",
+      bastet:"izzy-bastet",
+      zeus:"izzy-zeus",
+      atena:"izzy-atena",
+      ares:"izzy-ares",
+      apolo:"izzy-apolo",
+      hades:"izzy-hades"
     };
     const usesCatalogArt=Boolean(key&&Object.hasOwn(catalogArtPortraits,key));
     const filename=key&&(usesCatalogArt?catalogArtPortraits[key]:Object.hasOwn(renamedPortraits,key)?renamedPortraits[key]:key);
@@ -662,17 +713,26 @@
       state=result.state;
       if(action.type==="hero_summon"){
         lastSummonResults=Array.isArray(result.battle?.summons)?result.battle.summons:[];
+        clearSummonPending(action);
         const status=$("hero-summon-status");
         if(status){
           const newCount=lastSummonResults.filter(item=>item.result_type==="new").length;
           const duplicateCount=lastSummonResults.length-newCount;
-          status.textContent="Convocação concluída: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s).";
+          status.textContent=result.duplicate
+              ?"Convocação recuperada sem nova cobrança: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s)."
+            :"Convocação concluída: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s).";
         }
       }else setStatus(success);
     }
     catch(error){
       if(action.type==="hero_summon"){
-        const status=$("hero-summon-status");if(status)status.textContent=error.message;
+        const status=$("hero-summon-status");
+        if(isAmbiguousSummonError(error)){
+          if(status)status.textContent="A convocação pode não ter retornado. Toque em CONVOCAR novamente para conferir — a mesma tentativa será reutilizada sem nova cobrança.";
+        }else{
+          clearSummonPending(action);
+          if(status)status.textContent=error.message;
+        }
       }else setStatus(error.message,true);
       try{await refresh()}catch{}
     }
@@ -698,8 +758,8 @@
     $("equip-btn").addEventListener("click",()=>window.equipEquipment());
     $("unequip-btn").addEventListener("click",()=>window.unequipEquipment());
     $("claim-norse-collection").addEventListener("click",()=>window.claimNorseCollection());
-    $("hero-summon-one").addEventListener("click",()=>perform({type:"hero_summon",quantity:1},"Convocação realizada."));
-    $("hero-summon-ten").addEventListener("click",()=>perform({type:"hero_summon",quantity:10},"Convocação realizada."));
+    $("hero-summon-one").addEventListener("click",()=>perform({type:"hero_summon",quantity:1,requestId:summonRequestId(1)},"Convocação realizada."));
+    $("hero-summon-ten").addEventListener("click",()=>perform({type:"hero_summon",quantity:10,requestId:summonRequestId(10)},"Convocação realizada."));
     refresh().catch(error=>setStatus(error.message,true));
   });
 })();

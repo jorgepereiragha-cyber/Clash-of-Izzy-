@@ -116,7 +116,7 @@ test("Mercador, Loja de Heróis e aceleradores funcionam no viewport Android", a
   await page.getByRole("button", { name: "CONVOCAR 1 HERÓI" }).click();
   await expect(page.locator("#market-status")).toContainText("Convocação concluída");
   await expect(page.locator("#summon-results")).toContainText("+15 fragmentos");
-  expect(actions[1]).toEqual({ type: "hero_summon", quantity: 1 });
+  expect(actions[1]).toEqual({ type: "hero_summon", quantity: 1, requestId: expect.any(String) });
 
   await page.getByRole("button", { name: "COMPRAR FRAGMENTOS" }).click();
   await expect(page.locator("#market-status")).toContainText("Fragmentos comprados");

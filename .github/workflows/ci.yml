@@ -29,6 +29,8 @@ jobs:
           "$RUNNER_TEMP/eldoria-workflow-venv/bin/python" -m pip --disable-pip-version-check install "PyYAML==6.0.2"
       - name: Validar estrutura do workflow
         run: '"$RUNNER_TEMP/eldoria-workflow-venv/bin/python" scripts/validate_workflow_order.py'
+      - name: Testar auditoria de snapshots D1 offline
+        run: python3 tests/d1-march-snapshot-audit.test.py
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
