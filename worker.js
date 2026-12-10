@@ -2964,17 +2964,21 @@ async function handleFetch(request,env){
     if(!env.SESSION_SECRET)return json({error:"Sessão indisponível."},503);
     const playerId=await gameIdentity(request,env);
     if(!playerId)return json({error:"Sessão do jogador inválida."},401);
-    const limited=await rateLimitDecision(env,"purchase-request-player",playerId,5,3600);
-    if(limited)return limited;
     const body=await readBody(request,8192);
     if(body.__bodyError)return json({error:"Solicitação inválida."},400);
     const kind=String(body.kind||""),itemId=Number(body.itemId),requestKey=String(body.requestKey||"");
     if(!Number.isSafeInteger(itemId)||itemId<1||!requestKey||!/^[a-zA-Z0-9_-]{12,64}$/.test(requestKey)||!["vip_package","skin"].includes(kind))return json({error:"Pacote ou solicitação inválida."},400);
+    const limited=await rateLimitDecision(env,"purchase-request-player",playerId,5,3600);
+    if(limited)return limited;
     const requestedPaymentMethod=String(body.paymentMethod||"mercadopago_link");
-    if(!["mercadopago_link","manual_whatsapp","pix"].includes(requestedPaymentMethod))return json({error:"Método de pagamento inválido."},400);
+    // Canais manuais/legados fora do caminho de venda: so checkout vinculado
+    // ao pedido (Mercado Pago) ou Pix com conciliacao bancaria (Nubank).
+    if(!["mercadopago_link","pix"].includes(requestedPaymentMethod))return json({error:"Método de pagamento inválido."},400);
+        if(body.ageConfirmed!==true||body.termsAccepted!==true)
+      return json({error:"Confirme a maioridade e aceite os termos de compra para concluir.",code:"AGE_CONFIRMATION_REQUIRED"},400);
     if(requestedPaymentMethod==="pix" && !nubankPixReady(env))return json({error:"O Pix Nubank ainda não está habilitado para pedidos.",code:"NUBANK_PIX_NOT_CONFIGURED"},503);
     if(requestedPaymentMethod==="mercadopago_link"&&(env.MP_PAYMENTS_ENABLED!=="true"||!env.MP_ACCESS_TOKEN||!env.MP_WEBHOOK_SECRET))return json({error:"O checkout Mercado Pago ainda não está habilitado para pedidos.",code:"MP_NOT_CONFIGURED"},503);
-    const paymentMethod=requestedPaymentMethod==="mercadopago_link"?"mercadopago_link":requestedPaymentMethod==="pix"?"pix":"manual";
+    const paymentMethod=requestedPaymentMethod;
     const paymentReference=null;
     const player=await env.DB.prepare("SELECT id,name,player_id FROM players WHERE player_id=?").bind(playerId).first();
     if(!player)return json({error:"Jogador não encontrado."},404);
@@ -3050,12 +3054,12 @@ async function handleFetch(request,env){
     try{
       const statement=dailyPurchase
         ?env.DB.prepare(
-          "INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot) " +
-          "SELECT ?,?,?,?,?,?,'BRL',?,?,?,?,? WHERE NOT EXISTS (" +
+          "INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot,age_confirmed_at,terms_version) " +
+          "SELECT ?,?,?,?,?,?,'BRL',?,?,?,?,?,CURRENT_TIMESTAMP,'2026-12-10' WHERE NOT EXISTS (" +
           "SELECT 1 FROM purchase_requests WHERE player_id=? AND product_kind='vip_package' AND product_id=? " +
           "AND status='approved' AND COALESCE(reviewed_at,created_at)>=datetime('now','-24 hours'))"
         ).bind(player.id,kingdom.id,kind,item.id,item.name,chargedPriceBrl,Number(item.gems||0),paymentMethod,paymentReference,requestKey,promoSnapshotJson,player.id,item.id)
-        :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?,?)")
+        :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot,age_confirmed_at,terms_version) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?,?,CURRENT_TIMESTAMP,'2026-12-10')")
           .bind(player.id,kingdom.id,kind,item.id,item.name,chargedPriceBrl,kind==="vip_package"?Number(item.gems||0):0,paymentMethod,paymentReference,requestKey,promoSnapshotJson);
       const inserted=await statement.run();
       if(dailyPurchase&&!inserted.meta?.changes)return json({error:"Este pacote já foi adquirido nas últimas 24 horas. Cada categoria pode ser comprada novamente após 24 horas do último pagamento confirmado.",code:"DAILY_PACKAGE_LIMIT"},409);
@@ -3075,7 +3079,7 @@ async function handleFetch(request,env){
       throw error;
     }
     const created=await env.DB.prepare("SELECT id,status,product_name,price_brl,currency,payment_method,payment_reference,created_at FROM purchase_requests WHERE player_id=? AND request_key=?").bind(player.id,requestKey).first();
-    return json({success:true,request:created,message:paymentMethod==="mercadopago_link"?"Pedido registrado. Finalize o pagamento no checkout seguro.":paymentMethod==="pix"?"Pedido Pix Nubank registrado e ainda não pago. Solicite cobrança no suporte e aguarde a conciliação bancária.":"Pedido registrado para conferência manual."},201);
+    return json({success:true,request:created,message:paymentMethod==="mercadopago_link"?"Pedido registrado. Finalize o pagamento no checkout seguro.":"Pedido Pix Nubank registrado e ainda não pago. Aguarde a conciliação bancária para a entrega."},201);
   }
   // Pacote de Boas-Vindas de Izzy + Aurora dos Fundadores (migração 0060).
   // Grátis, nunca vendido; elegibilidade e expiração no servidor.
@@ -3599,7 +3603,8 @@ async function handleFetch(request,env){
     }
     if(url.pathname==="/api/admin/purchase-requests"){
       const rows=await env.DB.prepare("SELECT r.id,r.product_kind,r.product_name,r.price_brl,r.currency,r.gems_amount,r.payment_method,r.payment_reference,r.mp_order_id,r.mp_payment_status,r.status,r.created_at,p.player_id,p.name AS player_name,k.kingdom_name FROM purchase_requests r JOIN players p ON p.id=r.player_id JOIN kingdoms k ON k.id=r.kingdom_id WHERE r.status='pending' ORDER BY r.created_at ASC LIMIT 100").all();
-      return json({requests:rows.results||[]});
+      const reversals=await env.DB.prepare("SELECT id,provider_order_id,request_id,support_order_id,kind,amount_cents,gems_debited,gems_shortfall,status_detail,created_at,revoked_at FROM payment_reversals ORDER BY created_at DESC LIMIT 100").all().then(res=>res.results||[]).catch(()=>[]);
+    return json({requests:rows.results||[],reversals});
     }
     if(url.pathname==="/api/admin/purchase-requests/review"){
       const id=Number(body.requestId),decision=String(body.decision||"");

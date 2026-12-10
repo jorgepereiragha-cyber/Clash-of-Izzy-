@@ -1,6 +1,6 @@
 import { finalizeSupportOrder } from "./support-orders.js";
-import {MASTER_PACK_NAME,masterGrantStatements} from "./master-pack.js";
-import {getLevelPackByName,levelPackMatchesOrder,levelPackGrantStatements,levelPacksEnabledForPlayer,levelPackPriceApproved} from "./level-packs.js";
+import {MASTER_PACK_NAME,masterGrantStatements,masterRevokeStatements} from "./master-pack.js";
+import {getLevelPackByName,levelPackMatchesOrder,levelPackGrantStatements,levelPackRevokeStatements,levelPacksEnabledForPlayer,levelPackPriceApproved} from "./level-packs.js";
 function constantTimeHexEqual(left, right) {
   const a = String(left || "").toLowerCase();
   const b = String(right || "").toLowerCase();
@@ -57,7 +57,7 @@ function isTrustedCheckoutUrl(value) {
 export const isTrustedMercadoPagoCheckoutUrl = isTrustedCheckoutUrl;
 
 async function createCheckout(request, env, ctx) {
-  if (!env.MP_ACCESS_TOKEN || !env.MP_WEBHOOK_SECRET) return ctx.json({ error: "Checkout automático ainda não configurado por completo; o link Mercado Pago atual continua disponível.", code: "MP_NOT_CONFIGURED" }, 503);
+  if (!env.MP_ACCESS_TOKEN || !env.MP_WEBHOOK_SECRET) return ctx.json({ error: "Checkout automático ainda não configurado por completo.", code: "MP_NOT_CONFIGURED" }, 503);
   const playerId = await ctx.gameIdentity(request, env);
   if (!playerId) return ctx.json({ error: "Sessão do jogador inválida." }, 401);
   const limited = await ctx.rateLimitDecision(env, "mercadopago-checkout-player", playerId, 5, 3600);
@@ -68,13 +68,14 @@ async function createCheckout(request, env, ctx) {
   if (!Number.isSafeInteger(requestId) || requestId < 1) return ctx.json({ error: "Pedido inválido." }, 400);
 
   const order = await env.DB.prepare(
-    "SELECT r.id,r.player_id,r.product_kind,r.product_id,r.product_name,r.price_brl,r.currency,r.status,r.payment_method,r.mp_external_reference,r.mp_idempotency_key,r.mp_order_id,r.mp_checkout_url,r.mp_checkout_lock,r.mp_checkout_lock_expires_at,p.player_id AS public_player_id " +
+    "SELECT r.id,r.player_id,r.product_kind,r.product_id,r.product_name,r.price_brl,r.currency,r.status,r.payment_method,r.mp_external_reference,r.mp_idempotency_key,r.mp_order_id,r.mp_checkout_url,r.mp_checkout_lock,r.mp_checkout_lock_expires_at,r.age_confirmed_at,r.terms_version,p.player_id AS public_player_id " +
     "FROM purchase_requests r JOIN players p ON p.id=r.player_id WHERE r.id=? AND p.player_id=?"
   ).bind(requestId, playerId).first();
   if (!order) return ctx.json({ error: "Pedido não encontrado para este reino." }, 404);
   if (getLevelPackByName(order.product_name) && !levelPacksEnabledForPlayer(env,playerId)) return ctx.json({error:"Os pacotes por nível ainda não estão liberados para esta conta.",code:"LEVEL_PACKS_DISABLED"},503);
   if (getLevelPackByName(order.product_name) && !levelPackPriceApproved(env,getLevelPackByName(order.product_name))) return ctx.json({error:"Preço do pacote ainda não aprovado.",code:"LEVEL_PACK_PRICE_PENDING"},409);
   if (order.status !== "pending") return ctx.json({ error: "Este pedido não está mais aguardando pagamento." }, 409);
+  if (!order.age_confirmed_at || !order.terms_version) return ctx.json({ error: "Confirme a maioridade e aceite os termos de compra para concluir.", code: "AGE_CONFIRMATION_REQUIRED" }, 409);
   if (order.payment_method !== "mercadopago_link") return ctx.json({ error: "Este pedido foi criado para conferência manual e não pode ser convertido em checkout automático." }, 409);
   if (order.mp_checkout_url && order.mp_order_id) {
     if (!isTrustedCheckoutUrl(order.mp_checkout_url)) return ctx.json({ error: "O checkout salvo não pertence a um domínio oficial do Mercado Pago." }, 502);
@@ -142,6 +143,80 @@ async function createCheckout(request, env, ctx) {
   }
 }
 
+
+// Estorno, chargeback ou cancelamento confirmado pelo provedor apos a
+// entrega: revoga o que foi concedido uma unica vez. A trava e a linha em
+// payment_reversals com revoked_at IS NULL dentro do mesmo batch atomico;
+// webhook repetido encontra revoked_at preenchido e nao debita de novo.
+export function providerReversalKind(providerOrder, expectedCents) {
+  const status = String(providerOrder?.status || "").toLowerCase();
+  const detail = String(providerOrder?.status_detail || "").toLowerCase();
+  const payments = Array.isArray(providerOrder?.transactions?.payments)
+    ? providerOrder.transactions.payments : [];
+  const paymentStatuses = payments.map(payment => String(payment.status || "").toLowerCase());
+  const refundedCents = moneyToCents(providerOrder?.total_refunded_amount);
+  if (status === "charged_back" || detail.includes("chargeback") ||
+      paymentStatuses.includes("charged_back")) return "charged_back";
+  if (status === "refunded" || paymentStatuses.includes("refunded") ||
+      (expectedCents > 0 && refundedCents >= expectedCents)) return "refunded";
+  if (status === "cancelled" || status === "canceled" || status === "expired") return "cancelled";
+  return null;
+}
+
+async function handleReversal(env, ctx, orderId, providerOrder, purchase, kind) {
+  const gateSql = "EXISTS(SELECT 1 FROM payment_reversals WHERE provider='mercadopago' AND provider_order_id=? AND revoked_at IS NULL)";
+  const expectedCents = moneyToCents(purchase.price_brl);
+  const levelPack = getLevelPackByName(purchase.product_name);
+  const statements = [
+    env.DB.prepare(
+      "INSERT OR IGNORE INTO payment_reversals(provider,provider_order_id,request_id,kind,amount_cents,gems_debited,gems_shortfall,status_detail) " +
+      "SELECT 'mercadopago',?,?,?,?,MIN(COALESCE((SELECT gems FROM players WHERE id=?),0),?),MAX(?-COALESCE((SELECT gems FROM players WHERE id=?),0),0),? " +
+      "WHERE EXISTS(SELECT 1 FROM purchase_requests WHERE id=? AND status='approved')"
+    ).bind(orderId, purchase.id, kind, expectedCents,
+      purchase.player_id, Number(purchase.gems_amount || 0),
+      Number(purchase.gems_amount || 0), purchase.player_id,
+      String(providerOrder.status_detail || providerOrder.status || "").slice(0, 200), purchase.id),
+    env.DB.prepare(
+      "UPDATE purchase_requests SET status=?,refunded_at=CURRENT_TIMESTAMP,refund_reason=?,mp_payment_status=? " +
+      "WHERE id=? AND status='approved' AND " + gateSql
+    ).bind(kind, kind, String(providerOrder.status || kind).slice(0, 80), purchase.id, orderId)
+  ];
+  if (purchase.product_kind === "vip_package") {
+    statements.push(env.DB.prepare(
+      "UPDATE players SET gems=MAX(gems-?,0) WHERE id=? AND " + gateSql
+    ).bind(Number(purchase.gems_amount || 0), purchase.player_id, orderId));
+    if (levelPack) statements.push(...levelPackRevokeStatements(env.DB, purchase.id, levelPack, gateSql, [orderId]));
+    if (purchase.product_name === MASTER_PACK_NAME) {
+      statements.push(...masterRevokeStatements(env.DB, purchase.id, gateSql, [orderId]));
+    }
+  } else if (purchase.product_kind === "skin") {
+    statements.push(
+      env.DB.prepare(
+        "UPDATE kingdoms SET equipped_skin_id=NULL,updated_at=CURRENT_TIMESTAMP " +
+        "WHERE player_id=? AND equipped_skin_id=? AND " + gateSql
+      ).bind(purchase.player_id, purchase.product_id, orderId),
+      env.DB.prepare(
+        "DELETE FROM player_skins WHERE player_id=? AND skin_id=? AND " + gateSql
+      ).bind(purchase.player_id, purchase.product_id, orderId)
+    );
+  }
+  statements.push(
+    env.DB.prepare(
+      "UPDATE mercadopago_orders SET status=?,refund_status=?,refunded_at=CURRENT_TIMESTAMP WHERE order_id=? AND " + gateSql
+    ).bind(kind, kind, orderId, orderId),
+    env.DB.prepare(
+      "UPDATE payment_reversals SET revoked_at=CURRENT_TIMESTAMP WHERE provider='mercadopago' AND provider_order_id=? AND revoked_at IS NULL"
+    ).bind(orderId)
+  );
+  try {
+    await env.DB.batch(statements);
+  } catch (error) {
+    console.error("mercadopago_reversal_failed", orderId, String(error?.message || error));
+    return ctx.json({ error: "A reversão foi recebida, mas a revogação precisa ser reprocessada." }, 503);
+  }
+  return ctx.json({ received: true, reversed: true, kind });
+}
+
 async function handleWebhook(request, env, ctx) {
   if (!env.MP_ACCESS_TOKEN || !env.MP_WEBHOOK_SECRET) return ctx.json({ error: "Webhook de pagamento não configurado." }, 503);
   const url = new URL(request.url);
@@ -176,6 +251,20 @@ async function handleWebhook(request, env, ctx) {
   if (levelPack && !levelPackMatchesOrder(levelPack, purchase)) {
     console.error("level_pack_catalog_mismatch", purchase.id, orderId);
     return ctx.json({error:"Conciliação pendente: dados do pacote divergem do pedido original."},409);
+  }
+  const reversalKind = providerReversalKind(providerOrder, moneyToCents(purchase.price_brl));
+  if (reversalKind) {
+    if (purchase.status === "approved") {
+      return await handleReversal(env, ctx, orderId, providerOrder, purchase, reversalKind);
+    }
+    if (purchase.status === "pending" && reversalKind === "cancelled") {
+      await env.DB.prepare(
+        "UPDATE purchase_requests SET status='cancelled',mp_payment_status=? WHERE id=? AND status='pending' AND mp_order_id=?"
+      ).bind(String(providerOrder.status || "cancelled").slice(0, 80), purchase.id, orderId).run();
+      return ctx.json({ received: true, cancelled: true });
+    }
+    // Ja revertido/recusado: webhook repetido nao revoga nem entrega de novo.
+    return ctx.json({ received: true, reversed: true, kind: reversalKind, reused: true });
   }
   const expectedCents = moneyToCents(purchase.price_brl);
   const actualCents = moneyToCents(providerOrder.total_amount);
