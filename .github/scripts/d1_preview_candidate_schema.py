@@ -43,6 +43,13 @@ CANDIDATE_WITH_SUMMON_IDEMPOTENCY = (*CANDIDATE_WITH_OCCUPANCY, SUMMON_IDEMPOTEN
 # idempotência de invocação (0069, PR #858).
 HERO_FREEZE_MIGRATION = "0070_march_hero_snapshot.sql"
 CANDIDATE_WITH_HERO_FREEZE = (*CANDIDATE_WITH_SUMMON_IDEMPOTENCY, HERO_FREEZE_MIGRATION)
+# 0072 cria alliance_chat_reports, as denuncias do chat de alianca
+# (moderacao do pacote 2: filtro, denuncia e exclusao pela lideranca).
+# Novo perfil revisado, empilhado sobre o congelamento do heroi (0070).
+# A migracao so sai pelo fluxo protegido, Preview primeiro; nada de
+# Pix/VIP/comercio e ativado por este perfil.
+CHAT_REPORTS_MIGRATION = "0072_alliance_chat_reports.sql"
+CANDIDATE_WITH_CHAT_REPORTS = (*CANDIDATE_WITH_HERO_FREEZE, CHAT_REPORTS_MIGRATION)
 RETRY_TABLE = "march_scheduler_retry"
 # Production-only history, recovered 08/12/2026 (DV-10): applied directly to the
 # production (and beta) D1 on 2026-12-06, never to the Preview. The files exist
@@ -64,7 +71,9 @@ EMPTY_TABLES = (
 )
 EMPTY_QUERIES = {name: "SELECT COUNT(*) AS total FROM " + name for name in EMPTY_TABLES}
 RETRY_EMPTY_QUERY = "SELECT COUNT(*) AS total FROM " + RETRY_TABLE
-pre.ALLOWED.update((*EMPTY_QUERIES.values(), RETRY_EMPTY_QUERY))
+REPORTS_TABLE = "alliance_chat_reports"
+REPORTS_EMPTY_QUERY = "SELECT COUNT(*) AS total FROM " + REPORTS_TABLE
+pre.ALLOWED.update((*EMPTY_QUERIES.values(), RETRY_EMPTY_QUERY, REPORTS_EMPTY_QUERY))
 
 def checkout_has_candidate():
     return (pre.ROOT / "migrations" / CANDIDATE[0]).is_file()
@@ -96,9 +105,9 @@ def checkout_profile():
                   if name not in PRODUCTION_HISTORY and name not in PREVIEW_BASELINE_EXTRA)
     # Merged with the catalog (273004ab): the candidate profile grows with
     # the ladder (0066), exploration (0067), hero occupancy (0068), hero
-    # summon idempotency (0069) and march hero snapshot (0070) migrations,
-    # stacked on retry.
-    free.require(extra in (CANDIDATE, CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE), "Candidate migration list no longer matches the reviewed profile")
+    # summon idempotency (0069), march hero snapshot (0070) and alliance
+    # chat reports (0072) migrations, stacked on retry.
+    free.require(extra in (CANDIDATE, CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS), "Candidate migration list no longer matches the reviewed profile")
     return extra
 
 def require_preview_baseline_extra(history):
@@ -167,8 +176,9 @@ def expected_full_profile(profile=None):
     # CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY e
     # CANDIDATE_WITH_SUMMON_IDEMPOTENCY são aceitos literalmente porque os
     # ramos candidate-before-occupancy, candidate-before-summon-idempotency e
-    # candidate-before-hero-freeze inspecionam esses perfis intermediários.
-    free.require(profile in (CANDIDATE, CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, target), "Unreviewed candidate profile")
+    # candidate-before-hero-freeze e candidate-before-chat-reports
+    # inspecionam esses perfis intermediários.
+    free.require(profile in (CANDIDATE, CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, target), "Unreviewed candidate profile")
     with connect_reference() as local:
         apply_candidate_locally(local, profile)
         q = reader(local)
@@ -191,8 +201,10 @@ def inspect_profile(query, profile):
     free.require(not drift, "Preview schema drift: " + ", ".join(drift))
     free.require(query(free.SEEDS) == expected_seeds, "Preview monster seeds differ from candidate")
     counts = {name: query(sql)[0]["total"] for name, sql in EMPTY_QUERIES.items()}
-    if profile in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE):
+    if profile in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS):
         counts[RETRY_TABLE] = query(RETRY_EMPTY_QUERY)[0]["total"]
+    if profile == CANDIDATE_WITH_CHAT_REPORTS:
+        counts[REPORTS_TABLE] = query(REPORTS_EMPTY_QUERY)[0]["total"]
     free.require(all(count == 0 for count in counts.values()), "Preview must not contain players or payment data")
     return {"history": history, "counts": counts, "profile": "candidate"}
 
@@ -209,29 +221,33 @@ def inspect_before_prepare(query):
         # the activation side already does for the before-retry branch: the
         # raw history contains 0057, which expected_history would reject.
         if tuple(baseline[-n:]) == CANDIDATE and free.expected_history(baseline[:-n], True):
-            if target in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE):
+            if target in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS):
                 result = inspect_profile(query, CANDIDATE)
                 return {**result, "profile": "candidate-before-retry"}
         m = len(CANDIDATE_WITH_RETRY)
-        if target in (CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE) and tuple(baseline[-m:]) == CANDIDATE_WITH_RETRY and free.expected_history(baseline[:-m], True):
+        if target in (CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS) and tuple(baseline[-m:]) == CANDIDATE_WITH_RETRY and free.expected_history(baseline[:-m], True):
             result = inspect_profile(query, CANDIDATE_WITH_RETRY)
             return {**result, "profile": "candidate-before-ladder"}
         p = len(CANDIDATE_WITH_LADDER)
-        if target in (CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE) and tuple(baseline[-p:]) == CANDIDATE_WITH_LADDER and free.expected_history(baseline[:-p], True):
+        if target in (CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS) and tuple(baseline[-p:]) == CANDIDATE_WITH_LADDER and free.expected_history(baseline[:-p], True):
             result = inspect_profile(query, CANDIDATE_WITH_LADDER)
             return {**result, "profile": "candidate-before-exploration"}
         q = len(CANDIDATE_WITH_EXPLORATION)
-        if target in (CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE) and tuple(baseline[-q:]) == CANDIDATE_WITH_EXPLORATION and free.expected_history(baseline[:-q], True):
+        if target in (CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS) and tuple(baseline[-q:]) == CANDIDATE_WITH_EXPLORATION and free.expected_history(baseline[:-q], True):
             result = inspect_profile(query, CANDIDATE_WITH_EXPLORATION)
             return {**result, "profile": "candidate-before-occupancy"}
         r = len(CANDIDATE_WITH_OCCUPANCY)
-        if target in (CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE) and tuple(baseline[-r:]) == CANDIDATE_WITH_OCCUPANCY and free.expected_history(baseline[:-r], True):
+        if target in (CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS) and tuple(baseline[-r:]) == CANDIDATE_WITH_OCCUPANCY and free.expected_history(baseline[:-r], True):
             result = inspect_profile(query, CANDIDATE_WITH_OCCUPANCY)
             return {**result, "profile": "candidate-before-summon-idempotency"}
         r = len(CANDIDATE_WITH_SUMMON_IDEMPOTENCY)
-        if target == CANDIDATE_WITH_HERO_FREEZE and tuple(baseline[-r:]) == CANDIDATE_WITH_SUMMON_IDEMPOTENCY and free.expected_history(baseline[:-r], True):
+        if target in (CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS) and tuple(baseline[-r:]) == CANDIDATE_WITH_SUMMON_IDEMPOTENCY and free.expected_history(baseline[:-r], True):
             result = inspect_profile(query, CANDIDATE_WITH_SUMMON_IDEMPOTENCY)
             return {**result, "profile": "candidate-before-hero-freeze"}
+        r = len(CANDIDATE_WITH_HERO_FREEZE)
+        if target == CANDIDATE_WITH_CHAT_REPORTS and tuple(baseline[-r:]) == CANDIDATE_WITH_HERO_FREEZE and free.expected_history(baseline[:-r], True):
+            result = inspect_profile(query, CANDIDATE_WITH_HERO_FREEZE)
+            return {**result, "profile": "candidate-before-chat-reports"}
         return inspect_candidate(query)
     with connect_reference() as baseline:
         reference = reader(baseline)
@@ -314,7 +330,7 @@ def self_test():
         db.execute("DROP TABLE unexpected_table")
         target = checkout_profile()
         apply_candidate_locally(db, CANDIDATE)
-        if target in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE):
+        if target in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS):
             reject("exact free baseline")
             assert inspect_before_prepare(q)["profile"] == "candidate-before-retry"
             db.execute("CREATE TABLE unexpected_table (id INTEGER PRIMARY KEY)")
@@ -326,21 +342,24 @@ def self_test():
                 raise AssertionError("Drift in seven-migration profile accepted")
             db.execute("DROP TABLE unexpected_table")
             apply_candidate_locally(db, (RETRY_MIGRATION,))
-            if target in (CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE):
+            if target in (CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-ladder"
                 apply_candidate_locally(db, (LADDER_MIGRATION,))
-            if target in (CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE):
+            if target in (CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-exploration"
                 apply_candidate_locally(db, (EXPLORATION_MIGRATION,))
-            if target in (CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE):
+            if target in (CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-occupancy"
                 apply_candidate_locally(db, (OCCUPANCY_MIGRATION,))
-            if target in (CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE):
+            if target in (CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-summon-idempotency"
                 apply_candidate_locally(db, (SUMMON_IDEMPOTENCY_MIGRATION,))
-            if target == CANDIDATE_WITH_HERO_FREEZE:
+            if target in (CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_CHAT_REPORTS):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-hero-freeze"
                 apply_candidate_locally(db, (HERO_FREEZE_MIGRATION,))
+            if target == CANDIDATE_WITH_CHAT_REPORTS:
+                assert inspect_before_prepare(q)["profile"] == "candidate-before-chat-reports"
+                apply_candidate_locally(db, (CHAT_REPORTS_MIGRATION,))
             # Even a synthetic retry record must be rejected before remote preparation.
             # (Só depois do perfil completo: antes disso, o histórico incompleto
             # falha primeiro e esconderia a violação de FK.)
@@ -354,7 +373,11 @@ def self_test():
             db.execute("DELETE FROM march_scheduler_retry")
             db.commit()
         assert inspect_before_prepare(q)["profile"] == "candidate"
-        assert inspect_candidate(q)["profile"] == "candidate"
+        candidate_result = inspect_candidate(q)
+        assert candidate_result["profile"] == "candidate"
+        if target == CANDIDATE_WITH_CHAT_REPORTS:
+            # 0072 aplicada localmente: tabela de denuncias existe e vazia.
+            assert candidate_result["counts"][REPORTS_TABLE] == 0
         db.execute("CREATE TABLE unexpected_table (id INTEGER PRIMARY KEY)")
         reject("schema drift")
         db.execute("DROP TABLE unexpected_table")
@@ -384,6 +407,8 @@ def self_test():
         assert "0054_civilizations.sql" not in staged
         assert "0055_mailbox_hunt_loot.sql" not in staged
         assert "0042_level_packs_p1_p8.sql" not in staged
+        if checkout_profile() == CANDIDATE_WITH_CHAT_REPORTS:
+            assert CHAT_REPORTS_MIGRATION in staged
         cfg = json.loads(config.read_text())
         assert cfg["d1_databases"][0]["database_id"] == recovery.TARGETS["preview"][2]
         assert cfg["d1_databases"][0]["migrations_dir"] == "migrations"
