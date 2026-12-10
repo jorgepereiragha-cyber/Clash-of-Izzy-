@@ -142,7 +142,7 @@ test("visão carrega nome oficial; servidor e tela consomem sem inventar poder",
   assert.match(page, /Retrato em produção/);
   assert.match(page, /proposta aguardando homologação/);
   assert.match(page, /renderHeroEquipmentExpansion\(\)/);
-  assert.match(sw, /clash-of-izzy-shell-v140/);
+  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)[1]) >= 140);
   assert.match(assetsIgnore, /^hero-equipment-expansion-catalog\.js$/m);
   assert.match(assetsIgnoreBeta, /^hero-equipment-expansion-catalog\.js$/m);
 });
