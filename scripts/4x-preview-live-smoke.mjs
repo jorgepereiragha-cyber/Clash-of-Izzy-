@@ -294,7 +294,7 @@ try{
     assertBothPreviewExpeditions([firstProof,secondProof]);
   report("two-independent-accounts-reconciled-5m-each",true);
   // Prova remota da trava de ocupação de heróis (migração 0068, PR #848).
-  // Usa as mesmas duas contas sintéticas da prova de 5M, no mesmo D1 Preview
+  // Usa as mesmas duas contas sintéticas da prova de 5M, no mesmo D1 Previe;
   // isolado. A marcha escolhe o herói sozinha (melhor herói LIVRE); o rally
   // recebe hero_key no corpo. Nada aqui toca produção, pagamentos ou loja.
   async function proveHeroOccupancy(){
