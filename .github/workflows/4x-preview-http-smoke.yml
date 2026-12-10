@@ -45,13 +45,12 @@ jobs:
         run: |
           python3 .github/scripts/d1_preview_smoke_schema.py
           python3 .github/scripts/d1_preview_candidate_schema.py
-    # TEMPORARY GATE CHANGE - revert before merge: admit chore/observability-c4-evidence to live-preview for the C4 pilot re-run only.
   live-preview:
     needs: preview-schema-proof
     if: >-
       github.event_name == 'workflow_dispatch' &&
       inputs.maintenance_cron_preview_only != true &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/4x-industries-defenses-p1-p8' || github.ref == 'refs/heads/chore/observability-c4-evidence') &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/4x-industries-defenses-p1-p8') &&
       inputs.confirm_preview_disposable == true &&
       inputs.confirm_preview_uuid == '6674c0ac-3636-4e57-bff8-23cf60ab9637'
     runs-on: ubuntu-latest
