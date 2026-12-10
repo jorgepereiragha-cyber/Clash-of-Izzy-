@@ -35,6 +35,49 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     if(!readable)throw new Error("O navegador bloqueou o armazenamento da sessão. Autorize este site e tente novamente.");
     return "";
   }
+  const SUMMON_PENDING_KEY="coi_hero_summon_pending";
+  const SUMMON_UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const summonPending=new Map();
+  function readSummonPending(){
+    try{
+      const raw=JSON.parse(window.sessionStorage.getItem(SUMMON_PENDING_KEY)||"null");
+      if(raw&&typeof raw==="object"){
+        // Preserve attempts created by an older build with a single slot.
+        const candidates=raw.requestId?{[raw.quantity]:raw.requestId}:raw;
+        return new Map([1,10].filter(q=>SUMMON_UUID_RE.test(candidates[q]||"")).map(q=>[q,candidates[q]]));
+      }
+      return new Map();
+    }catch{return new Map(summonPending);}
+  }
+  function saveSummonPending(pending){
+    summonPending.clear();
+    for(const [quantity,id] of pending)summonPending.set(quantity,id);
+    try{window.sessionStorage.setItem(SUMMON_PENDING_KEY,JSON.stringify(Object.fromEntries(pending)));}catch{}
+  }
+  function summonRequestId(quantity){
+    const pending=readSummonPending();
+    if(pending.has(quantity))return pending.get(quantity);
+    const id=crypto.randomUUID();
+    pending.set(quantity,id);
+    saveSummonPending(pending);
+    return id;
+  }
+  function clearSummonPending(action){
+    const pending=readSummonPending();
+    if(pending.get(action.quantity)!==action.requestId)return;
+    pending.delete(action.quantity);
+    saveSummonPending(pending);
+  }
+  function isAmbiguousSummonError(error){
+    // Sem resposta definitiva do servidor, a invocação pode ter sido
+    // aplicada: manter a tentativa pendente. Erros HTTP 4xx são definitivos
+    // (nada foi aplicado); 5xx e falhas de rede/timeout são ambíguos.
+    if(error instanceof TypeError)return true;
+    if(error&&error.name==="AbortError")return true;
+    const status=Number(error&&error.status);
+    if(Number.isFinite(status))return status>=500;
+    return true;
+  }
   async function request(path,options={}){
     if(navigator.onLine===false)throw new Error("Sem conexão. O mercado será atualizado ao reconectar.");
     const auth=token();
@@ -47,7 +90,11 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
       signal:AbortSignal.timeout(15000)
     });
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error||"Não foi possível concluir a operação.");
+    if(!response.ok){
+      const error=new Error(data.error||"Não foi possível concluir a operação.");
+      error.status=response.status;
+      throw error;
+    }
     return data;
   }
   function node(tag,className,text){
@@ -390,10 +437,18 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
       if(rotating&&Number.isSafeInteger(state.shop?.cycle))action.cycle=state.shop.cycle;
       const result=await request("/api/game/action",{method:"POST",body:action});
       acceptState(result);
-      if(action.type==="hero_summon")renderSummons(result.battle?.summons||[]);
-      setStatus(success);
+      if(action.type==="hero_summon"){
+        renderSummons(result.battle?.summons||[]);
+        clearSummonPending(action);
+        if(result.duplicate)setStatus("Convocação recuperada sem nova cobrança. Os heróis e fragmentos são os da tentativa anterior.");
+        else setStatus(success);
+      }else setStatus(success);
     }catch(error){
-      setStatus(error.message||"Operação não concluída.", "error");
+      if(action.type==="hero_summon"&&isAmbiguousSummonError(error))setStatus("A convocação pode não ter retornado. Toque em CONVOCAR novamente para conferir — a mesma tentativa será reutilizada sem nova cobrança.", "error");
+      else{
+        if(action.type==="hero_summon")clearSummonPending(action);
+        setStatus(error.message||"Operação não concluída.", "error");
+      }
       try{acceptState(await request("/api/game/state"));}
       catch{outdated=true;retryAfter=performance.now()+15000;}
     }finally{unlock(previous);}
@@ -404,7 +459,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     const action=target.dataset.action;
     if(action==="exchange")perform({type:"merchant_exchange",offerId:target.dataset.offerId},"Troca concluída. O acelerador foi enviado ao inventário.",true);
     else if(action==="hero-buy")perform({type:"hero_shop_buy",heroKey:target.dataset.heroKey},"Fragmentos comprados e creditados ao herói.",true);
-    else if(action==="hero-summon")perform({type:"hero_summon",quantity:Number(target.dataset.quantity)},"Convocação concluída. Novos heróis e fragmentos foram sincronizados.");
+    else if(action==="hero-summon")perform({type:"hero_summon",quantity:Number(target.dataset.quantity),requestId:summonRequestId(Number(target.dataset.quantity))},"Convocação concluída. Novos heróis e fragmentos foram sincronizados.");
     else if(action==="buy")perform({type:"shop_buy",item:target.dataset.item,source:target.dataset.source},"Compra concluída. Saldos e inventário atualizados.",target.dataset.source==="merchant");
     else if(action==="speedup")perform({type:"queue_speedup",queueId:Number(target.dataset.queueId),itemId:target.dataset.item,quantity:1},"Acelerador aplicado à fila. O tempo foi recalculado pelo servidor.");
     else if(action==="exp-book")perform({type:"hero_use_exp_book",heroKey:$("exp-hero").value},"Experiência aplicada ao herói.");
