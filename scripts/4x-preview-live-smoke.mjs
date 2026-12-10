@@ -436,7 +436,230 @@ try{
       check("hero-occupancy-cleanup-no-rally-left",Number(ralliesLeft[0]?.n)===0);
     }
   }
+  // Prova remota do congelamento de herói no despacho (Gate B, migração 0070, PR #859).
+  // SCAFFOLD — skip until 0070 in Preview. Não executa por padrão: só roda quando
+  // RUN_GATE_B_HERO_FREEZE === "true" (variável de ambiente do workflow).
+  //
+  // Gatilho de ativação (dois eventos, nesta ordem):
+  // (1) merge da #859 — FEITO (squash, main 6efae0e, 2026-12-10 01:13 -03).
+  // (2) migração 0070 verificada aplicada no D1 Preview por query direta
+  //     (coluna hero_snapshot_json existe em marches + 0070 no histórico de
+  //     migrações do Preview). Sem a coluna, a liquidação falha com
+  //     "no such column: marches.hero_snapshot_json".
+  // O mecanismo de (2) é o workflow prepare-preview-d1.yml (dispatch manual,
+  // target_branch=main, approved_candidate_sha=HEAD da main; aplica 0069+0070
+  // em ordem). A flag NÃO liga por merge — só depois que a query confirmar
+  // hero_snapshot_json no Preview. Quando (2) for confirmada, o workflow passa
+  // a rodar com RUN_GATE_B_HERO_FREEZE=true — ou a guarda é removida. Até lá,
+  // o log traz REMOTE_MARCH_HERO_FREEZE=skip e nenhum check B1/B2 é emitido.
+  //
+  // B1 (marcha COM herói): despacho com kael (o snapshot congela nível,
+  // estrelas, raridade e equipamentos) → troca de equipamento no meio da marcha
+  // por caminho legítimo (equipment_equip/equipment_unequip) → liquidação usa
+  // o snapshot. O bônus aplicado na liquidação é lido de
+  // battle_reports.replay_json (modifiers.hero e modifiers.equipment), escrito
+  // por processMarches na mesma transação da liquidação.
+  // Alternativa documentada se o equipamento falhar: level-up por hero_train
+  // (custo em recursos; o handler não tem guarda de ocupação) ou hero_use_exp_book
+  // (precisa de livro hero_exp em shop_inventory). Não implementada aqui: um
+  // único +1 nível pode não mover o bônus arredondado a 2 casas, então o
+  // fallback precisa validar o gap de bônus antes de virar mutação.
+  // B2 (marcha SEM herói): despacho sem herói livre (snapshot {"hero_key":null})
+  // → herói liberado no meio da marcha por caminho legítimo (unassign_hero_4x)
+  // → liquidação sem bônus de herói.
+  // As marchas são de ataque contra território neutro de nível alto (derrota
+  // esperada, sem captura); se vencer, o finally devolve o território e apaga
+  // o relatório da batalha sintética. A marcha fica em voo o bastante porque
+  // a liquidação só acontece quando o ensaio força arrives_at no passado, como
+  // em proveHeroOccupancy. Nenhum check altera o herói por escrita direta no
+  // D1 — a única escrita direta é a de setup do ensaio (arrives_at) e a
+  // limpeza de dados sintéticos no finally.
+  async function proveMarchHeroFreeze(){
+    const HERO="kael_sunwarden";
+    const SWORD="iron_sword";
+    const ZERO_BONUS={attackPercent:0,defensePercent:0,healthPercent:0,criticalChancePercent:0};
+    const BONUS_KEYS=["attackPercent","defensePercent","healthPercent","criticalChancePercent"];
+    const check=(name,ok)=>report("remote-march-hero-freeze-"+name,ok);
+    const safe=v=>(v===undefined?"undefined":v===null?"null":v);
+    const {getHeroCombatBonuses}=await import("../hero-catalog.js");
+    const heroState=async()=>{
+      const h=(await db("SELECT id,assigned_to FROM heroes WHERE kingdom_id=? AND hero_key=?",[kingdomId,HERO]))[0];
+      const inv=(await db("SELECT level,stars,rarity FROM hero_inventory WHERE kingdom_id=? AND hero_key=?",[kingdomId,HERO]))[0];
+      return {id:Number(h?.id||0),level:Number(inv?.level||0),stars:Number(inv?.stars||0),rarity:inv?.rarity||null,assignedTo:h?.assigned_to??null};
+    };
+    const gearBonus=async()=>((await game("/api/game/state")).data.state)?.equipmentBonuses||null;
+    const equippedItems=async()=>{
+      const rows=await db("SELECT he.item_key FROM hero_equipment he JOIN heroes h ON h.id=he.hero_id WHERE h.kingdom_id=? AND h.hero_key=?",[kingdomId,HERO]);
+      return rows.map(row=>row.item_key);
+    };
+    const marchRow=async id=>(await db("SELECT id,hero_key,hero_snapshot_json,status FROM marches WHERE id=? AND kingdom_id=?",[id,kingdomId]))[0];
+    const settleMarch=async id=>{
+      await db("UPDATE marches SET arrives_at='2000-01-01T00:00:00.000Z' WHERE id=? AND kingdom_id=? AND status='marching'",[id,kingdomId]);
+      const settled=await game("/api/game/state");
+      assert.equal(settled.status,200,JSON.stringify(settled.data?.error));
+      return (await marchRow(id))?.status==="completed";
+    };
+    const pickAttackTarget=async excludeIds=>{
+      const st=(await game("/api/game/state")).data.state;
+      const neutral=(st.territories||[]).filter(t=>!t.owner_kingdom_id&&!t.alliance_id&&t.territory_kind!=="castle"&&t.territory_kind!=="throne"&&!String(t.territory_key||"").startsWith("royal_throne_")&&!excludeIds.includes(t.id));
+      neutral.sort((a,b)=>Number(b.level||0)-Number(a.level||0));
+      const target=neutral[0];
+      assert.ok(target?.id,"no neutral territory for hero-freeze proof");
+      return target;
+    };
+    const readBattleReport=async territoryId=>{
+      const rows=await db("SELECT id,attacker_power,defender_power,replay_json FROM battle_reports WHERE attacker_kingdom_id=? AND territory_id=? ORDER BY id DESC LIMIT 1",[kingdomId,territoryId]);
+      assert.ok(rows[0]?.replay_json,"no battle report for hero-freeze march");
+      return {id:rows[0].id,attackerPower:Number(rows[0].attacker_power),defenderPower:Number(rows[0].defender_power),replay:JSON.parse(rows[0].replay_json)};
+    };
+    const cleanupBattle=async(territoryId,reportId)=>{
+      try{
+        if(territoryId)await db("UPDATE world_territories SET owner_kingdom_id=NULL WHERE id=? AND owner_kingdom_id=?",[territoryId,kingdomId]);
+        if(reportId)await db("DELETE FROM battle_reports WHERE id=? AND attacker_kingdom_id=?",[reportId,kingdomId]);
+      }catch(error){
+        console.error("PREVIEW_HERO_FREEZE_BATTLE_CLEANUP=failed",String(error?.message||error));
+        process.exitCode=1;
+      }
+    };
+    const usedTerritories=[];
+    let b1MarchId=null,b1TerritoryId=null,b1ReportId=null;
+    let b2MarchId=null,b2TerritoryId=null,b2ReportId=null;
+    try{
+      // B1 — marcha COM herói.
+      const heroBefore=await heroState();
+      assert.ok(heroBefore.id>0,"starter hero row missing");
+      assert.ok(heroBefore.level>0&&heroBefore.level<90,"hero level must be < 90 for the freeze proof");
+      if(heroBefore.assignedTo){
+        const freed=await game("/api/game/action","POST",{type:"unassign_hero_4x",heroKey:HERO});
+        assert.equal(freed.status,200,JSON.stringify(freed.data?.error));
+      }
+      // Setup legítimo: equipar a espada inicial ANTES do despacho. Sem
+      // equipamento no despacho o snapshot nasce sem a chave equipment e a
+      // liquidação relê o equipamento atual — a prova seria vazia.
+      const equip=await game("/api/game/action","POST",{type:"equipment_equip",itemId:SWORD,heroId:heroBefore.id});
+      assert.equal(equip.status,200,JSON.stringify(equip.data?.error));
+      assert.ok((await equippedItems()).includes(SWORD),"iron_sword not equipped before dispatch");
+      const preGear=await gearBonus();
+      assert.ok(preGear&&Number(preGear.attackPercent)>0,"dispatch gear bonus must be observable before mutation");
+      const preHeroBonus=getHeroCombatBonuses({hero_key:HERO,level:heroBefore.level,stars:heroBefore.stars,rarity:heroBefore.rarity});
+      const target1=await pickAttackTarget(usedTerritories);
+      usedTerritories.push(target1.id);b1TerritoryId=target1.id;
+      const dispatch1=await game("/api/game/action","POST",{type:"march",targetId:target1.id,marchType:"attack",units:{militia:1}});
+      assert.equal(dispatch1.status,200,JSON.stringify(dispatch1.data?.error));
+      const march1=(await db("SELECT id,hero_key,hero_snapshot_json,status FROM marches WHERE kingdom_id=? AND status='marching' ORDER BY id DESC LIMIT 1",[kingdomId]))[0];
+      assert.ok(march1?.id,"B1 march not created");
+      b1MarchId=march1.id;
+      const snapshot1=JSON.parse(march1.hero_snapshot_json||"null");
+      check("snapshot-written",march1.hero_key===HERO&&march1.status==="marching"&&
+        snapshot1?.hero_key===HERO&&Number(snapshot1.level)===heroBefore.level&&Number(snapshot1.stars)===heroBefore.stars&&snapshot1.rarity===heroBefore.rarity&&
+        Array.isArray(snapshot1.equipment)&&snapshot1.equipment.some(e=>e.item_key===SWORD));
+      // Mutação no meio da marcha, por caminho legítimo: desequipar a espada.
+      // A marcha tem que continuar 'marching' na hora da mutação.
+      assert.equal((await marchRow(b1MarchId))?.status,"marching","B1 march already settled before mutation");
+      const unequip=await game("/api/game/action","POST",{type:"equipment_unequip",itemId:SWORD,heroId:heroBefore.id});
+      assert.equal(unequip.status,200,JSON.stringify(unequip.data?.error));
+      const equipmentAfterMutation=await equippedItems();
+      assert.ok(!equipmentAfterMutation.includes(SWORD),"iron_sword still equipped after unequip");
+      const postGear=await gearBonus();
+      const heroAfterMutation=await heroState();
+      check("mutation-after-dispatch",postGear&&Number(postGear.attackPercent)<Number(preGear.attackPercent)&&
+        heroAfterMutation.level===heroBefore.level&&(await marchRow(b1MarchId))?.status==="marching");
+      // Liquidação: o bônus aplicado tem que ser o do snapshot, não o atual.
+      assert.equal(await settleMarch(b1MarchId),true,"B1 march did not settle");
+      const report1=await readBattleReport(b1TerritoryId);
+      b1ReportId=report1.id;
+      const settledHero=report1.replay?.modifiers?.hero||null;
+      const settledGear=report1.replay?.modifiers?.equipment||null;
+      const currentHeroBonus=getHeroCombatBonuses({hero_key:HERO,level:heroAfterMutation.level,stars:heroAfterMutation.stars,rarity:heroAfterMutation.rarity});
+      const heroMatchesSnapshot=settledHero&&BONUS_KEYS.every(k=>Number(settledHero[k])===Number(preHeroBonus[k]));
+      const heroDiffersFromCurrent=settledHero&&BONUS_KEYS.some(k=>Number(settledHero[k])!==Number(currentHeroBonus[k]));
+      const gearMatchesSnapshot=settledGear&&Number(settledGear.attack)===Number(preGear.attackPercent)&&
+        Number(settledGear.defense)===Number(preGear.defensePercent)&&
+        Number(settledGear.health)===Number(preGear.healthPercent)&&
+        Number(settledGear.critical)===Number(preGear.criticalChancePercent)&&
+        settledGear.legendary_set===preGear.legendarySetActive;
+      const gearDiffersFromCurrent=settledGear&&postGear&&(
+        Number(settledGear.attack)!==Number(postGear.attackPercent)||
+        Number(settledGear.defense)!==Number(postGear.defensePercent)||
+        Number(settledGear.health)!==Number(postGear.healthPercent)||
+        Number(settledGear.critical)!==Number(postGear.criticalChancePercent));
+      check("bonus-from-snapshot",heroMatchesSnapshot&&gearMatchesSnapshot&&(heroDiffersFromCurrent||gearDiffersFromCurrent));
+      // Artefatos B1 lado a lado (só depois que as asserções passaram).
+      (()=>{
+        console.log(
+          `EVIDENCE_4X=B1=march_id=${safe(b1MarchId)} territory_id=${safe(b1TerritoryId)} `+
+          `snapshot=${safe(JSON.stringify(snapshot1))} `+
+          `hero_after_mutation_level=${safe(heroAfterMutation.level)} hero_after_mutation_equipment=${safe(JSON.stringify(equipmentAfterMutation))} `+
+          `settlement_hero=${safe(JSON.stringify(settledHero))} settlement_equipment=${safe(JSON.stringify(settledGear))} `+
+          `settlement_attacker_power=${safe(report1.attackerPower)}`
+        );
+      })();
+      // B2 — marcha SEM herói.
+      const heroBeforeB2=await heroState();
+      assert.ok(heroBeforeB2.id>0,"starter hero row missing for B2");
+      const cargo=await game("/api/game/action","POST",{type:"assign_hero_to_defense",defense:"tower",heroKey:HERO});
+      assert.equal(cargo.status,200,JSON.stringify(cargo.data?.error));
+      assert.equal((await heroState()).assignedTo,"defense:tower","hero not in tower cargo before B2 dispatch");
+      const target2=await pickAttackTarget(usedTerritories);
+      usedTerritories.push(target2.id);b2TerritoryId=target2.id;
+      const dispatch2=await game("/api/game/action","POST",{type:"march",targetId:target2.id,marchType:"attack",units:{militia:1}});
+      assert.equal(dispatch2.status,200,JSON.stringify(dispatch2.data?.error));
+      const march2=(await db("SELECT id,hero_key,hero_snapshot_json,status FROM marches WHERE kingdom_id=? AND status='marching' ORDER BY id DESC LIMIT 1",[kingdomId]))[0];
+      assert.ok(march2?.id,"B2 march not created");
+      b2MarchId=march2.id;
+      const snapshot2=JSON.parse(march2.hero_snapshot_json||"null");
+      check("no-hero-snapshot-null",march2.hero_key===null&&march2.status==="marching"&&snapshot2&&snapshot2.hero_key===null);
+      // Herói liberado no meio da marcha, por caminho legítimo (unassign do cargo).
+      assert.equal((await marchRow(b2MarchId))?.status,"marching","B2 march already settled before hero release");
+      const released=await game("/api/game/action","POST",{type:"unassign_hero_4x",heroKey:HERO});
+      assert.equal(released.status,200,JSON.stringify(released.data?.error));
+      const heroMidMarch=await heroState();
+      check("no-hero-assign-mid-march",heroMidMarch.assignedTo==null&&heroMidMarch.id===heroBeforeB2.id&&
+        (await marchRow(b2MarchId))?.status==="marching");
+      assert.equal(await settleMarch(b2MarchId),true,"B2 march did not settle");
+      const report2=await readBattleReport(b2TerritoryId);
+      b2ReportId=report2.id;
+      const settledHero2=report2.replay?.modifiers?.hero||null;
+      const settledGear2=report2.replay?.modifiers?.equipment||null;
+      const settledMarch2=await marchRow(b2MarchId);
+      check("no-hero-bonus-zero",settledHero2&&BONUS_KEYS.every(k=>Number(settledHero2[k])===0)&&
+        settledGear2&&Number(settledGear2.attack)===0&&Number(settledGear2.defense)===0&&
+        Number(settledGear2.health)===0&&Number(settledGear2.critical)===0&&settledMarch2?.hero_key===null);
+      // Artefatos B2 lado a lado (só depois que as asserções passaram).
+      (()=>{
+        console.log(
+          `EVIDENCE_4X=B2=march_id=${safe(b2MarchId)} territory_id=${safe(b2TerritoryId)} `+
+          `snapshot=${safe(JSON.stringify(snapshot2))} `+
+          `hero_mid_march_level=${safe(heroMidMarch.level)} hero_mid_march_assigned_to=${safe(heroMidMarch.assignedTo)} `+
+          `settlement_hero=${safe(JSON.stringify(settledHero2))} settlement_equipment=${safe(JSON.stringify(settledGear2))} `+
+          `settlement_attacker_power=${safe(report2.attackerPower)}`
+        );
+      })();
+    }finally{
+      // Limpeza da prova: liquidar marchas restantes (senão o herói fica
+      // ocupado para a próxima prova) e desfazer efeitos colaterais da
+      // batalha sintética (território capturado, relatório).
+      for(const id of [b1MarchId,b2MarchId]){
+        if(!id)continue;
+        try{
+          const row=await marchRow(id);
+          if(row?.status==="marching")await settleMarch(id);
+        }catch(error){
+          console.error("PREVIEW_HERO_FREEZE_MARCH_CLEANUP=failed",id,String(error?.message||error));
+          process.exitCode=1;
+        }
+      }
+      await cleanupBattle(b1TerritoryId,b1ReportId);
+      await cleanupBattle(b2TerritoryId,b2ReportId);
+    }
+  }
   await proveHeroOccupancy();
+  // Gate B — ver o cabeçalho de proveMarchHeroFreeze: só executa com a flag ligada.
+  if(process.env.RUN_GATE_B_HERO_FREEZE==="true"){
+    await proveMarchHeroFreeze();
+  }else{
+    console.log("REMOTE_MARCH_HERO_FREEZE=skip; set RUN_GATE_B_HERO_FREEZE=true only after 0070 is applied in Preview D1");
+  }
 }finally{
   for(const {snapshot,id} of expeditionFixtures){
     try{
