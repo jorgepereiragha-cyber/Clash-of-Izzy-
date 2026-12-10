@@ -275,10 +275,23 @@ try{
       Number(afterClaim.balance)-Number(available.balance)===500&&
       afterOverflow.status===200&&remaining===4999500&&Number(receipt.total)+remaining===5000000&&
       militia((await game("/api/game/state")).data.state)===militia(beforeMarch));
+    // [observability only, no behavior change]
+    // Emitir SOMENTE depois que a asserção acima já passou.
+    // Nunca lançar; falha de observabilidade não pode virar falha de check.
+    (() => {
+      const safe = (v) => (v === undefined ? "undefined" : v === null ? "null" : v);
+      console.log(
+        `EVIDENCE_4X=C4=${safe(label)}` +
+        ` receipt_total=${safe(receipt.total)}` +
+        ` remaining=${safe(remaining)}` +
+        ` balance_delta=${safe(Number(afterClaim.balance)-Number(available.balance))}`
+      );
+    })();
     return {kingdomId,expeditionId:id,nodeId:node.id,credited:Number(receipt.total),remaining};
   }
   const firstProof=await collectFiveMillion({game,peerGame,kingdomId,label:"account-A"});
   const secondProof=await collectFiveMillion({game:peerGame,peerGame:game,kingdomId:peer.kingdomId,label:"account-B"});
+  
   assertBothPreviewExpeditions([firstProof,secondProof]);
   report("two-independent-accounts-reconciled-5m-each",true);
   // Prova remota da trava de ocupação de heróis (migração 0068, PR #848).
