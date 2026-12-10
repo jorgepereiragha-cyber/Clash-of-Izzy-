@@ -45,6 +45,19 @@ export const VIP_DRAGON_ART = Object.freeze({
   imperial_drake: "/assets/art/dragons/izzy-dragao-da-coroa.webp",
 });
 
+
+// Arte pintada dos pacotes VIP de dragões (Jorge, 10/12/2026): vitrine
+// somente leitura, preço proposta e bônus desenhados sem poder aplicado.
+export const VIP_DRAGON_PACK_ART = Object.freeze({
+  dragon_pack_dourado_castelo: "/assets/art/dragons/izzy-dragao-vip-dourado-castelo.webp",
+  dragon_pack_celestial_branco: "/assets/art/dragons/izzy-dragao-vip-celestial-branco.webp",
+  dragon_pack_vulcanico_lava: "/assets/art/dragons/izzy-dragao-vip-vulcanico-lava.webp",
+  dragon_pack_cristal_esmeralda: "/assets/art/dragons/izzy-dragao-vip-cristal-esmeralda.webp",
+  dragon_pack_neon: "/assets/art/dragons/izzy-dragao-vip-neon.webp",
+  dragon_pack_azul_mares: "/assets/art/dragons/izzy-dragao-vip-azul-mares.webp",
+  dragon_pack_areias: "/assets/art/dragons/izzy-dragao-vip-areias.webp",
+});
+
 // Skins de castelo VIP com arte pintada própria enviada por Jorge,
 // recorte limpo sem texto embutido. Vitrine somente leitura.
 export const VIP_CASTLE_ART = Object.freeze({
@@ -363,6 +376,26 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     dragons.append(card);
+  }
+
+
+  const dragonPacks = section(root, "vip-dragon-packs", "Pacotes VIP de dragões", "Arte pintada própria full-bleed · preço em Diamantes como proposta · bônus % desenhados dentro do teto real de 5,5%, sem poder aplicado até os gates.");
+  for (const pack of view.dragonPacks || []) {
+    const card = showcaseCard(pack.rarity);
+    card.append(artFigure(VIP_DRAGON_PACK_ART[pack.id], pack.name + " · Clash of Izzy Oficial", "vip-dragon-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + pack.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[pack.rarity] || pack.rarity, "vip-chip-rarity"),
+      el("h4", "", pack.name),
+      el("p", "vip-title", pack.element + " · " + pack.skill),
+      el("p", "vip-bonus", "ATQ " + formatPercent(pack.attack) + " · DEF " + formatPercent(pack.defense) + " quando equipado · desenhado, aguardando homologação"),
+      el("p", "", pack.unlocks),
+      el("p", "vip-note", sourceLabel(pack) + " · sem poder aplicado e sem botão de compra até os gates"),
+      cardFooter(pack),
+    );
+    card.append(body);
+    dragonPacks.append(card);
   }
 
   const sets = section(root, "vip-skin-sets", "Conjuntos de panteão", "Peças com preço em Diamantes e bônus % de conjunto por marco, dentro dos tetos reais.");

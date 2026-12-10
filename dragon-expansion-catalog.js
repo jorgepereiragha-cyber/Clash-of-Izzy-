@@ -6,8 +6,10 @@
 // - Os 9 canônicos continuam sendo a coleção jogável (arte pintada, bônus
 //   aplicados, passiva elemental aplicada). Nove dos 20 têm correspondência
 //   por elemento/papel com um canônico (canonicalKey); os outros 11 são
-//   expansão futura rotulada. Nenhum dos 20 ganha arte de outro dragão:
-//   retrato próprio ainda não existe ("Retrato em produção").
+//   expansão futura rotulada. Em 10/12/2026 os 11 de expansão ganharam
+//   arte pintada própria enviada por Jorge (mapeada por elemento abaixo);
+//   os 9 correspondentes exibem a arte do dragão jogável correspondente,
+//   rotulada como tal — nenhuma arte é fingida como retrato de outro.
 // - Os % do GDD (15-100%, habilidades de 140-320% de dano, suprema) estouram
 //   o teto real DRAGON_BONUS_CAP=5,5%. Aqui eles aparecem em duas colunas:
 //   gddPercent (proposta original) e normalizedPercent (escala proporcional
@@ -61,6 +63,24 @@ export const DRAGON_ELEMENTAL_MATRIX_PROPOSAL = Object.freeze({
     "Luz e Trevas causam dano mútuo aumentado entre si",
     "Cósmico/Caos neutros contra elementos básicos; bônus contra raridades inferiores",
   ]),
+});
+
+
+// Arte pintada própria dos 11 dragões de expansão futura (pacote de Jorge,
+// 10/12/2026), mapeada por elemento/identidade. Os 9 correspondentes usam
+// a arte do canônico jogável (DRAGON_BY_KEY[key].art), rotulada na tela.
+export const DRAGON_EXPANSION_PORTRAIT_ART = Object.freeze({
+  DRG_04: "/assets/art/dragons/izzy-dragao-sylvanus-esmeralda.webp", // Sylvanus · Natureza · floresta verde
+  DRG_09: "/assets/art/dragons/izzy-dragao-leviathan-perola.webp", // Leviathan · Água · pérola branco submerso
+  DRG_10: "/assets/art/dragons/izzy-dragao-ferrum-bronze.webp", // Ferrum · Metal/Arcano · steampunk bronze
+  DRG_11: "/assets/art/dragons/izzy-dragao-vipera-rosa.webp", // Vipera · Veneno · rosa (beleza enganosa)
+  DRG_12: "/assets/art/dragons/izzy-dragao-chronos-dourado.webp", // Chronos · Tempo/Cósmico · chinês dourado recortado sem caligrafia
+  DRG_13: "/assets/art/dragons/izzy-dragao-drakonis-prata.webp", // Drakonis · Sangue/Fogo · cavaleiro prata em batalha
+  DRG_14: "/assets/art/dragons/izzy-dragao-crystallis-prisma.webp", // Crystallis · Cristal/Arcano · arco-íris prismático
+  DRG_15: "/assets/art/dragons/izzy-dragao-fenriris-gelo.webp", // Fenriris · Gelo/Fera · gelo azul
+  DRG_17: "/assets/art/dragons/izzy-dragao-nyx-sombra.webp", // Nyx · Psíquico/Sombra · sombra negro
+  DRG_18: "/assets/art/dragons/izzy-dragao-brimstone-fogo.webp", // Brimstone · Fogo/Veneno · fogo vermelho
+  DRG_20: "/assets/art/dragons/izzy-dragao-ragnarok-cosmico.webp", // Ragnarok · Caos · cósmico roxo
 });
 
 const RAW_EXPANSION_DRAGONS = [
@@ -1366,7 +1386,8 @@ export const DRAGON_EXPANSION_CATALOG = Object.freeze(RAW_EXPANSION_DRAGONS.map(
   ...dragon,
   status: dragon.canonicalKey ? "correspondente_jogavel" : "expansao_futura",
   canonicalName: dragon.canonicalKey ? DRAGON_BY_KEY[dragon.canonicalKey].name : null,
-  portrait: "em_producao",
+  portrait: dragon.canonicalKey ? DRAGON_BY_KEY[dragon.canonicalKey].art : DRAGON_EXPANSION_PORTRAIT_ART[dragon.id],
+  portraitStatus: dragon.canonicalKey ? "correspondente_jogavel" : "pintado_expansao",
   base: Object.freeze({
     ...dragon.base,
     marchSpeedBonusNormalizedPercent: normalizeGddPercent(dragon.base.marchSpeedBonusGddPercent),

@@ -50,12 +50,15 @@ test("9 correspondem 1-para-1 aos canônicos por elemento/papel; 11 são expans�
   assert.equal(byId.DRG_19.canonicalKey, "astral_aegis");  // Aether (Cósmico) ~ Égide Astral
 });
 
-test("nenhum dos 20 usa arte de outro dragão: retrato em produção, sem campo de arte", () => {
+test("20/20 com arte: 11 de expansão pintados próprios, 9 com arte do correspondente jogável", () => {
   for (const dragon of DRAGON_EXPANSION_CATALOG) {
-    assert.equal(dragon.portrait, "em_producao");
-    assert.ok(!("art" in dragon));
+    assert.match(dragon.portrait, /^\/assets\/art\/dragons\/izzy-[a-z-]+\.webp$/);
+    assert.equal(dragon.portraitStatus, dragon.canonicalKey ? "correspondente_jogavel" : "pintado_expansao");
+    if (dragon.canonicalKey) assert.equal(dragon.portrait, DRAGON_BY_KEY[dragon.canonicalKey].art);
     assert.ok(dragon.artDirection.length > 10);
   }
+  const futureArt = DRAGON_EXPANSION_CATALOG.filter(d => !d.canonicalKey).map(d => d.portrait);
+  assert.equal(new Set(futureArt).size, 11);
 });
 
 test("normalização proporcional ao teto de 5,5%: âncora 48% vira 5,5% e nada estoura", () => {
@@ -149,7 +152,7 @@ test("visão de expansão carrega nome oficial e teto; servidor e tela consomem 
   assert.match(page, /id="dragonStance"/);
   assert.match(page, /id="dragonExpansion"/);
   assert.match(page, /Pacote de expansão: 20 dragões · Clash of Izzy Oficial/);
-  assert.match(page, /Retrato em produção/);
+  assert.match(page, /Arte pintada · expansão futura/);
   assert.match(page, /proposta aguardando homologação/);
   assert.match(page, /\(aguardando servidor de defesa de cidade\)/);
   assert.match(page, /renderDragonStance\(\)/);

@@ -154,6 +154,22 @@ export const VIP_DRAGONS = Object.freeze([
   { key: "imperial_drake", name: "Dragão da Coroa", rarity: "gold", element: "Ouro", attack: 5.0, defense: 5.0, skill: "Juramento Imperial", master: true, vipTier: 4, gemPrice: null, brlPrice: 399.0, source: "real", unlocks: "Dragão dourado do Pacote Master (R$ 399,00 — real); bônus só quando equipado" },
 ]);
 
+
+// Pacotes VIP de dragões (artes pintadas enviadas por Jorge em 10/12/2026,
+// sem identidade de expansão correspondente): vitrine somente leitura,
+// preço em Diamantes como proposta e bônus % desenhados dentro do teto
+// real de dragão (5,5%). Os mais fortes são dourados VIP 5-6. Nenhum
+// poder aplicado e nenhum botão de compra até os gates de lançamento.
+export const VIP_DRAGON_PACKS = Object.freeze([
+  { id: "dragon_pack_dourado_castelo", name: "Dragão Dourado do Castelo de Eldoria", title: "Pacote VIP de dragão dourado · Clash of Izzy Oficial", rarity: "gold", element: "Ouro", skill: "Guardião do Castelo Dourado", attack: 5.2, defense: 4.8, vipTier: 6, gemPrice: 20000, source: "proposta", unlocks: "Dragão dourado de pacote VIP; bônus desenhado só quando equipado, aguardando homologação" },
+  { id: "dragon_pack_celestial_branco", name: "Dragão Celestial Branco de Eldoria", title: "Pacote VIP de dragão celestial · Clash of Izzy Oficial", rarity: "gold", element: "Luz", skill: "Aurora Celestial", attack: 4.6, defense: 5.2, vipTier: 6, gemPrice: 19000, source: "proposta", unlocks: "Dragão celestial dourado de pacote VIP; bônus desenhado só quando equipado, aguardando homologação" },
+  { id: "dragon_pack_vulcanico_lava", name: "Dragão Vulcânico de Eldoria", title: "Pacote VIP de dragão vulcânico · Clash of Izzy Oficial", rarity: "gold", element: "Fogo", skill: "Erupção de Eldoria", attack: 5.5, defense: 3.8, vipTier: 5, gemPrice: 17000, source: "proposta", unlocks: "Dragão vulcânico dourado de pacote VIP; bônus desenhado só quando equipado, aguardando homologação" },
+  { id: "dragon_pack_cristal_esmeralda", name: "Dragão Cristal Esmeralda de Eldoria", title: "Pacote VIP de dragão de cristal · Clash of Izzy Oficial", rarity: "purple", element: "Cristal", skill: "Prisma Esmeralda", attack: 4.2, defense: 4.6, vipTier: 4, gemPrice: 14000, source: "proposta", unlocks: "Dragão de cristal de pacote VIP; bônus desenhado só quando equipado, aguardando homologação" },
+  { id: "dragon_pack_neon", name: "Dragão Neon de Eldoria", title: "Pacote VIP de dragão neon · Clash of Izzy Oficial", rarity: "purple", element: "Raio", skill: "Circuito Neon", attack: 4.8, defense: 3.6, vipTier: 4, gemPrice: 13000, source: "proposta", unlocks: "Dragão neon de pacote VIP; bônus desenhado só quando equipado, aguardando homologação" },
+  { id: "dragon_pack_azul_mares", name: "Dragão Azul das Marés de Eldoria", title: "Pacote VIP de dragão das marés · Clash of Izzy Oficial", rarity: "purple", element: "Água", skill: "Maré Serena", attack: 3.8, defense: 4.4, vipTier: 4, gemPrice: 12000, source: "proposta", unlocks: "Dragão das marés de pacote VIP; bônus desenhado só quando equipado, aguardando homologação" },
+  { id: "dragon_pack_areias", name: "Dragão das Areias de Eldoria", title: "Pacote VIP de dragão do deserto · Clash of Izzy Oficial", rarity: "purple", element: "Terra", skill: "Tempestade de Areia", attack: 4, defense: 4, vipTier: 3, gemPrice: 10000, source: "proposta", unlocks: "Dragão do deserto de pacote VIP; bônus desenhado só quando equipado, aguardando homologação" },
+]);
+
 // ---------------------------------------------------------------------------
 // SKINS — conjuntos de panteão: REAL (skin-sets.js, preços e bônus do catálogo).
 // A moeda do preço não é rotulada no arquivo; nesta proposta ela é tratada como
@@ -389,6 +405,7 @@ export function vipShopView() {
     skinSets: VIP_SKIN_SETS,
     castleSkins: VIP_CASTLE_SKINS,
     beastSkins: VIP_BEAST_SKINS,
+    dragonPacks: VIP_DRAGON_PACKS,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -402,6 +419,7 @@ export function vipShopView() {
       skinPieces: VIP_SKIN_SETS.reduce((n, s) => n + s.pieces.length, 0),
       castleSkins: VIP_CASTLE_SKINS.length,
       beastSkins: VIP_BEAST_SKINS.length,
+      dragonPacks: VIP_DRAGON_PACKS.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),

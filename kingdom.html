@@ -895,9 +895,13 @@ function renderDragonExpansion(){
  for(const dragon of dragons){
   const card=document.createElement("div");card.className="event";
   const portrait=document.createElement("div");portrait.className="dragon-stage";
+  if(typeof dragon.portrait==="string"&&/^\/assets\/art\/dragons\/izzy-[a-z-]+\.webp$/.test(dragon.portrait)){
+   const img=document.createElement("img");img.src=dragon.portrait;img.alt="Dragão "+dragon.name+" de Eldoria · Clash of Izzy Oficial";img.loading="lazy";
+   img.addEventListener("error",()=>img.remove());portrait.append(img);
+  }
   const plate=document.createElement("div");plate.className="dragon-stage-caption";
   const plateName=document.createElement("strong");plateName.textContent=dragon.name;
-  const plateNote=document.createElement("small");plateNote.textContent="Retrato em produção";
+  const plateNote=document.createElement("small");plateNote.textContent=dragon.portraitStatus==="pintado_expansao"?"Arte pintada · expansão futura":"Arte do correspondente jogável";
   plate.append(plateName,plateNote);portrait.append(plate);card.append(portrait);
   const name=document.createElement("strong");
   name.textContent=dragon.name+" · "+dragon.title+" · "+dragon.rarity;
