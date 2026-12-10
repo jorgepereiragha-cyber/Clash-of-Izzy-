@@ -6,6 +6,7 @@ import { EQUIPMENT_CATALOG, EQUIPMENT_PROGRESSION, EQUIPMENT_RARITY_META, equipm
 import { filterAllianceChatMessage, canModerateAllianceChat } from "../alliance-chat-moderation.js";
 import { vipShowcase, VIP_SALES_LOCK } from "../vip-shop-catalog.js";
 import { dailyEventsPreviewEnabled, DAILY_EVENTS_PRODUCTION_ENABLED } from "../daily-event-calendar.js";
+import worker from "../worker.js";
 
 const read = (name) => readFile(new URL("../" + name, import.meta.url), "utf8");
 
@@ -85,14 +86,48 @@ test("VIP: vitrine somente leitura, IDs resolvidos ou em produção, sem compra"
     if (hero.source === "proposta") assert.equal(hero.status, "em_producao", hero.key);
   }
   const market = await read("market.html");
-  assert.match(market, /vipShowcase/);
+  // A vitrine vem da API somente leitura do Worker; catálogos do servidor
+  // nunca são importados como assets públicos pelo navegador.
+  assert.match(market, /fetch\("\/api\/vip-showcase"/);
+  assert.doesNotMatch(market, /vip-shop-catalog\.js|equipment-catalog\.js/);
   assert.match(market, /Em produção/);
   assert.doesNotMatch(market, /vip-buy|Comprar VIP/);
+  const workerSource = await read("worker.js");
+  assert.match(workerSource, /url\.pathname==="\/api\/vip-showcase"/);
+  assert.match(workerSource, /purchaseAvailable:false/);
 });
 
-test("cache v120 com catálogos no precache", async () => {
+test("GET /api/vip-showcase serve só a projeção da vitrine, sem compra", async () => {
+  const env = {
+    ENVIRONMENT: "production",
+    SESSION_SECRET: "test-secret",
+    DB: { prepare: () => ({ bind: () => ({ first: async () => ({ request_count: 1, window_started_at: 0 }) }) }) },
+    ASSETS: { fetch: async () => new Response("asset", { status: 200 }) },
+  };
+  const response = await worker.fetch(new Request("https://example.test/api/vip-showcase"), env, {});
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.purchaseAvailable, false);
+  assert.equal(body.heroes.length, vipShowcase().heroes.length);
+  assert.equal(body.equipment.length, vipShowcase().equipment.length);
+  assert.deepEqual(Object.keys(body.heroes[0]).sort(),
+    ["name", "skill", "skillPower", "status", "title", "vipTier"]);
+  assert.deepEqual(Object.keys(body.equipment[0]).sort(),
+    ["bonus", "name", "percentStats", "status", "vipTier"]);
+  const post = await worker.fetch(
+    new Request("https://example.test/api/vip-showcase", { method: "POST" }), env, {});
+  assert.equal(post.status, 405);
+});
+
+test("cache a partir de v120 sem módulos do Worker no precache", async () => {
   const sw = await read("sw.js");
-  assert.match(sw, /clash-of-izzy-shell-v120/);
-  assert.match(sw, /\/equipment-catalog\.js/);
-  assert.match(sw, /\/vip-shop-catalog\.js/);
+  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]) >= 120);
+  for (const module of ["equipment-catalog.js", "vip-shop-catalog.js", "alliance-chat-moderation.js"]) {
+    assert.doesNotMatch(sw, new RegExp("/" + module.replace(".", "\\.")), module);
+    for (const ignoreFile of [".assetsignore", ".assetsignore.beta"]) {
+      const ignore = await read(ignoreFile);
+      assert.ok(ignore.split(/\r?\n/).some((line) => line.trim() === module),
+        ignoreFile + ": " + module);
+    }
+  }
 });
