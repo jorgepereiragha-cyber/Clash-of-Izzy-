@@ -145,14 +145,13 @@ test("snapshot congela equipamentos do despacho; troca depois não muda o bônus
   assert.deepEqual(JSON.parse(snapshot).equipment, equipment);
   assert.deepEqual(JSON.parse(snapshot).gear_research, research);
   assert.deepEqual(heroGearFromSnapshot(snapshot), {equipment, gearResearch: research});
-  // Sem linhas de equipamento/pesquisa, o snapshot nasce como antes
-  // (sem as chaves) e a liquidação lê o equipamento atual, como antes.
+  // Ausência de linhas é congelada como conjunto vazio, não leitura viva.
   assert.equal(heroSnapshotForDispatch(hero),
     JSON.stringify({hero_key: "anu", level: 10, stars: 1, rarity: "gold", id: 11}));
-  assert.equal(heroGearFromSnapshot(heroSnapshotForDispatch(hero)), null);
+  assert.deepEqual(heroGearFromSnapshot(heroSnapshotForDispatch(hero)), {equipment: [], gearResearch: []});
   assert.equal(heroGearFromSnapshot(null), null);
-  assert.equal(heroGearFromSnapshot("{json inválido"), null);
-  assert.equal(heroGearFromSnapshot(JSON.stringify({hero_key: null})), null);
+  assert.deepEqual(heroGearFromSnapshot("{json inválido"), {equipment: [], gearResearch: []});
+  assert.deepEqual(heroGearFromSnapshot(JSON.stringify({hero_key: null})), {equipment: [], gearResearch: []});
   // Linhas inválidas não entram no snapshot.
   const dirty = heroSnapshotForDispatch(hero,
     [{item_key: "", level: 5, is_locked: 0, enhancement: 2}, {item_key: "mjolnir_fragment", level: 0, is_locked: 1, enhancement: 99}],
@@ -160,6 +159,24 @@ test("snapshot congela equipamentos do despacho; troca depois não muda o bônus
   assert.deepEqual(JSON.parse(dirty).equipment,
     [{item_key: "mjolnir_fragment", level: 1, is_locked: 1, enhancement: 10}]);
   assert.equal(JSON.parse(dirty).gear_research, undefined);
+});
+
+test("equipamento vazio e pesquisa do reino permanecem congelados até a próxima marcha", () => {
+  const hero = {id: 11, hero_key: "anu", level: 10, stars: 1, rarity: "gold"};
+  const research = [{research_key: "gear_forging", level: 2}];
+  const snapshot = heroSnapshotForDispatch(hero, [], research);
+  const noHero = heroSnapshotForDispatch(null, [], research);
+  const blank = heroSnapshotForDispatch(hero, [], []);
+  const newGear = [{item_key: "mjolnir_fragment", level: 5, is_locked: 0, enhancement: 2}];
+  const newResearch = [{research_key: "gear_forging", level: 5}];
+  // Mesma decisão usada pelo Worker: apenas null permite consulta atual.
+  const settlement = json => heroGearFromSnapshot(json) ?? {equipment: newGear, gearResearch: newResearch};
+  assert.deepEqual(settlement(snapshot), {equipment: [], gearResearch: research});
+  assert.deepEqual(settlement(noHero), {equipment: [], gearResearch: research});
+  assert.deepEqual(settlement(blank), {equipment: [], gearResearch: []});
+  assert.deepEqual(settlement(null), {equipment: newGear, gearResearch: newResearch});
+  assert.deepEqual(settlement(heroSnapshotForDispatch(hero, newGear, newResearch)), {equipment: newGear, gearResearch: newResearch});
+  assert.deepEqual(settlement(JSON.stringify({hero_key: null, equipment: newGear})), {equipment: [], gearResearch: []});
 });
 
 test("marcha nova despachada sem herói não ganha bônus quando um herói fica livre", async () => {

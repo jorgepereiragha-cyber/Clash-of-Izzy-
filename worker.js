@@ -763,8 +763,8 @@ async function processMarches(env,kingdomId,batchSize=50){
      // reescolhe "o melhor" ignorando quem foi despachado, nem se relê o
      // herói atual quando o snapshot existe.
      // Os equipamentos do snapshot
-     // (heroGearFromSnapshot) valem na liquidação; sem eles, lê-se o
-     // equipamento atual, como antes.
+     // (heroGearFromSnapshot) valem na liquidação; só SQL NULL legado
+     // permite ler equipamento atual.
      heroForMarchSettlement(env.DB,kingdomId,m.hero_key,m.hero_snapshot_json),
      env.DB.prepare("SELECT dragon_key,level,bond FROM dragons WHERE kingdom_id=?").bind(kingdomId).first(),
      env.DB.prepare("SELECT level FROM research WHERE kingdom_id=? AND research_key='military'").bind(kingdomId).first(),
@@ -775,8 +775,10 @@ async function processMarches(env,kingdomId,batchSize=50){
      frozenGear?{results:frozenGear.equipment}:hero?.id?env.DB.prepare("SELECT ke.item_key,ke.level,ke.is_locked,ke.enhancement FROM kingdom_equipment ke JOIN hero_equipment he ON he.item_key=ke.item_key JOIN heroes h ON h.id=he.hero_id WHERE ke.kingdom_id=? AND he.hero_id=? AND h.kingdom_id=?").bind(kingdomId,hero.id,kingdomId).all():Promise.resolve({results:[]}),
      frozenGear?{results:frozenGear.gearResearch}:env.DB.prepare("SELECT research_key,level FROM research WHERE kingdom_id=? AND research_key IN ('gear_forging','gear_ward','gear_vitality','gear_logistics')").bind(kingdomId).all()
     ]);
-    const gear=equipmentBonuses(equipmentRows.results||[],gearResearchRows.results||[]);
+    const {equipmentOnly,equipmentResearch,...gear}=equipmentBonuses(equipmentRows.results||[],gearResearchRows.results||[],true);
     const imperial= scienceEnabled(env)&&imperialScienceCap(kingdom||{})?imperialCombatBonuses((await env.DB.prepare("SELECT research_key,level FROM research WHERE kingdom_id=? AND research_key IN ('imperial_attack','imperial_defense','imperial_health')").bind(kingdomId).all()).results||[],kingdom):imperialCombatBonuses();
+    const militaryLevel=Number(military?.level||0),defenseLevel=Number(defense?.level||0);
+    const researchSources=marchReplayResearch(frozenGear,equipmentResearch,militaryLevel,defenseLevel,imperial);
     const heroCombat=getHeroCombatBonuses(hero||{});
     const skinBonus=await getEquippedCastleSkinCombatBonuses(env,kingdomId,kingdom?.equipped_skin_id);
     const [valhallaBuffs,petBonuses,cosmeticState]=await Promise.all([getValhallaBuffMultipliers(env,kingdomId),getPetBonuses(env,kingdomId),getCosmeticState(env,kingdomId)]);
@@ -788,8 +790,8 @@ async function processMarches(env,kingdomId,batchSize=50){
      heroLevel:Number(hero?.level||1),dragonLevel:Number(dragon?.level||1),
      dragonAttackBonusPercent:getDragonCombatBonuses(dragon).attackPercent,dragonDefenseBonusPercent:getDragonCombatBonuses(dragon).defensePercent,
      castleVipAttackBonusPercent:getCastleVipBonuses(kingdom?.prestige).attackPercent,castleVipDefenseBonusPercent:getCastleVipBonuses(kingdom?.prestige).defensePercent,
-     researchLevel:Number(military?.level||0),
-     defenseBonusPercent:Math.min(30,Math.max(0,Number(defense?.level||0)+gear.defensePercent)),
+     researchLevel:militaryLevel,
+     defenseBonusPercent:Math.min(30,Math.max(0,defenseLevel+gear.defensePercent)),
      equipmentAttackBonusPercent:gear.attackPercent+Math.round((valhallaBuffs.attackPower-1)*100),
      skinAttackBonusPercent:skinBonus.attackPercent,skinDefenseBonusPercent:skinBonus.defensePercent,
      skinSetAttackBonusPercent:cosmeticState.skinSetBonuses.attackPercent,skinSetDefenseBonusPercent:cosmeticState.skinSetBonuses.defensePercent,
@@ -807,7 +809,7 @@ async function processMarches(env,kingdomId,batchSize=50){
     simulatedWin=simulation.won;attackerPower=simulation.attackerPower;defenderPower=simulation.defenderPower;
     criticalHits=simulation.criticalHits||0;
     losses=simulation.losses||{};
-    replayData={version:1,mode:"territory_pve",combat_rules_version:simulation.rulesVersion||1,seed:{criticalSeed,roll:battleRoll},participants:{attacker:{kingdom_id:kingdomId,army:army.map(unit=>({...unit}))},defender:{territory_id:target.id,level:Math.max(1,Math.min(30,Number(target.level)||1))}},modifiers:{hero:heroCombat,imperialScience:imperial,equipment:{attack:gear.attackPercent,health:gear.healthPercent,defense:gear.defensePercent,critical:gear.criticalChancePercent,legendary_set:gear.legendarySetActive},castle_skin:skinBonus,skin_sets:cosmeticState.skinSetBonuses,pet:{active_pet_id:petBonuses.activePetId,infantry_attack:petBonuses.infantryAttackPercent}},outcome:{won:simulation.won,rounds:simulation.rounds,attacker_power:simulation.attackerPower,defender_power:simulation.defenderPower,losses:simulation.losses||{},...(simulation.defenderLosses?{defender_losses:simulation.defenderLosses}:{})},frames:(simulation.log||[]).map((frame,index)=>({sequence:index+1,...frame}))};
+    replayData={version:1,mode:"territory_pve",combat_rules_version:simulation.rulesVersion||1,seed:{criticalSeed,roll:battleRoll},participants:{attacker:{kingdom_id:kingdomId,army:army.map(unit=>({...unit}))},defender:{territory_id:target.id,level:Math.max(1,Math.min(30,Number(target.level)||1))}},modifiers:{hero:heroCombat,imperialScience:imperial,equipmentOnly,research:researchSources,equipment:{attack:gear.attackPercent,health:gear.healthPercent,defense:gear.defensePercent,critical:gear.criticalChancePercent,legendary_set:gear.legendarySetActive},castle_skin:skinBonus,skin_sets:cosmeticState.skinSetBonuses,pet:{active_pet_id:petBonuses.activePetId,infantry_attack:petBonuses.infantryAttackPercent}},outcome:{won:simulation.won,rounds:simulation.rounds,attacker_power:simulation.attackerPower,defender_power:simulation.defenderPower,losses:simulation.losses||{},...(simulation.defenderLosses?{defender_losses:simulation.defenderLosses}:{})},frames:(simulation.log||[]).map((frame,index)=>({sequence:index+1,...frame}))};
     battleLog=[{event:"combat_metadata",criticalSeed,criticalChancePercent:gear.criticalChancePercent,hero:heroCombat,equipment:gear,castleSkin:skinBonus,skinSets:cosmeticState.skinSetBonuses,pet:petBonuses,criticalHits:simulation.criticalHits||0},...(simulation.log||[])];
     Object.assign(survivors, applyTierLosses(army, simulation.troopResults));
    }else{
@@ -942,7 +944,18 @@ async function ensureEquipmentTables(env,kingdomId){
  await env.DB.batch(STARTER_EQUIPMENT_KEYS.map(key=>env.DB.prepare("INSERT OR IGNORE INTO kingdom_equipment(kingdom_id,item_key,level,is_locked) VALUES(?,?,1,0)").bind(kingdomId,key)));
  return (await env.DB.prepare("SELECT item_key,level,is_locked,updated_at,enhancement FROM kingdom_equipment WHERE kingdom_id=? ORDER BY item_key").bind(kingdomId).all()).results||[];
 }
-function equipmentBonuses(rows=[],researchRows=[]){
+export function marchReplayResearch(frozenGear,equipment,militaryLevel,defenseLevel,imperialScience){
+ // Live military, defense and imperial research is intentional, not a snapshot leak.
+ // Only the equipment research from the dispatch snapshot belongs to frozen.
+ return {
+  equipment,
+  frozen:frozenGear?{equipment}:null,
+  live:{military:{level:militaryLevel},defense:{level:defenseLevel},imperialScience,
+   ...(!frozenGear?{equipment}:{})}
+ };
+}
+
+export function equipmentBonuses(rows=[],researchRows=[],includeSources=false){
  const totals={attack:0,defense:0,health:0,resourceBonus:0,critical:0,march:0};
  const equippedKeys=new Set(), reinforcementByKey=new Map();
  for(const row of rows){
@@ -970,7 +983,13 @@ function equipmentBonuses(rows=[],researchRows=[]){
   criticalChancePercent:Math.min(15,totals.critical),
   marchSpeedPercent:Math.min(25,totals.march+logistics),
   legendarySetActive,
-  legendarySetBonus,reinforcementBonus
+  legendarySetBonus,reinforcementBonus,
+  ...(includeSources?{
+   // Percentual de cada fonte antes do teto e arredondamento do agregado.
+   // Crítico usa o total do equipamento com aprimoramento já aplicado.
+   equipmentOnly:{attack:totals.attack/10,defense:totals.defense/10,health:totals.health/25,critical:totals.critical},
+   equipmentResearch:{attack:forging,defense:ward,health:vitality,critical:0}
+  }:{})
  };
 }
 
