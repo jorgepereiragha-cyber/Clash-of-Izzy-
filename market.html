@@ -129,10 +129,25 @@
   <script src="/scripts/pwa-runtime.js" defer></script>
   <script src="/market.js" type="module"></script>
   <script type="module">
-    import { vipShowcase } from "/vip-shop-catalog.js";
-    const view = vipShowcase();
+    // Vitrine VIP somente leitura servida pelo Worker: os catálogos são
+    // módulos do servidor e nunca assets públicos do navegador.
     const el = document.getElementById("vip-catalog");
-    if (el) {
+    let view = null;
+    try {
+      const response = await fetch("/api/vip-showcase", { cache: "no-store" });
+      if (!response.ok) throw new Error("vitrine indisponível");
+      view = await response.json();
+      if (!Array.isArray(view?.heroes) || !Array.isArray(view?.equipment)
+          || view.purchaseAvailable !== false) throw new Error("vitrine inválida");
+    } catch {
+      if (el) {
+        const p = document.createElement("p");
+        p.className = "empty-state";
+        p.textContent = "Vitrine VIP temporariamente indisponível — vendas desligadas.";
+        el.replaceChildren(p);
+      }
+    }
+    if (el && view) {
       const pct = (stats) => Object.entries(stats || {})
         .map(([k, v]) => ({attack:"ATQ",defense:"DEF",health:"Vida",critical:"Crítico",march:"Marcha",resourceBonus:"Produção"}[k] || k)
           + " +" + Number(v).toLocaleString("pt-BR") + "%").join(" · ");
