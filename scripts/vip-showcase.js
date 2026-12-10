@@ -26,6 +26,14 @@ export const VIP_HERO_ART = Object.freeze({
   eldoria_gold_43: "/assets/art/heroes/izzy-caldor-lendaurora.webp",
   eldoria_gold_38: "/assets/art/heroes/izzy-zerya-coroasolar.webp",
   eldoria_gold_44: "/assets/art/heroes/izzy-lysandra-coronalume.webp",
+  amun_ra_solar: "/assets/art/heroes/izzy-amon-ra.webp",
+  eldoria_purple_28: "/assets/art/heroes/izzy-eldrin-setearcos.webp",
+  eldoria_purple_36: "/assets/art/heroes/izzy-thalia-neromanto.webp",
+  eldoria_gold_40: "/assets/art/heroes/izzy-iskaria-alvorada.webp",
+  eldoria_gold_42: "/assets/art/heroes/izzy-maeritha-fenixmar.webp",
+  eldoria_gold_46: "/assets/art/heroes/izzy-orarya-tronoalto.webp",
+  eldoria_purple_29: "/assets/art/heroes/izzy-aelira-valnox.webp",
+  eldoria_purple_34: "/assets/art/heroes/izzy-keldra-pratoceu.webp",
 });
 
 export const VIP_DRAGON_ART = Object.freeze({

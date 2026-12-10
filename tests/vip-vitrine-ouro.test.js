@@ -43,11 +43,8 @@ test("arte pintada existe e herói sem retrato cai em placa honesta", async () =
   }
   const painted = view.heroes.filter((hero) => heroArt(hero));
   const missing = view.heroes.filter((hero) => !heroArt(hero));
-  assert.equal(painted.length, 28);
-  assert.deepEqual(missing.map((hero) => hero.key).sort(), [
-    "amun_ra_solar", "eldoria_gold_40", "eldoria_gold_42", "eldoria_gold_46",
-    "eldoria_purple_28", "eldoria_purple_29", "eldoria_purple_34",
-  ]);
+  assert.equal(painted.length, 35);
+assert.deepEqual(missing, []);
   for (const hero of painted) await exists(heroArt(hero));
   for (const dragon of view.dragons) assert.ok(VIP_DRAGON_ART[dragon.key], dragon.key);
   for (const skin of view.castleSkins) assert.ok(VIP_CASTLE_ART[skin.id], skin.id);

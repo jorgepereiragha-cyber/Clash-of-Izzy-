@@ -479,6 +479,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "infantaria",
     "portrait": "eldoria-white-01",
+    "portrait_webp": "/assets/art/heroes/izzy-brann-corvapedra.webp",
     "stats": {
       "hp": 775,
       "attack": 127,
@@ -496,6 +497,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "cavalaria",
     "portrait": "eldoria-white-02",
+    "portrait_webp": "/assets/art/heroes/izzy-ina-rosaforte.webp",
     "stats": {
       "hp": 780,
       "attack": 179,
@@ -513,6 +515,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "arqueiro",
     "portrait": "eldoria-white-03",
+    "portrait_webp": "/assets/art/heroes/izzy-taren-bosquedouro.webp",
     "stats": {
       "hp": 705,
       "attack": 221,
@@ -530,6 +533,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "suporte",
     "portrait": "eldoria-white-04",
+    "portrait_webp": "/assets/art/heroes/izzy-milla-valtim.webp",
     "stats": {
       "hp": 890,
       "attack": 133,
@@ -547,6 +551,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "infantaria",
     "portrait": "eldoria-white-05",
+    "portrait_webp": "/assets/art/heroes/izzy-orin-pedrafria.webp",
     "stats": {
       "hp": 710,
       "attack": 175,
@@ -564,6 +569,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "cavalaria",
     "portrait": "eldoria-white-06",
+    "portrait_webp": "/assets/art/heroes/izzy-sela-campolume.webp",
     "stats": {
       "hp": 715,
       "attack": 227,
@@ -581,6 +587,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "arqueiro",
     "portrait": "eldoria-white-07",
+    "portrait_webp": "/assets/art/heroes/izzy-fenric-arcoledo.webp",
     "stats": {
       "hp": 640,
       "attack": 185,
@@ -598,6 +605,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "suporte",
     "portrait": "eldoria-white-08",
+    "portrait_webp": "/assets/art/heroes/izzy-nara-ambravia.webp",
     "stats": {
       "hp": 825,
       "attack": 97,
@@ -615,6 +623,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "infantaria",
     "portrait": "eldoria-white-09",
+    "portrait_webp": "/assets/art/heroes/izzy-alden-ponteluz.webp",
     "stats": {
       "hp": 970,
       "attack": 139,
@@ -632,6 +641,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "cavalaria",
     "portrait": "eldoria-white-10",
+    "portrait_webp": "/assets/art/heroes/izzy-tessa-grangarda.webp",
     "stats": {
       "hp": 650,
       "attack": 191,
@@ -649,6 +659,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "infantaria",
     "portrait": "eldoria-white-11",
+    "portrait_webp": "/assets/art/heroes/izzy-rurik-vinhamar.webp",
     "stats": {
       "hp": 775,
       "attack": 163,
@@ -666,6 +677,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "arqueiro",
     "portrait": "eldoria-white-12",
+    "portrait_webp": "/assets/art/heroes/izzy-elin-corvassol.webp",
     "stats": {
       "hp": 640,
       "attack": 245,
@@ -683,6 +695,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "infantaria",
     "portrait": "eldoria-white-13",
+    "portrait_webp": "/assets/art/heroes/izzy-ciro-palhaforte.webp",
     "stats": {
       "hp": 905,
       "attack": 187,
@@ -700,6 +713,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "white",
     "type": "suporte",
     "portrait": "eldoria-white-14",
+    "portrait_webp": "/assets/art/heroes/izzy-vina-cristalina.webp",
     "stats": {
       "hp": 890,
       "attack": 85,
@@ -735,6 +749,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "arqueiro",
     "portrait": "eldoria-blue-16",
+    "portrait_webp": "/assets/art/heroes/izzy-lyss-tecevento.webp",
     "stats": {
       "hp": 1585,
       "attack": 349,
@@ -770,6 +785,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "infantaria",
     "portrait": "eldoria-blue-18",
+    "portrait_webp": "/assets/art/heroes/izzy-adria-talhapedra.webp",
     "stats": {
       "hp": 1915,
       "attack": 303,
@@ -805,6 +821,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "arqueiro",
     "portrait": "eldoria-blue-20",
+    "portrait_webp": "/assets/art/heroes/izzy-veyla-marebrava.webp",
     "stats": {
       "hp": 1520,
       "attack": 397,
@@ -822,6 +839,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "infantaria",
     "portrait": "eldoria-blue-21",
+    "portrait_webp": "/assets/art/heroes/izzy-garric-ventroura.webp",
     "stats": {
       "hp": 1785,
       "attack": 255,
@@ -839,6 +857,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "suporte",
     "portrait": "eldoria-blue-22",
+    "portrait_webp": "/assets/art/heroes/izzy-isen-roscaelo.webp",
     "stats": {
       "hp": 1770,
       "attack": 237,
@@ -856,6 +875,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "suporte",
     "portrait": "eldoria-blue-23",
+    "portrait_webp": "/assets/art/heroes/izzy-selene-cinderval.webp",
     "stats": {
       "hp": 1835,
       "attack": 249,
@@ -873,6 +893,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "cavalaria",
     "portrait": "eldoria-blue-24",
+    "portrait_webp": "/assets/art/heroes/izzy-tork-brumamar.webp",
     "stats": {
       "hp": 1920,
       "attack": 331,
@@ -890,6 +911,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "arqueiro",
     "portrait": "eldoria-blue-25",
+    "portrait_webp": "/assets/art/heroes/izzy-naia-cristalflo.webp",
     "stats": {
       "hp": 1520,
       "attack": 373,
@@ -907,6 +929,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "arqueiro",
     "portrait": "eldoria-blue-26",
+    "portrait_webp": "/assets/art/heroes/izzy-aeron-falcorruna.webp",
     "stats": {
       "hp": 1585,
       "attack": 385,
@@ -924,6 +947,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "suporte",
     "portrait": "eldoria-blue-27",
+    "portrait_webp": "/assets/art/heroes/izzy-livra-vesper.webp",
     "stats": {
       "hp": 1770,
       "attack": 297,
@@ -941,6 +965,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "purple",
     "type": "arqueiro",
     "portrait": "eldoria-purple-28",
+    "portrait_webp": "/assets/art/heroes/izzy-eldrin-setearcos.webp",
     "stats": {
       "hp": 4355,
       "attack": 785,
@@ -1084,6 +1109,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "purple",
     "type": "suporte",
     "portrait": "eldoria-purple-36",
+    "portrait_webp": "/assets/art/heroes/izzy-thalia-neromanto.webp",
     "stats": {
       "hp": 4345,
       "attack": 697,
@@ -1155,7 +1181,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "arqueiro",
     "portrait": "eldoria-gold-40",
-    "portrait_status": "em_producao",
+    "portrait_webp": "/assets/art/heroes/izzy-iskaria-alvorada.webp",
     "stats": {
       "hp": 7160,
       "attack": 1305,
@@ -1191,6 +1217,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "suporte",
     "portrait": "eldoria-gold-42",
+    "portrait_webp": "/assets/art/heroes/izzy-maeritha-fenixmar.webp",
     "stats": {
       "hp": 7410,
       "attack": 1145,
@@ -1262,7 +1289,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "suporte",
     "portrait": "eldoria-gold-46",
-    "portrait_status": "em_producao",
+    "portrait_webp": "/assets/art/heroes/izzy-orarya-tronoalto.webp",
     "stats": {
       "hp": 7345,
       "attack": 1193,
