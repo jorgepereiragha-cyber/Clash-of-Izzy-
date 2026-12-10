@@ -41,14 +41,16 @@ test('Nubank Pix cannot be selected until a server flag enables the assisted wor
   assert.match(arena, /mpOption\.disabled=!paymentMethodStatus\.mercadoPago/);
   assert.match(arena, /if\(paymentMethod==='pix'\)/);
   assert.match(arena, /'Pedido #'/);
-  assert.match(arena, /Solicitar cobrança Nubank Pix/);
+  assert.match(arena, /chave Pix do pedido/);
+  assert.doesNotMatch(arena, /wa\.me\//);
 });
 
 test('Pix requests remain pending and never call Mercado Pago checkout or auto-fulfill', async () => {
   const [worker, mercado, arena] = await Promise.all([
     read('worker.js'), read('mercadopago-orders.js'), read('arena.html')
   ]);
-  assert.match(worker, /requestedPaymentMethod==="pix"\?"pix":"manual"/);
+  assert.match(worker, /\["mercadopago_link","pix"\]\.includes\(requestedPaymentMethod\)/);
+  assert.doesNotMatch(worker, /manual_whatsapp/);
   assert.match(worker, /INSERT INTO purchase_requests/);
   assert.match(mercado, /order\.payment_method !== "mercadopago_link"/);
   assert.match(worker, /body\.bankStatementConfirmed!==true/);
