@@ -15,7 +15,9 @@ Auditoria D1 de snapshots de marcha: revisão, não autorização de deploy
    despachos suspensos. Zero nos dois contadores fecha só o risco auditado,
    não libera deploy por si só. Com não-zero, não prosseguir; não publicar
    detalhes de marchas ou jogadores nos logs.
-5. Teste local (sem rede ou credenciais): python3 test-audit.py.
+5. Na raiz do repositório, rode `python3 tests/d1-march-snapshot-audit.test.py`.
+   O CI executa o mesmo comando em uma etapa separada. Os cinco testes não
+   consultam o D1 remoto nem usam credenciais.
 
 As leituras são independentes: falha no Preview não cancela a medição de
 produção, mas tampouco a autoriza. O environment de produção mantém revisão
