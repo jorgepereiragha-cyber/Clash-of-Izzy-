@@ -72,7 +72,7 @@ test("navegação do pergaminho gira e id forjado cai na primeira facção", () 
 });
 
 test("prévia de skins espelha o catálogo canônico sem divergir", () => {
-  assert.equal(CASTLE_SKIN_PREVIEWS.length, 10);
+  assert.equal(CASTLE_SKIN_PREVIEWS.length, 15);
   for (const preview of CASTLE_SKIN_PREVIEWS) {
     const canonical = SKIN_CATALOG.find((skin) => skin.id === preview.id);
     assert.ok(canonical, preview.id);
@@ -110,7 +110,7 @@ test("pergaminho ligado no reino, sem emoji, sem cobrança e cache v129+", async
   assert.match(ui, /Estilo da cidade · Facções de Eldoria/);
   assert.match(ui, /Selecione o estilo da cidade principal do Clash of Izzy Oficial/);
   assert.match(ui, /sem cobrança/);
-  assert.match(ui, /Arte final da skin em produção/);
+  assert.match(ui, /Arte pintada própria · Clash of Izzy Oficial/);
   assert.doesNotMatch(ui, /fetch\(|XMLHttpRequest|\/game\/action|checkout|pix/i);
   assert.doesNotMatch(ui + css, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
   assert.match(css, /coi-parchment/);

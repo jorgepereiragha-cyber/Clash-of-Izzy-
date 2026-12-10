@@ -231,11 +231,16 @@ export const VIP_SKIN_SETS = Object.freeze([
 // P1–P7 (castle-vip.js, real), não da compra da skin. A skin P7 é a mais forte
 // visualmente e só muda a aparência + moldura do nome no mapa.
 export const VIP_CASTLE_SKINS = Object.freeze([
-  { id: "castle_skin_solar", name: "Castelo Solar de Aurendal", prestigeRequired: 1, vipTier: 4, gemPrice: 4000, bonus: "somente visual", source: "proposta", unlocks: "Visual dourado do castelo no mapa e na cidade" },
-  { id: "castle_skin_obsidian", name: "Castelo de Obsidiana do Duat", prestigeRequired: 3, vipTier: 4, gemPrice: 6000, bonus: "somente visual", source: "proposta", unlocks: "Visual de obsidiana e ouro antigo no mapa e na cidade" },
-  { id: "castle_skin_throne", name: "Castelo do Trono Dourado", prestigeRequired: 5, vipTier: 5, gemPrice: 9000, bonus: "somente visual", source: "proposta", unlocks: "Visual P6–P7 com estandarte do Trono; moldura dourada do nome" },
+  { id: "castle_skin_solar", name: "Castelo Solar de Aurendal", prestigeRequired: 1, vipTier: 4, gemPrice: 4000, bonus: "somente visual", source: "proposta", unlocks: "Templo solar dourado flutuante no mapa e na cidade" },
+  { id: "castle_skin_obsidian", name: "Castelo de Obsidiana do Duat", prestigeRequired: 3, vipTier: 4, gemPrice: 6000, bonus: "somente visual", source: "proposta", unlocks: "Castelo sombrio de obsidiana, asas negras e olhos de brasa" },
+  { id: "castle_skin_throne", name: "Castelo do Trono Apocalíptico", prestigeRequired: 5, vipTier: 5, gemPrice: 9000, bonus: "somente visual", source: "proposta", unlocks: "Trono apocalíptico de fera alada em chamas; moldura do nome" },
   { id: "castle_skin_guardiao_alado", name: "Castelo Guardião Alado de Eldoria", prestigeRequired: 7, vipTier: 6, gemPrice: 15000, bonus: "somente visual", source: "proposta", unlocks: "Visual do castelo guardião alado no mapa e na cidade" },
-  { id: "castle_skin_sovereign", name: "Castelo do Soberano", prestigeRequired: 7, vipTier: 6, gemPrice: 12000, bonus: "somente visual", source: "proposta", unlocks: "Visual máximo P7; aura do Trono na cidade; moldura exclusiva VIP Máximo" },
+  { id: "castle_skin_sol_nascente", name: "Castelo do Sol Nascente de Eldoria", prestigeRequired: 4, vipTier: 5, gemPrice: 8000, bonus: "somente visual", source: "proposta", unlocks: "Cidade solar dourada sob o disco do amanhecer" },
+  { id: "castle_skin_cacador_ancestral", name: "Castelo do Caçador Ancestral de Eldoria", prestigeRequired: 5, vipTier: 5, gemPrice: 10000, bonus: "somente visual", source: "proposta", unlocks: "Zigurate do caçador ancestral, leões e touros de pedra" },
+  { id: "castle_skin_julgamento_eterno", name: "Castelo do Julgamento Eterno", prestigeRequired: 5, vipTier: 5, gemPrice: 11000, bonus: "somente visual", source: "proposta", unlocks: "Templo do julgamento eterno, obeliscos e guardiões negros" },
+  { id: "castle_skin_abismo_violeta", name: "Castelo do Abismo Violeta", prestigeRequired: 6, vipTier: 6, gemPrice: 13000, bonus: "somente visual", source: "proposta", unlocks: "Fortaleza do abismo violeta sob relâmpagos roxos" },
+  { id: "castle_skin_tempestade_celeste", name: "Castelo da Tempestade Celeste", prestigeRequired: 6, vipTier: 6, gemPrice: 14000, bonus: "somente visual", source: "proposta", unlocks: "Palácio da tempestade celeste, águias e raios dourados" },
+  { id: "castle_skin_sovereign", name: "Castelo do Soberano", prestigeRequired: 7, vipTier: 6, gemPrice: 12000, bonus: "somente visual", source: "proposta", unlocks: "Castelo alebrije do Soberano, fera alada pintada; moldura exclusiva VIP Máximo" },
 ]);
 
 // Skin VIP de fera (arte enviada por Jorge em 10/12/2026): vitrine somente

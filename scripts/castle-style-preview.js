@@ -123,14 +123,14 @@ export function renderCastleStyleAtelier(root, storage = window.localStorage) {
   const previewNote = el("p", "coi-style-note",
     "Bônus completos e claros de cada skin, sem número inflado: onde não há bônus, aparece +0,00%. " +
     "Skins VIP são somente visuais. Preços marcados como proposta ainda não estão à venda; " +
-    "a arte final de cada skin está em produção e a prévia usa arte oficial do Clash of Izzy como cenário.");
+    "cada skin mostra sua arte pintada própria do Clash of Izzy Oficial.");
   const grid = el("div", "coi-skin-preview-grid");
   for (const skin of CASTLE_SKIN_PREVIEWS) {
     const card = el("article", "coi-skin-preview rarity-" + skin.rarity);
     const skinStage = el("div", "coi-skin-preview-stage");
     const img = document.createElement("img");
     img.src = skin.art;
-    img.alt = "Cenário oficial de prévia para " + skin.name;
+    img.alt = "Arte pintada da skin " + skin.name + " · Clash of Izzy Oficial";
     img.loading = "lazy";
     img.decoding = "async";
     skinStage.append(img, el("span", "coi-skin-preview-rarity", skin.rarity));
@@ -146,7 +146,7 @@ export function renderCastleStyleAtelier(root, storage = window.localStorage) {
       el("p", "coi-skin-preview-visual", skin.visual),
       list,
       el("p", "coi-skin-preview-price", skin.priceLabel),
-      el("p", "coi-skin-preview-art-note", "Arte final da skin em produção."),
+      el("p", "coi-skin-preview-art-note", "Arte pintada própria · Clash of Izzy Oficial."),
     );
     card.append(skinStage, cardBody);
     grid.append(card);

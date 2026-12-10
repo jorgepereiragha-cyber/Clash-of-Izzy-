@@ -45,14 +45,19 @@ export const VIP_DRAGON_ART = Object.freeze({
   imperial_drake: "/assets/art/dragons/izzy-dragao-da-coroa.webp",
 });
 
-// Prévia das skins de castelo VIP com arte oficial existente, rotulada como
-// prévia: a arte final de cada skin segue em produção.
+// Skins de castelo VIP com arte pintada própria enviada por Jorge,
+// recorte limpo sem texto embutido. Vitrine somente leitura.
 export const VIP_CASTLE_ART = Object.freeze({
-  castle_skin_solar: "/assets/art/castle/izzy-capital-eldoria.webp",
-  castle_skin_obsidian: "/assets/art/castle/izzy-cidade-guardioes-portoes.webp",
-  castle_skin_throne: "/assets/art/castle/izzy-castelo-p5.webp",
-  castle_skin_sovereign: "/assets/art/castle/izzy-castelo-alado-soberano.webp",
+  castle_skin_solar: "/assets/art/castle/izzy-castelo-solar-aurendal.webp",
+  castle_skin_obsidian: "/assets/art/castle/izzy-castelo-obsidiana-duat.webp",
+  castle_skin_throne: "/assets/art/castle/izzy-castelo-trono-apocaliptico.webp",
+  castle_skin_sovereign: "/assets/art/castle/izzy-castelo-soberano-alebrije.webp",
   castle_skin_guardiao_alado: "/assets/art/castle/izzy-castelo-guardiao-alado-vip.webp",
+  castle_skin_sol_nascente: "/assets/art/castle/izzy-castelo-sol-nascente.webp",
+  castle_skin_cacador_ancestral: "/assets/art/castle/izzy-castelo-cacador-ancestral.webp",
+  castle_skin_julgamento_eterno: "/assets/art/castle/izzy-castelo-julgamento-eterno.webp",
+  castle_skin_abismo_violeta: "/assets/art/castle/izzy-castelo-abismo-violeta.webp",
+  castle_skin_tempestade_celeste: "/assets/art/castle/izzy-castelo-tempestade-celeste.webp",
 });
 
 // Arte pintada das peças douradas por slot (conjunto lendário real). Arma
@@ -293,10 +298,10 @@ export function renderVipShowcase(root, view = vipShopView()) {
     equipment.append(card);
   }
 
-  const castles = section(root, "vip-castles", "Castelos VIP", "Skins de castelo somente visuais, com prévia em arte oficial e preço em Diamantes.");
+  const castles = section(root, "vip-castles", "Castelos VIP", "Skins de castelo somente visuais, com arte pintada própria e preço em Diamantes como proposta.");
   for (const skin of view.castleSkins) {
     const card = showcaseCard("gold");
-    card.append(artFigure(VIP_CASTLE_ART[skin.id], skin.name + " · prévia oficial", "vip-castle-art", "Arte em produção"));
+    card.append(artFigure(VIP_CASTLE_ART[skin.id], skin.name + " · Clash of Izzy Oficial", "vip-castle-art", "Arte em produção"));
     const body = el("div", "vip-card-body");
     body.append(
       chip("VIP " + skin.vipTier, "vip-chip-tier"),
@@ -304,7 +309,7 @@ export function renderVipShowcase(root, view = vipShopView()) {
       el("h4", "", skin.name),
       el("p", "vip-bonus", "Bônus: somente visual · ATQ +0,00% · DEF +0,00% · Vida +0,00%"),
       el("p", "", skin.unlocks),
-      el("p", "vip-note", "Prévia com arte oficial · arte final em produção · " + sourceLabel(skin)),
+      el("p", "vip-note", "Arte pintada própria · " + sourceLabel(skin)),
       cardFooter(skin),
     );
     card.append(body);
