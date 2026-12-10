@@ -234,3 +234,35 @@ body .norse-skins .norse-skin-card{
   #vip-shop .section-heading{padding:12px;background-position:center,right center}
   #vip-catalog{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Ficha imersiva, sem transações: usa somente os dados já renderizados. */
+.hero-roster-inspect,.hero-detail-close{
+  min-height:44px;padding:9px 12px;border:1px solid #bb985a;border-radius:5px;
+  background:#30281e;color:#ffe6b7;font:inherit;font-weight:700;cursor:pointer;
+}
+.hero-roster-inspect{display:block;width:100%;margin-top:7px}
+.hero-roster-inspect:focus-visible,.hero-detail-close:focus-visible{outline:3px solid #ffe5a5;outline-offset:2px}
+.hero-detail-dialog{
+  box-sizing:border-box;width:min(100%,760px);max-width:100%;max-height:100%;
+  margin:auto;padding:clamp(12px,3vw,24px);overflow:auto;overscroll-behavior:contain;
+  border:1px solid #b99a60;border-radius:8px;
+  background:radial-gradient(ellipse at 50% 0%,#3a372c,#121923 72%);color:#f8f1df;
+}
+.hero-detail-dialog::backdrop{background:#070b12d9}
+.hero-detail-dialog .hero-detail-close{display:block;margin:0 0 12px auto}
+.hero-detail-dialog .hero-roster-portrait{
+  display:block;width:min(100%,300px);height:auto;aspect-ratio:2/3;
+  margin:0 auto 16px;object-fit:cover;object-position:center 25%;
+  border:2px solid #b99a60;border-radius:5px;
+}
+.hero-detail-dialog[data-hero-rarity="purple"] .hero-roster-portrait{border-color:#cb9cff}
+.hero-detail-dialog[data-hero-rarity="gold"] .hero-roster-portrait{border-color:#f8d987}
+.hero-detail-dialog[data-hero-rarity="blue"] .hero-roster-portrait{border-color:#6dbcf9}
+.hero-detail-dialog .hero-roster-copy{gap:8px}
+.hero-detail-dialog .hero-roster-name{font-size:clamp(22px,5vw,30px)}
+.hero-detail-dialog .hero-roster-copy p,.hero-detail-dialog .hero-roster-meta,.hero-detail-dialog .hero-roster-stats{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.hero-detail-dialog .hero-roster-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:440px){
+  .hero-detail-dialog{width:100%;height:100%;max-height:100%;border-radius:0}
+  .hero-detail-dialog .hero-roster-portrait{width:min(100%,230px)}
+}
