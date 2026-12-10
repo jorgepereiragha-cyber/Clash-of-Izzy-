@@ -212,7 +212,7 @@ jobs:
           }
           console.log("PREVIEW_MAP_EXPEDITION_READINESS=success; capability check, not remote settlement proof");
           JS
-          RUN_4X_BROWSER_SMOKE=true STAGING_CONFIG_PATH=wrangler.4x-smoke.generated.jsonc GAME_SMOKE_BASE=http://127.0.0.1:8787 node scripts/4x-preview-live-smoke.mjs
+          RUN_GATE_B_HERO_FREEZE=true RUN_4X_BROWSER_SMOKE=true STAGING_CONFIG_PATH=wrangler.4x-smoke.generated.jsonc GAME_SMOKE_BASE=http://127.0.0.1:8787 node scripts/4x-preview-live-smoke.mjs
           echo "Worker remoto e tela mobile 4X homologados em Preview D1, sem deploy publico."
       - name: Arquivar capturas da interface 4X (dados sinteticos)
         if: always()
