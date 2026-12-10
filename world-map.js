@@ -7,6 +7,7 @@ import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualP
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/realtime-client.js";
 import { createOverflowPanel } from "./scripts/expedition-overflow-panel.js";
+import { monsterPresentation } from "./scripts/monster-dragon-visual.js";
 
 const API = "/api";
 const $ = id => document.getElementById(id);
@@ -808,9 +809,13 @@ function renderDetails() {
   }
   if(selectedHunt){
     const {monster,progress}=selectedHunt;
-    root.append(make("div","territory-title",monster.name));
+    const view=monsterPresentation(monster);
+    root.append(make("div","territory-title",view.name+(view.seal?" · "+view.seal:"")));
     const grid=make("div","detail-grid");
-    addStat(grid,"Nível e vida","Nv. "+monster.level+" · "+fmt(monster.hp)+" / "+fmt(monster.max_hp)+" PV");
+    addStat(grid,"Nível e raridade","Nv. "+view.level+" · "+view.rarity+(view.element?" · "+view.element:""));
+    addStat(grid,"Vida",view.hpPercentLabel+" · "+fmt(monster.hp)+" / "+fmt(monster.max_hp)+" PV");
+    addStat(grid,"Coordenadas",view.coordsLabel+(view.habitat?" · "+view.habitat:""));
+    if(view.rewardLines.length)addStat(grid,view.rewardNote,view.rewardLines.map(line=>line.text).join(" · "));
     if(progress)addStat(grid,"Energia da expedição",fmt(progress.energyCosts[monster.level])+" de "+fmt(progress.energy)+" disponível");
     root.append(grid);
     renderTroops();

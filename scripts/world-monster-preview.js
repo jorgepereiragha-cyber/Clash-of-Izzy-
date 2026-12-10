@@ -1,4 +1,5 @@
 import {createEntityArtElement} from "./kingdom-2d-art-atlas.js";
+import {monsterPresentation} from "./monster-dragon-visual.js";
 import {focusMapMarker,tacticalHome,worldOverlayPoint,projectTacticalPoint,pointInMapSector} from "../world-map.js";
 // A seleção do bestiário usa o mesmo painel de formação das demais marchas.
 const root=document.getElementById("worldMonsterPreview");
@@ -90,11 +91,15 @@ function selectMonster(id,openFormation=false,emit=true){
 }
 function addPin(monster,id,hp){
  if(!map||!Number.isFinite(Number(monster.x))||!Number.isFinite(Number(monster.z)))return;
- const button=element("button");button.type="button";button.className="world-monster-pin"+(hp===0?" defeated":"");
+ const view=monsterPresentation(monster);
+ const button=element("button");button.type="button";button.className="world-monster-pin "+view.rarityClass+(hp===0?" defeated":"");
  button.dataset.monsterId=id;
  const badge=element("small");badge.className="monster-readiness";
- button.append(monsterArt(monster.monster_key),element("small","Nv. "+monster.level),badge);
- button.title=monster.name+" · Nv. "+monster.level+" · "+hp+" PV";
+ const level=element("small","Nv. "+monster.level);level.className="monster-pin-level";
+ const hpTrack=element("span");hpTrack.className="monster-pin-hp";hpTrack.setAttribute("aria-hidden","true");
+ const hpFill=element("i");hpFill.style.width=view.hpPercent+"%";hpTrack.append(hpFill);
+ button.append(monsterArt(monster.monster_key),level,hpTrack,badge);
+ button.title=view.name+" · Nv. "+monster.level+" · Vida "+view.hpPercentLabel+" · "+view.coordsLabel;
  button.setAttribute("aria-label",button.title);button.setAttribute("aria-pressed","false");
  button.addEventListener("pointerdown",event=>event.stopPropagation());
  button.addEventListener("click",()=>selectMonster(id,true));
@@ -176,24 +181,45 @@ async function refresh(){
   clearPins();list.replaceChildren();
   for(const monster of rows){
    const id=String(monster.id);
-   const item=element("article");item.className="stat monster-record";
-   const max=Math.max(1,Number(monster.max_hp)||1);
-   const hp=Math.max(0,Math.min(max,Number(monster.hp)||0));
-   const heading=element("b");heading.className="monster-heading";heading.append(monsterArt(monster.monster_key),element("span",monster.name+" · Nv. "+monster.level));item.append(heading);
-   const readiness=element("span");readiness.className="monster-card-readiness";item.append(readiness);
-   const meter=element("progress");meter.max=max;meter.value=hp;meter.setAttribute("aria-label","Vida de "+monster.name);
-   item.append(meter,element("span",hp+" / "+max+" PV · X "+monster.x+" / Z "+monster.z));
-   item.append(element("span",hp>0?"Criatura ativa":"Reaparece às "+new Date(monster.respawn_at*1000).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})));
+   const view=monsterPresentation(monster);
+   const item=element("article");item.className="stat monster-record "+view.rarityClass;
+   const max=view.maxHp;
+   const hp=Math.max(0,Math.min(max,view.hp));
+   const stage=element("div");stage.className="monster-stage "+view.stageClass;
+   if(view.seal){const seal=element("span",view.seal);seal.className="monster-seal";stage.append(seal);}
+   const levelBadge=element("span","Nv. "+view.level);levelBadge.className="monster-level-badge";stage.append(levelBadge);
+   stage.append(monsterArt(monster.monster_key));
+   const caption=element("div");caption.className="monster-stage-caption";
+   caption.append(element("strong",view.name),element("small",view.rarity+(view.element?" · "+view.element:"")));
+   stage.append(caption);item.append(stage);
+   const body=element("div");body.className="monster-body";
+   const readiness=element("span");readiness.className="monster-card-readiness";body.append(readiness);
+   const hpBox=element("div");hpBox.className="monster-hp";
+   const hpLabel=element("div");hpLabel.className="monster-hp-label";
+   hpLabel.append(element("span","Vida "+view.hpPercentLabel),element("span",hp.toLocaleString("pt-BR")+" / "+max.toLocaleString("pt-BR")+" PV"));
+   const hpTrack=element("div");hpTrack.className="monster-hp-track";hpTrack.setAttribute("role","progressbar");
+   hpTrack.setAttribute("aria-label","Vida de "+view.name);hpTrack.setAttribute("aria-valuemin","0");hpTrack.setAttribute("aria-valuemax","100");
+   hpTrack.setAttribute("aria-valuenow",String(Math.round(view.hpPercent)));
+   const hpFill=element("div");hpFill.className="monster-hp-fill";hpFill.style.width=view.hpPercent+"%";hpTrack.append(hpFill);
+   hpBox.append(hpLabel,hpTrack);body.append(hpBox);
+   const meta=element("span",(view.habitat?view.habitat+" · ":"")+view.coordsLabel+" · "+view.artNote);meta.className="monster-meta";body.append(meta);
+   if(view.rewardLines.length){
+    const rewards=element("div");rewards.className="monster-rewards";
+    for(const line of view.rewardLines){const chip=element("span",line.text);chip.className="monster-reward";rewards.append(chip);}
+    body.append(rewards);
+    const note=element("span",view.rewardNote);note.className="monster-reward-note";body.append(note);
+   }
+   body.append(element("span",hp>0?"Criatura ativa":"Reaparece às "+new Date(monster.respawn_at*1000).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})));
    if(progress){
     const cost=progress.energyCosts?.[monster.level];
     const locked=Number(monster.level)>Number(progress.unlockedLevel);
     const costLabel=Number.isFinite(cost)?"Custo previsto: "+cost+" energia":"Custo indisponível";
-    item.append(element("span",locked?"Nível bloqueado · derrote o anterior":costLabel+(hp>0&&Number.isFinite(cost)&&progress.energy<cost?" · Energia insuficiente":"")));
+    body.append(element("span",locked?"Nível bloqueado · derrote o anterior":costLabel+(hp>0&&Number.isFinite(cost)&&progress.energy<cost?" · Energia insuficiente":"")));
    }
    const button=element("button","Ver expedição");button.type="button";button.className="secondary";
    button.dataset.monsterId=id;
    button.addEventListener("click",()=>selectMonster(id,true));
-   item.append(button);list.append(item);cards.set(id,item);addPin(monster,id,hp);
+   body.append(button);item.append(body);list.append(item);cards.set(id,item);addPin(monster,id,hp);
   }
   const previousLevel=levelFilter.value;
   const levels=[...new Set(rows.map(monster=>monster.level))].sort((a,b)=>a-b);
