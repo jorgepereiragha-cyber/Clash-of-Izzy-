@@ -28,7 +28,7 @@ export async function checkAccessServer(fetchImpl = fetch, expectedSha) {
   const page = await get("/beta-access.html");
   const html = await page.text();
   if (page.status !== 200 || !page.headers.get("content-type")?.includes("text/html") ||
-      html !== expectedPage || !html.includes("<title>Clash of Izzy | Acesso por convite</title>") ||
+      html !== expectedPage || !html.includes("<title>Clash of Izzy Oficial</title>") ||
       !html.includes("<h1>Clash of Izzy</h1>") || !html.includes('id="code"') ||
       !html.includes("/api/beta/invite/redeem"))
     throw new Error("Página de convite ausente, inválida ou diferente do commit aprovado.");

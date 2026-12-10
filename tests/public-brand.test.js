@@ -41,3 +41,16 @@ test("mapa e novos registros usam os rótulos oficiais sem alterar chaves de per
  assert.match(await read("apoie.html"),/Apoie a construção do Clash of Izzy/);
  assert.equal(await read("apoie.html"),await read("public-portal/apoie.html"));
 });
+
+test("public browser titles and navigation use only the official brand",async()=>{
+ const pages=["account.html","alliance.html","apoie.html","arena.html","beta-access.html","equipment-ui.html","events.html","index.html","kingdom.html","market.html","offline.html","portal.html","public-portal/apoie.html","public-portal/portal.html","world.html"];
+ for(const path of pages){
+  const source=await read(path);
+  assert.deepEqual([...source.matchAll(/<title>([^<]+)<\/title>/gi)].map(match=>match[1]),["Clash of Izzy Oficial"],path);
+  assert.doesNotMatch(source,/chatgpt\.com|openai\.com|\bChatGPT\b|\bMuse\b/i,path);
+ }
+ const nav=await read("navigation.js");
+ assert.match(nav,/aria-label="Clash of Izzy Oficial"/);
+ assert.match(nav,/<b>Clash of Izzy Oficial<\/b>/);
+ assert.doesNotMatch(nav,/chatgpt\.com|openai\.com|\bChatGPT\b|\bMuse\b/i);
+});
