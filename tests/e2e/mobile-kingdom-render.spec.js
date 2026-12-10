@@ -125,7 +125,7 @@ test("new realm shows entry guide and skipping persists across reload", async ({
   });
   await page.goto("/kingdom.html");
   await expect(page.locator("#status")).toContainText("Reino sincronizado");
-  const guide = page.locator("#goat23Entrada");
+  const guide = page.locator("#izzyEntrada");
   await expect(guide).toBeVisible();
   await guide.getByRole("button", { name: "Pular a jornada" }).click();
   await expect(guide).toBeHidden();
@@ -138,7 +138,7 @@ test("existing realm does not open entry guide even without local tutorial histo
   await installApiFixtures(page);
   await page.goto("/kingdom.html");
   await expect(page.locator("#status")).toContainText("Reino sincronizado");
-  await expect(page.locator("#goat23Entrada")).toBeHidden();
+  await expect(page.locator("#izzyEntrada")).toBeHidden();
 });
 
 test.describe("Mobile kingdom rendering", () => {

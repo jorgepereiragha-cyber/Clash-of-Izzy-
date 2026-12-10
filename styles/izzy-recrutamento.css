@@ -1,0 +1,91 @@
+/* Recrutamento de Heróis — Clash of Izzy
+   Complementa /styles/heroes.css e izzy-interface-visual.css.
+   Paleta do jogo: ouro #e7bd68, painel #14243a, fundo #101a2b, texto #f5edda.
+   Regra de ouro: sem dado real, o elemento fica oculto — nunca "—" fixo. */
+
+.izzy-summon{max-width:960px;margin:0 auto;color:#f5edda;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.izzy-summon-hero{position:relative;border:1px solid #80643b;border-radius:14px;overflow:hidden;background:#101a2b}
+.izzy-summon-hero img{display:block;width:100%;height:220px;object-fit:cover;object-position:center 30%}
+.izzy-summon-hero .izzy-summon-title{position:absolute;left:0;right:0;bottom:0;padding:28px 16px 12px;background:linear-gradient(180deg,transparent,#101a2bd9 55%,#101a2b)}
+.izzy-summon-hero h1{margin:0;font-size:22px;color:#ffe2a0}
+.izzy-summon-hero p{margin:4px 0 0;font-size:13px;color:#c7d2df}
+.izzy-summon-hero .izzy-demo-badge{display:inline-block;margin-top:8px;padding:3px 9px;border-radius:999px;background:#5b431b;border:1px solid #e7be67;color:#ffecba;font-size:11px;font-weight:800}
+
+/* Abas de banner */
+.izzy-banners{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.izzy-banners button{min-height:44px;padding:10px 14px;border-radius:999px;border:1px solid #53677c;background:#1a2b3e;color:#f5edda;font-weight:700;font-size:13px}
+.izzy-banners button[aria-pressed="true"]{background:#5b431b;border-color:#e7be67;color:#ffecba}
+.izzy-banners button small{display:block;font-weight:400;font-size:11px;color:#c7d2df}
+
+/* Tabela de taxas */
+.izzy-odds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.izzy-odds div{padding:10px;border:1px solid #53677c;border-radius:9px;background:#142337}
+.izzy-odds strong{display:block;font-size:13px}
+.izzy-odds span{font-size:11px;color:#c7d2df}
+.izzy-odds .izzy-odd-white strong{color:#e1e8f0}
+.izzy-odds .izzy-odd-blue strong{color:#8ec9ff}
+.izzy-odds .izzy-odd-purple strong{color:#cfa8ff}
+.izzy-odds .izzy-odd-gold strong{color:#ffd97a}
+
+/* Medidor de pity */
+.izzy-pity{padding:12px;border:1px solid #80643b;border-radius:10px;background:linear-gradient(145deg,#202d43,#101b2a);margin:12px 0}
+.izzy-pity h2{margin:0 0 6px;font-size:14px;color:#ffe2a0}
+.izzy-pity p{margin:4px 0;font-size:12px;color:#c7d2df;line-height:1.5}
+.izzy-pity-bar{height:10px;border-radius:999px;background:#0d1622;overflow:hidden;margin:8px 0}
+.izzy-pity-bar i{display:block;height:100%;background:linear-gradient(90deg,#4aa7f7,#ad80ed,#e7be67);transition:width .4s ease}
+
+/* Ações */
+.izzy-summon-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.izzy-summon-actions button{min-height:52px;border:1px solid #e0b96e;border-radius:10px;background:linear-gradient(145deg,#815b2c,#4b341e);color:#fff0c9;font-weight:850;font-size:15px}
+.izzy-summon-actions button:disabled{opacity:.45}
+.izzy-summon-actions button small{display:block;font-size:11px;font-weight:400;color:#ffe2a0}
+
+/* Revelação — 4 tempos: portal, silhueta, virada, ficha */
+.izzy-reveal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0a1220f2;padding:16px}
+.izzy-reveal[hidden]{display:none}
+.izzy-reveal-card{position:relative;width:min(420px,94vw);text-align:center;border-radius:16px;overflow:hidden;background:#101a2b;border:1px solid #e7be67}
+.izzy-reveal-card .izzy-reveal-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.9}
+.izzy-reveal-card .izzy-reveal-body{position:relative;padding:28px 18px 18px}
+.izzy-reveal-card img.izzy-reveal-portrait{width:180px;height:180px;object-fit:cover;border-radius:50%;border:4px solid #e7be67;box-shadow:0 0 42px #e7be6788;background:#14243a}
+.izzy-reveal-card .izzy-monogram{width:180px;height:180px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:64px;font-weight:900;color:#fff;border:4px solid #e7be67;box-shadow:0 0 42px #e7be6788}
+.izzy-reveal-card h2{margin:14px 0 2px;font-size:22px;color:#ffe2a0}
+.izzy-reveal-card p{margin:2px 0;font-size:13px;color:#e4d2ac}
+.izzy-reveal-card .izzy-reveal-new{font-size:15px;font-weight:800;color:#ffd97a}
+.izzy-reveal-card button{margin-top:14px;min-height:48px;padding:12px 22px;border-radius:10px;border:1px solid #e0b96e;background:#815b2c;color:#fff0c9;font-weight:800}
+@keyframes izzy-portal{0%{opacity:0;transform:scale(.86)}60%{opacity:1;transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
+@keyframes izzy-flip{0%{opacity:0;transform:rotateY(70deg)}100%{opacity:1;transform:rotateY(0)}}
+.izzy-reveal-card.izzy-beat-portal{animation:izzy-portal .9s ease both}
+.izzy-reveal-card.izzy-beat-flip{animation:izzy-flip .6s ease both}
+.izzy-reveal--white .izzy-reveal-card{border-color:#72859c}
+.izzy-reveal--blue .izzy-reveal-card{border-color:#4aa7f7}
+.izzy-reveal--purple .izzy-reveal-card{border-color:#ad80ed}
+.izzy-reveal--gold .izzy-reveal-card{border-color:#e7be67}
+
+/* Resultados */
+.izzy-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0}
+.izzy-result{padding:10px;border-radius:10px;background:#142337;border:1px solid #53677c;text-align:center}
+.izzy-result img{width:72px;height:72px;object-fit:cover;border-radius:50%;border:2px solid #78694e}
+.izzy-result .izzy-monogram-sm{width:72px;height:72px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:26px;font-weight:900;color:#fff;border:2px solid #78694e}
+.izzy-result strong{display:block;margin-top:6px;font-size:13px;color:#fff}
+.izzy-result span{font-size:11px;color:#c7d2df}
+.izzy-result--white{border-color:#72859c}
+.izzy-result--blue{border-color:#4aa7f7;box-shadow:0 0 12px #4aa7f733}
+.izzy-result--purple{border-color:#ad80ed;box-shadow:0 0 14px #ad80ed55}
+.izzy-result--gold{border-color:#e7be67;box-shadow:0 0 18px #e7be6788}
+.izzy-history{font-size:12px;color:#c7d2df;line-height:1.6}
+.izzy-history b{color:#ffe2a0}
+.izzy-note{font-size:12px;color:#c7d2df;line-height:1.5}
+.izzy-note b{color:#ffe2a0}
+
+@media (max-width:390px){
+  .izzy-summon-hero img{height:150px}
+  .izzy-summon-hero h1{font-size:18px}
+  .izzy-odds{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .izzy-results{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .izzy-summon-actions{grid-template-columns:1fr}
+  .izzy-reveal-card img.izzy-reveal-portrait,.izzy-reveal-card .izzy-monogram{width:140px;height:140px}
+}
+@media (prefers-reduced-motion:reduce){
+  .izzy-reveal-card.izzy-beat-portal,.izzy-reveal-card.izzy-beat-flip{animation:none}
+  .izzy-pity-bar i{transition:none}
+}

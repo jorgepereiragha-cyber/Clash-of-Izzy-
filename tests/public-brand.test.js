@@ -5,9 +5,9 @@ const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 test("public Clash of Izzy brand replaces old and third-party game names",async()=>{
  const paths=["arena.html","alliance.html","equipment-ui.html","landing.js","email-system.js","portal.html","public-portal/portal.html","index.html","manifest.json","events.html","kingdom.html","world.html","market.html","account.html"];
  for(const path of paths){
-  // O nome do arquivo CSS goat23-visual-padrao-cok.css é um identificador
+  // O nome do arquivo CSS izzy-interface-visual.css é um identificador
   // técnico do pacote visual, não o nome do jogo CoK — ignorado aqui.
-  const source=(await read(path)).replaceAll("goat23-visual-padrao-cok.css","");
+  const source=(await read(path)).replaceAll("izzy-interface-visual.css","");
   assert.doesNotMatch(source,/GOAT 23|Clash of Eldoria|Clash of Kings|\bCoK\b/i,path);
  }
  for(const path of ["arena.html","alliance.html","equipment-ui.html","portal.html","manifest.json"])

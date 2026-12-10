@@ -53,7 +53,7 @@ test("ticket request uses same-origin POST and Bearer, and rejects malformed tic
 test("kingdom displays realtime status without exposing principal token in a URL", async () => {
   const html = await readFile(new URL("../kingdom.html", import.meta.url), "utf8");
   const client = await readFile(new URL("../scripts/realtime-client.js", import.meta.url), "utf8");
-  assert.match(html, /id="eldoriaPresence"/);
+  assert.match(html, /id="izzyPresence"/);
   assert.match(html, /startRealtimePresence\(\)/);
   assert.match(client, /"wss:\/\/" \+ windowRef\.location\.host/);
   assert.doesNotMatch(client, /new WebSocketImpl\([^;\n]*\+ token/);
@@ -70,7 +70,7 @@ function mockPresenceEnvironment(fetchImpl, configureWindow = () => {}, options 
   const documentRef = events();
   documentRef.hidden = false;
   const status = { textContent: "" };
-  documentRef.getElementById = id => id === "eldoriaPresence" ? status : null;
+  documentRef.getElementById = id => id === "izzyPresence" ? status : null;
   const windowRef = events();
   windowRef.navigator = { onLine: true };
   windowRef.location = { protocol: "https:", host: "play.example" };

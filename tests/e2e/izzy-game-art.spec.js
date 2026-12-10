@@ -32,8 +32,8 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
   }}));
   await page.route("**/api/game/throne/status**",route=>route.fulfill({json:{realmId:1,phase:"shield",shielded:true}}));
   await page.goto("/world.html");
-  await hasArt(page,page.locator(".goat23-scene--world"),"world");
-  await expect(page.locator(".goat23-scene--throne")).toHaveCount(0);
+  await hasArt(page,page.locator(".izzy-scene--world"),"world");
+  await expect(page.locator(".izzy-scene--throne")).toHaveCount(0);
   await expect(page.locator(".map-center")).toBeVisible();
   await expect(page.getByRole("button",{name:/Bosque do Norte/})).toBeVisible();
   const rival=page.getByRole("button",{name:/Fortaleza Rival/});
@@ -90,13 +90,13 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
     await expect(castle).toHaveAttribute("aria-pressed","true");
   }
   await page.locator(".territory-pin.throne").click();
-  await hasArt(page,page.locator(".goat23-scene--throne"),"throne");
+  await hasArt(page,page.locator(".izzy-scene--throne"),"throne");
   await expect(page.locator("#throneAssault")).toBeDisabled();
-  await page.locator(".goat23-scene--throne").screenshot({path:`test-results/visual-preview/goat23-trono-${width}.png`});
+  await page.locator(".izzy-scene--throne").screenshot({path:`test-results/visual-preview/goat23-trono-${width}.png`});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
   await page.goto("/equipment-ui.html");
-  await hasArt(page,page.locator(".goat23-scene--heroes"),"heroes");
-  await hasArt(page,page.locator(".goat23-scene--skins"),"city");
+  await hasArt(page,page.locator(".izzy-scene--heroes"),"heroes");
+  await hasArt(page,page.locator(".izzy-scene--skins"),"city");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
   const roster=page.locator("#hero-roster-grid");
   await expect(roster.locator(".hero-roster-card")).toHaveCount(2);

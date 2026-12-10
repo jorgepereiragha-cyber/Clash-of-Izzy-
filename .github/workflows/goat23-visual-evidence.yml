@@ -46,7 +46,7 @@ jobs:
       - name: Prepare disposable local database
         run: npm run db:migrate:local
       - name: Capture real game UI using synthetic player fixtures
-        run: npm run test:e2e -- tests/e2e/goat23-game-art.spec.js tests/e2e/visual-world-map.spec.js tests/e2e/mobile-kingdom-render.spec.js tests/e2e/hero-gallery.spec.js tests/e2e/marketplace.spec.js
+        run: npm run test:e2e -- tests/e2e/izzy-game-art.spec.js tests/e2e/visual-world-map.spec.js tests/e2e/mobile-kingdom-render.spec.js tests/e2e/hero-gallery.spec.js tests/e2e/marketplace.spec.js
       - name: Archive actual browser evidence, including failures
         if: always()
         uses: actions/upload-artifact@v4

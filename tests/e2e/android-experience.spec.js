@@ -176,7 +176,7 @@ test("city zoom toolbar follows renderer lifecycle events and keeps accessible t
   // O navegador novo cria um reino inicial. Interaja com a jornada real,
   // como o jogador, antes de testar o zoom; não force cliques nem oculte o modal.
   await expect(page.locator("#status")).toContainText("Reino sincronizado");
-  const guide = page.locator("#goat23Entrada");
+  const guide = page.locator("#izzyEntrada");
   await expect(guide).toBeVisible();
   await guide.getByRole("button", { name: "Pular a jornada" }).click();
   await expect(guide).toBeHidden();

@@ -94,7 +94,7 @@ export function startRealtimePresence({
   timers = globalThis,
   now = Date.now,
 } = {}) {
-  const status = documentRef.getElementById("eldoriaPresence");
+  const status = documentRef.getElementById("izzyPresence");
   if (!status) return () => {};
   let active = true;
   let socket = null;

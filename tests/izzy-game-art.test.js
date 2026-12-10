@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 const read = (name) => readFileSync(new URL("../" + name, import.meta.url));
 const source = (name) => read(name).toString("utf8");
-const art = source("styles/goat23-game-art.css");
+const art = source("styles/izzy-game-art.css");
 
 test("game surfaces keep four optimized artworks outside the standalone portal", () => {
   for (const name of ["city", "worldmap", "hero", "king"]) {
@@ -20,15 +20,15 @@ test("game surfaces keep four optimized artworks outside the standalone portal",
 
 test("city, tactical map, roster and skins retain their real interaction hooks", () => {
   for (const [file, targets] of [
-    ["kingdom.html", ["goat23-scene--city", "goat23-castle-skin-card", 'id="city"', 'id="castleSkins"']],
-    ["world.html", ["goat23-scene--world", 'id="worldMap"', 'id="mapMiniMap"', 'id="throneAssault"']],
-    ["equipment-ui.html", ["goat23-scene--heroes", "goat23-scene--skins", 'id="hero-roster-grid"', 'id="norse-skin-list"']],
+    ["kingdom.html", ["izzy-scene--city", "izzy-castle-skin-card", 'id="city"', 'id="castleSkins"']],
+    ["world.html", ["izzy-scene--world", 'id="worldMap"', 'id="mapMiniMap"', 'id="throneAssault"']],
+    ["equipment-ui.html", ["izzy-scene--heroes", "izzy-scene--skins", 'id="hero-roster-grid"', 'id="norse-skin-list"']],
   ]) {
     const html = source(file);
-    assert.ok(html.includes('/styles/goat23-game-art.css'));
+    assert.ok(html.includes('/styles/izzy-game-art.css'));
     for (const target of targets) assert.ok(html.includes(target), target + " in " + file);
   }
-  assert.match(source("world-map.js"), /territory\.territory_kind === "throne" \? "territory-title goat23-scene goat23-scene--throne"/);
+  assert.match(source("world-map.js"), /territory\.territory_kind === "throne" \? "territory-title izzy-scene izzy-scene--throne"/);
 });
 
 test("playable heroes, dragons, troops and castle stages resolve distinct existing artwork", () => {

@@ -33,22 +33,9 @@ const accepted = {
     "docs/MARCO_VALIDACAO_DEPLOY_ELDORIA.md",
     "docs/goat23-direcao-visual-mapa-e-forja.md"
   ],
-  "runtime": [
-    "scripts/goat23-entrada.js",
-    "scripts/goat23-novo-jogador.js",
-    "scripts/goat23-visual-cards.js",
-    "styles/goat23-entrada.css",
-    "styles/goat23-game-art.css",
-    "styles/goat23-natal.css",
-    "styles/goat23-novo-jogador.css",
-    "styles/goat23-recrutamento.css",
-    "styles/goat23-visual-padrao-cok.css"
-  ],
   "regressoes": [
-    "tests/e2e/goat23-game-art.spec.js",
     "tests/goat23-bestiary-forge.test.js",
     "tests/goat23-castle-silhouette.test.js",
-    "tests/goat23-game-art.test.js",
     "tests/goat23-maintenance-evidence.test.mjs",
     "tests/goat23-map-authoritative-home.test.js",
     "tests/goat23-prestige-presentation.test.js",
@@ -94,4 +81,24 @@ test("renamed visual records and brand regression suites cannot reappear at reti
       assert.ok(!content.includes(from),path+" references a retired test path: "+from);
     }
   }
+});
+
+test("active game screens and offline shell use the current client paths", () => {
+  const read = path => readFileSync(join(root, path), "utf8");
+  const pages = ["kingdom.html", "world.html", "equipment-ui.html", "events.html", "market.html"];
+  for (const path of [...pages, "world-map.js", "sw.js"]) {
+    const content = read(path);
+    assert.doesNotMatch(content, /(?:\/scripts\/eldoria-realtime-client|\/(?:scripts|styles)\/goat23-|\beldoriaPresence\b|\bgoat23(?:Entrada|HeroCards|DragonCards)\b)/i, path);
+    for (const [, asset] of content.matchAll(/["'](?:\/|\.\/)((?:scripts|styles)\/(?:izzy-[\w-]+|realtime-client)\.(?:js|css))["']/g)) {
+      assert.ok(read(asset).length > 0, path + " requires " + asset);
+    }
+  }
+  for (const path of ["kingdom.html", "world.html", "scripts/realtime-client.js"]) {
+    assert.match(read(path), /\bizzyPresence\b/, path);
+  }
+  assert.match(read("sw.js"), /"\/scripts\/realtime-client\.js"/);
+  assert.match(read("sw.js"), /"\/styles\/izzy-game-art\.css"/);
+  // The persisted multiplayer protocol is deliberately not part of this rename.
+  assert.match(read("scripts/realtime-client.js"), /"\/api\/realtime\/eldoria\/ticket"/);
+  assert.match(read("scripts/realtime-client.js"), /"coi-eldoria"/);
 });

@@ -1,0 +1,54 @@
+/* Clash of Izzy — Pacote visual profissional
+   Complementa /styles/coi-theme.css sem sobrescrever regras existentes.
+   Paleta do jogo: ouro #e7bd68, painel #14243a, fundo #101a2b, texto #f5edda.
+   Regra de ouro: nenhum placeholder permanente — sem dado real, o elemento
+   fica oculto (hidden) até a sincronização, nunca com "—" fixo. */
+
+/* ---------- HUD ---------- */
+.izzy-hud{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.izzy-hud .izzy-resource{background:#22364e;border:1px solid #52677d;border-radius:8px;padding:7px;text-align:center;font-size:11px;color:#f5edda}
+.izzy-hud .izzy-resource b{display:block;color:#e7bd68;font-size:14px;font-variant-numeric:tabular-nums}
+.izzy-hud .izzy-resource[hidden]{display:none}
+.izzy-dock{position:sticky;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;background:#101a2bf2;border-top:1px solid #80643b;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
+.izzy-dock a{display:grid;justify-items:center;gap:2px;color:#ffe2a0;text-decoration:none;font-size:11px;font-weight:700;min-height:48px;padding:6px 2px;border-radius:8px}
+.izzy-dock a[aria-current="page"]{background:#22364e;outline:1px solid #e7bd68}
+
+/* ---------- Cards padronizados: herói / tropa / dragão ---------- */
+.izzy-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.izzy-card{background:linear-gradient(155deg,#202e40,#101924 72%);border:1px solid #6d6249;border-radius:12px;padding:12px;color:#f5edda}
+.izzy-card h3{margin:8px 0 2px;font-size:15px;color:#ffe2a0}
+.izzy-card .izzy-subtitle{margin:0;color:#b9c5d4;font-size:12px}
+.izzy-card img.izzy-portrait{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;border:1px solid #78694e}
+.izzy-card .izzy-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:10px 0;text-align:center;font-variant-numeric:tabular-nums}
+.izzy-card .izzy-stats span{display:block;color:#b9c5d4;font-size:10px}
+.izzy-card .izzy-stats b{font-size:14px;color:#fff}
+.izzy-card .izzy-skill{font-size:12px;color:#e4d2ac;margin:0}
+.izzy-rarity{font-size:11px;font-weight:800;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.izzy-rarity--white{color:#e1e8f0;background:#334458;border:1px solid #72859c}
+.izzy-rarity--blue{color:#cceaff;background:#163d69;border:1px solid #4aa7f7}
+.izzy-rarity--purple{color:#edd8ff;background:#473073;border:1px solid #ad80ed}
+.izzy-rarity--gold{color:#ffecba;background:#5b431b;border:1px solid #e7be67}
+
+/* ---------- Cidade: rótulos legíveis em 390 px ---------- */
+/* O jogo já usa data-compact e rótulo de 9-10px no modo denso; aqui o piso
+   sobe para 11px e o nome completo só aparece no edifício selecionado. */
+@media (max-width:390px){
+  .city .building strong{font-size:11px!important;line-height:1.15}
+  .city .building small{font-size:10px!important;line-height:1.15}
+  .city .building{padding:5px 3px}
+  .izzy-hud{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .izzy-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .izzy-dock{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.city .building strong,.city .building small{background:#10202c88;padding:0 3px;border-radius:2px;text-shadow:0 1px 3px #000}
+.izzy-city-bg{background-image:url("/assets/art/izzy-city.webp");background-size:cover;background-position:center}
+
+/* ---------- Mapa mundial: camada de orientação ---------- */
+.izzy-world-bg{background-image:url("/assets/art/izzy-worldmap.webp");background-size:cover;background-position:center}
+.world-map .territory-pin small{max-width:136px;overflow:hidden;text-overflow:ellipsis}
+.map-label{color:#f5edda99;font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+
+/* ---------- Trono ---------- */
+.izzy-throne{background-image:url("/assets/art/izzy-throne.webp");background-size:cover;background-position:center;border:1px solid #f6d58a;border-radius:12px;min-height:220px;display:flex;align-items:flex-end;padding:14px}
+.izzy-throne .izzy-throne-occupant{background:#2a1c10f2;color:#fff2cf;border:1px solid #f6d58a;border-radius:8px;padding:8px 12px;font-weight:800}
+.izzy-throne .izzy-throne-occupant small{display:block;color:#f5d794;font-weight:600}
