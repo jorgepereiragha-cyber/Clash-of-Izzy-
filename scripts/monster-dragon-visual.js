@@ -10,6 +10,15 @@ export const MONSTER_BOSS_ART = Object.freeze({
   apex: "/assets/art/monsters/izzy-pantera-alebrije-chefe.webp",
 });
 
+// Lobo das Cinzas com arte pintada própria do pacote do Jorge: retrato no
+// monstro do mapa e closeup feroz no Ancião/Chefe. Nunca arte de outra fera.
+export const ASH_WOLF_ART = Object.freeze({
+  base: "/assets/art/monsters/izzy-lobo-cinzas-retrato.webp",
+  elder: "/assets/art/monsters/izzy-lobo-cinzas-anciao.webp",
+  event: "/assets/art/events/izzy-lobo-cinzas-evento.webp",
+  landscape: "/assets/art/events/izzy-lobo-cinzas-paisagem.webp",
+});
+
 export const DRAGON_ART = Object.freeze({
   ember_wyrm: "/assets/art/dragons/izzy-dragao-brasa-de-arven.webp",
   mist_talon: "/assets/art/dragons/izzy-dragao-garra-da-nevoa.webp",
@@ -121,7 +130,11 @@ export function monsterPresentation(row) {
       : catalog?.status === "real"
         ? "Recompensa da caçada"
         : "Recompensa prevista · aguardando homologação",
-    art: apex ? MONSTER_BOSS_ART.apex : elder ? MONSTER_BOSS_ART.elder : null,
-    artNote: apex || elder ? "Retrato pintado do chefe" : "Retrato em produção",
+    art: row?.monster_key === "ash_wolf"
+      ? (elder || apex ? ASH_WOLF_ART.elder : ASH_WOLF_ART.base)
+      : apex ? MONSTER_BOSS_ART.apex : elder ? MONSTER_BOSS_ART.elder : null,
+    artNote: row?.monster_key === "ash_wolf"
+      ? (elder || apex ? "Retrato pintado do Ancião das Cinzas" : "Retrato pintado do Lobo das Cinzas")
+      : apex || elder ? "Retrato pintado do chefe" : "Retrato em produção",
   };
 }

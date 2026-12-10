@@ -59,15 +59,15 @@ test("contagens regressivas: ciclo do chefe e reset diário", () => {
 });
 
 test("banners e chefes: arte própria existente, selo honesto, sem recompensa inventada", async () => {
-  assert.equal(BENEFIT_BANNERS.length, 4);
-  assert.equal(WORLD_BOSSES.length, 3);
+  assert.equal(BENEFIT_BANNERS.length, 5);
+  assert.equal(WORLD_BOSSES.length, 4);
   for (const item of [...BENEFIT_BANNERS, ...WORLD_BOSSES]) {
     const bytes = await readFile(new URL(".." + item.art, import.meta.url));
     assert.ok(bytes.length > 1000, item.art);
   }
   assert.equal(WORLD_BOSSES[0].status, "real");
   assert.match(WORLD_BOSSES[1].rewards, /Ainda não creditado/);
-  assert.match(BENEFIT_BANNERS[3].line, /sem botão de compra/);
+  assert.match(BENEFIT_BANNERS[4].line, /sem botão de compra/);
 });
 
 test("ligação nas telas certas, nome oficial, sem emoji novo, cache v142+", async () => {

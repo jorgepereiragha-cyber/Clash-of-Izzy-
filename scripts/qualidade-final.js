@@ -10,6 +10,9 @@ export const BENEFIT_BANNERS = Object.freeze([
   { id: "angel", title: "Anjo da Morte · Chefe mundial", seal: "Real", art: "/assets/art/events/angel-of-death-cinematic.webp",
     line: "Sexta 18:00 até segunda 00:00 (Brasília). Vida global, dano e prêmios calculados pelo servidor.",
     countdown: "angel-cycle", href: "#angel-event", action: "Abrir batalha" },
+  { id: "lobo-cinzas", title: "Lobo das Cinzas · Caçada do Ancião", seal: "Em preparação", art: "/assets/art/events/izzy-lobo-cinzas-evento.webp",
+    line: "Covil do Lobo Ancião das Cinzas em X -30 · Z -20, vida em % no mapa. Janela e recompensas aguardando homologação do servidor, sem saque ativo.",
+    countdown: "ash-wolf-cycle", href: "/world.html", action: "Ver no mapa" },
   { id: "valhalla", title: "Ascensão de Valhalla", seal: "Condicional", art: "/assets/art/events/valhalla.svg",
     line: "Temporada das Runas: só vale quando o servidor confirma o modo ativo.",
     countdown: null, href: "/kingdom.html", action: "Abrir reino" },
@@ -27,9 +30,30 @@ export const WORLD_BOSSES = Object.freeze([
   { id: "fera", name: "A Fera de Eldoria", epithet: "Caçada Selvagem", art: "/assets/art/events/izzy-fera-cacada-selvagem.webp",
     status: "preview", hpNote: "Vida definida pelo servidor quando a caçada cooperativa abrir.",
     rewards: "Prévia: runas por contribuição e baú de participação. Sem saque ativo." },
+  { id: "lobo-cinzas", name: "Lobo Ancião das Cinzas", epithet: "O Uivo do Bosque Queimado", art: "/assets/art/events/izzy-lobo-cinzas-paisagem.webp",
+    status: "preview", hpNote: "Covil em X -30 · Z -20. Vida em % no card do mapa, a partir do HP do servidor quando a caçada abrir.",
+    rewards: "Prévia do catálogo (Nv. 20): 25 Diamantes · 5 fragmentos de herói · 1 Essência de Monstro · 5.600 comida · 3.700 madeira · 2.000 pedra. Aguardando homologação, ainda não creditado." },
 ]);
 // Ciclo real do Anjo da Morte: sexta 18:00 BRT (UTC-3) até segunda 00:00 BRT.
 export function angelCycleCountdown(now = new Date()) {
+  const brt = new Date(now.getTime() - 3 * 3600e3);
+  const day = brt.getUTCDay(), mins = brt.getUTCHours() * 60 + brt.getUTCMinutes();
+  const active = (day === 5 && mins >= 1080) || day === 6 || day === 0;
+  const target = new Date(brt);
+  if (active) { // próxima segunda 00:00 BRT
+    target.setUTCDate(target.getUTCDate() + ((8 - day) % 7 || 7));
+    target.setUTCHours(0, 0, 0, 0);
+  } else { // próxima sexta 18:00 BRT
+    target.setUTCDate(target.getUTCDate() + ((5 - day + 7) % 7 || (mins >= 1080 ? 7 : 0)));
+    target.setUTCHours(18, 0, 0, 0);
+    if (target <= brt) target.setUTCDate(target.getUTCDate() + 7);
+  }
+  return { active, seconds: Math.max(0, Math.floor((target - brt) / 1000)) };
+}
+// Janela proposta da caçada do Lobo das Cinzas: sexta 18:00 até domingo
+// 23:59 BRT. É desenho aguardando o servidor — a contagem não ativa evento
+// nem promete recompensa.
+export function ashWolfCycleCountdown(now = new Date()) {
   const brt = new Date(now.getTime() - 3 * 3600e3);
   const day = brt.getUTCDay(), mins = brt.getUTCHours() * 60 + brt.getUTCMinutes();
   const active = (day === 5 && mins >= 1080) || day === 6 || day === 0;
@@ -72,7 +96,11 @@ export function renderBenefitsCenter(el) {
   const tick = () => el.querySelectorAll("[data-countdown]").forEach(node => {
     if (node.dataset.countdown === "daily-reset")
       node.textContent = "Novo dia em " + formatCountdown(dailyResetCountdown());
-    else {
+    else if (node.dataset.countdown === "ash-wolf-cycle") {
+      const c = ashWolfCycleCountdown();
+      node.textContent = (c.active ? "Janela proposta termina em " : "Janela proposta começa em ")
+        + formatCountdown(c.seconds) + " · aguardando servidor";
+    } else {
       const c = angelCycleCountdown();
       node.textContent = (c.active ? "Termina em " : "Começa em ") + formatCountdown(c.seconds);
     }
