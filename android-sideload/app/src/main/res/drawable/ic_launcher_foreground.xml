@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One existing royal-king image, centered inside the Android adaptive-icon safe area (72 / 108 dp). -->
+<!-- Official Clash of Izzy shield icon (android/ic_launcher/coi-icone-1024.webp), full-bleed; shield sits inside the adaptive-icon safe area. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:width="72dp" android:height="72dp" android:gravity="center">
-        <bitmap android:src="@drawable/royal_king" android:gravity="fill" />
+    <item android:width="108dp" android:height="108dp" android:gravity="center">
+        <bitmap android:src="@drawable/coi_icon" android:gravity="fill" />
     </item>
 </layer-list>
