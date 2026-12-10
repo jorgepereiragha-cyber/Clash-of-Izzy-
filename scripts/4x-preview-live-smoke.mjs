@@ -190,6 +190,7 @@ try{
     peer={playerId:secondId,kingdomId:null,token:second.data?.token};
   }
   assert.equal(second.status,201,"Second synthetic player was not created");
+  assert.notStrictEqual(playerId, secondId, 'synthetic accounts A and B must have distinct player_ids');
   assert.ok(peer&&typeof peer.token==="string"&&peer.token!==gameToken,"Synthetic sessions must differ");
   const peerOwned=await db("SELECT id FROM kingdoms WHERE player_id=(SELECT id FROM players WHERE player_id=?)",[peer.playerId]);
   assert.equal(peerOwned.length,1);
@@ -212,6 +213,21 @@ try{
     check("two-realms-see-one-node",peerMap.status===200&&peerNode?.resource_type===node.resource_type&&
       Number.isSafeInteger(node.map_x)&&Number.isSafeInteger(node.map_y)&&
       peerNode.map_x===node.map_x&&peerNode.map_y===node.map_y);
+// [observability only, no behavior change]
+    // Emitir SOMENTE depois que a asserção C1 acima já passou.
+    // Uma linha por conta: label e kingdom são os da conta corrente da invocação.
+    (() => {
+        const safe = (v) => (v === undefined ? "undefined" : v === null ? "null" : v);
+        console.log(
+              `EVIDENCE_4X=C1=${safe(label)}` +
+          ` player_id=${safe(label === 'account-A' ? playerId : peer.playerId)}` +
+              ` kingdom=${safe(kingdomId)}` +
+              ` node_id=${safe(node?.id)}` +
+              ` resource_type=${safe(node?.resource_type)}` +
+              ` map_x=${safe(node?.map_x)}` +
+              ` map_y=${safe(node?.map_y)}`
+            );
+    })();
     const snapshot=(await db("SELECT id,current_resources,last_regen,occupied_by,reserved_by_rally FROM resource_nodes WHERE id=?",[node.id]))[0];
     assert.equal(snapshot.occupied_by,null);assert.equal(snapshot.reserved_by_rally,null);
     const requestId=randomUUID(),id=kingdomId+":"+requestId;
@@ -275,6 +291,18 @@ try{
       Number(afterClaim.balance)-Number(available.balance)===500&&
       afterOverflow.status===200&&remaining===4999500&&Number(receipt.total)+remaining===5000000&&
       militia((await game("/api/game/state")).data.state)===militia(beforeMarch));
+    // [observability only, no behavior change]
+    // Emitir SOMENTE depois que a asserção acima já passou.
+    // Nunca lançar; falha de observabilidade não pode virar falha de check.
+    (() => {
+      const safe = (v) => (v === undefined ? "undefined" : v === null ? "null" : v);
+      console.log(
+        `EVIDENCE_4X=C4=${safe(label)}` +
+        ` receipt_total=${safe(receipt.total)}` +
+        ` remaining=${safe(remaining)}` +
+        ` balance_delta=${safe(Number(afterClaim.balance)-Number(available.balance))}`
+      );
+    })();
     return {kingdomId,expeditionId:id,nodeId:node.id,credited:Number(receipt.total),remaining};
   }
   const firstProof=await collectFiveMillion({game,peerGame,kingdomId,label:"account-A"});
