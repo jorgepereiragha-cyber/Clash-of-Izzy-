@@ -24,7 +24,7 @@ test("Migrations seed prices once and never grant value without a confirmed purc
 test("Daily purchase guard is atomic in D1 and checks only approved orders from rolling last 24h",async()=>{
   const worker=await read("worker.js"),arena=await read("arena.html");
   assert.match(worker,/const dailyPurchase=kind==="vip_package"&&isDailyPackage\(item\.name\)/);
-  assert.match(worker,/SELECT \?,\?,\?,\?,\?,\?,'BRL',\?,\?,\?,\?,\? WHERE NOT EXISTS/);
+  assert.match(worker,/SELECT \?,\?,\?,\?,\?,\?,'BRL',\?,\?,\?,\?,\?,CURRENT_TIMESTAMP,'2026-12-10' WHERE NOT EXISTS/);
   assert.match(worker,/status='approved' AND COALESCE\(reviewed_at,created_at\)>=datetime\('now','-24 hours'\)/);
   assert.match(worker,/DAILY_PACKAGE_LIMIT/);
   assert.match(worker,/dailyLimitHours:DAILY_PACKAGE_COOLDOWN_HOURS/);
