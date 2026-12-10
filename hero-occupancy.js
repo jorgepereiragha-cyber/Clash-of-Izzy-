@@ -134,7 +134,11 @@ function sanitizeSnapshotGearResearch(rows) {
   return out;
 }
 export function heroSnapshotForDispatch(hero, equipmentRows, gearResearchRows) {
-  if (!hero || !isValidHeroKey(hero.hero_key)) return JSON.stringify({hero_key: null});
+  if (!hero || !isValidHeroKey(hero.hero_key)) {
+    const gearResearch = sanitizeSnapshotGearResearch(gearResearchRows);
+    // Pesquisas de equipamento são do reino, mesmo sem herói equipado.
+    return JSON.stringify(gearResearch.length ? {hero_key: null, gear_research: gearResearch} : {hero_key: null});
+  }
   const level = Math.max(1, Math.floor(Number(hero.level) || 1));
   const stars = Math.max(1, Math.floor(Number(hero.stars) || 1));
   const snapshot = {hero_key: hero.hero_key, level, stars, rarity: String(hero.rarity || "white")};
@@ -162,17 +166,19 @@ export function heroFromMarchSnapshot(snapshotJson, heroKey) {
   return hero;
 }
 
-// Equipamentos congelados no despacho: {equipment, gearResearch} ou null
-// quando o snapshot não traz equipamentos (legado ou herói sem equipamento
-// fotografado). O chamador usa a leitura viva nesses casos, como antes.
+// Somente SQL NULL identifica marcha legada e permite leitura viva.
+// Ausência de itens/pesquisa em um snapshot novo significa conjunto vazio.
+// Snapshot inválido não pode liberar bônus atuais na liquidação.
 export function heroGearFromSnapshot(snapshotJson) {
-  if (typeof snapshotJson !== "string" || !snapshotJson) return null;
+  if (snapshotJson == null) return null;
+  const empty = {equipment: [], gearResearch: []};
+  if (typeof snapshotJson !== "string" || !snapshotJson) return empty;
   let parsed;
-  try { parsed = JSON.parse(snapshotJson); } catch { return null; }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-  if (!Array.isArray(parsed.equipment)) return null;
+  try { parsed = JSON.parse(snapshotJson); } catch { return empty; }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return empty;
+  if (parsed.hero_key !== null && !isValidHeroKey(parsed.hero_key)) return empty;
   return {
-    equipment: sanitizeSnapshotEquipment(parsed.equipment),
+    equipment: parsed.hero_key === null ? [] : sanitizeSnapshotEquipment(parsed.equipment),
     gearResearch: sanitizeSnapshotGearResearch(parsed.gear_research),
   };
 }

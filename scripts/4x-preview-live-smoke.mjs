@@ -520,6 +520,24 @@ try{
       const rows=await db("SELECT he.item_key FROM hero_equipment he JOIN heroes h ON h.id=he.hero_id WHERE h.kingdom_id=? AND h.hero_key=?",[kingdomId,HERO]);
       return rows.map(row=>row.item_key);
     };
+    const researchLevels=async()=>Object.fromEntries((await db(
+      "SELECT research_key,level FROM research WHERE kingdom_id=? AND research_key IN ('military','defense')",[kingdomId]
+    )).map(row=>[row.research_key,Number(row.level)]));
+    const statKeys=["attack","defense","health"];
+    const researchMatches=(mods,snapshot,live)=>{
+      const rows=Object.fromEntries((snapshot.gear_research||[]).map(r=>[r.research_key,Number(r.level)]));
+      const expected={attack:Math.min(10,rows.gear_forging||0)*0.75,defense:Math.min(10,rows.gear_ward||0)*0.75,
+        health:Math.min(10,rows.gear_vitality||0)*0.5,critical:0};
+      const item=mods?.equipmentOnly,gear=mods?.equipment,r=mods?.research;
+      return !!(item&&gear&&r?.frozen?.equipment&&r?.live&&
+        !Object.hasOwn(r.live,"equipment")&&r.live.military?.level===(live.military||0)&&
+        r.live.defense?.level===(live.defense||0)&&
+        BONUS_KEYS.slice(0,3).every(k=>r.live.imperialScience?.[k]===mods.imperialScience?.[k]&&Number.isFinite(mods.imperialScience?.[k]))&&
+        [...statKeys,"critical"].every(k=>r.frozen.equipment[k]===expected[k]&&r.equipment?.[k]===expected[k])&&
+        statKeys.every(k=>Number.isFinite(item[k])&&Number.isFinite(gear[k])&&
+          Math.abs(gear[k]-Math.min(30,Number((item[k]+expected[k]).toFixed(2))))<=0.01)&&
+        Number.isFinite(item.critical)&&gear.critical===Math.min(15,item.critical));
+    };
     const marchRow=async id=>(await db("SELECT id,hero_key,hero_snapshot_json,status FROM marches WHERE id=? AND kingdom_id=?",[id,kingdomId]))[0];
     const settleMarch=async id=>{
       await db("UPDATE marches SET arrives_at='2000-01-01T00:00:00.000Z' WHERE id=? AND kingdom_id=? AND status='marching'",[id,kingdomId]);
@@ -562,8 +580,7 @@ try{
         assert.equal(freed.status,200,JSON.stringify(freed.data?.error));
       }
       // Setup legítimo: equipar a espada inicial ANTES do despacho. Sem
-      // equipamento no despacho o snapshot nasce sem a chave equipment e a
-      // liquidação relê o equipamento atual — a prova seria vazia.
+      // equipamento no despacho não há contribuição de item para comparar.
       const equip=await game("/api/game/action","POST",{type:"equipment_equip",itemId:SWORD,heroId:heroBefore.id});
       assert.equal(equip.status,200,JSON.stringify(equip.data?.error));
       assert.ok((await equippedItems()).includes(SWORD),"iron_sword not equipped before dispatch");
@@ -593,6 +610,7 @@ try{
       check("mutation-after-dispatch",postGear&&Number(postGear.attackPercent)<Number(preGear.attackPercent)&&
         heroAfterMutation.level===heroBefore.level&&(await marchRow(b1MarchId))?.status==="marching");
       // Liquidação: o bônus aplicado tem que ser o do snapshot, não o atual.
+      const live1=await researchLevels();
       assert.equal(await settleMarch(b1MarchId),true,"B1 march did not settle");
       const report1=await readBattleReport(b1TerritoryId);
       b1ReportId=report1.id;
@@ -611,13 +629,15 @@ try{
         Number(settledGear.defense)!==Number(postGear.defensePercent)||
         Number(settledGear.health)!==Number(postGear.healthPercent)||
         Number(settledGear.critical)!==Number(postGear.criticalChancePercent));
-      check("bonus-from-snapshot",heroMatchesSnapshot&&gearMatchesSnapshot&&(heroDiffersFromCurrent||gearDiffersFromCurrent));
+      check("bonus-from-snapshot",heroMatchesSnapshot&&gearMatchesSnapshot&&(heroDiffersFromCurrent||gearDiffersFromCurrent)&&
+        report1.replay.modifiers.equipmentOnly?.attack>0&&researchMatches(report1.replay.modifiers,snapshot1,live1));
       // Artefatos B1 lado a lado (só depois que as asserções passaram).
       (()=>{
         console.log(
           `EVIDENCE_4X=B1=march_id=${safe(b1MarchId)} territory_id=${safe(b1TerritoryId)} `+
           `snapshot=${safe(JSON.stringify(snapshot1))} `+
           `hero_after_mutation_level=${safe(heroAfterMutation.level)} hero_after_mutation_equipment=${safe(JSON.stringify(equipmentAfterMutation))} `+
+          `settlement_research=${safe(JSON.stringify(report1.replay.modifiers.research))} equipment_only=${safe(JSON.stringify(report1.replay.modifiers.equipmentOnly))} `+
           `settlement_hero=${safe(JSON.stringify(settledHero))} settlement_equipment=${safe(JSON.stringify(settledGear))} `+
           `settlement_attacker_power=${safe(report1.attackerPower)}`
         );
@@ -644,21 +664,23 @@ try{
       const heroMidMarch=await heroState();
       check("no-hero-assign-mid-march",heroMidMarch.assignedTo==null&&heroMidMarch.id===heroBeforeB2.id&&
         (await marchRow(b2MarchId))?.status==="marching");
+      const live2=await researchLevels();
       assert.equal(await settleMarch(b2MarchId),true,"B2 march did not settle");
       const report2=await readBattleReport(b2TerritoryId);
       b2ReportId=report2.id;
       const settledHero2=report2.replay?.modifiers?.hero||null;
       const settledGear2=report2.replay?.modifiers?.equipment||null;
       const settledMarch2=await marchRow(b2MarchId);
-      check("no-hero-bonus-zero",settledHero2&&BONUS_KEYS.every(k=>Number(settledHero2[k])===0)&&
-        settledGear2&&Number(settledGear2.attack)===0&&Number(settledGear2.defense)===0&&
-        Number(settledGear2.health)===0&&Number(settledGear2.critical)===0&&settledMarch2?.hero_key===null);
+      check("no-hero-bonus-zero",settledHero2&&BONUS_KEYS.every(k=>settledHero2[k]===0)&&
+        [...statKeys,"critical"].every(k=>report2.replay.modifiers.equipmentOnly?.[k]===0)&&
+        researchMatches(report2.replay.modifiers,snapshot2,live2)&&settledMarch2?.hero_key===null);
       // Artefatos B2 lado a lado (só depois que as asserções passaram).
       (()=>{
         console.log(
           `EVIDENCE_4X=B2=march_id=${safe(b2MarchId)} territory_id=${safe(b2TerritoryId)} `+
           `snapshot=${safe(JSON.stringify(snapshot2))} `+
           `hero_mid_march_level=${safe(heroMidMarch.level)} hero_mid_march_assigned_to=${safe(heroMidMarch.assignedTo)} `+
+          `settlement_research=${safe(JSON.stringify(report2.replay.modifiers.research))} equipment_only=${safe(JSON.stringify(report2.replay.modifiers.equipmentOnly))} `+
           `settlement_hero=${safe(JSON.stringify(settledHero2))} settlement_equipment=${safe(JSON.stringify(settledGear2))} `+
           `settlement_attacker_power=${safe(report2.attackerPower)}`
         );

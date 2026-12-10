@@ -742,6 +742,25 @@ test("actual beta Worker, D1 schema, invitation, kingdom and payment lock run lo
     assert.equal(newReports.length,1,"concurrent resolution creates exactly one battle report");
     const report=newReports[0];
     assert.equal(report.battle_type,"territory_pve");
+    const playback=await http(base,"/api/game/battle/replay?battle_id="+report.id,
+      {cookie:claimedCookie,bearer:second.data.token});
+    assert.equal(playback.status,200,"persisted battle replay is readable by attacker");
+    assert.equal(playback.data.replay.mode,"territory_pve");
+    const sources=playback.data.replay.modifiers;
+    assert.equal(typeof sources.research.live.military.level,"number");
+    assert.equal(typeof sources.research.live.defense.level,"number");
+    assert.equal(sources.research.equipment.critical,0);
+    assert.deepEqual(sources.research.frozen.equipment,sources.research.equipment);
+    assert.deepEqual(sources.research.live.imperialScience,sources.imperialScience);
+    assert.ok(!Object.hasOwn(sources.research.live,"equipment"));
+    for(const stat of ["attack","defense","health"]){
+      assert.ok(Number.isFinite(sources.equipmentOnly[stat]));
+      assert.ok(Number.isFinite(sources.research.equipment[stat]));
+      assert.ok(Math.abs(sources.equipment[stat]-
+        Math.min(30,Number((sources.equipmentOnly[stat]+sources.research.equipment[stat]).toFixed(2))))<=0.01);
+    }
+    assert.ok(Number.isFinite(sources.equipmentOnly.critical));
+    assert.equal(sources.equipment.critical,Math.min(15,sources.equipmentOnly.critical));
     const losses=JSON.parse(report.losses_json||"{}");
     const lost=Number(losses.militia||0);
     assert.ok(Number.isInteger(lost)&&lost>=0&&lost<=attackArmy);
