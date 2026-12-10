@@ -23,7 +23,7 @@ test("tela do Lorde: retrato pintado, slots laterais, poder e barras sem emoji",
   for (const rarity of ["comum","raro","epico","lendario"])
     assert.match(css, new RegExp("\\.coi-lord-slot--" + rarity + "\\{border-color:"));
   assert.match(css, /\.coi-lord-portrait\{[^}]*border:2px solid #e7be67/);
-  assert.match(sw, /clash-of-izzy-shell-v127/);
+  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)[1])>=127);
 });
 
 test("identidade do Lorde só aceita retrato pintado oficial do servidor", () => {

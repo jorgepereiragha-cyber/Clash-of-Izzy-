@@ -376,7 +376,7 @@
     }
     searchFocusApplied=true;
   }
-  function heroPortraitElement(hero){
+  function heroPortraitElement(hero,stage){
     const alt=hero.portrait_alt||hero.name||"Retrato de herói";
     const key=typeof hero.hero_key==="string"&&/^[a-z0-9_]+$/.test(hero.hero_key)?hero.hero_key:null;
     // Stable gameplay IDs are not necessarily the filenames of the original Izzy artwork.
@@ -418,6 +418,7 @@
       portrait.setAttribute("class","hero-roster-portrait");
       portrait.dataset.entityArtCategory="heroes";portrait.dataset.entityArtId=hero.hero_key;portrait.setAttribute("data-entity-art-existing","");
       portrait.setAttribute("viewBox","0 0 320 480");
+      portrait.setAttribute("preserveAspectRatio","xMidYMid slice");
       portrait.setAttribute("role","img");
       portrait.setAttribute("aria-label",alt);
       const use=document.createElementNS("http://www.w3.org/2000/svg","use");
@@ -428,13 +429,26 @@
       return portrait;
     };
     const suppliedPath=usesCatalogArt?hero.art:hero.portrait_webp;
-    if(!webp||suppliedPath!==webp)return svg();
+    // Sem retrato pintado oficial: silhueta gravada do herói em placa
+    // escura com selo honesto. Nunca emoji, nunca arte de outro herói.
+    const production=()=>{
+      if(stage){
+        stage.classList.add("is-production");
+        const seal=document.createElement("span");
+        seal.className="hero-roster-production";
+        seal.textContent="Retrato em produção";
+        stage.append(seal);
+      }
+      return svg();
+    };
+    if(!webp||suppliedPath!==webp)return production();
+    if(stage)stage.classList.add("is-painted");
     const img=document.createElement("img");
-    img.className="hero-roster-portrait";
+    img.className="hero-roster-portrait hero-painted-art";
     img.alt=alt;
     img.loading="lazy";
     img.decoding="async";
-    img.addEventListener("error",()=>img.replaceWith(svg()),{once:true});
+    img.addEventListener("error",()=>{stage?.classList.remove("is-painted");img.replaceWith(production());},{once:true});
     img.src=webp;
     return img;
   }
@@ -461,7 +475,19 @@
       if(hero.theme_key)card.dataset.heroTheme=String(hero.theme_key);
       if(hero.aura_key)card.dataset.heroAura=String(hero.aura_key);
       if(hero.rarity_key)card.dataset.heroRarity=String(hero.rarity_key);
-      const portrait=heroPortraitElement(hero);
+      const stage=document.createElement("div");
+      stage.className="hero-roster-stage";
+      const portrait=heroPortraitElement(hero,stage);
+      stage.append(portrait);
+      const shade=document.createElement("div");
+      shade.className="hero-roster-stage-shade";
+      shade.setAttribute("aria-hidden","true");
+      stage.append(shade);
+      const power=document.createElement("span");
+      power.className="hero-roster-power";
+      power.textContent="Poder \u00d7"+Number(hero.skill_power||1).toLocaleString("pt-BR",{maximumFractionDigits:1});
+      power.setAttribute("aria-label","Poder da habilidade "+(hero.skill||"do herói")+": "+power.textContent);
+      stage.append(power);
 
       const copy=document.createElement("div");
       copy.className="hero-roster-copy";
@@ -486,6 +512,10 @@
       stars.textContent="★".repeat(Math.max(1,Number(hero.stars)||1))+"☆".repeat(Math.max(0,Number(hero.max_stars||1)-Number(hero.stars||1)));
       stars.setAttribute("aria-label",Number(hero.stars||1)+" de "+Number(hero.max_stars||1)+" estrelas");
       meta.append(level,rarity,stars);
+      const stageCopy=document.createElement("div");
+      stageCopy.className="hero-roster-stage-copy";
+      stageCopy.append(name,title,meta);
+      stage.append(stageCopy);
 
       const stats=document.createElement("div");
       stats.className="hero-roster-stats";
@@ -499,7 +529,7 @@
       const bonuses=hero.combat_bonuses||{};
       const combat=document.createElement("p");
       combat.className="hero-roster-combat";
-      combat.textContent="Passivos de batalha: ATQ +"+Number(bonuses.attackPercent||0).toFixed(1)+
+      combat.textContent="B\u00f4nus de batalha \u00b7 ATQ +"+Number(bonuses.attackPercent||0).toFixed(1)+
         "% · DEF +"+Number(bonuses.defensePercent||0).toFixed(1)+
         "% · Vida +"+Number(bonuses.healthPercent||0).toFixed(1)+
         "% · Crítico +"+Number(bonuses.criticalChancePercent||0).toFixed(1)+"%";
@@ -513,7 +543,7 @@
       fragments.className="hero-roster-fragments";
       fragments.textContent="Fragmentos: "+Number(hero.fragments||0).toLocaleString("pt-BR")+
         (hero.fragments_to_next?" · Próxima estrela: "+hero.fragments_to_next:Number(hero.stars)>=Number(hero.max_stars)?" · Estrelas máximas":" · Evolução indisponível");
-      copy.append(name,title,origin,aura,meta,stats,combat,skill,fragments);
+      copy.append(origin,aura,stats,combat,skill,fragments);
       if(hero.talent){
         const talent=hero.talent,line=document.createElement("p");line.className="hero-roster-skill";
         const effects=[["Ataque",talent.attackPercent],["Defesa",talent.defensePercent],["Vida",talent.healthPercent],["Crítico",talent.criticalChancePercent]].filter(([,value])=>Number(value)>0).map(([label,value])=>label+" +"+Number(value).toFixed(2)+"%");
@@ -553,7 +583,7 @@
       });
       const details=document.createElement("div");
       details.append(copy,button);
-      card.append(portrait,details);
+      card.append(stage,details);
       root.append(card);
     }
     window.dispatchEvent(new Event("coi:entity-art-targets"));
