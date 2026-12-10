@@ -8,7 +8,7 @@ const end=worker.indexOf('}else if(type==="alliance_war_declare"){',start);
 const action=worker.slice(start,end);
 const insert=action.match(/prepare\("(INSERT INTO alliance_chat[^"]+)"\)/)?.[1];
 const prune=action.match(/prepare\("(DELETE FROM alliance_chat[^"]+)"\)/)?.[1];
-const read=worker.match(/prepare\("(SELECT c.id,c.message,c.created_at,k.kingdom_name FROM alliance_chat[^"]+)"\)/)?.[1];
+const read=worker.match(/prepare\("(SELECT c.id,c.kingdom_id,c.message,c.created_at,k.kingdom_name FROM alliance_chat[^"]+)"\)/)?.[1];
 test("alliance chat rejects stale membership in SQL and never prunes on failed send",()=>{
  assert.ok(insert&&prune&&read);
  const db=new DatabaseSync(":memory:");
