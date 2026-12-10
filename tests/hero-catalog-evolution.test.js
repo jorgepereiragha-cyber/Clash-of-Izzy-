@@ -129,10 +129,10 @@ test("retratos: os 4 mais fortes ligados, Iskaria e Orarya em produção", async
   assert.equal(resolveHeroPortrait(HERO_TEMPLATES.kael_sunwarden).webp, null);
   assert.equal(resolveHeroPortrait(HERO_TEMPLATES.kael_sunwarden).status, "em_producao");
   assert.equal(resolveHeroPortrait(null).webp, null);
-  // Contagem de retratos pintados no catálogo: 15 art + 8 portrait_webp.
+  // Contagem de retratos pintados no catálogo após os pacotes de arte do Jorge.
   const withArt = entries.filter(([, h]) => h.art || h.portrait_webp);
-  assert.equal(withArt.length, 23);
-  assert.equal(withArt.filter(([, h]) => h.status !== "design").length, 11);
+  assert.equal(withArt.length, 35);
+  assert.equal(withArt.filter(([, h]) => h.status !== "design").length, 23);
 });
 
 test("Lúmina está catalogada em desenho, fora do catálogo jogável", () => {

@@ -64,9 +64,11 @@ test("ícones pintados recortados nas peças certas do conjunto lendário", asyn
   // segue com símbolo próprio (espada não é martelo).
   assert.equal(byId.asgardian_greaves.art, "/assets/art/equipment/izzy-grevas-valquiria.webp");
   assert.match(byId.mjolnir_fragment.art, /legendary-forge\.svg/);
-  for (const id of ["coroa_izzy", "aegis_asgard", "valkyrie_charm", "escudo_guardiao"]) {
+  for (const id of ["coroa_izzy", "valkyrie_charm", "escudo_guardiao"]) {
     await assertLightWebp(byId[id].art, 40);
   }
+  // Égide ganhou peitoral pintado completo no pacote novo (512px).
+  await assertLightWebp(byId.aegis_asgard.art, 80);
 });
 
 test("fera na Caçada Selvagem e dragão das sombras no painel de dragões", async () => {

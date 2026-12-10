@@ -1010,6 +1010,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "purple",
     "type": "infantaria",
     "portrait": "eldoria-purple-32",
+    "portrait_webp": "/assets/art/heroes/izzy-draven-corsal.webp",
     "stats": {
       "hp": 4490,
       "attack": 763,
@@ -1221,6 +1222,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "arqueiro",
     "portrait": "eldoria-gold-44",
+    "portrait_webp": "/assets/art/heroes/izzy-lysandra-coronalume.webp",
     "stats": {
       "hp": 7420,
       "attack": 1269,

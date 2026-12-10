@@ -132,6 +132,14 @@ function el(tag, className, text) {
 }
 
 function artNode(piece, className) {
+  if (piece.art.endsWith(".webp")) {
+    const img = document.createElement("img");
+    img.src = piece.art;
+    img.alt = "";
+    img.loading = "lazy";
+    if (className) img.classList.add(className);
+    return img;
+  }
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 96 96");
   svg.setAttribute("aria-hidden", "true");

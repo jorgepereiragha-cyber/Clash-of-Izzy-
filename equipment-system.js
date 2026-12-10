@@ -399,7 +399,9 @@
       eldoria_purple_35:"izzy-eryon-coracaoruna",
       eldoria_blue_15:"izzy-ivar-ferronevoa",
       sekhmet_crimson_lioness:"izzy-sekhmet",
-      eldoria_purple_30:"izzy-vardek-solferro"
+      eldoria_purple_30:"izzy-vardek-solferro",
+      eldoria_purple_32:"izzy-draven-corsal",
+      eldoria_gold_44:"izzy-lysandra-coronalume"
     };
     // Only exact local catalog paths for original paintings present in this build.
     // This never adds heroes to inventory or changes their availability.
