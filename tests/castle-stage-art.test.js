@@ -41,5 +41,5 @@ test("tela do reino liga a arte de estágio com fallback e nome oficial", async 
     assert.ok(sw.includes('"' + art + '"'), "arte no cache do shell: " + art);
   }
   assert.ok(sw.includes('"/scripts/castle-stage-art.js"') && sw.includes('"/castle-catalog.js"'));
-  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]) >= 117, "cache renumerado acima de v116");
+  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]) > 120, "cache renumerado acima de v120");
 });
