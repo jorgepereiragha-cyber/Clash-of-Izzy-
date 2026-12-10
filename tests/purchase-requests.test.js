@@ -89,7 +89,8 @@ test("paid skin launch catalog exposes and accepts only the first six retained c
   const worker = await read("worker.js");
   assert.ok(worker.includes("INITIAL_PAID_SKIN_LIMIT = 6"));
   assert.ok(worker.includes('skin_edition:"initial",skin_limit:INITIAL_PAID_SKIN_LIMIT'));
-  assert.ok(worker.includes("WHERE id=? AND id IN (SELECT id FROM skins ORDER BY id LIMIT ?)"));
-  assert.ok(worker.includes("WHERE name=? AND id IN (SELECT id FROM skins ORDER BY id LIMIT ?)"));
+  assert.ok(worker.includes("WHERE id=? AND name IN (${PAID_SKIN_NAME_PLACEHOLDERS})"), "compra filtrada pela allowlist de nomes oficiais");
+  assert.ok(!worker.includes("FROM skins ORDER BY id LIMIT"), "seed genérico nunca vaza por ordem de id");
+  assert.ok(worker.includes("WHERE name=? AND name IN (${PAID_SKIN_NAME_PLACEHOLDERS})"));
   assert.ok(worker.includes("Esta skin está bloqueada para uma atualização futura."));
 });
