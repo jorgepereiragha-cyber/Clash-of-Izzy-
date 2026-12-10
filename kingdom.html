@@ -201,24 +201,35 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  </div>
  <p id="coiHudCastleSkin" class="coi-command-skin" hidden></p>
 </section>
-<details id="coiCommanderProfile" class="panel coi-commander-profile" hidden>
- <summary>Perfil do comandante</summary>
+<details id="coiCommanderProfile" class="panel coi-commander-profile coi-lord" hidden>
+ <summary>Lorde de Eldoria · Clash of Izzy Oficial</summary>
+ <div class="coi-lord-stage">
+  <ul class="coi-lord-slots" id="coiProfileGearLeft" aria-label="Equipamentos da esquerda"></ul>
+  <figure class="coi-lord-portrait">
+   <img id="coiLordPortrait" src="/assets/brand/izzy-king.webp" alt="Retrato pintado do Lorde de Eldoria" decoding="async">
+   <figcaption>
+    <strong id="coiLordName">Lorde de Eldoria</strong>
+    <small id="coiLordTitle">Clash of Izzy Oficial</small>
+    <span class="coi-lord-power" id="coiLordPower">Poder —</span>
+   </figcaption>
+  </figure>
+  <ul class="coi-lord-slots" id="coiProfileGearRight" aria-label="Equipamentos da direita"></ul>
+ </div>
  <div class="coi-profile-columns">
   <section aria-label="Progressão e energia">
    <h2 id="coiProfileLevel">Progressão</h2>
    <p id="coiProfileXp"></p>
-   <progress id="coiProfileXpBar" aria-label="Experiência neste nível" hidden></progress>
+   <progress id="coiProfileXpBar" class="coi-lord-bar coi-lord-bar--xp" aria-label="Experiência neste nível" hidden></progress>
    <p id="coiProfileStamina"></p>
-   <progress id="coiProfileStaminaBar" aria-label="Energia de caça" hidden></progress>
+   <progress id="coiProfileStaminaBar" class="coi-lord-bar coi-lord-bar--energy" aria-label="Energia de caça" hidden></progress>
   </section>
   <section aria-labelledby="coiProfilePowerHeading">
    <h2 id="coiProfilePowerHeading">Poder do reino</h2>
    <dl id="coiProfilePower"></dl>
   </section>
   <section aria-labelledby="coiProfileGearHeading">
-   <h2 id="coiProfileGearHeading">Equipamentos do herói ativo</h2>
-   <ul id="coiProfileGear"></ul>
-   <p id="coiProfileGearBonuses" hidden></p>
+   <h2 id="coiProfileGearHeading">Bônus dos equipamentos</h2>
+   <p class="coi-lord-gear-bonuses" id="coiProfileGearBonuses" hidden></p>
    <a href="/equipment-ui.html">Abrir a forja</a>
   </section>
  </div>

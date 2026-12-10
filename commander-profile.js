@@ -11,6 +11,19 @@ export const COMMANDER_GEAR_SLOTS = Object.freeze([
   { id: "insignia", label: "Insígnia", locked: true }
 ]);
 
+// Percentual real de cada peça: mesma conversão do agregado do servidor
+// (ataque/defesa /10, vida /25, crítico/marcha/produção já em %).
+function percentStats(stats) {
+  if (!stats || typeof stats !== "object") return {};
+  const divisors = { attack: 10, defense: 10, health: 25, critical: 1, march: 1, resourceBonus: 1 };
+  const out = {};
+  for (const [key, divisor] of Object.entries(divisors)) {
+    const value = Number(stats[key]);
+    if (Number.isFinite(value) && value > 0) out[key] = Number((value / divisor).toFixed(2));
+  }
+  return out;
+}
+
 export function commanderProfile({ progression, power, gear, gearBonuses, energyRow, now }) {
   const equipped = new Map(gear.map(item => [item.slot, item]));
   const energy = energyRow === undefined ? null : huntEnergyAt(energyRow, now);
@@ -35,7 +48,10 @@ export function commanderProfile({ progression, power, gear, gearBonuses, energy
     equippedSlots: COMMANDER_GEAR_SLOTS.map(slot => {
       const item = equipped.get(slot.id);
       return { id: slot.id, label: slot.label, locked: slot.locked === true,
-        item: item ? { id: item.id, name: item.name, level: item.level } : null };
+        item: item ? { id: item.id, name: item.name, level: item.level,
+          rarity: item.rarity ?? null, tierLabel: item.tierLabel ?? null,
+          enhancement: Number.isSafeInteger(item.enhancement) ? item.enhancement : 0,
+          percentStats: percentStats(item.stats) } : null };
     })
   };
 }

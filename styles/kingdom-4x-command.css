@@ -426,3 +426,28 @@
 .coi-mobile-dock a{font-size:11px;letter-spacing:.03em;color:#f7e7c2}
 .coi-mobile-dock .coi-dock-art{width:34px;height:31px;pointer-events:none;filter:drop-shadow(0 2px 3px #000a)}
 .coi-mobile-dock a:active,.coi-mobile-dock a:focus-visible{background:linear-gradient(180deg,#3a2d1c,#1c2c44);border-color:#f4d28e;color:#ffe9b8}
+
+/* Lorde em tela cheia: retrato pintado central, slots laterais por raridade */
+.coi-lord{background:radial-gradient(ellipse at 50% 0%,#2a2113,#0b1420 70%);border:2px solid #c49b59;box-shadow:inset 0 0 0 1px #e7be6755,0 0 24px #0009}
+.coi-lord-stage{display:grid;grid-template-columns:minmax(96px,1fr) minmax(150px,2fr) minmax(96px,1fr);gap:10px;align-items:stretch;margin:8px 0 14px}
+.coi-lord-portrait{margin:0;position:relative;border:2px solid #e7be67;border-radius:12px;overflow:hidden;box-shadow:0 0 18px #e7be6740;min-height:320px;background:#101924}
+.coi-lord-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 18%}
+.coi-lord-portrait figcaption{position:absolute;left:0;right:0;bottom:0;padding:28px 10px 10px;text-align:center;background:linear-gradient(180deg,transparent,#0b1420f2 55%)}
+.coi-lord-portrait figcaption strong{display:block;font-size:1.15rem;color:#f3d27a;letter-spacing:.03em}
+.coi-lord-portrait figcaption small{display:block;color:#d8e2ec}
+.coi-lord-power{display:inline-block;margin-top:6px;padding:3px 12px;border:1px solid #e7be67;border-radius:999px;color:#f3d27a;font-weight:900;font-variant-numeric:tabular-nums;background:#20180bd9}
+.coi-lord-slots{list-style:none;margin:0;padding:0;display:grid;grid-template-rows:repeat(4,1fr);gap:8px}
+.coi-lord-slot{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:8px;border-radius:10px;background:linear-gradient(160deg,#1a2636,#0d1622);border:2px solid #5b6b7d;min-width:0}
+.coi-lord-slot strong{font-size:.82rem;line-height:1.15;overflow-wrap:anywhere}
+.coi-lord-slot span{font-size:.72rem;color:#b9c7d6}
+.coi-lord-slot-percents{color:#f3d27a!important;font-weight:800;font-variant-numeric:tabular-nums}
+.coi-lord-slot--comum{border-color:#7d8a99}
+.coi-lord-slot--raro{border-color:#4f9be0;box-shadow:inset 0 0 12px #4f9be033}
+.coi-lord-slot--epico{border-color:#a888d7;box-shadow:inset 0 0 12px #a888d744}
+.coi-lord-slot--lendario{border-color:#e7be67;box-shadow:inset 0 0 14px #e7be6755,0 0 10px #e7be6733}
+.coi-lord-slot--vazio{opacity:.72;border-style:dashed}
+.coi-lord-bar{height:16px;border-radius:8px;overflow:hidden}
+.coi-lord-bar--xp{accent-color:#4f9be0}
+.coi-lord-bar--energy{accent-color:#58c472}
+.coi-lord-gear-bonuses{color:#f3d27a;font-weight:800}
+@media (max-width:560px){.coi-lord-stage{grid-template-columns:minmax(84px,1fr) minmax(128px,1.6fr) minmax(84px,1fr);gap:6px}.coi-lord-portrait{min-height:280px}.coi-lord-slot{padding:6px}}
