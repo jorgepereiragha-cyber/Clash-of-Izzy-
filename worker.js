@@ -23,7 +23,7 @@ import { ANGEL_DEATH_EVENT, getAngelDeathWeekendWindow, simulateAngelDeathAttack
 import { consumeRateLimit } from "./api-rate-limit.js";
 import { buildTrigramSearchQuery, fuzzyTokenDistance } from "./search-ranking.js";
 import { calculateQueueDurationSeconds } from "./kingdom-queue-rules.js";
-import {canEvolve,parseEvolutionQueueKey,evolutionQueueKey} from "./troop-catalog.js";
+import {canEvolve,parseEvolutionQueueKey,evolutionQueueKey,troopStats} from "./troop-catalog.js";
 import { cityLayoutConfig, moveCityBuilding, specialCityEnabled } from "./city-layout-rules.js";
 import { SPECIAL_CITY_CATALOG, positionSpecialCityBuilding } from "./city-special-buildings.js";
 import { advanced4xEnabled,calculateChainProduction,ensureIntermediateResources,upgradeIndustry } from "./intermediate-production.js";
@@ -572,7 +572,7 @@ async function recalculateKingdomStats(env,kingdomId){
 async function recalculateKingdomPower(env,kingdomId){
   const reads=await env.DB.batch([
     env.DB.prepare("SELECT building_type,level FROM kingdom_buildings WHERE kingdom_id=?").bind(kingdomId),
-    env.DB.prepare("SELECT unit_type,quantity FROM army_units WHERE kingdom_id=?").bind(kingdomId),
+    env.DB.prepare("SELECT unit_type,tier,quantity FROM army_units WHERE kingdom_id=?").bind(kingdomId),
     env.DB.prepare("SELECT research_key,level FROM research WHERE kingdom_id=?").bind(kingdomId),
     env.DB.prepare("SELECT level FROM heroes WHERE kingdom_id=?").bind(kingdomId),
     env.DB.prepare("SELECT level FROM dragons WHERE kingdom_id=?").bind(kingdomId),
@@ -584,7 +584,11 @@ async function recalculateKingdomPower(env,kingdomId){
   const weights={castle:100,barracks:30,farm:10,quarry:15,lumber_mill:10,iron_mine:15,market:12,academy:20,wall:50,hospital:15,watchtower:25,stable:30,archery_range:25,siege_workshop:40,embassy:15,warehouse:12};
   const sources={buildings:0,troops:0,research:0,heroes:0,dragons:(Number(dragon?.level)||0)*40,prestige:Math.max(0,Number(kingdom?.prestige)||0)*100,defenses:0};
   for(const row of buildings.results||[])sources.buildings+=Math.pow(Number(row.level)||0,2)*(weights[row.building_type]||10);
-  for(const row of troops.results||[])sources.troops+=(Number(row.quantity)||0)*(Number(UNITS[row.unit_type]?.power)||1);
+  for(const row of troops.results||[]){
+    const {unit_type:unitType,tier,quantity}=row;
+    if(!Object.hasOwn(UNITS,unitType)||!Number.isSafeInteger(tier)||tier<1||tier>19||!Number.isSafeInteger(quantity)||quantity<1)continue;
+    sources.troops+=quantity*troopStats(unitType,tier).powerPerUnit;
+  }
   for(const row of research.results||[])sources.research+=(Number(row.level)||0)*20;
   for(const row of heroes.results||[])sources.heroes+=(Number(row.level)||0)*25;
   if(advanced4xEnabled(env)){
