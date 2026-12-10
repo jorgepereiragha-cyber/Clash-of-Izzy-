@@ -27,10 +27,12 @@ export async function createSupportCheckout(request,env,ctx){
   if(body.__bodyError)return ctx.json({error:"Solicitação inválida."},400);
   const tier=String(body.tier||""), selected=SUPPORT_TIERS[tier],requestKey=String(body.requestKey||"");
   if(!selected || !/^[a-zA-Z0-9_-]{12,80}$/.test(requestKey))return ctx.json({error:"Opção de apoio ou chave da solicitação inválida."},400);
+  if(body.ageConfirmed!==true||body.termsAccepted!==true)
+    return ctx.json({error:"Confirme a maioridade e aceite os termos de compra para concluir.",code:"AGE_CONFIRMATION_REQUIRED"},400);
   const extRef="coi_support_"+crypto.randomUUID().replaceAll("-","");
   const idem=crypto.randomUUID();
-  await env.DB.prepare(`INSERT OR IGNORE INTO support_orders(player_id,tier,amount_cents,request_key,external_reference,idempotency_key)
-    SELECT id,?,?,?,?,? FROM players WHERE player_id=?`)
+  await env.DB.prepare(`INSERT OR IGNORE INTO support_orders(player_id,tier,amount_cents,request_key,external_reference,idempotency_key,age_confirmed_at,terms_version)
+    SELECT id,?,?,?,?,?,CURRENT_TIMESTAMP,'2026-12-10' FROM players WHERE player_id=?`)
     .bind(tier,selected.amountCents,requestKey,extRef,idem,playerId).run();
   const row=await env.DB.prepare(`SELECT s.* FROM support_orders s JOIN players p ON p.id=s.player_id WHERE p.player_id=? AND s.request_key=?`).bind(playerId,requestKey).first();
   if(!row)return ctx.json({error:"Não foi possível identificar o reino."},404);
@@ -80,6 +82,28 @@ export async function finalizeSupportOrder(env,orderId,providerOrder,ctx){
   const order=await env.DB.prepare(`SELECT * FROM support_orders WHERE mp_order_id=? AND external_reference=?`)
     .bind(orderId,String(providerOrder.external_reference||"")).first();
   if(!order)return ctx.json({received:true,ignored:true});
+  const reversalStatus=String(providerOrder.status||"").toLowerCase();
+  const reversalPayments=Array.isArray(providerOrder.transactions?.payments)?providerOrder.transactions.payments:[];
+  const reversalKind=reversalStatus==="charged_back"||reversalPayments.some(p=>String(p.status||"").toLowerCase()==="charged_back")
+    ?"charged_back"
+    :reversalStatus==="refunded"||reversalPayments.some(p=>String(p.status||"").toLowerCase()==="refunded")||cents(providerOrder.total_refunded_amount)>=Number(order.amount_cents)
+      ?"refunded"
+      :["cancelled","canceled","expired"].includes(reversalStatus)?"cancelled":null;
+  if(reversalKind){
+    if(order.status==="approved"||(order.status==="pending"&&reversalKind==="cancelled")){
+      await env.DB.batch([
+        env.DB.prepare(`INSERT OR IGNORE INTO payment_reversals(provider,provider_order_id,support_order_id,kind,amount_cents,status_detail)
+          VALUES('mercadopago',?,?,?,?,?)`)
+          .bind(orderId,order.id,reversalKind,Number(order.amount_cents),String(providerOrder.status_detail||reversalStatus).slice(0,200)),
+        env.DB.prepare(`UPDATE support_orders SET status=?,refunded_at=CURRENT_TIMESTAMP,refund_reason=?,mp_payment_status=?
+          WHERE id=? AND status IN ('approved','pending') AND EXISTS(SELECT 1 FROM payment_reversals WHERE provider='mercadopago' AND provider_order_id=? AND revoked_at IS NULL)`)
+          .bind(reversalKind,reversalKind,reversalStatus.slice(0,80),order.id,orderId),
+        env.DB.prepare(`UPDATE payment_reversals SET revoked_at=CURRENT_TIMESTAMP
+          WHERE provider='mercadopago' AND provider_order_id=? AND revoked_at IS NULL`).bind(orderId)
+      ]);
+    }
+    return ctx.json({received:true,reversed:true,kind:reversalKind});
+  }
   if(order.status==="approved")return ctx.json({received:true,processed:true,reused:true});
   const payments=Array.isArray(providerOrder.transactions?.payments)?providerOrder.transactions.payments:[];
   const approved=payments.filter(p=>["processed","approved"].includes(String(p.status||"").toLowerCase())&&cents(p.paid_amount??p.amount)>0);
