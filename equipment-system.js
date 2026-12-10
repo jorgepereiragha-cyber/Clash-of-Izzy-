@@ -553,6 +553,29 @@
       });
       const details=document.createElement("div");
       details.append(copy,button);
+      const inspect=document.createElement("button");
+      inspect.type="button";inspect.className="hero-roster-inspect";
+      inspect.textContent="Ver ficha do herói";
+      inspect.addEventListener("click",()=>{
+        if(typeof HTMLDialogElement==="undefined"||!HTMLDialogElement.prototype.showModal)return;
+        const dialog=document.createElement("dialog");
+        dialog.className="hero-detail-dialog";
+        dialog.setAttribute("aria-label","Ficha: "+name.textContent);
+        if(card.dataset.heroRarity)dialog.dataset.heroRarity=card.dataset.heroRarity;
+        const close=document.createElement("button");
+        close.type="button";close.className="hero-detail-close";close.textContent="Fechar ficha";
+        const artwork=portrait.cloneNode(true);
+        const info=copy.cloneNode(true);
+        // Ficha somente leitura: nunca duplicar ações, IDs ou eventos da coleção.
+        info.querySelectorAll("button,input,select,textarea,a").forEach(node=>node.remove());
+        for(const element of [artwork,info,...artwork.querySelectorAll("[id]"),...info.querySelectorAll("[id]")])element.removeAttribute("id");
+        dialog.append(close,artwork,info);
+        close.addEventListener("click",()=>dialog.close());
+        dialog.addEventListener("close",()=>{dialog.remove();if(inspect.isConnected)inspect.focus();},{once:true});
+        document.body.append(dialog);
+        try{dialog.showModal();close.focus();}catch{dialog.remove();inspect.focus();}
+      });
+      if(typeof HTMLDialogElement!=="undefined"&&HTMLDialogElement.prototype.showModal)details.append(inspect);
       card.append(portrait,details);
       root.append(card);
     }
