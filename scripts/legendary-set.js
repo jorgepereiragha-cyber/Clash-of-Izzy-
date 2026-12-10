@@ -36,7 +36,7 @@ export const LEGENDARY_PIECES = Object.freeze([
   }),
   Object.freeze({
     order: 3, id: "asgardian_greaves", name: "Grevas da Valquíria", slot: "Botas", status: "servidor",
-    art: "/assets/art/eldoria/legendary-forge.svg#asgardian_greaves",
+    art: "/assets/art/equipment/izzy-grevas-valquiria.webp",
     epithet: "Ataque, defesa e mobilidade nas marchas de Eldoria.",
     base: Object.freeze({ attack: 4, defense: 8, health: 30, march: 1.5 }),
   }),

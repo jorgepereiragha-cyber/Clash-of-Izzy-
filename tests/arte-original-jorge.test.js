@@ -60,9 +60,9 @@ test("ícones pintados recortados nas peças certas do conjunto lendário", asyn
   assert.equal(byId.aegis_asgard.art, "/assets/art/equipment/izzy-egide-asgard.webp");
   assert.equal(byId.valkyrie_charm.art, "/assets/art/equipment/izzy-talisma-valquirias.webp");
   assert.equal(byId.escudo_guardiao.art, "/assets/art/equipment/izzy-escudo-guardiao.webp");
-  // Grevas e Mjölnir não têm ícone correspondente nas folhas: mantêm o
-  // símbolo próprio, sem reutilizar arte com identidade errada.
-  assert.match(byId.asgardian_greaves.art, /legendary-forge\.svg/);
+  // Grevas ganharam arte pintada na folha do pacote completo; Mjölnir
+  // segue com símbolo próprio (espada não é martelo).
+  assert.equal(byId.asgardian_greaves.art, "/assets/art/equipment/izzy-grevas-valquiria.webp");
   assert.match(byId.mjolnir_fragment.art, /legendary-forge\.svg/);
   for (const id of ["coroa_izzy", "aegis_asgard", "valkyrie_charm", "escudo_guardiao"]) {
     await assertLightWebp(byId[id].art, 40);

@@ -95,8 +95,8 @@ export const FACTION_CITY_STYLES = Object.freeze([
     description:
       "Torres gêmeas em cada estrada, sinos de bronze e patrulhas que nunca dormem. Defesa alta e marcha firme: o reino inteiro sob um só olhar.",
     crest: "brasao-portao",
-    art: "/assets/art/skins/izzy-conjunto-portoes-ishtar.webp",
-    artAlt: "Arte oficial do conjunto dos Portões",
+    art: "/assets/art/castle/izzy-cidade-guardioes-portoes.webp",
+    artAlt: "Cidade muralhada de torres azuis sobre o penhasco, portão vigiado e cachoeiras",
     palette: Object.freeze({ primary: "#8c6a4a", deep: "#3d2a16", accent: "#e8cfa0" }),
     bonuses: bonuses(0.8, 1.4, 1.0, 0.6, 1.6),
     priceDiamonds: 4000,

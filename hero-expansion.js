@@ -717,6 +717,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "infantaria",
     "portrait": "eldoria-blue-15",
+    "portrait_webp": "/assets/art/heroes/izzy-ivar-ferronevoa.webp",
     "stats": {
       "hp": 1720,
       "attack": 267,
@@ -973,6 +974,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "purple",
     "type": "infantaria",
     "portrait": "eldoria-purple-30",
+    "portrait_webp": "/assets/art/heroes/izzy-vardek-solferro.webp",
     "stats": {
       "hp": 4360,
       "attack": 739,
@@ -990,6 +992,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "purple",
     "type": "cavalaria",
     "portrait": "eldoria-purple-31",
+    "portrait_webp": "/assets/art/heroes/izzy-sylena-dragonave.webp",
     "stats": {
       "hp": 4365,
       "attack": 791,
@@ -1058,6 +1061,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "purple",
     "type": "infantaria",
     "portrait": "eldoria-purple-35",
+    "portrait_webp": "/assets/art/heroes/izzy-eryon-coracaoruna.webp",
     "stats": {
       "hp": 4360,
       "attack": 715,
@@ -1199,6 +1203,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "infantaria",
     "portrait": "eldoria-gold-43",
+    "portrait_webp": "/assets/art/heroes/izzy-caldor-lendaurora.webp",
     "stats": {
       "hp": 7555,
       "attack": 1187,
