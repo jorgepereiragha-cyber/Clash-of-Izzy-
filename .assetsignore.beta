@@ -41,6 +41,7 @@ portal-worker.js
 angel-death-event.js
 api-rate-limit.js
 beta-access.js
+capacity-synthetic.js
 battle-replay.js
 email-system.js
 kingdom-queue-rules.js

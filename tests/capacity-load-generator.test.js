@@ -26,9 +26,16 @@ test("non-loopback targets require isolated-beta confirmation; loopback does not
   assert.throws(
     () => parseCapacityLoadConfig({CAPACITY_TARGET_BASE_URL: "https://clash-of-izzy-beta.jorgepereiragha.workers.dev"}),
     /CAPACITY_CONFIRM_ISOLATED_BETA/);
+  assert.throws(
+    () => parseCapacityLoadConfig({
+      CAPACITY_TARGET_BASE_URL: "https://clash-of-izzy-beta.jorgepereiragha.workers.dev",
+      CAPACITY_CONFIRM_ISOLATED_BETA: "true",
+    }),
+    /invite-only/);
   const beta = parseCapacityLoadConfig({
     CAPACITY_TARGET_BASE_URL: "https://clash-of-izzy-beta.jorgepereiragha.workers.dev",
     CAPACITY_CONFIRM_ISOLATED_BETA: "true",
+    CAPACITY_BETA_INVITE_CODE: "IZZY-" + "A".repeat(20),
   });
   assert.equal(assertTargetAllowed(beta), true);
   const local = parseCapacityLoadConfig({CAPACITY_TARGET_BASE_URL: "http://127.0.0.1:8787"});
@@ -58,6 +65,11 @@ async function simulatedGame(t) {
     req.on("data", c => raw += c);
     req.on("end", () => {
       const body = raw ? JSON.parse(raw) : {};
+      if (req.url === "/api/health") {
+        return send(200, {ok: true, status: "ready", releaseSha: SHA,
+          capacitySyntheticEnabled: true,
+          commercialReadiness: {salesDisabled: true, mercadoPagoDisabled: true, nubankPixDisabled: true}});
+      }
       if (req.url === "/api/game/start") {
         nextId += 1;
         const id = "izzy_" + nextId.toString(16).padStart(32, "0");
@@ -65,10 +77,11 @@ async function simulatedGame(t) {
       }
       if (req.url === "/api/game/state") return send(200, {state: {ok: true}});
       if (req.url === "/api/realtime/eldoria/ticket") return send(201, {ticket: "t"});
-      if (req.url === "/api/game/action" && body.type === "mail_claim") {
-        if (claimed.has(body.mailId)) return send(409, {error: "already claimed"});
-        claimed.add(body.mailId);
-        return send(200, {success: true});
+      if (req.url === "/api/game/daily-reward") {
+        const who = req.headers.authorization || "";
+        if (claimed.has(who)) return send(409, {error: "already claimed"});
+        claimed.add(who);
+        return send(201, {success: true, claimed: true});
       }
       if (req.url === "/api/game/action") return send(200, {success: true});
       return send(404, {error: "not found"});

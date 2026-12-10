@@ -70,6 +70,7 @@ import { handleWelcomePackage, handleFounderSkin, isFounderSkinActive, FOUNDER_B
 import {PAID_CASTLE_SKIN_NAMES,skinByName} from "./skin-catalog.js";
 import { createSupportCheckout } from "./support-orders.js";
 import { betaAccessGuard, betaMaintenanceEnabled, betaMaintenanceResponse } from "./beta-access.js";
+import { capacitySyntheticConfigured, capacitySyntheticRun, CAPACITY_SYNTHETIC_EVENT, CAPACITY_START_LIMIT_PER_HOUR, CAPACITY_ACTION_LIMIT_PER_MINUTE } from "./capacity-synthetic.js";
 import { productionWindow } from "./production-clock.js";
 import {activateCastleShield,castleShieldState,castleShieldsEnabled,containsCastleShield} from "./castle-shield.js";
 
@@ -2747,7 +2748,7 @@ async function handleFetch(request,env){
     const ready=checks.database&&checks.session&&checks.schema;
     // Contrato de lançamento: o APK só pode ser publicado após esta versão de Eldoria estar ativa.
     // O Worker antigo não expõe o marcador e não deve passar no gate de release.
-    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers,maintenance:betaMaintenanceEnabled(env)}:{}),...(env.ENVIRONMENT==="production"||env.ENVIRONMENT==="preview"?{maintenance:deploymentMaintenanceEnabled(env)}:{}),androidApiContract:"eldoria-android-v1",releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?env.ELDORIA_RELEASE_SHA:null,commercialReadiness:{salesDisabled:env.COMMERCIAL_SALES_ENABLED==="false",mercadoPagoDisabled:env.MP_PAYMENTS_ENABLED==="false",nubankPixDisabled:env.NUBANK_PIX_ENABLED==="false"},gameplayReadiness:{advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),expeditionDispatch:expeditionDispatchEnabled(env),expeditionOverflow:ready&&expeditionOverflowAccessEnabled(env)&&expeditionOverflowSettlementEnabled(env)&&checks.overflowSchema===true,monsterHunts:ready&&worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&Boolean(env.ELDORIA_ROOM)}},ready?200:503);
+    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers,maintenance:betaMaintenanceEnabled(env)}:{}),...(env.ENVIRONMENT==="production"||env.ENVIRONMENT==="preview"?{maintenance:deploymentMaintenanceEnabled(env)}:{}),androidApiContract:"eldoria-android-v1",releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?env.ELDORIA_RELEASE_SHA:null,capacitySyntheticEnabled:capacitySyntheticConfigured(env),commercialReadiness:{salesDisabled:env.COMMERCIAL_SALES_ENABLED==="false",mercadoPagoDisabled:env.MP_PAYMENTS_ENABLED==="false",nubankPixDisabled:env.NUBANK_PIX_ENABLED==="false"},gameplayReadiness:{advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),expeditionDispatch:expeditionDispatchEnabled(env),expeditionOverflow:ready&&expeditionOverflowAccessEnabled(env)&&expeditionOverflowSettlementEnabled(env)&&checks.overflowSchema===true,monsterHunts:ready&&worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&Boolean(env.ELDORIA_ROOM)}},ready?200:503);
   }
   // Contadores publicos verificaveis nao devem depender de tabelas comerciais opcionais.
   // As consultas de contadores são SELECTs; o limitador de taxa existente pode persistir seu estado.
@@ -2917,13 +2918,27 @@ async function handleFetch(request,env){
         }
       }
       // Only unauthenticated/new-realm creation consumes the shared IP quota.
+      // An authorized synthetic capacity run (isolated beta only, payments
+      // disabled, exact run secret) uses a bounded per-run quota instead:
+      // 20/hour/IP would make the 900 CCU proof impossible by construction.
+      const capacityRun=capacitySyntheticRun(request,env);
       const ip=request.headers.get("CF-Connecting-IP")||"unknown";
-      const limited=await rateLimitDecision(env,"game-start-ip",ip,20,3600);
+      const limited=capacityRun
+        ?await rateLimitDecision(env,"capacity-start-run",capacityRun.runId,CAPACITY_START_LIMIT_PER_HOUR,3600)
+        :await rateLimitDecision(env,"game-start-ip",ip,20,3600);
       if(limited)return limited;
       const startBody=await readBody(request,4096);
       if(startBody.__bodyError)return json({error:"Solicitação de criação de reino inválida."},startBody.__bodyError==="payload_too_large"?413:400);
       const playerId="izzy_"+crypto.randomUUID().replace(/-/g,"");
       await ensureKingdom(env,playerId);
+      if(capacityRun){
+        // Marker for the SQL receipt: synthetic accounts are countable and
+        // removable by run id, never mixed with real beta players.
+        await env.DB.prepare(
+          "INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) "+
+          "SELECT k.id,?,? FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?"
+        ).bind(CAPACITY_SYNTHETIC_EVENT,JSON.stringify({runId:capacityRun.runId,generatorId:capacityRun.generatorId}),playerId).run();
+      }
       let referralRecorded=false;
       const referrerCode=String(startBody.referrer_code||"").trim();
       if(/^izzy_[a-f0-9]{32}$/.test(referrerCode)&&referrerCode!==playerId){
@@ -2940,7 +2955,7 @@ async function handleFetch(request,env){
         }
       }
       const token=await sign({sub:playerId,scope:"game",exp:Math.floor(Date.now()/1000)+60*60*24*365},env.SESSION_SECRET);
-      return json({token,state:await gameState(env,playerId),referral_recorded:referralRecorded},201);
+      return json({token,state:await gameState(env,playerId),referral_recorded:referralRecorded,...(capacityRun?{capacityRun:capacityRun.runId}:{})},201);
     }catch(e){console.error("game_start_failed",String(e?.message||e));return json({error:"Não foi possível fundar o reino. Verifique a configuração e as migrações do banco."},503)}
   }
   if(url.pathname==="/api/store/payment-methods"&&request.method==="GET")return json({mercadoPago:env.MP_PAYMENTS_ENABLED==="true"&&Boolean(env.MP_ACCESS_TOKEN&&env.MP_WEBHOOK_SECRET),nubankPix:nubankPixReady(env)});
@@ -3436,7 +3451,12 @@ async function handleFetch(request,env){
         const playerLimit=await rateLimitDecision(env,"game-action-player",playerId,120,60);
         if(playerLimit)return playerLimit;
         const ip=request.headers.get("CF-Connecting-IP")||"unknown";
-        const networkLimit=await rateLimitDecision(env,"game-action-network",ip,600,60);
+        // Synthetic capacity runs swap the per-IP network quota for a bounded
+        // per-run quota (beta only); the per-player limit above is unchanged.
+        const capacityRun=capacitySyntheticRun(request,env);
+        const networkLimit=capacityRun
+          ?await rateLimitDecision(env,"capacity-action-run",capacityRun.runId,CAPACITY_ACTION_LIMIT_PER_MINUTE,60)
+          :await rateLimitDecision(env,"game-action-network",ip,600,60);
         if(networkLimit)return networkLimit;
       }
       if(url.pathname==="/api/game/alliance/chat"){
