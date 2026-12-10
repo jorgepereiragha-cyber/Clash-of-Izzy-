@@ -129,15 +129,35 @@
   <script src="/scripts/pwa-runtime.js" defer></script>
   <script src="/market.js" type="module"></script>
   <script type="module">
-    import { vipShopView } from "/vip-shop-catalog.js";
-    const view = vipShopView();
+    import { vipShowcase } from "/vip-shop-catalog.js";
+    const view = vipShowcase();
     const el = document.getElementById("vip-catalog");
-    if (el && !view.purchaseAvailable) {
-      const c = view.counts;
-      el.innerHTML = "<p class=\"empty-state\">Vitrine — nenhuma compra disponível. "
-        + c.heroes + " heróis · " + c.dragons + " dragões · "
-        + c.skinPieces + " peças de conjuntos de panteão · "
-        + c.castleSkins + " skins de castelo · " + c.equipment + " equipamentos.</p>";
+    if (el) {
+      const pct = (stats) => Object.entries(stats || {})
+        .map(([k, v]) => ({attack:"ATQ",defense:"DEF",health:"Vida",critical:"Crítico",march:"Marcha",resourceBonus:"Produção"}[k] || k)
+          + " +" + Number(v).toLocaleString("pt-BR") + "%").join(" · ");
+      const card = (title, sub, badge) => {
+        const article = document.createElement("article");
+        article.className = "market-card vip-showcase-card";
+        const h = document.createElement("h3"); h.textContent = title;
+        const p = document.createElement("p"); p.textContent = sub;
+        const seal = document.createElement("span"); seal.className = "vip-seal"; seal.textContent = badge;
+        article.append(h, p, seal);
+        return article;
+      };
+      const cards = [];
+      for (const hero of view.heroes) {
+        cards.push(card(hero.name + " · " + hero.title,
+          hero.skill + " · Poder ×" + Number(hero.skillPower).toLocaleString("pt-BR")
+            + " · VIP " + hero.vipTier,
+          hero.status === "em_producao" ? "Em produção" : "Vitrine · vendas desligadas"));
+      }
+      for (const item of view.equipment) {
+        cards.push(card(item.name,
+          (item.percentStats ? pct(item.percentStats) : item.bonus) + " · VIP " + item.vipTier,
+          item.status === "em_producao" ? "Em produção" : "Vitrine · vendas desligadas"));
+      }
+      el.replaceChildren(...cards);
     }
   </script>
   <script src="/navigation.js" defer></script>
