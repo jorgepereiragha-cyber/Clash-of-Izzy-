@@ -83,7 +83,9 @@ export function canonicalHistory(files) {
   const baseline = expected.filter(name => name.slice(0,4) <= "0053" && !PREVIEW_EXCLUDED.has(name));
   const candidate = expected.filter(name => name.slice(0,4) > "0053" &&
     !PREVIEW_EXCLUDED.has(name) && name !== PREVIEW_EXTENSION);
-  if (![7,8,9,10,11,12].includes(candidate.length) || !sameOrder(candidate,CANDIDATE.slice(0,candidate.length))) {
+  // Reviewed candidate lengths grow one per candidate migration: 12 ends at
+  // 0069 (summon idempotency), 13 ends at 0070 (march hero snapshot).
+  if (![7,8,9,10,11,12,13].includes(candidate.length) || !sameOrder(candidate,CANDIDATE.slice(0,candidate.length))) {
     throw new Error("Unreviewed Preview candidate migration profile.");
   }
   return [...baseline, PREVIEW_EXTENSION, ...candidate];
