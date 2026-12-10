@@ -1,9 +1,9 @@
 import {test,expect} from "@playwright/test";
-const assets = {city:"izzy-city.webp",world:"izzy-worldmap.webp",heroes:"izzy-hero.webp",throne:"izzy-king.webp"};
+const assets = {city:"/assets/brand/izzy-city.webp",world:"/assets/art/maps/izzy-mapa-mundo-soberano.webp",heroes:"/assets/brand/izzy-hero.webp",throne:"/assets/brand/izzy-king.webp"};
 async function hasArt(page, locator, id) {
   await expect(locator).toBeVisible();
   await expect(locator).toHaveCSS("background-image",new RegExp(assets[id]));
-  expect(await page.evaluate(name=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img.naturalWidth>0);img.onerror=()=>resolve(false);img.src='/assets/brand/'+name;}),assets[id])).toBe(true);
+  expect(await page.evaluate(name=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img.naturalWidth>0);img.onerror=()=>resolve(false);img.src=name;}),assets[id])).toBe(true);
 }
 // Keep the same loaded-state assertions at all supported mobile widths.
 for (const [width,height] of [[360,760],[390,844],[430,932]]) {
