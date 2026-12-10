@@ -7,7 +7,7 @@ const prefix = "https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases
 const apk = "clash-of-izzy-android.apk";
 const digest = "sha256:" + "a".repeat(64);
 
-test("Android: marketing homepage promotes gated APK, not browser gameplay", async ({ page }) => {
+test("Android: marketing homepage promotes gated APK with official browser and portal links", async ({ page }) => {
   await page.route(releases, route => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }));
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
@@ -30,7 +30,8 @@ test("Android: marketing homepage promotes gated APK, not browser gameplay", asy
     await expect(button).toHaveAttribute("aria-disabled", "true");
     await expect(button).not.toHaveAttribute("href", /./);
   }
-  await expect(page.locator("#play-browser,a[href*='kingdom.html']")).toHaveCount(0);
+  await expect(page.locator("a[href$='/kingdom.html']")).toHaveCount(1);
+  await expect(page.locator("a[href$='/portal']")).toHaveCount(1);
   await expect(page.locator(".feature-card,.gallery-grid,.shot-placeholder")).toHaveCount(0);
   await expect(page.locator("details, .share-row, a[href='/apoie.html']")).toHaveCount(0);
   await expect(page.getByText("O APK oficial ainda não está disponível")).toBeVisible();
