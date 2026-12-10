@@ -35,7 +35,7 @@ const CANDIDATE = [
   "0060_new_player_founder.sql", "0061_vip_promotion_50.sql", "0062_troop_tiers_t11_t19.sql",
   "0064_founder_eligibility_start.sql", "0065_march_scheduler_retry.sql",
   "0066_monster_hunt_ladder_checks.sql", "0067_map_exploration_claims.sql",
-  "0068_hero_occupancy.sql", "0069_hero_summon_idempotency.sql", "0070_march_hero_snapshot.sql"
+  "0068_hero_occupancy.sql", "0069_hero_summon_idempotency.sql"
 ];
 const sameOrder = (a,b) => a.length === b.length && a.every((name,index) => name === b[index]);
 const sameSet = (a,b) => a.length === b.length && new Set(a).size === a.length &&
