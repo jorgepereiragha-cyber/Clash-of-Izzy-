@@ -131,15 +131,25 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // This small native splash prevents a blank screen before WebView has painted.
+        // Official Clash of Izzy entry art (android/splash/coi-splash-1152.webp),
+        // bundled locally: castle and throne splash behind the loading panel.
         // Assets stay local; no additional network requests or WebGL contexts.
+        ImageView splashArt = new ImageView(this);
+        splashArt.setImageResource(R.drawable.coi_splash);
+        splashArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        splashArt.setContentDescription("Castelo e trono do reino de Clash of Izzy ao amanhecer");
+        root.addView(splashArt, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // This small native splash prevents a blank screen before WebView has painted.
         loadingPanel = new LinearLayout(this);
         loadingPanel.setOrientation(LinearLayout.VERTICAL);
         loadingPanel.setGravity(Gravity.CENTER);
         loadingPanel.setPadding(dp(30), dp(24), dp(30), dp(24));
         GradientDrawable loadingGradient = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] { Color.rgb(3, 13, 32), Color.rgb(15, 49, 103), Color.rgb(4, 17, 36) });
+                new int[] { Color.argb(120, 3, 13, 32), Color.argb(90, 15, 49, 103), Color.argb(205, 4, 17, 36) });
         loadingPanel.setBackground(loadingGradient);
 
         TextView royalOverline = new TextView(this);
@@ -162,8 +172,8 @@ public final class MainActivity extends Activity {
         royalFrame.setPadding(dp(7), dp(7), dp(7), dp(7));
         royalFrame.setBackground(emblemBorder);
         ImageView heroEmblem = new ImageView(this);
-        heroEmblem.setImageResource(R.drawable.royal_king);
-        heroEmblem.setContentDescription("Rei guerreiro do Clash of Izzy com espada, coroa e brasão dourado");
+        heroEmblem.setImageResource(R.drawable.coi_icon);
+        heroEmblem.setContentDescription("Brasão oficial do Clash of Izzy: escudo dourado com leão e coroa");
         heroEmblem.setScaleType(ImageView.ScaleType.FIT_CENTER);
         heroEmblem.setAdjustViewBounds(true);
         heroEmblem.setPadding(dp(5), dp(5), dp(5), dp(5));
@@ -446,7 +456,7 @@ public final class MainActivity extends Activity {
         recoveryCard.setBackground(recoveryCardBackground);
 
         ImageView emblem = new ImageView(this);
-        emblem.setImageResource(R.drawable.royal_king);
+        emblem.setImageResource(R.drawable.coi_icon);
         emblem.setContentDescription("Emblema de herói medieval com espada");
         emblem.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams emblemParams = new LinearLayout.LayoutParams(dp(100), dp(100));
