@@ -88,7 +88,7 @@ test("identidade oficial usa capa VIP responsiva sem ativar download inexistente
   assert.equal(main,publicHtml,"site oficial e site isolado devem ter a mesma apresentação");
   assert.equal(publicCss,sharedCss,"tokens da marca devem estar sincronizados");
   assert.match(publicHtml,/<title>Clash of Izzy Oficial<\/title>/);
-  assert.match(publicHtml,/<h1>Clash of Izzy<\/h1>/);
+  assert.match(publicHtml,/<h1>Clash of Izzy Oficial<\/h1>/);
   assert.match(publicHtml,/class="hero"/);
   assert.doesNotMatch(publicHtml,/class="gallery"/);
   assert.match(publicHtml,/@media\(max-width:44rem\)/);
@@ -148,7 +148,7 @@ test("Clash of Izzy preserves mirrored portals and official installer validation
  const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
  const [a,b,manifest,gradle,android,index,activity]=await Promise.all(["portal.html","public-portal/portal.html","manifest.json","android-sideload/app/build.gradle","android-sideload/app/src/main/AndroidManifest.xml","index.html","android-sideload/app/src/main/java/com/clashofizzy/android/MainActivity.java"].map(read));
  assert.equal(a,b);
- assert.match(a,/<h1>Clash of Izzy<\/h1>/);
+ assert.match(a,/<h1>Clash of Izzy Oficial<\/h1>/);
  assert.match(a,/typeof release\.tag_name !== "string"/);
  assert.doesNotMatch(a,/id="download-invite"|findInviteApk|invite-checksum/);
  assert.match(a,/clash-of-izzy-android\.apk/);
@@ -158,7 +158,7 @@ test("Clash of Izzy preserves mirrored portals and official installer validation
  assert.match(gradle,/appLabel: 'Clash of Izzy'/);
  assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
  assert.match(a,/>Baixar APK Android<\/a>/);
- assert.match(index,/<h1>Clash of Izzy<\/h1>/);
+ assert.match(index,/<h1>Clash of Izzy Oficial<\/h1>/);
  assert.match(await read("logo.svg"),/>CLASH OF<\/text>/);
  assert.match(activity,/loadingTitle\.setText\("Clash of Izzy"\)/);
 });

@@ -34,6 +34,10 @@ main{width:min(780px,calc(100% - 1.5rem));margin-inline:auto;margin-bottom:clamp
 .download-btn[href]:hover{background:linear-gradient(180deg,#ffedb8,#f5d893)}
 .download-btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .status{margin:.6rem 0 0;font-size:.875rem}
+.alt-links{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;margin-top:1rem}
+.alt-links a{display:inline-block;padding:.65rem 1.2rem;border:1px solid var(--line);border-radius:2rem;color:var(--gold);font-weight:700;text-decoration:none;background:#141b27}
+.alt-links a:hover{border-color:var(--gold)}
+.alt-links a:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .vip-heroes{margin-top:clamp(1.2rem,4vw,2.5rem);padding-top:1.25rem;border-top:1px solid var(--line)}
 .vip-heroes h2{font-family:Georgia,serif;margin:0;color:var(--gold);font-size:clamp(1.55rem,4vw,2rem);line-height:1.2}
 .vip-heroes-lead{margin:.4rem 0 1rem;color:#c9cfda}
@@ -51,7 +55,7 @@ main{width:min(780px,calc(100% - 1.5rem));margin-inline:auto;margin-bottom:clamp
 </style>
 </head>
 <body>
-<header class="site-header"><h1>Clash of Izzy</h1></header>
+<header class="site-header"><h1>Clash of Izzy Oficial</h1></header>
 <main>
 <section class="hero" aria-label="Heróis VIP de Clash of Izzy">
 <img src="/assets/art/izzy-banner-loja-vip-herois.webp" alt="Clash of Izzy: os três heróis VIP do reino." fetchpriority="high">
@@ -59,6 +63,10 @@ main{width:min(780px,calc(100% - 1.5rem));margin-inline:auto;margin-bottom:clamp
 <div class="download-wrap">
 <a class="download-btn" id="download-apk" aria-disabled="true" tabindex="-1">Baixar APK Android</a>
 <p class="status" id="download-status" role="status" aria-live="polite">O APK oficial ainda não está disponível.</p>
+<div class="alt-links">
+<a href="https://clash-of-izzy.jorgepereiragha.workers.dev/kingdom.html">Jogar no navegador</a>
+<a href="https://clash-of-izzy-portal.jorgepereiragha.workers.dev/portal">Portal oficial de download</a>
+</div>
 </div>
 <section class="vip-heroes" aria-labelledby="vip-heroes-title">
   <h2 id="vip-heroes-title">Heróis VIP</h2>

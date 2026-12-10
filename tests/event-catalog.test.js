@@ -79,3 +79,13 @@ test("a página, CSS e Service Worker integram o hub na PWA", async () => {
   assert.match(sw, /\/assets\/art\/events\/khali\.svg/);
   assert.match(navigation, /shiva khali/i);
 });
+
+test("capa de inverno otimizada continua somente prévia, com SVG offline", async () => {
+  const event = EVENT_CATALOG.find(item => item.key === "festa_luzes_inverno");
+  const sw = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  assert.equal(event.rewardMode, "preview");
+  assert.equal(event.href, undefined);
+  assert.match(event.image, /festa-luzes-inverno-card\.webp$/);
+  assert.ok(sw.includes(JSON.stringify(event.fallbackImage)));
+  assert.ok(!sw.includes(event.image), "capa deve carregar sob demanda");
+});
