@@ -212,6 +212,20 @@ try{
     check("two-realms-see-one-node",peerMap.status===200&&peerNode?.resource_type===node.resource_type&&
       Number.isSafeInteger(node.map_x)&&Number.isSafeInteger(node.map_y)&&
       peerNode.map_x===node.map_x&&peerNode.map_y===node.map_y);
+// [observability only, no behavior change]
+    // Emitir SOMENTE depois que a asserção C1 acima já passou.
+    // Uma linha por conta: label e kingdom são os da conta corrente da invocação.
+    (() => {
+        const safe = (v) => (v === undefined ? "undefined" : v === null ? "null" : v);
+        console.log(
+              `EVIDENCE_4X=C1=${safe(label)}` +
+              ` kingdom=${safe(kingdomId)}` +
+              ` node_id=${safe(node?.id)}` +
+              ` resource_type=${safe(node?.resource_type)}` +
+              ` map_x=${safe(node?.map_x)}` +
+              ` map_y=${safe(node?.map_y)}`
+            );
+    })();
     const snapshot=(await db("SELECT id,current_resources,last_regen,occupied_by,reserved_by_rally FROM resource_nodes WHERE id=?",[node.id]))[0];
     assert.equal(snapshot.occupied_by,null);assert.equal(snapshot.reserved_by_rally,null);
     const requestId=randomUUID(),id=kingdomId+":"+requestId;
