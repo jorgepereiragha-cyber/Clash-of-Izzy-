@@ -1197,10 +1197,19 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
 
     await t.test("castelo 30 permanece 30 após sete ascensões VIP; transações idempotentes", async () => {
       // Fixture isolada, aplicada somente no banco D1 local do teste.
+      // O arquivo acumula 120 ações autenticadas do jogador A antes desta
+      // seção (quota de produção: 120 ações/60s por jogador, ver
+      // api-rate-limit.js). Sem reset, o limitador responde 429 e mascara
+      // os 409 de negócio desta seção quando a rajada cai numa única
+      // janela de 60s. O D1 é isolado por arquivo; limpar api_rate_limits
+      // não afeta outros testes nem a produção, e o limitador continua
+      // coberto por tests/api-rate-limit.test.js e pelo subteste de limite
+      // de IP abaixo (que segue saturando a cota após este reset).
       await runCli([
         "--config","wrangler.jsonc","d1","execute","clash-of-izzy-db",
         "--local","--persist-to",persistDir,
         "--command",
+        "DELETE FROM api_rate_limits;"+
         "UPDATE kingdoms SET castle_level=30 WHERE id="+kingdomA+";"+
         "UPDATE kingdom_buildings SET level=30 WHERE kingdom_id="+kingdomA+" AND building_type='castle';"+
         "UPDATE players SET gems=200000 WHERE id=(SELECT player_id FROM kingdoms WHERE id="+kingdomA+");"
