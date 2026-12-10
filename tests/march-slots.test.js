@@ -59,12 +59,15 @@ test("atomic dispatch refuses stale ownership, realm, throne, castle and gather 
  const worker=await read("worker.js");
  const action=worker.slice(worker.indexOf('}else if(type==="march"){'),worker.indexOf('}else if(type==="battle"){'));
  // O SQL de débito é montado por concatenação com troopKeyTypeExpr/
- // troopKeyTierExpr (chaves "tipo:tier"), então não é mais um literal
- // único: avalia-se a expressão exata do worker para obter o SQL real.
+ // troopKeyTierExpr (chaves "tipo:tier") e com a guarda de ocupação do
+ // herói, então não é mais um literal único: avalia-se a expressão exata
+ // do worker para obter o SQL real.
  const debitExpr=action.match(/const marchDebitSql=(.+);\n/)?.[1];
  assert.ok(debitExpr,"extract exact worker troop debit SQL");
- const debit=new Function("troopKeyTypeExpr","troopKeyTierExpr","return "+debitExpr)(troopKeyTypeExpr,troopKeyTierExpr);
- assert.ok(action.includes('env.DB.prepare(withExpeditionSlotGuard(marchDebitSql,env,"army_units.kingdom_id"))'));
+ assert.ok(action.includes("heroFreeGuardBindings(k.id,activeHero.hero_key)"),"dispatch binds the occupancy guard");
+ assert.match(debitExpr,/heroFreeGuardSql\(\)/,"debit appends the hero occupancy guard");
+ const debit=new Function("troopKeyTypeExpr","troopKeyTierExpr","heroFreeGuardSql","activeHero","return "+debitExpr)(troopKeyTypeExpr,troopKeyTierExpr,()=>" AND 1=1",null);
+  assert.ok(action.includes('env.DB.prepare(withExpeditionSlotGuard(marchDebitSql,env,"army_units.kingdom_id"))'));
  // O débito é por pilha (tipo + tier via instr(...':')...), nunca tier=1 fixo.
  assert.match(debit,/instr\(key,':'\)/);
  assert.doesNotMatch(debit,/tier=1/);

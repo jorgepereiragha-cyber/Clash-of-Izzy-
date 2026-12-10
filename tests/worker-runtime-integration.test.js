@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import net from "node:net";
 import os from "node:os";
@@ -957,7 +957,34 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
 
       await action(tokenA, { type: "dragon_upgrade" }, 200);
       await action(tokenA, { type: "hero_train", hero: "kael_sunwarden" }, 200);
-      await action(tokenA, { type: "hero_summon", quantity: 1 }, 200);
+      // Idempotência de invocação (requestId): retry com o mesmo requestId
+      // devolve o sorteio original sem novo débito; requestId novo invoca
+      // de novo; requestId inválido é 400; mesmo requestId com outra
+      // quantidade é 409.
+      const summonRequestId = randomUUID();
+      const gemsBeforeSummon = Number(stateA.player.gems);
+      const historyBeforeSummon = stateA.heroSummonHistory.length;
+      const firstSummon = await action(tokenA, { type: "hero_summon", quantity: 1, requestId: summonRequestId }, 200, "primeira invocação");
+      assert.equal(firstSummon.battle.summons.length, 1, "invocação sorteia um herói");
+      assert.equal(firstSummon.duplicate, undefined, "primeira invocação não é replay");
+      stateA = (await api("/api/game/state", { token: tokenA })).data.state;
+      assert.equal(Number(stateA.player.gems), gemsBeforeSummon - 100, "primeira invocação debita 100 diamantes");
+      assert.equal(stateA.heroSummonHistory.length, historyBeforeSummon + 1, "histórico registra uma invocação");
+      const retrySummon = await action(tokenA, { type: "hero_summon", quantity: 1, requestId: summonRequestId }, 200, "retry da invocação");
+      assert.equal(retrySummon.duplicate, true, "retry devolve o resultado original");
+      assert.deepEqual(retrySummon.battle.summons, firstSummon.battle.summons, "retry não sorteia de novo");
+      assert.deepEqual(retrySummon.battle.pity, firstSummon.battle.pity, "retry não avança o pity");
+      stateA = (await api("/api/game/state", { token: tokenA })).data.state;
+      assert.equal(Number(stateA.player.gems), gemsBeforeSummon - 100, "retry não debita de novo");
+      assert.equal(stateA.heroSummonHistory.length, historyBeforeSummon + 1, "retry não registra 2ª invocação");
+      await action(tokenA, { type: "hero_summon", quantity: 10, requestId: summonRequestId }, 409, "mesmo requestId com outra quantidade");
+      const secondSummon = await action(tokenA, { type: "hero_summon", quantity: 1, requestId: randomUUID() }, 200, "nova invocação");
+      assert.equal(secondSummon.duplicate, undefined, "requestId novo não é replay");
+      stateA = (await api("/api/game/state", { token: tokenA })).data.state;
+      assert.equal(Number(stateA.player.gems), gemsBeforeSummon - 200, "requestId novo debita normalmente");
+      assert.equal(stateA.heroSummonHistory.length, historyBeforeSummon + 2, "requestId novo registra nova invocação");
+      await action(tokenA, { type: "hero_summon", quantity: 1, requestId: "nao-e-uuid" }, 400, "invocação com requestId inválido");
+      await action(tokenA, { type: "hero_summon", quantity: 1 }, 400, "invocação sem requestId");
       await action(tokenA, { type: "hero_evolve", hero: "heroi_inexistente" }, 404);
       await action(tokenA, { type: "prestige" }, 409, "prestígio sem castelo nível 30");
       const battle=await action(tokenA, { type: "battle" }, 200, "batalha PvE");
@@ -1170,10 +1197,19 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
 
     await t.test("castelo 30 permanece 30 após sete ascensões VIP; transações idempotentes", async () => {
       // Fixture isolada, aplicada somente no banco D1 local do teste.
+      // O arquivo acumula 120 ações autenticadas do jogador A antes desta
+      // seção (quota de produção: 120 ações/60s por jogador, ver
+      // api-rate-limit.js). Sem reset, o limitador responde 429 e mascara
+      // os 409 de negócio desta seção quando a rajada cai numa única
+      // janela de 60s. O D1 é isolado por arquivo; limpar api_rate_limits
+      // não afeta outros testes nem a produção, e o limitador continua
+      // coberto por tests/api-rate-limit.test.js e pelo subteste de limite
+      // de IP abaixo (que segue saturando a cota após este reset).
       await runCli([
         "--config","wrangler.jsonc","d1","execute","clash-of-izzy-db",
         "--local","--persist-to",persistDir,
         "--command",
+        "DELETE FROM api_rate_limits;"+
         "UPDATE kingdoms SET castle_level=30 WHERE id="+kingdomA+";"+
         "UPDATE kingdom_buildings SET level=30 WHERE kingdom_id="+kingdomA+" AND building_type='castle';"+
         "UPDATE players SET gems=200000 WHERE id=(SELECT player_id FROM kingdoms WHERE id="+kingdomA+");"

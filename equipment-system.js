@@ -10,7 +10,47 @@
     }
     return "";
   }
-  const requestedSkinSearch=new URLSearchParams(location.search).get("search")||"";
+    const SUMMON_PENDING_KEY="coi_hero_summon_pending";
+    const SUMMON_UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const summonPending=new Map();
+    function readSummonPending(){
+      try{
+        const raw=JSON.parse(window.sessionStorage.getItem(SUMMON_PENDING_KEY)||"null");
+        if(raw&&typeof raw==="object"){
+          // Preserve attempts created by an older build with a single slot.
+          const candidates=raw.requestId?{[raw.quantity]:raw.requestId}:raw;
+          return new Map([1,10].filter(q=>SUMMON_UUID_RE.test(candidates[q]||"")).map(q=>[q,candidates[q]]));
+        }
+        return new Map();
+      }catch{return new Map(summonPending);}
+    }
+    function saveSummonPending(pending){
+      summonPending.clear();
+      for(const [quantity,id] of pending)summonPending.set(quantity,id);
+      try{window.sessionStorage.setItem(SUMMON_PENDING_KEY,JSON.stringify(Object.fromEntries(pending)));}catch{}
+    }
+    function summonRequestId(quantity){
+      const pending=readSummonPending();
+      if(pending.has(quantity))return pending.get(quantity);
+      const id=crypto.randomUUID();
+      pending.set(quantity,id);
+      saveSummonPending(pending);
+      return id;
+    }
+    function clearSummonPending(action){
+      const pending=readSummonPending();
+      if(pending.get(action.quantity)!==action.requestId)return;
+      pending.delete(action.quantity);
+      saveSummonPending(pending);
+    }
+    function isAmbiguousSummonError(error){
+      if(error instanceof TypeError)return true;
+      if(error&&error.name==="AbortError")return true;
+      const status=Number(error&&error.status);
+      if(Number.isFinite(status))return status>=500;
+      return true;
+    }
+    const requestedSkinSearch=new URLSearchParams(location.search).get("search")||"";
   const normalizeSearch=value=>String(value||"").normalize("NFKD").replace(/[\p{M}]/gu,"").toLocaleLowerCase("pt-BR");
   const $=id=>document.getElementById(id);
   const fmt=value=>Number(value||0).toLocaleString("pt-BR");
@@ -40,7 +80,11 @@
   async function request(path,options={}){
     const response=await fetch(API+path,{...options,headers:{...(options.headers||{}),...(token?{Authorization:"Bearer "+token}:{})}});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error||"Falha ao sincronizar equipamentos.");
+    if(!response.ok){
+      const error=new Error(data.error||"Falha ao sincronizar equipamentos.");
+      error.status=response.status;
+      throw error;
+    }
     return data;
   }
   function renderForge(){
@@ -669,17 +713,26 @@
       state=result.state;
       if(action.type==="hero_summon"){
         lastSummonResults=Array.isArray(result.battle?.summons)?result.battle.summons:[];
+        clearSummonPending(action);
         const status=$("hero-summon-status");
         if(status){
           const newCount=lastSummonResults.filter(item=>item.result_type==="new").length;
           const duplicateCount=lastSummonResults.length-newCount;
-          status.textContent="Convocação concluída: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s).";
+          status.textContent=result.duplicate
+              ?"Convocação recuperada sem nova cobrança: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s)."
+            :"Convocação concluída: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s).";
         }
       }else setStatus(success);
     }
     catch(error){
       if(action.type==="hero_summon"){
-        const status=$("hero-summon-status");if(status)status.textContent=error.message;
+        const status=$("hero-summon-status");
+        if(isAmbiguousSummonError(error)){
+          if(status)status.textContent="A convocação pode não ter retornado. Toque em CONVOCAR novamente para conferir — a mesma tentativa será reutilizada sem nova cobrança.";
+        }else{
+          clearSummonPending(action);
+          if(status)status.textContent=error.message;
+        }
       }else setStatus(error.message,true);
       try{await refresh()}catch{}
     }
@@ -705,8 +758,8 @@
     $("equip-btn").addEventListener("click",()=>window.equipEquipment());
     $("unequip-btn").addEventListener("click",()=>window.unequipEquipment());
     $("claim-norse-collection").addEventListener("click",()=>window.claimNorseCollection());
-    $("hero-summon-one").addEventListener("click",()=>perform({type:"hero_summon",quantity:1},"Convocação realizada."));
-    $("hero-summon-ten").addEventListener("click",()=>perform({type:"hero_summon",quantity:10},"Convocação realizada."));
+    $("hero-summon-one").addEventListener("click",()=>perform({type:"hero_summon",quantity:1,requestId:summonRequestId(1)},"Convocação realizada."));
+    $("hero-summon-ten").addEventListener("click",()=>perform({type:"hero_summon",quantity:10,requestId:summonRequestId(10)},"Convocação realizada."));
     refresh().catch(error=>setStatus(error.message,true));
   });
 })();

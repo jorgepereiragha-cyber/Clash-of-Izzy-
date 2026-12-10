@@ -161,7 +161,7 @@ test("equipment page shows hero portraits, combat passives and exact summon rate
   await expect(page.locator(".hero-roster-card")).toHaveCount(2);
   await expect(page.locator(".hero-summon-result")).toContainText("Merlin");
   await expect(page.locator(".hero-roster-card").nth(1).locator(".hero-roster-portrait use")).toHaveAttribute("href", "/assets/art/heroes/portraits.svg#mage");
-  expect(actions).toEqual([{ type: "hero_summon", quantity: 1 }]);
+  expect(actions).toEqual([{ type: "hero_summon", quantity: 1, requestId: expect.any(String) }]);
 });
 
 test("summon result keeps white, blue, purple and gold labels and matching visual tiers", async ({ page }) => {
