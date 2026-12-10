@@ -291,8 +291,7 @@ try{
   }
   const firstProof=await collectFiveMillion({game,peerGame,kingdomId,label:"account-A"});
   const secondProof=await collectFiveMillion({game:peerGame,peerGame:game,kingdomId:peer.kingdomId,label:"account-B"});
-  
-  assertBothPreviewExpeditions([firstProof,secondProof]);
+    assertBothPreviewExpeditions([firstProof,secondProof]);
   report("two-independent-accounts-reconciled-5m-each",true);
   // Prova remota da trava de ocupação de heróis (migração 0068, PR #848).
   // Usa as mesmas duas contas sintéticas da prova de 5M, no mesmo D1 Preview
