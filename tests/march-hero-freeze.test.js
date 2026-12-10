@@ -253,10 +253,10 @@ test("SQL real do Worker insere o snapshot somente quando o débito foi aplicado
   } finally { sql.close(); }
 });
 
-test("perfil do Preview aceita a migração 0070 como último candidato", async () => {
+test("perfil do Preview aceita a migração 0070 e termina na 0073 de presentes", async () => {
   const migrationFiles = await readdir(new URL("../migrations/", import.meta.url));
   const expected = canonicalHistory(migrationFiles);
   assert.ok(expected.includes("0070_march_hero_snapshot.sql"), "0070 fora do perfil canônico do Preview");
-  assert.equal(expected.at(-1), "0070_march_hero_snapshot.sql");
+  assert.equal(expected.at(-1), "0073_mail_gifts_activation_codes.sql");
   assert.equal(expected.length, migrationFiles.filter(n => /^\d{4}_.+\.sql$/.test(n)).length - 5);
 });
