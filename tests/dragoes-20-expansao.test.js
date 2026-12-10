@@ -154,7 +154,7 @@ test("visão de expansão carrega nome oficial e teto; servidor e tela consomem 
   assert.match(page, /\(aguardando servidor de defesa de cidade\)/);
   assert.match(page, /renderDragonStance\(\)/);
   assert.match(page, /renderDragonExpansion\(\)/);
-  assert.match(sw, /clash-of-izzy-shell-v139/);
+  assert.match(sw, /clash-of-izzy-shell-v140/);
   assert.match(assetsIgnore, /^dragon-expansion-catalog\.js$/m);
   assert.match(assetsIgnoreBeta, /^dragon-expansion-catalog\.js$/m);
 });

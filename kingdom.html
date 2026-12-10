@@ -441,6 +441,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 <section class="panel"><h2>Poder do reino</h2><div class="grid2" id="army"></div><div class="toolbar"><button class="secondary" id="goMap">🌍 Explorar territórios</button></div></section>
 <section class="panel"><h2>Crônicas do reino</h2><div class="events" id="events"></div></section>
 <section class="panel" id="coiDragonPanel"><h2>Dragões do reino · Clash of Izzy Oficial</h2><img src="/assets/art/dragons/izzy-dragao-sombras-cena.webp" alt="Dragão das sombras de Eldoria voando sobre o vale e o rio" loading="lazy" style="width:100%;border-radius:12px;border:1px solid #c7a86f;margin-bottom:12px"><p class="muted">Colecione nove dragões exclusivos; somente o equipado participa dos bônus do combate. Os três dourados pertencem ao pacote Master confirmado.</p><div id="dragonCollection" class="events" aria-live="polite"></div><div id="dragonStance" class="events" aria-live="polite"></div><h3>Pacote de expansão: 20 dragões · Clash of Izzy Oficial</h3><p class="muted">Catálogo de design do pacote: nove correspondem aos dragões jogáveis acima; os demais são expansão futura. Os % do pacote aparecem normalizados ao teto real de 5,5% e rotulados como proposta aguardando homologação — nenhum poder extra é aplicado.</p><div id="dragonExpansion" class="events" aria-live="polite"></div><div id="goat23HeroCards" class="goat23-cards"></div><div id="goat23DragonCards" class="goat23-cards"></div></section>
+<section class="panel" id="coiHeroEquipmentExpansionPanel"><h2>Pacote de expansão: 70 heróis e 25 skins · Clash of Izzy Oficial</h2><p class="muted">Catálogo de design do pacote: quatro heróis correspondem aos jogáveis já renomeados com nome próprio; os demais e as 25 skins de equipamentos são expansão futura. Os % do pacote aparecem normalizados aos tetos reais do servidor e rotulados como proposta aguardando homologação — nenhum poder extra é aplicado nem vendido.</p><div id="heroEquipmentExpansion" class="events" aria-live="polite"></div></section>
 <section class="panel" id="coiMailboxPanel"><h2>Caixa de mensagens</h2><p class="muted">Mensagens, recompensas e confirmações do reino.</p><div id="kingdomMailbox" class="events" aria-live="polite"></div></section>
 <section class="panel" id="coiBackpackPanel"><h2>Mochila do reino · Clash of Izzy Oficial</h2><p class="muted">Materiais do castelo, itens e recursos conquistados. Inventário salvo no servidor.</p><div id="kingdomBackpack" class="events" aria-live="polite"></div></section>
 <section class="panel"><h2>Companhia de mascotes</h2><p class="muted">Desbloqueie, ative e evolua um mascote. As habilidades passivas são aplicadas pelo servidor.</p><div class="events" id="petsList"></div><div class="muted" id="petStatus" role="status" aria-live="polite"></div></section>
@@ -867,6 +868,7 @@ function renderDragonCollection(){
  if(!dragons.length){const empty=document.createElement("div");empty.className="muted";empty.textContent="Nenhum dragão carregado. Atualize o reino.";root.append(empty);}
  renderDragonStance();
  renderDragonExpansion();
+ renderHeroEquipmentExpansion();
 }
 function dragonPercent(value){return Number(value||0).toFixed(2).replace(".",",")+"%";}
 function renderDragonStance(){
@@ -924,6 +926,49 @@ function renderDragonExpansion(){
  }
  if(!dragons.length){const empty=document.createElement("div");empty.className="muted";empty.textContent="Catálogo de expansão indisponível. Atualize o reino.";root.append(empty);}
 }
+function renderHeroEquipmentExpansion(){
+ const root=document.getElementById("heroEquipmentExpansion");if(!root)return;
+ root.replaceChildren();
+ const expansion=state?.heroEquipmentExpansion;
+ const heroes=Array.isArray(expansion?.heroes)?expansion.heroes:[];
+ const skins=Array.isArray(expansion?.equipmentSkins)?expansion.equipmentSkins:[];
+ const bonusLine=(label,config)=>label+": "+config.bonuses.map(bonus=>bonus.key.replaceAll("_"," ")+" +"+dragonPercent(bonus.normalizedPercent)+" normalizado (pacote: +"+dragonPercent(bonus.gddPercent)+")").join(" · ")+" — proposta aguardando homologação, sem poder aplicado.";
+ for(const hero of heroes){
+  const card=document.createElement("div");card.className="event";
+  const name=document.createElement("strong");
+  name.textContent=hero.name+" · "+hero.title+" · "+hero.rarity+" · "+hero.class;
+  const meta=document.createElement("p");meta.className="muted";
+  meta.textContent=(hero.canonicalName?"Correspondente jogável: "+hero.canonicalName:"Expansão futura")+" · Retrato em produção · teto real da raridade: +"+dragonPercent(hero.capPercent);
+  const base=document.createElement("p");base.className="muted";
+  base.textContent="Atributos do pacote (nível 1): ataque "+fmt(hero.base.attack)+" · defesa "+fmt(hero.base.defense)+" · vida "+fmt(hero.base.health)+" · marcha +"+dragonPercent(hero.base.marchSpeedBonusNormalizedPercent)+" normalizada (pacote: +"+dragonPercent(hero.base.marchSpeedBonusGddPercent)+", proposta)";
+  const attack=document.createElement("p");attack.className="muted";attack.textContent=bonusLine("Marchando (ataque)",hero.attackConfig)+" Habilidade ativa (proposta): "+hero.attackConfig.activeSkill;
+  const defense=document.createElement("p");defense.className="muted";defense.textContent=bonusLine("Guarnecido (defesa, aguardando servidor)",hero.defenseConfig)+" Habilidade passiva (proposta): "+hero.defenseConfig.passiveSkill;
+  const supreme=document.createElement("p");supreme.className="muted";supreme.textContent="Habilidade suprema (proposta aguardando homologação): "+hero.supremeSkill;
+  const cost=document.createElement("p");cost.className="muted";
+  cost.textContent=hero.canonicalName?"Já jogável pelo correspondente acima; custo do pacote não se aplica.":("Invocação proposta: "+fmt(hero.fragmentsProposal)+" fragmentos (expansão futura, ainda não liberada).");
+  const lore=document.createElement("p");lore.className="muted";lore.textContent=hero.lore;
+  card.append(name,meta,base,attack,defense,supreme,cost,lore);
+  root.append(card);
+ }
+ for(const skin of skins){
+  const card=document.createElement("div");card.className="event";
+  const name=document.createElement("strong");
+  name.textContent=skin.name+" · "+skin.rarity+" · "+skin.focus;
+  const meta=document.createElement("p");meta.className="muted";
+  meta.textContent="Skin de equipamento (conjunto de 6 peças) · expansão futura · arte em produção · nível mínimo do herói no pacote: "+fmt(skin.minHeroLevel);
+  const attack=document.createElement("p");attack.className="muted";attack.textContent=bonusLine("Marchando (ataque)",skin.attackConfig);
+  const defense=document.createElement("p");defense.className="muted";defense.textContent=bonusLine("Guarnecido (defesa, aguardando servidor)",skin.defenseConfig);
+  const setBonus=document.createElement("p");setBonus.className="muted";setBonus.textContent="Bônus de conjunto completo (proposta aguardando homologação): "+skin.setBonus6Pieces;
+  const cost=skin.unlockCostProposal;
+  const costLine=document.createElement("p");costLine.className="muted";
+  costLine.textContent="Desbloqueio proposto em recursos: "+fmt(cost.gold)+" ouro, "+fmt(cost.iron)+" ferro · Castelo nível "+cost.castle+" (expansão futura, ainda não liberado, sem cobrança).";
+  const lore=document.createElement("p");lore.className="muted";lore.textContent=skin.lore;
+  card.append(name,meta,attack,defense,setBonus,costLine,lore);
+  root.append(card);
+ }
+ if(!heroes.length&&!skins.length){const empty=document.createElement("div");empty.className="muted";empty.textContent="Catálogo de expansão indisponível. Atualize o reino.";root.append(empty);}
+}
+
 function renderKingdomMailbox(){
  const root=document.getElementById("kingdomMailbox");if(!root)return;
  root.replaceChildren();
