@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/styles/skin-art.css">
 <link rel="stylesheet" href="/styles/castle-styles.css">
 <link rel="stylesheet" href="/styles/rewards-backpack.css">
+<link rel="stylesheet" href="/styles/troop-evolution.css">
 <script src="/scripts/skin-art.js"></script>
 <link rel="stylesheet" href="/styles/royal-journey.css">
 <link rel="stylesheet" href="/styles/goat23-entrada.css">
@@ -411,6 +412,9 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 <button id="trainButton" type="submit">Iniciar treinamento</button>
 </form>
 </section>
+<section class="panel" id="coiTroopEvolutionPanel"><h2>Evolução de tropas T1–T19 · Clash of Izzy Oficial</h2>
+<div id="troopEvolution" aria-live="polite"><p class="muted">Carregando pilhas de tropas…</p></div>
+<p class="muted" id="troopEvolutionStatus" role="status" aria-live="polite"></p></section>
 <section class="panel"><h2>Academia e pesquisas</h2>
 <div id="researchLevels" class="events"></div>
 <div id="coiScienceGallery" hidden>
@@ -1358,6 +1362,7 @@ async function submitQueue(type,payload,message){
  }catch(error){setStatus(error.message,true);}
  finally{busy=false;render();}
 }
+window.__coiSubmitQueue=submitQueue;
 function renderTrainingForm(){
  if(!state)return;
  const unit=document.getElementById("unitType").value;
@@ -1504,5 +1509,5 @@ connect().then(()=>{if(initialPlayerSearch){document.getElementById("playerSearc
   <script src="/scripts/pwa-runtime.js" defer></script>
   <script src="/scripts/android-fps-hud.js" defer></script>
 <script type="module">import { startRealtimePresence } from "/scripts/realtime-client.js"; startRealtimePresence();</script>
-<script type="module" src="/scripts/goat23-visual-cards.js"></script><script type="module" src="/scripts/castle-style-preview.js"></script><script type="module" src="/scripts/rewards-backpack.js"></script>
+<script type="module" src="/scripts/goat23-visual-cards.js"></script><script type="module" src="/scripts/castle-style-preview.js"></script><script type="module" src="/scripts/rewards-backpack.js"></script><script type="module" src="/scripts/troop-evolution.js"></script>
 </body></html>
