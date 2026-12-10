@@ -20,6 +20,7 @@ import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,
 import { scienceEnabled,SCIENCE_CATALOG,sciencePercent,scienceRequirement,scienceDuration,scienceView,scienceUpgradeCost,hospitalScienceCapacity,imperialScienceCap,imperialCombatBonuses } from "./castle-science.js";
 import { EQUIPMENT_CATALOG,EQUIPMENT_PROGRESSION,STARTER_EQUIPMENT_KEYS,EQUIPMENT_RESEARCH } from "./equipment-catalog.js";
 import { filterAllianceChatMessage,canModerateAllianceChat } from "./alliance-chat-moderation.js";
+import { vipShowcase } from "./vip-shop-catalog.js";
 import { HERO_TEMPLATES, HERO_RARITY, HERO_STAR_COST, HERO_SUMMON_RARITY_ODDS, heroView, getHeroCombatBonuses, getHeroSummonOdds, resolveHeroPortrait } from "./hero-catalog.js";
 import { ANGEL_DEATH_EVENT, getAngelDeathWeekendWindow, simulateAngelDeathAttack, angelDeathRewardForRank, sameAngelDeathAttackUnits } from "./angel-death-event.js";
 import { consumeRateLimit } from "./api-rate-limit.js";
@@ -2773,7 +2774,14 @@ async function handleFetch(request,env){
       return json({error:"Estatísticas temporariamente indisponíveis."},503);
     }
   }
-  if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
+  if(url.pathname==="/api/vip-showcase"){
+if(request.method!=="GET")return json({error:"Método não permitido."},405);
+const limited=await rateLimitDecision(env,"vip-showcase-ip",request.headers.get("CF-Connecting-IP")||"unknown",60,60);
+if(limited)return limited;
+const showcase=vipShowcase();
+return json({purchaseAvailable:false,heroes:showcase.heroes,equipment:showcase.equipment});
+}
+if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
   if(url.pathname.startsWith("/api/account/"))return await handlePlayerAccountRoute(request,env,{json,readBody,gameIdentity,rateLimitDecision});
   // Fail closed for NEW sales; existing signed provider webhooks still reconcile.
   if(env.COMMERCIAL_SALES_ENABLED!=="true"){
