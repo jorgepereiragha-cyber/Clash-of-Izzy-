@@ -50,10 +50,17 @@ async function query(id,sql,params=[]){
  assert.equal(result?.success,true);return result.results;
 }
 function cli(...args){
- const p=execFileSync(process.execPath,["node_modules/wrangler/bin/wrangler.js",...args],
- {env:{...process.env,CLOUDFLARE_API_TOKEN:token,CLOUDFLARE_ACCOUNT_ID:account,WRANGLER_SEND_METRICS:"false",CI:"true"},
- timeout:180000,stdio:["ignore","pipe","pipe"]});
- return p;
+ // Wrangler can emit large migration tables. Do not buffer or log its output.
+ // The command remains synchronous and failures still stop the proof.
+ try {
+  execFileSync(process.execPath,["node_modules/wrangler/bin/wrangler.js",...args],
+  {env:{...process.env,CLOUDFLARE_API_TOKEN:token,CLOUDFLARE_ACCOUNT_ID:account,WRANGLER_SEND_METRICS:"false",CI:"true"},
+  timeout:180000,stdio:"ignore"});
+ } catch(error) {
+  const phase=args.includes("migrations")?"migrations":"deploy";
+  const reason=error.code??error.signal??error.status??"unknown";
+  throw Error("Wrangler "+phase+" failed ("+reason+")");
+ }
 }
 async function cleanup({verifyOnly=false}={}){
  let proof;
