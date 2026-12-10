@@ -44,6 +44,7 @@ export const VIP_CASTLE_ART = Object.freeze({
   castle_skin_obsidian: "/assets/art/castle/izzy-cidade-guardioes-portoes.webp",
   castle_skin_throne: "/assets/art/castle/izzy-castelo-p5.webp",
   castle_skin_sovereign: "/assets/art/castle/izzy-castelo-alado-soberano.webp",
+  castle_skin_guardiao_alado: "/assets/art/castle/izzy-castelo-guardiao-alado-vip.webp",
 });
 
 // Arte pintada das peças douradas por slot (conjunto lendário real). Arma
@@ -54,6 +55,8 @@ export const VIP_CASTLE_ART = Object.freeze({
 export const VIP_BEAST_ART = Object.freeze({
   beast_skin_pantera_alada: "/assets/art/pets/izzy-pantera-alada-vip.webp",
   beast_skin_fera_juizo: "/assets/art/pets/izzy-fera-juizo-vip.webp",
+  beast_skin_fera_juizo_sombria: "/assets/art/pets/izzy-fera-juizo-sombria-vip.webp",
+  beast_skin_guardiao_blindado: "/assets/art/pets/izzy-guardiao-blindado-vip.webp",
   beast_skin_pantera_alada_blindada: "/assets/art/pets/izzy-pantera-alada-blindada-vip.webp",
 });
 

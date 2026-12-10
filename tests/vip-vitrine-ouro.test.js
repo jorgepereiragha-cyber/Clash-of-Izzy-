@@ -28,7 +28,7 @@ test("vitrine VIP completa: heróis, equipamentos, castelos, dragões e conjunto
   assert.equal(VIP_SALES_LOCK.enabled, false);
   assert.equal(view.heroes.length, 35);
   assert.equal(view.equipment.length, 24);
-  assert.equal(view.castleSkins.length, 4);
+  assert.equal(view.castleSkins.length, 5);
   assert.equal(view.dragons.length, 6);
   assert.equal(view.skinSets.length, 4);
   assert.equal(view.tiers.length, 6);

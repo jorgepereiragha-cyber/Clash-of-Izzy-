@@ -53,16 +53,16 @@ const migration0060 = readFileSync(new URL("migrations/0060_new_player_founder.s
 
 // --- contagens do catálogo -------------------------------------------------
 
-test("catálogo: 72 skins, sem ids repetidos e sem nomes repetidos", () => {
-  assert.equal(SKIN_CATALOG.length, 72);
-  assert.equal(SKIN_CATALOG_COUNTS.total, 72);
+test("catálogo: 73 skins, sem ids repetidos e sem nomes repetidos", () => {
+  assert.equal(SKIN_CATALOG.length, 73);
+  assert.equal(SKIN_CATALOG_COUNTS.total, 73);
   assert.deepEqual(SKIN_CATALOG_COUNTS.porKind, {
     padrao: 26,
     sazonal: 6,
     fusao: 6,
     panteao: 20,
     castelo_pago: 6,
-    castelo_vip: 4,
+    castelo_vip: 5,
     fundadora: 1,
     selo: 1,
     valhalla: 1,
@@ -337,7 +337,7 @@ test("arte: tudo marcado como existe está no disco; em_producao são só 12", (
       assert.ok(svg.includes(`id="${fragment}"`), `ícone SVG ausente: ${skin.id} -> ${skin.arte.file}`);
     }
   }
-  assert.equal(SKIN_CATALOG_COUNTS.arteExiste, 60);
+  assert.equal(SKIN_CATALOG_COUNTS.arteExiste, 61);
   assert.equal(SKIN_CATALOG_COUNTS.arteEmProducao, 12);
 });
 

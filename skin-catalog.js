@@ -12,7 +12,7 @@
 //     As peças NÃO são re-listadas aqui à mão: são derivadas do módulo.
 //   - vip-shop-catalog.js: vitrine. VIP_SKIN_SETS espelha os mesmos 20
 //     nomes de skin-sets.js (mesma entidade, não um segundo item) e
-//     VIP_CASTLE_SKINS é a fonte das 4 skins de castelo VIP (proposta).
+//     VIP_CASTLE_SKINS é a fonte das 5 skins de castelo VIP (proposta).
 //   - new-player-package.js: fonte canônica da Aurora dos Fundadores
 //     (limite 300, 30 dias, selo de Pioneiro). Nada aqui redefine esses
 //     valores: são importados.
@@ -234,13 +234,18 @@ const PAID_CASTLE_SKINS = [
 // ---------------------------------------------------------------------------
 // 6. SKINS DE CASTELO VIP — derivadas de vip-shop-catalog.js (proposta).
 // Somente visuais: o poder do castelo vem do Prestígio P1–P7, não da skin.
-// Arte: em_producao — não existe arquivo para nenhuma das 4.
+// Arte: Guardião Alado tem arte pintada própria enviada por Jorge;
+// as demais seguem em_producao.
 // ---------------------------------------------------------------------------
 const VIP_CASTLE_RARITY = Object.freeze({
   castle_skin_solar: "épica",
   castle_skin_obsidian: "épica",
   castle_skin_throne: "lendária",
   castle_skin_sovereign: "mítica",
+  castle_skin_guardiao_alado: "mítica",
+});
+const VIP_CASTLE_PAINTED_ART = Object.freeze({
+  castle_skin_guardiao_alado: "/assets/art/castle/izzy-castelo-guardiao-alado-vip.webp",
 });
 
 function buildVipCastleEntries() {
@@ -255,7 +260,9 @@ function buildVipCastleEntries() {
     slotLabel: "Castelo",
     rarity: VIP_CASTLE_RARITY[skin.id] || "épica",
     efeito: effect({}, `${skin.unlocks}. Somente visual: nenhum bônus de combate.`),
-    arte: inProduction("Skin de castelo VIP sem arte original produzida; não usar prévia genérica."),
+    arte: VIP_CASTLE_PAINTED_ART[skin.id]
+      ? Object.freeze({ status: "existe", tipo: "pintada", file: VIP_CASTLE_PAINTED_ART[skin.id], nota: "Arte pintada própria enviada por Jorge, recorte limpo sem texto embutido." })
+      : inProduction("Skin de castelo VIP sem arte original produzida; não usar prévia genérica."),
     obtencao: Object.freeze({
       tipo: "diamantes",
       precoDiamantes: skin.gemPrice,
