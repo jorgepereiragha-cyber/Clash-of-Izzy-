@@ -12,6 +12,7 @@ header{padding:14px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-
 </style>
   <link rel="stylesheet" href="/styles/navigation.css">
   <link rel="stylesheet" href="/styles/android-experience.css">
+  <link rel="stylesheet" href="/styles/qualidade-final.css">
 </head>
 <body>
 <header><div class="top"><div class="brand">⚔ Clash of Izzy <div class="muted" style="font-size:11px;font-weight:500;letter-spacing:0">Diplomacia · cooperação · guerras</div></div><div class="toolbar"><button class="secondary" id="refresh">↻ Atualizar</button></div></div></header>
@@ -42,10 +43,11 @@ header{padding:14px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-
 <section id="alliancePanel" class="hidden">
 <div class="panel"><div class="row"><div><h2 id="allianceName"></h2><div id="allianceMeta" class="muted"></div></div><button id="leave" class="secondary">Sair da aliança</button></div></div>
 <div class="section-grid">
-<section class="panel"><h2>🛡️ Membros</h2><div id="members"></div><div id="inviteTools" class="hidden"><label for="inviteName">Convidar reino pelo nome exato</label><div class="row"><input id="inviteName" placeholder="Nome do reino"><button id="inviteBtn">Convidar</button></div></div></section>
+<section class="panel"><h2>Membros · Clash of Izzy Oficial</h2><div id="members"></div><div id="inviteTools" class="hidden"><label for="inviteName">Convidar reino pelo nome exato</label><div class="row"><input id="inviteName" placeholder="Nome do reino"><button id="inviteBtn">Convidar</button></div></div></section>
 <section class="panel"><h2>📦 Depósito e doações</h2><div id="treasury" class="muted"></div><label for="donateResource">Recurso</label><select id="donateResource"><option value="food">Comida</option><option value="wood">Madeira</option><option value="stone">Pedra</option><option value="iron">Ferro</option><option value="gold">Ouro</option></select><label for="donateAmount">Quantidade (100 a 1.000.000)</label><input id="donateAmount" type="number" min="100" max="1000000" step="1" value="100"><button id="donateBtn">Doar recursos</button></section>
 </div>
-<section class="panel"><h2>💬 Chat da aliança</h2><div id="chat" class="chat"></div><p id="chatConnection" class="muted" role="status"></p><form id="chatForm"><label for="message">Mensagem (até 300 caracteres)</label><div class="row"><input id="message" maxlength="300" required placeholder="Saudações, aliados…"><button id="chatSend" type="submit">Enviar</button></div></form></section>
+<section class="panel qf-territory"><h2>Território da aliança · Clash of Izzy Oficial</h2><div id="territory"></div></section>
+<section class="panel"><h2>Chat da aliança · Clash of Izzy Oficial</h2><div id="chat" class="chat"></div><p id="chatConnection" class="muted" role="status"></p><form id="chatForm"><label for="message">Mensagem (até 300 caracteres)</label><div class="row"><input id="message" maxlength="300" required placeholder="Saudações, aliados…"><button id="chatSend" type="submit">Enviar</button></div></form></section>
 <div class="section-grid"><section class="panel"><h2>⚔️ Guerras</h2><div id="wars"></div><div id="warTools" class="hidden"><label for="enemyTag">Sigla da aliança adversária</label><div class="row"><input id="enemyTag" maxlength="5" placeholder="RIVAL"><button id="warBtn">Declarar guerra</button></div></div></section><section class="panel"><h2>📜 Convites recebidos</h2><div id="allianceInvites"></div></section></div>
 </section>
 <div id="loading" class="notice">Sincronizando com o servidor…</div>
@@ -55,6 +57,9 @@ const API="/api";let token=null,state=null,busy=false,chatPolling=false,chatFeed
 const $=id=>document.getElementById(id);
 const queryEligible=value=>{const length=Array.from(String(value||"")).length;const cjk=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(String(value||""));return length>=(cjk?1:2);};
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const rankLabel=r=>({lider:"Líder",co_lider:"Co-líder",oficial:"Oficial",membro:"Membro"})[r]||"Membro";
+function avatarHtml(name,rank,prestige){const initial=esc(String(name||"?").trim().charAt(0).toUpperCase()||"?");return '<div class="qf-avatar rank-'+esc(rank||"membro")+(Number(prestige)>0?" prestige":"")+'" aria-hidden="true">'+initial+'</div>';}
+function sealsHtml(m){let h='<span class="qf-seal rank">'+esc(rankLabel(m.rank))+'</span>';if(Number(m.castle_level)>0)h+='<span class="qf-seal">Castelo Nv. '+Number(m.castle_level)+'</span>';if(Number(m.prestige)>0)h+='<span class="qf-seal">Prestígio P'+Number(m.prestige)+'</span>';if(Number(m.power)>0)h+='<span class="qf-seal">Poder '+Number(m.power).toLocaleString("pt-BR")+'</span>';return '<div class="qf-seals">'+h+'</div>';}
 function status(message,error=false){$("status").textContent=message;$("status").classList.toggle("error",error)}
 async function request(path,options={}){
  // Every foreground request is bounded; the compact chat poll supplies its own deadline.
@@ -102,7 +107,9 @@ function render(){const a=state.alliance,pending=state.pendingInvites||[];$("sub
 $("invites").innerHTML=pending.map(i=>'<div class="invite"><b>'+esc(i.name)+' ['+esc(i.tag)+']</b><div class="row"><span class="muted">Convite recebido</span><button data-accept="'+Number(i.id)+'">Aceitar convite</button></div></div>').join("")||'<p class="muted">Nenhum convite pendente.</p>';
 if(!a){paintAllianceChat(null,[]);$("chatConnection").textContent="";return;}
 $("allianceName").textContent=a.name+" ["+a.tag+"]";$("allianceMeta").textContent="Nível "+a.level+" · "+a.member_count+"/"+a.max_members+" membros · "+a.territory_count+" territórios · Cargo: "+a.rank;
-$("members").innerHTML=(a.members||[]).map(m=>'<div class="member"><b>'+esc(m.kingdom_name)+'</b><small>'+esc(m.rank)+' · Poder '+Number(m.power||0).toLocaleString("pt-BR")+' · Contribuição '+Number(m.contribution||0).toLocaleString("pt-BR")+'</small></div>').join("")||'<p class="muted">Sem membros listados.</p>';
+$("members").innerHTML=(a.members||[]).map(m=>'<div class="member qf-member">'+avatarHtml(m.kingdom_name,m.rank,m.prestige)+'<div class="qf-member-body"><b>'+esc(m.kingdom_name)+'</b>'+sealsHtml(m)+'<small>Contribuição '+Number(m.contribution||0).toLocaleString("pt-BR")+'</small></div></div>').join("")||'<p class="muted">Sem membros listados.</p>';
+const terr=a.territory||{};const pctTxt=v=>String(Number(v||0).toFixed(2)).replace(".",",")+"%";
+$("territory").innerHTML='<p class="qf-note"><b>'+Number(terr.territoryCount??a.territory_count??0)+' territórios</b> reivindicados. Desenho de bônus: <span class="qf-pct">Produção +'+pctTxt(terr.designedProductionPercent)+'</span> · <span class="qf-pct">Coleta +'+pctTxt(terr.designedGatheringPercent)+'</span> ('+pctTxt(terr.perTerritoryProductionPercent)+' de produção por território, teto '+pctTxt(terr.productionCapPercent)+').</p><div class="qf-bar"><div style="width:'+Math.min(100,Number(terr.designedProductionPercent||0)/Math.max(0.01,Number(terr.productionCapPercent||5))*100)+'%"></div></div><p class="qf-note">'+esc(terr.note||"Bônus de território aguardando servidor.")+' Reivindicar custa 1.000 de comida + 1.000 de madeira do depósito, pela liderança, no mapa.</p>';
 $("treasury").textContent="Comida: "+Number(a.shared_food||0).toLocaleString("pt-BR")+" · Madeira: "+Number(a.shared_wood||0).toLocaleString("pt-BR")+" · Pedra: "+Number(a.shared_stone||0).toLocaleString("pt-BR")+" · Ferro: "+Number(a.shared_iron||0).toLocaleString("pt-BR")+" · Ouro: "+Number(a.shared_gold||0).toLocaleString("pt-BR");
 paintAllianceChat(a.id,a.chat||[]);$("chatConnection").textContent="";
 $("wars").innerHTML=(a.wars||[]).map(w=>'<div class="war"><b>'+esc(w.alliance_a_name)+' × '+esc(w.alliance_b_name)+'</b><small>'+esc(w.status)+' · '+Number(w.score_a||0)+' × '+Number(w.score_b||0)+'</small></div>').join("")||'<p class="muted">Nenhuma guerra registrada.</p>';
@@ -114,10 +121,10 @@ document.querySelectorAll("[data-accept]").forEach(b=>b.addEventListener("click"
 $("createForm").addEventListener("submit",e=>{e.preventDefault();act({type:"alliance_create",name:$("newName").value,tag:$("newTag").value})});
 $("joinForm").addEventListener("submit",e=>{e.preventDefault();act({type:"alliance_join",tag:$("joinTag").value})});
 function paintAllianceChat(allianceId,rows){
- const key=JSON.stringify([allianceId,rows.map(m=>[m.id,m.kingdom_name,m.message,m.created_at])]);
+ const key=JSON.stringify([allianceId,rows.map(m=>[m.id,m.kingdom_name,m.message,m.created_at,m.rank,m.prestige,m.castle_level])]);
  if(key===chatFeedKey)return;
  chatFeedKey=key;
- $("chat").innerHTML=rows.map(m=>'<div class="message"><b>'+esc(m.kingdom_name)+'</b><div>'+esc(m.message)+'</div><small>'+esc(m.created_at)+'</small></div>').join("")||'<p class="muted">O chat ainda está vazio. Dê as boas-vindas aos aliados!</p>';
+ $("chat").innerHTML=rows.map(m=>'<div class="message qf-msg">'+avatarHtml(m.kingdom_name,m.rank,m.prestige)+'<div class="qf-msg-body"><b>'+esc(m.kingdom_name)+'</b>'+sealsHtml(m)+'<div>'+esc(m.message)+'</div><small>'+esc(m.created_at)+'</small></div></div>').join("")||'<p class="muted">O chat ainda está vazio. Dê as boas-vindas aos aliados!</p>';
 }
 async function refreshAllianceChat(){
  const alliance=state?.alliance;

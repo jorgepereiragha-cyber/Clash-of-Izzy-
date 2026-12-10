@@ -52,14 +52,25 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <link rel="stylesheet" href="/styles/events-hub.css">
 <link rel="stylesheet" href="/styles/goat23-natal.css">
 <link rel="stylesheet" href="/styles/quickshare-art.css">
+<link rel="stylesheet" href="/styles/qualidade-final.css">
 </head>
 <body>
 <header>
  <small>Evento mundial · Clash of Izzy</small>
- <h1>⚔️ EVENTOS MUNDIAIS</h1>
+ <h1>EVENTOS MUNDIAIS · Clash of Izzy Oficial</h1>
  <div>Oito desafios para os reinos</div>
 </header>
 <main>
+ <section class="panel" aria-labelledby="benefits-title">
+  <h2 id="benefits-title">Centro de Benefícios · Clash of Izzy Oficial</h2>
+  <p class="muted">Banners com contagem regressiva. Selo Real é benefício do servidor; o resto é prévia rotulada.</p>
+  <div class="qf-banners" data-benefits-center></div>
+ </section>
+ <section class="panel" aria-labelledby="bosses-title">
+  <h2 id="bosses-title">Chefes mundiais · Clash of Izzy Oficial</h2>
+  <p class="muted">Barra de vida e recompensas por chefe. Chefe em preparação não promete saque.</p>
+  <div class="qf-bosses" data-world-bosses></div>
+ </section>
  <section class="event-hub" id="world-events" aria-labelledby="world-events-title">
   <div class="event-hub-heading">
    <div><h2 id="world-events-title">Os oito eventos do Clash of Izzy</h2><p>Veja o que está ativo, o que depende da configuração do servidor e quais desafios estão em preparação. Prêmios futuros aparecem apenas como prévia.</p></div>
@@ -115,7 +126,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   </div>
  </section>
  <section class="panel">
-  <h2>❤️ Vida global do Anjo da Morte</h2>
+  <h2>Vida global do Anjo da Morte</h2>
   <div class="health"><div id="bossHpBar"></div></div>
   <div class="muted" id="bossHpText">Carregando vida do chefe…</div>
   <div class="stats">
@@ -165,5 +176,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script src="/navigation.js" defer></script>
   <script src="/scripts/pwa-runtime.js" defer></script>
 <script type="module" src="/scripts/quickshare-art.js"></script>
+<script type="module" src="/scripts/qualidade-final.js"></script>
 </body>
 </html>
