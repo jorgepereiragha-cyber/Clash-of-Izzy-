@@ -146,6 +146,23 @@ test("equipment page shows hero portraits, combat passives and exact summon rate
   await expect(page.locator("#pantheon-skin-set-grid [data-item-id='eg_ra_crown'] .pantheon-skin-action")).toHaveText("COMPRAR · 1.400 diamantes");
   await expect(page.locator(".hero-roster-card")).toHaveCount(1);
   await expect(page.locator(".hero-roster-name")).toHaveText("Kael");
+  const inspect = page.getByRole("button", { name: "Ver ficha do herói" });
+  await inspect.click();
+  const detail = page.getByRole("dialog", { name: "Ficha: Kael" });
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText("Guardião do Sol");
+  await expect(detail).toContainText("Lâmina Solar");
+  await expect(detail.locator(".hero-roster-portrait")).toHaveCount(1);
+  await expect(detail.locator("button")).toHaveCount(1);
+  expect(actions).toHaveLength(0);
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await expect(inspect).toBeFocused();
+  await inspect.click();
+  await detail.getByRole("button", { name: "Fechar ficha" }).click();
+  await expect(detail).toHaveCount(0);
+  expect(actions).toHaveLength(0);
+
   await expect(page.locator(".hero-roster-portrait use")).toHaveAttribute("href", /portraits\.svg#kael$/);
   await expect(page.locator(".hero-roster-combat")).toContainText("ATQ +1.0%");
   await expect(page.locator(".hero-summon-rates")).toContainText("3,06% por herói");
