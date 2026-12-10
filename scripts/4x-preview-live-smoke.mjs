@@ -190,6 +190,7 @@ try{
     peer={playerId:secondId,kingdomId:null,token:second.data?.token};
   }
   assert.equal(second.status,201,"Second synthetic player was not created");
+  assert.notStrictEqual(playerId, secondId, 'synthetic accounts A and B must have distinct player_ids');
   assert.ok(peer&&typeof peer.token==="string"&&peer.token!==gameToken,"Synthetic sessions must differ");
   const peerOwned=await db("SELECT id FROM kingdoms WHERE player_id=(SELECT id FROM players WHERE player_id=?)",[peer.playerId]);
   assert.equal(peerOwned.length,1);
@@ -219,6 +220,7 @@ try{
         const safe = (v) => (v === undefined ? "undefined" : v === null ? "null" : v);
         console.log(
               `EVIDENCE_4X=C1=${safe(label)}` +
+          ` player_id=${safe(label === 'account-A' ? playerId : peer.playerId)}` +
               ` kingdom=${safe(kingdomId)}` +
               ` node_id=${safe(node?.id)}` +
               ` resource_type=${safe(node?.resource_type)}` +
