@@ -29,4 +29,7 @@ test("cache v124 precacheia a arte pintada do mascote",async()=>{
   const sw=await read("sw.js");
   assert.ok(sw.includes("clash-of-izzy-shell-v124"));
   assert.ok(sw.includes('"/assets/art/dragons/izzy-dragao-da-coroa.webp"'));
+  // Arte é opcional: nunca bloqueia a instalação do shell (regressão e2e #881).
+  const required=sw.match(/const required = \[([^\]]*)\]/)?.[1]||"";
+  assert.ok(!required.includes("izzy-dragao-da-coroa"),"arte do mascote fora do shell essencial");
 });
