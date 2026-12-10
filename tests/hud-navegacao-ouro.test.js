@@ -1,4 +1,6 @@
-const test=require("node:test");const assert=require("node:assert/strict");const fs=require("node:fs");
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
 const html=fs.readFileSync("kingdom.html","utf8"),css=fs.readFileSync("styles/kingdom-4x-command.css","utf8"),sw=fs.readFileSync("sw.js","utf8"),icons=fs.readFileSync("assets/art/hud/icons.svg","utf8");
 test("dock usa icones dourados proprios sem emoji",()=>{const dock=html.match(/<nav class="coi-mobile-dock"[\s\S]*?<\/nav>/)[0];
  for(const id of ["castle","forge","battle","map","alliance"]){assert.ok(dock.includes(`/assets/art/hud/icons.svg#${id}`),id);assert.ok(icons.includes(`id="${id}"`),id)}
