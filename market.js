@@ -104,6 +104,14 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     if(text!==undefined)element.textContent=String(text);
     return element;
   }
+  function itemIcon(id){
+    const box=node("div","market-icon market-item-icon");
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("viewBox","0 0 100 100");svg.setAttribute("aria-hidden","true");
+    const use=document.createElementNS("http://www.w3.org/2000/svg","use");
+    use.setAttribute("href","/assets/art/items/icons.svg#"+id);
+    svg.append(use);box.append(svg);return box;
+  }
   // Reuse the canonical HUD art only for actual resource SKUs, never prices.
   function marketItemArt(id,item){
     const box=node("div","market-icon");
@@ -114,7 +122,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
       box.classList.add("market-resource-icon");
       box.dataset.resource=resource;
       box.append(art);
-    }else box.textContent=item?.icon||"🎁";
+    }else return itemIcon("chest");
     return box;
   }
   function button(text,action,data,disabled=false){
@@ -176,7 +184,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     for(const offer of offers){
       const card=node("article","market-card");
       const reward=state.shop.items?.[offer.reward?.item];
-      card.append(marketItemArt(offer.reward?.item,reward||{icon:"⚡"}),node("h3","",offer.name));
+      card.append(marketItemArt(offer.reward?.item,reward),node("h3","",offer.name));
       card.append(node("p","market-reward",(reward?.name||offer.rewardName||offer.reward?.item)+" × "+fmt(offer.reward?.quantity||1)));
       card.append(costsLine(offer.costs));
       const unavailable=offerStatus(card,offer.stock,offer.costs);
@@ -214,14 +222,26 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     if(oddsText)odds.textContent="Chances por convocação · "+oddsText;
     for(const option of options){
       const card=node("article","market-card");
-      card.append(node("div","market-icon","📜"),node("h3","",option.quantity===1?"Convocação individual":"Convocação em lote"),
+      card.append(itemIcon("scroll"),node("h3","",option.quantity===1?"Convocação individual":"Convocação em lote"),
         node("p","","Heróis repetidos rendem fragmentos."),costsLine({gems:option.cost}));
       card.append(button(option.quantity===1?"CONVOCAR 1 HERÓI":"CONVOCAR 10 HERÓIS","hero-summon",{quantity:option.quantity},balance("gems")<option.cost));
       root.append(card);
     }
   }
-  function heroPortrait(symbol){
-    if(!/^[a-z0-9-]+$/.test(symbol||""))return node("div","market-icon","⚔️");
+  function heroPortrait(hero){
+    // Retrato pintado oficial full-bleed quando o servidor informa o WebP
+    // canônico; sem ele, símbolo gravado — nunca emoji nem arte de outro herói.
+    const webp=hero?.portrait_webp;
+    if(typeof webp==="string"&&webp.startsWith("/assets/art/heroes/")&&webp.endsWith(".webp")){
+      const figure=node("figure","market-hero-art");
+      const img=document.createElement("img");
+      img.src=webp;img.alt=(hero.name||"Herói")+" · Clash of Izzy Oficial";
+      img.loading="lazy";img.decoding="async";
+      img.addEventListener("error",()=>figure.replaceWith(heroPortrait({...hero,portrait_webp:null})),{once:true});
+      figure.append(img);return figure;
+    }
+    const symbol=hero?.portrait_symbol;
+    if(!/^[a-z0-9-]+$/.test(symbol||""))return itemIcon("medal");
     const portrait=createEntityArtElement({kind:"symbol",src:"/assets/art/heroes/portraits.svg#"+symbol,viewBox:"0 0 320 480"});
     portrait.classList.add("market-portrait");
     return portrait;
@@ -257,7 +277,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
       const hero=state.heroInventory?.find(item=>item.hero_key===offer.heroKey);
       const rarity=rarityNames[offer.rarity]||"Raridade não informada";
       card.dataset.heroRarity=["white","blue","purple","gold"].includes(offer.rarity)?offer.rarity:"unknown";
-      card.append(heroPortrait(hero?.portrait_symbol),node("h3","",offer.name),node("p","",rarity+" · "+fmt(offer.stars)+" estrela(s)"));
+      card.append(heroPortrait(hero),node("h3","",offer.name),node("p","",rarity+" · "+fmt(offer.stars)+" estrela(s)"));
       card.append(node("p","market-reward","+"+fmt(offer.quantity)+" fragmentos · "+fmt(offer.fragments)+" no herói"));
       card.append(costsLine(offer.costs));
       const unavailable=offerStatus(card,offer.stock,offer.costs);
@@ -274,7 +294,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     for(const item of owned){
       const meta=state.shop.items?.[item.item_id];
       const card=node("div","accel-item");
-      card.append(node("span","",(meta?.icon||"⚡")+" "+(meta?.name||item.item_id)),node("strong","", "× "+fmt(item.quantity)));
+      card.append(itemIcon("speedup"),node("span","",meta?.name||item.item_id),node("strong","", "× "+fmt(item.quantity)));
       grid.append(card);
     }
     root.append(grid);

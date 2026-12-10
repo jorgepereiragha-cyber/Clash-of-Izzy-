@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/styles/coi-theme.css">
   <link rel="stylesheet" href="/styles/navigation.css">
   <link rel="stylesheet" href="/market.css">
+  <link rel="stylesheet" href="/styles/vip-showcase.css">
   <link rel="stylesheet" href="/styles/visual-polish.css">
   <link rel="stylesheet" href="/styles/goat23-game-art.css">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -113,10 +114,10 @@
 
     <section class="market-section" id="vip-shop">
       <div class="section-heading">
-        <div><h2>Loja VIP</h2><p>Vitrine do catálogo VIP — heróis, dragões, skins e equipamentos.</p></div>
+        <div><h2>Loja VIP · Clash of Izzy Oficial</h2><p>Heróis VIP, equipamentos VIP, castelos VIP e dragões com arte pintada, bônus % claros e preço em Diamantes.</p></div>
         <span class="vip-seal" id="vip-seal">Em breve — vendas desligadas</span>
       </div>
-      <div id="vip-catalog" class="market-grid">
+      <div id="vip-catalog">
         <p class="empty-state">Carregando catálogo VIP…</p>
       </div>
     </section>
@@ -129,16 +130,8 @@
   <script src="/scripts/pwa-runtime.js" defer></script>
   <script src="/market.js" type="module"></script>
   <script type="module">
-    import { vipShopView } from "/vip-shop-catalog.js";
-    const view = vipShopView();
-    const el = document.getElementById("vip-catalog");
-    if (el && !view.purchaseAvailable) {
-      const c = view.counts;
-      el.innerHTML = "<p class=\"empty-state\">Vitrine — nenhuma compra disponível. "
-        + c.heroes + " heróis · " + c.dragons + " dragões · "
-        + c.skinPieces + " peças de conjuntos de panteão · "
-        + c.castleSkins + " skins de castelo · " + c.equipment + " equipamentos.</p>";
-    }
+    import { renderVipShowcase } from "/scripts/vip-showcase.js";
+    renderVipShowcase(document.getElementById("vip-catalog"));
   </script>
   <script src="/navigation.js" defer></script>
 </body>

@@ -1,0 +1,346 @@
+// Vitrine VIP dourada — Clash of Izzy Oficial.
+// Apresentação somente: nenhuma compra, nenhum poder aplicado pelo cliente.
+// Pix/VIP/cobrança seguem desligados até os gates; preços são proposta
+// rotulada e itens "proposta" nunca aparecem como poder do servidor.
+import { vipShopView } from "../vip-shop-catalog.js";
+
+export const VIP_BANNER_ART = "/assets/art/izzy-banner-loja-vip-herois.webp";
+
+// Retrato pintado oficial por chave do catálogo VIP. Herói sem entrada aqui
+// e sem `portrait` no catálogo mostra placa "Retrato em produção" — nunca
+// arte de outro herói.
+export const VIP_HERO_ART = Object.freeze({
+  merlin_arquimago: "/assets/art/heroes/izzy-meridran-astrolume.webp",
+  genghis_khan: "/assets/art/heroes/izzy-kharzun-ventobravo.webp",
+  rei_artur: "/assets/art/heroes/izzy-arthelion-aurendal.webp",
+  joana_darc: "/assets/art/heroes/izzy-serah-valen.webp",
+  sekhmet_crimson_lioness: "/assets/art/heroes/izzy-sekhmet.webp",
+  horus_eternal_eye: "/assets/art/heroes/izzy-horus.webp",
+  isis_eternal_wings: "/assets/art/heroes/izzy-isis.webp",
+  anubis_duat: "/assets/art/heroes/izzy-anubis.webp",
+  eldoria_gold_41: "/assets/art/heroes/izzy-tyren.webp",
+  eldoria_gold_47: "/assets/art/heroes/izzy-saryndra.webp",
+  eldoria_gold_39: "/assets/art/heroes/izzy-vhaldrin.webp",
+  eldoria_gold_45: "/assets/art/heroes/izzy-fenrion.webp",
+  eldoria_gold_37: "/assets/art/heroes/izzy-aurelion-auriforte.webp",
+  eldoria_gold_43: "/assets/art/heroes/izzy-caldor-lendaurora.webp",
+  eldoria_gold_38: "/assets/art/heroes/izzy-zerya-coroasolar.webp",
+  eldoria_gold_44: "/assets/art/heroes/izzy-lysandra-coronalume.webp",
+});
+
+export const VIP_DRAGON_ART = Object.freeze({
+  storm_rune: "/assets/art/dragons/izzy-dragao-furia-runica.webp",
+  jade_guardian: "/assets/art/dragons/izzy-dragao-guardiao-esmeralda.webp",
+  abyss_wing: "/assets/art/dragons/izzy-dragao-asa-do-abismo.webp",
+  sun_ascendant: "/assets/art/dragons/izzy-dragao-ascendente-solar.webp",
+  astral_aegis: "/assets/art/dragons/izzy-dragao-egide-astral.webp",
+  imperial_drake: "/assets/art/dragons/izzy-dragao-da-coroa.webp",
+});
+
+// Prévia das skins de castelo VIP com arte oficial existente, rotulada como
+// prévia: a arte final de cada skin segue em produção.
+export const VIP_CASTLE_ART = Object.freeze({
+  castle_skin_solar: "/assets/art/castle/izzy-capital-eldoria.webp",
+  castle_skin_obsidian: "/assets/art/castle/izzy-cidade-guardioes-portoes.webp",
+  castle_skin_throne: "/assets/art/castle/izzy-castelo-p5.webp",
+  castle_skin_sovereign: "/assets/art/castle/izzy-castelo-alado-soberano.webp",
+});
+
+// Arte pintada das peças douradas por slot (conjunto lendário real). Arma
+// dourada da vitrine é lâmina e não tem arte própria: usa ícone, sem fingir
+// o martelo lendário como se fosse ela.
+export const VIP_EQUIPMENT_ART = Object.freeze({
+  helmet: "/assets/art/equipment/izzy-coroa-real.webp",
+  armor: "/assets/art/equipment/izzy-egide-asgard.webp",
+  boots: "/assets/art/equipment/izzy-grevas-valquiria.webp",
+  accessory: "/assets/art/equipment/izzy-talisma-valquirias.webp",
+});
+
+export const VIP_SLOT_ICONS = Object.freeze({
+  weapon: "medal",
+  helmet: "crest",
+  armor: "shield",
+  boots: "speedup",
+  accessory: "crystal",
+  fragmentos: "fragment",
+});
+
+export const VIP_SLOT_LABELS = Object.freeze({
+  weapon: "Arma",
+  helmet: "Capacete",
+  armor: "Armadura",
+  boots: "Botas",
+  accessory: "Acessório",
+  fragmentos: "Fragmentos",
+});
+
+export const VIP_RARITY_LABELS = Object.freeze({
+  gold: "Dourado · Lendário",
+  purple: "Roxo · Épico",
+  blue: "Azul · Raro",
+  dourado: "Dourado · Lendário",
+  roxo: "Roxo · Épico",
+  azul: "Azul · Raro",
+  verde: "Verde · Comum",
+});
+
+// Espelho de castle-vip.js (módulo do servidor, fora dos assets servidos):
+// Prestígio P1–P7 real, custo em Diamantes e bônus % por nível. A trava
+// anti-divergência fica em tests/vip-vitrine-ouro.test.js.
+export const PRESTIGE_LADDER = Object.freeze(
+  [1000, 2500, 5000, 10000, 20000, 40000, 80000].map((gemCost, index) => {
+    const level = index + 1;
+    return Object.freeze({
+      level,
+      gemCost,
+      productionPercent: level * 10,
+      attackPercent: Number((level * 0.5).toFixed(2)),
+      defensePercent: level,
+    });
+  }),
+);
+
+const fmt = (value) => Number(value || 0).toLocaleString("pt-BR");
+export const formatPercent = (value) =>
+  "+" + Number(value || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
+
+export function heroArt(hero) {
+  return VIP_HERO_ART[hero?.key] || hero?.portrait || null;
+}
+
+export function priceLabel(item) {
+  if (item?.price?.currency === "ouro") return fmt(item.price.amount) + " de Ouro · proposta";
+  if (item?.price?.currency === "diamante") return fmt(item.price.amount) + " Diamantes · proposta";
+  if (item?.gemPrice != null) return fmt(item.gemPrice) + " Diamantes · proposta";
+  if (item?.brlPrice != null) return "Pacote Master · vendas desligadas";
+  return "Preço em produção";
+}
+
+export function sourceLabel(item) {
+  return item?.source === "real" ? "Catálogo real do jogo" : "Proposta · aguardando homologação";
+}
+
+export function thresholdLines(set) {
+  const names = {
+    attackPercent: "ATQ",
+    defensePercent: "DEF",
+    healthPercent: "Vida",
+    criticalChancePercent: "Crítico",
+  };
+  return (set?.thresholds || []).map((threshold) => ({
+    pieces: threshold.pieces,
+    label: threshold.label,
+    bonuses: Object.entries(threshold.bonuses || {})
+      .map(([key, value]) => (names[key] || key) + " " + formatPercent(value))
+      .join(" · "),
+  }));
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function artFigure(src, alt, className, fallbackText) {
+  const figure = el("figure", "vip-art " + (className || ""));
+  if (src) {
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = alt;
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.addEventListener("error", () => {
+      img.remove();
+      figure.append(el("span", "vip-art-fallback", fallbackText || "Arte em produção"));
+    }, { once: true });
+    figure.append(img);
+  } else {
+    figure.append(el("span", "vip-art-fallback", fallbackText || "Arte em produção"));
+  }
+  return figure;
+}
+
+function chip(text, className) {
+  return el("span", "vip-chip " + (className || ""), text);
+}
+
+function showcaseCard(rarityKey) {
+  const card = el("article", "vip-card vip-rarity-" + (rarityKey || "gold"));
+  return card;
+}
+
+function cardFooter(item) {
+  const footer = el("div", "vip-card-footer");
+  footer.append(
+    el("strong", "vip-price", priceLabel(item)),
+    chip("Vitrine · vendas desligadas", "vip-chip-locked"),
+  );
+  return footer;
+}
+
+function section(root, id, title, subtitle) {
+  const wrap = el("section", "vip-block");
+  wrap.id = id;
+  const heading = el("div", "vip-block-heading");
+  heading.append(el("h3", "", title), el("p", "", subtitle));
+  const grid = el("div", "vip-grid");
+  wrap.append(heading, grid);
+  root.append(wrap);
+  return grid;
+}
+
+export function renderVipShowcase(root, view = vipShopView()) {
+  if (!root) return false;
+  root.replaceChildren();
+  root.classList.add("vip-showcase");
+
+  const banner = el("div", "vip-banner");
+  banner.append(artFigure(VIP_BANNER_ART, "Loja VIP · Clash of Izzy Oficial", "vip-banner-art"));
+  const bannerText = el("div", "vip-banner-text");
+  bannerText.append(
+    el("h3", "", "Loja VIP · Clash of Izzy Oficial"),
+    el("p", "", "Heróis, equipamentos, castelos e dragões VIP com bônus % claros e preço em Diamantes. Vitrine somente leitura: Pix, VIP e cobrança seguem desligados até os gates de lançamento."),
+    chip(view.purchaseAvailable ? "Vendas ativas" : "Vendas desligadas · sem botão de compra", "vip-chip-locked"),
+  );
+  banner.append(bannerText);
+  root.append(banner);
+
+  const tiers = section(root, "vip-tiers", "Níveis VIP", "Pontos acumulados, caminho gratuito e benefícios de conveniência — nunca vitória automática.");
+  for (const tier of view.tiers) {
+    const card = showcaseCard("gold");
+    const perks = view.perks.find((entry) => entry.level === tier.level)?.perks || [];
+    card.append(
+      chip("VIP " + tier.level, "vip-chip-tier"),
+      el("h4", "", tier.name),
+      el("p", "vip-bonus", fmt(tier.cumulativePointsRequired) + " pontos acumulados"),
+      el("p", "", perks.join(" · ") || "Benefícios em produção"),
+      el("p", "vip-note", "Caminho gratuito: cerca de " + fmt(view.freePath.estimatedPointsPerDay) + " pontos/dia · proposta"),
+    );
+    tiers.append(card);
+  }
+
+  const heroes = section(root, "vip-heroes", "Heróis VIP", view.counts.heroes + " heróis · poder da habilidade, fragmentos e preço em Diamantes. Proposta rotulada, sem poder inventado.");
+  for (const hero of view.heroes) {
+    const card = showcaseCard(hero.rarity);
+    const art = heroArt(hero);
+    card.append(artFigure(art, hero.name + " · Clash of Izzy Oficial", "vip-hero-art", "Retrato em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + hero.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[hero.rarity] || hero.rarity, "vip-chip-rarity"),
+      el("h4", "", hero.name),
+      el("p", "vip-title", hero.title + " · " + hero.pantheon),
+      el("p", "vip-bonus", "Poder ×" + Number(hero.skillPower).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) + " · " + hero.skill),
+      el("p", "", "Vida " + fmt(hero.stats.hp) + " · ATQ " + fmt(hero.stats.attack) + " · DEF " + fmt(hero.stats.defense) + " · Vel. " + fmt(hero.stats.speed)),
+      el("p", "", fmt(hero.fragmentsToSummon) + " fragmentos para invocar"),
+      el("p", "vip-note", sourceLabel(hero)),
+      cardFooter(hero),
+    );
+    card.append(body);
+    heroes.append(card);
+  }
+
+  const equipment = section(root, "vip-equipment", "Equipamentos VIP", view.counts.equipment + " peças em 4 raridades · bônus % por peça e de conjunto, dentro dos tetos reais.");
+  for (const item of view.equipment) {
+    const card = showcaseCard(item.rarity);
+    const art = item.rarity === "dourado" ? VIP_EQUIPMENT_ART[item.slot] : null;
+    if (art) {
+      card.append(artFigure(art, item.name + " · Clash of Izzy Oficial", "vip-equipment-art"));
+    } else {
+      const figure = el("figure", "vip-art vip-equipment-art vip-icon-plate");
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 100 100");
+      svg.setAttribute("aria-hidden", "true");
+      const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+      use.setAttribute("href", "/assets/art/items/icons.svg#" + (VIP_SLOT_ICONS[item.slot] || "fragment"));
+      svg.append(use);
+      figure.append(svg);
+      card.append(figure);
+    }
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", (VIP_SLOT_LABELS[item.slot] || item.slot) + " · Conjunto " + item.set),
+      el("p", "vip-bonus", item.bonus),
+      el("p", "", item.setBonus),
+      el("p", "vip-note", "Requer: " + item.requiresItem + " · " + sourceLabel(item)),
+      cardFooter(item),
+    );
+    card.append(body);
+    equipment.append(card);
+  }
+
+  const castles = section(root, "vip-castles", "Castelos VIP", "Skins de castelo somente visuais, com prévia em arte oficial e preço em Diamantes.");
+  for (const skin of view.castleSkins) {
+    const card = showcaseCard("gold");
+    card.append(artFigure(VIP_CASTLE_ART[skin.id], skin.name + " · prévia oficial", "vip-castle-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + skin.vipTier, "vip-chip-tier"),
+      chip("Prestígio P" + skin.prestigeRequired + "+", "vip-chip-rarity"),
+      el("h4", "", skin.name),
+      el("p", "vip-bonus", "Bônus: somente visual · ATQ +0,00% · DEF +0,00% · Vida +0,00%"),
+      el("p", "", skin.unlocks),
+      el("p", "vip-note", "Prévia com arte oficial · arte final em produção · " + sourceLabel(skin)),
+      cardFooter(skin),
+    );
+    card.append(body);
+    castles.append(card);
+  }
+
+  const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");
+  for (const step of PRESTIGE_LADDER) {
+    const card = showcaseCard(step.level >= 6 ? "gold" : step.level >= 4 ? "purple" : "blue");
+    card.append(
+      chip("Prestígio P" + step.level, "vip-chip-tier"),
+      el("h4", "", "Castelo Prestígio " + step.level),
+      el("p", "vip-bonus", "Produção " + formatPercent(step.productionPercent) + " · ATQ " + formatPercent(step.attackPercent) + " · DEF " + formatPercent(step.defensePercent)),
+      el("p", "", fmt(step.gemCost) + " Diamantes · progressão real do servidor"),
+    );
+    prestige.append(card);
+  }
+
+  const dragons = section(root, "vip-dragons", "Dragões VIP", "Arte pintada oficial · bônus % só do dragão equipado, dentro do teto real.");
+  for (const dragon of view.dragons) {
+    const card = showcaseCard(dragon.rarity);
+    card.append(artFigure(VIP_DRAGON_ART[dragon.key], dragon.name + " · Clash of Izzy Oficial", "vip-dragon-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + dragon.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[dragon.rarity] || dragon.rarity, "vip-chip-rarity"),
+      el("h4", "", dragon.name),
+      el("p", "vip-title", dragon.element + " · " + dragon.skill),
+      el("p", "vip-bonus", "ATQ " + formatPercent(dragon.attack) + " · DEF " + formatPercent(dragon.defense) + " quando equipado"),
+      el("p", "vip-note", sourceLabel(dragon)),
+      cardFooter(dragon),
+    );
+    card.append(body);
+    dragons.append(card);
+  }
+
+  const sets = section(root, "vip-skin-sets", "Conjuntos de panteão", "Peças com preço em Diamantes e bônus % de conjunto por marco, dentro dos tetos reais.");
+  for (const set of view.skinSets) {
+    const card = showcaseCard("purple");
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + set.vipTier, "vip-chip-tier"),
+      el("h4", "", set.name),
+      el("p", "vip-title", set.theme + " · " + set.pieces.length + " peças"),
+    );
+    for (const piece of set.pieces) {
+      body.append(el("p", "", piece.name + " · " + fmt(piece.price) + " Diamantes · proposta"));
+    }
+    for (const line of thresholdLines(set)) {
+      body.append(el("p", "vip-bonus", line.pieces + " peças · " + line.label + ": " + line.bonuses));
+    }
+    body.append(el("p", "vip-note", sourceLabel(set)), chip("Vitrine · vendas desligadas", "vip-chip-locked"));
+    card.append(body);
+    sets.append(card);
+  }
+
+  return true;
+}
