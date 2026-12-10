@@ -715,7 +715,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
         body: {
           kind: "vip_package", itemId: vip.id,
           requestKey: "integration-vip-request-01",
-          paymentMethod: "pix", ageConfirmed: true, termsAccepted: true, ageConfirmed: true, termsAccepted: true,
+          paymentMethod: "manual_whatsapp", ageConfirmed: true, termsAccepted: true,
         },
       });
       assert.equal(manualChannel.status,400,"canal manual fora do caminho de venda");
