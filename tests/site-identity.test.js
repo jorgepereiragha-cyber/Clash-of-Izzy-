@@ -17,7 +17,7 @@ test("portal shows Clash of Izzy as the visible game name", async () => {
   const portal = await read("portal.html");
   const title = portal.match(/<title>([^<]*)<\/title>/)[1];
   assert.equal(title, "Clash of Izzy Oficial");
-  assert.match(portal, /<h1>Clash of Izzy<\/h1>/);
+  assert.match(portal, /<h1>Clash of Izzy Oficial<\/h1>/);
   assert.doesNotMatch(portal, /GOAT 23|Clash of Eldoria|Clash of Kings/i);
   assert.doesNotMatch(portal, /<nav\b/);
   // Links oficiais continuam apontando para o portal publicado.
@@ -27,7 +27,7 @@ test("portal shows Clash of Izzy as the visible game name", async () => {
 test("the root matches the portal branding and has no email or extra links in the navigation", async () => {
   const index = await read("index.html");
   assert.match(index, /<title>Clash of Izzy Oficial<\/title>/);
-  assert.match(index, /<h1>Clash of Izzy<\/h1>/);
+  assert.match(index, /<h1>Clash of Izzy Oficial<\/h1>/);
   assert.doesNotMatch(index, /<nav\b/);
   assert.doesNotMatch(index, /GOAT 23|mailto:|type="email"|[\w.]+@[\w.]+\.[a-z]{2,}|class="gallery"/i);
 });
@@ -40,8 +40,11 @@ test("android package stays com.clashofizzy.android in this phase", async () => 
 test("a entrada pública não carrega a navegação interna do jogo", async () => {
   const index = await read("index.html");
   assert.doesNotMatch(index, /navigation\.(?:js|css)/);
-  assert.match(index, /<h1>Clash of Izzy<\/h1>/);
-  assert.equal(index.split("<body>")[1], (await read("portal.html")).split("<body>")[1]);
+  assert.match(index, /<h1>Clash of Izzy Oficial<\/h1>/);
+  // Raiz e portal compartilham o corpo; só a raiz traz os links secundários
+  // (jogar no navegador / portal), preservando o isolamento Android do portal.
+  const rootBody = index.split("<body>")[1].replace(/<div class="alt-links">[\s\S]*?<\/div>\n/, "");
+  assert.equal(rootBody, (await read("portal.html")).split("<body>")[1]);
 });
 
 test("retired alternate campaign is absent from the active tree", async () => {
@@ -99,4 +102,25 @@ test("diretrizes vigentes descontinuam campanhas e regras conflitantes", async (
   assert.doesNotMatch(current, /GOAT 23|Clash of Eldoria|Clash of Ozzy/i);
   assert.match(await read("docs/ABERTURA_DE_MAPAS_700_1000.md"), /DESCONTINUADA COMO POLÍTICA DE LANÇAMENTO/);
   await assert.rejects(read("docs/GOAT23_DECISOES.md"), {code:"ENOENT"});
+});
+
+test("site de download: nome oficial, botão sem href falso e links oficiais", async () => {
+  for (const page of ["index.html", "portal.html", "public-portal/portal.html"]) {
+    const html = await read(page);
+    assert.equal(html.match(/<title>([^<]*)<\/title>/)[1], "Clash of Izzy Oficial", page);
+    assert.match(html, /<h1>Clash of Izzy Oficial<\/h1>/, page);
+    assert.doesNotMatch(html, /GOAT ?23|com\.goat|assets\/(?:king|worldmap|city|hero)\.webp/i, page);
+    // Botão presente, aguardando o APK oficial: sem href até a release validada.
+    assert.match(html, /<a class="download-btn" id="download-apk" aria-disabled="true" tabindex="-1">Baixar APK Android<\/a>/, page);
+    assert.match(html, /O APK oficial ainda não está disponível\./, page);
+    if (page === "index.html") {
+      assert.match(html, /href="https:\/\/clash-of-izzy\.jorgepereiragha\.workers\.dev\/kingdom\.html">Jogar no navegador<\/a>/, page);
+      assert.match(html, /href="https:\/\/clash-of-izzy-portal\.jorgepereiragha\.workers\.dev\/portal">Portal oficial de download<\/a>/, page);
+    } else {
+      assert.doesNotMatch(html, /kingdom\.html/, page + " mantém isolamento Android");
+    }
+    // Artes oficiais izzy-* (sem texto de marca antiga) e alt com nome oficial.
+    assert.match(html, /assets\/art\/izzy-banner-loja-vip-herois\.webp/, page);
+    assert.match(html, /alt="Clash of Izzy: os três heróis VIP do reino\."/, page);
+  }
 });
