@@ -1738,7 +1738,25 @@ async function gameAction(env,playerId,body){
     ]);
     if(result.some(entry=>entry?.meta?.changes!==1))return json({error:"Recursos insuficientes ou dragão alterado."},409);
   }else if(type==="hero_summon"){
+    // Idempotência de invocação (P0): o cliente envia um requestId único por
+    // tentativa (UUID). Um retry com o mesmo requestId devolve o resultado
+    // original sem novo débito nem novo sorteio; o débito é guardado por
+    // NOT EXISTS sobre hero_summon_requests, então duas tentativas simultâneas
+    // com o mesmo requestId também só debitam uma vez. Mesmo padrão de
+    // world_event_attacks (request_id) e purchase_requests (request_key).
+    const requestId=String(body.requestId||"").trim();
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))
+      return json({error:"Identificador de invocação inválido. Atualize a página e tente novamente."},400);
     const {quantity,cost}=HERO_SUMMON_OPTIONS[Number(body.quantity)===10?1:0];
+    const replaySummon=async()=>{
+      const prior=await env.DB.prepare("SELECT quantity,cost,result_json FROM hero_summon_requests WHERE kingdom_id=? AND request_id=?").bind(k.id,requestId).first();
+      if(!prior)return null;
+      if(Number(prior.quantity)!==quantity||Number(prior.cost)!==cost)
+        return json({error:"Este identificador pertence a uma invocação anterior com outra quantidade. Envie um novo identificador para invocar novamente.",code:"SUMMON_REQUEST_MISMATCH"},409);
+      return json({success:true,duplicate:true,state:await gameState(env,playerId),battle:JSON.parse(prior.result_json)});
+    };
+    const replayed=await replaySummon();
+    if(replayed)return replayed;
     const ownedRows=await env.DB.prepare("SELECT hero_key FROM hero_inventory WHERE kingdom_id=?").bind(k.id).all();
     const owned=new Set((ownedRows.results||[]).map(row=>row.hero_key));
     // Pity único por reino (sem banners no código). O contador é lido antes do
@@ -1747,7 +1765,7 @@ async function gameAction(env,playerId,body){
     const pityRow=await env.DB.prepare("SELECT since_gold FROM hero_summon_pity WHERE kingdom_id=?").bind(k.id).first();
     let sinceGold=Math.max(0,Math.min(HERO_PITY_HARD_AT-1,Number(pityRow?.since_gold)||0));
     const results=[],statements=[],actionId=crypto.randomUUID(),guard="EXISTS(SELECT 1 FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?)";
-    statements.push(env.DB.prepare("UPDATE players SET gems=gems-? WHERE id=? AND gems>=?").bind(cost,p.id,cost));
+    statements.push(env.DB.prepare("UPDATE players SET gems=gems-? WHERE id=? AND gems>=? AND NOT EXISTS(SELECT 1 FROM hero_summon_requests WHERE kingdom_id=? AND request_id=?)").bind(cost,p.id,cost,k.id,requestId));
     statements.push(env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE changes()>0").bind(k.id,"__internal_action_guard",actionId));
     let hasGold=false,hasPurpleOrBetter=false,afterLastGold=0;
     for(let i=0;i<quantity;i++){
@@ -1781,12 +1799,22 @@ async function gameAction(env,playerId,body){
     // então duas invocações simultâneas não se sobrescrevem com valor absoluto.
     const finalSinceGold=hasGold?afterLastGold:Math.min(HERO_PITY_HARD_AT-1,(Number(pityRow?.since_gold)||0)+quantity);
     statements.push(env.DB.prepare("INSERT INTO hero_summon_pity(kingdom_id,since_gold,updated_at) SELECT ?,?,unixepoch() WHERE "+guard+" ON CONFLICT(kingdom_id) DO UPDATE SET since_gold=CASE WHEN ? THEN ? ELSE hero_summon_pity.since_gold+? END,updated_at=unixepoch()").bind(k.id,finalSinceGold,k.id,actionId,hasGold?1:0,afterLastGold,quantity));
+    // O registro da tentativa vai no mesmo batch, guardado pelo débito: só
+    // existe se o débito executou, e o resultado gravado é o replay de retries.
+    const summonResult={summons:results,cost,pity:heroSummonPityState({since_gold:finalSinceGold})};
+    statements.push(env.DB.prepare("INSERT INTO hero_summon_requests(kingdom_id,request_id,quantity,cost,result_json) SELECT ?,?,?,?,? WHERE "+guard).bind(k.id,requestId,quantity,cost,JSON.stringify(summonResult),k.id,actionId));
     statements.push(env.DB.prepare("INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) SELECT ?,?,? WHERE "+guard).bind(k.id,"hero_summoned",JSON.stringify({quantity,cost,summons:results}),k.id,actionId));
     statements.push(env.DB.prepare("DELETE FROM hero_summon_history WHERE kingdom_id=? AND id NOT IN (SELECT id FROM hero_summon_history WHERE kingdom_id=? ORDER BY id DESC LIMIT 100) AND "+guard).bind(k.id,k.id,k.id,actionId));
     statements.push(env.DB.prepare("DELETE FROM kingdom_events WHERE kingdom_id=? AND event_type='__internal_action_guard' AND payload_json=?").bind(k.id,actionId));
     const batch=await env.DB.batch(statements);
-    if(!batch[0]?.meta?.changes)return json({error:"Diamantes insuficientes para invocar."},409);
-    battleOutcome={summons:results,cost,pity:heroSummonPityState({since_gold:finalSinceGold})};
+    if(!batch[0]?.meta?.changes){
+      // O débito não executou: ou o requestId já foi registrado por uma
+      // tentativa simultânea (replay), ou não há diamantes suficientes.
+      const raced=await replaySummon();
+      if(raced)return raced;
+      return json({error:"Diamantes insuficientes para invocar."},409);
+    }
+    battleOutcome=summonResult;
   }else if(type==="hero_use_exp_book"){
     const heroKey=String(body.heroKey||"");
     const hero=await env.DB.prepare("SELECT level,experience,rarity FROM hero_inventory WHERE kingdom_id=? AND hero_key=?").bind(k.id,heroKey).first();
@@ -2655,7 +2683,7 @@ async function handleFetch(request,env){
     const requireOverflowSchema=expeditionOverflowAccessEnabled(env);
     if(requireOverflowSchema)checks.overflowSchema=false;
     if(env.ENVIRONMENT==="beta"||requireExpeditionSchema)checks.expeditionSchema=false;
-    const requiredTables=["players","player_accounts","google_account_links","google_auth_challenges","mercadopago_orders","kingdoms","kingdom_buildings","army_units","heroes","dragons","kingdom_dragons","kingdom_mailbox","master_bonus_claims","resource_ledger","world_territories","marches","research","battle_reports","inventory_items","kingdom_events","alliances","alliance_members","alliance_invites","alliance_chat","alliance_wars","kingdom_equipment","api_rate_limits","purchase_requests","game_search_documents","game_search_fts","game_search_substring_fts","player_nicknames","game_player_search_fts","game_player_substring_fts","world_events","world_event_participants","world_event_attacks","world_event_rewards","realm_openings","realm_thrones","throne_assaults","kingdom_queues","email_templates","player_email_contacts","email_queue","email_history","analytics_events","feedback","beta_signups","daily_reward_claims","onboarding_bonus_claims","support_orders","referral_tracking","game_config","valhalla_troop_catalog","valhalla_hero_catalog","valhalla_catalog","valhalla_troops","valhalla_rune_ledger","valhalla_purchases","valhalla_buffs","valhalla_daily_rewards","valhalla_wild_hunt","valhalla_wild_hunt_attacks","valhalla_leaderboard","valhalla_rewards_claimed","resource_nodes","rallies","rally_reinforcements","kingdom_tech","tech_catalog","pet_catalog","kingdom_pets","kingdom_pet_feed_requests"];
+    const requiredTables=["players","player_accounts","google_account_links","google_auth_challenges","mercadopago_orders","kingdoms","kingdom_buildings","army_units","heroes","dragons","kingdom_dragons","kingdom_mailbox","master_bonus_claims","resource_ledger","world_territories","marches","research","battle_reports","inventory_items","kingdom_events","alliances","alliance_members","alliance_invites","alliance_chat","alliance_wars","kingdom_equipment","api_rate_limits","purchase_requests","game_search_documents","game_search_fts","game_search_substring_fts","player_nicknames","game_player_search_fts","game_player_substring_fts","world_events","world_event_participants","world_event_attacks","world_event_rewards","hero_summon_requests","realm_openings","realm_thrones","throne_assaults","kingdom_queues","email_templates","player_email_contacts","email_queue","email_history","analytics_events","feedback","beta_signups","daily_reward_claims","onboarding_bonus_claims","support_orders","referral_tracking","game_config","valhalla_troop_catalog","valhalla_hero_catalog","valhalla_catalog","valhalla_troops","valhalla_rune_ledger","valhalla_purchases","valhalla_buffs","valhalla_daily_rewards","valhalla_wild_hunt","valhalla_wild_hunt_attacks","valhalla_leaderboard","valhalla_rewards_claimed","resource_nodes","rallies","rally_reinforcements","kingdom_tech","tech_catalog","pet_catalog","kingdom_pets","kingdom_pet_feed_requests"];
     requiredTables.push("equipment_fragments");
     if(specialCityEnabled(env))requiredTables.push("city_special_buildings");
     if(env.ENVIRONMENT==="beta")requiredTables.push("beta_invites","beta_access_sessions","beta_redeem_attempts");
