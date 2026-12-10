@@ -28,9 +28,10 @@
 // 08/12/2026). Os 16 nomes de edifício são os rótulos canônicos já usados
 // em worker.js BUILDINGS e kingdom.html — não são nomes novos.
 // Arte: os 4 arquivos de estágio existem em assets/art/castle/ e
-// assets/brand/izzy-city.webp, mas nenhum é referenciado por código hoje
-// (0 referências no repositório). Arte dedicada por nível ou por Prestígio
-// individual não existe: está marcada como "em_producao", nunca como existente.
+// assets/brand/izzy-city.webp e são exibidos na tela do reino por
+// scripts/castle-stage-art.js (painel do castelo/Prestígio). Arte dedicada
+// por nível ou por Prestígio individual não existe: está marcada como
+// "em_producao", nunca como existente.
 import {CASTLE_MAX_LEVEL,CASTLE_VIP_MAX_LEVEL,CASTLE_VIP_GEM_COSTS,getCastleVipBonuses} from "./castle-vip.js";
 import {IMPERIAL_VIP_CAPS,hospitalScienceCapacity} from "./castle-science.js";
 import {calculateQueueDurationSeconds} from "./kingdom-queue-rules.js";
