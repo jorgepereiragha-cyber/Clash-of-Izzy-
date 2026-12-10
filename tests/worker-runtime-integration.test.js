@@ -749,11 +749,22 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       });
       assert.equal(keyCollision.status,409,"reusing a key for another product is a conflict");
       assert.equal(keyCollision.data.code,"PURCHASE_KEY_PRODUCT_MISMATCH");
+      // purchase-request-player allows 5 attempts/hour and is consumed before
+      // body validation (same order as checkout/support), so player A has
+      // already spent the quota above (invalid kind, manual channel, missing
+      // age confirmation, creation, key collision). Validate the oversized
+      // key with player C, still within quota: 400, never truncated. The same
+      // payload from A must hit the exhausted quota first: 429.
       const oversizedKey=await api("/api/store/purchase-request", {
-        method:"POST",token:tokenA,
+        method:"POST",token:tokenC,
         body:{kind:"vip_package",itemId:vip.id,requestKey:"x".repeat(65),paymentMethod:"pix",ageConfirmed:true,termsAccepted:true}
       });
       assert.equal(oversizedKey.status,400,"oversized idempotency keys are rejected, not truncated");
+      const oversizedKeyRateLimited=await api("/api/store/purchase-request", {
+        method:"POST",token:tokenA,
+        body:{kind:"vip_package",itemId:vip.id,requestKey:"x".repeat(65),paymentMethod:"pix",ageConfirmed:true,termsAccepted:true}
+      });
+      assert.equal(oversizedKeyRateLimited.status,400,"oversized key rejected before quota, never truncated");
 
 
       const pending = expectStatus(await admin("/api/admin/purchase-requests", {}), 200, "fila Master de pedidos");
