@@ -752,6 +752,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "cavalaria",
     "portrait": "eldoria-blue-17",
+    "portrait_webp": "/assets/art/heroes/izzy-corvin-lumealto.webp",
     "stats": {
       "hp": 1790,
       "attack": 331,
@@ -957,6 +958,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "purple",
     "type": "suporte",
     "portrait": "eldoria-purple-29",
+    "portrait_webp": "/assets/art/heroes/izzy-aelira-valnox.webp",
     "stats": {
       "hp": 4540,
       "attack": 697,
@@ -1028,6 +1030,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "purple",
     "type": "suporte",
     "portrait": "eldoria-purple-33",
+    "portrait_webp": "/assets/art/heroes/izzy-miren-aureliar.webp",
     "stats": {
       "hp": 4475,
       "attack": 745,
@@ -1045,6 +1048,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "purple",
     "type": "arqueiro",
     "portrait": "eldoria-purple-34",
+    "portrait_webp": "/assets/art/heroes/izzy-keldra-pratoceu.webp",
     "stats": {
       "hp": 4420,
       "attack": 857,

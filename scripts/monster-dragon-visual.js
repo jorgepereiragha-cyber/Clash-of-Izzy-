@@ -2,9 +2,13 @@
 // Somente apresentação: nenhum poder, recompensa ou preço é criado aqui.
 // Dragões usam a arte pintada própria do catálogo canônico (dragon-catalog.js,
 // módulo do servidor); este espelho é conferido por trava anti-divergência em teste.
-// Monstros ainda não têm retrato pintado próprio (catálogo: arte em produção);
-// a tela usa a silhueta gravada exclusiva de cada tipo, rotulada honestamente,
-// nunca arte de outra criatura nem emoji como ícone.
+// Monstros comuns usam a silhueta gravada exclusiva de cada tipo, rotulada
+// honestamente; Ancião e Chefe do mapa têm retrato pintado próprio de fera
+// (pacote do Jorge), nunca arte de outra criatura nem emoji como ícone.
+export const MONSTER_BOSS_ART = Object.freeze({
+  elder: "/assets/art/monsters/izzy-fera-juizo-chefe.webp",
+  apex: "/assets/art/monsters/izzy-pantera-alebrije-chefe.webp",
+});
 
 export const DRAGON_ART = Object.freeze({
   ember_wyrm: "/assets/art/dragons/izzy-dragao-brasa-de-arven.webp",
@@ -117,7 +121,7 @@ export function monsterPresentation(row) {
       : catalog?.status === "real"
         ? "Recompensa da caçada"
         : "Recompensa prevista · aguardando homologação",
-    // Retrato pintado próprio ainda em produção: a silhueta é rotulada, nunca fingida.
-    artNote: "Retrato em produção",
+    art: apex ? MONSTER_BOSS_ART.apex : elder ? MONSTER_BOSS_ART.elder : null,
+    artNote: apex || elder ? "Retrato pintado do chefe" : "Retrato em produção",
   };
 }

@@ -48,7 +48,7 @@ test("monstro do mapa: vida %, coordenadas, raridade e selo de chefe", () => {
   assert.equal(view.rarityClass, "rarity-legendary");
   assert.equal(view.seal, "Chefe do mapa");
   assert.equal(view.element, "Fogo");
-  assert.equal(view.artNote, "Retrato em produção");
+  assert.equal(view.artNote, "Retrato pintado do chefe");
   assert.equal(hpPercent(999999, 100), 100);
   assert.equal(hpPercent(-5, 100), 0);
   assert.equal(hpPercentLabel(1, 3), "33,3%");

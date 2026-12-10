@@ -401,7 +401,13 @@
       sekhmet_crimson_lioness:"izzy-sekhmet",
       eldoria_purple_30:"izzy-vardek-solferro",
       eldoria_purple_32:"izzy-draven-corsal",
-      eldoria_gold_44:"izzy-lysandra-coronalume"
+      eldoria_gold_44:"izzy-lysandra-coronalume",
+      capitao_espada:"izzy-rovan-brasaferro",
+      cavaleiro_dragao:"izzy-veyron-escamaforte",
+      eldoria_blue_17:"izzy-corvin-lumealto",
+      eldoria_purple_29:"izzy-aelira-valnox",
+      eldoria_purple_33:"izzy-miren-aureliar",
+      eldoria_purple_34:"izzy-keldra-pratoceu"
     };
     // Only exact local catalog paths for original paintings present in this build.
     // This never adds heroes to inventory or changes their availability.
@@ -455,6 +461,16 @@
     };
     if(!webp||suppliedPath!==webp)return production();
     if(stage)stage.classList.add("is-painted");
+    if(key==="capitao_espada"){
+      const video=document.createElement("video");
+      video.className="hero-roster-portrait hero-painted-art hero-animated-art";
+      video.src="/assets/art/heroes/izzy-rovan-brasaferro-animado.mp4";
+      video.poster=webp;video.muted=true;video.loop=true;video.autoplay=true;video.playsInline=true;
+      video.setAttribute("aria-label",alt);
+      video.addEventListener("error",()=>{video.replaceWith(imgFallback());},{once:true});
+      const imgFallback=()=>{const i=document.createElement("img");i.className="hero-roster-portrait hero-painted-art";i.alt=alt;i.loading="lazy";i.src=webp;return i;};
+      return video;
+    }
     const img=document.createElement("img");
     img.className="hero-roster-portrait hero-painted-art";
     img.alt=alt;

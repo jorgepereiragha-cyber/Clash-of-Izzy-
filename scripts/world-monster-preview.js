@@ -188,7 +188,7 @@ async function refresh(){
    const stage=element("div");stage.className="monster-stage "+view.stageClass;
    if(view.seal){const seal=element("span",view.seal);seal.className="monster-seal";stage.append(seal);}
    const levelBadge=element("span","Nv. "+view.level);levelBadge.className="monster-level-badge";stage.append(levelBadge);
-   stage.append(monsterArt(monster.monster_key));
+   if(view.art){const img=element("img");img.className="monster-boss-art";img.src=view.art;img.alt=view.name;img.loading="lazy";img.decoding="async";img.addEventListener("error",()=>img.replaceWith(monsterArt(monster.monster_key)),{once:true});stage.append(img);}else stage.append(monsterArt(monster.monster_key));
    const caption=element("div");caption.className="monster-stage-caption";
    caption.append(element("strong",view.name),element("small",view.rarity+(view.element?" · "+view.element:"")));
    stage.append(caption);item.append(stage);

@@ -58,3 +58,6 @@
   .monster-stage{min-height:148px}
   .monster-stage .monster-portrait{width:108px;height:108px}
 }
+
+.monster-stage .monster-boss-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 25%}
+.monster-stage:has(.monster-boss-art){overflow:hidden}

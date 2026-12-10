@@ -6,17 +6,17 @@ import { HERO_TEMPLATES, resolveHeroPortrait } from "../hero-catalog.js";
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 const paintedPath = hero => hero.art || hero.portrait_webp || null;
 
-test("inventário exato: 77 heróis, 35 com retrato pintado, 42 em produção", () => {
+test("inventário exato: 77 heróis, 41 com retrato pintado, 36 em produção", () => {
   const all = Object.entries(HERO_TEMPLATES);
   const summonable = all.filter(([, hero]) => hero.status !== "design");
   const design = all.filter(([, hero]) => hero.status === "design");
   assert.equal(all.length, 77);
   assert.equal(summonable.length, 65);
   assert.equal(design.length, 12);
-  assert.equal(all.filter(([, hero]) => paintedPath(hero)).length, 35);
-  assert.equal(summonable.filter(([, hero]) => paintedPath(hero)).length, 23);
+  assert.equal(all.filter(([, hero]) => paintedPath(hero)).length, 41);
+  assert.equal(summonable.filter(([, hero]) => paintedPath(hero)).length, 29);
   assert.equal(design.filter(([, hero]) => paintedPath(hero)).length, 12);
-  assert.equal(all.filter(([, hero]) => !paintedPath(hero)).length, 42);
+  assert.equal(all.filter(([, hero]) => !paintedPath(hero)).length, 36);
   const byRarity = {};
   for (const [, hero] of all) {
     byRarity[hero.rarity] ??= { total: 0, painted: 0 };
@@ -25,8 +25,8 @@ test("inventário exato: 77 heróis, 35 com retrato pintado, 42 em produção", 
   }
   assert.deepEqual(byRarity, {
     white: { total: 18, painted: 1 },
-    blue: { total: 19, painted: 3 },
-    purple: { total: 22, painted: 16 },
+    blue: { total: 19, painted: 6 },
+    purple: { total: 22, painted: 19 },
     gold: { total: 18, painted: 15 },
   });
   for (const [key, hero] of all) {
@@ -73,14 +73,14 @@ test("CSS: retrato em destaque, moldura/brilho por raridade e % dourados", async
   assert.match(css, /\.hero-roster-production\{/);
 });
 
-test("cache v128 ou acima com os 23 retratos invocáveis no precache", async () => {
+test("cache v128 ou acima com os 29 retratos invocáveis no precache", async () => {
   const sw = await read("sw.js");
   const version = Number(sw.match(/clash-of-izzy-shell-v(\d+)/)[1]);
   assert.ok(version >= 128, "cache v" + version);
   const summonablePainted = Object.values(HERO_TEMPLATES)
     .filter(hero => hero.status !== "design" && paintedPath(hero))
     .map(paintedPath);
-  assert.equal(summonablePainted.length, 23);
+  assert.equal(summonablePainted.length, 29);
   for (const path of summonablePainted) {
     assert.ok(sw.includes('"' + path + '"'), "fora do precache: " + path);
   }
