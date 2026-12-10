@@ -11,17 +11,17 @@ test("pantera alada vira skin VIP de fera na vitrine somente leitura", async () 
   const view = vipShopView();
   assert.equal(view.purchaseAvailable, false);
   assert.equal(VIP_SALES_LOCK.enabled, false);
-  assert.equal(view.beastSkins.length, 2);
-  assert.equal(view.counts.beastSkins, 2);
+  assert.equal(view.beastSkins.length, 3);
+  assert.equal(view.counts.beastSkins, 3);
   for (const skin of view.beastSkins) {
     assert.equal(skin.rarity, "dourado");
     assert.equal(skin.source, "proposta");
-    assert.match(skin.name, /Pantera Alada/);
+    assert.match(skin.name, /Pantera Alada|Fera do Juízo/);
     assert.match(skin.title, /Clash of Izzy Oficial/);
     assert.match(priceLabel(skin), /Diamantes · proposta/);
     assert.match(sourceLabel(skin), /aguardando homologação/);
     const art = VIP_BEAST_ART[skin.id];
-    assert.ok(art?.startsWith("/assets/art/pets/izzy-pantera-alada"), skin.id);
+    assert.ok(art?.startsWith("/assets/art/pets/izzy-"), skin.id);
     await access(new URL(".." + art, import.meta.url));
     const info = await stat(new URL(".." + art, import.meta.url));
     assert.ok(info.size > 10000 && info.size < 250000, art + " leve: " + info.size);
@@ -38,7 +38,7 @@ test("bônus desenhados dentro dos tetos reais de skin, sem poder aplicado", () 
   }
 });
 
-test("ligação na Loja VIP, nome oficial, sem botão de compra e cache v143+", async () => {
+test("ligação na Loja VIP, nome oficial, sem botão de compra e cache v144+", async () => {
   const [showcase, css, sw, market] = await Promise.all([
     read("scripts/vip-showcase.js"), read("styles/vip-showcase.css"), read("sw.js"), read("market.html"),
   ]);
@@ -49,9 +49,10 @@ test("ligação na Loja VIP, nome oficial, sem botão de compra e cache v143+", 
   assert.match(css, /\.vip-rarity-gold[^{]*\{[^}]*#f5b301/);
   assert.match(market, /Loja VIP · Clash of Izzy Oficial/);
   const cache = Number(sw.match(/clash-of-izzy-shell-v(\d+)/)[1]);
-  assert.ok(cache >= 143, "cache " + cache);
+  assert.ok(cache >= 144, "cache " + cache);
   assert.ok(sw.includes("/assets/art/pets/izzy-pantera-alada-vip.webp"));
   assert.ok(sw.includes("/assets/art/pets/izzy-pantera-alada-blindada-vip.webp"));
+  assert.ok(sw.includes("/assets/art/pets/izzy-fera-juizo-vip.webp"));
   // Arte fora do shell essencial: imagem nunca bloqueia a instalação.
-  assert.doesNotMatch(sw.match(/required = \[[^\]]*\]/)[0], /pantera/);
+  assert.doesNotMatch(sw.match(/required = \[[^\]]*\]/)[0], /pantera|fera-juizo/);
 });

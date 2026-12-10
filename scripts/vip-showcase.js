@@ -53,6 +53,7 @@ export const VIP_CASTLE_ART = Object.freeze({
 // somente leitura, preço proposta e bônus desenhados sem poder aplicado.
 export const VIP_BEAST_ART = Object.freeze({
   beast_skin_pantera_alada: "/assets/art/pets/izzy-pantera-alada-vip.webp",
+  beast_skin_fera_juizo: "/assets/art/pets/izzy-fera-juizo-vip.webp",
   beast_skin_pantera_alada_blindada: "/assets/art/pets/izzy-pantera-alada-blindada-vip.webp",
 });
 

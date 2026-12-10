@@ -242,6 +242,7 @@ export const VIP_CASTLE_SKINS = Object.freeze([
 // tetos reais de skin (VIP_BALANCE_CAPS = SKIN_BONUS_CAPS). Nenhum poder
 // aplicado e nenhum botão de compra até os gates de lançamento.
 export const VIP_BEAST_SKINS = Object.freeze([
+  { id: "beast_skin_fera_juizo", name: "Fera do Juízo de Eldoria", title: "Skin VIP de fera apocalíptica · Clash of Izzy Oficial", rarity: "dourado", vipTier: 6, gemPrice: 22000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2.5, defensePercent: 2.2, healthPercent: 2, criticalChancePercent: 0.7 }), unlocks: "Visual apocalíptico da fera companheira no perfil, na Companhia de mascotes e no marcador de marcha" },
   { id: "beast_skin_pantera_alada_blindada", name: "Pantera Alada Blindada de Eldoria", title: "Skin VIP de fera blindada · Clash of Izzy Oficial", rarity: "dourado", vipTier: 6, gemPrice: 18000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2.34, defensePercent: 2, healthPercent: 1.6, criticalChancePercent: 0.6 }), unlocks: "Versão blindada da fera companheira no perfil, na Companhia de mascotes e no marcador de marcha" },
   { id: "beast_skin_pantera_alada", name: "Pantera Alada de Eldoria", title: "Skin VIP de fera · Clash of Izzy Oficial", rarity: "dourado", vipTier: 6, gemPrice: 15000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2, defensePercent: 1.5, healthPercent: 1.2, criticalChancePercent: 0.5 }), unlocks: "Visual lendário da fera companheira no perfil, na Companhia de mascotes e no marcador de marcha" },
 ]);
