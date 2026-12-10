@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import { canonicalHistory } from "../scripts/check-d1-preview-readonly.mjs";
 import { EQUIPMENT_CATALOG, EQUIPMENT_PROGRESSION, EQUIPMENT_RARITY_META, equipmentPercentStats } from "../equipment-catalog.js";
 import { filterAllianceChatMessage, canModerateAllianceChat } from "../alliance-chat-moderation.js";
 import { vipShowcase, VIP_SALES_LOCK } from "../vip-shop-catalog.js";
@@ -40,6 +41,17 @@ test("chat: filtro no servidor, denúncia e exclusão por liderança", async () 
   const alliance = await read("alliance.html");
   assert.match(alliance, /data-chat-report/);
   assert.match(alliance, /data-chat-delete/);
+});
+
+test("perfil revisado do Preview inclui a migração 0072 como último candidato", async () => {
+  const migrationFiles = await readdir(new URL("../migrations/", import.meta.url));
+  const expected = canonicalHistory(migrationFiles);
+  assert.equal(expected.at(-2), "0070_march_hero_snapshot.sql");
+  assert.equal(expected.at(-1), "0072_alliance_chat_reports.sql");
+  const profile = await read(".github/scripts/d1_preview_candidate_schema.py");
+  assert.match(profile, /CHAT_REPORTS_MIGRATION = "0072_alliance_chat_reports\.sql"/);
+  assert.match(profile, /CANDIDATE_WITH_CHAT_REPORTS = \(\*CANDIDATE_WITH_HERO_FREEZE, CHAT_REPORTS_MIGRATION\)/);
+  assert.match(profile, /candidate-before-chat-reports/);
 });
 
 test("eventos: Em breve agrupados e calendário diário desligado em produção", async () => {
