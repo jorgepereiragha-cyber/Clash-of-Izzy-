@@ -121,6 +121,9 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 }
   .coi-castle-vip{margin-top:14px;background:linear-gradient(145deg,#13263b,#2c2940);border:1px solid #d1a958;border-radius:10px;padding:12px}
 .coi-castle-vip h3{margin:0 0 8px;color:#f1d38b;font-size:15px}
+   .coi-castle-stage-art{margin:0 0 10px}
+   .coi-castle-stage-art img{display:block;width:100%;max-height:220px;object-fit:cover;border:1px solid #d1a958;border-radius:8px}
+   .coi-castle-stage-art figcaption{margin-top:6px;color:#f7dc9c;font-weight:800;font-size:13px}
 .coi-vip-badge{display:inline-block;border:1px solid #e5c470;color:#f7dc9c;border-radius:999px;padding:4px 9px;font-weight:800}
 .coi-vip-detail{font-size:12px;color:#e8dfce;line-height:1.5}
 .coi-vip-steps{display:flex;gap:4px;margin:10px 0;flex-wrap:wrap}
@@ -341,7 +344,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  <div class="grid2" id="summary"></div>
  <div class="events" id="castleSkins" aria-live="polite"></div>
 <section class="coi-castle-vip" aria-label="Prestígio do castelo">
-<h3>Prestígio do castelo · P1 a P7</h3><p class="muted">Libera no castelo nível 30. Usa diamantes do jogo, preserva os edifícios e não é um pacote VIP da loja.</p><div id="castleVipProgress" class="events" aria-live="polite"></div>
+<h3>Prestígio do castelo · P1 a P7</h3><p class="muted">Libera no castelo nível 30. Usa diamantes do jogo, preserva os edifícios e não é um pacote VIP da loja.</p><div id="castleStageArt" aria-live="polite"></div><div id="castleVipProgress" class="events" aria-live="polite"></div>
 </section>
 </section>
 <div class="stack">
@@ -1473,7 +1476,7 @@ document.getElementById("playerSearchForm").addEventListener("submit",searchPlay
 document.getElementById("refresh").addEventListener("click",connect);document.getElementById("goMap").addEventListener("click",()=>location.href="/world.html");
 const initialPlayerSearch=new URLSearchParams(location.search).get("playerSearch");
 connect().then(()=>{if(initialPlayerSearch){document.getElementById("playerSearchInput").value=initialPlayerSearch;document.getElementById("playerSearchForm").requestSubmit();}});
-</script><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script><script type="module" src="/scripts/kingdom-command-hud.js"></script><script type="module" src="/scripts/royal-journey.js"></script><script type="module" src="/scripts/kingdom-visual-boot.js"></script><script type="module" src="/scripts/kingdom-entity-art-boot.js"></script><script type="module" src="/scripts/city-layout-editor.js"></script><script type="module" src="/scripts/kingdom-4x-systems.js"></script><script src="/scripts/ambient-particles.js" defer></script><script src="/valhalla-shop-ui.js" defer></script><script src="/player-engagement.js" defer></script><script src="/scripts/goat23-entrada.js" defer></script>
+</script><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script><script type="module" src="/scripts/kingdom-command-hud.js"></script><script type="module" src="/scripts/royal-journey.js"></script><script type="module" src="/scripts/kingdom-visual-boot.js"></script><script type="module" src="/scripts/castle-stage-art.js"></script><script type="module" src="/scripts/kingdom-entity-art-boot.js"></script><script type="module" src="/scripts/city-layout-editor.js"></script><script type="module" src="/scripts/kingdom-4x-systems.js"></script><script src="/scripts/ambient-particles.js" defer></script><script src="/valhalla-shop-ui.js" defer></script><script src="/player-engagement.js" defer></script><script src="/scripts/goat23-entrada.js" defer></script>
 <script src="/scripts/goat23-novo-jogador.js" defer></script><script src="/navigation.js" defer></script>
   <script src="/scripts/pwa-runtime.js" defer></script>
   <script src="/scripts/android-fps-hud.js" defer></script>
