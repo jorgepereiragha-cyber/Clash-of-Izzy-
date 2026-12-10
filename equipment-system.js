@@ -389,7 +389,11 @@
       eldoria_gold_39:"izzy-vhaldrin",
       eldoria_gold_41:"izzy-tyren",
       eldoria_gold_45:"izzy-fenrion",
-      eldoria_gold_47:"izzy-saryndra"
+      eldoria_gold_47:"izzy-saryndra",
+      eldoria_gold_37:"izzy-aurelion-auriforte",
+      eldoria_gold_38:"izzy-zerya-coroasolar",
+      joana_darc:"izzy-serah-valen",
+      eldoria_blue_19:"izzy-beren-escamaluz"
     };
     // Only exact local catalog paths for original paintings present in this build.
     // This never adds heroes to inventory or changes their availability.

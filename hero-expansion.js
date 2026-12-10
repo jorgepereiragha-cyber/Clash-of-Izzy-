@@ -785,6 +785,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "blue",
     "type": "cavalaria",
     "portrait": "eldoria-blue-19",
+    "portrait_webp": "/assets/art/heroes/izzy-beren-escamaluz.webp",
     "stats": {
       "hp": 1920,
       "attack": 355,
@@ -1091,7 +1092,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "infantaria",
     "portrait": "eldoria-gold-37",
-    "portrait_status": "em_producao",
+    "portrait_webp": "/assets/art/heroes/izzy-aurelion-auriforte.webp",
     "stats": {
       "hp": 7490,
       "attack": 1199,
@@ -1109,6 +1110,7 @@ const HERO_METADATA=Object.freeze([
     "rarity": "gold",
     "type": "suporte",
     "portrait": "eldoria-gold-38",
+    "portrait_webp": "/assets/art/heroes/izzy-zerya-coroasolar.webp",
     "stats": {
       "hp": 7475,
       "attack": 1181,

@@ -39,9 +39,10 @@ const EVENT_CATALOG = [
   {
     key: "wild_hunt",
     name: "Caçada Selvagem",
-    epithet: "Rastros de Fenrir",
-    image: "/assets/art/events/wild-hunt.svg",
-    imageAlt: "Lobo colossal com chifres entre pinheiros nevados",
+    epithet: "A Fera de Eldoria",
+    image: "/assets/art/events/izzy-fera-cacada-selvagem.webp",
+    fallbackImage: "/assets/art/events/wild-hunt.svg",
+    imageAlt: "Fera leonina colossal de juba dourada e chifres rugindo nas montanhas",
     description: "Caçada cooperativa planejada para o mapa compartilhado. O banco já possui tabelas de caçada, mas o controlador de combate e a distribuição ainda não estão conectados.",
     rewardMode: "preview",
     rewardText: "Prévia: runas por contribuição, baú de participação e bônus por chefe derrotado. Não há saque ativo nesta edição."

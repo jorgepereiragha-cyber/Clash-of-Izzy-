@@ -24,13 +24,13 @@ export const SET_CAPS = Object.freeze({
 export const LEGENDARY_PIECES = Object.freeze([
   Object.freeze({
     order: 1, id: "coroa_izzy", name: "Coroa Real", slot: "Elmo", status: "servidor",
-    art: "/assets/art/eldoria/legendary-forge.svg#coroa_izzy",
+    art: "/assets/art/equipment/izzy-coroa-real.webp",
     epithet: "Equilíbrio de ataque, defesa e produção do reino.",
     base: Object.freeze({ attack: 8, defense: 24, health: 25, resourceBonus: 5 }),
   }),
   Object.freeze({
     order: 2, id: "aegis_asgard", name: "Égide de Asgard", slot: "Armadura", status: "servidor",
-    art: "/assets/art/eldoria/legendary-forge.svg#aegis_asgard",
+    art: "/assets/art/equipment/izzy-egide-asgard.webp",
     epithet: "Armadura lendária de proteção e vigor.",
     base: Object.freeze({ attack: 5, defense: 26, health: 50 }),
   }),
@@ -48,14 +48,14 @@ export const LEGENDARY_PIECES = Object.freeze([
   }),
   Object.freeze({
     order: 5, id: "valkyrie_charm", name: "Talismã das Valquírias", slot: "Acessório", status: "servidor",
-    art: "/assets/art/eldoria/legendary-forge.svg#valkyrie_charm",
+    art: "/assets/art/equipment/izzy-talisma-valquirias.webp",
     epithet: "Relíquia lendária de ataque, defesa e vitalidade.",
     base: Object.freeze({ attack: 12, defense: 16, health: 45, critical: 0.35 }),
   }),
   Object.freeze({
     order: 6, id: "escudo_guardiao", name: "Escudo do Guardião de Eldoria", slot: "Escudo", status: "producao",
-    art: "/assets/art/items/icons.svg#shield",
-    epithet: "Sexta peça desenhada do conjunto; arte final e slot em produção.",
+    art: "/assets/art/equipment/izzy-escudo-guardiao.webp",
+    epithet: "Sexta peça desenhada do conjunto, com arte pintada própria; slot em produção.",
     base: Object.freeze({}),
   }),
 ]);

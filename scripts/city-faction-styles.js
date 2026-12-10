@@ -39,8 +39,8 @@ export const FACTION_CITY_STYLES = Object.freeze([
     description:
       "Muralhas de pedra clara, cúpulas douradas e o estandarte do Leão sobre a praça central. O estilo da capital: equilibrado em guerra, defesa e marcha.",
     crest: "brasao-leao",
-    art: "/assets/brand/izzy-city.webp",
-    artAlt: "Cidade oficial de Eldoria com muralha, porto e fazendas",
+    art: "/assets/art/castle/izzy-capital-eldoria.webp",
+    artAlt: "Capital de Eldoria cercada por muralha, torres azuis e campos",
     palette: Object.freeze({ primary: "#c7a86f", deep: "#5a3d16", accent: "#f1d078" }),
     bonuses: bonuses(1.0, 1.0, 0.8, 0.5, 1.0),
     priceDiamonds: 0,
@@ -117,7 +117,7 @@ export const CASTLE_SKIN_PREVIEWS = Object.freeze([
   Object.freeze({ id: "castle_skin_solar", name: "Castelo Solar de Aurendal", rarity: "épica", kind: "vip", bonuses: bonuses(0, 0, 0, 0, 0), priceLabel: "4.000 Diamantes · proposta VIP", visual: "Visual dourado do castelo no mapa e na cidade. Somente visual.", art: "/assets/art/skins/izzy-conjunto-corte-solar.webp" }),
   Object.freeze({ id: "castle_skin_obsidian", name: "Castelo de Obsidiana do Duat", rarity: "épica", kind: "vip", bonuses: bonuses(0, 0, 0, 0, 0), priceLabel: "6.000 Diamantes · proposta VIP", visual: "Visual de obsidiana e ouro antigo no mapa e na cidade. Somente visual.", art: "/assets/art/skins/izzy-conjunto-mare-abissal.webp" }),
   Object.freeze({ id: "castle_skin_throne", name: "Castelo do Trono Dourado", rarity: "lendária", kind: "vip", bonuses: bonuses(0, 0, 0, 0, 0), priceLabel: "9.000 Diamantes · proposta VIP", visual: "Visual com estandarte do Trono e moldura dourada do nome. Somente visual.", art: "/assets/art/skins/izzy-conjunto-aurora-anunnaki.webp" }),
-  Object.freeze({ id: "castle_skin_sovereign", name: "Castelo do Soberano", rarity: "mítica", kind: "vip", bonuses: bonuses(0, 0, 0, 0, 0), priceLabel: "12.000 Diamantes · proposta VIP", visual: "Visual máximo com aura do Trono na cidade. Somente visual.", art: "/assets/brand/izzy-city.webp" }),
+  Object.freeze({ id: "castle_skin_sovereign", name: "Castelo do Soberano", rarity: "mítica", kind: "vip", bonuses: bonuses(0, 0, 0, 0, 0), priceLabel: "12.000 Diamantes · proposta VIP", visual: "Castelo alado flutuante sobre as nuvens, aura do Trono. Somente visual.", art: "/assets/art/castle/izzy-castelo-alado-soberano.webp" }),
 ]);
 
 export const BONUS_LINES = Object.freeze([
