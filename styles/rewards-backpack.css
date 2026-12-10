@@ -1,0 +1,42 @@
+/* Calendário de recompensa diária + mochila — Clash of Izzy Oficial.
+   Moldura dourada, raridade por cor, quantidades em destaque. */
+.coi-milestones{position:relative;display:flex;justify-content:space-between;margin:14px 6px 4px;padding-top:2px}
+.coi-milestone-bar{position:absolute;left:0;right:0;top:26px;height:8px;border-radius:4px;background:#241a10;border:1px solid #6e5220;overflow:hidden}
+.coi-milestone-fill{height:100%;background:linear-gradient(90deg,#b57f1e,#f5c542);transition:width .4s}
+.coi-milestone{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:2px;color:#cbb27a}
+.coi-milestone svg{width:44px;height:44px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.coi-milestone b{font-size:12px}
+.coi-milestone.is-reached{color:#ffe9a8}
+.coi-milestone.is-reached svg{filter:drop-shadow(0 0 8px rgba(245,181,1,.85))}
+.coi-calendar-note{font-size:12px;color:#c9d4e2;margin:6px 0 10px}
+.coi-calendar-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.coi-calendar-day{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 3px 6px;border-radius:8px;text-align:center;background:linear-gradient(160deg,#1a2c44,#101b2e);border:1px solid #53657d}
+.coi-calendar-day.is-milestone{border-color:#cba55a;background:linear-gradient(160deg,#3a2c12,#1c1608)}
+.coi-calendar-day.is-today{border:2px solid #f5c542;box-shadow:0 0 12px rgba(245,197,66,.55)}
+.coi-calendar-day.is-claimed{opacity:.62}
+.coi-calendar-daynum{align-self:flex-start;font-size:10px;color:#9fb2c8}
+.coi-item-frame{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:8px;background:radial-gradient(circle at 50% 35%,#3d3220,#191207);border:2px solid #cba55a;box-shadow:inset 0 0 0 1px #6e5220,0 2px 6px rgba(0,0,0,.55)}
+.coi-item-frame svg{width:40px;height:40px}
+.coi-item-qty{color:#ffdf8a;font-size:14px;text-shadow:0 1px 2px #000}
+.coi-calendar-label{font-size:10px;line-height:1.25;color:#dbe5f0}
+.coi-calendar-check{position:absolute;inset:auto 0 4px;font-size:9px;font-weight:700;color:#8fe3a0;text-transform:uppercase;letter-spacing:.06em}
+.coi-backpack-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 12px}
+.coi-backpack-tab{display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border-radius:8px;background:linear-gradient(160deg,#1a2c44,#101b2e);border:1px solid #53657d;color:#dbe5f0;font:inherit;font-size:13px;cursor:pointer}
+.coi-backpack-tab svg{width:24px;height:24px}
+.coi-backpack-tab b{color:#ffdf8a}
+.coi-backpack-tab.is-active{border:2px solid #f5c542;color:#ffe9a8;box-shadow:0 0 10px rgba(245,197,66,.4)}
+.coi-backpack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px}
+.coi-backpack-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 6px 8px;border-radius:9px;text-align:center;background:linear-gradient(160deg,#1a2c44,#101b2e);border:2px solid #b9c2cc}
+.coi-backpack-item .coi-item-frame{width:64px;height:64px}
+.coi-backpack-item .coi-item-frame svg{width:50px;height:50px}
+.coi-backpack-item .coi-item-qty{position:absolute;top:6px;right:8px}
+.coi-backpack-item strong{font-size:12px;line-height:1.3;color:#f2e7c9}
+.coi-backpack-item small{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#9fb2c8}
+.coi-backpack-item.rarity-raro{border-color:#4da3ff}
+.coi-backpack-item.rarity-epico{border-color:#b78bf7}
+.coi-backpack-item.rarity-lendario{border-color:#f5b301;box-shadow:0 0 12px rgba(245,181,1,.45)}
+.coi-backpack-empty{color:#c9d4e2;font-size:13px}
+#dailyClaim{min-width:200px;min-height:48px;border-radius:8px;border:2px solid #d8f3c8;background:linear-gradient(180deg,#57b23e,#2e7d1e);color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+#dailyClaim:disabled{background:linear-gradient(180deg,#5a6672,#39424c);border-color:#8a97a5;cursor:default;box-shadow:none}
+@media(max-width:750px){.coi-calendar-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:390px){.coi-calendar-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.coi-milestone svg{width:36px;height:36px}}

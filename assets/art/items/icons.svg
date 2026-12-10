@@ -1,0 +1,86 @@
+<!-- Ícones próprios do Clash of Izzy Oficial: recompensas e mochila. -->
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe9a8"/><stop offset=".55" stop-color="#e8b64c"/><stop offset="1" stop-color="#9a6a1d"/>
+    </linearGradient>
+    <linearGradient id="gem" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9f4ff"/><stop offset=".5" stop-color="#5fc7f2"/><stop offset="1" stop-color="#1668a8"/>
+    </linearGradient>
+  </defs>
+  <symbol id="diamond" viewBox="0 0 100 100">
+    <path d="M50 90 14 38 32 14h36l18 24Z" fill="url(#gem)" stroke="#0d3a5c" stroke-width="3"/>
+    <path d="M14 38h72M32 14l18 24L68 14M50 90 38 38M50 90l12-52" fill="none" stroke="#eaf8ff" stroke-width="3"/>
+  </symbol>
+  <symbol id="wood" viewBox="0 0 100 100">
+    <rect x="12" y="58" width="66" height="22" rx="11" fill="#8a5a2b" stroke="#4c2f12" stroke-width="3"/>
+    <rect x="22" y="34" width="66" height="22" rx="11" fill="#a9713a" stroke="#4c2f12" stroke-width="3"/>
+    <circle cx="80" cy="45" r="9" fill="#e8c48a" stroke="#4c2f12" stroke-width="3"/>
+    <circle cx="80" cy="45" r="4" fill="none" stroke="#a9713a" stroke-width="2"/>
+  </symbol>
+  <symbol id="stone" viewBox="0 0 100 100">
+    <path d="M18 78 26 36l28-18 30 16 4 44Z" fill="#9aa7b4" stroke="#46525e" stroke-width="3"/>
+    <path d="M26 36l28 14 30-16M54 50v28" fill="none" stroke="#d7e0e8" stroke-width="3"/>
+  </symbol>
+  <symbol id="iron" viewBox="0 0 100 100">
+    <path d="M20 74 38 40h34l10 34Z" fill="#c7d2dc" stroke="#55636f" stroke-width="3"/>
+    <path d="M38 40l12 18 22-18M50 58v16" fill="none" stroke="#eef4f8" stroke-width="3"/>
+    <path d="M30 84h44" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="fragment" viewBox="0 0 100 100">
+    <path d="M50 8l10 26 28-6-16 24 20 20-29-4-13 24-13-24-29 4 20-20L12 28l28 6Z" fill="url(#gold)" stroke="#6e4a0e" stroke-width="3"/>
+    <circle cx="50" cy="50" r="9" fill="#7a1f1f" stroke="#ffe9a8" stroke-width="3"/>
+  </symbol>
+  <symbol id="blueprint" viewBox="0 0 100 100">
+    <rect x="18" y="16" width="64" height="68" rx="4" fill="#1d4e79" stroke="url(#gold)" stroke-width="4"/>
+    <path d="M32 70V44l18-14 18 14v26M42 70V56h16v14" fill="none" stroke="#cfe9ff" stroke-width="4"/>
+  </symbol>
+  <symbol id="seal" viewBox="0 0 100 100">
+    <circle cx="50" cy="42" r="28" fill="url(#gold)" stroke="#6e4a0e" stroke-width="3"/>
+    <path d="M50 24l5 11 12 2-9 8 3 12-11-6-11 6 3-12-9-8 12-2Z" fill="#7a1f1f"/>
+    <path d="M36 64 28 92l14-8 8 8 8-8 14 8-8-28" fill="#8c2323" stroke="#4c1010" stroke-width="3"/>
+  </symbol>
+  <symbol id="crystal" viewBox="0 0 100 100">
+    <path d="M50 6 74 40 62 92H38L26 40Z" fill="#b78bf7" stroke="#4b2480" stroke-width="3"/>
+    <path d="M26 40h48M50 6v86" fill="none" stroke="#ecd9ff" stroke-width="3"/>
+  </symbol>
+  <symbol id="crest" viewBox="0 0 100 100">
+    <path d="M50 8l34 10v26c0 24-14 38-34 48C30 82 16 68 16 44V18Z" fill="url(#gold)" stroke="#6e4a0e" stroke-width="3"/>
+    <path d="M32 34c8-8 28-8 36 0-6 2-8 6-8 12H40c0-6-2-10-8-12Z" fill="#7a1f1f"/>
+    <path d="M38 58h24M50 50v22" stroke="#7a1f1f" stroke-width="5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="medal" viewBox="0 0 100 100">
+    <path d="M34 8h14l6 26H40Z" fill="#8c2323"/><path d="M66 8H52l-6 26h14Z" fill="#274b73"/>
+    <circle cx="50" cy="62" r="28" fill="url(#gold)" stroke="#6e4a0e" stroke-width="3"/>
+    <path d="M50 44l5 11 12 2-9 8 3 12-11-6-11 6 3-12-9-8 12-2Z" fill="#7a1f1f"/>
+  </symbol>
+  <symbol id="essence" viewBox="0 0 100 100">
+    <path d="M50 6c14 20 26 34 26 52a26 26 0 1 1-52 0c0-18 12-32 26-52Z" fill="#3ec6b8" stroke="#0f5a52" stroke-width="3"/>
+    <path d="M38 62a12 12 0 0 0 12 12" fill="none" stroke="#d9fff8" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="shield" viewBox="0 0 100 100">
+    <path d="M50 6l36 12v28c0 26-16 40-36 48C30 86 14 72 14 46V18Z" fill="#3f6fb5" stroke="url(#gold)" stroke-width="5"/>
+    <path d="M50 20v52M28 34h44" stroke="#d9ecff" stroke-width="5"/>
+  </symbol>
+  <symbol id="book" viewBox="0 0 100 100">
+    <path d="M50 24C40 14 24 12 12 16v62c12-4 28-2 38 8 10-10 26-12 38-8V16c-12-4-28-2-38 8Z" fill="#274b73" stroke="url(#gold)" stroke-width="4"/>
+    <path d="M50 24v62" stroke="url(#gold)" stroke-width="4"/>
+    <path d="M22 30c8-2 16-1 22 3M56 33c6-4 14-5 22-3" fill="none" stroke="#cfe9ff" stroke-width="4"/>
+  </symbol>
+  <symbol id="speedup" viewBox="0 0 100 100">
+    <path d="M18 22l30 28-30 28V22Z" fill="url(#gold)" stroke="#6e4a0e" stroke-width="3"/>
+    <path d="M52 22l30 28-30 28V22Z" fill="url(#gold)" stroke="#6e4a0e" stroke-width="3"/>
+  </symbol>
+  <symbol id="chest" viewBox="0 0 100 100">
+    <path d="M14 42c0-16 16-26 36-26s36 10 36 26Z" fill="#8a5a2b" stroke="#4c2f12" stroke-width="3"/>
+    <rect x="14" y="42" width="72" height="42" fill="#a9713a" stroke="#4c2f12" stroke-width="3"/>
+    <rect x="14" y="42" width="72" height="8" fill="url(#gold)"/>
+    <rect x="42" y="38" width="16" height="24" rx="3" fill="url(#gold)" stroke="#6e4a0e" stroke-width="3"/>
+    <circle cx="50" cy="50" r="4" fill="#4c2f12"/>
+  </symbol>
+  <symbol id="scroll" viewBox="0 0 100 100">
+    <rect x="24" y="14" width="52" height="72" rx="6" fill="#e8d9b0" stroke="#8a6a2b" stroke-width="3"/>
+    <path d="M34 32h32M34 46h32M34 60h20" stroke="#8a6a2b" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="66" cy="72" r="10" fill="#8c2323" stroke="#4c1010" stroke-width="2"/>
+  </symbol>
+</svg>

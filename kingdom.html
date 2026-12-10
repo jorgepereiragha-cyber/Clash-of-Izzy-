@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/styles/kingdom-4x-systems.css">
 <link rel="stylesheet" href="/styles/skin-art.css">
 <link rel="stylesheet" href="/styles/castle-styles.css">
+<link rel="stylesheet" href="/styles/rewards-backpack.css">
 <script src="/scripts/skin-art.js"></script>
 <link rel="stylesheet" href="/styles/royal-journey.css">
 <link rel="stylesheet" href="/styles/goat23-entrada.css">
@@ -377,10 +378,10 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  <p id="onboardingStatus" role="status" aria-live="polite">Verificando progresso no servidor…</p>
 </section>
 <section class="panel coi-engagement" id="dailyRewardsPanel" aria-labelledby="dailyRewardsTitle" hidden>
- <h2 id="dailyRewardsTitle">Recompensas diárias</h2>
- <p>Entre todos os dias para avançar no ciclo de 7 dias. A contagem muda às 00:00 UTC; faltas reiniciam a sequência.</p>
- <ul id="dailyRewardDays" class="coi-daily-days" aria-label="Prêmios disponíveis em cada dia do ciclo"></ul>
- <button type="button" id="dailyClaim" disabled>Resgatar recompensa de hoje</button>
+ <h2 id="dailyRewardsTitle">Recompensa Diária · Clash of Izzy Oficial</h2>
+ <p>Entre todos os dias e colete no calendário. A contagem muda às 00:00 UTC; faltas reiniciam a sequência.</p>
+ <div id="dailyRewardDays" aria-label="Calendário de recompensas diárias"></div>
+ <button type="button" id="dailyClaim" disabled>Coletar</button>
  <p id="dailyStatus" role="status" aria-live="polite">Carregando recompensas…</p>
 </section>
 <section class="panel"><h2>Edifícios e melhorias</h2><div class="building-list" id="buildings"></div></section>
@@ -433,7 +434,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 <section class="panel"><h2>Crônicas do reino</h2><div class="events" id="events"></div></section>
 <section class="panel" id="coiDragonPanel"><h2>Dragões do reino · Azul, Roxo e Dourado</h2><p class="muted">Colecione nove dragões exclusivos; somente o equipado participa dos bônus do combate. Os três dourados pertencem ao pacote Master confirmado.</p><div id="dragonCollection" class="events" aria-live="polite"></div><div id="goat23HeroCards" class="goat23-cards"></div><div id="goat23DragonCards" class="goat23-cards"></div></section>
 <section class="panel" id="coiMailboxPanel"><h2>Caixa de mensagens</h2><p class="muted">Mensagens, recompensas e confirmações do reino.</p><div id="kingdomMailbox" class="events" aria-live="polite"></div></section>
-<section class="panel" id="coiBackpackPanel"><h2>Mochila do reino</h2><p class="muted">Materiais do castelo, itens e recursos conquistados. Inventário salvo no servidor.</p><div id="kingdomBackpack" class="events" aria-live="polite"></div></section>
+<section class="panel" id="coiBackpackPanel"><h2>Mochila do reino · Clash of Izzy Oficial</h2><p class="muted">Materiais do castelo, itens e recursos conquistados. Inventário salvo no servidor.</p><div id="kingdomBackpack" class="events" aria-live="polite"></div></section>
 <section class="panel"><h2>Companhia de mascotes</h2><p class="muted">Desbloqueie, ative e evolua um mascote. As habilidades passivas são aplicadas pelo servidor.</p><div class="events" id="petsList"></div><div class="muted" id="petStatus" role="status" aria-live="polite"></div></section>
 <section class="panel"><h2>Relatórios e replays de batalha</h2><div class="events" id="battleReplayList"></div><div class="events" id="battleReplayView" aria-live="polite"></div></section>
 </div></div>
@@ -1494,5 +1495,5 @@ connect().then(()=>{if(initialPlayerSearch){document.getElementById("playerSearc
   <script src="/scripts/pwa-runtime.js" defer></script>
   <script src="/scripts/android-fps-hud.js" defer></script>
 <script type="module">import { startRealtimePresence } from "/scripts/realtime-client.js"; startRealtimePresence();</script>
-<script type="module" src="/scripts/goat23-visual-cards.js"></script><script type="module" src="/scripts/castle-style-preview.js"></script>
+<script type="module" src="/scripts/goat23-visual-cards.js"></script><script type="module" src="/scripts/castle-style-preview.js"></script><script type="module" src="/scripts/rewards-backpack.js"></script>
 </body></html>
