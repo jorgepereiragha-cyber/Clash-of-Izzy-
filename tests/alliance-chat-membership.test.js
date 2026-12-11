@@ -31,3 +31,38 @@ test("chat action applies independent send rate limit and validates message leng
  assert.ok(action.includes('Array.from(message).length>300'));
  assert.ok(action.includes('if(sent[0]?.meta?.changes!==1)'));
 });
+
+
+test("chat moderation rechecks membership and rank atomically at mutation",()=>{
+ const report=action.match(/prepare\("(INSERT OR IGNORE INTO alliance_chat_reports[^"]+)"\)/)?.[1];
+ const remove=action.match(/prepare\("(DELETE FROM alliance_chat WHERE id=\?[^"]+)"\)/)?.[1];
+ const cleanup=action.match(/prepare\("(DELETE FROM alliance_chat_reports[^"]+)"\)/)?.[1];
+ assert.ok(report&&remove&&cleanup);
+ assert.ok(action.includes("if(deleted[0]?.meta?.changes!==1)"));
+ const fixture=()=>{
+  const db=new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE alliance_members(alliance_id INTEGER,kingdom_id INTEGER,rank TEXT); CREATE TABLE alliance_chat(id INTEGER PRIMARY KEY,alliance_id INTEGER,kingdom_id INTEGER); CREATE TABLE alliance_chat_reports(alliance_id INTEGER,message_id INTEGER,reporter_kingdom_id INTEGER,UNIQUE(message_id,reporter_kingdom_id)); INSERT INTO alliance_chat VALUES(7,10,2);");
+  return db;
+ };
+ for(const [rank,alliance,actor,expected] of [["lider",10,1,1],["membro",10,1,0],["lider",20,1,0],["membro",10,2,1]]){
+  const db=fixture();
+  try{
+   db.prepare("INSERT INTO alliance_members VALUES(?,?,?)").run(alliance,actor,rank);
+   db.exec("INSERT INTO alliance_chat_reports VALUES(10,7,3); INSERT INTO alliance_chat_reports VALUES(20,8,3); BEGIN;");
+   assert.equal(Number(db.prepare(remove).run(7,10,actor).changes),expected);
+   assert.equal(Number(db.prepare(cleanup).run(7,10).changes),expected);
+   db.exec("COMMIT;");
+   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM alliance_chat_reports WHERE alliance_id=10").get().n,1-expected);
+   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM alliance_chat_reports WHERE alliance_id=20").get().n,1);
+  }finally{db.close();}
+ }
+ for(const [alliance,actor,expected] of [[10,1,1],[20,1,0],[10,2,0]]){
+  const db=fixture();
+  try{
+   db.prepare("INSERT INTO alliance_members VALUES(?,?,?)").run(alliance,actor,"membro");
+   const args=[10,actor,7,10,actor,actor];
+   assert.equal(Number(db.prepare(report).run(...args).changes),expected);
+   assert.equal(Number(db.prepare(report).run(...args).changes),0);
+  }finally{db.close();}
+ }
+});
