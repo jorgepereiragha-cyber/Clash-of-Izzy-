@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import {
   parseCapacityLoadConfig, assertTargetAllowed, percentile, summarizeLatencies,
-  actionForTick, runCapacityLoad, buildCapacityEvidence, PRODUCTION_CONFIRMATION,
+  actionForTick, runCapacityLoad, buildCapacityEvidence, PRODUCTION_CONFIRMATION, partitionRampDelayMs,
 } from "../scripts/capacity-load-generator.mjs";
 import {classifyCapacityEvidence, readCapacityConfig} from "../scripts/capacity-evidence-gate.mjs";
 
@@ -44,6 +44,24 @@ test("percentiles and action mix are deterministic", () => {
   assert.equal(kinds.filter(k => k === "state").length, 6);
   assert.equal(kinds.filter(k => k === "action").length, 3);
   assert.equal(kinds.filter(k => k === "ticket").length, 1);
+});
+
+test("three 300-account partitions use the same five-minute ramp without overlapping identities", () => {
+  for (const offset of [0, 300, 600]) {
+    const c = parseCapacityLoadConfig({
+      CAPACITY_TARGET_BASE_URL: "http://127.0.0.1:8787",
+      CAPACITY_PLAYERS: "900", CAPACITY_GENERATOR_ACCOUNTS: "300",
+      CAPACITY_ACCOUNT_OFFSET: String(offset), CAPACITY_RAMP_SECONDS: "300",
+    });
+    assert.equal(partitionRampDelayMs(c, offset), 0);
+    assert.equal(partitionRampDelayMs(c, offset + 299), 299000);
+    assert.throws(() => partitionRampDelayMs(c, offset + 300), /outside generator partition/);
+  }
+  assert.throws(() => parseCapacityLoadConfig({
+    CAPACITY_TARGET_BASE_URL: "http://127.0.0.1:8787",
+    CAPACITY_PLAYERS: "900", CAPACITY_GENERATOR_ACCOUNTS: "300",
+    CAPACITY_ACCOUNT_OFFSET: "601",
+  }), /Partition account range/);
 });
 
 async function simulatedGame(t) {
@@ -103,6 +121,7 @@ test("ramp, mix, settlements, reconnects and metrics against a local simulated s
     assert.ok(m.endpoints[endpoint].p50 <= m.endpoints[endpoint].p95);
   }
   assert.ok(m.heartbeat.samples > 0);
+  assert.equal(m.generatorMeasurementComplete, false);
   assert.equal(m.uniqueAccountCoverageVerified, true);
   assert.equal(m.gameplayMixVerified, true);
   assert.equal(run.integrity.duplicateCount, 0);
@@ -110,7 +129,7 @@ test("ramp, mix, settlements, reconnects and metrics against a local simulated s
   assert.equal(run.integrity.expectedCredits, run.integrity.actualCredits);
 });
 
-test("evidence merges only with an external SQL receipt and is accepted by the offline validator shape", async t => {
+test("HTTP-only measurements remain inconclusive even with an external SQL receipt", async t => {
   const base = await simulatedGame(t);
   const config = parseCapacityLoadConfig({
     CAPACITY_TARGET_BASE_URL: base,
@@ -133,15 +152,17 @@ test("evidence merges only with an external SQL receipt and is accepted by the o
   ];
   assert.throws(() => buildCapacityEvidence({config, run, sqlEvidence: null}), /SQL evidence receipt is required/);
   const state = {openRealms: 1, imperialThrones: 1, throneMarkers: 1, castlesOutsideRealm1: 0, invalidThrones: 0};
-  const {evidence, sqlReceipt, measurementsReceipt} = buildCapacityEvidence({
-    config, run,
-    sqlEvidence: {
+  const externalSql = {
       schemaVerified: true, ledgerVerified: true,
       worldAudit: {before: state, after: state},
       d1: {statementsPerSecond: 100, rowsWrittenPerSecond: 50, batchesPerSecond: 20, serviceP95Ms: 5, writesPerActivePlayerSecond: 0.5, overloadErrors: 0},
       workerDoMetricsVerified: true,
-    },
-  });
+  };
+  assert.throws(() => buildCapacityEvidence({config, run, sqlEvidence: externalSql}), /missing integrity/);
+  assert.throws(() => buildCapacityEvidence({config, run, sqlEvidence: {...externalSql, integrity: {}}}), /measured integrity counters/);
+  const integrity = {duplicateCount: 0, lossCount: 0, unresolvedConflicts: 0, claims: 17, protectedExcess: 17, expectedDebits: 17, actualDebits: 17, expectedCredits: 17, actualCredits: 17};
+  const {evidence, sqlReceipt, measurementsReceipt} = buildCapacityEvidence({config, run, sqlEvidence: {...externalSql, integrity}});
+  assert.deepEqual(sqlReceipt.integrity, integrity);
   assert.equal(sqlReceipt.kind, "sql");
   assert.equal(measurementsReceipt.kind, "measurements");
   assert.match(evidence.sqlArtifactSha256, /^[a-f0-9]{64}$/);
@@ -149,6 +170,6 @@ test("evidence merges only with an external SQL receipt and is accepted by the o
   const verdict = classifyCapacityEvidence(evidence, readCapacityConfig({
     EXPECTED_SHA: SHA, EXPECTED_BETA_UUID: UUID, PLAYERS: "100",
   }));
-  assert.equal(verdict.status, "PASS", JSON.stringify(verdict.reasons));
+  assert.equal(verdict.status, "INCONCLUSIVO", JSON.stringify(verdict.reasons));
   assert.equal(verdict.launchAuthorized, false);
 });
