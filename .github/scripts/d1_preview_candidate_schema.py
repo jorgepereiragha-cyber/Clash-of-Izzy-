@@ -389,7 +389,11 @@ def self_test():
             db.execute("DELETE FROM march_scheduler_retry")
             db.commit()
         assert inspect_before_prepare(q)["profile"] == "candidate"
-        assert inspect_candidate(q)["profile"] == "candidate"
+        candidate_result = inspect_candidate(q)
+        assert candidate_result["profile"] == "candidate"
+        if target == CANDIDATE_WITH_CHAT_REPORTS:
+            # 0072 aplicada localmente: tabela de denuncias existe e vazia.
+            assert candidate_result["counts"][REPORTS_TABLE] == 0
         db.execute("CREATE TABLE unexpected_table (id INTEGER PRIMARY KEY)")
         reject("schema drift")
         db.execute("DROP TABLE unexpected_table")
@@ -419,6 +423,8 @@ def self_test():
         assert "0054_civilizations.sql" not in staged
         assert "0055_mailbox_hunt_loot.sql" not in staged
         assert "0042_level_packs_p1_p8.sql" not in staged
+        if checkout_profile() == CANDIDATE_WITH_CHAT_REPORTS:
+            assert CHAT_REPORTS_MIGRATION in staged
         cfg = json.loads(config.read_text())
         assert cfg["d1_databases"][0]["database_id"] == recovery.TARGETS["preview"][2]
         assert cfg["d1_databases"][0]["migrations_dir"] == "migrations"
