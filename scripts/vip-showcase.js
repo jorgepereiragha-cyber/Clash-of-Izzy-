@@ -123,6 +123,19 @@ export const VIP_ABYSS_COLLECTION_ART = Object.freeze({
   abyss_set_completo: "/assets/art/equipment/izzy-abismo-violeta-set-completo-vip.webp",
 });
 
+// Castelos Paladino Celestial P1–P7 SVIP: folha de sprites enviada por
+// Jorge, recorte limpo sem título/rótulo. Referência principal visual da
+// escada de Prestígio; skins VIP de castelo anteriores preservadas.
+export const VIP_CELESTIAL_CASTLE_ART = Object.freeze({
+  celestial_castelo_p1: "/assets/art/castle/izzy-castelo-celestial-p1.webp",
+  celestial_castelo_p2: "/assets/art/castle/izzy-castelo-celestial-p2.webp",
+  celestial_castelo_p3: "/assets/art/castle/izzy-castelo-celestial-p3.webp",
+  celestial_castelo_p4: "/assets/art/castle/izzy-castelo-celestial-p4.webp",
+  celestial_castelo_p5: "/assets/art/castle/izzy-castelo-celestial-p5.webp",
+  celestial_castelo_p6: "/assets/art/castle/izzy-castelo-celestial-p6.webp",
+  celestial_castelo_p7_svip: "/assets/art/castle/izzy-castelo-celestial-p7-svip.webp",
+});
+
 export const VIP_EPIC_SLOT_ART = Object.freeze({
   weapon: VIP_EPIC_EQUIPMENT_ART.epic_arma,
   helmet: VIP_EPIC_EQUIPMENT_ART.epic_elmo,
@@ -453,10 +466,10 @@ export function renderVipShowcase(root, view = vipShopView()) {
     abyssCollection.append(card);
   }
 
-  const celestial = section(root, "vip-celestial-paladin", "Paladino Celestial de Eldoria", "Castelos P1–P7 SVIP e asas T1–T7 · bônus % normalizados aos tetos reais · arte em produção; os castelos pintados já aplicados seguem como referência principal até as folhas de sprites chegarem.");
+  const celestial = section(root, "vip-celestial-paladin", "Paladino Celestial de Eldoria", "Castelos P1–P7 SVIP com arte pintada recortada da folha oficial, referência principal visual do Prestígio · asas T1–T7 com arte em produção · bônus % normalizados aos tetos reais, sem poder aplicado até os gates.");
   for (const item of view.celestialPaladin || []) {
     const card = showcaseCard(item.rarity);
-    card.append(artFigure(null, item.name + " · Clash of Izzy Oficial", "vip-celestial-art", "Arte em produção"));
+    card.append(artFigure(VIP_CELESTIAL_CASTLE_ART[item.id] || null, item.name + " · Clash of Izzy Oficial", "vip-celestial-art", "Arte em produção"));
     const body = el("div", "vip-card-body");
     body.append(
       chip("VIP " + item.vipTier, "vip-chip-tier"),
@@ -476,6 +489,7 @@ export function renderVipShowcase(root, view = vipShopView()) {
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");
   for (const step of PRESTIGE_LADDER) {
     const card = showcaseCard(step.level >= 6 ? "gold" : step.level >= 4 ? "purple" : "blue");
+    card.append(artFigure(VIP_CELESTIAL_CASTLE_ART[step.level === 7 ? "celestial_castelo_p7_svip" : "celestial_castelo_p" + step.level], "Castelo Prestígio " + step.level + " · Clash of Izzy Oficial", "vip-celestial-art", "Arte em produção"));
     card.append(
       chip("Prestígio P" + step.level, "vip-chip-tier"),
       el("h4", "", "Castelo Prestígio " + step.level),

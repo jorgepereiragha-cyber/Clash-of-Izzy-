@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { SKIN_BONUS_CAPS } from "../skin-catalog.js";
 import { VIP_CASTLE_SKINS, VIP_CELESTIAL_PALADIN, vipShopView } from "../vip-shop-catalog.js";
 
@@ -25,7 +25,8 @@ test("bônus inflados normalizados aos tetos reais, proposta sem cobrança", () 
   for (const item of VIP_CELESTIAL_PALADIN) {
     assert.equal(item.source, "proposta", item.id);
     assert.match(item.title, /Clash of Izzy Oficial/);
-    assert.match(item.unlocks, /arte em produção.*aguardando homologação/);
+    if (item.category === "Castelo Celestial") assert.match(item.unlocks, /arte pintada recortada da folha oficial, referência principal do Prestígio.*aguardando homologação/);
+    else assert.match(item.unlocks, /arte em produção.*aguardando homologação/);
     assert.doesNotMatch(item.name, /\b(?:Keep|Bastion|Sanctuary|Fortress|Archon|Citadel|Incipient|Vanguard|Guardian|Champion|Sovereign|Eternal)\b/i);
     for (const [key, cap] of Object.entries(SKIN_BONUS_CAPS)) {
       assert.ok(item.bonuses[key] >= 0 && item.bonuses[key] <= cap, item.id + " " + key);
@@ -37,14 +38,22 @@ test("bônus inflados normalizados aos tetos reais, proposta sem cobrança", () 
   assert.equal(p7.bonuses.marchSpeedPercent, 0.8);
 });
 
-test("ligação vitrine/cache: seção própria e referência principal preservada", async () => {
+test("ligação vitrine/cache: castelos com arte recortada, referência principal do Prestígio", async () => {
   const [showcase, css, sw] = await Promise.all([
     read("scripts/vip-showcase.js"), read("styles/vip-showcase.css"), read("sw.js"),
   ]);
   assert.match(showcase, /Paladino Celestial de Eldoria/);
-  assert.match(showcase, /castelos pintados já aplicados seguem como referência principal/);
+  assert.match(showcase, /referência principal visual do Prestígio/);
+  assert.match(showcase, /VIP_CELESTIAL_CASTLE_ART\[item\.id\]/);
+  for (const name of ["p1", "p2", "p3", "p4", "p5", "p6", "p7-svip"]) {
+    const path = "assets/art/castle/izzy-castelo-celestial-" + name + ".webp";
+    assert.ok(showcase.includes("/" + path), path);
+    assert.ok(sw.includes("/" + path), "precache opcional " + path);
+    const info = await stat(new URL("../" + path, import.meta.url));
+    assert.ok(info.size > 5000 && info.size < 60000, path + " leve: " + info.size);
+  }
   assert.match(showcase, /sem poder aplicado e sem botão de compra até os gates/);
   assert.match(css, /\.vip-celestial-art\{height:220px\}/);
   const version = Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]);
-  assert.ok(version >= 157, "cache v157 ou acima: " + version);
+  assert.ok(version >= 158, "cache v158 ou acima: " + version);
 });
