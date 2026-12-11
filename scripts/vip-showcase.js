@@ -152,6 +152,13 @@ export const VIP_SPEEDUP_ART = Object.freeze({
   acc_3d: "/assets/art/items/izzy-aceleracao-3d.webp",
 });
 
+// Baús de Diamantes e de Ouro pintados (Jorge, 11/12/2026): recorte limpo
+// sem moldura nem rótulo; arte oficial das moedas, vitrine somente leitura.
+export const VIP_TREASURE_CHEST_ART = Object.freeze({
+  bau_diamantes: "/assets/art/items/izzy-bau-diamantes.webp",
+  bau_ouro: "/assets/art/items/izzy-bau-ouro.webp",
+});
+
 export const VIP_EPIC_SLOT_ART = Object.freeze({
   weapon: VIP_EPIC_EQUIPMENT_ART.epic_arma,
   helmet: VIP_EPIC_EQUIPMENT_ART.epic_elmo,
@@ -541,6 +548,30 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     speedups.append(card);
+  }
+
+  const treasureChests = section(root, "vip-treasure-chests", "Baús de Tesouro", "Arte oficial dos Diamantes e do Ouro · quantidade fixa definida pelo servidor, economia valorizada e escassa · sem ouro ilimitado, sem concessão nem cobrança até os gates.");
+  for (const item of view.treasureChests || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(VIP_TREASURE_CHEST_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-treasure-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    const footer = el("div", "vip-card-footer");
+    footer.append(
+      el("strong", "vip-price", "Sem cobrança · vitrine"),
+      chip("Vitrine · vendas desligadas", "vip-chip-locked"),
+    );
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", item.amountLabel),
+      el("p", "", item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · sem botão de compra até os gates"),
+      footer,
+    );
+    card.append(body);
+    treasureChests.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");

@@ -373,6 +373,16 @@ export const VIP_SPEEDUPS = Object.freeze([
   { id: "acc_3d", name: "Ampulheta de Aceleração de 3 Dias", title: "Aceleração · Clash of Izzy Oficial", category: "Aceleração", rarity: "gold", vipTier: 3, gemPrice: 1000, source: "proposta", seconds: 259200, durationLabel: "3 dias", unlocks: "Reduziria 3 dias de fila; item desenhado, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
 ]);
 
+// Baús de tesouro pintados enviados por Jorge em 11/12/2026: arte oficial
+// das moedas do reino (Diamantes = contrato `gems`, Ouro = contrato `gold`).
+// Vitrine somente leitura: quantidade fixa definida pelo servidor quando
+// concedido, economia valorizada e escassa — sem ouro nem Diamantes
+// ilimitados, sem uso, sem poder aplicado e sem cobrança até os gates.
+export const VIP_TREASURE_CHESTS = Object.freeze([
+  { id: "bau_diamantes", name: "Baú de Diamantes de Eldoria", title: "Tesouro · Clash of Izzy Oficial", category: "Tesouro", rarity: "purple", vipTier: 2, source: "proposta", currency: "diamante", contract: "gems", amountLabel: "Quantidade fixa de Diamantes definida pelo servidor", unlocks: "Arte oficial dos Diamantes na mochila e na vitrine; baú desenhado, aguardando servidor e homologação, sem concessão nem cobrança até os gates" },
+  { id: "bau_ouro", name: "Baú de Ouro de Eldoria", title: "Tesouro · Clash of Izzy Oficial", category: "Tesouro", rarity: "gold", vipTier: 1, source: "proposta", currency: "ouro", contract: "gold", amountLabel: "Quantidade fixa de Ouro definida pelo servidor", unlocks: "Arte oficial do Ouro na mochila e na vitrine; baú desenhado, aguardando servidor e homologação, sem ouro ilimitado, sem concessão nem cobrança até os gates" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -383,8 +393,8 @@ export const VIP_SPEEDUPS = Object.freeze([
 // compra roxo/dourado. Vendas continuam DESLIGADAS (VIP_SALES_LOCK).
 // ---------------------------------------------------------------------------
 export const EQUIPMENT_CURRENCIES = Object.freeze({
-  ouro: { key: "ouro", label: "Ouro", kind: "soft", contract: "gold", source: "real", note: "Recurso do jogo. Compra equipamentos verde e azul." },
-  diamante: { key: "diamante", label: "Diamante", kind: "premium", contract: "gems", source: "real", note: "Moeda premium da loja; nome público do contrato `gems`. Compra equipamentos roxo e dourado." },
+  ouro: { key: "ouro", label: "Ouro", kind: "soft", contract: "gold", source: "real", art: "/assets/art/items/izzy-bau-ouro.webp", note: "Recurso do jogo. Compra equipamentos verde e azul." },
+  diamante: { key: "diamante", label: "Diamante", kind: "premium", contract: "gems", source: "real", art: "/assets/art/items/izzy-bau-diamantes.webp", note: "Moeda premium da loja; nome público do contrato `gems`. Compra equipamentos roxo e dourado." },
 });
 
 // ---------------------------------------------------------------------------
@@ -514,6 +524,7 @@ export function vipShopView() {
     celestialPaladin: VIP_CELESTIAL_PALADIN,
     buildingSkins: VIP_BUILDING_SKINS,
     speedups: VIP_SPEEDUPS,
+    treasureChests: VIP_TREASURE_CHESTS,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -534,6 +545,7 @@ export function vipShopView() {
       celestialPaladin: VIP_CELESTIAL_PALADIN.length,
       buildingSkins: VIP_BUILDING_SKINS.length,
       speedups: VIP_SPEEDUPS.length,
+      treasureChests: VIP_TREASURE_CHESTS.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),

@@ -17,8 +17,15 @@ export const DAILY_CYCLE = Object.freeze([
 export const CALENDAR_DAYS = 28;
 export const MILESTONE_DAYS = Object.freeze([7, 14, 21, 28]);
 
+// Arte oficial das moedas do reino (baús pintados do Jorge, 11/12/2026):
+// Diamantes = contrato `gems`, Ouro = contrato `gold`. Apresentação somente.
+export const CURRENCY_ART = Object.freeze({
+  gems: "/assets/art/items/izzy-bau-diamantes.webp",
+  gold: "/assets/art/items/izzy-bau-ouro.webp",
+});
+
 const REWARD_PARTS = Object.freeze([
-  Object.freeze({ key: "gems", icon: "diamond", label: "Diamantes" }),
+  Object.freeze({ key: "gems", icon: "diamond", label: "Diamantes", art: "/assets/art/items/izzy-bau-diamantes.webp" }),
   Object.freeze({ key: "wood", icon: "wood", label: "Madeira" }),
   Object.freeze({ key: "stone", icon: "stone", label: "Pedra" }),
   Object.freeze({ key: "iron", icon: "iron", label: "Ferro" }),
@@ -118,6 +125,10 @@ export const ITEM_PRESENTATION = Object.freeze({
   acc_12h: Object.freeze({ name: "Ampulheta de Aceleração de 12 Horas", category: "acelerar", rarity: "raro", icon: "speedup", art: "/assets/art/items/izzy-aceleracao-12h.webp" }),
   acc_1d: Object.freeze({ name: "Ampulheta de Aceleração de 24 Horas", category: "acelerar", rarity: "epico", icon: "speedup", art: "/assets/art/items/izzy-aceleracao-24h.webp" }),
   acc_3d: Object.freeze({ name: "Ampulheta de Aceleração de 3 Dias", category: "acelerar", rarity: "lendario", icon: "speedup", art: "/assets/art/items/izzy-aceleracao-3d.webp" }),
+  // Baús de tesouro pintados: apresentação de proposta — só aparecem na
+  // mochila se o servidor um dia conceder; nenhuma concessão inventada.
+  bau_diamantes: Object.freeze({ name: "Baú de Diamantes de Eldoria", category: "materiais", rarity: "epico", icon: "diamond", art: "/assets/art/items/izzy-bau-diamantes.webp" }),
+  bau_ouro: Object.freeze({ name: "Baú de Ouro de Eldoria", category: "materiais", rarity: "lendario", icon: "chest", art: "/assets/art/items/izzy-bau-ouro.webp" }),
 });
 
 const CATEGORY_PATTERNS = Object.freeze([
