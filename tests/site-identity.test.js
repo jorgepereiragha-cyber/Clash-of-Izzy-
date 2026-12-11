@@ -98,7 +98,9 @@ test("Arena usa a marca nova para os pacotes sem alterar as chaves de pedidos", 
 test("diretrizes vigentes descontinuam campanhas e regras conflitantes", async () => {
   const current = await read("docs/DECISOES_CLASH_OF_IZZY.md");
   assert.match(current, /Um único mundo compartilhado, um único trono/);
-  assert.match(current, /900 jogadores simultâneos durante 24 horas/);
+  assert.match(current, /(?:sem quantidade mínima|sem mínimo) de jogadores/i);
+  assert.match(current, /estabilidade (?:do servidor durante )?24 horas|24 horas de estabilidade/i);
+  assert.doesNotMatch(current, /900 jogadores simultâneos durante 24 horas/i);
   assert.doesNotMatch(current, /GOAT 23|Clash of Eldoria|Clash of Ozzy/i);
   assert.match(await read("docs/ABERTURA_DE_MAPAS_700_1000.md"), /DESCONTINUADA COMO POLÍTICA DE LANÇAMENTO/);
   await assert.rejects(read("docs/GOAT23_DECISOES.md"), {code:"ENOENT"});
