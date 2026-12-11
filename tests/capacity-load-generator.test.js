@@ -6,6 +6,7 @@ import {
   actionForTick, runCapacityLoad, buildCapacityEvidence, PRODUCTION_CONFIRMATION, partitionRampDelayMs,
 } from "../scripts/capacity-load-generator.mjs";
 import {classifyCapacityEvidence, readCapacityConfig} from "../scripts/capacity-evidence-gate.mjs";
+import {assessGuestRamp} from "../scripts/capacity-guest-ramp-preflight.mjs";
 
 const SHA = "a".repeat(40);
 const UUID = "12345678-1234-1234-1234-123456789012";
@@ -199,4 +200,36 @@ test("capacity diagnostic rejects malformed or legacy realtime tickets instead o
     assert.ok(run.measurements.errors > 0);
     assert.equal(run.measurements.generatorMeasurementComplete, false);
   }));
+});
+
+test("remote guest ramp with 300 accounts is blocked before any network call", async () => {
+  const config = parseCapacityLoadConfig({
+    CAPACITY_TARGET_BASE_URL: "https://clash-of-izzy-beta.jorgepereiragha.workers.dev",
+    CAPACITY_CONFIRM_ISOLATED_BETA: "true", CAPACITY_PLAYERS: "900",
+    CAPACITY_GENERATOR_ACCOUNTS: "300", CAPACITY_RAMP_SECONDS: "300",
+  });
+  const plan = assessGuestRamp(config);
+  assert.equal(plan.startsPerHour,300);
+  assert.equal(plan.nominalActionsPerMinute,1080);
+  assert.equal(plan.guestRampBlocked,true);
+  assert.equal(plan.nominalActionBudgetExceeded,true);
+  let calls=0;
+  await assert.rejects(runCapacityLoad({config,fetchImpl:async()=>{calls++;throw Error("unexpected network");}}), /conflicts with Worker rate limits/);
+  assert.equal(calls,0);
+});
+test("one failed HTTP creation attempt counts exactly one error", async () => {
+  const config=parseCapacityLoadConfig({CAPACITY_TARGET_BASE_URL:"http://127.0.0.1:8787",
+    CAPACITY_PLAYERS:"1",CAPACITY_RAMP_SECONDS:"0",CAPACITY_SOAK_SECONDS:"1"});
+  const failureCases=[
+    async()=>{throw Error("simulated network failure");},
+    async()=>new Response("invalid JSON",{status:201}),
+    async()=>Response.json({error:"throttled"},{status:429}),
+    async()=>Response.json({token:"wrong status"},{status:200}),
+  ];
+  for (const fetchImpl of failureCases) {
+    const run=await runCapacityLoad({config,fetchImpl});
+    assert.equal(run.measurements.attempts,1);
+    assert.equal(run.measurements.errors,1);
+    assert.equal(run.playersCreated,0);
+  }
 });
