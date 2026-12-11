@@ -19,7 +19,7 @@ import { parseTroopUnits, readPersistedTroopUnits, troopUnitsToRows, troopKeyTyp
 import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,hospitalHealCost,hospitalAdmission } from "./hospital-policy.js";
 import { scienceEnabled,SCIENCE_CATALOG,sciencePercent,scienceRequirement,scienceDuration,scienceView,scienceUpgradeCost,hospitalScienceCapacity,imperialScienceCap,imperialCombatBonuses } from "./castle-science.js";
 import { EQUIPMENT_CATALOG,EQUIPMENT_PROGRESSION,STARTER_EQUIPMENT_KEYS,EQUIPMENT_RESEARCH } from "./equipment-catalog.js";
-import { filterAllianceChatMessage,canModerateAllianceChat } from "./alliance-chat-moderation.js";
+import { filterAllianceChatMessage,canModerateAllianceChat,reportAllianceChatSql,deleteAllianceChatSql } from "./alliance-chat-moderation.js";
 import { vipShowcase } from "./vip-shop-catalog.js";
 import { HERO_TEMPLATES, HERO_RARITY, HERO_STAR_COST, HERO_SUMMON_RARITY_ODDS, heroView, getHeroCombatBonuses, getHeroSummonOdds, resolveHeroPortrait } from "./hero-catalog.js";
 import { ANGEL_DEATH_EVENT, getAngelDeathWeekendWindow, simulateAngelDeathAttack, angelDeathRewardForRank, sameAngelDeathAttackUnits } from "./angel-death-event.js";
@@ -1631,29 +1631,30 @@ async function gameAction(env,playerId,body){
     if(chatLimit)return chatLimit;
     const sent=await env.DB.batch([
       env.DB.prepare("INSERT INTO alliance_chat(alliance_id,kingdom_id,message) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM alliance_members WHERE alliance_id=? AND kingdom_id=?)").bind(member.alliance_id,k.id,message,member.alliance_id,k.id),
-      env.DB.prepare("DELETE FROM alliance_chat WHERE alliance_id=? AND id NOT IN (SELECT id FROM alliance_chat WHERE alliance_id=? ORDER BY id DESC LIMIT 50) AND changes()=1").bind(member.alliance_id,member.alliance_id)
+      env.DB.prepare("DELETE FROM alliance_chat WHERE alliance_id=? AND id NOT IN (SELECT id FROM alliance_chat WHERE alliance_id=? ORDER BY id DESC LIMIT 50) AND NOT EXISTS(SELECT 1 FROM alliance_chat_reports r WHERE r.alliance_id=alliance_chat.alliance_id AND r.message_id=alliance_chat.id) AND changes()=1").bind(member.alliance_id,member.alliance_id)
     ]);
     if(sent[0]?.meta?.changes!==1)return json({error:"Sua associação mudou. Atualize a aliança antes de enviar."},409);
   }else if(type==="alliance_chat_report"){
-const member=await env.DB.prepare("SELECT alliance_id FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
-if(!member)return json({error:"Você não pertence a uma aliança."},409);
-const messageId=Number(body.messageId);
-if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
-const reported=await env.DB.prepare("INSERT OR IGNORE INTO alliance_chat_reports(alliance_id,message_id,reporter_kingdom_id) SELECT ?,id,? FROM alliance_chat WHERE id=? AND alliance_id=? AND kingdom_id<>?").bind(member.alliance_id,k.id,messageId,member.alliance_id,k.id).run();
-if(reported?.meta?.changes!==1)return json({error:"Mensagem não encontrada, já denunciada ou é sua."},409);
-}else if(type==="alliance_chat_delete"){
-const member=await env.DB.prepare("SELECT alliance_id,rank FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
-if(!member)return json({error:"Você não pertence a uma aliança."},409);
-const messageId=Number(body.messageId);
-if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
-const target=await env.DB.prepare("SELECT kingdom_id FROM alliance_chat WHERE id=? AND alliance_id=?").bind(messageId,member.alliance_id).first();
-if(!target)return json({error:"Mensagem não encontrada nesta aliança."},404);
-if(target.kingdom_id!==k.id&&!canModerateAllianceChat(member))return json({error:"Somente o autor ou a liderança pode excluir esta mensagem."},403);
-await env.DB.batch([
- env.DB.prepare("DELETE FROM alliance_chat_reports WHERE message_id=? AND alliance_id=?").bind(messageId,member.alliance_id),
- env.DB.prepare("DELETE FROM alliance_chat WHERE id=? AND alliance_id=?").bind(messageId,member.alliance_id)
-]);
-}else if(type==="alliance_war_declare"){
+    const member=await env.DB.prepare("SELECT alliance_id FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
+    if(!member)return json({error:"Você não pertence a uma aliança."},409);
+    const messageId=Number(body.messageId);
+    if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
+    const reported=await env.DB.prepare(reportAllianceChatSql).bind(k.id,messageId,member.alliance_id).run();
+    if(reported?.meta?.changes!==1)return json({error:"Mensagem não encontrada, já denunciada, é sua ou sua associação mudou."},409);
+  }else if(type==="alliance_chat_delete"){
+    const member=await env.DB.prepare("SELECT alliance_id,rank FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
+    if(!member)return json({error:"Você não pertence a uma aliança."},409);
+    const messageId=Number(body.messageId);
+    if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
+    const target=await env.DB.prepare("SELECT kingdom_id FROM alliance_chat WHERE id=? AND alliance_id=?").bind(messageId,member.alliance_id).first();
+    if(!target)return json({error:"Mensagem não encontrada nesta aliança."},404);
+    if(target.kingdom_id!==k.id&&!canModerateAllianceChat(member))return json({error:"Somente o autor ou a liderança pode excluir esta mensagem."},403);
+    const removed=await env.DB.batch([
+      env.DB.prepare(deleteAllianceChatSql).bind(messageId,member.alliance_id,k.id),
+      env.DB.prepare("DELETE FROM alliance_chat_reports WHERE message_id=? AND alliance_id=? AND changes()=1").bind(messageId,member.alliance_id)
+    ]);
+    if(removed[0]?.meta?.changes!==1)return json({error:"Mensagem indisponível ou sua permissão mudou."},409);
+  }else if(type==="alliance_war_declare"){
     const member=await env.DB.prepare("SELECT alliance_id,rank FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
     const targetTag=String(body.targetTag||"").trim().toUpperCase();
     if(!member||!["lider","co_lider","oficial"].includes(member.rank))return json({error:"Seu cargo não pode declarar guerra."},403);

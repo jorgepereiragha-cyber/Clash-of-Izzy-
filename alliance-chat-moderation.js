@@ -17,8 +17,31 @@ export function filterAllianceChatMessage(raw) {
   return message.trim();
 }
 
+const MODERATOR_RANKS = ["lider", "co_lider", "oficial"];
+
 export function canModerateAllianceChat(member) {
   if (!member) return false;
-  return ["lider", "co_lider", "oficial"].includes(member.rank)
+  return MODERATOR_RANKS.includes(member.rank)
     || ["leader", "officer"].includes(member.role);
 }
+
+
+// A associação e a autorização são avaliadas na mesma instrução que grava.
+export const reportAllianceChatSql = `
+  INSERT OR IGNORE INTO alliance_chat_reports(alliance_id,message_id,reporter_kingdom_id)
+  SELECT c.alliance_id,c.id,m.kingdom_id
+    FROM alliance_chat c
+    JOIN alliance_members m ON m.alliance_id=c.alliance_id AND m.kingdom_id=?
+   WHERE c.id=? AND c.alliance_id=? AND c.kingdom_id<>m.kingdom_id
+`;
+
+export const deleteAllianceChatSql = `
+  DELETE FROM alliance_chat
+   WHERE id=? AND alliance_id=?
+     AND EXISTS (
+       SELECT 1 FROM alliance_members m
+        WHERE m.alliance_id=alliance_chat.alliance_id AND m.kingdom_id=?
+          AND (m.kingdom_id=alliance_chat.kingdom_id
+            OR m.rank IN (${MODERATOR_RANKS.map(rank => `'${rank}'`).join(", ")}))
+     )
+`;
