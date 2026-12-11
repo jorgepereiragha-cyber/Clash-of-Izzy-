@@ -168,6 +168,15 @@ export const VIP_TROOP_EVOLUTION_ART = Object.freeze({
   estandarte_promocao: "/assets/art/items/izzy-item-estandarte-promocao.webp",
 });
 
+// Folha da aliança pintada (Jorge, 11/12/2026): 2×2 sem texto, recorte
+// limpo; vitrine somente leitura até os gates.
+export const VIP_ALLIANCE_ART = Object.freeze({
+  forte_alianca: "/assets/art/items/izzy-alianca-forte.webp",
+  brasao_guerra_alianca: "/assets/art/items/izzy-alianca-brasao-guerra.webp",
+  estandarte_alianca: "/assets/art/items/izzy-alianca-estandarte.webp",
+  torre_vigia_alianca: "/assets/art/items/izzy-alianca-torre-vigia.webp",
+});
+
 export const VIP_EPIC_SLOT_ART = Object.freeze({
   weapon: VIP_EPIC_EQUIPMENT_ART.epic_arma,
   helmet: VIP_EPIC_EQUIPMENT_ART.epic_elmo,
@@ -601,6 +610,27 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     troopEvolutionItems.append(card);
+  }
+
+
+  const allianceItems = section(root, "vip-alliance-items", "Forte e Símbolos da Aliança", "Arte pintada própria · forte, brasão, estandarte e torre desenhados para a aliança e o território, bônus % dentro dos tetos reais e preço em Diamantes como proposta · sem uso, sem poder aplicado e sem cobrança até os gates.");
+  for (const item of view.allianceItems || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(VIP_ALLIANCE_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-treasure-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      chip(item.category, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", "ATQ " + formatPercent(item.bonuses.attackPercent) + " · DEF " + formatPercent(item.bonuses.defensePercent) + " · Vida " + formatPercent(item.bonuses.healthPercent) + " · Crítico " + formatPercent(item.bonuses.criticalChancePercent) + " · desenhado, aguardando homologação"),
+      el("p", "", item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    allianceItems.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");

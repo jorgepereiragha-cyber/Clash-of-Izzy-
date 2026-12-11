@@ -397,6 +397,20 @@ export const VIP_TROOP_EVOLUTION_ITEMS = Object.freeze([
   { id: "estandarte_promocao", name: "Estandarte de Promoção de Eldoria", title: "Evolução de tropas · Clash of Izzy Oficial", category: "Evolução de tropas", rarity: "gold", vipTier: 5, gemPrice: 8000, source: "proposta", effectLabel: "Desenhado para a promoção máxima das tropas do reino", unlocks: "Item desenhado para a evolução T1–T19, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
 ]);
 
+// Folha da aliança pintada enviada por Jorge em 11/12/2026 (2×2 sem texto):
+// Forte, Brasão de Guerra, Estandarte e Torre de Vigia da Aliança.
+// Apresentação na tela da aliança/território e vitrine VIP somente leitura:
+// preço em Diamantes como proposta e bônus % desenhados dentro dos tetos
+// reais (ATQ/DEF 2,5% · Vida 2% · Crítico 0,75%) — sem item no servidor,
+// sem uso, sem poder aplicado e sem cobrança até os gates. O território
+// real segue reivindicado no mapa pela liderança, sem duplicar sistema.
+export const VIP_ALLIANCE_ITEMS = Object.freeze([
+  { id: "forte_alianca", name: "Forte da Aliança de Eldoria", title: "Aliança · Clash of Izzy Oficial", category: "Aliança", rarity: "purple", vipTier: 4, gemPrice: 6000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.2, defensePercent: 2, healthPercent: 1.2, criticalChancePercent: 0.3 }), unlocks: "Sede desenhada da aliança no território, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "brasao_guerra_alianca", name: "Brasão de Guerra de Eldoria", title: "Aliança · Clash of Izzy Oficial", category: "Aliança", rarity: "gold", vipTier: 5, gemPrice: 8000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2, defensePercent: 1.5, healthPercent: 1, criticalChancePercent: 0.5 }), unlocks: "Brasão desenhado da aliança em guerras e no perfil, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "estandarte_alianca", name: "Estandarte da Aliança de Eldoria", title: "Aliança · Clash of Izzy Oficial", category: "Aliança", rarity: "purple", vipTier: 4, gemPrice: 5000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.5, defensePercent: 1.5, healthPercent: 1, criticalChancePercent: 0.3 }), unlocks: "Estandarte desenhado da aliança nas marchas e no território, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "torre_vigia_alianca", name: "Torre de Vigia da Aliança de Eldoria", title: "Aliança · Clash of Izzy Oficial", category: "Aliança", rarity: "blue", vipTier: 3, gemPrice: 4000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.8, defensePercent: 1.8, healthPercent: 1, criticalChancePercent: 0.2 }), unlocks: "Torre desenhada de vigilância do território da aliança, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -540,6 +554,7 @@ export function vipShopView() {
     speedups: VIP_SPEEDUPS,
     treasureChests: VIP_TREASURE_CHESTS,
     troopEvolutionItems: VIP_TROOP_EVOLUTION_ITEMS,
+    allianceItems: VIP_ALLIANCE_ITEMS,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -562,6 +577,7 @@ export function vipShopView() {
       speedups: VIP_SPEEDUPS.length,
       treasureChests: VIP_TREASURE_CHESTS.length,
       troopEvolutionItems: VIP_TROOP_EVOLUTION_ITEMS.length,
+      allianceItems: VIP_ALLIANCE_ITEMS.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),
