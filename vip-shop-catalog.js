@@ -455,6 +455,22 @@ export const VIP_THRONE_SET_ITEMS = Object.freeze([
   { id: "salao_dragao", name: "Salão do Dragão de Eldoria", title: "Conjunto do Trono do Dragão · Clash of Izzy Oficial", category: "Trono do Dragão", rarity: "purple", vipTier: 5, gemPrice: 10000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.6, defensePercent: 2, healthPercent: 1.5, criticalChancePercent: 0.45 }), unlocks: "Salão do dragão desenhado como cenário do Lorde, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
 ]);
 
+// Folha de Natal pintada enviada por Jorge em 11/12/2026 (2x2 com rotulos
+// em portugues removidos no recorte): Arvore de Eldoria, Presente Real,
+// Rena de Guerra e Castelo Nevado. Evento preparado e DESLIGADO: janela
+// 18/12/2026 a 01/01/2027 e flag CHRISTMAS_EVENT_ENABLED desligada;
+// ativacao automatica so na janela com a flag ligada pelo fluxo protegido
+// (scripts/christmas-activation.js). Vitrine VIP somente leitura: bonus %
+// desenhados nos tetos reais (ATQ/DEF +2,00% - Vida +1,60% - Marcha
+// +0,80%), recompensa fixa sem ilimitado - sem item no servidor, sem uso,
+// sem poder aplicado e sem cobranca ate os gates.
+export const VIP_CHRISTMAS_ITEMS = Object.freeze([
+  { id: "arvore_eldoria", name: "Árvore de Eldoria", title: "Natal de Eldoria · Clash of Izzy Oficial", category: "Natal", rarity: "purple", vipTier: 4, gemPrice: 6000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.2, defensePercent: 2, healthPercent: 1.6, criticalChancePercent: 0.3, marchSpeedPercent: 0.4 }), effectLabel: "Recompensa fixa desenhada do evento, sem ilimitado", unlocks: "Árvore desenhada do Natal de Eldoria, evento desligado até a janela e a flag pelo fluxo protegido, sem uso nem cobrança até os gates" },
+  { id: "presente_real", name: "Presente Real de Eldoria", title: "Natal de Eldoria · Clash of Izzy Oficial", category: "Natal", rarity: "gold", vipTier: 5, gemPrice: 9000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2, defensePercent: 1.6, healthPercent: 1.2, criticalChancePercent: 0.5, marchSpeedPercent: 0.4 }), effectLabel: "Recompensa fixa desenhada do evento, sem ilimitado", unlocks: "Presente desenhado do Natal de Eldoria, evento desligado até a janela e a flag pelo fluxo protegido, sem uso nem cobrança até os gates" },
+  { id: "rena_guerra", name: "Rena de Guerra de Eldoria", title: "Natal de Eldoria · Clash of Izzy Oficial", category: "Natal", rarity: "purple", vipTier: 4, gemPrice: 7000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2, defensePercent: 1.2, healthPercent: 1.6, criticalChancePercent: 0.45, marchSpeedPercent: 0.8 }), effectLabel: "Recompensa fixa desenhada do evento, sem ilimitado", unlocks: "Rena desenhada do Natal de Eldoria, evento desligado até a janela e a flag pelo fluxo protegido, sem uso nem cobrança até os gates" },
+  { id: "castelo_nevado", name: "Castelo Nevado de Eldoria", title: "Natal de Eldoria · Clash of Izzy Oficial", category: "Natal", rarity: "gold", vipTier: 6, gemPrice: 12000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.6, defensePercent: 2, healthPercent: 1.6, criticalChancePercent: 0.6, marchSpeedPercent: 0.4 }), effectLabel: "Recompensa fixa desenhada do evento, sem ilimitado", unlocks: "Castelo nevado desenhado do Natal de Eldoria, evento desligado até a janela e a flag pelo fluxo protegido, sem uso nem cobrança até os gates" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -602,6 +618,7 @@ export function vipShopView() {
     monsterPrizes: VIP_MONSTER_PRIZES,
     throneItems: VIP_THRONE_ITEMS,
     throneSetItems: VIP_THRONE_SET_ITEMS,
+    christmasItems: VIP_CHRISTMAS_ITEMS,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -628,6 +645,7 @@ export function vipShopView() {
       monsterPrizes: VIP_MONSTER_PRIZES.length,
       throneItems: VIP_THRONE_ITEMS.length,
       throneSetItems: VIP_THRONE_SET_ITEMS.length,
+      christmasItems: VIP_CHRISTMAS_ITEMS.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),

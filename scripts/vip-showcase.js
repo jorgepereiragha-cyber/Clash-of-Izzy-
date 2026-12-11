@@ -206,6 +206,15 @@ export const VIP_THRONE_SET_ART = Object.freeze({
   salao_dragao: "/assets/art/items/izzy-trono-dragao-salao.webp",
 });
 
+// Folha de Natal pintada (Jorge, 11/12/2026): 2x2 com rotulos removidos
+// no recorte; evento desligado, vitrine somente leitura ate os gates.
+export const VIP_CHRISTMAS_ART = Object.freeze({
+  arvore_eldoria: "/assets/art/items/izzy-natal-arvore-eldoria.webp",
+  presente_real: "/assets/art/items/izzy-natal-presente-real.webp",
+  rena_guerra: "/assets/art/items/izzy-natal-rena-guerra.webp",
+  castelo_nevado: "/assets/art/items/izzy-natal-castelo-nevado.webp",
+});
+
 export const VIP_EPIC_SLOT_ART = Object.freeze({
   weapon: VIP_EPIC_EQUIPMENT_ART.epic_arma,
   helmet: VIP_EPIC_EQUIPMENT_ART.epic_elmo,
@@ -720,6 +729,27 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     throneSetItems.append(card);
+  }
+
+
+  const christmasItems = section(root, "vip-christmas-items", "Natal de Eldoria", "Arte pintada própria · árvore, presente, rena e castelo nevado desenhados para o evento de Natal, bônus % nos tetos reais e preço em Diamantes como proposta · evento preparado e desligado: ativa automaticamente só na janela de 18/12/2026 a 01/01/2027 com a flag ligada pelo fluxo protegido · sem uso, sem poder aplicado e sem cobrança até os gates.");
+  for (const item of view.christmasItems || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(VIP_CHRISTMAS_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-treasure-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      chip(item.category, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", "ATQ " + formatPercent(item.bonuses.attackPercent) + " · DEF " + formatPercent(item.bonuses.defensePercent) + " · Vida " + formatPercent(item.bonuses.healthPercent) + " · Marcha " + formatPercent(item.bonuses.marchSpeedPercent) + " · desenhado, aguardando homologação"),
+      el("p", "", item.effectLabel + " · " + item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · evento desligado · sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    christmasItems.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");
