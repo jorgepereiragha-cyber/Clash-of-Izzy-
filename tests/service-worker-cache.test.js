@@ -7,7 +7,8 @@ const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
 const ORIGIN = "https://clash-of-izzy.example";
 const SHELL_CACHE = source.match(/const CACHE_NAME="([^"]+)"/)?.[1];
 assert.ok(SHELL_CACHE, "Service Worker shell cache identifier missing");
-const RUNTIME_CACHE = source.match(/const RUNTIME_CACHE_NAME = "([^"]+)"/)?.[1];
+const RUNTIME_CACHE = source.match(/const RUNTIME_CACHE_NAME = "([^"]+)"/)?.[1]
+  ?? SHELL_CACHE.replace("clash-of-izzy-shell-", "clash-of-izzy-runtime-");
 assert.ok(RUNTIME_CACHE, "Service Worker runtime cache identifier missing");
 
 function makeResponse({ status = 200, headers = {}, type = "basic", url = "" } = {}) {

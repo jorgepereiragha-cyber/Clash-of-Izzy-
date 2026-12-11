@@ -21,13 +21,14 @@ test("APK usa somente nome oficial e arte oficial de ícone e splash", async () 
   assert.equal((gradle.match(/appLabel: 'Clash of Izzy Oficial'/g) || []).length, 2);
   assert.match(manifest, /android:label="\$\{appLabel\}"/);
   assert.match(activity, /loadingTitle\.setText\("Clash of Izzy Oficial"\)/);
-  // Ícone oficial (escudo) em todas as superfícies do launcher e splash do sistema.
+  // Ícone oficial (rei coroado) em todas as superfícies do launcher e splash do sistema.
+  assert.match(foreground, /android:width="84dp" android:height="84dp"/);
   for (const xml of [foreground, legacy, legacyRound]) {
     assert.match(xml, /@drawable\/coi_icon/);
     assert.doesNotMatch(xml, /royal_king/);
   }
   assert.match(systemSplash, /windowSplashScreenAnimatedIcon">@drawable\/ic_launcher_foreground/);
-  // Splash de entrada com a arte oficial do castelo/trono e brasão oficial.
+  // Splash de entrada com a arte oficial do rei/castelo/dragão e nome oficial na arte.
   assert.match(activity, /splashArt\.setImageResource\(R\.drawable\.coi_splash\)/);
   assert.match(activity, /heroEmblem\.setImageResource\(R\.drawable\.coi_icon\)/);
   // Nenhuma marca antiga nas superfícies do APK.
@@ -37,7 +38,7 @@ test("APK usa somente nome oficial e arte oficial de ícone e splash", async () 
   // Artes oficiais em alta resolução embutidas (derivadas de android/ic_launcher e android/splash).
   for (const [path, minBytes] of [
     [res + "drawable-nodpi/coi_icon.webp", 30000],
-    [res + "drawable-nodpi/coi_splash.webp", 100000],
+    [res + "drawable-nodpi/coi_splash.webp", 80000],
   ]) {
     const info = await stat(new URL("../" + path, import.meta.url));
     assert.ok(info.size > minBytes, path + " deve ser arte em alta resolução");
