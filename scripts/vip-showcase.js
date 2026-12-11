@@ -171,6 +171,24 @@ export const VIP_TREASURE_CHEST_ART = Object.freeze({
 
 // Itens de evolução de tropas pintados (Jorge, 11/12/2026): folha 2×2
 // sem texto, recorte limpo; vitrine somente leitura até os gates.
+export const VIP_KINGDOM_ITEM_ART = Object.freeze({
+  item_recursos: "/assets/art/items/izzy-item-recursos.webp",
+  item_escudo: "/assets/art/items/izzy-item-escudo.webp",
+  item_teleporte: "/assets/art/items/izzy-item-teleporte.webp",
+  item_reconhecimento: "/assets/art/items/izzy-item-reconhecimento.webp",
+  item_ataque: "/assets/art/items/izzy-item-ataque.webp",
+  item_defesa: "/assets/art/items/izzy-item-defesa.webp",
+  item_expansao: "/assets/art/items/izzy-item-expansao.webp",
+  item_vip: "/assets/art/items/izzy-item-vip.webp",
+  item_chave_bau: "/assets/art/items/izzy-item-chave-bau.webp",
+  item_construtor: "/assets/art/items/izzy-item-construtor.webp",
+  item_exp_heroi: "/assets/art/items/izzy-item-exp-heroi.webp",
+  item_moedas_ouro: "/assets/art/items/izzy-item-moedas-ouro.webp",
+  item_acel_pesquisa: "/assets/art/items/izzy-item-acel-pesquisa.webp",
+  item_acel_treino: "/assets/art/items/izzy-item-acel-treino.webp",
+  item_acel_cura: "/assets/art/items/izzy-item-acel-cura.webp",
+});
+
 export const VIP_TROOP_EVOLUTION_ART = Object.freeze({
   pergaminho_evolucao: "/assets/art/items/izzy-item-pergaminho-evolucao.webp",
   insignia_elite: "/assets/art/items/izzy-item-insignia-elite.webp",
@@ -800,6 +818,28 @@ export function renderVipShowcase(root, view) {
     );
     card.append(body);
     christmasItems.append(card);
+  }
+
+  const kingdomItems = section(root, "vip-kingdom-items", "Itens do Reino VIP", "Recursos, escudo, teleporte, marcha, batalha, VIP, baú, ouro e acelerações com arte pintada própria · preço em Diamantes como proposta · % permanentes nos tetos reais e Ataque/Defesa como bônus temporário de 1 hora não acumulável, economia valorizada, sem uso nem cobrança até os gates.");
+  for (const item of view.kingdomItems || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(VIP_KINGDOM_ITEM_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-celestial-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      chip(item.category, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", item.temporaryBonus
+        ? (item.temporaryBonus.attackPercent ? "ATQ +" + item.temporaryBonus.attackPercent + "%" : "DEF +" + item.temporaryBonus.defensePercent + "%") + " TEMPORÁRIO por " + item.temporaryBonus.durationHours + " hora, não acumulável · proposta, aguardando homologação do servidor"
+        : "ATQ " + formatPercent(item.bonuses.attackPercent) + " · DEF " + formatPercent(item.bonuses.defensePercent) + " · Vida " + formatPercent(item.bonuses.healthPercent) + " · Marcha " + formatPercent(item.bonuses.marchSpeedPercent) + " · desenhado, aguardando homologação"),
+      el("p", "", item.effect),
+      el("p", "vip-note", sourceLabel(item) + " · sem uso, sem poder aplicado e sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    kingdomItems.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");
