@@ -1,0 +1,18 @@
+/* Entrada animada do herói — Clash of Izzy Oficial. Tela cheia pintada,
+   título oficial, botão Pular sempre visível e saída suave. O jogo carrega
+   atrás da abertura; nada aqui bloqueia login ou comandos após fechar. */
+#coiHeroEntrada{position:fixed;inset:0;z-index:90;background:#080e18;display:grid;place-items:end center;overflow:hidden;opacity:1;transition:opacity .3s ease}
+#coiHeroEntrada[hidden]{display:none}
+#coiHeroEntrada.coi-hero-entrada--saindo{opacity:0;pointer-events:none}
+#coiHeroEntrada video,#coiHeroEntrada .coi-hero-entrada-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%}
+#coiHeroEntrada .coi-hero-entrada-poster{display:none}
+#coiHeroEntrada.coi-hero-entrada--estatica .coi-hero-entrada-poster{display:block}
+#coiHeroEntrada::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#080e1866 0%,transparent 34%,transparent 52%,#080e18e6 88%)}
+.coi-hero-entrada-copy{position:relative;z-index:1;text-align:center;padding:0 20px calc(34px + env(safe-area-inset-bottom));color:#f5edda}
+.coi-hero-entrada-copy h1{margin:0;color:#f2d18a;font-size:clamp(30px,8vw,54px);letter-spacing:.04em;text-shadow:0 3px 18px #000c,0 0 42px #e7bd6855}
+.coi-hero-entrada-copy p{margin:8px 0 0;color:#dbe3ec;font-size:clamp(13px,3.6vw,16px);text-shadow:0 2px 10px #000}
+.coi-hero-entrada-pular{position:absolute;z-index:2;top:calc(14px + env(safe-area-inset-top));right:14px;min-height:48px;padding:11px 18px;border:1px solid #e1b85f;border-radius:999px;background:#101a2bd9;color:#f5edda;font-weight:800;cursor:pointer}
+.coi-hero-entrada-barra{position:relative;z-index:1;width:min(320px,72vw);height:4px;margin:16px auto 0;border-radius:999px;background:#ffffff2b;overflow:hidden}
+.coi-hero-entrada-barra i{display:block;height:100%;width:40%;border-radius:999px;background:linear-gradient(90deg,#9a682d,#f2d18a);animation:coi-hero-entrada-carga 1.6s ease-in-out infinite alternate}
+@keyframes coi-hero-entrada-carga{from{transform:translateX(-30%)}to{transform:translateX(180%)}}
+@media(prefers-reduced-motion:reduce){.coi-hero-entrada-barra i{animation:none;width:100%}}

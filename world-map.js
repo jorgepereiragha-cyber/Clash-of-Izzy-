@@ -7,6 +7,10 @@ import { canonicalMarchTarget, createServerClock, marchVisualPoint, marchVisualP
 import { createWorldRefreshGate, createWorldInvalidationScheduler, worldPollInterval } from "./scripts/world-state-refresh.js";
 import { startRealtimePresence } from "./scripts/realtime-client.js";
 import { createOverflowPanel } from "./scripts/expedition-overflow-panel.js";
+import { monsterPresentation } from "./scripts/monster-dragon-visual.js";
+import { marchDragonArt, marchDragonRarity, marchCompanionLabel, marchDragonTitle } from "./scripts/march-dragon-visual.js";
+import { marchFormationSummary, marchRouteGeometry, marchRouteProgress } from "./scripts/march-presentation.js";
+import { ICE_THRONE_CENTER, isIceThroneCenter } from "./scripts/ice-throne-center.js";
 
 const API = "/api";
 const $ = id => document.getElementById(id);
@@ -87,38 +91,20 @@ function make(tag, className, text) {
   if (text !== undefined && text !== null) node.textContent = String(text);
   return node;
 }
-// Original tactical silhouette. Inline SVG keeps the 2D fallback available
-// without an additional request, WebGL, or a device-specific emoji font.
-function imperialThroneArt() {
-  const ns = "http://www.w3.org/2000/svg";
-  const art = document.createElementNS(ns, "svg");
-  art.setAttribute("viewBox", "0 0 64 56");
-  art.setAttribute("width", "36");
-  art.setAttribute("height", "32");
+// Trono de Gelo pintado no centro do mapa (X 0 · Z 0): arte própria sobre o
+// marcador central existente, sem sistema novo. Proposta visual aguardando
+// homologação — a Guerra do Trono real segue as regras do servidor.
+function iceThroneArt() {
+  const art = make("img", "territory-throne-art territory-throne-art--gelo");
+  art.src = ICE_THRONE_CENTER.art;
+  art.alt = "";
+  art.loading = "lazy";
+  art.decoding = "async";
   art.setAttribute("aria-hidden", "true");
-  art.setAttribute("focusable", "false");
-  art.classList.add("territory-throne-art");
-  const layers = [
-    ["M5 46 32 39 59 46 32 54Z", "#0f1523"],
-    ["M9 37V21h4v5h5v-5h4v15h4V23h-3l9-12 9 12h-3v13h4V21h4v5h5v-5h4v16l-23 9Z", "#ce9b55"],
-    ["M9 37l23 9 23-9v7l-23 9-23-9Z", "#755036"],
-    ["M32 23h6v13h4V26h13v11l-23 9Z", "#987045"],
-    ["M23 23l9-12 9 12Z M9 32h13v3H9z M42 32h13v3H42z", "#f4ce80"],
-    ["M26 43V34a6 6 0 0 1 12 0v9l-6 3Z M14 28h3v3h-3z M47 28h3v3h-3z", "#251c21"],
-    ["M26 10l-2-7 5 3 3-5 3 5 5-3-2 7Z M26 12h12v2H26z", "#ffe49a"],
-  ];
-  for (const [d, fill] of layers) {
-    const path = document.createElementNS(ns, "path");
-    path.setAttribute("d", d);
-    path.setAttribute("fill", fill);
-    art.append(path);
-  }
-  // The map already hides the span in WebGL, where the sanctuary is a 3D model.
   const marker = make("span", "territory-throne-illustration");
   marker.append(art);
   return marker;
 }
-
 function fmt(value) {
   return Number(value || 0).toLocaleString("pt-BR");
 }
@@ -331,14 +317,27 @@ export function pointInMapSector(x,z) {
 function tacticalMarches(now=worldClock.now()) {
   if (!$('worldMap').classList.contains('map-3d-fallback')) return;
   const home=tacticalHome();
-  for (const marker of $('mapContent').querySelectorAll('.tactical-march')) {
+  const content=$('mapContent');
+  for (const {node:marker,route} of tacticalMarchPool.values()) {
     const { x, z, start, end, originX, originZ } = marker.dataset;
     const origin=originX===undefined?home:{x:Number(originX),z:Number(originZ)};
     if(!origin)continue;
-    const point=marchVisualPoint(origin,{x:Number(x),z:Number(z)},marchVisualProgress(now,Number(start),Number(end)));
+    const target={x:Number(x),z:Number(z)};
+    const point=marchVisualPoint(origin,target,marchVisualProgress(now,Number(start),Number(end)));
     const projected=projectTacticalPoint(point.x,point.z);
     marker.toggleAttribute("data-outside-sector",!pointInMapSector(point.x,point.z));
     setMarkerPosition(marker,projected);
+    if(route){
+      const geometry=marchRouteGeometry(projectTacticalPoint(origin.x,origin.z),projectTacticalPoint(target.x,target.z),content.clientWidth,content.clientHeight);
+      route.hidden=!geometry;
+      if(geometry){
+        route.style.left=geometry.left+"%";route.style.top=geometry.top+"%";
+        route.style.width=geometry.length+"px";
+        route.style.transform="translateY(-50%) rotate("+geometry.angle+"rad)";
+        route.style.setProperty("--march-progress",String(marchRouteProgress(now,Number(start),Number(end))));
+      }
+      route.toggleAttribute("data-outside-sector",!pointInMapSector(point.x,point.z));
+    }
   }
 }
 // Retain only markers in the current sector. Detached nodes are never reused.
@@ -353,7 +352,7 @@ function setMarkerPosition(node, projected) {
 }
 function removeStaleMarkers(previous, next) {
   for (const [id, entry] of previous) {
-    if (next.get(id)?.node !== entry.node) entry.node.remove();
+    if (next.get(id)?.node !== entry.node) { entry.node.remove(); entry.route?.remove(); }
   }
 }
 const markerSelector = ".map-center,.territory-pin,.resource-node-pin,.world-monster-pin";
@@ -528,8 +527,12 @@ function renderMap() {
     if(!ready3D||!reused)setMarkerPosition(button,projected);
     if(!reused||previous.key!==contentKey){
     button.replaceChildren();
-    button.setAttribute("aria-label", territory.name + ", " + (isCastle ? "castelo de " + (territory.commander_name || "outro comandante") : isThrone ? resource.label : terrain.label) + ", " + owner);
-    button.title = isCastle
+    button.setAttribute("aria-label", isThrone
+      ? ICE_THRONE_CENTER.name + ", " + ICE_THRONE_CENTER.coordsLabel + ", centro do mapa, " + resource.label + ", " + owner + ". " + ICE_THRONE_CENTER.note
+      : territory.name + ", " + (isCastle ? "castelo de " + (territory.commander_name || "outro comandante") : terrain.label) + ", " + owner);
+    button.title = isThrone
+      ? ICE_THRONE_CENTER.name + " · " + ICE_THRONE_CENTER.coordsLabel + " · centro do mapa · " + owner
+      : isCastle
       ? territory.name + " · " + (territory.commander_name || "Comandante") + " · poder " + fmt(territory.power)
       : territory.name + " · " + resource.label + " · " + owner;
     if (isCastle) {
@@ -555,9 +558,9 @@ function renderMap() {
         button.setAttribute("aria-label", button.getAttribute("aria-label") + ", ataque a caminho");
       }
     } else {
-      button.append(isThrone ? imperialThroneArt() : (worldResourceArt(territory.resource_type,document)||make("span", "", resource.icon)));
+      button.append(isThrone ? iceThroneArt() : (worldResourceArt(territory.resource_type,document)||make("span", "", resource.icon)));
     }
-    button.append(make("small", "", territory.name));
+    button.append(make("small", "", isThrone ? ICE_THRONE_CENTER.shortName : territory.name));
     }
     if(!reused){
       button.addEventListener("click", () => {
@@ -593,8 +596,25 @@ function renderMap() {
     const previous=tacticalMarchPool.get(id);
     const reused=previous?.node.parentNode===root;
     const marker=reused?previous.node:make("span","tactical-march");
+    const route=reused&&previous.route?previous.route:make("span","march-route");
+    route.dataset.type=march.march_type;route.setAttribute("aria-hidden","true");
+    const formation=marchFormationSummary(march.units_json);
+    if(formation.total>0)marker.dataset.troops=fmt(formation.total);else delete marker.dataset.troops;
     const glyph=cue?.glyph||(march.march_type==="gather"?"◆":"⚑");
-    if(marker.textContent!==glyph)marker.textContent=glyph;
+    const dragonArt=marchDragonArt(march.companion?.dragon);
+    if(dragonArt){
+      // Dragão acompanhante: arte pintada oficial voando com a marcha,
+      // moldura por raridade; sem arte válida, volta ao glifo.
+      marker.classList.add("has-dragon");
+      marker.dataset.rarity=marchDragonRarity(march.companion.dragon);
+      marker.title=marchDragonTitle(march.companion);
+      let img=marker.querySelector("img");
+      if(!img){img=document.createElement("img");img.alt="";img.loading="lazy";marker.replaceChildren(img);}
+      if(img.getAttribute("src")!==dragonArt)img.src=dragonArt;
+    }else{
+      marker.classList.remove("has-dragon");delete marker.dataset.rarity;marker.removeAttribute("title");
+      if(marker.textContent!==glyph)marker.textContent=glyph;
+    }
     marker.dataset.type=march.march_type;
     if(cue){marker.dataset.phase=cue.phase;marker.dataset.loaded=String(cue.loaded);}
     else{delete marker.dataset.phase;delete marker.dataset.loaded;}
@@ -603,8 +623,8 @@ function renderMap() {
     else{delete marker.dataset.originX;delete marker.dataset.originZ;}
     marker.dataset.start=marchTimestamp(march.started_at);marker.dataset.end=marchTimestamp(march.arrives_at);
     marker.setAttribute("aria-hidden","true");
-    nextMarchPool.set(id,{node:marker});
-    if(!reused)newMarkers.append(marker);
+    nextMarchPool.set(id,{node:marker,route});
+    if(!reused)newMarkers.append(route,marker);
   }
   removeStaleMarkers(tacticalMarchPool,nextMarchPool);
   tacticalMarchPool=nextMarchPool;
@@ -808,9 +828,13 @@ function renderDetails() {
   }
   if(selectedHunt){
     const {monster,progress}=selectedHunt;
-    root.append(make("div","territory-title",monster.name));
+    const view=monsterPresentation(monster);
+    root.append(make("div","territory-title",view.name+(view.seal?" · "+view.seal:"")));
     const grid=make("div","detail-grid");
-    addStat(grid,"Nível e vida","Nv. "+monster.level+" · "+fmt(monster.hp)+" / "+fmt(monster.max_hp)+" PV");
+    addStat(grid,"Nível e raridade","Nv. "+view.level+" · "+view.rarity+(view.element?" · "+view.element:""));
+    addStat(grid,"Vida",view.hpPercentLabel+" · "+fmt(monster.hp)+" / "+fmt(monster.max_hp)+" PV");
+    addStat(grid,"Coordenadas",view.coordsLabel+(view.habitat?" · "+view.habitat:""));
+    if(view.rewardLines.length)addStat(grid,view.rewardNote,view.rewardLines.map(line=>line.text).join(" · "));
     if(progress)addStat(grid,"Energia da expedição",fmt(progress.energyCosts[monster.level])+" de "+fmt(progress.energy)+" disponível");
     root.append(grid);
     renderTroops();
@@ -826,7 +850,7 @@ function renderDetails() {
   const resource = RESOURCE[territory.resource_type] || { icon: "📍", label: "Recurso" };
   const terrain = TERRAIN[territory.terrain] || { icon: "🗺️", label: "Terreno" };
   const title=make("div",territory.territory_kind === "throne" ? "territory-title goat23-scene goat23-scene--throne" : "territory-title");
-  const resourceArt=territory.territory_kind==="throne"?imperialThroneArt():territory.territory_kind!=="castle"?worldResourceArt(territory.resource_type,document):null;
+  const resourceArt=isIceThroneCenter(territory)?iceThroneArt():territory.territory_kind!=="castle"?worldResourceArt(territory.resource_type,document):null;
   title.append(resourceArt||make("span","",resource.icon),document.createTextNode(territory.name));
   root.append(title);
   root.append(make("p", "muted", territoryOwner(territory)));
@@ -840,7 +864,10 @@ function renderDetails() {
     addStat(grid,"Escudo até",throne?.shieldUntil?new Date(throne.shieldUntil).toLocaleString("pt-BR"):"—");
     addStat(grid,"Aliança ocupante",throne?.occupantAllianceTag||"Nenhuma");
     addStat(grid,"Reino coroado",throne?.reigningKingdom||"Nenhum");
-    addStat(grid,"Requisito","Aliança · Castelo 10 · 200 tropas");
+    addStat(grid,"Marco central",ICE_THRONE_CENTER.name+" · "+ICE_THRONE_CENTER.coordsLabel);
+    addStat(grid,"Apresentação",ICE_THRONE_CENTER.note);
+    addStat(grid,"Requisito","Aliança com no mínimo "+ICE_THRONE_CENTER.minimumAllianceMembers+" membros · Castelo 10 · cerco de 200 a 10.000 tropas");
+    addStat(grid,"Regras de participação",ICE_THRONE_CENTER.participationRules.join(" "));
     if(throne?.phase==="contest")addStat(grid,"Ocupação para vencer",throneHoldLabel(throne.holdRequiredMinutes)+" de ocupação contínua");
   }else if (isCastle) {
     addStat(grid, "Comandante", territory.commander_name || "Comandante");
@@ -897,17 +924,33 @@ function renderMarches() {
     try{const report=JSON.parse(event.payload_json);if(Number.isSafeInteger(report.marchId)&&!reports.has(report.marchId))reports.set(report.marchId,report);}catch{}
   }
   for (const march of marches.slice(0, 10)) {
-    const card = make("div", "march");
+    const card = make("div", "march");card.dataset.type=march.march_type||"";
     const types={hunt:"Caça",gather:"Coleta",scout:"Exploração",attack:"Conquista",reinforce:"Reforço",return:"Retorno"};
     const statuses={marching:"Em marcha",completed:"Concluída",arrived:"Chegou",returning:"Retornando",cancelled:"Cancelada"};
     const title = make("strong", "", (types[march.march_type] || "Marcha") + " · " + (march.expeditionId?march.nodeId: march.monster_name || territories.get(Number(march.target_territory_id)) || "Território"));
     const date = march.arrives_at ? new Date(marchTimestamp(march.arrives_at)).toLocaleString("pt-BR") : "—";
-    card.append(title, make("div", "muted", march.expeditionPhase?({outbound:"A caminho da coleta",gathering:"No ponto de coleta",returning:"Retornando ao castelo"})[march.expeditionPhase]:statuses[march.status]||"Situação indisponível"));
+    const head=make("div","march-head");
+    head.append(make("span","march-type",types[march.march_type]||"Marcha"),title,
+      make("span","march-status",march.expeditionPhase?({outbound:"A caminho da coleta",gathering:"No ponto de coleta",returning:"Retornando ao castelo"})[march.expeditionPhase]:statuses[march.status]||"Situação indisponível"));
+    card.append(head);
+    const targetPoint=canonicalMarchTarget(march,state.worldCoordinateSpace);
+    if(targetPoint)card.append(make("div","muted","Destino X "+fmt(targetPoint.x)+" · Z "+fmt(targetPoint.z)+" · Clash of Izzy Oficial"));
+    const formation=marchFormationSummary(march.units_json);
+    if(formation.total>0){
+      const troops=make("div","march-troops");
+      troops.append(make("b","",fmt(formation.total)),make("span","","tropas em marcha"+(formation.highestTier>1?" · até T"+formation.highestTier:"")));
+      card.append(troops);
+      if(formation.categories.length){
+        const categories=make("div","march-categories");
+        for(const category of formation.categories){const chip=make("span","march-category-chip");if(category.art){const img=document.createElement("img");img.src=category.art;img.alt=category.artCaption||"";img.width=40;img.height=30;img.loading="lazy";img.decoding="async";chip.append(img);}chip.append(document.createTextNode(category.label+" "+fmt(category.count)));categories.append(chip);}
+        card.append(categories);
+      }
+    }
     if(march.expeditionPhase==="returning")card.append(make("div","muted",march.cargoAmount>0?"Carga em transporte: "+fmt(march.cargoAmount)+" "+(RESOURCE[march.cargoResource]?.label||""):"Retorno sem carga"));
     if(march.status==="marching"){
       card.append(make("div","muted","Chegada prevista: "+(date==="Invalid Date"?"—":date)));
       if(marchCountdown(march)){
-        const label=make("div","muted");
+        const label=make("div","march-countdown");
         const bar=make("progress");
         bar.max=1;
         bar.style.width="100%";
@@ -915,6 +958,14 @@ function renderMarches() {
         card.append(label,bar);
         marchCountdownRows.push({march,label,bar});
       }
+    }
+    const companionLabel=marchCompanionLabel(march.companion);
+    if(companionLabel){
+      const row=make("div","march-companion");
+      const art=marchDragonArt(march.companion?.dragon);
+      if(art){row.dataset.rarity=marchDragonRarity(march.companion.dragon);const img=document.createElement("img");img.src=art;img.alt=march.companion.dragon.name;img.loading="lazy";row.append(img);}
+      row.append(make("span","companion-text",companionLabel));
+      card.append(row);
     }
     const composition=readMarchComposition(march.units_json);
     if(composition.length)card.append(make("div","muted","Formação: "+composition.map(u=>UNIT_NAMES[u.type]+" T"+u.tier+" × "+fmt(u.count)).join(" · ")));
@@ -986,7 +1037,38 @@ async function updateRealmCards({background=false}={}){
     label.textContent="Não foi possível consultar o desbloqueio dos mapas.";
   }
 }
+function renderMarchDragonSelect(){
+  const root=$("marchDragonOptions");if(!root||!state)return;
+  const owned=(Array.isArray(state.dragonCollection)?state.dragonCollection:[]).filter(d=>d.owned);
+  root.replaceChildren();
+  if(!owned.length){root.append(make("span","muted","Nenhum dragão na coleção ainda."));return;}
+  for(const dragon of owned){
+    const option=make("button","march-dragon-option");option.type="button";
+    option.dataset.rarity=marchDragonRarity(dragon);
+    option.setAttribute("aria-pressed",String(Boolean(dragon.equipped)));
+    option.disabled=busy||Boolean(dragon.equipped);
+    option.title=dragon.equipped?"Dragão que acompanha a próxima marcha":"Equipar para acompanhar a próxima marcha";
+    const art=marchDragonArt(dragon);
+    if(art){const img=document.createElement("img");img.src=art;img.alt="";img.loading="lazy";option.append(img);}
+    const atk=Number(dragon.attackPercent),def=Number(dragon.defensePercent);
+    option.append(make("span","",dragon.name+" · Nv. "+(dragon.level||1)+(Number.isFinite(atk)&&Number.isFinite(def)?" · ATQ +"+atk.toFixed(2).replace(".",",")+"% · DEF +"+def.toFixed(2).replace(".",",")+"%":"")+(dragon.equipped?" · na marcha":"")));
+    option.addEventListener("click",()=>void equipMarchDragon(dragon.key));
+    root.append(option);
+  }
+}
+async function equipMarchDragon(dragonKey){
+  if(busy||mapCoordinateSyncFailed)return;
+  busy=true;updateActionButtons();renderMarchDragonSelect();
+  try{
+    const result=await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"dragon_equip",dragonKey})});
+    applyWorldState(result);
+    $("marchNotice").textContent="Dragão equipado: ele acompanha o herói na próxima marcha.";
+    setStatus("● Reino sincronizado");
+  }catch(error){$("marchNotice").textContent=error.message;setStatus(error.message,true);}
+  finally{busy=false;updateActionButtons();renderMarchDragonSelect();}
+}
 function render() {
+  renderMarchDragonSelect();
   renderResources();
   renderMap();
   renderDetails();

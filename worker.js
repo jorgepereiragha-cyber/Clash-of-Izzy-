@@ -58,12 +58,16 @@ import { handleMercadoPagoRoute } from "./mercadopago-orders.js";
 import { normalizePixEndToEndId, preparePixApproval } from "./pix-reconciliation.js";
 import { PANTHEON_SKIN_ITEMS, buildSkinSetGallery } from "./skin-sets.js";
 import { DRAGON_BY_KEY, getDragonCombatBonuses, getDragonCollectionView, dragonUpgradeCost } from "./dragon-catalog.js";
+import { dragonSnapshotForDispatch, dragonForMarchSettlement, marchDragonView } from "./march-dragon.js";
+import { getDragonExpansionView, dragonStanceView } from "./dragon-expansion-catalog.js";
+import { getHeroEquipmentExpansionView } from "./hero-equipment-expansion-catalog.js";
 import { MASTER_PACK_NAME, MASTER_PACK_BONUSES, masterGrantStatements } from "./master-pack.js";
 import { isDailyPackage, DAILY_PACKAGE_COOLDOWN_HOURS } from "./daily-package-offers.js";
 import { getLevelPackByName, publicLevelPack, levelPacksEnabledForPlayer, levelPackPriceApproved } from "./level-packs.js";
 import PROMO_CONFIG from "./promocao-vip-50.json" with { type: "json" };
 import { PROMO_ID, resolveVipPrice, promoCapFor, buildPriceSnapshot } from "./promo-vip-50.js";
 import { CASTLE_MAX_LEVEL, CASTLE_VIP_MAX_LEVEL, getCastleVipBonuses, getCastleVipState } from "./castle-vip.js";
+import { getVipSvipState, getAllianceTerritoryView } from "./vip-svip-tiers.js";
 import { castlePanel } from "./castle-catalog.js";
 import { handleDailyReward } from "./daily-rewards.js";
 import { handleChristmasPreviewState } from "./christmas-preview-state.js";
@@ -73,6 +77,7 @@ import { handleWelcomePackage, handleFounderSkin, isFounderSkinActive, FOUNDER_B
 import {PAID_CASTLE_SKIN_NAMES,skinByName} from "./skin-catalog.js";
 import { createSupportCheckout } from "./support-orders.js";
 import { betaAccessGuard, betaMaintenanceEnabled, betaMaintenanceResponse } from "./beta-access.js";
+import { capacitySyntheticConfigured, capacitySyntheticRun, CAPACITY_SYNTHETIC_EVENT, CAPACITY_START_LIMIT_PER_HOUR, CAPACITY_ACTION_LIMIT_PER_MINUTE } from "./capacity-synthetic.js";
 import { productionWindow } from "./production-clock.js";
 import {activateCastleShield,castleShieldState,castleShieldsEnabled,containsCastleShield} from "./castle-shield.js";
 
@@ -775,6 +780,10 @@ async function processMarches(env,kingdomId,batchSize=50){
      env.DB.prepare("SELECT level FROM research WHERE kingdom_id=? AND research_key='defense'").bind(kingdomId).first()
     ]);
     const frozenGear=heroGearFromSnapshot(m.hero_snapshot_json);
+    // Dragão acompanhante congelado no despacho, junto do herói: trocar de
+    // dragão no meio da marcha não muda o bônus da liquidação. Marcha legada
+    // (sem o campo) liquida com o equipado atual, como antes.
+    const marchDragon=dragonForMarchSettlement(m.hero_snapshot_json,dragon);
     const [equipmentRows,gearResearchRows]=await Promise.all([
      frozenGear?{results:frozenGear.equipment}:hero?.id?env.DB.prepare("SELECT ke.item_key,ke.level,ke.is_locked,ke.enhancement FROM kingdom_equipment ke JOIN hero_equipment he ON he.item_key=ke.item_key JOIN heroes h ON h.id=he.hero_id WHERE ke.kingdom_id=? AND he.hero_id=? AND h.kingdom_id=?").bind(kingdomId,hero.id,kingdomId).all():Promise.resolve({results:[]}),
      frozenGear?{results:frozenGear.gearResearch}:env.DB.prepare("SELECT research_key,level FROM research WHERE kingdom_id=? AND research_key IN ('gear_forging','gear_ward','gear_vitality','gear_logistics')").bind(kingdomId).all()
@@ -791,8 +800,8 @@ async function processMarches(env,kingdomId,batchSize=50){
     const battleRoll=.85+crypto.getRandomValues(new Uint32Array(1))[0]/4294967295*.30;
     const simulation=simulateBattle({
      army,castleLevel,defenderLevel:Math.max(1,Math.min(30,Number(target.level)||1)),rulesVersion:combatRulesVersion(env),
-     heroLevel:Number(hero?.level||1),dragonLevel:Number(dragon?.level||1),
-     dragonAttackBonusPercent:getDragonCombatBonuses(dragon).attackPercent,dragonDefenseBonusPercent:getDragonCombatBonuses(dragon).defensePercent,
+     heroLevel:Number(hero?.level||1),dragonLevel:Number(marchDragon?.level||1),
+     dragonAttackBonusPercent:getDragonCombatBonuses(marchDragon).attackPercent,dragonDefenseBonusPercent:getDragonCombatBonuses(marchDragon).defensePercent,
      castleVipAttackBonusPercent:getCastleVipBonuses(kingdom?.prestige).attackPercent,castleVipDefenseBonusPercent:getCastleVipBonuses(kingdom?.prestige).defensePercent,
      researchLevel:militaryLevel,
      defenseBonusPercent:Math.min(30,Math.max(0,defenseLevel+gear.defensePercent)),
@@ -1072,11 +1081,11 @@ async function gameState(env,playerId){
       (Number(kingdom.map_z)||0)-45,(Number(kingdom.map_z)||0)+45),
     env.DB.prepare(monsterHuntAccountingEnabled(env)?
       "SELECT m.id,CASE WHEN h.march_id IS NULL THEN m.march_type ELSE 'hunt' END AS march_type,m.status,m.started_at,m.arrives_at,"+
-      "m.target_territory_id,m.units_json,t.x AS target_x,t.z AS target_z,h.monster_id,w.name AS monster_name,w.x AS monster_x,w.z AS monster_z,"+
+      "m.target_territory_id,m.units_json,m.hero_key,m.hero_snapshot_json,t.x AS target_x,t.z AS target_z,h.monster_id,w.name AS monster_name,w.x AS monster_x,w.z AS monster_z,"+
       "h.outcome AS hunt_outcome,h.damage_dealt AS hunt_damage FROM marches m LEFT JOIN monster_hunt_marches h ON h.march_id=m.id "+
       "LEFT JOIN world_monsters w ON w.id=h.monster_id LEFT JOIN world_territories t ON t.id=m.target_territory_id AND t.map_region=? "+
       "WHERE m.kingdom_id=? ORDER BY m.id DESC LIMIT 20":
-      "SELECT m.id,m.march_type,m.status,m.started_at,m.arrives_at,m.target_territory_id,m.units_json,t.x AS target_x,t.z AS target_z "+
+      "SELECT m.id,m.march_type,m.status,m.started_at,m.arrives_at,m.target_territory_id,m.units_json,m.hero_key,m.hero_snapshot_json,t.x AS target_x,t.z AS target_z "+
       "FROM marches m LEFT JOIN world_territories t ON t.id=m.target_territory_id AND t.map_region=? "+
       "WHERE m.kingdom_id=? ORDER BY m.id DESC LIMIT 20").bind(Number(kingdom.map_region)||1,kingdom.id),
     env.DB.prepare("SELECT id,battle_type,attacker_power,defender_power,winner_kingdom_id,losses_json,rewards_json,created_at,CASE WHEN replay_expires_at>unixepoch() AND replay_json<>'{}' THEN 1 ELSE 0 END AS has_replay FROM battle_reports WHERE attacker_kingdom_id=? OR defender_kingdom_id=? ORDER BY id DESC LIMIT 20").bind(kingdom.id,kingdom.id),
@@ -1108,12 +1117,12 @@ async function gameState(env,playerId){
   let allianceDetails=null;
   if(allianceRow){
     const [members,chat,invites,wars]=await env.DB.batch([
-      env.DB.prepare("SELECT am.kingdom_id,am.rank,am.contribution,k.kingdom_name,k.power FROM alliance_members am JOIN kingdoms k ON k.id=am.kingdom_id WHERE am.alliance_id=? ORDER BY CASE am.rank WHEN 'lider' THEN 4 WHEN 'co_lider' THEN 3 WHEN 'oficial' THEN 2 ELSE 1 END DESC,k.power DESC").bind(allianceRow.id),
-      env.DB.prepare("SELECT c.id,c.kingdom_id,c.message,c.created_at,k.kingdom_name FROM alliance_chat c JOIN kingdoms k ON k.id=c.kingdom_id WHERE c.alliance_id=? AND EXISTS(SELECT 1 FROM alliance_members WHERE alliance_id=c.alliance_id AND kingdom_id=?) ORDER BY c.id DESC LIMIT 50").bind(allianceRow.id,kingdom.id),
+      env.DB.prepare("SELECT am.kingdom_id,am.rank,am.contribution,k.kingdom_name,k.power,k.castle_level,k.prestige FROM alliance_members am JOIN kingdoms k ON k.id=am.kingdom_id WHERE am.alliance_id=? ORDER BY CASE am.rank WHEN 'lider' THEN 4 WHEN 'co_lider' THEN 3 WHEN 'oficial' THEN 2 ELSE 1 END DESC,k.power DESC").bind(allianceRow.id),
+      env.DB.prepare("SELECT c.id,c.kingdom_id,c.message,c.created_at,k.kingdom_name,k.castle_level,k.prestige,k.power,am2.rank FROM alliance_chat c JOIN kingdoms k ON k.id=c.kingdom_id LEFT JOIN alliance_members am2 ON am2.alliance_id=c.alliance_id AND am2.kingdom_id=c.kingdom_id WHERE c.alliance_id=? AND EXISTS(SELECT 1 FROM alliance_members WHERE alliance_id=c.alliance_id AND kingdom_id=?) ORDER BY c.id DESC LIMIT 50").bind(allianceRow.id,kingdom.id),
       env.DB.prepare("SELECT i.id,i.created_at,a.name,a.tag FROM alliance_invites i JOIN alliances a ON a.id=i.alliance_id WHERE i.target_kingdom_id=? ORDER BY i.id DESC").bind(kingdom.id),
       env.DB.prepare("SELECT w.id,w.alliance_a_id,w.alliance_b_id,w.starts_at,w.ends_at,w.status,w.score_a,w.score_b,aa.name AS alliance_a_name,aa.tag AS alliance_a_tag,ab.name AS alliance_b_name,ab.tag AS alliance_b_tag FROM alliance_wars w JOIN alliances aa ON aa.id=w.alliance_a_id JOIN alliances ab ON ab.id=w.alliance_b_id WHERE (w.alliance_a_id=? OR w.alliance_b_id=?) ORDER BY w.id DESC LIMIT 10").bind(allianceRow.id,allianceRow.id)
     ]);
-    allianceDetails={...allianceRow,members:members.results||[],chat:(chat.results||[]).reverse(),invites:invites.results||[],wars:wars.results||[]};
+    allianceDetails={...allianceRow,territory:getAllianceTerritoryView(allianceRow.territory_count),members:members.results||[],chat:(chat.results||[]).reverse(),invites:invites.results||[],wars:wars.results||[]};
   }
   const totalTroops=(troops.results||[]).reduce((n,u)=>n+Number(u.quantity||0),0);
   const barracksLevel=Math.max(1,Number((buildings.results||[]).find(row=>row.building_type==="barracks")?.level||1));
@@ -1166,6 +1175,17 @@ async function gameState(env,playerId){
       env.DB.prepare("SELECT energy,updated_at FROM monster_hunt_progress WHERE kingdom_id=?").bind(kingdom.id)
     ]:[])
   ]);
+  // Acompanhantes da marcha para o mapa: herói do snapshot + dragão
+  // congelado no despacho (arte/nome/nível/% do catálogo). O JSON do
+  // snapshot em si não sai do servidor.
+  const heroNameByKey=new Map((heroInventory.results||[]).map(row=>[row.hero_key,row.seasonal_hero_name||row.hero_name||null]));
+  const marchRows=(marches.results||[]).map(row=>{
+    const {hero_snapshot_json:snapshotJson,...march}=row;
+    let hero=null;
+    try{const parsed=JSON.parse(snapshotJson||"null");if(parsed&&typeof parsed==="object"&&parsed.hero_key)hero={key:parsed.hero_key,name:heroNameByKey.get(parsed.hero_key)||null,level:Number(parsed.level)||1,stars:Number(parsed.stars)||1,rarity:String(parsed.rarity||"white")};}catch{}
+    if(!hero&&march.hero_key)hero={key:march.hero_key,name:heroNameByKey.get(march.hero_key)||null,level:null,stars:null,rarity:null};
+    return {...march,companion:{hero,dragon:marchDragonView(snapshotJson,dragon)}};
+  });
   const dragonCollection=getDragonCollectionView((dragonOwnedRows.results||[]).map(row=>row.dragon_key),dragon?.dragon_key,dragon?.level,dragon?.bond,dragonOwnedRows.results||[]);
   const advancedState=advanced4xEnabled(env)?await Promise.all([
     ensureIntermediateResources(env,kingdom.id),
@@ -1177,9 +1197,9 @@ async function gameState(env,playerId){
   const specialCityBuildings=specialCityEnabled(env)?(await env.DB.prepare("SELECT building_type,grid_x,grid_z,width,height FROM city_special_buildings WHERE kingdom_id=? ORDER BY building_type").bind(kingdom.id).all()).results||[]:[];
   const resourceExpeditions=expeditionAccountingEnabled(env)?await listKingdomResourceExpeditions(env.DB,{kingdomId:kingdom.id}):[];
   return {serverTimeMs:Date.now(),
-    resourceExpeditions,resourceExpeditionOverflowEnabled:expeditionOverflowAccessEnabled(env),resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:canonicalWorldEnabled(env)?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),legacyWorldGatherEnabled:!legacyGatherAdmissionBlocked(env),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
+    resourceExpeditions,resourceExpeditionOverflowEnabled:expeditionOverflowAccessEnabled(env),resourceExpeditionDispatchEnabled:expeditionDispatchEnabled(env),worldCoordinateSpace:canonicalWorldEnabled(env)?"absolute-v1":"legacy",activeCommanderHeroId:activeHeroId||null,activeCommanderHeroKey:activeHeroKey||null,heroSummonOptions:HERO_SUMMON_OPTIONS,trainingOptions:TRAINING_OPTIONS,troopEvolutionT1119Enabled:env.TROOP_EVOLUTION_T11_19_ENABLED==="true",buildingUpgradeOptions:Object.fromEntries((buildings.results||[]).map(b=>[b.building_type,buildingUpgradeOption(b.building_type,b.level)])),legacyWorldGatherEnabled:!legacyGatherAdmissionBlocked(env),worldGatherFixedAmount:env.ENVIRONMENT==="beta"&&env.BETA_GATHERING_5M_ENABLED==="true"?5000000:null,academyScience:scienceEnabled(env)?scienceView(research.results||[],academyLevel,fresh||{}):null,hospital,specialCityBuildings,specialCityCatalog:specialCityEnabled(env)?SPECIAL_CITY_CATALOG:null,advanced4xEnabled:Boolean(advancedState),intermediateResources:advancedState?.[0]||null,
     cityDefenses:advancedState?.[1]?.results||[],playerProgression:advancedState?.[2]||null,
-    defenseCatalog:advancedState?DEFENSE_CATALOG:null,castleVip:getCastleVipState(fresh),castlePanel:castlePanel({kingdom:fresh,buildings:buildings.results||[],research:research.results||[]}),equipmentFragments,dragonCollection,mailbox:mailRows.results||[],equipment,heroEquipment,equipmentCatalog,equipmentResearch,equipmentProgression,equipmentBonuses:activeGear,activeCastleSkin,cosmetics,castleSkins:castleSkins.results||[],heroShop,player:{player_id:p.player_id,name:p.name,nickname:p.nickname||null,gems:p.gems},pets:petState.pets,petBonuses:petState.bonuses,petGold:petState.gold,kingdom:fresh,shop,castleMaterials:CASTLE_MATERIALS,recentEvents:recentEvents.results||[],inventoryItems:inventoryItems.results||[],cityLayout:cityLayoutConfig(),buildings:buildings.results||[],troops:troops.results||[],heroes:heroes.results||[],heroInventory:(heroInventory.results||[]).map(heroView),heroSummonOdds:getHeroSummonOdds(),heroSummonPity:heroSummonPityState(heroSummonPity),heroSummonHistory:heroHistory.results||[],dragon,research:research.results||[],researchBonuses:{troopDefensePercent:Math.min(30,Math.max(0,Number((research.results||[]).find(x=>x.research_key==="defense")?.level||0)))},combatBonuses:{castlePowerPercent:Math.min(30,Math.max(0,Number(fresh?.castle_level||1))),castleSkinAttackPercent:activeCastleSkin.attackPercent,castleSkinDefensePercent:activeCastleSkin.defensePercent,castleSkinHealthPercent:activeCastleSkin.healthPercent,legendarySetActive:activeGear.legendarySetActive===true},territories:territories.results||[],marches:marches.results||[],battleReports:reports.results||[],alliance:allianceDetails,pendingInvites:pendingInvites.results||[],queues:queues.results||[],totalTroops,fieldTroops,rallyTroops,queuedTraining,armyCount,troopCapacity,marchCapacity:marchLimit,marchSlots:marchQueues,playerProfile};
+    defenseCatalog:advancedState?DEFENSE_CATALOG:null,castleVip:getCastleVipState(fresh),vipSvip:getVipSvipState({svipMedals:(inventoryItems.results||[]).find(i=>i.item_key==="svip_medal")?.quantity||0,env}),castlePanel:castlePanel({kingdom:fresh,buildings:buildings.results||[],research:research.results||[]}),equipmentFragments,dragonCollection,dragonExpansion:getDragonExpansionView(),heroEquipmentExpansion:getHeroEquipmentExpansionView(),dragonStance:dragonStanceView(dragon),mailbox:mailRows.results||[],equipment,heroEquipment,equipmentCatalog,equipmentResearch,equipmentProgression,equipmentBonuses:activeGear,activeCastleSkin,cosmetics,castleSkins:castleSkins.results||[],heroShop,player:{player_id:p.player_id,name:p.name,nickname:p.nickname||null,gems:p.gems},pets:petState.pets,petBonuses:petState.bonuses,petGold:petState.gold,kingdom:fresh,shop,castleMaterials:CASTLE_MATERIALS,recentEvents:recentEvents.results||[],inventoryItems:inventoryItems.results||[],cityLayout:cityLayoutConfig(),buildings:buildings.results||[],troops:troops.results||[],heroes:heroes.results||[],heroInventory:(heroInventory.results||[]).map(heroView),heroSummonOdds:getHeroSummonOdds(),heroSummonPity:heroSummonPityState(heroSummonPity),heroSummonHistory:heroHistory.results||[],dragon,research:research.results||[],researchBonuses:{troopDefensePercent:Math.min(30,Math.max(0,Number((research.results||[]).find(x=>x.research_key==="defense")?.level||0)))},combatBonuses:{castlePowerPercent:Math.min(30,Math.max(0,Number(fresh?.castle_level||1))),castleSkinAttackPercent:activeCastleSkin.attackPercent,castleSkinDefensePercent:activeCastleSkin.defensePercent,castleSkinHealthPercent:activeCastleSkin.healthPercent,legendarySetActive:activeGear.legendarySetActive===true},territories:territories.results||[],marches:marchRows,battleReports:reports.results||[],alliance:allianceDetails,pendingInvites:pendingInvites.results||[],queues:queues.results||[],totalTroops,fieldTroops,rallyTroops,queuedTraining,armyCount,troopCapacity,marchCapacity:marchLimit,marchSlots:marchQueues,playerProfile};
 }
 async function gameAction(env,playerId,body){
   const p=await env.DB.prepare("SELECT id FROM players WHERE player_id=?").bind(playerId).first();
@@ -2045,9 +2065,9 @@ async function gameAction(env,playerId,body){
   }else if(type==="troop_evolve"){
     // Evolução de tropa = conversão T→T+1 na fila de treinamento.
     // O exército total não muda: quantity sai de T e entra em T+1.
-    // T11–T19: catálogo e evolução existem, mas o COMBATE continua
-    // bloqueado (issue #746) até a homologação tier a tier na prévia;
-    // a evolução para T11+ exige TROOP_EVOLUTION_T11_19_ENABLED="true"
+    // T11–T19: o combate já aceita T1–T19 (issue #746); o que continua
+    // travado é a OBTENÇÃO de T11+: a evolução para T11+ exige
+    // TROOP_EVOLUTION_T11_19_ENABLED="true"
     // (nunca em configuração versionada — só override de deploy em prévia).
     const unit=body.unit,toTier=body.toTier,quantity=body.quantity;
     if(typeof unit!=="string"||!Object.hasOwn(UNITS,unit)||!Number.isSafeInteger(toTier)||toTier<2||toTier>19||!Number.isSafeInteger(quantity)||quantity<1||quantity>100)
@@ -2170,9 +2190,10 @@ async function gameAction(env,playerId,body){
     // Marcha usa o melhor herói LIVRE (hero-occupancy.js); o débito abaixo
     // recusa o despacho se ele já estiver ocupado — sem debitar tropas.
     const activeHero=await bestAvailableHero(env.DB,k.id);
-    const [equippedRows,gearResearchRows]=await Promise.all([
+    const [equippedRows,gearResearchRows,equippedDragon]=await Promise.all([
       activeHero?env.DB.prepare("SELECT ke.item_key,ke.level,ke.is_locked,ke.enhancement FROM kingdom_equipment ke JOIN hero_equipment he ON he.item_key=ke.item_key WHERE ke.kingdom_id=? AND he.hero_id=?").bind(k.id,activeHero.id).all():Promise.resolve({results:[]}),
-      env.DB.prepare("SELECT research_key,level FROM research WHERE kingdom_id=? AND research_key IN ('gear_forging','gear_ward','gear_vitality','gear_logistics')").bind(k.id).all()
+      env.DB.prepare("SELECT research_key,level FROM research WHERE kingdom_id=? AND research_key IN ('gear_forging','gear_ward','gear_vitality','gear_logistics')").bind(k.id).all(),
+      env.DB.prepare("SELECT dragon_key,level,bond FROM dragons WHERE kingdom_id=?").bind(k.id).first()
     ]);
     const equipmentMarchBonus=equipmentBonuses(equippedRows.results||[],gearResearchRows.results||[]).marchSpeedPercent;
     const petBonuses=await getPetBonuses(env,k.id);
@@ -2187,7 +2208,8 @@ async function gameAction(env,playerId,body){
       const dailyBonus=await dailyMissionAttackBonus(env,p.id,huntAttackBonusPercent(combat.hero,combat.dragon));
       const damage=calculateHuntDamage(selected,combat.hero,combat.dragon,dailyBonus);
       const hunt=await dispatchMonsterHunt(env,{kingdomId:k.id,region,playerId:p.id,monsterId:targetId,generation:body.generation,
-        requestId:body.requestId,unitsJson,unitCount:unitTypes.length,maxSlots:slots.max,damage,startedAt:new Date(started).toISOString(),arrivesAt:arrival,heroKey:combat.heroKey});
+        requestId:body.requestId,unitsJson,unitCount:unitTypes.length,maxSlots:slots.max,damage,startedAt:new Date(started).toISOString(),arrivesAt:arrival,heroKey:combat.heroKey,
+        snapshotJson:heroSnapshotForDispatch(combat.heroRow,[],[],dragonSnapshotForDispatch(combat.dragonRow))});
       if(!hunt.ok)return json({error:hunt.error},hunt.status);
     }else{
     // Debita todas as tropas em uma única atualização condicional. A marcha só é criada
@@ -2203,14 +2225,14 @@ async function gameAction(env,playerId,body){
     // bônus. Sem herói, grava um snapshot explícito para não escolher outro na liquidação.
     // Os equipamentos do herói (itens + pesquisas de equipamento) também são
     // fotografados no snapshot; trocar equipamento no meio da marcha não muda o bônus.
-    const heroSnapshotJson=heroSnapshotForDispatch(activeHero,equippedRows.results||[],gearResearchRows.results||[]);
+    const heroSnapshotJson=heroSnapshotForDispatch(activeHero,equippedRows.results||[],gearResearchRows.results||[],dragonSnapshotForDispatch(equippedDragon));
     const createMarch=env.DB.prepare("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,hero_key,hero_snapshot_json,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=?")
       .bind(k.id,target.id,marchType,unitsJson,activeHero?.hero_key||null,heroSnapshotJson,"marching",new Date(started).toISOString(),arrival,unitTypes.length);
     const result=await env.DB.batch([
       debit,
       createMarch,
       env.DB.prepare("INSERT INTO action_logs(kingdom_id,player_id,action_type,details_json) SELECT ?,?,?,? WHERE changes()>0")
-        .bind(k.id,p.id,"march_started",JSON.stringify({targetId,marchType,units:selected,hero:activeHero?.hero_key||null}))
+        .bind(k.id,p.id,"march_started",JSON.stringify({targetId,marchType,units:selected,hero:activeHero?.hero_key||null,dragon:dragonSnapshotForDispatch(equippedDragon)?.dragon_key||null}))
     ]);
     if(!result[1]?.meta?.changes)return json({error:"Tropas insuficientes, filas ocupadas ou território alterado."+(activeHero?.hero_key?" Herói ocupado em outra marcha, caçada, rally ou cargo.":"")+" Atualize o reino e tente novamente."},409);
     }
@@ -2732,7 +2754,7 @@ async function handleFetch(request,env){
     const ready=checks.database&&checks.session&&checks.schema;
     // Contrato de lançamento: o APK só pode ser publicado após esta versão de Eldoria estar ativa.
     // O Worker antigo não expõe o marcador e não deve passar no gate de release.
-    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers,maintenance:betaMaintenanceEnabled(env)}:{}),...(env.ENVIRONMENT==="production"||env.ENVIRONMENT==="preview"?{maintenance:deploymentMaintenanceEnabled(env)}:{}),androidApiContract:"eldoria-android-v1",releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?env.ELDORIA_RELEASE_SHA:null,commercialReadiness:{salesDisabled:env.COMMERCIAL_SALES_ENABLED==="false",mercadoPagoDisabled:env.MP_PAYMENTS_ENABLED==="false",nubankPixDisabled:env.NUBANK_PIX_ENABLED==="false"},gameplayReadiness:{advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),expeditionDispatch:expeditionDispatchEnabled(env),expeditionOverflow:ready&&expeditionOverflowAccessEnabled(env)&&expeditionOverflowSettlementEnabled(env)&&checks.overflowSchema===true,monsterHunts:ready&&worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&Boolean(env.ELDORIA_ROOM)}},ready?200:503);
+    return json({ok:ready,status:ready?"ready":"not_ready",checks,missingTables,...(env.ENVIRONMENT==="beta"?{missingTriggers,maintenance:betaMaintenanceEnabled(env)}:{}),...(env.ENVIRONMENT==="production"||env.ENVIRONMENT==="preview"?{maintenance:deploymentMaintenanceEnabled(env)}:{}),androidApiContract:"eldoria-android-v1",releaseSha:typeof env.ELDORIA_RELEASE_SHA==="string"&&/^[a-f0-9]{40}$/.test(env.ELDORIA_RELEASE_SHA)?env.ELDORIA_RELEASE_SHA:null,capacitySyntheticEnabled:capacitySyntheticConfigured(env),commercialReadiness:{salesDisabled:env.COMMERCIAL_SALES_ENABLED==="false",mercadoPagoDisabled:env.MP_PAYMENTS_ENABLED==="false",nubankPixDisabled:env.NUBANK_PIX_ENABLED==="false"},gameplayReadiness:{advanced4x:advanced4xEnabled(env),canonicalWorld:canonicalWorldEnabled(env),specialCity:specialCityEnabled(env),expeditionAccounting:expeditionAccountingEnabled(env),expeditionDispatch:expeditionDispatchEnabled(env),expeditionOverflow:ready&&expeditionOverflowAccessEnabled(env)&&expeditionOverflowSettlementEnabled(env)&&checks.overflowSchema===true,monsterHunts:ready&&worldMonstersEnabled(env),worldInvalidation:worldInvalidationEnabled(env)&&Boolean(env.ELDORIA_ROOM)}},ready?200:503);
   }
   // Contadores publicos verificaveis nao devem depender de tabelas comerciais opcionais.
   // As consultas de contadores são SELECTs; o limitador de taxa existente pode persistir seu estado.
@@ -2784,10 +2806,10 @@ async function handleFetch(request,env){
     if(request.method!=="GET")return json({error:"Método não permitido."},405);
     const limited=await rateLimitDecision(env,"vip-showcase-ip",request.headers.get("CF-Connecting-IP")||"unknown",60,60);
     if(limited)return limited;
-    const showcase=vipShowcase();
-    const heroes=showcase.heroes.map(({name,title,skill,skillPower,vipTier,status})=>({name,title,skill,skillPower,vipTier,status}));
-    const equipment=showcase.equipment.map(({name,bonus,percentStats,vipTier,status})=>({name,bonus,percentStats,vipTier,status}));
-    return json({purchaseAvailable:false,heroes,equipment});
+    // Vitrine completa somente leitura (arte, % e preço proposta); o
+    // catálogo segue módulo do servidor, nunca asset público, e nenhuma
+    // compra é possível: purchaseAvailable é forçado false aqui.
+    return json({...vipShowcase(),vipSvip:getVipSvipState(),purchaseAvailable:false});
   }
   if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
   if(url.pathname.startsWith("/api/account/"))return await handlePlayerAccountRoute(request,env,{json,readBody,gameIdentity,rateLimitDecision});
@@ -2911,13 +2933,27 @@ async function handleFetch(request,env){
         }
       }
       // Only unauthenticated/new-realm creation consumes the shared IP quota.
+      // An authorized synthetic capacity run (isolated beta only, payments
+      // disabled, exact run secret) uses a bounded per-run quota instead:
+      // 20/hour/IP would make the 900 CCU proof impossible by construction.
+      const capacityRun=capacitySyntheticRun(request,env);
       const ip=request.headers.get("CF-Connecting-IP")||"unknown";
-      const limited=await rateLimitDecision(env,"game-start-ip",ip,20,3600);
+      const limited=capacityRun
+        ?await rateLimitDecision(env,"capacity-start-run",capacityRun.runId,CAPACITY_START_LIMIT_PER_HOUR,3600)
+        :await rateLimitDecision(env,"game-start-ip",ip,20,3600);
       if(limited)return limited;
       const startBody=await readBody(request,4096);
       if(startBody.__bodyError)return json({error:"Solicitação de criação de reino inválida."},startBody.__bodyError==="payload_too_large"?413:400);
       const playerId="izzy_"+crypto.randomUUID().replace(/-/g,"");
       await ensureKingdom(env,playerId);
+      if(capacityRun){
+        // Marker for the SQL receipt: synthetic accounts are countable and
+        // removable by run id, never mixed with real beta players.
+        await env.DB.prepare(
+          "INSERT INTO kingdom_events(kingdom_id,event_type,payload_json) "+
+          "SELECT k.id,?,? FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?"
+        ).bind(CAPACITY_SYNTHETIC_EVENT,JSON.stringify({runId:capacityRun.runId,generatorId:capacityRun.generatorId}),playerId).run();
+      }
       let referralRecorded=false;
       const referrerCode=String(startBody.referrer_code||"").trim();
       if(/^izzy_[a-f0-9]{32}$/.test(referrerCode)&&referrerCode!==playerId){
@@ -2934,7 +2970,7 @@ async function handleFetch(request,env){
         }
       }
       const token=await sign({sub:playerId,scope:"game",exp:Math.floor(Date.now()/1000)+60*60*24*365},env.SESSION_SECRET);
-      return json({token,state:await gameState(env,playerId),referral_recorded:referralRecorded},201);
+      return json({token,state:await gameState(env,playerId),referral_recorded:referralRecorded,...(capacityRun?{capacityRun:capacityRun.runId}:{})},201);
     }catch(e){console.error("game_start_failed",String(e?.message||e));return json({error:"Não foi possível fundar o reino. Verifique a configuração e as migrações do banco."},503)}
   }
   if(url.pathname==="/api/store/payment-methods"&&request.method==="GET")return json({mercadoPago:env.MP_PAYMENTS_ENABLED==="true"&&Boolean(env.MP_ACCESS_TOKEN&&env.MP_WEBHOOK_SECRET),nubankPix:nubankPixReady(env)});
@@ -3434,7 +3470,12 @@ async function handleFetch(request,env){
         const playerLimit=await rateLimitDecision(env,"game-action-player",playerId,120,60);
         if(playerLimit)return playerLimit;
         const ip=request.headers.get("CF-Connecting-IP")||"unknown";
-        const networkLimit=await rateLimitDecision(env,"game-action-network",ip,600,60);
+        // Synthetic capacity runs swap the per-IP network quota for a bounded
+        // per-run quota (beta only); the per-player limit above is unchanged.
+        const capacityRun=capacitySyntheticRun(request,env);
+        const networkLimit=capacityRun
+          ?await rateLimitDecision(env,"capacity-action-run",capacityRun.runId,CAPACITY_ACTION_LIMIT_PER_MINUTE,60)
+          :await rateLimitDecision(env,"game-action-network",ip,600,60);
         if(networkLimit)return networkLimit;
       }
       if(url.pathname==="/api/game/alliance/chat"){
@@ -3442,13 +3483,13 @@ async function handleFetch(request,env){
         const playerLimit=await rateLimitDecision(env,"alliance-chat-read-player",playerId,60,60);
         if(playerLimit)return playerLimit;
         const rows=await env.DB.prepare(
-          "SELECT a.id AS alliance_id,a.name AS alliance_name,a.tag AS alliance_tag,c.id,c.message,c.created_at,author.kingdom_name "+
+          "SELECT a.id AS alliance_id,a.name AS alliance_name,a.tag AS alliance_tag,c.id,c.message,c.created_at,author.kingdom_name,author.castle_level,author.prestige,author.power,am2.rank "+
           "FROM kingdoms own JOIN alliance_members am ON am.kingdom_id=own.id JOIN alliances a ON a.id=am.alliance_id "+
-          "LEFT JOIN alliance_chat c ON c.alliance_id=a.id LEFT JOIN kingdoms author ON author.id=c.kingdom_id "+
+          "LEFT JOIN alliance_chat c ON c.alliance_id=a.id LEFT JOIN kingdoms author ON author.id=c.kingdom_id LEFT JOIN alliance_members am2 ON am2.alliance_id=a.id AND am2.kingdom_id=c.kingdom_id "+
           "WHERE own.player_id=(SELECT id FROM players WHERE player_id=?) ORDER BY c.id DESC LIMIT 50"
         ).bind(playerId).all();
         const messages=(rows.results||[]).filter(row=>row.id!==null).reverse().map(row=>({
-          id:row.id,message:row.message,created_at:row.created_at,kingdom_name:row.kingdom_name
+          id:row.id,message:row.message,created_at:row.created_at,kingdom_name:row.kingdom_name,castle_level:row.castle_level,prestige:row.prestige,power:row.power,rank:row.rank
         }));
         const first=(rows.results||[])[0];
         const alliance=first?{id:first.alliance_id,name:first.alliance_name,tag:first.alliance_tag}:null;

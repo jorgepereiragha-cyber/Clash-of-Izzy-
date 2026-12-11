@@ -173,12 +173,27 @@ test("monstros sem arte estão marcados em_producao — exatamente os 8 da audit
   const inProduction = MONSTER_ENTRIES.filter((e) => e.artStatus === "em_producao");
   assert.equal(inProduction.length, 8);
   assert.deepEqual(inProduction.map((e) => e.art).sort(), [...EIGHT_WITHOUT_ART].sort());
-  // O diretório só tem o sprite de prévia do Lobo das Cinzas (ash-wolf.webp,
-  // ligado no marcador/ficha) e o README: nenhum dos 8 retratos do catálogo
-  // foi entregue ainda, então os 8 seguem honestamente em_producao.
+  // O diretório ganhou a arte pintada por faixa (7), os 2 chefes e o Lobo das
+  // Cinzas (retrato + Ancião), além do sprite de prévia ash-wolf.webp e do
+  // README — mas nenhum dos 8 retratos do catálogo foi entregue ainda, então
+  // os 8 seguem honestamente em_producao (conferido logo abaixo).
   assert.deepEqual(
     (await readdir(new URL("../assets/art/monsters/", import.meta.url))).sort(),
-    ["README.md", "ash-wolf.webp"],
+    [
+      "README.md",
+      "ash-wolf.webp",
+      "izzy-fera-juizo-chefe.webp",
+      "izzy-lobo-cinzas-anciao.webp",
+      "izzy-lobo-cinzas-retrato.webp",
+      "izzy-monstro-esqueleto-guerreiro.webp",
+      "izzy-monstro-goblin-saqueador.webp",
+      "izzy-monstro-golem-magma.webp",
+      "izzy-monstro-grifo-real.webp",
+      "izzy-monstro-hidra-veneno.webp",
+      "izzy-monstro-lobo-atroz.webp",
+      "izzy-monstro-troll-montanha.webp",
+      "izzy-pantera-alebrije-chefe.webp",
+    ],
   );
   for (const art of EIGHT_WITHOUT_ART)
     assert.equal(existsSync(new URL(".." + art, import.meta.url)), false, art + " existe e não deveria estar marcado em_producao");

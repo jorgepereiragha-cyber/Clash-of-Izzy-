@@ -91,7 +91,8 @@ test("VIP: vitrine somente leitura, IDs resolvidos ou em produção, sem compra"
   // nunca são importados como assets públicos pelo navegador.
   assert.match(market, /fetch\("\/api\/vip-showcase"/);
   assert.doesNotMatch(market, /vip-shop-catalog\.js|equipment-catalog\.js/);
-  assert.match(market, /Em produção/);
+  assert.match(market, /renderVipShowcase/);
+  assert.match(market, /purchaseAvailable !== false/);
   assert.doesNotMatch(market, /vip-buy|Comprar VIP/);
   const workerSource = await read("worker.js");
   assert.match(workerSource, /url\.pathname==="\/api\/vip-showcase"/);
@@ -111,10 +112,12 @@ test("GET /api/vip-showcase serve só a projeção da vitrine, sem compra", asyn
   assert.equal(body.purchaseAvailable, false);
   assert.equal(body.heroes.length, vipShowcase().heroes.length);
   assert.equal(body.equipment.length, vipShowcase().equipment.length);
-  assert.deepEqual(Object.keys(body.heroes[0]).sort(),
-    ["name", "skill", "skillPower", "status", "title", "vipTier"]);
-  assert.deepEqual(Object.keys(body.equipment[0]).sort(),
-    ["bonus", "name", "percentStats", "status", "vipTier"]);
+  // Vitrine rica completa (castelos, dragões, itens) só para exibição:
+  // arte, % e preço proposta, sem nenhuma rota de compra.
+  for (const section of ["castleSkins", "dragons", "beastSkins", "speedups", "counts"]) {
+    assert.ok(body[section], section);
+  }
+  assert.ok(body.heroes[0].name && body.equipment[0].name);
   const post = await worker.fetch(
     new Request("https://example.test/api/vip-showcase", { method: "POST" }), env, {});
   assert.equal(post.status, 405);

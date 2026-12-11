@@ -219,8 +219,8 @@ test("worker.js: despacho grava o snapshot e a liquidação o usa", async () => 
     "worker.js deve importar heroSnapshotForDispatch");
   assert.ok(worker.includes("heroGearFromSnapshot,heroFreeGuardSql"),
     "worker.js deve importar heroGearFromSnapshot");
-  assert.ok(worker.includes("const heroSnapshotJson=heroSnapshotForDispatch(activeHero,equippedRows.results||[],gearResearchRows.results||[]);"),
-    "despacho deve congelar o snapshot do herói ativo com os equipamentos");
+  assert.ok(worker.includes("const heroSnapshotJson=heroSnapshotForDispatch(activeHero,equippedRows.results||[],gearResearchRows.results||[],dragonSnapshotForDispatch(equippedDragon));"),
+    "despacho deve congelar o snapshot do herói ativo com os equipamentos e o dragão acompanhante");
   assert.ok(worker.includes("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,hero_key,hero_snapshot_json,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=?"),
     "INSERT da marcha deve gravar hero_snapshot_json");
   const start = worker.indexOf("async function processMarches");

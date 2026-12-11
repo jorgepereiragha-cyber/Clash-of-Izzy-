@@ -63,8 +63,12 @@ export function summarizeCommandIdentity(detail = {}) {
   const row = typeof key === "string" && key && Array.isArray(detail.heroInventory)
     ? detail.heroInventory.find(hero => hero?.hero_key === key) : null;
   const art = row?.portrait_symbol;
+  const webp = row?.portrait_webp;
   const hero = typeof row?.name === "string" && row.name.trim() ? {
     name: row.name.trim(),
+    title: typeof row.title === "string" && row.title.trim() ? row.title.trim() : null,
+    rarityLabel: typeof row.rarity_label === "string" && row.rarity_label.trim() ? row.rarity_label.trim() : null,
+    portraitWebp: typeof webp === "string" && /^\/assets\/[a-z0-9/_-]+\.webp$/.test(webp) ? webp : null,
     level: finiteNonNegativeInteger(row.level),
     portraitHref: typeof art === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(art)
       ? "/assets/art/heroes/portraits.svg#" + art : null,

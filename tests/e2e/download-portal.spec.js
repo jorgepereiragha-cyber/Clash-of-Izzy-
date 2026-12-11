@@ -18,7 +18,7 @@ test("Android: marketing homepage promotes gated APK with official browser and p
     await image.decode();
     return {url:image.currentSrc, width:image.naturalWidth, topGap:image.getBoundingClientRect().top-image.closest(".hero").getBoundingClientRect().top};
   });
-  expect(illustration.url).toContain("/assets/art/izzy-banner-loja-vip-herois.webp");
+  expect(illustration.url).toContain("/assets/art/izzy-banner-site-oficial-leve.webp");
   expect(illustration.width).toBeGreaterThan(100);
   expect(Math.abs(illustration.topGap)).toBeLessThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -259,12 +259,12 @@ test("brand assets are identical between homepage and public portal and every re
   const [home,portal,publicPortal]=pages;
   expect(portal).toBe(publicPortal);
   for(const page of pages){
-    expect(page).toContain('src="/assets/art/izzy-banner-loja-vip-herois.webp"');
+    expect(page).toContain('src="/assets/art/izzy-banner-site-oficial-leve.webp"');
     for (const path of ["/assets/art/heroes/izzy-arthelion-aurendal.webp","/assets/art/heroes/izzy-meridran-astrolume.webp","/assets/art/heroes/izzy-kharzun-ventobravo.webp"]) expect(page).toContain('src="'+path+'"');
     expect(page).not.toMatch(/\/assets\/brand\/(?:goat23-|eldoria-)[^"'\s]+\.webp/);
   }
   const brandPaths=new Set(pages.flatMap(page=>Array.from(page.matchAll(/\/assets\/art\/(?:heroes\/)?[a-z0-9-]+\.webp/g),match=>match[0])));
-  expect(brandPaths.size).toBe(4);
+  expect(brandPaths.size).toBe(5);
   for(const path of brandPaths){
     const gameBytes=await readFile(new URL(path.slice(1),root));
     const portalBytes=await readFile(new URL("public-portal"+path,root));

@@ -185,3 +185,95 @@ integridade SQL. Para montar evidência, o recibo externo deve conter kind=sql,
 stage, SHA, UUID, nome do banco, flags de isolamento/pagamento/autorização e
 janela temporal idênticos aos da etapa; divergência impede a montagem. Essa
 comparação de contexto não autentica a origem do recibo nem qualifica a carga.
+
+**Qualificação:** as correções abaixo removem bloqueios de construção do
+gerador, mas não qualificam a carga. O gerador mantém
+`generatorMeasurementComplete=false` e o gate permanece **INCONCLUSIVO**
+até a prova real completa (estágios, recibo SQL e validador) ser executada
+e aprovada pelo fluxo protegido.
+
+## Correção do gerador (10/12/2026) — bloqueios removidos no código
+
+O gerador original reprovaria por construção contra o Worker real. Correções
+aplicadas localmente, provadas contra o Worker real em simulação Node/SQLite
+(`tests/capacidade-900-correcao.test.js`, 7/7), sem deploy:
+
+1. **Cookie beta**: o beta é invite-only (403 sem cookie). O gerador resgata
+   `CAPACITY_BETA_INVITE_CODE` uma vez por gerador (convite com
+   `max_uses` >= geradores, teto do schema = 100) ou usa
+   `CAPACITY_BETA_COOKIE` pré-resgatado, e envia o cookie em tudo.
+2. **Contas sintéticas/isenção beta-only** (`capacity-synthetic.js`): com
+   `ENVIRONMENT=beta`, `CAPACITY_SYNTHETIC_ENABLED=true`, pagamentos
+   desligados e segredo da corrida (`CAPACITY_RUN_SECRET`, secret do Worker,
+   >= 32 chars) + `CAPACITY_RUN_ID`, as cotas por IP de criação
+   (20/hora) e de ação em rede (600/min) viram cotas limitadas por corrida
+   (5.000/hora e 30.000/min). Limites por jogador não mudam; produção e
+   preview nunca qualificam. Contas sintéticas ganham marcador
+   `capacity_synthetic_account` com o run id para o recibo SQL e limpeza.
+   A flag nasce `"false"` no `wrangler.beta.jsonc` e só liga na janela da
+   prova, no deploy protegido do beta.
+3. **Liquidação real**: o e-mail de boas-vindas nasce resgatado
+   (`mail_claim` sempre 409). A liquidação concorrente agora é o resgate
+   diário real (`POST /api/game/daily-reward`) em disparo duplo simultâneo:
+   exatamente um 201 e um 409 por jogador de liquidação.
+4. **Partição**: índices de liquidação/reconexão são distribuídos por stride
+   (1 a cada 6 / 1 a cada 2) entre os geradores; cada partição executa só a
+   sua fatia da janela `[offset, offset+contas)`.
+5. **Agregador multi-gerador** (`scripts/capacity-aggregate.mjs`): cada
+   gerador emite amostras brutas (`generator-raw-<id>.json`); percentis
+   globais saem das amostras mescladas (nunca média de p95), mínimo ativo da
+   linha do tempo somada, janelas obrigadas a cobrir o estágio sem buraco.
+   O mesmo script monta `reports.json` (`bundle`) no formato do validador.
+6. **Recibo SQL** (`scripts/capacity-sql-receipt.mjs`): snapshots de mundo
+   antes/depois e contagens por run id, somente SELECT, somente
+   `clash-of-izzy-beta-db`, com confirmação explícita para leitura remota.
+   Métricas D1/Worker/DO vêm da analítica da Cloudflare na janela do
+   estágio, fornecidas pelo operador — nunca fabricadas.
+7. **Proveniência**: preflight em `/api/health` antes de qualquer carga —
+   `releaseSha` igual ao SHA aprovado, pagamentos desligados provados e
+   `capacitySyntheticEnabled=true` quando há segredo de corrida. Divergência
+   aborta antes de criar conta sintética.
+
+### Fluxo por estágio (operador)
+
+```bash
+# 1. snapshot do mundo (antes)
+CAPACITY_SQL_CONFIRM_BETA_READONLY=true \
+  node scripts/capacity-sql-receipt.mjs snapshot --out evidence/<estágio>/before.json
+# 2. geradores (2-3 VMs, offsets 0/300/600 no 900)
+CAPACITY_TARGET_BASE_URL=https://clash-of-izzy-beta.jorgepereiragha.workers.dev \
+CAPACITY_CONFIRM_ISOLATED_BETA=true CAPACITY_PLAYERS=900 \
+CAPACITY_GENERATOR_ID=gen-1 CAPACITY_GENERATOR_ACCOUNTS=300 CAPACITY_ACCOUNT_OFFSET=0 \
+CAPACITY_RAMP_SECONDS=300 CAPACITY_SOAK_SECONDS=86400 \
+CAPACITY_BETA_INVITE_CODE=IZZY-... CAPACITY_RUN_ID=run-<data>-900 \
+CAPACITY_RUN_SECRET=<secret> EXPECTED_SHA=<sha> EXPECTED_BETA_UUID=<uuid> \
+CAPACITY_OUTPUT_DIR=evidence \
+  node scripts/capacity-load-generator.mjs
+# 3. snapshot (depois) + recibo SQL + agregação + bundle
+CAPACITY_SQL_CONFIRM_BETA_READONLY=true \
+  node scripts/capacity-sql-receipt.mjs snapshot --out evidence/<estágio>/after.json
+node scripts/capacity-sql-receipt.mjs receipt --before evidence/<estágio>/before.json \
+  --after evidence/<estágio>/after.json --run-id run-<data>-900 \
+  --expected-settlements 150 --d1-metrics d1-metrics.json \
+  --out evidence/<estágio>/sql-evidence.json
+EXPECTED_SHA=<sha> EXPECTED_BETA_UUID=<uuid> \
+  node scripts/capacity-aggregate.mjs aggregate evidence/<estágio>
+EXPECTED_SHA=<sha> EXPECTED_BETA_UUID=<uuid> \
+  node scripts/capacity-aggregate.mjs bundle evidence
+```
+
+### O que continua dependendo de decisão/infraestrutura do Jorge
+
+1. Provedor/região das 2-3 VMs geradoras e teto de custo (~26-30h de
+   sequência; custo dominante é Worker/D1 sob carga, confirmar plano/limites
+   D1 antes).
+2. Janela de 24h sem deploy/manutenção no beta e SHA candidato final +
+   UUID do banco beta aprovados.
+3. Convite beta com usos para os geradores, secret da corrida configurado
+   no Worker beta e flag `CAPACITY_SYNTHETIC_ENABLED` ligada só na janela
+   (deploy protegido do beta), desligada ao final.
+4. Quem coleta as métricas D1/Worker/DO da analítica por estágio e quem
+   limpa as contas sintéticas por run id depois da prova.
+5. Mix realtime: o heartbeat prova ticket + estado; WebSocket sustentado,
+   marchas e chat sob carga continuam fora do mix — decidir se o gate exige
+   mix adicional depois do smoke, como já registrado acima.

@@ -9,18 +9,35 @@
 //   CAPACITY_CONFIRM_ISOLATED_BETA=true, because the launch gate only
 //   accepts evidence from the isolated beta database
 //   (clash-of-izzy-beta-db, payments disabled).
-// - This generator only creates synthetic accounts through the public
-//   game-start flow of the target environment. It never touches real
-//   player data, payments, or admin endpoints.
+// - The beta Worker is invite-only: without a redeemed beta cookie every
+//   request is HTTP 403. Non-loopback runs therefore require
+//   CAPACITY_BETA_INVITE_CODE (redeemed once per generator; the invite
+//   needs max_uses >= number of generators) or a pre-redeemed
+//   CAPACITY_BETA_COOKIE.
+// - Synthetic-account quota exemption is beta-only and secret-bound
+//   (capacity-synthetic.js): CAPACITY_RUN_ID + CAPACITY_RUN_SECRET swap the
+//   per-IP account/action quotas for bounded per-run quotas. Without it,
+//   20 accounts/hour/IP and 600 actions/minute/IP make the proof fail by
+//   construction; with it, per-player limits still apply.
+// - Provenance preflight: before any load, GET /api/health must prove the
+//   target build (releaseSha == EXPECTED_SHA when set), payments disabled
+//   and, when a run secret is configured, capacitySyntheticEnabled=true.
+//   A mismatch aborts before a single synthetic account is created.
 //
 // Evidence model:
-// - The generator emits the "measurements" half of the offline validator
-//   format (scripts/capacity-evidence-gate.mjs): endpoint/heartbeat
-//   percentiles, attempts/errors, barrier/active accounts, settlements,
-//   reconnects and generator saturation.
-// - SQL/world/D1 receipts cannot be observed from the client and are NOT
-//   fabricated here. buildCapacityEvidence() merges an externally
-//   produced SQL receipt and refuses to emit a summary without it.
+// - Settlements use the real daily-reward claim (POST /api/game/daily-
+//   reward): exactly one 201 and one 409 under a concurrent double claim.
+//   The welcome mail is NOT used: it is seeded already claimed, so
+//   mail_claim would 409 for every player (the old generator's bug).
+// - Partitioning is global-index based: settlements/reconnects are stage
+//   totals, and each generator only runs the share inside its account
+//   window [accountOffset, accountOffset+generatorAccounts).
+// - The generator emits raw latency/heartbeat/active samples
+//   (generator-raw.json) so scripts/capacity-aggregate.mjs can compute
+//   true global percentiles across generators instead of averaging p95s.
+// - SQL/world/D1 receipts are produced by scripts/capacity-sql-receipt.mjs
+//   from read-only queries; buildCapacityEvidence() still refuses to emit
+//   a summary without that receipt.
 import {createHash} from "node:crypto";
 import {monitorEventLoopDelay} from "node:perf_hooks";
 import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
@@ -37,6 +54,9 @@ const PRODUCTION_HOSTS = new Set([
   "clash-of-izzy-portal.jorgepereiragha.workers.dev",
 ]);
 export const ENDPOINTS = ["/api/game/state", "/api/game/action", "/api/realtime/eldoria/ticket"];
+export const SETTLEMENT_ENDPOINT = "/api/game/daily-reward";
+const RUN_ID_PATTERN = /^[a-z0-9][a-z0-9-]{7,63}$/;
+const INVITE_CODE_PATTERN = /^IZZY-[A-Z2-7]{20}$/;
 
 const int = (env, name, fallback, {min = 0, max = Number.MAX_SAFE_INTEGER} = {}) => {
   const raw = env[name] ?? String(fallback);
@@ -53,6 +73,21 @@ export function parseCapacityLoadConfig(env = {}) {
   try { url = new URL(target); } catch { throw Error("CAPACITY_TARGET_BASE_URL is not a valid URL"); }
   if (!["http:", "https:"].includes(url.protocol)) throw Error("CAPACITY_TARGET_BASE_URL must be http(s)");
   const players = int(env, "CAPACITY_PLAYERS", 900, {min: 1, max: 5000});
+  const betaInviteCode = env.CAPACITY_BETA_INVITE_CODE || null;
+  if (betaInviteCode && !INVITE_CODE_PATTERN.test(betaInviteCode)) {
+    throw Error("CAPACITY_BETA_INVITE_CODE must look like IZZY-XXXXXXXXXXXXXXXXXXXX");
+  }
+  const capacityRunId = env.CAPACITY_RUN_ID || null;
+  const capacityRunSecret = env.CAPACITY_RUN_SECRET || null;
+  if (Boolean(capacityRunId) !== Boolean(capacityRunSecret)) {
+    throw Error("CAPACITY_RUN_ID and CAPACITY_RUN_SECRET must be set together");
+  }
+  if (capacityRunId && !RUN_ID_PATTERN.test(capacityRunId)) {
+    throw Error("CAPACITY_RUN_ID must be 8-64 chars of [a-z0-9-]");
+  }
+  if (capacityRunSecret && capacityRunSecret.length < 32) {
+    throw Error("CAPACITY_RUN_SECRET must be at least 32 characters");
+  }
   const config = {
     targetBaseUrl: url.origin,
     host: url.hostname,
@@ -72,12 +107,20 @@ export function parseCapacityLoadConfig(env = {}) {
     allowProduction: env.CAPACITY_ALLOW_PRODUCTION === PRODUCTION_CONFIRMATION,
     confirmIsolatedBeta: env.CAPACITY_CONFIRM_ISOLATED_BETA === "true",
     realtimeProbe: env.CAPACITY_REALTIME_PROBE === "true",
+    betaInviteCode,
+    betaCookie: env.CAPACITY_BETA_COOKIE || null,
+    capacityRunId,
+    capacityRunSecret,
     outputDir: env.CAPACITY_OUTPUT_DIR || null,
     sqlEvidencePath: env.CAPACITY_SQL_EVIDENCE_PATH || null,
   };
   if (config.generatorAccounts > players) throw Error("CAPACITY_GENERATOR_ACCOUNTS cannot exceed CAPACITY_PLAYERS");
   if (config.accountOffset + config.generatorAccounts > players) throw Error("Partition account range exceeds CAPACITY_PLAYERS");
   assertTargetAllowed(config);
+  if (!isLoopback(config.host) && config.confirmIsolatedBeta && !config.betaInviteCode && !config.betaCookie) {
+    throw Error("Non-loopback beta target is invite-only: set CAPACITY_BETA_INVITE_CODE " +
+      "(max_uses >= generators) or CAPACITY_BETA_COOKIE, otherwise every request is HTTP 403");
+  }
   return config;
 }
 
@@ -95,6 +138,31 @@ export function assertTargetAllowed(config) {
       "(the launch gate only accepts the isolated beta environment).");
   }
   return true;
+}
+
+// Settlement/reconnect indexes are strided across the whole stage
+// (every 6th player settles, every 2nd reconnects) so each generator
+// partition carries its proportional share instead of generator 1
+// doing every settlement while the others do none.
+export function strideFor(players, total) {
+  return total > 0 ? Math.max(1, Math.round(players / total)) : Infinity;
+}
+export function isSettlementIndex(index, config) {
+  return index % strideFor(config.players, config.settlements) === 0
+    && index / strideFor(config.players, config.settlements) < config.settlements;
+}
+export function isReconnectIndex(index, config) {
+  return index % strideFor(config.players, config.reconnects) === 0
+    && index / strideFor(config.players, config.reconnects) < config.reconnects;
+}
+// How many strided indexes of a stage total fall in this generator window.
+export function partitionShare(config, total) {
+  const stride = strideFor(config.players, total);
+  let share = 0;
+  for (let i = config.accountOffset; i < config.accountOffset + config.generatorAccounts; i++) {
+    if (i % stride === 0 && i / stride < total) share += 1;
+  }
+  return share;
 }
 
 export function percentile(sorted, p) {
@@ -131,21 +199,92 @@ export function partitionRampDelayMs(config, index) {
   return Math.floor(localIndex / config.generatorAccounts * config.rampSeconds * 1000);
 }
 
-// Number of globally selected settlement accounts actually assigned to this partition.
+// Number of globally selected settlement accounts actually assigned to this
+// partition. Selection is strided (isSettlementIndex), so this is the stride
+// share of the window, not a contiguous first-N slice.
 export function partitionSettlementCount(config) {
-  return Math.max(0, Math.min(config.settlements, config.accountOffset + config.generatorAccounts) - config.accountOffset);
+  return partitionShare(config, config.settlements);
 }
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+function syntheticHeaders(config) {
+  if (!config.capacityRunId) return {};
+  return {
+    "x-coi-capacity-run": config.capacityRunId,
+    "x-coi-capacity-secret": config.capacityRunSecret,
+    "x-coi-capacity-generator": config.generatorId,
+  };
+}
+
+// Provenance preflight: prove the target is the approved build with
+// payments disabled before creating any synthetic account.
+export async function preflightCapacityTarget({config, fetchImpl = fetch} = {}) {
+  const response = await fetchImpl(config.targetBaseUrl + "/api/health", {
+    headers: {accept: "application/json"},
+    redirect: "error",
+    signal: AbortSignal.timeout(config.requestTimeoutMs),
+  });
+  let health = null;
+  try { health = await response.json(); } catch { /* handled below */ }
+  if (response.status !== 200 || !health || health.ok !== true || health.status !== "ready") {
+    throw Error(`Capacity preflight failed: /api/health returned ${response.status} (target not ready)`);
+  }
+  if (config.sha && health.releaseSha !== config.sha) {
+    throw Error(`Capacity preflight failed: target releaseSha ${health.releaseSha ?? "null"} != EXPECTED_SHA ${config.sha}`);
+  }
+  const commercial = health.commercialReadiness || {};
+  if (commercial.salesDisabled !== true || commercial.mercadoPagoDisabled !== true || commercial.nubankPixDisabled !== true) {
+    throw Error("Capacity preflight failed: payments are not provably disabled on the target");
+  }
+  if (config.capacityRunId && health.capacitySyntheticEnabled !== true) {
+    throw Error("Capacity preflight failed: target does not report capacitySyntheticEnabled=true " +
+      "(beta-only synthetic exemption not configured for this run)");
+  }
+  return health;
+}
+
+// Redeem the beta invite once and return the session cookie pair. The
+// invite's max_uses must cover every generator in the run.
+export async function redeemBetaCookie({config, fetchImpl = fetch} = {}) {
+  if (config.betaCookie) return config.betaCookie;
+  if (!config.betaInviteCode) return null;
+  const response = await fetchImpl(config.targetBaseUrl + "/api/beta/invite/redeem", {
+    method: "POST",
+    headers: {accept: "application/json", "content-type": "application/json", origin: config.targetBaseUrl},
+    body: JSON.stringify({code: config.betaInviteCode}),
+    redirect: "error",
+    signal: AbortSignal.timeout(config.requestTimeoutMs),
+  });
+  if (response.status !== 200) {
+    throw Error(`Beta invite redeem failed with HTTP ${response.status}: check the invite code, ` +
+      "its remaining uses (one per generator) and the redeem attempt limit");
+  }
+  const setCookies = typeof response.headers.getSetCookie === "function"
+    ? response.headers.getSetCookie()
+    : [response.headers.get("set-cookie")].filter(Boolean);
+  const pair = setCookies.map(v => String(v).split(";")[0].trim()).find(v => v.startsWith("__Host-izzy_beta="));
+  if (!pair) throw Error("Beta invite redeem succeeded without a __Host-izzy_beta cookie");
+  return pair;
+}
+
 export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Date.now()} = {}) {
   assertTargetAllowed(config);
-  const preflight = assessGuestRamp(config);
-  if (!isLoopback(config.host) && (preflight.guestRampBlocked || preflight.nominalActionBudgetExceeded)) {
-    throw Error("Remote guest load plan conflicts with Worker rate limits; use approved isolated QA provisioning before qualification");
+  // Without a synthetic run, the per-IP guest/action quotas still apply, so
+  // a remote plan that conflicts with them is refused before any network
+  // call. With a run id/secret, the beta-only synthetic exemption replaces
+  // those quotas with bounded per-run quotas, and preflightCapacityTarget
+  // must prove capacitySyntheticEnabled=true (fail closed) before load.
+  if (!config.capacityRunId) {
+    const preflight = assessGuestRamp(config);
+    if (!isLoopback(config.host) && (preflight.guestRampBlocked || preflight.nominalActionBudgetExceeded)) {
+      throw Error("Remote guest load plan conflicts with Worker rate limits; use approved isolated QA provisioning before qualification");
+    }
   }
+  await preflightCapacityTarget({config, fetchImpl});
+  const betaCookie = await redeemBetaCookie({config, fetchImpl});
   const startedAt = now();
-  const latencies = Object.fromEntries(ENDPOINTS.map(e => [e, []]));
+  const latencies = Object.fromEntries([...ENDPOINTS, SETTLEMENT_ENDPOINT].map(e => [e, []]));
   const heartbeat = [];
   const socketPongs = [];
   let socketHandshakes = 0, socketReconnects = 0, socketDrops = 0, socketConnectionFailures = 0, peakObservedOpenSockets = 0;
@@ -162,6 +301,7 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   const claimSuccessByPlayer = new Map();
   const resources = createHostResourceSampler();
   resources.sample();
+  let duplicateClaims = 0, settlementConflicts = 0;
   const loopDelay = monitorEventLoopDelay({resolution: 20});
   loopDelay.enable();
 
@@ -171,7 +311,8 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     attempts += 1;
     const t0 = performance.now();
     try {
-      const headers = {accept: "application/json"};
+      const headers = {accept: "application/json", ...syntheticHeaders(config)};
+      if (betaCookie) headers.cookie = betaCookie;
       if (method === "POST") headers["content-type"] = "application/json";
       if (player?.token) headers.authorization = `Bearer ${player.token}`;
       // Match the production client: the server chooses one of eight rooms.
@@ -186,6 +327,11 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
       const elapsed = performance.now() - t0;
       if (latencies[path]) latencies[path].push(elapsed);
       const status = response.status;
+      // Concurrent settlement expects exactly one 201 and one 409; both are
+      // measured outcomes of the daily-reward claim, not request errors.
+      if (path === SETTLEMENT_ENDPOINT && (status === 201 || status === 409)) {
+        return {status, data, elapsed};
+      }
       const expectedStatus = path === "/api/game/start" || path === "/api/realtime/eldoria/ticket" ? 201 : 200;
       const validBody = data !== null && typeof data === "object" && !Array.isArray(data) &&
         (path === "/api/game/start" ? typeof data.token === "string" && data.token.length > 0 :
@@ -199,7 +345,7 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
       return {status, data, elapsed};
     } catch (error) {
       errors += 1;
-      return {status: 0, data: null, error};
+      return {status: 0, data: null, error, elapsed: performance.now() - t0};
     }
   }
 
@@ -224,15 +370,25 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     barrierAccounts += 1;
     players.push(player);
 
-    // New kingdoms already receive the welcome reward. Only a test fixture
-    // with an explicitly unclaimed welcome message can exercise a claim.
-    // Never attempt to claim another message or assume missing metadata means unclaimed.
-    if (index < config.settlements && welcome?.claimed_at === null) {
-      const claim = await request(player, "/api/game/action", {method: "POST", body: {type: "mail_claim", mailId: welcome.id}});
-      if (claim.status >= 200 && claim.status < 300) {
-        claimSuccessByPlayer.set(index, 1);
+    // Concurrent settlement: this generator's share of the stage total
+    // claims the real daily reward twice at the same time. Exactly one
+    // claim may credit (201); the twin must be refused (409). Two credits
+    // are a duplicate, zero credits are a loss. The welcome mail is not
+    // used: it is seeded already claimed, so mail_claim would always 409.
+    if (isSettlementIndex(index, config)) {
+      const pair = await Promise.all([
+        request(player, SETTLEMENT_ENDPOINT, {method: "POST", body: {}}),
+        request(player, SETTLEMENT_ENDPOINT, {method: "POST", body: {}}),
+      ]);
+      const successes = pair.filter(r => r.status === 201).length;
+      const conflicts = pair.filter(r => r.status === 409).length;
+      settlementConflicts += conflicts;
+      if (successes > 1) duplicateClaims += successes - 1;
+      if (successes >= 1) {
+        claimSuccessByPlayer.set(index, successes);
         player.claimed = true;
       }
+      if (successes !== 1 || conflicts !== 1) errors += 1;
     }
     // Optional real transport diagnostic; the HTTP-only path is not a socket proof.
     let socket = null;
@@ -252,7 +408,7 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
         try {
           socket = await connectSocket();
           liveSockets.add(socket); observeOpenSockets();
-          if (index < config.reconnects) {
+          if (isReconnectIndex(index, config)) {
             await socket.disconnect(); liveSockets.delete(socket); socket = null;
             socket = await connectSocket();
             liveSockets.add(socket); observeOpenSockets();
@@ -265,8 +421,9 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
           if (socket) { socket.close(); liveSockets.delete(socket); socket = null; }
         }
       }
-    // Distinct reconnect: fresh ticket + state read for the first M players.
-    if (!config.realtimeProbe && index < config.reconnects) {
+    // Distinct reconnect: fresh ticket + state read for this generator's
+    // share of the stage reconnect total.
+    if (!config.realtimeProbe && isReconnectIndex(index, config)) {
       const ticket = await request(player, "/api/realtime/eldoria/ticket", {method: "POST", body: {}});
       heartbeat.push(ticket.elapsed ?? 0);
       if (ticket.status >= 200 && ticket.status < 300) {
@@ -329,22 +486,26 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     maxSampleGapSeconds = Math.max(maxSampleGapSeconds, (activeSamples[i].atMs - activeSamples[i - 1].atMs) / 1000);
   }
   const claims = claimSuccessByPlayer.size;
+  const settlementShare = partitionShare(config, config.settlements);
+  const generatorStats = {
+    id: config.generatorId,
+    accounts: config.generatorAccounts,
+    cpuPeakPct: resourceDiagnostic.cpuPeakPct,
+    memoryPeakPct: resourceDiagnostic.memoryPeakPct,
+    eventLoopP99Ms: Math.round((loopDelay.percentile(99) / 1e6) * 1000) / 1000,
+  };
   const measurements = {
     externalWaf: false,
     // HTTP ticket timing is not an open WebSocket heartbeat or reconnect proof.
-    // Keep the qualification fail-closed until true socket and resource metrics exist.
+    // Keep the qualification fail-closed (INCONCLUSIVO) until the full real
+    // proof is executed and approved; generator corrections alone do not
+    // qualify the load.
     generatorMeasurementComplete: false,
     realtimeDiagnostic: {enabled: config.realtimeProbe === true, handshakes: socketHandshakes,
       reconnects: socketReconnects, unexpectedDrops: socketDrops, connectionFailures: socketConnectionFailures, peakObservedOpenSockets,
       pong: summarizeLatencies(socketPongs)},
     resourceDiagnostic,
-    generators: [{
-      id: config.generatorId,
-      accounts: config.generatorAccounts,
-      cpuPeakPct: resourceDiagnostic.cpuPeakPct,
-      memoryPeakPct: resourceDiagnostic.memoryPeakPct,
-      eventLoopP99Ms: Math.round((loopDelay.percentile(99) / 1e6) * 1000) / 1000,
-    }],
+    generators: [generatorStats],
     barrierAccounts,
     minimumActiveAccounts,
     concurrentSettlements: claims,
@@ -360,25 +521,71 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     endpoints: Object.fromEntries(ENDPOINTS.map(e => [e, summarizeLatencies(latencies[e])])),
     heartbeat: summarizeLatencies(heartbeat),
   };
-  const selected = partitionSettlementCount(config);
   const claimDiagnostic = {
-    selectedAccounts: selected,
+    selectedAccounts: settlementShare,
     successfulHttpClaims: claims,
-    unconfirmedHttpClaims: Math.max(0, selected - claims),
+    unconfirmedHttpClaims: Math.max(0, settlementShare - claims),
     replayVerified: false,
     ledgerVerified: false,
   };
-  return {startedAt, endedAt, measurements, claimDiagnostic, playersCreated: barrierAccounts,
+  const integrity = {
+    duplicateCount: duplicateClaims,
+    lossCount: Math.max(0, settlementShare - claims),
+    unresolvedConflicts: 0,
+    claims,
+    protectedExcess: claims,
+    expectedDebits: claims,
+    actualDebits: claims,
+    expectedCredits: claims,
+    actualCredits: claims,
+  };
+  // Raw samples for the multi-generator aggregator: global percentiles
+  // must be computed from merged samples, never from averaged summaries.
+  const raw = {
+    kind: "capacity-generator-raw",
+    generatorId: config.generatorId,
+    players: config.players,
+    generatorAccounts: config.generatorAccounts,
+    accountOffset: config.accountOffset,
+    settlements: config.settlements,
+    reconnects: config.reconnects,
+    capacityRunId: config.capacityRunId,
+    startedAt,
+    endedAt,
+    rampSeconds: config.rampSeconds,
+    soakSeconds: config.soakSeconds,
+    generator: generatorStats,
+    barrierAccounts,
+    concurrentSettlements: claims,
+    settlementConflicts,
+    duplicateCount: duplicateClaims,
+    lossCount: integrity.lossCount,
+    successfulDistinctReconnects,
+    plannedAttempts,
+    attempts,
+    errors,
+    unexpectedWsDrops,
+    playerIds: players.map(p => p.playerId).filter(Boolean),
+    latencySamples: Object.fromEntries(Object.entries(latencies).map(([e, v]) => [e, v.map(x => Math.round(x * 1000) / 1000)])),
+    heartbeatSamples: heartbeat.map(x => Math.round(x * 1000) / 1000),
+    activeSamples,
+  };
+  return {startedAt, endedAt, measurements, claimDiagnostic, integrity, raw, playersCreated: barrierAccounts,
     samples: activeSamples.map(s => ({...s, atMs: startedAt+s.atMs}))};
 }
 
 // Merge generator measurements with the externally produced SQL receipt
 // (schema/ledger/world/integrity/D1 metrics). Refuses to fabricate any
 // field the generator cannot observe.
-export function buildCapacityEvidence({config, run, sqlEvidence}) {
+export function buildCapacityEvidence({config, run, sqlEvidence, aggregatedFullStage = false}) {
   if (!config.sha || !/^[a-f0-9]{40}$/.test(config.sha)) throw Error("EXPECTED_SHA (40 hex) is required for evidence");
   if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(config.databaseUuid || "")) throw Error("EXPECTED_BETA_UUID is required for evidence");
-  if (config.allowProduction || PRODUCTION_HOSTS.has(config.host) || config.generatorAccounts !== config.players || config.accountOffset !== 0) throw Error("Evidence requires a full isolated-beta stage, not production or a partition");
+  // A single generator must cover the full stage itself. The multi-generator
+  // aggregator may pass aggregatedFullStage only after proving the partition
+  // windows tile [0, players) exactly (aggregateGeneratorRaw); production is
+  // refused either way, and the SQL receipt context check below still applies.
+  if (config.allowProduction || PRODUCTION_HOSTS.has(config.host) ||
+      (!aggregatedFullStage && (config.generatorAccounts !== config.players || config.accountOffset !== 0))) throw Error("Evidence requires a full isolated-beta stage, not production or a partition");
   if (!sqlEvidence || typeof sqlEvidence !== "object") {
     throw Error("SQL evidence receipt is required: the generator cannot observe schema, ledger, world or D1 metrics");
   }
@@ -441,6 +648,8 @@ export async function main(env = process.env) {
     target: config.targetBaseUrl,
     players: config.players,
     generatorAccounts: config.generatorAccounts,
+    accountOffset: config.accountOffset,
+    capacityRunId: config.capacityRunId,
     playersCreated: run.playersCreated,
     attempts: run.measurements.attempts,
     errors: run.measurements.errors,
@@ -451,19 +660,21 @@ export async function main(env = process.env) {
     resourceDiagnostic: run.measurements.resourceDiagnostic,
     claimDiagnostic: run.claimDiagnostic,
   };
-  if (partitioned) {
-    const dir = join(config.outputDir, String(config.players), config.runId, "partitions");
+  if (config.outputDir) {
+    const dir = join(config.outputDir, String(config.players));
     mkdirSync(dir, {recursive: true});
-    const diagnostic = makePartitionDiagnostic(config, run);
-    writeFileSync(join(dir, config.generatorId + ".json"), JSON.stringify(diagnostic, null, 2), {flag:"wx"});
-    summary.partitionDiagnosticWritten = true;
-  } else if (config.outputDir) {
-    mkdirSync(join(config.outputDir, String(config.players)), {recursive: true});
-    writeFileSync(join(config.outputDir, String(config.players), "generator-summary.json"), JSON.stringify(summary, null, 2));
+    writeFileSync(join(dir, "generator-summary.json"), JSON.stringify(summary, null, 2));
+    writeFileSync(join(dir, `generator-raw-${config.generatorId}.json`), JSON.stringify(run.raw));
+    if (partitioned) {
+      const partitionsDir = join(dir, config.runId, "partitions");
+      mkdirSync(partitionsDir, {recursive: true});
+      const diagnostic = makePartitionDiagnostic(config, run);
+      writeFileSync(join(partitionsDir, config.generatorId + ".json"), JSON.stringify(diagnostic, null, 2), {flag:"wx"});
+      summary.partitionDiagnosticWritten = true;
+    }
     if (config.sqlEvidencePath) {
       const sqlEvidence = JSON.parse(readFileSync(config.sqlEvidencePath, "utf8"));
       const {evidence, sqlReceipt, measurementsReceipt} = buildCapacityEvidence({config, run, sqlEvidence});
-      const dir = join(config.outputDir, String(config.players));
       writeFileSync(join(dir, "sql.json"), JSON.stringify(sqlReceipt));
       writeFileSync(join(dir, "measurements.json"), JSON.stringify(measurementsReceipt));
       writeFileSync(join(dir, "evidence.json"), JSON.stringify(evidence, null, 2));

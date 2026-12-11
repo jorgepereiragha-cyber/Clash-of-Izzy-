@@ -201,10 +201,16 @@ test("paginas de termos, reembolso e privacidade acessiveis da loja e do portal"
     assert.ok(root.includes("Clash of Izzy Oficial"), page);
     assert.ok(root.includes("18 anos") || page !== "termos.html", page);
   }
-  const [arena, index] = await Promise.all([read("arena.html"), read("index.html")]);
-  for (const html of [arena, index]) {
+  // Termos acessíveis pela loja (arena/apoie) e pelo portal (apoie espelhada);
+  // o site oficial (index) é só WhatsApp + download do APK, por regra do Jorge.
+  const [arena, apoie, portalApoie, index] = await Promise.all([
+    read("arena.html"), read("apoie.html"), read("public-portal/apoie.html"), read("index.html"),
+  ]);
+  for (const html of [arena, apoie, portalApoie]) {
     assert.ok(html.includes("/termos.html") && html.includes("/reembolso.html") && html.includes("/privacidade.html"));
   }
+  assert.equal((index.match(/<a\s/g) || []).length, 2, "site oficial: só WhatsApp e download");
+  assert.ok(index.includes("wa.me/") && index.includes('id="download-apk"'));
   const reembolso = await read("reembolso.html");
   assert.ok(reembolso.includes("7 dias"));
   assert.ok(reembolso.includes("Código de Defesa do Consumidor"));

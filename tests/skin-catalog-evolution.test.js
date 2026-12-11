@@ -53,16 +53,16 @@ const migration0060 = readFileSync(new URL("migrations/0060_new_player_founder.s
 
 // --- contagens do catálogo -------------------------------------------------
 
-test("catálogo: 72 skins, sem ids repetidos e sem nomes repetidos", () => {
-  assert.equal(SKIN_CATALOG.length, 72);
-  assert.equal(SKIN_CATALOG_COUNTS.total, 72);
+test("catálogo: 78 skins, sem ids repetidos e sem nomes repetidos", () => {
+  assert.equal(SKIN_CATALOG.length, 78);
+  assert.equal(SKIN_CATALOG_COUNTS.total, 78);
   assert.deepEqual(SKIN_CATALOG_COUNTS.porKind, {
     padrao: 26,
     sazonal: 6,
     fusao: 6,
     panteao: 20,
     castelo_pago: 6,
-    castelo_vip: 4,
+    castelo_vip: 10,
     fundadora: 1,
     selo: 1,
     valhalla: 1,
@@ -317,14 +317,12 @@ test("efeitos distintos: pares das pagas e tabelas de limiares dos conjuntos", (
 
 // --- arte: existe de verdade ou está em produção -------------------------------
 
-test("arte: tudo marcado como existe está no disco; em_producao são só 12", () => {
+test("arte: tudo marcado como existe está no disco; em_producao são só 2", () => {
   const inProduction = SKIN_CATALOG.filter((s) => s.arte.status === "em_producao");
-  assert.equal(inProduction.length, 12);
+  assert.equal(inProduction.length, 2);
   assert.deepEqual(
     inProduction.map((s) => s.id).sort(),
     [
-      "castle_skin_obsidian", "castle_skin_solar", "castle_skin_sovereign", "castle_skin_throne",
-      "castelo_pago_01", "castelo_pago_02", "castelo_pago_03", "castelo_pago_04", "castelo_pago_05", "castelo_pago_06",
       "troop_skin_rune_armor", "valhalla_champion",
     ].sort(),
   );
@@ -337,8 +335,8 @@ test("arte: tudo marcado como existe está no disco; em_producao são só 12", (
       assert.ok(svg.includes(`id="${fragment}"`), `ícone SVG ausente: ${skin.id} -> ${skin.arte.file}`);
     }
   }
-  assert.equal(SKIN_CATALOG_COUNTS.arteExiste, 60);
-  assert.equal(SKIN_CATALOG_COUNTS.arteEmProducao, 12);
+  assert.equal(SKIN_CATALOG_COUNTS.arteExiste, 76);
+  assert.equal(SKIN_CATALOG_COUNTS.arteEmProducao, 2);
 });
 
 // --- bloco de integração: só tabelas existentes, sem migração nova -------------

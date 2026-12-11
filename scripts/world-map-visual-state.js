@@ -90,6 +90,6 @@ export function worldVisualKeys(state) {
  const routes=JSON.stringify([throne,anchor,coordinates,state?.sectorBounds??null]);
  const features=JSON.stringify([number(state?.kingdomId),throneVisualState(state),landmarks]);
  const marches=JSON.stringify([anchor,state?.worldCoordinateSpace,mapFrameHome(state),worldRenderMarches(state).filter(r=>(r.status==="marching"||r.expeditionPhase==="gathering")&&Number.isFinite(marchTimestamp(r.arrives_at))).slice(0,8)
-   .map(r=>[r.expeditionId||number(r.id),r.march_type,r.started_at,r.arrives_at,number(r.target_territory_id),canonicalMarchTarget(r,state?.worldCoordinateSpace),r.monster_id,r.monster_x,r.monster_z,readMarchComposition(r.units_json),r.expeditionPhase,r.expeditionOrigin,r.expeditionTarget,expeditionVisualCue(r)?.loaded??false])]);
+   .map(r=>[r.expeditionId||number(r.id),r.march_type,r.started_at,r.arrives_at,number(r.target_territory_id),canonicalMarchTarget(r,state?.worldCoordinateSpace),r.monster_id,r.monster_x,r.monster_z,readMarchComposition(r.units_json),r.expeditionPhase,r.expeditionOrigin,r.expeditionTarget,expeditionVisualCue(r)?.loaded??false,r.companion?.dragon?.key||"",r.companion?.dragon?.level||0])]);
  return {home,routes,features,marches};
 }

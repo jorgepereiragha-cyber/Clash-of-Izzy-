@@ -426,7 +426,7 @@
     }
     searchFocusApplied=true;
   }
-  function heroPortraitElement(hero){
+  function heroPortraitElement(hero,stage){
     const alt=hero.portrait_alt||hero.name||"Retrato de herói";
     const key=typeof hero.hero_key==="string"&&/^[a-z0-9_]+$/.test(hero.hero_key)?hero.hero_key:null;
     // Stable gameplay IDs are not necessarily the filenames of the original Izzy artwork.
@@ -439,7 +439,61 @@
       eldoria_gold_39:"izzy-vhaldrin",
       eldoria_gold_41:"izzy-tyren",
       eldoria_gold_45:"izzy-fenrion",
-      eldoria_gold_47:"izzy-saryndra"
+      eldoria_gold_47:"izzy-saryndra",
+      eldoria_gold_37:"izzy-aurelion-auriforte",
+      eldoria_gold_38:"izzy-zerya-coroasolar",
+      joana_darc:"izzy-serah-valen",
+      eldoria_blue_19:"izzy-beren-escamaluz",
+      eldoria_gold_43:"izzy-caldor-lendaurora",
+      eldoria_purple_31:"izzy-sylena-dragonave",
+      eldoria_purple_35:"izzy-eryon-coracaoruna",
+      eldoria_blue_15:"izzy-ivar-ferronevoa",
+      sekhmet_crimson_lioness:"izzy-sekhmet",
+      eldoria_purple_30:"izzy-vardek-solferro",
+      eldoria_purple_32:"izzy-draven-corsal",
+      eldoria_gold_44:"izzy-lysandra-coronalume",
+      capitao_espada:"izzy-rovan-brasaferro",
+      cavaleiro_dragao:"izzy-veyron-escamaforte",
+      eldoria_blue_17:"izzy-corvin-lumealto",
+      eldoria_purple_29:"izzy-aelira-valnox",
+      eldoria_purple_33:"izzy-miren-aureliar",
+      eldoria_purple_34:"izzy-keldra-pratoceu",
+      eldoria_gold_40:"izzy-iskaria-alvorada",
+      eldoria_gold_42:"izzy-maeritha-fenixmar",
+      eldoria_gold_46:"izzy-orarya-tronoalto",
+      amun_ra_solar:"izzy-amon-ra",
+      eldoria_purple_28:"izzy-eldrin-setearcos",
+      eldoria_purple_36:"izzy-thalia-neromanto",
+      kael_sunwarden:"izzy-kael",
+      sacerdotisa_luar:"izzy-maelis-pratalua",
+      mestre_arco:"izzy-serin-longavento",
+      eldoria_blue_16:"izzy-lyss-tecevento",
+      eldoria_blue_18:"izzy-adria-talhapedra",
+      eldoria_blue_20:"izzy-veyla-marebrava",
+      eldoria_blue_21:"izzy-garric-ventroura",
+      eldoria_blue_22:"izzy-isen-roscaelo",
+      eldoria_blue_23:"izzy-selene-cinderval",
+      eldoria_blue_24:"izzy-tork-brumamar",
+      eldoria_blue_25:"izzy-naia-cristalflo",
+      eldoria_blue_26:"izzy-aeron-falcorruna",
+      eldoria_blue_27:"izzy-livra-vesper",
+      soldado_basico:"izzy-darian-ferrovale",
+      cavaleiro_iniciante:"izzy-torven-galopardo",
+      curandeiro_aldeia:"izzy-elara-ervalume",
+      eldoria_white_01:"izzy-brann-corvapedra",
+      eldoria_white_02:"izzy-ina-rosaforte",
+      eldoria_white_03:"izzy-taren-bosquedouro",
+      eldoria_white_04:"izzy-milla-valtim",
+      eldoria_white_05:"izzy-orin-pedrafria",
+      eldoria_white_06:"izzy-sela-campolume",
+      eldoria_white_07:"izzy-fenric-arcoledo",
+      eldoria_white_08:"izzy-nara-ambravia",
+      eldoria_white_09:"izzy-alden-ponteluz",
+      eldoria_white_10:"izzy-tessa-grangarda",
+      eldoria_white_11:"izzy-rurik-vinhamar",
+      eldoria_white_12:"izzy-elin-corvassol",
+      eldoria_white_13:"izzy-ciro-palhaforte",
+      eldoria_white_14:"izzy-vina-cristalina"
     };
     // Only exact local catalog paths for original paintings present in this build.
     // This never adds heroes to inventory or changes their availability.
@@ -468,6 +522,7 @@
       portrait.setAttribute("class","hero-roster-portrait");
       portrait.dataset.entityArtCategory="heroes";portrait.dataset.entityArtId=hero.hero_key;portrait.setAttribute("data-entity-art-existing","");
       portrait.setAttribute("viewBox","0 0 320 480");
+      portrait.setAttribute("preserveAspectRatio","xMidYMid slice");
       portrait.setAttribute("role","img");
       portrait.setAttribute("aria-label",alt);
       const use=document.createElementNS("http://www.w3.org/2000/svg","use");
@@ -478,13 +533,36 @@
       return portrait;
     };
     const suppliedPath=usesCatalogArt?hero.art:hero.portrait_webp;
-    if(!webp||suppliedPath!==webp)return svg();
+    // Sem retrato pintado oficial: silhueta gravada do herói em placa
+    // escura com selo honesto. Nunca emoji, nunca arte de outro herói.
+    const production=()=>{
+      if(stage){
+        stage.classList.add("is-production");
+        const seal=document.createElement("span");
+        seal.className="hero-roster-production";
+        seal.textContent="Retrato em produção";
+        stage.append(seal);
+      }
+      return svg();
+    };
+    if(!webp||suppliedPath!==webp)return production();
+    if(stage)stage.classList.add("is-painted");
+    if(key==="capitao_espada"){
+      const video=document.createElement("video");
+      video.className="hero-roster-portrait hero-painted-art hero-animated-art";
+      video.src="/assets/art/heroes/izzy-rovan-brasaferro-animado.mp4";
+      video.poster=webp;video.muted=true;video.loop=true;video.autoplay=true;video.playsInline=true;
+      video.setAttribute("aria-label",alt);
+      video.addEventListener("error",()=>{video.replaceWith(imgFallback());},{once:true});
+      const imgFallback=()=>{const i=document.createElement("img");i.className="hero-roster-portrait hero-painted-art";i.alt=alt;i.loading="lazy";i.src=webp;return i;};
+      return video;
+    }
     const img=document.createElement("img");
-    img.className="hero-roster-portrait";
+    img.className="hero-roster-portrait hero-painted-art";
     img.alt=alt;
     img.loading="lazy";
     img.decoding="async";
-    img.addEventListener("error",()=>img.replaceWith(svg()),{once:true});
+    img.addEventListener("error",()=>{stage?.classList.remove("is-painted");img.replaceWith(production());},{once:true});
     img.src=webp;
     return img;
   }
@@ -511,7 +589,19 @@
       if(hero.theme_key)card.dataset.heroTheme=String(hero.theme_key);
       if(hero.aura_key)card.dataset.heroAura=String(hero.aura_key);
       if(hero.rarity_key)card.dataset.heroRarity=String(hero.rarity_key);
-      const portrait=heroPortraitElement(hero);
+      const stage=document.createElement("div");
+      stage.className="hero-roster-stage";
+      const portrait=heroPortraitElement(hero,stage);
+      stage.append(portrait);
+      const shade=document.createElement("div");
+      shade.className="hero-roster-stage-shade";
+      shade.setAttribute("aria-hidden","true");
+      stage.append(shade);
+      const power=document.createElement("span");
+      power.className="hero-roster-power";
+      power.textContent="Poder \u00d7"+Number(hero.skill_power||1).toLocaleString("pt-BR",{maximumFractionDigits:1});
+      power.setAttribute("aria-label","Poder da habilidade "+(hero.skill||"do herói")+": "+power.textContent);
+      stage.append(power);
 
       const copy=document.createElement("div");
       copy.className="hero-roster-copy";
@@ -536,6 +626,10 @@
       stars.textContent="★".repeat(Math.max(1,Number(hero.stars)||1))+"☆".repeat(Math.max(0,Number(hero.max_stars||1)-Number(hero.stars||1)));
       stars.setAttribute("aria-label",Number(hero.stars||1)+" de "+Number(hero.max_stars||1)+" estrelas");
       meta.append(level,rarity,stars);
+      const stageCopy=document.createElement("div");
+      stageCopy.className="hero-roster-stage-copy";
+      stageCopy.append(name,title,meta);
+      stage.append(stageCopy);
 
       const stats=document.createElement("div");
       stats.className="hero-roster-stats";
@@ -549,7 +643,7 @@
       const bonuses=hero.combat_bonuses||{};
       const combat=document.createElement("p");
       combat.className="hero-roster-combat";
-      combat.textContent="Passivos de batalha: ATQ +"+Number(bonuses.attackPercent||0).toFixed(1)+
+      combat.textContent="B\u00f4nus de batalha \u00b7 ATQ +"+Number(bonuses.attackPercent||0).toFixed(1)+
         "% · DEF +"+Number(bonuses.defensePercent||0).toFixed(1)+
         "% · Vida +"+Number(bonuses.healthPercent||0).toFixed(1)+
         "% · Crítico +"+Number(bonuses.criticalChancePercent||0).toFixed(1)+"%";
@@ -563,7 +657,7 @@
       fragments.className="hero-roster-fragments";
       fragments.textContent="Fragmentos: "+Number(hero.fragments||0).toLocaleString("pt-BR")+
         (hero.fragments_to_next?" · Próxima estrela: "+hero.fragments_to_next:Number(hero.stars)>=Number(hero.max_stars)?" · Estrelas máximas":" · Evolução indisponível");
-      copy.append(name,title,origin,aura,meta,stats,combat,skill,fragments);
+      copy.append(origin,aura,stats,combat,skill,fragments);
       if(hero.talent){
         const talent=hero.talent,line=document.createElement("p");line.className="hero-roster-skill";
         const effects=[["Ataque",talent.attackPercent],["Defesa",talent.defensePercent],["Vida",talent.healthPercent],["Crítico",talent.criticalChancePercent]].filter(([,value])=>Number(value)>0).map(([label,value])=>label+" +"+Number(value).toFixed(2)+"%");
@@ -626,7 +720,7 @@
         try{dialog.showModal();close.focus();}catch{dialog.remove();inspect.focus();}
       });
       if(typeof HTMLDialogElement!=="undefined"&&HTMLDialogElement.prototype.showModal)details.append(inspect);
-      card.append(portrait,details);
+      card.append(stage,details);
       root.append(card);
     }
     window.dispatchEvent(new Event("coi:entity-art-targets"));

@@ -5,6 +5,8 @@ import {runInNewContext} from "node:vm";
 import {selectKingdomQualityProfile,calculateKingdomPixelRatio} from "../scripts/kingdom-quality.js";
 import {canonicalMarchTarget,createServerClock} from "../scripts/march-visual-path.js";
 import {worldCastleTier,territoryRelation,worldTerritoryPoint,worldAbsolutePoint} from "../scripts/world-map-visual-state.js";
+import {marchFormationSummary} from "../scripts/march-presentation.js";
+import {marchDragonArt,marchDragonRarity,marchDragonTitle} from "../scripts/march-dragon-visual.js";
 const mid={deviceMemory:6,hardwareConcurrency:8,maxTextureSize:4096,viewportWidth:390};
 const strong={deviceMemory:8,hardwareConcurrency:8,maxTextureSize:8192,viewportWidth:390};
 test("automatic mobile starts lighter without changing desktop or manually selected safe tiers",()=>{
@@ -122,7 +124,7 @@ test("world map reuses markers, updates visible content, and evicts unloaded ent
  function node(tag,className="",text=""){
   created++;
   const n={tag,className,textContent:String(text),style:{},dataset:{},children:[],parentNode:null,attributes:new Map(),listeners:new Map(),
-   classList:{add(){}},setAttribute(k,v){this.attributes.set(k,String(v));},getAttribute(k){return this.attributes.get(k)??null;},
+   classList:{add(){},remove(){},toggle(){},contains(){return false;}},setAttribute(k,v){this.attributes.set(k,String(v));},getAttribute(k){return this.attributes.get(k)??null;},removeAttribute(k){this.attributes.delete(k);},toggleAttribute(k,v){if(v)this.attributes.set(k,"");else this.attributes.delete(k);},querySelector(){return null;},
    append(...children){for(const child of children){if(child.tag==="fragment"){this.append(...[...child.children]);continue;}child.remove();child.parentNode=this;this.children.push(child);}},
    replaceChildren(){for(const child of [...this.children])child.remove();},
    remove(){if(this.parentNode){const p=this.parentNode;p.children.splice(p.children.indexOf(this),1);this.parentNode=null;}},
@@ -148,7 +150,7 @@ test("world map reuses markers, updates visible content, and evicts unloaded ent
   tacticalHome:()=>({x:0,z:0}),mapTerritories:()=>state.territories,tacticalWorldBounds:()=>({}),projectTacticalPoint:(x,z)=>({left:x,top:z}),pointInMapSector:()=>true,
   createEntityArtElement:({src})=>{const art=node("art");art.dataset.src=src;return art;},castleCityArtId:id=>Number(id)===0?"castle":String(id),worldCastleTier,worldResourceArt:()=>node("resource-art"),territoryOwner:t=>t.owner_kingdom_id?"Outro reino":"Território neutro",
   throneVisualState:()=> "shield",worldRenderMarches:s=>s.marches,expeditionVisualCue:m=>m.cue||null,marchTimestamp:Number,canonicalMarchTarget,worldClock:createServerClock(),
-  tacticalMarches(){},applyMapViewport(){},renderDetails(){detailCalls++},territoryRelation,worldTerritoryPoint,worldAbsolutePoint};
+  marchFormationSummary,marchDragonArt,marchDragonRarity,marchDragonTitle,tacticalMarches(){},applyMapViewport(){},renderDetails(){detailCalls++},territoryRelation,worldTerritoryPoint,worldAbsolutePoint};
  runInNewContext(toRomanSource,ctx);
  runInNewContext(render,ctx);
  assert.equal(observerRegistrations.length,1);

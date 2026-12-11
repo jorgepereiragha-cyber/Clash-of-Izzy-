@@ -6,14 +6,15 @@ import { progressionFromXp, requiredXpForLevel, PLAYER_MAX_LEVEL } from "../play
 test("commander profile reports progress within the current level and the next recovery", () => {
   const power = { total: 50, sources: { troops: 50 } };
   const view = commanderProfile({ progression: progressionFromXp(40), power,
-    gear: [{ slot: "weapon", id: "iron_sword", name: "Lâmina de Ferro", level: 2 }],
+    gear: [{ slot: "weapon", id: "iron_sword", name: "Lâmina de Ferro", level: 2, rarity: "comum", tierLabel: "Comum", enhancement: 3, stats: { attack: 25, critical: 0.35 } }],
     energyRow: { energy: 97, updated_at: 1_000 }, now: 1_650 });
   assert.equal(view.level, 2);
   assert.deepEqual(view.experience, { current: 10, required: 90 });
   assert.deepEqual(view.stamina, { current: 99, max: 120, nextRecoveryAt: 1_900 });
   assert.deepEqual(view.power, power);
   assert.equal(view.equippedSlots.length, 8);
-  assert.deepEqual(view.equippedSlots[0].item, { id: "iron_sword", name: "Lâmina de Ferro", level: 2 });
+  assert.deepEqual(view.equippedSlots[0].item, { id: "iron_sword", name: "Lâmina de Ferro", level: 2,
+    rarity: "comum", tierLabel: "Comum", enhancement: 3, percentStats: { attack: 2.5, critical: 0.35 } });
   assert.equal(view.equippedSlots.at(-1).locked, true);
 });
 

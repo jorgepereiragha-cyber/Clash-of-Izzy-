@@ -280,16 +280,19 @@ test("legacy map aligns castle, throne, resources and marches without double tra
   ));
   await expect.poll(readPositions).toMatchObject({home:"50%","1":"32%","2":"58.1%","3":"59%"});
   const throne = page.locator('[data-territory-id="1"]');
-  await expect(throne).toHaveAccessibleName(/Trono Imperial/);
-  const throneArt = throne.locator("svg.territory-throne-art");
+  await expect(throne).toHaveAccessibleName(/Trono de Gelo de Eldoria/);
+  const throneArt = throne.locator("img.territory-throne-art--gelo");
   await expect(throneArt).toBeVisible();
   await expect(throneArt).toHaveAttribute("aria-hidden", "true");
-  await expect.poll(() => throneArt.evaluate(svg => svg.getBBox().width)).toBeGreaterThan(45);
-  await expect(throne.locator("small")).toHaveText("Trono");
+  await expect(throneArt).toHaveAttribute("src", "/assets/art/items/izzy-trono-gelo.webp");
+  await expect.poll(() => throneArt.evaluate(img => img.getBoundingClientRect().width)).toBeGreaterThan(40);
+  await expect(throne.locator("small")).toHaveText("Trono de Gelo");
   await throne.screenshot({path:"test-results/visual-preview/izzy-trono-mapa-2d.png"});
   await throne.click();
   await expect(throne).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#territoryDetails svg.territory-throne-art")).toBeVisible();
+  await expect(page.locator("#territoryDetails img.territory-throne-art--gelo")).toBeVisible();
+  await expect(page.locator("#territoryDetails")).toContainText("Trono de Gelo de Eldoria · X 0 · Z 0");
+  await expect(page.locator("#territoryDetails")).toContainText("aguardando homologação");
   await expect(page.locator("#throneAssault")).toBeDisabled();
   // WebGL draws the sanctuary itself. Verify the CSS branch no longer overlays
   // a second illustration while the interactive nameplate remains visible.

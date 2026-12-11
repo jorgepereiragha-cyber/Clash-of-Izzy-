@@ -103,7 +103,7 @@ test("evolução por estrelas: custos e fragmentos intactos", () => {
   assert.equal(maxed.fragments_to_next, null);
 });
 
-test("retratos: os 4 mais fortes ligados, Iskaria e Orarya em produção", async () => {
+test("retratos: os 4 mais fortes, Iskaria e Orarya pintados", async () => {
   const painted = [
     ["eldoria_gold_39", "izzy-vhaldrin.webp"],
     ["eldoria_gold_41", "izzy-tyren.webp"],
@@ -118,21 +118,21 @@ test("retratos: os 4 mais fortes ligados, Iskaria e Orarya em produção", async
     assert.equal(bytes.toString("ascii", 0, 4), "RIFF");
     assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
   }
-  for (const key of ["eldoria_gold_40", "eldoria_gold_46"]) {
+  for (const [key, file] of [["eldoria_gold_40", "izzy-iskaria-alvorada.webp"], ["eldoria_gold_46", "izzy-orarya-tronoalto.webp"]]) {
     const card = heroView({ hero_key: key, rarity: "gold", level: 1, stars: 1 });
-    assert.equal(card.portrait_webp, null, key + " não pode fingir retrato");
-    assert.equal(card.portrait_status, "em_producao", key);
+    assert.equal(card.portrait_webp, "/assets/art/heroes/" + file, key);
+    assert.equal(card.portrait_status, "pintado", key);
   }
   // O resolvedor unifica `art` (deuses) e `portrait_webp` (base).
   assert.equal(resolveHeroPortrait(HERO_TEMPLATES.anubis_duat).webp, "/assets/art/heroes/izzy-anubis.webp");
   assert.equal(resolveHeroPortrait(HERO_TEMPLATES.rei_artur).webp, "/assets/art/heroes/izzy-arthelion-aurendal.webp");
-  assert.equal(resolveHeroPortrait(HERO_TEMPLATES.kael_sunwarden).webp, "/assets/art/heroes/kael_sunwarden.webp");
+  assert.equal(resolveHeroPortrait(HERO_TEMPLATES.kael_sunwarden).webp, "/assets/art/heroes/izzy-kael.webp");
   assert.equal(resolveHeroPortrait(HERO_TEMPLATES.kael_sunwarden).status, "pintado");
   assert.equal(resolveHeroPortrait(null).webp, null);
-  // Contagem de retratos pintados no catálogo: 15 art + 9 portrait_webp.
+  // Contagem de retratos pintados no catálogo após os pacotes de arte do Jorge.
   const withArt = entries.filter(([, h]) => h.art || h.portrait_webp);
-  assert.equal(withArt.length, 24);
-  assert.equal(withArt.filter(([, h]) => h.status !== "design").length, 12);
+  assert.equal(withArt.length, 77);
+  assert.equal(withArt.filter(([, h]) => h.status !== "design").length, 65);
 });
 
 test("Lúmina está catalogada em desenho, fora do catálogo jogável", () => {

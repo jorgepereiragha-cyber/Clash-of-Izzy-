@@ -9,18 +9,19 @@ const read = rel => readFile(join(ROOT, rel), "utf8");
 
 test("mapa: fundo leve oficial por padrão, arte grande só em tela larga", async () => {
   const css = await read("styles/goat23-visual-padrao-cok.css");
-  assert.match(css, /\.goat23-world-bg\{background-image:url\("\/assets\/brand\/izzy-worldmap\.webp"\)/);
-  assert.match(css, /@media\(min-width:1200px\)\{\.goat23-world-bg\{background-image:url\("\/assets\/art\/izzy-worldmap\.webp"\)\}\}/);
+  assert.match(css, /\.goat23-world-bg\{background-image:url\("\/assets\/art\/maps\/izzy-mapa-mundo-pintado\.webp"\)/);
+  assert.match(css, /@media\(min-width:1200px\)\{\.goat23-world-bg\{background-image:url\("\/assets\/art\/maps\/izzy-mapa-mundo-pintado-grande\.webp"\)\}\}/);
   const base = css.split("@media(min-width:1200px)")[0];
-  assert.ok(!base.includes("/assets/art/izzy-worldmap.webp"), "mobile não baixa a arte de 1 MB");
+  assert.ok(!base.includes("pintado-grande"), "mobile não baixa a arte grande");
 });
 
 test("mapa: CSS visual precacheado e cache renumerado", async () => {
   const sw = await read("sw.js");
   assert.ok(sw.includes('"/styles/goat23-visual-padrao-cok.css"'), "CSS do mapa no precache");
   assert.ok(sw.includes('"/assets/brand/izzy-worldmap.webp"'), "fundo leve no precache");
-  assert.match(sw, /clash-of-izzy-shell-v(1[2-9][0-9]|[2-9][0-9][0-9])/);
-  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]) >= 118, "cache do mapa ou acima");
+  assert.ok(sw.includes('"/assets/art/maps/izzy-mapa-mundo-pintado.webp"'), "mapa pintado leve no precache");
+  assert.match(sw, /clash-of-izzy-shell-v182/);
+  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]) >= 182, "cache v182 ou acima");
 });
 
 test("mapa: pinos com toque de 44px e rótulo legível no mobile", async () => {

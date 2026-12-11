@@ -7,6 +7,8 @@ const powerLabels = {
   dragons:"Dragão",prestige:"Prestígio",defenses:"Defesas da cidade"
 };
 const gearBonusLabels = {attack:"Ataque",defense:"Defesa",health:"Vida",march:"Velocidade de marcha",production:"Produção"};
+const slotPercentLabels = {attack:"ATQ",defense:"DEF",health:"VIDA",critical:"CRÍT",march:"MARCHA",resourceBonus:"PROD"};
+const rarityClasses = {comum:"comum",raro:"raro",epico:"epico",lendario:"lendario"};
 function setText(id, value) {
   const target = byId(id);
   if (target) target.textContent = value;
@@ -47,12 +49,23 @@ function updateCommanderProfile(profile) {
     element("dt",label),element("dd",fmt(power.sources[key]))
   ]);
   byId("coiProfilePower").replaceChildren(...powerRows,element("dt","Total"),element("dd",fmt(power.total)));
-  byId("coiProfileGear").replaceChildren(...equippedSlots.map(slot => {
+  setText("coiLordPower", "Poder " + fmt(power.total));
+  const slotNode = slot => {
     const row = document.createElement("li");
-    const description = slot.item ? `${slot.item.name} · Nv. ${fmt(slot.item.level)}` : slot.locked ? "Bloqueado" : "Vazio";
-    row.append(element("strong",slot.label),element("span",description));
+    const rarity = slot.item && Object.hasOwn(rarityClasses, slot.item.rarity) ? rarityClasses[slot.item.rarity] : "vazio";
+    row.className = "coi-lord-slot coi-lord-slot--" + rarity;
+    const percents = slot.item ? Object.entries(slotPercentLabels)
+      .filter(([key]) => slot.item.percentStats?.[key] > 0)
+      .map(([key,label]) => `${label} +${formatter.format(slot.item.percentStats[key])}%`).join(" · ") : "";
+    const name = slot.item ? slot.item.name + (slot.item.enhancement > 0 ? " +" + fmt(slot.item.enhancement) : "")
+      : slot.locked ? "Bloqueado" : "Vazio";
+    const detail = slot.item ? `${slot.item.tierLabel || slot.label} · Nv. ${fmt(slot.item.level)}` : slot.label;
+    row.append(element("strong",name),element("span",detail));
+    if (percents) { const line = element("span",percents); line.className = "coi-lord-slot-percents"; row.append(line); }
     return row;
-  }));
+  };
+  byId("coiProfileGearLeft").replaceChildren(...equippedSlots.slice(0,4).map(slotNode));
+  byId("coiProfileGearRight").replaceChildren(...equippedSlots.slice(4).map(slotNode));
   const modifiers = Object.entries(gearBonusLabels)
     .filter(([key]) => gearBonuses?.[key] > 0)
     .map(([key,label]) => `${label} +${fmt(gearBonuses[key])}%`);
@@ -76,6 +89,14 @@ function updateCommandIdentity(detail) {
     portrait.toggleAttribute("hidden",!href);
     fallback.hidden=Boolean(href);
   }
+  const lordPortrait=byId("coiLordPortrait");
+  if(lordPortrait){
+    const src=hero?.portraitWebp||"/assets/brand/izzy-king.webp";
+    if(lordPortrait.getAttribute("src")!==src)lordPortrait.setAttribute("src",src);
+    lordPortrait.alt=hero?("Retrato pintado de "+hero.name):"Retrato pintado do Lorde de Eldoria";
+  }
+  setText("coiLordName",hero?hero.name:"Lorde de Eldoria");
+  setText("coiLordTitle",hero?[hero.title,hero.rarityLabel,hero.level?"Nv. "+formatter.format(hero.level):null].filter(Boolean).join(" · "):"Clash of Izzy Oficial");
   const skinText=byId("coiHudCastleSkin");
   if(skinText){
     skinText.hidden=!skin;
