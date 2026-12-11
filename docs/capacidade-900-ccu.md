@@ -109,9 +109,9 @@ pelo fluxo público de início, só no ambiente alvo):
 4. **Realtime/heartbeat**: `POST /api/realtime/eldoria/ticket` (10%),
    também usado na reconexão distinta de metade da população.
 5. **Liquidação concorrente**: população/6 jogadores resgatam a
-   recompensa de boas-vindas (`mail_claim`) uma única vez; a trava do
-   servidor deve recusar duplicidade — o gerador reconcilia
-   esperado × real e conta duplicação/perda.
+   recompensa de boas-vindas (`mail_claim`) uma única vez. O diagnóstico HTTP
+   informa contas selecionadas por partição, sucessos e resgates não confirmados.
+   Não comprova replay concorrente, débitos, créditos, duplicação ou perdas no D1.
 
 Marchas/coleta pesadas (expedições de 5M, rallies) já têm prova própria
 no Preview; na qualificação de capacidade elas entram como mix adicional
@@ -175,3 +175,9 @@ causa e recomeçar a sequência, sem reaproveitar janela de evidência.
 2. Janela de 24h sem deploy nem manutenção no beta.
 3. Aprovação do SHA candidato final e do UUID do banco beta para a prova.
 4. Quem produz o recibo SQL (somente leitura) antes/depois de cada estágio.
+
+O diagnóstico de resgates do cliente (`claimDiagnostic`) nunca substitui a
+integridade SQL. Para montar evidência, o recibo externo deve conter kind=sql,
+stage, SHA, UUID, nome do banco, flags de isolamento/pagamento/autorização e
+janela temporal idênticos aos da etapa; divergência impede a montagem. Essa
+comparação de contexto não autentica a origem do recibo nem qualifica a carga.

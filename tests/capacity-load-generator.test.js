@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import {
   parseCapacityLoadConfig, assertTargetAllowed, percentile, summarizeLatencies,
-  actionForTick, runCapacityLoad, buildCapacityEvidence, PRODUCTION_CONFIRMATION, partitionRampDelayMs,
+  actionForTick, runCapacityLoad, buildCapacityEvidence, PRODUCTION_CONFIRMATION, partitionRampDelayMs, partitionSettlementCount,
 } from "../scripts/capacity-load-generator.mjs";
 import {classifyCapacityEvidence, readCapacityConfig} from "../scripts/capacity-evidence-gate.mjs";
 import {assessGuestRamp} from "../scripts/capacity-guest-ramp-preflight.mjs";
@@ -56,6 +56,7 @@ test("three 300-account partitions use the same five-minute ramp without overlap
     });
     assert.equal(partitionRampDelayMs(c, offset), 0);
     assert.equal(partitionRampDelayMs(c, offset + 299), 299000);
+    assert.equal(partitionSettlementCount(c), offset === 0 ? 150 : 0);
     assert.throws(() => partitionRampDelayMs(c, offset + 300), /outside generator partition/);
   }
   assert.throws(() => parseCapacityLoadConfig({
@@ -129,9 +130,8 @@ test("ramp, mix, settlements, reconnects and metrics against a local simulated s
   assert.equal(m.generatorMeasurementComplete, false);
   assert.equal(m.uniqueAccountCoverageVerified, true);
   assert.equal(m.gameplayMixVerified, true);
-  assert.equal(run.integrity.duplicateCount, 0);
-  assert.equal(run.integrity.lossCount, 0);
-  assert.equal(run.integrity.expectedCredits, run.integrity.actualCredits);
+  assert.deepEqual(run.claimDiagnostic, {selectedAccounts:2, successfulHttpClaims:2, unconfirmedHttpClaims:0, replayVerified:false, ledgerVerified:false});
+  assert.equal(Object.hasOwn(run, "integrity"), false);
 });
 
 test("HTTP-only measurements remain inconclusive even with an external SQL receipt", async t => {
@@ -158,6 +158,8 @@ test("HTTP-only measurements remain inconclusive even with an external SQL recei
   assert.throws(() => buildCapacityEvidence({config, run, sqlEvidence: null}), /SQL evidence receipt is required/);
   const state = {openRealms: 1, imperialThrones: 1, throneMarkers: 1, castlesOutsideRealm1: 0, invalidThrones: 0};
   const externalSql = {
+      kind:"sql", stage:100, sha:SHA, databaseUuid:UUID, databaseName:"clash-of-izzy-beta-db",
+      isolatedBeta:true, paymentsDisabled:true, authorized:true, fromEpochMs:run.startedAt, toEpochMs:run.endedAt,
       schemaVerified: true, ledgerVerified: true,
       worldAudit: {before: state, after: state},
       d1: {statementsPerSecond: 100, rowsWrittenPerSecond: 50, batchesPerSecond: 20, serviceP95Ms: 5, writesPerActivePlayerSecond: 0.5, overloadErrors: 0},
@@ -168,6 +170,13 @@ test("HTTP-only measurements remain inconclusive even with an external SQL recei
   const integrity = {duplicateCount: 0, lossCount: 0, unresolvedConflicts: 0, claims: 17, protectedExcess: 17, expectedDebits: 17, actualDebits: 17, expectedCredits: 17, actualCredits: 17};
   const {evidence, sqlReceipt, measurementsReceipt} = buildCapacityEvidence({config, run, sqlEvidence: {...externalSql, integrity}});
   assert.deepEqual(sqlReceipt.integrity, integrity);
+  assert.deepEqual(sqlReceipt, {...externalSql, integrity});
+  for (const [key, value] of Object.entries({kind:"measurements",stage:300,sha:"b".repeat(40),
+    databaseUuid:"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",databaseName:"production",
+    isolatedBeta:false,paymentsDisabled:false,authorized:false,fromEpochMs:run.startedAt+1,toEpochMs:run.endedAt-1})) {
+    assert.throws(() => buildCapacityEvidence({config,run,sqlEvidence:{...externalSql,integrity,[key]:value}}), /SQL receipt context/);
+  }
+  assert.throws(() => buildCapacityEvidence({config:{...config,generatorAccounts:50},run,sqlEvidence:{...externalSql,integrity}}), /full isolated-beta stage/);
   assert.equal(sqlReceipt.kind, "sql");
   assert.equal(measurementsReceipt.kind, "measurements");
   assert.match(evidence.sqlArtifactSha256, /^[a-f0-9]{64}$/);
@@ -232,4 +241,17 @@ test("one failed HTTP creation attempt counts exactly one error", async () => {
     assert.equal(run.measurements.errors,1);
     assert.equal(run.playersCreated,0);
   }
+});
+
+
+test("partition claim diagnostic reports no losses outside selected account range", async t => {
+  const base = await simulatedGame(t);
+  const config = parseCapacityLoadConfig({CAPACITY_TARGET_BASE_URL:base,CAPACITY_PLAYERS:"12",
+    CAPACITY_GENERATOR_ACCOUNTS:"4",CAPACITY_ACCOUNT_OFFSET:"4",CAPACITY_RAMP_SECONDS:"0",
+    CAPACITY_SOAK_SECONDS:"1",CAPACITY_ACTION_INTERVAL_MS:"50"});
+  const run = await runCapacityLoad({config});
+  assert.equal(run.playersCreated,4);
+  assert.deepEqual(run.claimDiagnostic,{selectedAccounts:0,successfulHttpClaims:0,unconfirmedHttpClaims:0,replayVerified:false,ledgerVerified:false});
+  assert.equal(partitionSettlementCount({...config,settlements:6}),2);
+  assert.equal(Object.hasOwn(run.claimDiagnostic,"actualCredits"),false);
 });

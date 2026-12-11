@@ -131,6 +131,11 @@ export function partitionRampDelayMs(config, index) {
   return Math.floor(localIndex / config.generatorAccounts * config.rampSeconds * 1000);
 }
 
+// Number of globally selected settlement accounts actually assigned to this partition.
+export function partitionSettlementCount(config) {
+  return Math.max(0, Math.min(config.settlements, config.accountOffset + config.generatorAccounts) - config.accountOffset);
+}
+
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Date.now()} = {}) {
@@ -155,7 +160,6 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   let barrierAccounts = 0, successfulDistinctReconnects = 0;
   const activeSamples = []; // elapsed time and actual observed socket count
   const claimSuccessByPlayer = new Map();
-  let duplicateClaims = 0;
   const resources = createHostResourceSampler();
   resources.sample();
   const loopDelay = monitorEventLoopDelay({resolution: 20});
@@ -218,15 +222,12 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     barrierAccounts += 1;
     players.push(player);
 
-    // Concurrent settlement: the first N players claim the welcome reward
-    // exactly once; a second claim must be refused (409), proving no
-    // duplicate credit under concurrency.
+    // Single claim per globally selected account; HTTP success is diagnostic only.
+    // This does not test replay or establish a credit in the D1 ledger.
     if (index < config.settlements && player.mailId !== null) {
       const claim = await request(player, "/api/game/action", {method: "POST", body: {type: "mail_claim", mailId: player.mailId}});
       if (claim.status >= 200 && claim.status < 300) {
-        const prior = claimSuccessByPlayer.get(index) || 0;
-        if (prior > 0) duplicateClaims += 1;
-        claimSuccessByPlayer.set(index, prior + 1);
+        claimSuccessByPlayer.set(index, 1);
         player.claimed = true;
       }
     }
@@ -356,18 +357,15 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     endpoints: Object.fromEntries(ENDPOINTS.map(e => [e, summarizeLatencies(latencies[e])])),
     heartbeat: summarizeLatencies(heartbeat),
   };
-  const integrity = {
-    duplicateCount: duplicateClaims,
-    lossCount: Math.max(0, Math.min(config.settlements, barrierAccounts) - claims),
-    unresolvedConflicts: 0,
-    claims,
-    protectedExcess: claims,
-    expectedDebits: claims,
-    actualDebits: claims,
-    expectedCredits: claims,
-    actualCredits: claims,
+  const selected = partitionSettlementCount(config);
+  const claimDiagnostic = {
+    selectedAccounts: selected,
+    successfulHttpClaims: claims,
+    unconfirmedHttpClaims: Math.max(0, selected - claims),
+    replayVerified: false,
+    ledgerVerified: false,
   };
-  return {startedAt, endedAt, measurements, integrity, playersCreated: barrierAccounts,
+  return {startedAt, endedAt, measurements, claimDiagnostic, playersCreated: barrierAccounts,
     samples: activeSamples.map(s => ({...s, atMs: startedAt+s.atMs}))};
 }
 
@@ -376,7 +374,8 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
 // field the generator cannot observe.
 export function buildCapacityEvidence({config, run, sqlEvidence}) {
   if (!config.sha || !/^[a-f0-9]{40}$/.test(config.sha)) throw Error("EXPECTED_SHA (40 hex) is required for evidence");
-  if (!config.databaseUuid) throw Error("EXPECTED_BETA_UUID is required for evidence");
+  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(config.databaseUuid || "")) throw Error("EXPECTED_BETA_UUID is required for evidence");
+  if (config.allowProduction || PRODUCTION_HOSTS.has(config.host) || config.generatorAccounts !== config.players || config.accountOffset !== 0) throw Error("Evidence requires a full isolated-beta stage, not production or a partition");
   if (!sqlEvidence || typeof sqlEvidence !== "object") {
     throw Error("SQL evidence receipt is required: the generator cannot observe schema, ledger, world or D1 metrics");
   }
@@ -397,13 +396,13 @@ export function buildCapacityEvidence({config, run, sqlEvidence}) {
     fromEpochMs: run.startedAt,
     toEpochMs: run.endedAt,
   };
-  const sqlReceipt = {
-    kind: "sql", stage: config.players, ...context,
-    schemaVerified: sqlEvidence.schemaVerified,
-    ledgerVerified: sqlEvidence.ledgerVerified,
-    worldAudit: sqlEvidence.worldAudit,
-    integrity: sqlEvidence.integrity,
-  };
+  if (!Number.isSafeInteger(run.startedAt) || !Number.isSafeInteger(run.endedAt) || run.startedAt < 0 || run.endedAt <= run.startedAt) throw Error("Invalid measurement window");
+  if (sqlEvidence.kind !== "sql" || sqlEvidence.stage !== config.players ||
+      !Object.entries(context).every(([key, value]) => Object.hasOwn(sqlEvidence, key) && sqlEvidence[key] === value)) {
+    throw Error("SQL receipt context does not match the stage, approved SHA, beta UUID, authorization or measurement window");
+  }
+  // Keep the submitted SQL receipt intact rather than manufacturing its provenance.
+  const sqlReceipt = sqlEvidence;
   const measurementsReceipt = {
     kind: "measurements", stage: config.players, ...context,
     ...run.measurements,
@@ -447,7 +446,7 @@ export async function main(env = process.env) {
     heartbeat: run.measurements.heartbeat,
     realtimeDiagnostic: run.measurements.realtimeDiagnostic,
     resourceDiagnostic: run.measurements.resourceDiagnostic,
-    integrity: run.integrity,
+    claimDiagnostic: run.claimDiagnostic,
   };
   if (partitioned) {
     const dir = join(config.outputDir, String(config.players), config.runId, "partitions");
