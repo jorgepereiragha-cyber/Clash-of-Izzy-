@@ -4,9 +4,10 @@
 // ainda não têm sistema próprio entram como proposta rotulada, sem bônus
 // aplicado e sem cobrança. Folha de 16 edifícios isométricos pintados
 // enviada por Jorge em 10/12/2026 foi recortada limpa (fundo transparente,
-// sem texto/marca) e mapeada por identidade visual: 14 edifícios do
-// manifesto com arte; hospital, taverna, fazenda, serraria, mina de ferro
-// e mina de mitril seguem "arte em produção". As 2 sobras da folha (castelo
+// sem texto/marca) e mapeada por identidade visual; a mina de cristais
+// azuis enviada depois entrou como Mina de Mitril pela identidade do
+// cristal: 15 edifícios do manifesto com arte; hospital, taverna, fazenda,
+// serraria e mina de ferro seguem "arte em produção". As 2 sobras da folha (castelo
 // de bandeiras e muralha com balista) foram para a vitrine VIP somente
 // leitura (VIP_BUILDING_SKINS em vip-shop-catalog.js), sem duplicar sistema.
 import { BUILDING_CATALOG, buildingUpgradeCost } from "./castle-catalog.js";
@@ -36,6 +37,7 @@ export const CITY_BUILDING_ART = Object.freeze({
   storehouse: "/assets/art/buildings/izzy-edificio-armazem.webp",
   city_wall_gate: "/assets/art/buildings/izzy-edificio-muralha-portao.webp",
   crystal_spire: "/assets/art/buildings/izzy-edificio-torre-cristal.webp",
+  mithril_mine: "/assets/art/buildings/izzy-edificio-mina-mitril.webp",
 });
 
 const b = (sheet, cell, id, name, footprint, anchor, system, status, role, extra = {}) =>

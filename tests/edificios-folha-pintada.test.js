@@ -9,12 +9,12 @@ import { VIP_BUILDING_SKIN_ART } from "../scripts/vip-showcase.js";
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 const bytes = (path) => readFile(new URL("../" + path, import.meta.url));
 
-test("folha de 16 edifícios: 14 no manifesto por identidade, 6 seguem em produção", async () => {
+test("folha de 16 edifícios + mina de cristais: 15 no manifesto por identidade, 5 seguem em produção", async () => {
   const view = cityBuildingsView();
-  assert.equal(view.counts.artApplied, 14);
-  assert.equal(view.counts.artPending, 6);
+  assert.equal(view.counts.artApplied, 15);
+  assert.equal(view.counts.artPending, 5);
   assert.deepEqual(view.artPending,
-    ["hospital", "wishing_well_tavern", "farm", "sawmill", "iron_mine", "mithril_mine"]);
+    ["hospital", "wishing_well_tavern", "farm", "sawmill", "iron_mine"]);
   // Identidades-chave da folha 4x4.
   assert.match(CITY_BUILDING_ART.infantry_barracks, /quartel-infantaria/);
   assert.match(CITY_BUILDING_ART.cavalry_stables, /estabulo-cavalaria/);
@@ -24,9 +24,10 @@ test("folha de 16 edifícios: 14 no manifesto por identidade, 6 seguem em produ�
   assert.match(CITY_BUILDING_ART.blacksmith, /forja/);
   assert.match(CITY_BUILDING_ART.city_wall_gate, /muralha-portao/);
   assert.match(CITY_BUILDING_ART.watchtower, /torre-vigia/);
+  assert.match(CITY_BUILDING_ART.mithril_mine, /mina-mitril/);
   const paths = [...Object.values(CITY_BUILDING_ART), ...Object.values(VIP_BUILDING_SKIN_ART)];
-  assert.equal(paths.length, 16, "as 16 artes da folha entraram, nenhuma fora");
-  assert.equal(new Set(paths).size, 16, "nenhuma arte duplicada");
+  assert.equal(paths.length, 17, "as 16 artes da folha + mina de mitril entraram, nenhuma fora");
+  assert.equal(new Set(paths).size, 17, "nenhuma arte duplicada");
   const hashes = new Set();
   for (const path of paths) {
     const data = await bytes(path.replace(/^\//, ""));
@@ -35,7 +36,7 @@ test("folha de 16 edifícios: 14 no manifesto por identidade, 6 seguem em produ�
     assert.equal(data.subarray(8, 12).toString("ascii"), "WEBP", path);
     hashes.add(createHash("sha256").update(data).digest("hex"));
   }
-  assert.equal(hashes.size, 16, "hashes únicos");
+  assert.equal(hashes.size, 17, "hashes únicos");
   for (const item of CITY_BUILDINGS_MANIFEST) {
     if (CITY_BUILDING_ART[item.id]) assert.equal(item.art, CITY_BUILDING_ART[item.id], item.id);
     else assert.equal(item.art, "em produção", item.id);
@@ -76,7 +77,7 @@ test("ligação painel/cache: arte no card, precache opcional, sem cobrança", a
   const paths = [...Object.values(CITY_BUILDING_ART), ...Object.values(VIP_BUILDING_SKIN_ART)];
   for (const path of paths) assert.ok(sw.includes('"' + path + '"'), "precache opcional " + path);
   const version = Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]);
-  assert.ok(version >= 164, "cache v164 ou acima: " + version);
+  assert.ok(version >= 165, "cache v165 ou acima: " + version);
   // Fora do shell essencial: arte entra só no push opcional comentado.
   const essential = sw.split("\n").find((line) => line.startsWith("const CORE_ASSETS="));
   for (const path of paths) assert.ok(!essential.includes(path), "fora do shell essencial " + path);
