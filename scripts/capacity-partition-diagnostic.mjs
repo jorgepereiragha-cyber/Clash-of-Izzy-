@@ -29,7 +29,7 @@ export function makePartitionDiagnostic(config, run) {
     handshakes:rt.handshakes, reconnects:rt.reconnects, unexpectedDrops:rt.unexpectedDrops,
     connectionFailures:rt.connectionFailures,
     endpoints:m.endpoints, pong:rt.pong, peakObservedOpenSockets:rt.peakObservedOpenSockets,
-    samples:run.samples ?? [],
+    samples:run.samples ?? [], resourceDiagnostic:m.resourceDiagnostic ?? null,
     status:"INCONCLUSIVO", launchAuthorized:false,
   };
 }
@@ -72,7 +72,8 @@ export function aggregateCapacityDiagnostics(parts) {
     sampledCoverage:coverage,
     // No pooled percentile or simultaneous peak can be inferred from these summaries.
     partitions:sorted.map(p=>({generatorId:p.generatorId,offset:p.offset,accounts:p.accounts,
-      endpoints:p.endpoints,pong:p.pong,peakObservedOpenSockets:p.peakObservedOpenSockets})),
+      endpoints:p.endpoints,pong:p.pong,peakObservedOpenSockets:p.peakObservedOpenSockets,
+      resourceDiagnostic:p.resourceDiagnostic ?? null})),
     reasons:["Diagnostic counters only; shared window does not establish continuous concurrency",
       "Clock synchronization, complete account identity, measured resource peaks and SQL receipts still required"],
   };
