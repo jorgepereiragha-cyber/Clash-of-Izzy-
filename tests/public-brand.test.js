@@ -43,7 +43,7 @@ test("mapa e novos registros usam os rótulos oficiais sem alterar chaves de per
 });
 
 test("public browser titles and navigation use only the official brand",async()=>{
- const pages=["admin.html","privacidade.html","reembolso.html","termos.html","account.html","alliance.html","apoie.html","arena.html","beta-access.html","equipment-ui.html","events.html","index.html","kingdom.html","market.html","offline.html","portal.html","public-portal/apoie.html","public-portal/portal.html","world.html"];
+ const pages=["admin.html","privacidade.html","reembolso.html","termos.html","account.html","alliance.html","apoie.html","arena.html","beta-access.html","equipment-ui.html","events.html","index.html","kingdom.html","market.html","offline.html","portal.html","public-portal/apoie.html","public-portal/portal.html","world.html","public-portal/termos.html","public-portal/privacidade.html","public-portal/reembolso.html"];
  for(const path of pages){
   const source=await read(path);
   assert.deepEqual([...source.matchAll(/<title>([^<]+)<\/title>/gi)].map(match=>match[1]),["Clash of Izzy Oficial"],path);
@@ -54,4 +54,20 @@ test("public browser titles and navigation use only the official brand",async()=
  assert.match(nav,/aria-label="Clash of Izzy Oficial"/);
  assert.match(nav,/<b>Clash of Izzy Oficial<\/b>/);
  assert.doesNotMatch(nav,/chatgpt\.com|openai\.com|\bChatGPT\b|\bMuse\b/i);
+});
+
+test("public marketing pages clean campaign parameters without losing functional parameters",async()=>{
+ const pages=["index.html","portal.html","public-portal/portal.html","apoie.html","public-portal/apoie.html","termos.html","privacidade.html","reembolso.html","public-portal/termos.html","public-portal/privacidade.html","public-portal/reembolso.html"];
+ for(const path of pages){
+  const html=await read(path);
+  const script=html.match(/<script>\s*(\/\* Keep the public address clean[\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script,path);
+  const {runInNewContext}=await import("node:vm");
+  for(const [query,expected] of [["?utm_source=example.com&utm_campaign=x&ref=123#top","/portal.html?ref=123#top"],["?UTM_SOURCE=x&ref=1&ref=2","/portal.html?ref=1&ref=2"],["?ref=123#top",null]]){
+   const state={preserve:true};
+   let actual=null;
+   runInNewContext(script,{URL,location:{href:"https://example.test/portal.html"+query},history:{state,replaceState(s,_,url){assert.equal(s,state);actual=url;}}});
+   assert.equal(actual,expected,path);
+  }
+ }
 });
