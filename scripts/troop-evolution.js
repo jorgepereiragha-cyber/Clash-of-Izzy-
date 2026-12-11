@@ -10,6 +10,17 @@
 // catálogo, custo = base × tier de origem.
 import { troopArtForUnit, SPECIALIZED_FORMATIONS, specializedFormationForUnit, MAGE_FORMATIONS } from "./troop-art.js";
 
+// Itens de evolução de tropas pintados (Jorge, 11/12/2026): apresentação
+// no painel e na Loja VIP somente leitura, preço em Diamantes como
+// proposta — sem item no servidor, sem uso nem poder aplicado até os
+// gates. A evolução real segue pela rota troop_evolve.
+export const TROOP_EVOLUTION_ITEMS = Object.freeze([
+  Object.freeze({ id: "pergaminho_evolucao", name: "Pergaminho de Evolução de Eldoria", src: "/assets/art/items/izzy-item-pergaminho-evolucao.webp", note: "Apoio desenhado à evolução de tier · proposta, sem uso até os gates" }),
+  Object.freeze({ id: "insignia_elite", name: "Insígnia de Elite de Eldoria", src: "/assets/art/items/izzy-item-insignia-elite.webp", note: "Marca desenhada das tropas de elite · proposta, sem uso até os gates" }),
+  Object.freeze({ id: "cristal_guerra", name: "Cristal de Guerra de Eldoria", src: "/assets/art/items/izzy-item-cristal-guerra.webp", note: "Item desenhado para os tiers altos · proposta, sem uso até os gates" }),
+  Object.freeze({ id: "estandarte_promocao", name: "Estandarte de Promoção de Eldoria", src: "/assets/art/items/izzy-item-estandarte-promocao.webp", note: "Promoção máxima desenhada · proposta, sem uso até os gates" }),
+]);
+
 export const TIER_EPITHETS = Object.freeze([
   "Recruta", "Vigia", "Guarda", "Sentinela", "Juramentado", "Veterano",
   "Escolhido", "Campeão", "Invicto", "Soberano", "Auroral", "Rúnico",
@@ -414,6 +425,27 @@ function mageGallery() {
   return section;
 }
 
+function evolutionItemsGallery() {
+  const section = el("section", "coi-formations");
+  section.append(el("h3", null, "Itens de evolução de tropas"),
+    el("p", "muted",
+      "Pergaminho, insígnia, cristal e estandarte em arte pintada. "
+      + "Itens desenhados, aguardando servidor e homologação: sem uso, sem poder aplicado e sem cobrança até os gates. "
+      + "A evolução real segue pelo botão Evoluir, com custo do servidor."));
+  const grid = el("div", "coi-formations-grid");
+  for (const item of TROOP_EVOLUTION_ITEMS) {
+    const figure = el("figure", "coi-evo-art coi-formation-card");
+    const img = document.createElement("img");
+    img.src = item.src; img.alt = item.name + " · Clash of Izzy Oficial";
+    img.width = 480; img.height = 480;
+    img.loading = "lazy"; img.decoding = "async";
+    figure.append(img, el("figcaption", null, item.name + " — " + item.note));
+    grid.append(figure);
+  }
+  section.append(grid);
+  return section;
+}
+
 export function renderTroopEvolution(root, state) {
   if (!root) return;
   root.replaceChildren();
@@ -421,7 +453,7 @@ export function renderTroopEvolution(root, state) {
   if (!stacks.length) {
     root.append(el("p", "muted",
       "Nenhuma tropa em serviço. Treine tropas T1 no recrutamento; depois evolua tier a tier até T19 aqui."),
-      specializedGallery(), mageGallery());
+      specializedGallery(), mageGallery(), evolutionItemsGallery());
     return;
   }
   const homologated = state?.troopEvolutionT1119Enabled === true;
@@ -432,7 +464,7 @@ export function renderTroopEvolution(root, state) {
       : "T11–T19 aguardam homologação na prévia; até lá a evolução vai até T10.")));
   const grid = el("div", "coi-evo-grid");
   for (const stack of stacks) grid.append(renderCard(state, stack));
-  root.append(grid, specializedGallery(), mageGallery());
+  root.append(grid, specializedGallery(), mageGallery(), evolutionItemsGallery());
 }
 
 if (typeof window !== "undefined" && typeof document !== "undefined") {

@@ -159,6 +159,15 @@ export const VIP_TREASURE_CHEST_ART = Object.freeze({
   bau_ouro: "/assets/art/items/izzy-bau-ouro.webp",
 });
 
+// Itens de evolução de tropas pintados (Jorge, 11/12/2026): folha 2×2
+// sem texto, recorte limpo; vitrine somente leitura até os gates.
+export const VIP_TROOP_EVOLUTION_ART = Object.freeze({
+  pergaminho_evolucao: "/assets/art/items/izzy-item-pergaminho-evolucao.webp",
+  insignia_elite: "/assets/art/items/izzy-item-insignia-elite.webp",
+  cristal_guerra: "/assets/art/items/izzy-item-cristal-guerra.webp",
+  estandarte_promocao: "/assets/art/items/izzy-item-estandarte-promocao.webp",
+});
+
 export const VIP_EPIC_SLOT_ART = Object.freeze({
   weapon: VIP_EPIC_EQUIPMENT_ART.epic_arma,
   helmet: VIP_EPIC_EQUIPMENT_ART.epic_elmo,
@@ -572,6 +581,26 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     treasureChests.append(card);
+  }
+
+  const troopEvolutionItems = section(root, "vip-troop-evolution-items", "Itens de Evolução de Tropas", "Arte pintada própria · itens desenhados para a evolução T1–T19, preço em Diamantes como proposta · sem uso, sem poder aplicado e sem cobrança até os gates.");
+  for (const item of view.troopEvolutionItems || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(VIP_TROOP_EVOLUTION_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-treasure-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      chip(item.category, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", item.effectLabel + " · desenhado, aguardando homologação"),
+      el("p", "", item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    troopEvolutionItems.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");

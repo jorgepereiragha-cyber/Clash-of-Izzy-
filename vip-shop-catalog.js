@@ -383,6 +383,20 @@ export const VIP_TREASURE_CHESTS = Object.freeze([
   { id: "bau_ouro", name: "Baú de Ouro de Eldoria", title: "Tesouro · Clash of Izzy Oficial", category: "Tesouro", rarity: "gold", vipTier: 1, source: "proposta", currency: "ouro", contract: "gold", amountLabel: "Quantidade fixa de Ouro definida pelo servidor", unlocks: "Arte oficial do Ouro na mochila e na vitrine; baú desenhado, aguardando servidor e homologação, sem ouro ilimitado, sem concessão nem cobrança até os gates" },
 ]);
 
+// Itens de evolução de tropas pintados enviados por Jorge em 11/12/2026
+// (folha 2×2 sem texto): Pergaminho de Evolução, Insígnia de Elite,
+// Cristal de Guerra e Estandarte de Promoção. Vitrine somente leitura e
+// apresentação no painel de evolução T1–T19: preço em Diamantes como
+// proposta, efeito desenhado rotulado — sem item no servidor, sem uso,
+// sem poder aplicado e sem cobrança até os gates. A evolução real segue
+// pela rota troop_evolve com custo do servidor.
+export const VIP_TROOP_EVOLUTION_ITEMS = Object.freeze([
+  { id: "pergaminho_evolucao", name: "Pergaminho de Evolução de Eldoria", title: "Evolução de tropas · Clash of Izzy Oficial", category: "Evolução de tropas", rarity: "blue", vipTier: 2, gemPrice: 1500, source: "proposta", effectLabel: "Desenhado para apoiar a evolução de tier das tropas", unlocks: "Item desenhado para a evolução T1–T19, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "insignia_elite", name: "Insígnia de Elite de Eldoria", title: "Evolução de tropas · Clash of Izzy Oficial", category: "Evolução de tropas", rarity: "purple", vipTier: 3, gemPrice: 3000, source: "proposta", effectLabel: "Desenhada para marcar tropas de elite promovidas", unlocks: "Item desenhado para a evolução T1–T19, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "cristal_guerra", name: "Cristal de Guerra de Eldoria", title: "Evolução de tropas · Clash of Izzy Oficial", category: "Evolução de tropas", rarity: "purple", vipTier: 4, gemPrice: 5000, source: "proposta", effectLabel: "Desenhado para os tiers altos da evolução de tropas", unlocks: "Item desenhado para a evolução T1–T19, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "estandarte_promocao", name: "Estandarte de Promoção de Eldoria", title: "Evolução de tropas · Clash of Izzy Oficial", category: "Evolução de tropas", rarity: "gold", vipTier: 5, gemPrice: 8000, source: "proposta", effectLabel: "Desenhado para a promoção máxima das tropas do reino", unlocks: "Item desenhado para a evolução T1–T19, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -525,6 +539,7 @@ export function vipShopView() {
     buildingSkins: VIP_BUILDING_SKINS,
     speedups: VIP_SPEEDUPS,
     treasureChests: VIP_TREASURE_CHESTS,
+    troopEvolutionItems: VIP_TROOP_EVOLUTION_ITEMS,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -546,6 +561,7 @@ export function vipShopView() {
       buildingSkins: VIP_BUILDING_SKINS.length,
       speedups: VIP_SPEEDUPS.length,
       treasureChests: VIP_TREASURE_CHESTS.length,
+      troopEvolutionItems: VIP_TROOP_EVOLUTION_ITEMS.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),
