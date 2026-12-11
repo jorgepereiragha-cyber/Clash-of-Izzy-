@@ -3,6 +3,11 @@ import { cityBuildingsView } from "/city-buildings-catalog.js";
 // Painel dos edifícios da cidade na ordem do manifesto. Só apresentação:
 // treino, produção, defesa e filas continuam nos sistemas existentes.
 const view = cityBuildingsView();
+const fmt = (n) => n.toLocaleString("pt-BR");
+const costText = (cost) => !cost ? "fundação"
+  : [["wood", "madeira"], ["stone", "pedra"], ["food", "comida"], ["iron", "ferro"]]
+    .filter(([r]) => cost[r] > 0).map(([r, label]) => fmt(cost[r]) + " " + label).join(" · ");
+const milestone = (step) => `<li><strong>${step.label}</strong> · ${step.requirement} · custo ${costText(step.costToReach)}${step.materials ? " · materiais raros" : ""} · +${step.bonusPercent.toFixed(2).replace(".", ",")}% ${step.efficiency} (desenhado)${step.status === "proposta" ? " · proposta" : ""}</li>`;
 const anchor = document.querySelector(".coi-military-sites");
 if (anchor && !document.getElementById("coiCityBuildings")) {
   const section = document.createElement("section");
@@ -17,11 +22,16 @@ if (anchor && !document.getElementById("coiCityBuildings")) {
         <strong>${item.name}</strong>
         <small>${item.role}</small>
         <small class="coi-city-building-meta">${item.footprint[0]}×${item.footprint[1]} · ${item.status === "ativo" ? "Sistema ativo" : "Proposta — aguardando servidor, sem bônus aplicado"}</small>
+        <small class="coi-city-building-meta">Evolução Nv. 1–30 → Prestígio P1–P7 · ${item.evolution.levelsStatus === "ativo" ? "níveis no sistema da cidade" : "escada em proposta"} · Prestígio em proposta</small>
+        <details class="coi-city-building-evolution"><summary>Escada de evolução</summary>
+          <ul>${item.evolution.milestones.map(milestone).join("")}</ul>
+          <small>${item.evolution.bonusNote}. Prestígio com referência visual dos castelos celestiais P1–P7.</small>
+        </details>
         ${item.href ? `<a href="${item.href}">Abrir</a>` : ""}
       </article>`).join("")}
     </div>`).join("");
   section.innerHTML = `<h2>${view.title}</h2>
-    <p class="coi-city-buildings-note">${view.counts.active} edifícios ligados aos sistemas da cidade e ${view.counts.proposal} em proposta rotulada. Arte isométrica pintada em produção — as folhas chegam para recorte sem trocar o sistema.</p>
+    <p class="coi-city-buildings-note">${view.counts.active} edifícios ligados aos sistemas da cidade e ${view.counts.proposal} em proposta rotulada. Todos evoluem do nível 1 ao 30 e depois Prestígio P1 a P7. Arte isométrica pintada em produção — as folhas chegam para recorte sem trocar o sistema.</p>
     ${groups}`;
   anchor.after(section);
 }

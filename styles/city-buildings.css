@@ -8,3 +8,6 @@
 .coi-city-building-art{height:110px;border-radius:8px;background:radial-gradient(circle at 50% 30%,#2c3d63,#131c2e);display:flex;align-items:center;justify-content:center;color:#cbb27a;font-size:.8rem;letter-spacing:.04em}
 .coi-city-building-meta{opacity:.75}
 .coi-city-building a{color:#e8c877;font-weight:600}
+.coi-city-building-evolution summary{cursor:pointer;color:#e8c877;font-weight:600}
+.coi-city-building-evolution ul{margin:6px 0;padding-left:16px;display:flex;flex-direction:column;gap:4px}
+.coi-city-building-evolution small{opacity:.75}
