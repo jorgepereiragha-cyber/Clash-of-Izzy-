@@ -90,5 +90,24 @@ export async function openCapacitySocket({baseUrl, room, ticket, WebSocketImpl =
       throw error;
     } finally { pending = false; }
   }
-  return {ping, close, isOpen: () => ws.readyState === 1 && !intentional && !dropReported};
+  // Wait for the old transport to close before asking the server for a fresh ticket.
+  async function disconnect() {
+    if (ws.readyState === 3) { close(); return; }
+    await new Promise((resolve, reject) => {
+      let done = false;
+      const timer = setTimeout(() => finish(Error("Realtime disconnect timeout")), timeoutMs);
+      function finish(error) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        ws.removeEventListener("close", onClose);
+        if (error) reject(error); else resolve();
+      }
+      function onClose() { finish(); }
+      ws.addEventListener("close", onClose);
+      close();
+      if (ws.readyState === 3) finish();
+    });
+  }
+  return {ping, close, disconnect, isOpen: () => ws.readyState === 1 && !intentional && !dropReported};
 }
