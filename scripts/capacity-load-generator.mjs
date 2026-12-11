@@ -26,6 +26,10 @@ import {monitorEventLoopDelay} from "node:perf_hooks";
 import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
+import {openCapacitySocket} from "./capacity-realtime-probe.mjs";
+import {assessGuestRamp} from "./capacity-guest-ramp-preflight.mjs";
+import {createHostResourceSampler} from "./capacity-host-resources.mjs";
+import {makePartitionDiagnostic, validatePartitionConfig} from "./capacity-partition-diagnostic.mjs";
 
 export const PRODUCTION_CONFIRMATION = "I_UNDERSTAND_THIS_IS_PRODUCTION_LOAD";
 const PRODUCTION_HOSTS = new Set([
@@ -58,6 +62,7 @@ export function parseCapacityLoadConfig(env = {}) {
     actionIntervalMs: int(env, "CAPACITY_ACTION_INTERVAL_MS", 5000, {min: 10, max: 60000}),
     requestTimeoutMs: int(env, "CAPACITY_REQUEST_TIMEOUT_MS", 10000, {min: 100, max: 120000}),
     generatorId: env.CAPACITY_GENERATOR_ID || "generator-1",
+    runId: env.CAPACITY_RUN_ID || null,
     generatorAccounts: int(env, "CAPACITY_GENERATOR_ACCOUNTS", players, {min: 1, max: 5000}),
     accountOffset: int(env, "CAPACITY_ACCOUNT_OFFSET", 0, {min: 0, max: 100000}),
     settlements: int(env, "CAPACITY_SETTLEMENTS", Math.ceil(players / 6), {min: 0, max: players}),
@@ -66,10 +71,12 @@ export function parseCapacityLoadConfig(env = {}) {
     databaseUuid: env.EXPECTED_BETA_UUID || null,
     allowProduction: env.CAPACITY_ALLOW_PRODUCTION === PRODUCTION_CONFIRMATION,
     confirmIsolatedBeta: env.CAPACITY_CONFIRM_ISOLATED_BETA === "true",
+    realtimeProbe: env.CAPACITY_REALTIME_PROBE === "true",
     outputDir: env.CAPACITY_OUTPUT_DIR || null,
     sqlEvidencePath: env.CAPACITY_SQL_EVIDENCE_PATH || null,
   };
   if (config.generatorAccounts > players) throw Error("CAPACITY_GENERATOR_ACCOUNTS cannot exceed CAPACITY_PLAYERS");
+  if (config.accountOffset + config.generatorAccounts > players) throw Error("Partition account range exceeds CAPACITY_PLAYERS");
   assertTargetAllowed(config);
   return config;
 }
@@ -117,22 +124,47 @@ export function actionForTick(playerIndex, tick) {
   return "state";
 }
 
+// Global account indices keep the identity/mix distinct; ramp timing is local to each partition.
+export function partitionRampDelayMs(config, index) {
+  const localIndex = index - config.accountOffset;
+  if (!Number.isSafeInteger(localIndex) || localIndex < 0 || localIndex >= config.generatorAccounts) throw Error("Account index outside generator partition");
+  return Math.floor(localIndex / config.generatorAccounts * config.rampSeconds * 1000);
+}
+
+// Number of globally selected settlement accounts actually assigned to this partition.
+export function partitionSettlementCount(config) {
+  return Math.max(0, Math.min(config.settlements, config.accountOffset + config.generatorAccounts) - config.accountOffset);
+}
+
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Date.now()} = {}) {
   assertTargetAllowed(config);
+  const preflight = assessGuestRamp(config);
+  if (!isLoopback(config.host) && (preflight.guestRampBlocked || preflight.nominalActionBudgetExceeded)) {
+    throw Error("Remote guest load plan conflicts with Worker rate limits; use approved isolated QA provisioning before qualification");
+  }
   const startedAt = now();
   const latencies = Object.fromEntries(ENDPOINTS.map(e => [e, []]));
   const heartbeat = [];
+  const socketPongs = [];
+  let socketHandshakes = 0, socketReconnects = 0, socketDrops = 0, socketConnectionFailures = 0, peakObservedOpenSockets = 0;
+  const liveSockets = new Set();
+  function observeOpenSockets() {
+    let count = 0;
+    for (const socket of liveSockets) if (socket.isOpen()) count++;
+    peakObservedOpenSockets = Math.max(peakObservedOpenSockets, count);
+    return count;
+  }
   let plannedAttempts = 0, attempts = 0, errors = 0, unexpectedWsDrops = 0;
   let barrierAccounts = 0, successfulDistinctReconnects = 0;
-  const activeSamples = []; // {atMs, active}
+  const activeSamples = []; // elapsed time and actual observed socket count
   const claimSuccessByPlayer = new Map();
-  let duplicateClaims = 0;
-  const cpuStart = process.cpuUsage();
+  const resources = createHostResourceSampler();
+  resources.sample();
   const loopDelay = monitorEventLoopDelay({resolution: 20});
   loopDelay.enable();
-  let memoryPeakPct = 0;
+
 
   async function request(player, path, {method = "GET", body = null} = {}) {
     plannedAttempts += 1;
@@ -142,16 +174,29 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
       const headers = {accept: "application/json"};
       if (method === "POST") headers["content-type"] = "application/json";
       if (player?.token) headers.authorization = `Bearer ${player.token}`;
+      // Match the production client: the server chooses one of eight rooms.
+      if (path === "/api/realtime/eldoria/ticket") headers["X-COI-Shard-Support"] = "1";
       const response = await fetchImpl(config.targetBaseUrl + path, {
         method, headers, redirect: "error",
         body: body === null ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(config.requestTimeoutMs),
       });
+      let data = null;
+      try { data = await response.json(); } catch {}
       const elapsed = performance.now() - t0;
       if (latencies[path]) latencies[path].push(elapsed);
-      let data = null;
-      try { data = await response.json(); } catch { /* non-JSON counted below */ }
-      return {status: response.status, data, elapsed};
+      const status = response.status;
+      const expectedStatus = path === "/api/game/start" || path === "/api/realtime/eldoria/ticket" ? 201 : 200;
+      const validBody = data !== null && typeof data === "object" && !Array.isArray(data) &&
+        (path === "/api/game/start" ? typeof data.token === "string" && data.token.length > 0 :
+         path === "/api/realtime/eldoria/ticket" ? Number.isSafeInteger(data.room) && data.room >= 0 && data.room < 8 && typeof data.ticket === "string" && /^[a-f0-9-]{72}$/i.test(data.ticket) :
+         path === "/api/game/state" ? data.state !== null && typeof data.state === "object" :
+         path === "/api/game/action" ? data.success === true || (body?.type === "castle_panel" && data.ok === true) : true);
+      if (status !== expectedStatus || !validBody) {
+        errors += 1;
+        return {status: status >= 200 && status < 300 ? 502 : status, data: null, elapsed};
+      }
+      return {status, data, elapsed};
     } catch (error) {
       errors += 1;
       return {status: 0, data: null, error};
@@ -165,69 +210,107 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   let active = 0;
 
   async function runPlayer(index) {
-    if (rampMs > 0) await sleep(Math.floor((index / config.generatorAccounts) * rampMs));
+    if (rampMs > 0) await sleep(partitionRampDelayMs(config, index));
     const player = {index, token: null, playerId: null, mailId: null, claimed: false};
     const created = await request(player, "/api/game/start", {method: "POST", body: {}});
-    if (created.status !== 201 || !created.data?.token) { errors += 1; return player; }
+    if (created.status !== 201 || !created.data?.token) return player;
     player.token = created.data.token;
     player.playerId = created.data.state?.player?.player_id ?? null;
     const mailbox = created.data.state?.mailbox ?? created.data.state?.kingdom?.mailbox ?? [];
-    player.mailId = mailbox.find(m => m.reward_key === "welcome_v1")?.id ?? mailbox[0]?.id ?? null;
+    const messages = Array.isArray(mailbox) ? mailbox.filter(m => Number.isSafeInteger(m?.id) && m.id > 0) : [];
+    const welcome = messages.find(m => m.reward_key === "welcome_v1");
+    player.mailId = welcome?.id ?? messages[0]?.id ?? null;
     active += 1;
     barrierAccounts += 1;
     players.push(player);
 
-    // Concurrent settlement: the first N players claim the welcome reward
-    // exactly once; a second claim must be refused (409), proving no
-    // duplicate credit under concurrency.
-    if (index < config.settlements && player.mailId !== null) {
-      const claim = await request(player, "/api/game/action", {method: "POST", body: {type: "mail_claim", mailId: player.mailId}});
+    // New kingdoms already receive the welcome reward. Only a test fixture
+    // with an explicitly unclaimed welcome message can exercise a claim.
+    // Never attempt to claim another message or assume missing metadata means unclaimed.
+    if (index < config.settlements && welcome?.claimed_at === null) {
+      const claim = await request(player, "/api/game/action", {method: "POST", body: {type: "mail_claim", mailId: welcome.id}});
       if (claim.status >= 200 && claim.status < 300) {
-        const prior = claimSuccessByPlayer.get(index) || 0;
-        if (prior > 0) duplicateClaims += 1;
-        claimSuccessByPlayer.set(index, prior + 1);
+        claimSuccessByPlayer.set(index, 1);
         player.claimed = true;
-      } else errors += 1;
+      }
     }
+    // Optional real transport diagnostic; the HTTP-only path is not a socket proof.
+    let socket = null;
+    async function connectSocket() {
+      const issued = await request(player, "/api/realtime/eldoria/ticket", {method: "POST", body: {}});
+      if (issued.status !== 201) throw Error("Realtime ticket unavailable");
+      const connected = await openCapacitySocket({baseUrl: config.targetBaseUrl, room: issued.data.room, ticket: issued.data.ticket,
+        timeoutMs: config.requestTimeoutMs, onUnexpectedDrop: () => { socketDrops++; }});
+      try {
+        socketPongs.push(await connected.ping());
+        socketHandshakes++;
+        return connected;
+      } catch (error) { connected.close(); throw error; }
+    }
+    try {
+      if (config.realtimeProbe) {
+        try {
+          socket = await connectSocket();
+          liveSockets.add(socket); observeOpenSockets();
+          if (index < config.reconnects) {
+            await socket.disconnect(); liveSockets.delete(socket); socket = null;
+            socket = await connectSocket();
+            liveSockets.add(socket); observeOpenSockets();
+            const state = await request(player, "/api/game/state");
+            if (state.status === 200 && socket.isOpen()) socketReconnects++;
+            else socketConnectionFailures++;
+          }
+        } catch {
+          socketConnectionFailures++;
+          if (socket) { socket.close(); liveSockets.delete(socket); socket = null; }
+        }
+      }
     // Distinct reconnect: fresh ticket + state read for the first M players.
-    if (index < config.reconnects) {
+    if (!config.realtimeProbe && index < config.reconnects) {
       const ticket = await request(player, "/api/realtime/eldoria/ticket", {method: "POST", body: {}});
       heartbeat.push(ticket.elapsed ?? 0);
       if (ticket.status >= 200 && ticket.status < 300) {
         const state = await request(player, "/api/game/state");
-        if (state.status === 200) successfulDistinctReconnects += 1; else errors += 1;
-      } else { errors += 1; unexpectedWsDrops += 1; }
+        if (state.status === 200) successfulDistinctReconnects += 1;
+      } else { unexpectedWsDrops += 1; }
     }
 
     let tick = 0;
+    let nextSocketPing = now() + 27000 + (index % 6000);
     while (now() - startedAt < totalMs) {
+      if (socket && now() >= nextSocketPing) {
+        try { socketPongs.push(await socket.ping()); }
+        catch { socket.close(); liveSockets.delete(socket); socket = null; }
+        nextSocketPing = now() + 30000;
+      }
       const kind = actionForTick(index, tick);
       tick += 1;
       if (kind === "state") {
-        const r = await request(player, "/api/game/state");
-        if (r.status !== 200) errors += 1;
+        await request(player, "/api/game/state");
       } else if (kind === "action") {
         // Idempotent-safe mutation: marking mail read never grants value.
         const body = player.mailId !== null
           ? {type: "mail_read", mailId: player.mailId}
           : {type: "castle_panel"};
-        const r = await request(player, "/api/game/action", {method: "POST", body});
-        if (r.status >= 400) errors += 1;
+        await request(player, "/api/game/action", {method: "POST", body});
       } else {
         const r = await request(player, "/api/realtime/eldoria/ticket", {method: "POST", body: {}});
         heartbeat.push(r.elapsed ?? 0);
-        if (r.status >= 400) { errors += 1; unexpectedWsDrops += 1; }
+        if (r.status !== 201) unexpectedWsDrops += 1;
       }
-      const mem = process.memoryUsage();
-      memoryPeakPct = Math.max(memoryPeakPct, (mem.rss / (1024 * 1024 * 1024)) * 100);
       await sleep(config.actionIntervalMs);
     }
-    active -= 1;
     return player;
+    } finally {
+      if (socket) { socket.close(); liveSockets.delete(socket); }
+      active -= 1;
+    }
   }
 
   const sampler = setInterval(() => {
-    activeSamples.push({atMs: now() - startedAt, active});
+    const elapsed = now() - startedAt;
+    activeSamples.push({atMs: elapsed, active, openSockets: config.realtimeProbe ? observeOpenSockets() : 0});
+    resources.sample();
   }, Math.min(1000, Math.max(50, config.actionIntervalMs)));
   sampler.unref?.();
 
@@ -236,9 +319,7 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   loopDelay.disable();
 
   const endedAt = now();
-  const cpu = process.cpuUsage(cpuStart);
-  const wallMs = Math.max(1, endedAt - startedAt);
-  const cpuPeakPct = Math.min(100, ((cpu.user + cpu.system) / 1000 / wallMs) * 100);
+  const resourceDiagnostic = resources.result();
   const soakSamples = activeSamples.filter(s => s.atMs >= rampMs);
   const minimumActiveAccounts = soakSamples.length
     ? Math.min(...soakSamples.map(s => s.active))
@@ -250,12 +331,18 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   const claims = claimSuccessByPlayer.size;
   const measurements = {
     externalWaf: false,
-    generatorMeasurementComplete: true,
+    // HTTP ticket timing is not an open WebSocket heartbeat or reconnect proof.
+    // Keep the qualification fail-closed until true socket and resource metrics exist.
+    generatorMeasurementComplete: false,
+    realtimeDiagnostic: {enabled: config.realtimeProbe === true, handshakes: socketHandshakes,
+      reconnects: socketReconnects, unexpectedDrops: socketDrops, connectionFailures: socketConnectionFailures, peakObservedOpenSockets,
+      pong: summarizeLatencies(socketPongs)},
+    resourceDiagnostic,
     generators: [{
       id: config.generatorId,
       accounts: config.generatorAccounts,
-      cpuPeakPct: Math.round(cpuPeakPct * 10) / 10,
-      memoryPeakPct: Math.round(memoryPeakPct * 10) / 10,
+      cpuPeakPct: resourceDiagnostic.cpuPeakPct,
+      memoryPeakPct: resourceDiagnostic.memoryPeakPct,
       eventLoopP99Ms: Math.round((loopDelay.percentile(99) / 1e6) * 1000) / 1000,
     }],
     barrierAccounts,
@@ -273,18 +360,16 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     endpoints: Object.fromEntries(ENDPOINTS.map(e => [e, summarizeLatencies(latencies[e])])),
     heartbeat: summarizeLatencies(heartbeat),
   };
-  const integrity = {
-    duplicateCount: duplicateClaims,
-    lossCount: Math.max(0, Math.min(config.settlements, barrierAccounts) - claims),
-    unresolvedConflicts: 0,
-    claims,
-    protectedExcess: claims,
-    expectedDebits: claims,
-    actualDebits: claims,
-    expectedCredits: claims,
-    actualCredits: claims,
+  const selected = partitionSettlementCount(config);
+  const claimDiagnostic = {
+    selectedAccounts: selected,
+    successfulHttpClaims: claims,
+    unconfirmedHttpClaims: Math.max(0, selected - claims),
+    replayVerified: false,
+    ledgerVerified: false,
   };
-  return {startedAt, endedAt, measurements, integrity, playersCreated: barrierAccounts};
+  return {startedAt, endedAt, measurements, claimDiagnostic, playersCreated: barrierAccounts,
+    samples: activeSamples.map(s => ({...s, atMs: startedAt+s.atMs}))};
 }
 
 // Merge generator measurements with the externally produced SQL receipt
@@ -292,12 +377,17 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
 // field the generator cannot observe.
 export function buildCapacityEvidence({config, run, sqlEvidence}) {
   if (!config.sha || !/^[a-f0-9]{40}$/.test(config.sha)) throw Error("EXPECTED_SHA (40 hex) is required for evidence");
-  if (!config.databaseUuid) throw Error("EXPECTED_BETA_UUID is required for evidence");
+  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(config.databaseUuid || "")) throw Error("EXPECTED_BETA_UUID is required for evidence");
+  if (config.allowProduction || PRODUCTION_HOSTS.has(config.host) || config.generatorAccounts !== config.players || config.accountOffset !== 0) throw Error("Evidence requires a full isolated-beta stage, not production or a partition");
   if (!sqlEvidence || typeof sqlEvidence !== "object") {
     throw Error("SQL evidence receipt is required: the generator cannot observe schema, ledger, world or D1 metrics");
   }
-  for (const key of ["schemaVerified", "ledgerVerified", "worldAudit", "d1", "workerDoMetricsVerified"]) {
+  for (const key of ["schemaVerified", "ledgerVerified", "worldAudit", "d1", "workerDoMetricsVerified", "integrity"]) {
     if (!(key in sqlEvidence)) throw Error(`SQL evidence receipt is missing ${key}`);
+  }
+  const integrityKeys = ["duplicateCount", "lossCount", "unresolvedConflicts", "claims", "protectedExcess", "expectedDebits", "actualDebits", "expectedCredits", "actualCredits"];
+  if (!sqlEvidence.integrity || !integrityKeys.every(key => Number.isSafeInteger(sqlEvidence.integrity[key]) && sqlEvidence.integrity[key] >= 0)) {
+    throw Error("SQL evidence receipt is missing measured integrity counters");
   }
   const context = {
     sha: config.sha,
@@ -309,13 +399,13 @@ export function buildCapacityEvidence({config, run, sqlEvidence}) {
     fromEpochMs: run.startedAt,
     toEpochMs: run.endedAt,
   };
-  const sqlReceipt = {
-    kind: "sql", stage: config.players, ...context,
-    schemaVerified: sqlEvidence.schemaVerified,
-    ledgerVerified: sqlEvidence.ledgerVerified,
-    worldAudit: sqlEvidence.worldAudit,
-    integrity: sqlEvidence.integrity ?? run.integrity,
-  };
+  if (!Number.isSafeInteger(run.startedAt) || !Number.isSafeInteger(run.endedAt) || run.startedAt < 0 || run.endedAt <= run.startedAt) throw Error("Invalid measurement window");
+  if (sqlEvidence.kind !== "sql" || sqlEvidence.stage !== config.players ||
+      !Object.entries(context).every(([key, value]) => Object.hasOwn(sqlEvidence, key) && sqlEvidence[key] === value)) {
+    throw Error("SQL receipt context does not match the stage, approved SHA, beta UUID, authorization or measurement window");
+  }
+  // Keep the submitted SQL receipt intact rather than manufacturing its provenance.
+  const sqlReceipt = sqlEvidence;
   const measurementsReceipt = {
     kind: "measurements", stage: config.players, ...context,
     ...run.measurements,
@@ -340,6 +430,12 @@ export function buildCapacityEvidence({config, run, sqlEvidence}) {
 
 export async function main(env = process.env) {
   const config = parseCapacityLoadConfig(env);
+  const partitioned = config.generatorAccounts !== config.players;
+  if (partitioned) {
+    validatePartitionConfig(config);
+    if (!config.outputDir) throw Error("Partition diagnostics require CAPACITY_OUTPUT_DIR");
+    if (config.sqlEvidencePath) throw Error("Per-partition diagnostics cannot issue a stage SQL receipt");
+  }
   const run = await runCapacityLoad({config});
   const summary = {
     target: config.targetBaseUrl,
@@ -351,9 +447,17 @@ export async function main(env = process.env) {
     errorRate: run.measurements.attempts ? run.measurements.errors / run.measurements.attempts : null,
     endpoints: run.measurements.endpoints,
     heartbeat: run.measurements.heartbeat,
-    integrity: run.integrity,
+    realtimeDiagnostic: run.measurements.realtimeDiagnostic,
+    resourceDiagnostic: run.measurements.resourceDiagnostic,
+    claimDiagnostic: run.claimDiagnostic,
   };
-  if (config.outputDir) {
+  if (partitioned) {
+    const dir = join(config.outputDir, String(config.players), config.runId, "partitions");
+    mkdirSync(dir, {recursive: true});
+    const diagnostic = makePartitionDiagnostic(config, run);
+    writeFileSync(join(dir, config.generatorId + ".json"), JSON.stringify(diagnostic, null, 2), {flag:"wx"});
+    summary.partitionDiagnosticWritten = true;
+  } else if (config.outputDir) {
     mkdirSync(join(config.outputDir, String(config.players)), {recursive: true});
     writeFileSync(join(config.outputDir, String(config.players), "generator-summary.json"), JSON.stringify(summary, null, 2));
     if (config.sqlEvidencePath) {
