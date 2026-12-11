@@ -71,7 +71,30 @@
     art.setAttribute("href","/assets/art/eldoria/legendary-forge.svg#"+item.id);svg.append(art);
     return svg;
   }
-  const rarityLabels={comum:"Comum",raro:"Raro",epico:"Épico",lendario:"Lendário"};
+
+  // Arte própria por peça: silhueta do slot na cor da raridade (lendárias usam a arte oficial).
+  function gearArt(item){
+    const legendary=legendaryArt(item);if(legendary)return legendary;
+    const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
+    svg.classList.add("legendary-gear-art","gear-art");svg.setAttribute("viewBox","0 0 96 96");
+    svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
+    const color=rarityColors[item?.rarity]||"#c8a56a";
+    const shapes={weapon:"M62 8 L76 22 L40 58 L28 50 Z M26 52 L44 70 L36 78 L18 60 Z",
+      helmet:"M22 62 C22 34 34 20 48 20 C62 20 74 34 74 62 L66 62 C66 44 58 34 48 34 C38 34 30 44 30 62 Z M20 66 L76 66 L76 74 L20 74 Z",
+      armor:"M34 16 L48 24 L62 16 L72 34 L64 42 L64 80 L32 80 L32 42 L24 34 Z",
+      boots:"M30 14 L46 14 L46 56 L70 66 L70 80 L30 80 Z M52 14 L64 14 L64 50 L80 60 L80 72 L64 72 L64 62 L52 56 Z",
+      accessory:"M48 14 L66 40 L48 82 L30 40 Z M30 40 L66 40 L48 54 Z"};
+    const path=document.createElementNS(ns,"path");
+    path.setAttribute("d",shapes[item?.slot]||shapes.accessory);
+    path.setAttribute("fill",color);path.setAttribute("fill-opacity","0.85");
+    path.setAttribute("stroke","#f5d58a");path.setAttribute("stroke-width","2");
+    svg.append(path);return svg;
+  }
+  function gearPercentLine(base){
+    return Object.entries(base||{}).map(([key,value])=>(labels[key]||key)+" +"+formatGearStat(key,value)).join(" · ");
+  }
+  const rarityLabels={comum:"Comum · Verde",raro:"Raro · Azul",epico:"Épico · Roxo",lendario:"Lendário · Dourado"};
+  const rarityColors={comum:"#3fae5a",raro:"#3f8cff",epico:"#9b4dff",lendario:"#f5b301"};
   const summonRarityLabels=Object.freeze({white:"Comum",blue:"Raro",purple:"Épico",gold:"Lendário dourado"});
   function setStatus(message,error=false){
     const node=$("equipment-status");
@@ -122,8 +145,8 @@
           status.textContent=stage.owned?(stage.isLocked?"Possuída · bloqueada":"Adquirida · Nv. "+stage.level):stage.available?"Disponível para forjar":"Aguardando raridade anterior";
           const stats=document.createElement("p");
           const base=stage.base||{};
-          stats.textContent="Ataque "+formatGearStat("attack",base.attack||0)+" · Defesa "+formatGearStat("defense",base.defense||0)+" · Vida "+formatGearStat("health",base.health||0);
-          const stageArt=legendaryArt(stage);if(stageArt)card.append(stageArt);
+          stats.textContent=gearPercentLine(base);
+          card.append(gearArt(stage));
           card.append(rarity,title,status,stats);
           if(!stage.owned&&stage.available&&stage.craft){
             const requirements=Object.entries(stage.requiredResearch||{});
@@ -175,7 +198,7 @@
         button.disabled=busy||missing.length>0||!enough||missingPredecessor;
         button.textContent=missingPredecessor?"FORJE A PEÇA ANTERIOR":!enough?"RECURSOS INSUFICIENTES":missing.length?"PESQUISE PRIMEIRO":"⚒️ FORJAR";
         button.addEventListener("click",()=>perform({type:"equipment_craft",itemId:item.id},"Equipamento "+item.name+" forjado."));
-        card.append(title,rarity,description,stats,requirementText,cost,button);return card;
+        card.append(gearArt(item),title,rarity,description,stats,requirementText,cost,button);return card;
       }):[(()=>{const empty=document.createElement("p");empty.textContent="Nenhum projeto alternativo disponível.";return empty;})()]));
     }
     const bonus=state?.equipmentBonuses||{};
@@ -533,7 +556,7 @@
       const skill=document.createElement("p");
       skill.className="hero-roster-skill";
       const skillName=document.createElement("strong");
-      skillName.textContent=(hero.skill||"Talento")+" · ";
+      skillName.textContent=(hero.skill||"Talento")+(Number(hero.skill_power)>0?" · Poder ×"+Number(hero.skill_power).toFixed(1).replace(".",","):"")+" · ";
       const skillDesc=document.createTextNode(hero.skill_description||"Habilidade do herói");
       skill.append(skillName,skillDesc);
       const fragments=document.createElement("p");
@@ -580,6 +603,29 @@
       });
       const details=document.createElement("div");
       details.append(copy,button);
+      const inspect=document.createElement("button");
+      inspect.type="button";inspect.className="hero-roster-inspect";
+      inspect.textContent="Ver ficha do herói";
+      inspect.addEventListener("click",()=>{
+        if(typeof HTMLDialogElement==="undefined"||!HTMLDialogElement.prototype.showModal)return;
+        const dialog=document.createElement("dialog");
+        dialog.className="hero-detail-dialog";
+        dialog.setAttribute("aria-label","Ficha: "+name.textContent);
+        if(card.dataset.heroRarity)dialog.dataset.heroRarity=card.dataset.heroRarity;
+        const close=document.createElement("button");
+        close.type="button";close.className="hero-detail-close";close.textContent="Fechar ficha";
+        const artwork=portrait.cloneNode(true);
+        const info=copy.cloneNode(true);
+        // Ficha somente leitura: nunca duplicar ações, IDs ou eventos da coleção.
+        info.querySelectorAll("button,input,select,textarea,a").forEach(node=>node.remove());
+        for(const element of [artwork,info,...artwork.querySelectorAll("[id]"),...info.querySelectorAll("[id]")])element.removeAttribute("id");
+        dialog.append(close,artwork,info);
+        close.addEventListener("click",()=>dialog.close());
+        dialog.addEventListener("close",()=>{dialog.remove();if(inspect.isConnected)inspect.focus();},{once:true});
+        document.body.append(dialog);
+        try{dialog.showModal();close.focus();}catch{dialog.remove();inspect.focus();}
+      });
+      if(typeof HTMLDialogElement!=="undefined"&&HTMLDialogElement.prototype.showModal)details.append(inspect);
       card.append(portrait,details);
       root.append(card);
     }

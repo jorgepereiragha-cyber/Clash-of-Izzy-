@@ -19,6 +19,9 @@
 // são valores de design novos, calibrados nas faixas reais, e precisam de homologação
 // comercial e de balanceamento antes de qualquer ativação.
 
+import { HERO_TEMPLATES } from "./hero-catalog.js";
+import { EQUIPMENT_CATALOG, EQUIPMENT_PROGRESSION, equipmentPercentStats } from "./equipment-catalog.js";
+
 export const VIP_SALES_LOCK = Object.freeze({
   enabled: false,
   salesDisabled: true,
@@ -388,4 +391,28 @@ export function vipShopView() {
       ),
     },
   };
+}
+
+// Resolução honesta da vitrine: todo item aponta para um item real do jogo
+// ou é marcado "em_producao". Nenhum ID órfão é apresentado como comprável.
+const VIP_RARITY_TO_REAL = { verde: "comum", azul: "raro", roxo: "epico", dourado: "lendario" };
+export function resolveVipEquipment(item) {
+  const realRarity = VIP_RARITY_TO_REAL[item?.rarity];
+  const path = EQUIPMENT_PROGRESSION.find((entry) => entry.slot === item?.slot);
+  const realId = path?.items.find((id) => EQUIPMENT_CATALOG[id]?.rarity === realRarity) || null;
+  if (!realId) return { ...item, realItemId: null, status: "em_producao", percentStats: null };
+  return { ...item, realItemId: realId, realName: EQUIPMENT_CATALOG[realId].name,
+    status: "vitrine", percentStats: equipmentPercentStats(EQUIPMENT_CATALOG[realId]) };
+}
+export function resolveVipHero(hero) {
+  const real = hero?.key ? HERO_TEMPLATES[hero.key] : null;
+  const summonable = Boolean(real) && real.status !== "design";
+  return { ...hero, realHeroKey: summonable ? hero.key : null,
+    status: summonable ? "vitrine" : "em_producao" };
+}
+export function vipShowcase() {
+  const view = vipShopView();
+  return { ...view, purchaseAvailable: false,
+    heroes: VIP_HEROES.map(resolveVipHero),
+    equipment: VIP_EQUIPMENT.map(resolveVipEquipment) };
 }

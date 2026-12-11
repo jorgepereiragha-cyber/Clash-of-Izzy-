@@ -126,13 +126,13 @@ test("retratos: os 4 mais fortes ligados, Iskaria e Orarya em produção", async
   // O resolvedor unifica `art` (deuses) e `portrait_webp` (base).
   assert.equal(resolveHeroPortrait(HERO_TEMPLATES.anubis_duat).webp, "/assets/art/heroes/izzy-anubis.webp");
   assert.equal(resolveHeroPortrait(HERO_TEMPLATES.rei_artur).webp, "/assets/art/heroes/izzy-arthelion-aurendal.webp");
-  assert.equal(resolveHeroPortrait(HERO_TEMPLATES.kael_sunwarden).webp, null);
-  assert.equal(resolveHeroPortrait(HERO_TEMPLATES.kael_sunwarden).status, "em_producao");
+  assert.equal(resolveHeroPortrait(HERO_TEMPLATES.kael_sunwarden).webp, "/assets/art/heroes/kael_sunwarden.webp");
+  assert.equal(resolveHeroPortrait(HERO_TEMPLATES.kael_sunwarden).status, "pintado");
   assert.equal(resolveHeroPortrait(null).webp, null);
-  // Contagem de retratos pintados no catálogo: 15 art + 8 portrait_webp.
+  // Contagem de retratos pintados no catálogo: 15 art + 9 portrait_webp.
   const withArt = entries.filter(([, h]) => h.art || h.portrait_webp);
-  assert.equal(withArt.length, 23);
-  assert.equal(withArt.filter(([, h]) => h.status !== "design").length, 11);
+  assert.equal(withArt.length, 24);
+  assert.equal(withArt.filter(([, h]) => h.status !== "design").length, 12);
 });
 
 test("Lúmina está catalogada em desenho, fora do catálogo jogável", () => {

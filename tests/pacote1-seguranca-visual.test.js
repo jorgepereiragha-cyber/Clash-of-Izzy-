@@ -90,9 +90,9 @@ test("loja de fragmentos usa portrait_webp com fallback SVG", async () => {
   assert.ok(market.includes("portrait_symbol"), "fallback SVG preservado");
 });
 
-test("precache: sprites da loja e artes dos conjuntos no shell v119", async () => {
+test("sprites leves estão no shell; artes de conjunto carregam sob demanda", async () => {
   const sw = await read("sw.js");
-  assert.ok(sw.includes("clash-of-izzy-shell-v119"));
+  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]) >= 119);
   for (const asset of [
     "/assets/art/skins/common.svg", "/assets/art/skins/rare-epic.svg",
     "/assets/art/skins/norse.svg", "/assets/art/skins/seasonal.svg",
@@ -102,7 +102,7 @@ test("precache: sprites da loja e artes dos conjuntos no shell v119", async () =
     "/assets/art/skins/izzy-conjunto-portoes-ishtar.webp",
     "/assets/art/skins/izzy-conjunto-mare-abissal.webp"
   ]) {
-    assert.ok(sw.includes('"' + asset + '"'), "precache: " + asset);
+    assert.equal(sw.includes('"' + asset + '"'), asset.endsWith(".svg"), "política de precache: " + asset);
     assert.ok(existsSync(join(ROOT, asset)), "existe no disco: " + asset);
   }
 });

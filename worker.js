@@ -18,6 +18,9 @@ import { simulateBattle, calculateMarchDuration, applyTierLosses, combatRulesVer
 import { parseTroopUnits, readPersistedTroopUnits, troopUnitsToRows, troopKeyTypeExpr, troopKeyTierExpr } from "./troop-tiers.js";
 import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,hospitalHealCost,hospitalAdmission } from "./hospital-policy.js";
 import { scienceEnabled,SCIENCE_CATALOG,sciencePercent,scienceRequirement,scienceDuration,scienceView,scienceUpgradeCost,hospitalScienceCapacity,imperialScienceCap,imperialCombatBonuses } from "./castle-science.js";
+import { EQUIPMENT_CATALOG,EQUIPMENT_PROGRESSION,STARTER_EQUIPMENT_KEYS,EQUIPMENT_RESEARCH } from "./equipment-catalog.js";
+import { filterAllianceChatMessage,canModerateAllianceChat,reportAllianceChatSql,deleteAllianceChatSql } from "./alliance-chat-moderation.js";
+import { vipShowcase } from "./vip-shop-catalog.js";
 import { HERO_TEMPLATES, HERO_RARITY, HERO_STAR_COST, HERO_SUMMON_RARITY_ODDS, heroView, getHeroCombatBonuses, getHeroSummonOdds, resolveHeroPortrait } from "./hero-catalog.js";
 import { ANGEL_DEATH_EVENT, getAngelDeathWeekendWindow, simulateAngelDeathAttack, angelDeathRewardForRank, sameAngelDeathAttackUnits } from "./angel-death-event.js";
 import { consumeRateLimit } from "./api-rate-limit.js";
@@ -898,49 +901,6 @@ function eventMaterialStatement(env,kingdomId,eventKey){
  const key=rewards[eventKey];if(!key)return null;
  return env.DB.prepare("INSERT INTO inventory_items(kingdom_id,item_key,quantity) VALUES(?,?,1) ON CONFLICT(kingdom_id,item_key) DO UPDATE SET quantity=quantity+1").bind(kingdomId,key);
 }
-const EQUIPMENT_CATALOG={
- // ARMA: Comum → Raro → Épico → Lendário
- iron_sword:{name:"Lâmina de Ferro",slot:"weapon",rarity:"comum",tierRank:1,tierLabel:"Comum",maxLevel:20,icon:"⚔️",description:"Primeira arma da trilha de forja.",base:{attack:12,critical:0.2},growth:{attack:3.5,critical:0.05}},
- espada_guerreiro:{name:"Espada do Guerreiro",slot:"weapon",rarity:"raro",tierRank:2,tierLabel:"Raro",requiresItem:"iron_sword",maxLevel:30,icon:"🗡️",description:"Lâmina reforçada, evolução direta da Lâmina de Ferro.",base:{attack:24,health:35},growth:{attack:2.3,health:4},craft:{gold:1400,iron:65},requiredResearch:{gear_forging:1}},
- rune_spear:{name:"Lança das Runas",slot:"weapon",rarity:"epico",tierRank:3,tierLabel:"Épico",requiresItem:"espada_guerreiro",maxLevel:20,icon:"🔱",description:"Arma rúnica de ataque e acerto crítico.",base:{attack:21,critical:0.4},growth:{attack:4.5,critical:0.08},craft:{gold:3400,iron:140},requiredResearch:{gear_forging:3,gear_ward:1}},
- mjolnir_fragment:{name:"Mjölnir — Martelo do Trovão",slot:"weapon",rarity:"lendario",tierRank:4,tierLabel:"Lendário",requiresItem:"rune_spear",maxLevel:20,icon:"⚡",description:"Relíquia suprema de ataque e acerto crítico.",base:{attack:32,defense:5,critical:0.8},growth:{attack:6,defense:1,critical:0.12},craft:{gold:7200,iron:280},requiredResearch:{gear_forging:5,gear_ward:3}},
- // ELMO: Comum → Raro → Épico → Lendário
- iron_helm:{name:"Elmo do Recruta",slot:"helmet",rarity:"comum",tierRank:1,tierLabel:"Comum",maxLevel:20,icon:"⛑️",description:"Proteção básica para o comandante.",base:{defense:10,health:10},growth:{defense:2.5,health:2}},
- raven_helm:{name:"Elmo dos Corvos",slot:"helmet",rarity:"raro",tierRank:2,tierLabel:"Raro",requiresItem:"iron_helm",maxLevel:20,icon:"🪶",description:"Elmo de Odin com proteção e precisão.",base:{defense:13,critical:0.25},growth:{defense:3,critical:0.05},craft:{gold:1250,iron:60},requiredResearch:{gear_ward:1}},
- runic_helm:{name:"Elmo Rúnico de Asgard",slot:"helmet",rarity:"epico",tierRank:3,tierLabel:"Épico",requiresItem:"raven_helm",maxLevel:20,icon:"🛡️",description:"Runas antigas ampliam defesa e vitalidade.",base:{defense:22,health:35,critical:0.2},growth:{defense:4.2,health:4,critical:0.04},craft:{gold:3600,iron:150},requiredResearch:{gear_ward:3,gear_vitality:1}},
- coroa_izzy:{name:"Coroa Real",slot:"helmet",rarity:"lendario",tierRank:4,tierLabel:"Lendário",requiresItem:"runic_helm",maxLevel:20,icon:"👑",description:"Relíquia real: equilíbrio de ataque, defesa e produção.",base:{attack:8,defense:24,health:25,resourceBonus:5},growth:{attack:1.5,defense:4.2,health:3,resourceBonus:2},craft:{gold:7000,iron:260},requiredResearch:{gear_ward:5,gear_vitality:3}},
- // ARMADURA: Comum → Raro → Épico → Lendário
- leather_armor:{name:"Gibão de Couro",slot:"armor",rarity:"comum",tierRank:1,tierLabel:"Comum",maxLevel:20,icon:"🥋",description:"Armadura inicial, leve e resistente.",base:{defense:12,health:20},growth:{defense:2,health:3}},
- warden_plate:{name:"Couraça do Guardião",slot:"armor",rarity:"raro",tierRank:2,tierLabel:"Raro",requiresItem:"leather_armor",maxLevel:20,icon:"🛡️",description:"Placas reforçadas para a linha de frente.",base:{defense:20,health:25},growth:{defense:4,health:6},craft:{gold:1600,iron:80},requiredResearch:{gear_ward:2}},
- manto_real:{name:"Manto Real",slot:"armor",rarity:"epico",tierRank:3,tierLabel:"Épico",requiresItem:"warden_plate",maxLevel:15,icon:"🧥",description:"Manto real encantado que aumenta a vitalidade.",base:{defense:8,health:50},growth:{defense:1.5,health:25},craft:{gold:3800,iron:160},requiredResearch:{gear_ward:3,gear_vitality:2}},
- aegis_asgard:{name:"Égide de Asgard",slot:"armor",rarity:"lendario",tierRank:4,tierLabel:"Lendário",requiresItem:"manto_real",maxLevel:20,icon:"🛡️",description:"Armadura lendária de proteção e vigor.",base:{attack:5,defense:26,health:50},growth:{attack:1,defense:4.0,health:8},craft:{gold:7600,iron:300},requiredResearch:{gear_ward:5,gear_vitality:4}},
- // BOTAS: Comum → Raro → Épico → Lendário
- scout_boots:{name:"Botas do Batedor",slot:"boots",rarity:"comum",tierRank:1,tierLabel:"Comum",maxLevel:20,icon:"🥾",description:"Calçado simples para as primeiras marchas.",base:{march:0.4,health:10},growth:{march:0.1,health:2}},
- wolf_boots:{name:"Botas do Lobo Cinzento",slot:"boots",rarity:"raro",tierRank:2,tierLabel:"Raro",requiresItem:"scout_boots",maxLevel:20,icon:"🐺",description:"Couro nórdico reforçado para marchas velozes.",base:{march:0.8,defense:5,health:15},growth:{march:0.2,defense:1,health:2},craft:{gold:1450,iron:65},requiredResearch:{gear_logistics:2}},
- storm_boots:{name:"Botas da Tempestade",slot:"boots",rarity:"epico",tierRank:3,tierLabel:"Épico",requiresItem:"wolf_boots",maxLevel:20,icon:"🌩️",description:"Botas encantadas que aceleram as marchas.",base:{march:1.4,defense:4,health:20},growth:{march:0.3,defense:0.8,health:3},craft:{gold:3600,iron:150},requiredResearch:{gear_logistics:3,gear_vitality:1}},
- asgardian_greaves:{name:"Grevas da Valquíria",slot:"boots",rarity:"lendario",tierRank:4,tierLabel:"Lendário",requiresItem:"storm_boots",maxLevel:20,icon:"🪽",description:"Grevas lendárias de ataque, defesa e mobilidade.",base:{attack:4,defense:8,health:30,march:1.5},growth:{attack:0.8,defense:1.2,health:3,march:0.33},craft:{gold:6900,iron:260},requiredResearch:{gear_logistics:5,gear_vitality:3}},
- // ACESSÓRIO: Comum → Raro → Épico → Lendário
- copper_ring:{name:"Anel de Cobre",slot:"accessory",rarity:"comum",tierRank:1,tierLabel:"Comum",maxLevel:20,icon:"💍",description:"Acessório básico com bônus pequeno de ataque.",base:{attack:8,critical:0.1},growth:{attack:1.5,critical:0.02}},
- frost_ring:{name:"Anel do Inverno",slot:"accessory",rarity:"raro",tierRank:2,tierLabel:"Raro",requiresItem:"copper_ring",maxLevel:20,icon:"❄️",description:"Equilibra ataque e defesa com runas de gelo.",base:{attack:6,defense:6},growth:{attack:1.5,defense:1.5},craft:{gold:1350,iron:60},requiredResearch:{gear_ward:1}},
- moon_charm:{name:"Amuleto da Lua Prateada",slot:"accessory",rarity:"epico",tierRank:3,tierLabel:"Épico",requiresItem:"frost_ring",maxLevel:20,icon:"🌙",description:"Amuleto de equilíbrio entre ataque crítico e vida.",base:{attack:12,defense:8,health:25,critical:0.35},growth:{attack:2,defense:1,health:3,critical:0.05},craft:{gold:3500,iron:145},requiredResearch:{gear_forging:2,gear_vitality:2}},
- valkyrie_charm:{name:"Talismã das Valquírias",slot:"accessory",rarity:"lendario",tierRank:4,tierLabel:"Lendário",requiresItem:"moon_charm",maxLevel:20,icon:"✨",description:"Relíquia lendária de ataque, defesa e vitalidade.",base:{attack:12,defense:16,health:45,critical:0.35},growth:{attack:2.2,defense:1.8,health:3.5,critical:0.07},craft:{gold:6500,iron:220},requiredResearch:{gear_vitality:4,gear_forging:3}},
- // Peça alternativa antiga preservada para quem já a possui.
- anel_poder:{name:"Anel do Poder",slot:"accessory",rarity:"raro",tierRank:2,tierLabel:"Raro alternativo",requiresItem:"copper_ring",maxLevel:10,icon:"💍",description:"Anel antigo que fortalece o ataque.",base:{attack:20},growth:{attack:8},craft:{gold:950,iron:45},requiredResearch:{gear_forging:1}}
-};
-const EQUIPMENT_PROGRESSION=[
- {slot:"weapon",label:"Arma",items:["iron_sword","espada_guerreiro","rune_spear","mjolnir_fragment"]},
- {slot:"helmet",label:"Elmo",items:["iron_helm","raven_helm","runic_helm","coroa_izzy"]},
- {slot:"armor",label:"Armadura",items:["leather_armor","warden_plate","manto_real","aegis_asgard"]},
- {slot:"boots",label:"Botas",items:["scout_boots","wolf_boots","storm_boots","asgardian_greaves"]},
- {slot:"accessory",label:"Acessório",items:["copper_ring","frost_ring","moon_charm","valkyrie_charm"]}
-];
-const STARTER_EQUIPMENT_KEYS=["iron_sword","iron_helm","leather_armor","scout_boots","copper_ring"];
-const EQUIPMENT_RESEARCH={
- gear_forging:{name:"Metalurgia Rúnica",icon:"⚒️",description:"Aumenta o ataque concedido pelos equipamentos.",effect:"Ataque",perLevel:0.75,maxLevel:10,cost:{wood:500,stone:300,iron:60}},
- gear_ward:{name:"Runas de Proteção",icon:"ᛉ",description:"Aprimora a defesa concedida pelas peças.",effect:"Defesa",perLevel:0.75,maxLevel:10,cost:{wood:450,stone:400,iron:70}},
- gear_vitality:{name:"Forja Vital",icon:"❤️",description:"Amplia a vida concedida pelos equipamentos.",effect:"Vida",perLevel:0.5,maxLevel:10,cost:{wood:500,stone:350,iron:60}},
- gear_logistics:{name:"Passos de Asgard",icon:"🌬️",description:"Aumenta a velocidade das marchas do reino.",effect:"Marcha",perLevel:0.5,maxLevel:10,cost:{wood:600,stone:350,iron:100}}
-};
 async function ensureEquipmentTables(env,kingdomId){
  await env.DB.batch(STARTER_EQUIPMENT_KEYS.map(key=>env.DB.prepare("INSERT OR IGNORE INTO kingdom_equipment(kingdom_id,item_key,level,is_locked) VALUES(?,?,1,0)").bind(kingdomId,key)));
  return (await env.DB.prepare("SELECT item_key,level,is_locked,updated_at,enhancement FROM kingdom_equipment WHERE kingdom_id=? ORDER BY item_key").bind(kingdomId).all()).results||[];
@@ -1149,7 +1109,7 @@ async function gameState(env,playerId){
   if(allianceRow){
     const [members,chat,invites,wars]=await env.DB.batch([
       env.DB.prepare("SELECT am.kingdom_id,am.rank,am.contribution,k.kingdom_name,k.power FROM alliance_members am JOIN kingdoms k ON k.id=am.kingdom_id WHERE am.alliance_id=? ORDER BY CASE am.rank WHEN 'lider' THEN 4 WHEN 'co_lider' THEN 3 WHEN 'oficial' THEN 2 ELSE 1 END DESC,k.power DESC").bind(allianceRow.id),
-      env.DB.prepare("SELECT c.id,c.message,c.created_at,k.kingdom_name FROM alliance_chat c JOIN kingdoms k ON k.id=c.kingdom_id WHERE c.alliance_id=? AND EXISTS(SELECT 1 FROM alliance_members WHERE alliance_id=c.alliance_id AND kingdom_id=?) ORDER BY c.id DESC LIMIT 50").bind(allianceRow.id,kingdom.id),
+      env.DB.prepare("SELECT c.id,c.kingdom_id,c.message,c.created_at,k.kingdom_name FROM alliance_chat c JOIN kingdoms k ON k.id=c.kingdom_id WHERE c.alliance_id=? AND EXISTS(SELECT 1 FROM alliance_members WHERE alliance_id=c.alliance_id AND kingdom_id=?) ORDER BY c.id DESC LIMIT 50").bind(allianceRow.id,kingdom.id),
       env.DB.prepare("SELECT i.id,i.created_at,a.name,a.tag FROM alliance_invites i JOIN alliances a ON a.id=i.alliance_id WHERE i.target_kingdom_id=? ORDER BY i.id DESC").bind(kingdom.id),
       env.DB.prepare("SELECT w.id,w.alliance_a_id,w.alliance_b_id,w.starts_at,w.ends_at,w.status,w.score_a,w.score_b,aa.name AS alliance_a_name,aa.tag AS alliance_a_tag,ab.name AS alliance_b_name,ab.tag AS alliance_b_tag FROM alliance_wars w JOIN alliances aa ON aa.id=w.alliance_a_id JOIN alliances ab ON ab.id=w.alliance_b_id WHERE (w.alliance_a_id=? OR w.alliance_b_id=?) ORDER BY w.id DESC LIMIT 10").bind(allianceRow.id,allianceRow.id)
     ]);
@@ -1664,16 +1624,40 @@ async function gameAction(env,playerId,body){
     if(help[0]?.meta?.changes!==1)return json({error:"Limite diário atingido ou associação alterada."},409);
   }else if(type==="alliance_chat"){
     const member=await env.DB.prepare("SELECT alliance_id FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
-    const message=typeof body.message==="string"?body.message.trim():"";
+    const message=filterAllianceChatMessage(typeof body.message==="string"?body.message:"");
     if(!member)return json({error:"Você não pertence a uma aliança."},409);
     if(!message||Array.from(message).length>300)return json({error:"Digite uma mensagem de 1 a 300 caracteres."},400);
     const chatLimit=await rateLimitDecision(env,"alliance-chat-write-player",playerId,12,60);
     if(chatLimit)return chatLimit;
     const sent=await env.DB.batch([
       env.DB.prepare("INSERT INTO alliance_chat(alliance_id,kingdom_id,message) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM alliance_members WHERE alliance_id=? AND kingdom_id=?)").bind(member.alliance_id,k.id,message,member.alliance_id,k.id),
-      env.DB.prepare("DELETE FROM alliance_chat WHERE alliance_id=? AND id NOT IN (SELECT id FROM alliance_chat WHERE alliance_id=? ORDER BY id DESC LIMIT 50) AND changes()=1").bind(member.alliance_id,member.alliance_id)
+      env.DB.prepare("DELETE FROM alliance_chat WHERE alliance_id=? AND id NOT IN (SELECT id FROM alliance_chat WHERE alliance_id=? ORDER BY id DESC LIMIT 50) AND NOT EXISTS(SELECT 1 FROM alliance_chat_reports r WHERE r.alliance_id=alliance_chat.alliance_id AND r.message_id=alliance_chat.id) AND changes()=1").bind(member.alliance_id,member.alliance_id)
     ]);
     if(sent[0]?.meta?.changes!==1)return json({error:"Sua associação mudou. Atualize a aliança antes de enviar."},409);
+  }else if(type==="alliance_chat_report"){
+    const member=await env.DB.prepare("SELECT alliance_id FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
+    if(!member)return json({error:"Você não pertence a uma aliança."},409);
+    const messageId=Number(body.messageId);
+    if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
+    const moderationLimit=await rateLimitDecision(env,"alliance-chat-report-player",playerId,12,60);
+    if(moderationLimit)return moderationLimit;
+    const reported=await env.DB.prepare(reportAllianceChatSql).bind(k.id,messageId,member.alliance_id).run();
+    if(reported?.meta?.changes!==1)return json({error:"Mensagem não encontrada, já denunciada, é sua ou sua associação mudou."},409);
+  }else if(type==="alliance_chat_delete"){
+    const member=await env.DB.prepare("SELECT alliance_id,rank FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
+    if(!member)return json({error:"Você não pertence a uma aliança."},409);
+    const messageId=Number(body.messageId);
+    if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
+    const moderationLimit=await rateLimitDecision(env,"alliance-chat-delete-player",playerId,12,60);
+    if(moderationLimit)return moderationLimit;
+    const target=await env.DB.prepare("SELECT kingdom_id FROM alliance_chat WHERE id=? AND alliance_id=?").bind(messageId,member.alliance_id).first();
+    if(!target)return json({error:"Mensagem não encontrada nesta aliança."},404);
+    if(target.kingdom_id!==k.id&&!canModerateAllianceChat(member))return json({error:"Somente o autor ou a liderança pode excluir esta mensagem."},403);
+    const removed=await env.DB.batch([
+      env.DB.prepare(deleteAllianceChatSql).bind(messageId,member.alliance_id,k.id),
+      env.DB.prepare("DELETE FROM alliance_chat_reports WHERE message_id=? AND alliance_id=? AND changes()=1").bind(messageId,member.alliance_id)
+    ]);
+    if(removed[0]?.meta?.changes!==1)return json({error:"Mensagem indisponível ou sua permissão mudou."},409);
   }else if(type==="alliance_war_declare"){
     const member=await env.DB.prepare("SELECT alliance_id,rank FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
     const targetTag=String(body.targetTag||"").trim().toUpperCase();
@@ -2796,6 +2780,15 @@ async function handleFetch(request,env){
       return json({error:"Estatísticas temporariamente indisponíveis."},503);
     }
   }
+  if(url.pathname==="/api/vip-showcase"){
+    if(request.method!=="GET")return json({error:"Método não permitido."},405);
+    const limited=await rateLimitDecision(env,"vip-showcase-ip",request.headers.get("CF-Connecting-IP")||"unknown",60,60);
+    if(limited)return limited;
+    const showcase=vipShowcase();
+    const heroes=showcase.heroes.map(({name,title,skill,skillPower,vipTier,status})=>({name,title,skill,skillPower,vipTier,status}));
+    const equipment=showcase.equipment.map(({name,bonus,percentStats,vipTier,status})=>({name,bonus,percentStats,vipTier,status}));
+    return json({purchaseAvailable:false,heroes,equipment});
+  }
   if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
   if(url.pathname.startsWith("/api/account/"))return await handlePlayerAccountRoute(request,env,{json,readBody,gameIdentity,rateLimitDecision});
   // Fail closed for NEW sales; existing signed provider webhooks still reconcile.
@@ -2965,17 +2958,21 @@ async function handleFetch(request,env){
     if(!env.SESSION_SECRET)return json({error:"Sessão indisponível."},503);
     const playerId=await gameIdentity(request,env);
     if(!playerId)return json({error:"Sessão do jogador inválida."},401);
-    const limited=await rateLimitDecision(env,"purchase-request-player",playerId,5,3600);
-    if(limited)return limited;
     const body=await readBody(request,8192);
     if(body.__bodyError)return json({error:"Solicitação inválida."},400);
     const kind=String(body.kind||""),itemId=Number(body.itemId),requestKey=String(body.requestKey||"");
     if(!Number.isSafeInteger(itemId)||itemId<1||!requestKey||!/^[a-zA-Z0-9_-]{12,64}$/.test(requestKey)||!["vip_package","skin"].includes(kind))return json({error:"Pacote ou solicitação inválida."},400);
+    const limited=await rateLimitDecision(env,"purchase-request-player",playerId,5,3600);
+    if(limited)return limited;
     const requestedPaymentMethod=String(body.paymentMethod||"mercadopago_link");
-    if(!["mercadopago_link","manual_whatsapp","pix"].includes(requestedPaymentMethod))return json({error:"Método de pagamento inválido."},400);
+    // Canais manuais/legados fora do caminho de venda: so checkout vinculado
+    // ao pedido (Mercado Pago) ou Pix com conciliacao bancaria (Nubank).
+    if(!["mercadopago_link","pix"].includes(requestedPaymentMethod))return json({error:"Método de pagamento inválido."},400);
+        if(body.ageConfirmed!==true||body.termsAccepted!==true)
+      return json({error:"Confirme a maioridade e aceite os termos de compra para concluir.",code:"AGE_CONFIRMATION_REQUIRED"},400);
     if(requestedPaymentMethod==="pix" && !nubankPixReady(env))return json({error:"O Pix Nubank ainda não está habilitado para pedidos.",code:"NUBANK_PIX_NOT_CONFIGURED"},503);
     if(requestedPaymentMethod==="mercadopago_link"&&(env.MP_PAYMENTS_ENABLED!=="true"||!env.MP_ACCESS_TOKEN||!env.MP_WEBHOOK_SECRET))return json({error:"O checkout Mercado Pago ainda não está habilitado para pedidos.",code:"MP_NOT_CONFIGURED"},503);
-    const paymentMethod=requestedPaymentMethod==="mercadopago_link"?"mercadopago_link":requestedPaymentMethod==="pix"?"pix":"manual";
+    const paymentMethod=requestedPaymentMethod;
     const paymentReference=null;
     const player=await env.DB.prepare("SELECT id,name,player_id FROM players WHERE player_id=?").bind(playerId).first();
     if(!player)return json({error:"Jogador não encontrado."},404);
@@ -2983,7 +2980,7 @@ async function handleFetch(request,env){
     if(!kingdom)return json({error:"Reino não encontrado."},404);
     const item=kind==="vip_package"
       ?await env.DB.prepare("SELECT id,name,price_brl,gems FROM vip_packages WHERE id=?").bind(itemId).first()
-      :await env.DB.prepare(`SELECT id,name,price_brl FROM skins WHERE id=? AND id IN (SELECT id FROM skins WHERE name IN (${PAID_SKIN_NAME_PLACEHOLDERS}))`).bind(itemId,...PAID_CASTLE_SKIN_NAMES).first();
+      :await env.DB.prepare(`SELECT id,name,price_brl FROM skins WHERE id=? AND name IN (${PAID_SKIN_NAME_PLACEHOLDERS})`).bind(itemId,...PAID_CASTLE_SKIN_NAMES).first();
     if(!item)return json({error:kind==="skin"?"Esta skin está bloqueada para uma atualização futura.":"Produto não encontrado no catálogo."},404);
     const levelPack=kind==="vip_package"?getLevelPackByName(item.name):null;
     if(levelPack){
@@ -3051,12 +3048,12 @@ async function handleFetch(request,env){
     try{
       const statement=dailyPurchase
         ?env.DB.prepare(
-          "INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot) " +
-          "SELECT ?,?,?,?,?,?,'BRL',?,?,?,?,? WHERE NOT EXISTS (" +
+          "INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot,age_confirmed_at,terms_version) " +
+          "SELECT ?,?,?,?,?,?,'BRL',?,?,?,?,?,CURRENT_TIMESTAMP,'2026-12-10' WHERE NOT EXISTS (" +
           "SELECT 1 FROM purchase_requests WHERE player_id=? AND product_kind='vip_package' AND product_id=? " +
           "AND status='approved' AND COALESCE(reviewed_at,created_at)>=datetime('now','-24 hours'))"
         ).bind(player.id,kingdom.id,kind,item.id,item.name,chargedPriceBrl,Number(item.gems||0),paymentMethod,paymentReference,requestKey,promoSnapshotJson,player.id,item.id)
-        :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?,?)")
+        :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot,age_confirmed_at,terms_version) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?,?,CURRENT_TIMESTAMP,'2026-12-10')")
           .bind(player.id,kingdom.id,kind,item.id,item.name,chargedPriceBrl,kind==="vip_package"?Number(item.gems||0):0,paymentMethod,paymentReference,requestKey,promoSnapshotJson);
       const inserted=await statement.run();
       if(dailyPurchase&&!inserted.meta?.changes)return json({error:"Este pacote já foi adquirido nas últimas 24 horas. Cada categoria pode ser comprada novamente após 24 horas do último pagamento confirmado.",code:"DAILY_PACKAGE_LIMIT"},409);
@@ -3076,7 +3073,7 @@ async function handleFetch(request,env){
       throw error;
     }
     const created=await env.DB.prepare("SELECT id,status,product_name,price_brl,currency,payment_method,payment_reference,created_at FROM purchase_requests WHERE player_id=? AND request_key=?").bind(player.id,requestKey).first();
-    return json({success:true,request:created,message:paymentMethod==="mercadopago_link"?"Pedido registrado. Finalize o pagamento no checkout seguro.":paymentMethod==="pix"?"Pedido Pix Nubank registrado e ainda não pago. Solicite cobrança no suporte e aguarde a conciliação bancária.":"Pedido registrado para conferência manual."},201);
+    return json({success:true,request:created,message:paymentMethod==="mercadopago_link"?"Pedido registrado. Finalize o pagamento no checkout seguro.":"Pedido Pix Nubank registrado e ainda não pago. Aguarde a conciliação bancária para a entrega."},201);
   }
   // Pacote de Boas-Vindas de Izzy + Aurora dos Fundadores (migração 0060).
   // Grátis, nunca vendido; elegibilidade e expiração no servidor.
@@ -3392,7 +3389,7 @@ async function handleFetch(request,env){
               for(const row of rows.results||[])addResult({type:"territory",name:row.name,terrain:row.terrain});
             }
           if((kind==="all"||kind==="skins")&&(!hasType("skin")||!entitySubstringAvailable||needsShortUnicodeFallback)){
-              const rows=await env.DB.prepare(`SELECT name FROM skins WHERE id IN (SELECT id FROM skins WHERE name IN (${PAID_SKIN_NAME_PLACEHOLDERS})) AND name LIKE ? ESCAPE '!' COLLATE NOCASE ORDER BY id LIMIT ?`).bind(...PAID_CASTLE_SKIN_NAMES,pattern,categoryLimit).all();
+              const rows=await env.DB.prepare(`SELECT name FROM skins WHERE name IN (${PAID_SKIN_NAME_PLACEHOLDERS}) AND name LIKE ? ESCAPE '!' COLLATE NOCASE ORDER BY id LIMIT ?`).bind(...PAID_CASTLE_SKIN_NAMES,pattern,categoryLimit).all();
               for(const row of rows.results||[])addResult({type:"skin",name:row.name,description:"Skin cosmética"});
             }
         }
@@ -3600,7 +3597,8 @@ async function handleFetch(request,env){
     }
     if(url.pathname==="/api/admin/purchase-requests"){
       const rows=await env.DB.prepare("SELECT r.id,r.product_kind,r.product_name,r.price_brl,r.currency,r.gems_amount,r.payment_method,r.payment_reference,r.mp_order_id,r.mp_payment_status,r.status,r.created_at,p.player_id,p.name AS player_name,k.kingdom_name FROM purchase_requests r JOIN players p ON p.id=r.player_id JOIN kingdoms k ON k.id=r.kingdom_id WHERE r.status='pending' ORDER BY r.created_at ASC LIMIT 100").all();
-      return json({requests:rows.results||[]});
+      const reversals=await env.DB.prepare("SELECT id,provider_order_id,request_id,support_order_id,kind,amount_cents,gems_debited,gems_shortfall,status_detail,created_at,revoked_at FROM payment_reversals ORDER BY created_at DESC LIMIT 100").all().then(res=>res.results||[]).catch(()=>[]);
+    return json({requests:rows.results||[],reversals});
     }
     if(url.pathname==="/api/admin/purchase-requests/review"){
       const id=Number(body.requestId),decision=String(body.decision||"");
@@ -3676,7 +3674,7 @@ async function handleFetch(request,env){
     if(url.pathname==="/api/admin/unlock-skin"){
       const id=String(body.playerId||"").trim(),name=String(body.skin||"").trim();if(!id||!name)return json({error:"Informe o ID do jogador e a skin."},400);
       const player=await env.DB.prepare("SELECT id FROM players WHERE player_id=?").bind(id).first();if(!player)return json({error:"Jogador não encontrado."},404);
-      const skin=await env.DB.prepare(`SELECT id FROM skins WHERE name=? AND id IN (SELECT id FROM skins WHERE name IN (${PAID_SKIN_NAME_PLACEHOLDERS}))`).bind(name,...PAID_CASTLE_SKIN_NAMES).first();if(!skin)return json({error:"Skin não cadastrada ou bloqueada na edição inicial."},404);
+      const skin=await env.DB.prepare(`SELECT id FROM skins WHERE name=? AND name IN (${PAID_SKIN_NAME_PLACEHOLDERS})`).bind(name,...PAID_CASTLE_SKIN_NAMES).first();if(!skin)return json({error:"Skin não cadastrada ou bloqueada na edição inicial."},404);
       await env.DB.prepare("INSERT OR IGNORE INTO player_skins(player_id,skin_id) VALUES(?,?)").bind(player.id,skin.id).run();return json({success:true,message:"Skin liberada para o jogador."});
     }
     if(url.pathname==="/api/admin/vip-packages"){

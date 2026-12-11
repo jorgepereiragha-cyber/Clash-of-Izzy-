@@ -17,8 +17,9 @@ test("purchase requests require a valid player session and a stable idempotency 
   assert.ok(worker.includes("const keyed=await env.DB.prepare"), "key lookup must precede pending-product shortcut");
   assert.ok(worker.includes("SELECT id,status,product_name,price_brl,payment_method,mp_order_id,mp_checkout_url FROM purchase_requests"));
   assert.ok(worker.includes("payment_method,payment_reference,request_key"));
-  assert.ok(worker.includes('["mercadopago_link","manual_whatsapp","pix"].includes(requestedPaymentMethod)'));
-  assert.ok(worker.includes('requestedPaymentMethod==="pix"?"pix":"manual"'));
+  assert.ok(worker.includes('["mercadopago_link","pix"].includes(requestedPaymentMethod)'));
+  assert.ok(!worker.includes("manual_whatsapp"), "canal manual fora do caminho de venda");
+  assert.ok(worker.includes("AGE_CONFIRMATION_REQUIRED"));
 });
 
 test("Master approval queue is protected by admin session and grants packages only once", async () => {
@@ -53,7 +54,7 @@ test("official store creates an auditable per-order Mercado Pago checkout", asyn
   assert.ok(arena.includes("Pedido #"));
   assert.ok(arena.includes("paymentMethod"));
   assert.ok(arena.includes("mercadopago_link"));
-  assert.ok(arena.includes("body:JSON.stringify({kind,itemId:item.id,requestKey:crypto.randomUUID(),paymentMethod})"));
+  assert.ok(arena.includes("body:JSON.stringify({kind,itemId:item.id,requestKey:crypto.randomUUID(),paymentMethod,ageConfirmed:true,termsAccepted:true})"));
   assert.ok(arena.includes("const requestId=Number(requestData.request?.id)"));
   assert.ok(arena.includes("body:JSON.stringify({requestId})"));
   assert.ok(arena.includes("checkoutUrl.protocol!=='https:'"));
@@ -61,7 +62,7 @@ test("official store creates an auditable per-order Mercado Pago checkout", asyn
   assert.ok(arena.includes("API_BASE+'/store/checkout'"));
   assert.ok(arena.includes("checkout.checkoutUrl"));
   assert.ok(arena.includes("API_BASE+'/store/purchase-request'"));
-  assert.ok(arena.includes("https://wa.me/"), "WhatsApp remains available for support, not automatic payment");
+  assert.ok(!arena.includes("https://wa.me/"), "WhatsApp fora do caminho de venda");
   assert.ok(arena.includes("Number(item.gems||0).toLocaleString('pt-BR')+' diamantes após confirmação'"));
   assert.ok(arena.includes("Skin de castelo · Ataque +"));
   assert.ok(arena.includes("defense_bonus_percent"));
@@ -70,7 +71,9 @@ test("official store creates an auditable per-order Mercado Pago checkout", asyn
   assert.doesNotMatch(arena, /paymentMethod:'manual_whatsapp'/);
   assert.ok(arena.includes('<option value="pix" disabled>'));
   assert.doesNotMatch(arena, /<option\\b[^>]*value=["'](?:bank_transfer|manual)["']/i);
-  assert.ok(arena.includes('id="whatsapp"'));
+  assert.ok(!arena.includes('id="whatsapp"'));
+  assert.ok(arena.includes('id="ageTermsConfirm"'));
+  assert.ok(arena.includes('/termos.html') && arena.includes('/reembolso.html') && arena.includes('/privacidade.html'));
 });
 
 test("purchase schema restricts products, states, payment methods and duplicate requests", async () => {

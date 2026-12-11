@@ -26,7 +26,7 @@ test("native loading and recovery use Clash of Izzy without changing the Android
 test("the realm and event labels change without renaming persisted game keys",()=>{
  assert.match(read("realm-progression.js"),/"Clash of Izzy • Origem","Clash of Izzy • Fronteira","Clash of Izzy • Ascensão"/);
  assert.match(read("daily-event-calendar.js"),/\["supremacia_eldoria","Supremacia do Reino","pve_boss_defeated",5\]/);
- assert.match(read("worker.js"),/coroa_izzy:\{name:"Coroa Real"/);
+ assert.match(read("equipment-catalog.js"),/coroa_izzy:\{name:"Coroa Real"/);
  assert.match(read("hero-expansion.js"),/"key": "eldoria_white_01"/);
  assert.doesNotMatch(read("world-map.js"),/mundo principal de Eldoria/);
 });

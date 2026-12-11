@@ -77,3 +77,16 @@ export function levelPackGrantStatements(db, requestId, productId, pack) {
       pack.resources.iron, pack.resources.gold, requestId)
   ];
 }
+
+// Revogacao por estorno/chargeback confirmado; debitos limitados ao saldo.
+export function levelPackRevokeStatements(db, requestId, pack, gateSql, gateBinds) {
+  return [
+    db.prepare(
+      "UPDATE kingdoms SET wood=MAX(wood-?,0),food=MAX(food-?,0),stone=MAX(stone-?,0),iron=MAX(iron-?,0),gold=MAX(gold-?,0),updated_at=CURRENT_TIMESTAMP " +
+      "WHERE id=(SELECT kingdom_id FROM level_pack_claims WHERE request_id=?) AND " + gateSql
+    ).bind(pack.resources.wood, pack.resources.food, pack.resources.stone,
+      pack.resources.iron, pack.resources.gold, requestId, ...gateBinds),
+    db.prepare("DELETE FROM level_pack_claims WHERE request_id=? AND " + gateSql)
+      .bind(requestId, ...gateBinds)
+  ];
+}

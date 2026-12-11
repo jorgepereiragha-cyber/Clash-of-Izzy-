@@ -164,3 +164,105 @@ body .norse-skins .norse-skin-card .skin-rarity{color:#f6d692}
 @media(prefers-reduced-motion:reduce){
   .hero-roster-card,.equipment-tier-card,.market-card,.pantheon-relic-card{transition:none!important;animation:none!important}
 }
+
+/* #839 — acabamento premium compartilhado: somente apresentação.
+   A arte existente é preservada; nenhuma compra, bônus ou nível é concedido. */
+.mobile-equipment-container .hero-roster-card{
+  grid-template-columns:minmax(100px,36%) minmax(0,1fr);
+  align-items:start;
+  border-radius:6px;
+}
+.mobile-equipment-container .hero-roster-card .hero-roster-portrait{
+  width:100%;max-width:100%;min-width:0;aspect-ratio:2/3;
+  border-radius:4px;object-fit:cover;object-position:center 25%;
+}
+.mobile-equipment-container .hero-roster-card .hero-roster-name{overflow-wrap:anywhere}
+.mobile-equipment-container .hero-roster-card .hero-roster-stats span{min-width:0;overflow-wrap:anywhere}
+.mobile-equipment-container .equipment-tier-card,
+.mobile-equipment-container .pantheon-relic-card,
+body .norse-skins .norse-skin-card{
+  border-radius:6px;box-shadow:inset 0 1px #ffffff15,0 6px 16px #0004;
+}
+.mobile-equipment-container .equipment-tier-card .legendary-gear-art{
+  width:min(100%,112px);padding:5px;border-radius:5px;
+  border-color:var(--gear-accent,#f4ca72);
+  background:radial-gradient(ellipse at 50% 30%,#66502a,#251f21 62%,#11151d);
+}
+.mobile-equipment-container .pantheon-relic-card .pantheon-relic-art{
+  width:min(100%,96px);height:auto;aspect-ratio:1;
+}
+.goat23-market #hero-shop .market-portrait{
+  width:min(100%,148px);height:auto;aspect-ratio:2/3;
+  object-fit:cover;object-position:center 25%;
+  border:1px solid #a78a56;border-radius:4px;align-self:center;
+}
+.goat23-market #hero-shop .market-card[data-hero-rarity="gold"] .market-portrait{border-color:#f4cc79}
+.goat23-market #hero-shop .market-card[data-hero-rarity="purple"] .market-portrait{border-color:#c498f6}
+#vip-shop{
+  border:1px solid #ad8950;
+  border-radius:8px;background:linear-gradient(155deg,#292a30,#141b25 65%,#10151d);
+}
+#vip-shop .section-heading{
+  min-height:clamp(150px,28vw,230px);padding:18px;
+  box-sizing:border-box;border:1px solid #a88a52;border-radius:5px;
+  background:linear-gradient(90deg,#10151ef5 0%,#10151ec7 42%,#10151e33 100%),url('/assets/art/izzy-banner-loja-vip-herois.webp') center 38%/cover no-repeat;
+  flex-wrap:wrap;
+}
+#vip-shop .section-heading h2{font-size:clamp(24px,5vw,34px);color:#ffe1a2}
+#vip-shop .section-heading p{color:#f1e9d9;text-shadow:0 1px 3px #000}
+#vip-shop .vip-seal{
+  display:inline-flex;align-items:center;align-self:flex-start;
+  padding:6px 10px;border:1px solid #a88a52;border-radius:4px;
+  color:#f6e1b2;background:#201e1b;font-size:12px;font-weight:700;line-height:1.35;
+  max-width:100%;overflow-wrap:anywhere;
+}
+#vip-catalog .vip-showcase-card{
+  min-width:0;border:1px solid #ac8b54;border-radius:5px;
+  background:radial-gradient(ellipse at 50% 0%,#57432955,transparent 65%),linear-gradient(150deg,#292c35,#151a24);
+  box-shadow:inset 0 1px #ffffff15,0 5px 14px #0004;
+}
+#vip-catalog .vip-showcase-card h3{font-size:16px;overflow-wrap:anywhere}
+#vip-catalog .vip-showcase-card p{font-size:13px;color:#e0e4eb;overflow-wrap:anywhere}
+#vip-catalog .vip-showcase-card .vip-seal{margin-top:auto}
+#vip-catalog .vip-showcase-card img{
+  display:block;max-width:100%;width:100%;height:auto;aspect-ratio:4/3;
+  object-fit:contain;border:1px solid #a88a52;border-radius:4px;background:#111722;
+}
+#vip-catalog .vip-showcase-card[data-category="heroes"] img{aspect-ratio:2/3;object-fit:cover;object-position:center 25%}
+@media(max-width:440px){
+  .mobile-equipment-container .hero-roster-card{grid-template-columns:minmax(88px,34%) minmax(0,1fr)}
+  #vip-shop .section-heading{padding:12px;background-position:center,right center}
+  #vip-catalog{grid-template-columns:minmax(0,1fr)}
+}
+
+/* Ficha imersiva, sem transações: usa somente os dados já renderizados. */
+.hero-roster-inspect,.hero-detail-close{
+  min-height:44px;padding:9px 12px;border:1px solid #bb985a;border-radius:5px;
+  background:#30281e;color:#ffe6b7;font:inherit;font-weight:700;cursor:pointer;
+}
+.hero-roster-inspect{display:block;width:100%;margin-top:7px}
+.hero-roster-inspect:focus-visible,.hero-detail-close:focus-visible{outline:3px solid #ffe5a5;outline-offset:2px}
+.hero-detail-dialog{
+  box-sizing:border-box;width:min(100%,760px);max-width:100%;max-height:100%;
+  margin:auto;padding:clamp(12px,3vw,24px);overflow:auto;overscroll-behavior:contain;
+  border:1px solid #b99a60;border-radius:8px;
+  background:radial-gradient(ellipse at 50% 0%,#3a372c,#121923 72%);color:#f8f1df;
+}
+.hero-detail-dialog::backdrop{background:#070b12d9}
+.hero-detail-dialog .hero-detail-close{display:block;margin:0 0 12px auto}
+.hero-detail-dialog .hero-roster-portrait{
+  display:block;width:min(100%,300px);height:auto;aspect-ratio:2/3;
+  margin:0 auto 16px;object-fit:cover;object-position:center 25%;
+  border:2px solid #b99a60;border-radius:5px;
+}
+.hero-detail-dialog[data-hero-rarity="purple"] .hero-roster-portrait{border-color:#cb9cff}
+.hero-detail-dialog[data-hero-rarity="gold"] .hero-roster-portrait{border-color:#f8d987}
+.hero-detail-dialog[data-hero-rarity="blue"] .hero-roster-portrait{border-color:#6dbcf9}
+.hero-detail-dialog .hero-roster-copy{gap:8px}
+.hero-detail-dialog .hero-roster-name{font-size:clamp(22px,5vw,30px)}
+.hero-detail-dialog .hero-roster-copy p,.hero-detail-dialog .hero-roster-meta,.hero-detail-dialog .hero-roster-stats{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.hero-detail-dialog .hero-roster-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:440px){
+  .hero-detail-dialog{width:100%;height:100%;max-height:100%;border-radius:0}
+  .hero-detail-dialog .hero-roster-portrait{width:min(100%,230px)}
+}

@@ -2,10 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {enhancedStats} from "../equipment-enhancement.js";
+import {EQUIPMENT_CATALOG as data} from "../equipment-catalog.js";
 test("legendary primary attributes and all equipment levels are bounded and monotonic",async()=>{
- const w=await readFile(new URL("../worker.js",import.meta.url),"utf8");
- // The catalogue is a trusted static literal in the checked-out code, not user input.
- const data=new Function(w.slice(w.indexOf("const EQUIPMENT_CATALOG="),w.indexOf("const EQUIPMENT_PROGRESSION="))+";return EQUIPMENT_CATALOG;")();
  assert.equal(Object.keys(data).length,21);
  const max=k=>enhancedStats(data[k],data[k].maxLevel,10);
  assert.ok(max("coroa_izzy").defense>=max("runic_helm").defense);
