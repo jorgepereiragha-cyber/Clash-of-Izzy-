@@ -2,8 +2,13 @@
 // ordem enviada: quartéis, principais, internos e recursos/muralha.
 // Cada edifício liga ao sistema que já existe no jogo (sem duplicar); os que
 // ainda não têm sistema próprio entram como proposta rotulada, sem bônus
-// aplicado e sem cobrança. As folhas de arte (sheet_01..04) não vieram com
-// o manifesto: arte em produção até Jorge enviar as imagens para recorte.
+// aplicado e sem cobrança. Folha de 16 edifícios isométricos pintados
+// enviada por Jorge em 10/12/2026 foi recortada limpa (fundo transparente,
+// sem texto/marca) e mapeada por identidade visual: 14 edifícios do
+// manifesto com arte; hospital, taverna, fazenda, serraria, mina de ferro
+// e mina de mitril seguem "arte em produção". As 2 sobras da folha (castelo
+// de bandeiras e muralha com balista) foram para a vitrine VIP somente
+// leitura (VIP_BUILDING_SKINS em vip-shop-catalog.js), sem duplicar sistema.
 import { BUILDING_CATALOG, buildingUpgradeCost } from "./castle-catalog.js";
 
 export const CITY_BUILDING_SHEETS = Object.freeze([
@@ -13,8 +18,28 @@ export const CITY_BUILDING_SHEETS = Object.freeze([
   Object.freeze({ id: "sheet_04_recursos_muralha", title: "Recursos e muralha", grid: Object.freeze([2, 3]), artFile: "sheet_04_recursos_muralha.jpg" }),
 ]);
 
+
+// Arte pintada recortada da folha de 16 edifícios (grade 4x4) enviada por
+// Jorge; mapeamento por identidade visual, sem inventar bônus.
+export const CITY_BUILDING_ART = Object.freeze({
+  infantry_barracks: "/assets/art/buildings/izzy-edificio-quartel-infantaria.webp",
+  cavalry_stables: "/assets/art/buildings/izzy-edificio-estabulo-cavalaria.webp",
+  archery_range: "/assets/art/buildings/izzy-edificio-campo-arquearia.webp",
+  siege_workshop: "/assets/art/buildings/izzy-edificio-oficina-cerco.webp",
+  academy: "/assets/art/buildings/izzy-edificio-academia.webp",
+  traveling_merchant: "/assets/art/buildings/izzy-edificio-mercador-viajante.webp",
+  dragon_lair: "/assets/art/buildings/izzy-edificio-covil-dragoes.webp",
+  hall_of_war: "/assets/art/buildings/izzy-edificio-salao-guerra.webp",
+  embassy: "/assets/art/buildings/izzy-edificio-embaixada.webp",
+  blacksmith: "/assets/art/buildings/izzy-edificio-forja.webp",
+  watchtower: "/assets/art/buildings/izzy-edificio-torre-vigia.webp",
+  storehouse: "/assets/art/buildings/izzy-edificio-armazem.webp",
+  city_wall_gate: "/assets/art/buildings/izzy-edificio-muralha-portao.webp",
+  crystal_spire: "/assets/art/buildings/izzy-edificio-torre-cristal.webp",
+});
+
 const b = (sheet, cell, id, name, footprint, anchor, system, status, role, extra = {}) =>
-  Object.freeze({ sheet, cell: Object.freeze(cell), id, name, footprint: Object.freeze(footprint), anchor: Object.freeze(anchor), system, status, role, art: "em produção", ...extra });
+  Object.freeze({ sheet, cell: Object.freeze(cell), id, name, footprint: Object.freeze(footprint), anchor: Object.freeze(anchor), system, status, role, art: CITY_BUILDING_ART[id] || "em produção", ...extra });
 
 export const CITY_BUILDINGS_MANIFEST = Object.freeze([
   // Folha 01 — quartéis de treino por tipo de tropa (sistemas já ativos).
@@ -154,7 +179,9 @@ export function cityBuildingsView() {
       training: CITY_BUILDINGS_MANIFEST.filter((i) => i.trainingBranch).length,
       evolutionLevels: 30, evolutionPrestige: 7,
       evolutionActive: CITY_BUILDINGS_MANIFEST.filter((i) => CITY_BUILDINGS_EVOLUTION[i.id].levelsStatus === "ativo").length,
+      artApplied: CITY_BUILDINGS_MANIFEST.filter((i) => i.art !== "em produção").length,
+      artPending: CITY_BUILDINGS_MANIFEST.filter((i) => i.art === "em produção").length,
     },
-    artPending: CITY_BUILDING_SHEETS.map((s) => s.artFile),
+    artPending: CITY_BUILDINGS_MANIFEST.filter((i) => i.art === "em produção").map((i) => i.id),
   };
 }

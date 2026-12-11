@@ -136,6 +136,13 @@ export const VIP_CELESTIAL_CASTLE_ART = Object.freeze({
   celestial_castelo_p7_svip: "/assets/art/castle/izzy-castelo-celestial-p7-svip.webp",
 });
 
+
+// Sobras da folha de edifícios pintados: skins VIP somente leitura.
+export const VIP_BUILDING_SKIN_ART = Object.freeze({
+  edificio_castelo_bandeiras: "/assets/art/buildings/izzy-edificio-castelo-bandeiras-vip.webp",
+  edificio_muralha_balista: "/assets/art/buildings/izzy-edificio-muralha-balista-vip.webp",
+});
+
 export const VIP_EPIC_SLOT_ART = Object.freeze({
   weapon: VIP_EPIC_EQUIPMENT_ART.epic_arma,
   helmet: VIP_EPIC_EQUIPMENT_ART.epic_elmo,
@@ -484,6 +491,27 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     celestial.append(card);
+  }
+
+
+  const buildingSkins = section(root, "vip-building-skins", "Skins de edifício VIP", "Sobras da folha de edifícios pintados com arte própria · preço em Diamantes como proposta · bônus % desenhados dentro dos tetos reais, sem poder aplicado até os gates.");
+  for (const item of view.buildingSkins || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(VIP_BUILDING_SKIN_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-celestial-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      chip(item.category, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", "ATQ " + formatPercent(item.bonuses.attackPercent) + " · DEF " + formatPercent(item.bonuses.defensePercent) + " · Vida " + formatPercent(item.bonuses.healthPercent) + " · Crítico " + formatPercent(item.bonuses.criticalChancePercent) + " · desenhado, aguardando homologação"),
+      el("p", "", item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · sem poder aplicado e sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    buildingSkins.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");

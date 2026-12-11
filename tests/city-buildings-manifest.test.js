@@ -19,7 +19,7 @@ test("manifesto: 20 edifícios na ordem das 4 folhas, sem duplicar sistema", () 
   assert.equal(new Set(systems).size, systems.length, "nenhum sistema duplicado");
   for (const item of CITY_BUILDINGS_MANIFEST) {
     assert.match(item.name, /de Eldoria$/, item.id);
-    assert.equal(item.art, "em produção", item.id);
+    assert.ok(item.art === "em produção" || item.art.startsWith("/assets/art/buildings/izzy-edificio-"), item.id);
     if (item.status === "ativo") {
       assert.ok(item.system in CITY_FOOTPRINTS || item.system in SPECIAL_CITY_CATALOG, item.id + " -> " + item.system);
     } else {
@@ -55,5 +55,5 @@ test("ligação cidade/cache: painel na ordem, arte em produção, sem cobrança
   const version = Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]);
   assert.ok(version >= 159, "cache v159 ou acima: " + version);
   assert.deepEqual(cityBuildingsView().artPending,
-    ["sheet_01_quarteis.jpg", "sheet_02_principais.jpg", "sheet_03_internos.jpg", "sheet_04_recursos_muralha.jpg"]);
+    ["hospital", "wishing_well_tavern", "farm", "sawmill", "iron_mine", "mithril_mine"]);
 });

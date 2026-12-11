@@ -348,6 +348,18 @@ export const VIP_CELESTIAL_PALADIN = Object.freeze([
   { id: "celestial_asa_t7_svip", category: "Asas Celestiais", tier: "T7 SVIP", name: "Asas Eternas Celestiais SVIP", title: "Skin SVIP de asas · Clash of Izzy Oficial", rarity: "gold", vipTier: 6, gemPrice: 24000, source: "proposta", offsetY: -165, bonuses: Object.freeze({ attackPercent: 1.7, defensePercent: 0, healthPercent: 0, criticalChancePercent: 0, marchSpeedPercent: 0.8 }), unlocks: "Visual máximo das asas eternas no perfil e nas marchas; arte em produção, bônus desenhado, aguardando homologação" },
 ]);
 
+
+// Sobras da folha de 16 edifícios pintados enviada por Jorge em 10/12/2026:
+// castelo de bandeiras e muralha com balista não têm edifício próprio no
+// manifesto, então entram como skins de edifício na vitrine somente leitura,
+// preço em Diamantes como proposta, bônus % desenhados dentro dos tetos
+// reais (ATQ/DEF 2,5% · Vida 2% · Crítico 0,75%), sem poder aplicado nem
+// botão de compra até os gates.
+export const VIP_BUILDING_SKINS = Object.freeze([
+  { id: "edificio_castelo_bandeiras", name: "Castelo das Bandeiras de Eldoria", title: "Skin VIP de castelo · Clash of Izzy Oficial", category: "Skin de edifício", rarity: "purple", vipTier: 5, gemPrice: 14000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.2, defensePercent: 1.8, healthPercent: 1, criticalChancePercent: 0.3 }), unlocks: "Visual do castelo de bandeiras vermelhas na cidade e no mapa, sem substituir o castelo nem a escada celestial P1–P7; bônus desenhado, aguardando homologação" },
+  { id: "edificio_muralha_balista", name: "Muralha da Balista de Eldoria", title: "Skin VIP de muralha · Clash of Izzy Oficial", category: "Skin de edifício", rarity: "purple", vipTier: 4, gemPrice: 11000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.8, defensePercent: 2, healthPercent: 0.8, criticalChancePercent: 0.2 }), unlocks: "Visual da muralha com balista na defesa da cidade, sem duplicar o sistema da muralha e portão; bônus desenhado, aguardando homologação" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -487,6 +499,7 @@ export function vipShopView() {
     epicEquipment: VIP_EPIC_EQUIPMENT,
     abyssCollection: VIP_ABYSS_COLLECTION,
     celestialPaladin: VIP_CELESTIAL_PALADIN,
+    buildingSkins: VIP_BUILDING_SKINS,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -505,6 +518,7 @@ export function vipShopView() {
       epicEquipment: VIP_EPIC_EQUIPMENT.length,
       abyssCollection: VIP_ABYSS_COLLECTION.length,
       celestialPaladin: VIP_CELESTIAL_PALADIN.length,
+      buildingSkins: VIP_BUILDING_SKINS.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),
