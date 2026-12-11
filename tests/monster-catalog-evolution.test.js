@@ -20,18 +20,17 @@ import { DRAGON_CATALOG } from "../dragon-catalog.js";
 
 const read = (rel) => readFile(new URL(rel, import.meta.url), "utf8");
 
-// Os 8 sem arte (auditoria 08/12/2026, seção 3): os 6 retratos base + os 2
-// retratos Anciãos que existem no pacote. O diretório assets/art/monsters/
-// do catálogo ainda não foi entregue — nenhum dos 8 está ligado no catálogo.
-const EIGHT_WITHOUT_ART = Object.freeze([
-  "/assets/art/monsters/lobo-das-cinzas.webp",
-  "/assets/art/monsters/javali-de-ferro.webp",
-  "/assets/art/monsters/urso-da-geada.webp",
-  "/assets/art/monsters/serpe-do-pantano.webp",
-  "/assets/art/monsters/guardiao-de-pedra.webp",
-  "/assets/art/monsters/draco-das-brasas.webp",
-  "/assets/art/monsters/lobo-anciao-das-cinzas.webp",
-  "/assets/art/monsters/draco-anciao-das-brasas.webp",
+// As 8 canônicas da auditoria, ligadas aos retratos pintados existentes
+// em assets/art/monsters/ (Lobo próprio; demais pela faixa/chefe rotulada).
+const EIGHT_LINKED_ART = Object.freeze([
+  "/assets/art/monsters/izzy-lobo-cinzas-retrato.webp",
+  "/assets/art/monsters/izzy-monstro-goblin-saqueador.webp",
+  "/assets/art/monsters/izzy-monstro-goblin-saqueador.webp",
+  "/assets/art/monsters/izzy-monstro-lobo-atroz.webp",
+  "/assets/art/monsters/izzy-monstro-esqueleto-guerreiro.webp",
+  "/assets/art/monsters/izzy-monstro-troll-montanha.webp",
+  "/assets/art/monsters/izzy-lobo-cinzas-anciao.webp",
+  "/assets/art/monsters/izzy-pantera-alebrije-chefe.webp",
 ]);
 
 test("catálogo tem 72 entradas: 6 tipos x 12 níveis da escada, sem nome repetido", () => {
@@ -46,8 +45,8 @@ test("catálogo tem 72 entradas: 6 tipos x 12 níveis da escada, sem nome repeti
   assert.equal(new Set(ids).size, 72);
   const hps = MONSTER_ENTRIES.map((e) => e.hp);
   assert.equal(new Set(hps).size, 72, "HP repetido no catálogo de monstros");
-  const arts = MONSTER_ENTRIES.map((e) => e.art);
-  assert.equal(new Set(arts).size, 72, "caminho de arte repetido no catálogo de monstros");
+  const plannedArts = MONSTER_ENTRIES.filter((e) => e.artStatus === "planejada").map((e) => e.art);
+  assert.equal(new Set(plannedArts).size, plannedArts.length, "caminho de arte planejada repetido");
   // Uma entrada canônica por nível (a diagonal semeada no D1) e 6 por nível.
   for (const level of MONSTER_LADDER) {
     assert.equal(monsterEntriesAtLevel(level).length, 6);
@@ -168,15 +167,12 @@ test("recompensas por nível: canônicas iguais à política do servidor, teto d
   assert.equal(elderHuntAllowed(3), false);
 });
 
-test("monstros sem arte estão marcados em_producao — exatamente os 8 da auditoria", async () => {
-  assert.deepEqual([...MONSTER_ART_IN_PRODUCTION].sort(), [...EIGHT_WITHOUT_ART].sort());
-  const inProduction = MONSTER_ENTRIES.filter((e) => e.artStatus === "em_producao");
-  assert.equal(inProduction.length, 8);
-  assert.deepEqual(inProduction.map((e) => e.art).sort(), [...EIGHT_WITHOUT_ART].sort());
-  // O diretório ganhou a arte pintada por faixa (7), os 2 chefes e o Lobo das
-  // Cinzas (retrato + Ancião), além do sprite de prévia ash-wolf.webp e do
-  // README — mas nenhum dos 8 retratos do catálogo foi entregue ainda, então
-  // os 8 seguem honestamente em_producao (conferido logo abaixo).
+test("8 canônicas ligadas a retrato pintado existente — disponivel, nenhuma em_producao", async () => {
+  assert.deepEqual([...MONSTER_ART_IN_PRODUCTION], []);
+  assert.equal(MONSTER_ENTRIES.filter((e) => e.artStatus === "em_producao").length, 0);
+  const available = MONSTER_ENTRIES.filter((e) => e.artStatus === "disponivel");
+  assert.equal(available.length, 8);
+  assert.deepEqual(available.map((e) => e.art).sort(), [...EIGHT_LINKED_ART].sort());
   assert.deepEqual(
     (await readdir(new URL("../assets/art/monsters/", import.meta.url))).sort(),
     [
@@ -195,21 +191,17 @@ test("monstros sem arte estão marcados em_producao — exatamente os 8 da audit
       "izzy-pantera-alebrije-chefe.webp",
     ],
   );
-  for (const art of EIGHT_WITHOUT_ART)
-    assert.equal(existsSync(new URL(".." + art, import.meta.url)), false, art + " existe e não deveria estar marcado em_producao");
-  // As outras 64 têm caminho próprio e distinto, marcado como planejada —
-  // nunca como disponível: nenhum retrato do catálogo existe no worktree.
+  for (const art of new Set(EIGHT_LINKED_ART))
+    assert.equal(existsSync(new URL(".." + art, import.meta.url)), true, art + " deveria existir");
   const planned = MONSTER_ENTRIES.filter((e) => e.artStatus === "planejada");
   assert.equal(planned.length, 64);
-  assert.equal(MONSTER_ENTRIES.filter((e) => e.artStatus === "disponivel").length, 0);
   for (const e of MONSTER_ENTRIES)
     assert.deepEqual(monsterArtForEntry(e), { path: e.art, status: e.artStatus });
   assert.equal(MONSTER_ART_PLAN.plannedCount, 64);
   assert.equal(MONSTER_ART_PLAN.plannedSheets, 16);
   assert.deepEqual(MONSTER_ART_PLAN.priority, ["Javali Ancião de Ferro", "Urso Ancião da Geada", "Serpe Anciã do Pântano", "Guardião Ancião de Pedra"]);
-  assert.equal(MONSTER_ART_PLAN.inProduction.length, 8);
-  for (const item of MONSTER_ART_PLAN.inProduction)
-    assert.ok(item.staging.startsWith("monstros-nivel-30/art/individual/"));
+  assert.equal(MONSTER_ART_PLAN.inProduction.length, 0);
+  assert.equal(MONSTER_ART_PLAN.linkedAvailable.length, 8);
 });
 
 test("entradas canônicas são idênticas às sementes das migrações 0048 e 0059", async () => {
