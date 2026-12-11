@@ -108,10 +108,14 @@ pelo fluxo público de início, só no ambiente alvo):
    idempotente (`mail_read`), sem conceder valor.
 4. **Realtime/heartbeat**: `POST /api/realtime/eldoria/ticket` (10%),
    também usado na reconexão distinta de metade da população.
-5. **Liquidação concorrente**: população/6 jogadores resgatam a
-   recompensa de boas-vindas (`mail_claim`) uma única vez. O diagnóstico HTTP
-   informa contas selecionadas por partição, sucessos e resgates não confirmados.
-   Não comprova replay concorrente, débitos, créditos, duplicação ou perdas no D1.
+5. **Liquidação concorrente**: população/6 contas selecionadas. O Worker
+   atual concede automaticamente a recompensa de boas-vindas na fundação
+   e registra `claimed_at`. O gerador só tenta `mail_claim` em mensagem
+   `welcome_v1` com ID válido e `claimed_at === null` explícito, como em fixture
+   isolada de teste. Não resgata outras mensagens nem altera a economia.
+   Sem fixture aprovada ou outro cenário legítimo de liquidação, os resgates
+   ficam não confirmados. O diagnóstico HTTP não comprova replay concorrente,
+   débitos, créditos, duplicação ou perdas no D1.
 
 Marchas/coleta pesadas (expedições de 5M, rallies) já têm prova própria
 no Preview; na qualificação de capacidade elas entram como mix adicional

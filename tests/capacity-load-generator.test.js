@@ -66,7 +66,8 @@ test("three 300-account partitions use the same five-minute ramp without overlap
   }), /Partition account range/);
 });
 
-async function simulatedGame(t, {ticketResponse = () => ({status: 201, body: {ticket: "a".repeat(72), room: 7}})} = {}) {
+async function simulatedGame(t, {ticketResponse = () => ({status: 201, body: {ticket: "a".repeat(72), room: 7}}),
+  mailboxFor = id => [{id, reward_key:"welcome_v1", claimed_at:null}], onClaim = () => {}} = {}) {
   const claimed = new Set();
   let nextId = 0;
   const server = createServer((req, res) => {
@@ -81,7 +82,7 @@ async function simulatedGame(t, {ticketResponse = () => ({status: 201, body: {ti
       if (req.url === "/api/game/start") {
         nextId += 1;
         const id = "izzy_" + nextId.toString(16).padStart(32, "0");
-        return send(201, {token: "token-" + id, state: {player: {player_id: id}, mailbox: [{id: nextId, reward_key: "welcome_v1"}]}});
+        return send(201, {token: "token-" + id, state: {player: {player_id: id}, mailbox: mailboxFor(nextId)}});
       }
       if (req.url === "/api/game/state") return send(200, {state: {ok: true}});
       if (req.url === "/api/realtime/eldoria/ticket") {
@@ -90,6 +91,7 @@ async function simulatedGame(t, {ticketResponse = () => ({status: 201, body: {ti
         return send(ticket.status, ticket.body);
       }
       if (req.url === "/api/game/action" && body.type === "mail_claim") {
+        onClaim(body.mailId);
         if (claimed.has(body.mailId)) return send(409, {error: "already claimed"});
         claimed.add(body.mailId);
         return send(200, {success: true});
@@ -254,4 +256,26 @@ test("partition claim diagnostic reports no losses outside selected account rang
   assert.deepEqual(run.claimDiagnostic,{selectedAccounts:0,successfulHttpClaims:0,unconfirmedHttpClaims:0,replayVerified:false,ledgerVerified:false});
   assert.equal(partitionSettlementCount({...config,settlements:6}),2);
   assert.equal(Object.hasOwn(run.claimDiagnostic,"actualCredits"),false);
+});
+
+
+test("new kingdoms with credited welcome rewards never attempt a second grant", async t => {
+  for (const mailboxFor of [
+    id => [{id,reward_key:"welcome_v1",claimed_at:"2026-12-11 00:00:00"}],
+    id => [{id,reward_key:"welcome_v1"}],
+    id => [{id,reward_key:"other",claimed_at:null}],
+    () => [{id:"invalid",reward_key:"welcome_v1",claimed_at:null}],
+  ]) {
+    let claimCalls=0;
+    const base=await simulatedGame(t,{mailboxFor,onClaim:()=>{claimCalls++;}});
+    const config=parseCapacityLoadConfig({CAPACITY_TARGET_BASE_URL:base,CAPACITY_PLAYERS:"1",
+      CAPACITY_RAMP_SECONDS:"0",CAPACITY_SOAK_SECONDS:"1",CAPACITY_ACTION_INTERVAL_MS:"50"});
+    const run=await runCapacityLoad({config});
+    assert.equal(claimCalls,0);
+    assert.equal(run.measurements.errors,0);
+    assert.equal(run.claimDiagnostic.selectedAccounts,1);
+    assert.equal(run.claimDiagnostic.successfulHttpClaims,0);
+    assert.equal(run.claimDiagnostic.unconfirmedHttpClaims,1);
+    assert.equal(run.measurements.generatorMeasurementComplete,false);
+  }
 });

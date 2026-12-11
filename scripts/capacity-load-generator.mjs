@@ -217,15 +217,18 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     player.token = created.data.token;
     player.playerId = created.data.state?.player?.player_id ?? null;
     const mailbox = created.data.state?.mailbox ?? created.data.state?.kingdom?.mailbox ?? [];
-    player.mailId = mailbox.find(m => m.reward_key === "welcome_v1")?.id ?? mailbox[0]?.id ?? null;
+    const messages = Array.isArray(mailbox) ? mailbox.filter(m => Number.isSafeInteger(m?.id) && m.id > 0) : [];
+    const welcome = messages.find(m => m.reward_key === "welcome_v1");
+    player.mailId = welcome?.id ?? messages[0]?.id ?? null;
     active += 1;
     barrierAccounts += 1;
     players.push(player);
 
-    // Single claim per globally selected account; HTTP success is diagnostic only.
-    // This does not test replay or establish a credit in the D1 ledger.
-    if (index < config.settlements && player.mailId !== null) {
-      const claim = await request(player, "/api/game/action", {method: "POST", body: {type: "mail_claim", mailId: player.mailId}});
+    // New kingdoms already receive the welcome reward. Only a test fixture
+    // with an explicitly unclaimed welcome message can exercise a claim.
+    // Never attempt to claim another message or assume missing metadata means unclaimed.
+    if (index < config.settlements && welcome?.claimed_at === null) {
+      const claim = await request(player, "/api/game/action", {method: "POST", body: {type: "mail_claim", mailId: welcome.id}});
       if (claim.status >= 200 && claim.status < 300) {
         claimSuccessByPlayer.set(index, 1);
         player.claimed = true;
