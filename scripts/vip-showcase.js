@@ -555,7 +555,7 @@ export function renderVipShowcase(root, view) {
     abyssCollection.append(card);
   }
 
-  const celestial = section(root, "vip-celestial-paladin", "Paladino Celestial de Eldoria", "Castelos P1–P7 SVIP com arte pintada recortada da folha oficial, referência principal visual do Prestígio · asas T1–T7 com arte em produção · bônus % normalizados aos tetos reais, sem poder aplicado até os gates.");
+  const celestial = section(root, "vip-celestial-paladin", "Paladino Celestial de Eldoria", "Castelos P1–P7 SVIP com arte pintada recortada da folha oficial, referência principal visual do Prestígio · asas T1–T7 com arte pintada recortada da folha oficial, as mais bonitas no topo SVIP · bônus % normalizados aos tetos reais, sem poder aplicado até os gates.");
   for (const item of view.celestialPaladin || []) {
     const card = showcaseCard(item.rarity);
     card.append(artFigure(VIP_CELESTIAL_CASTLE_ART[item.id] || null, item.name + " · Clash of Izzy Oficial", "vip-celestial-art", "Arte em produção"));
@@ -594,6 +594,26 @@ export function renderVipShowcase(root, view) {
     );
     card.append(body);
     buildingSkins.append(card);
+  }
+
+  const wingCollection = section(root, "vip-wing-collection", "Coleção de Asas VIP", "Restante da folha oficial de asas de Eldoria: bronze, prata, ouro, dragão, fênix, celestial e estandartes · bônus % dentro dos tetos reais, sem poder aplicado e sem botão de compra até os gates.");
+  for (const item of view.wingCollection || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(item.art || null, item.name + " · Clash of Izzy Oficial", "vip-celestial-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      chip(item.category, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", "ATQ " + formatPercent(item.bonuses.attackPercent) + " · Marcha " + formatPercent(item.bonuses.marchSpeedPercent) + " · desenhado, aguardando homologação"),
+      el("p", "", item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · sem poder aplicado e sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    wingCollection.append(card);
   }
 
   const speedups = section(root, "vip-speedups", "Ampulhetas de Aceleração", "Arte pintada própria com selo em português · 8h e 24h são itens reais do servidor, 12h e 3 dias proposta rotulada · preço em Diamantes como proposta, sem uso nem cobrança até os gates.");
