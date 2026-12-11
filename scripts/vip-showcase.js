@@ -143,6 +143,15 @@ export const VIP_BUILDING_SKIN_ART = Object.freeze({
   edificio_muralha_balista: "/assets/art/buildings/izzy-edificio-muralha-balista-vip.webp",
 });
 
+// Ampulhetas de aceleração pintadas (Jorge, 11/12/2026): selo próprio em
+// português sobre o texto embutido; 8h/24h itens reais, 12h/3 dias proposta.
+export const VIP_SPEEDUP_ART = Object.freeze({
+  acc_8h: "/assets/art/items/izzy-aceleracao-8h.webp",
+  acc_12h: "/assets/art/items/izzy-aceleracao-12h.webp",
+  acc_1d: "/assets/art/items/izzy-aceleracao-24h.webp",
+  acc_3d: "/assets/art/items/izzy-aceleracao-3d.webp",
+});
+
 export const VIP_EPIC_SLOT_ART = Object.freeze({
   weapon: VIP_EPIC_EQUIPMENT_ART.epic_arma,
   helmet: VIP_EPIC_EQUIPMENT_ART.epic_elmo,
@@ -512,6 +521,26 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     buildingSkins.append(card);
+  }
+
+  const speedups = section(root, "vip-speedups", "Ampulhetas de Aceleração", "Arte pintada própria com selo em português · 8h e 24h são itens reais do servidor, 12h e 3 dias proposta rotulada · preço em Diamantes como proposta, sem uso nem cobrança até os gates.");
+  for (const item of view.speedups || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(VIP_SPEEDUP_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-speedup-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      chip(item.durationLabel, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", "Reduz " + item.durationLabel + " de fila" + (item.source === "real" ? " pelo sistema existente" : " · desenhado, aguardando homologação")),
+      el("p", "", item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    speedups.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");

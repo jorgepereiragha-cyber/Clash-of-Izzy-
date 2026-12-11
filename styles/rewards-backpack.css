@@ -17,6 +17,7 @@
 .coi-calendar-daynum{align-self:flex-start;font-size:10px;color:#9fb2c8}
 .coi-item-frame{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:8px;background:radial-gradient(circle at 50% 35%,#3d3220,#191207);border:2px solid #cba55a;box-shadow:inset 0 0 0 1px #6e5220,0 2px 6px rgba(0,0,0,.55)}
 .coi-item-frame svg{width:40px;height:40px}
+.coi-item-frame .coi-item-art{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block}
 .coi-item-qty{color:#ffdf8a;font-size:14px;text-shadow:0 1px 2px #000}
 .coi-calendar-label{font-size:10px;line-height:1.25;color:#dbe5f0}
 .coi-calendar-check{position:absolute;inset:auto 0 4px;font-size:9px;font-weight:700;color:#8fe3a0;text-transform:uppercase;letter-spacing:.06em}

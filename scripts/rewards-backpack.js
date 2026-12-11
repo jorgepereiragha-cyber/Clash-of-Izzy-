@@ -111,6 +111,13 @@ export const ITEM_PRESENTATION = Object.freeze({
   death_essence: Object.freeze({ name: "Essência da Morte", category: "guerra", rarity: "epico", icon: "essence" }),
   shield_8h: Object.freeze({ name: "Escudo de 8 horas", category: "guerra", rarity: "raro", icon: "shield" }),
   shield_3d: Object.freeze({ name: "Escudo de 3 dias", category: "guerra", rarity: "epico", icon: "shield" }),
+  // Ampulhetas de aceleração pintadas (Jorge, 11/12/2026), selo próprio em
+  // português. acc_8h/acc_1d são itens reais do servidor; acc_12h/acc_3d
+  // são apresentação de proposta — só aparecem se o servidor conceder.
+  acc_8h: Object.freeze({ name: "Ampulheta de Aceleração de 8 Horas", category: "acelerar", rarity: "raro", icon: "speedup", art: "/assets/art/items/izzy-aceleracao-8h.webp" }),
+  acc_12h: Object.freeze({ name: "Ampulheta de Aceleração de 12 Horas", category: "acelerar", rarity: "raro", icon: "speedup", art: "/assets/art/items/izzy-aceleracao-12h.webp" }),
+  acc_1d: Object.freeze({ name: "Ampulheta de Aceleração de 24 Horas", category: "acelerar", rarity: "epico", icon: "speedup", art: "/assets/art/items/izzy-aceleracao-24h.webp" }),
+  acc_3d: Object.freeze({ name: "Ampulheta de Aceleração de 3 Dias", category: "acelerar", rarity: "lendario", icon: "speedup", art: "/assets/art/items/izzy-aceleracao-3d.webp" }),
 });
 
 const CATEGORY_PATTERNS = Object.freeze([
@@ -134,6 +141,7 @@ export function classifyItem(key, meta = {}) {
     rarity: presentation.rarity,
     rarityLabel: RARITIES[presentation.rarity].label,
     icon: presentation.icon,
+    art: presentation.art || null,
   });
 }
 
@@ -265,7 +273,15 @@ export function renderBackpack(root, state = {}) {
     const card = el("article", "coi-backpack-item rarity-" + item.rarity);
     card.title = item.name + " · " + item.rarityLabel + " · " + item.description;
     const frame = el("span", "coi-item-frame");
-    frame.append(iconSvg(item.icon, item.name));
+    if (item.art) {
+      const img = el("img", "coi-item-art");
+      img.src = item.art;
+      img.alt = item.name + " · Clash of Izzy Oficial";
+      img.loading = "lazy";
+      frame.append(img);
+    } else {
+      frame.append(iconSvg(item.icon, item.name));
+    }
     card.append(frame,
       el("b", "coi-item-qty", item.quantity.toLocaleString("pt-BR")),
       el("strong", null, item.name),

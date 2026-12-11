@@ -360,6 +360,19 @@ export const VIP_BUILDING_SKINS = Object.freeze([
   { id: "edificio_muralha_balista", name: "Muralha da Balista de Eldoria", title: "Skin VIP de muralha · Clash of Izzy Oficial", category: "Skin de edifício", rarity: "purple", vipTier: 4, gemPrice: 11000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.8, defensePercent: 2, healthPercent: 0.8, criticalChancePercent: 0.2 }), unlocks: "Visual da muralha com balista na defesa da cidade, sem duplicar o sistema da muralha e portão; bônus desenhado, aguardando homologação" },
 ]);
 
+// Ampulhetas de aceleração enviadas por Jorge em 11/12/2026 (8h dourada
+// azul, 12h prata azul, 24h roxa alada, 3 dias dourada alada com coroa):
+// arte pintada com selo próprio em português sobre o texto embutido.
+// 8h (acc_8h) e 24h (acc_1d) são itens REAIS do servidor, com preço real
+// em Diamantes do catálogo da loja; 12h e 3 dias são proposta rotulada,
+// sem item no servidor, sem uso nem cobrança até os gates.
+export const VIP_SPEEDUPS = Object.freeze([
+  { id: "acc_8h", name: "Ampulheta de Aceleração de 8 Horas", title: "Aceleração · Clash of Izzy Oficial", category: "Aceleração", rarity: "blue", vipTier: 1, gemPrice: 200, source: "real", seconds: 28800, durationLabel: "8 horas", unlocks: "Item real do servidor: reduz 8 horas da fila de construção pelo sistema existente; arte pintada oficial ligada na mochila e na vitrine" },
+  { id: "acc_12h", name: "Ampulheta de Aceleração de 12 Horas", title: "Aceleração · Clash of Izzy Oficial", category: "Aceleração", rarity: "blue", vipTier: 2, gemPrice: 300, source: "proposta", seconds: 43200, durationLabel: "12 horas", unlocks: "Reduziria 12 horas de fila; item desenhado, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "acc_1d", name: "Ampulheta de Aceleração de 24 Horas", title: "Aceleração · Clash of Izzy Oficial", category: "Aceleração", rarity: "purple", vipTier: 2, gemPrice: 400, source: "real", seconds: 86400, durationLabel: "24 horas", unlocks: "Item real do servidor: reduz 24 horas da fila de construção pelo sistema existente; arte pintada oficial ligada na mochila e na vitrine" },
+  { id: "acc_3d", name: "Ampulheta de Aceleração de 3 Dias", title: "Aceleração · Clash of Izzy Oficial", category: "Aceleração", rarity: "gold", vipTier: 3, gemPrice: 1000, source: "proposta", seconds: 259200, durationLabel: "3 dias", unlocks: "Reduziria 3 dias de fila; item desenhado, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -500,6 +513,7 @@ export function vipShopView() {
     abyssCollection: VIP_ABYSS_COLLECTION,
     celestialPaladin: VIP_CELESTIAL_PALADIN,
     buildingSkins: VIP_BUILDING_SKINS,
+    speedups: VIP_SPEEDUPS,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -519,6 +533,7 @@ export function vipShopView() {
       abyssCollection: VIP_ABYSS_COLLECTION.length,
       celestialPaladin: VIP_CELESTIAL_PALADIN.length,
       buildingSkins: VIP_BUILDING_SKINS.length,
+      speedups: VIP_SPEEDUPS.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),
