@@ -420,3 +420,107 @@ test("concurrent duplicate attacks settle boss HP and participant score exactly 
   assert.equal(after.score,damage+third.body.damage);
   assert.equal(sqlite.prepare("SELECT boss_hp_remaining AS hp FROM world_events WHERE id=8").get().hp,1000000-damage-third.body.damage);
 });
+
+test("duplicate that reads fresh token after the winner commits replays without debiting again", async () => {
+  const {DatabaseSync}=await import("node:sqlite");
+  const source=await readFile(new URL("../worker.js",import.meta.url),"utf8");
+  const start=source.indexOf("async function angelDeathEventAttack(");
+  const end=source.indexOf("async function distributeAngelDeathRewards(",start);
+  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+  const attack=new AsyncFunction(
+    "env","playerId","body","now","json","ANGEL_DEATH_EVENT",
+    "sameAngelDeathAttackUnits","simulateAngelDeathAttack","ensureEquipmentTables",
+    "equipmentBonuses","getHeroCombatBonuses","getEquippedCastleSkinCombatBonuses","dailyMissionAttackBonus",
+    source.slice(start,end)+"\nreturn angelDeathEventAttack(env,playerId,body,now);"
+  );
+  const json=(body,status=200)=>({body,status});
+
+  async function scenario(secondUnits){
+    const sqlite=new DatabaseSync(":memory:");
+    sqlite.exec(`
+      CREATE TABLE players(id INTEGER PRIMARY KEY,player_id TEXT);
+      CREATE TABLE kingdoms(id INTEGER PRIMARY KEY,player_id INTEGER,castle_level INTEGER,equipped_skin_id INTEGER,battle_token TEXT);
+      CREATE TABLE world_events(id INTEGER PRIMARY KEY,event_key TEXT,boss_hp_remaining INTEGER,status TEXT,starts_at TEXT,ends_at TEXT,boss_defeated_at TEXT);
+      CREATE TABLE army_units(kingdom_id INTEGER,unit_type TEXT,tier INTEGER,quantity INTEGER);
+      CREATE TABLE heroes(id INTEGER,kingdom_id INTEGER,hero_key TEXT,level INTEGER);
+      CREATE TABLE hero_inventory(kingdom_id INTEGER,hero_key TEXT,rarity TEXT,stars INTEGER,level INTEGER);
+      CREATE TABLE dragons(kingdom_id INTEGER,level INTEGER);
+      CREATE TABLE research(kingdom_id INTEGER,research_key TEXT,level INTEGER);
+      CREATE TABLE world_event_attacks(event_id INTEGER,kingdom_id INTEGER,request_id TEXT,damage INTEGER,score INTEGER,troop_losses_json TEXT,UNIQUE(event_id,kingdom_id,request_id));
+      CREATE TABLE world_event_participants(event_id INTEGER,kingdom_id INTEGER,score INTEGER NOT NULL DEFAULT 0,damage INTEGER NOT NULL DEFAULT 0,attacks INTEGER NOT NULL DEFAULT 0,troops_lost INTEGER NOT NULL DEFAULT 0,first_attack_at TEXT,last_attack_at TEXT,PRIMARY KEY(event_id,kingdom_id));
+      INSERT INTO players VALUES(1,'one');
+      INSERT INTO kingdoms VALUES(10,1,1,NULL,'');
+      INSERT INTO world_events VALUES(8,'angel_of_death',1000000,'active','2026-12-25T00:00:00.000Z','2026-12-28T00:00:00.000Z',NULL);
+      INSERT INTO army_units VALUES(10,'militia',1,30);
+    `);
+    // Pause the first request right after its duplicate check (when it reads
+    // the army), let the second commit fully, then release the first so it
+    // reads the winner's fresh battle_token and remaining stack.
+    let armyReads=0,pausedResolve,releasePaused;
+    const paused=new Promise(resolve=>{pausedResolve=resolve;});
+    const releaseGate=new Promise(resolve=>{releasePaused=resolve;});
+    const db={
+      prepare(sql){
+        return {bind(...args){
+          return {sql,args,
+            first:async()=>sqlite.prepare(sql).get(...args)??null,
+            all:async()=>{
+              if(sql.startsWith("SELECT unit_type,tier,quantity FROM army_units")){
+                armyReads+=1;
+                if(armyReads===1){pausedResolve();await releaseGate;}
+              }
+              return {results:sqlite.prepare(sql).all(...args)};
+            }
+          };
+        }};
+      },
+      batch:async(statements)=>{
+        sqlite.exec("BEGIN");
+        try{
+          const results=statements.map(statement=>{
+            const info=sqlite.prepare(statement.sql).run(...statement.args);
+            return {meta:{changes:Number(info.changes)}};
+          });
+          sqlite.exec("COMMIT");
+          return results;
+        }catch(error){
+          sqlite.exec("ROLLBACK");
+          throw error;
+        }
+      }
+    };
+    const run=units=>attack(
+      {DB:db},"one",
+      {requestId:"55555555-5555-4555-8555-555555555555",eventId:8,units},
+      new Date("2026-12-26T12:00:00Z"),json,ANGEL_DEATH_EVENT,
+      sameAngelDeathAttackUnits,simulateAngelDeathAttack,async()=>{},
+      ()=>({attackPercent:0,defensePercent:0}),()=>({attackPercent:0,defensePercent:0}),
+      async()=>({attackPercent:0,defensePercent:0}),async()=>0
+    );
+    const delayed=run(secondUnits);
+    await paused;
+    const winner=await run({militia_1:1});
+    assert.equal(winner.status,200,JSON.stringify(winner.body));
+    releasePaused();
+    const late=await delayed;
+    return {sqlite,winner,late};
+  }
+
+  const same=await scenario({militia_1:1});
+  assert.equal(same.late.status,200,JSON.stringify(same.late.body));
+  assert.equal(same.late.body.duplicate,true,"late duplicate replays the committed receipt instead of erroring");
+  assert.equal(same.late.body.damage,same.winner.body.damage);
+  assert.equal(same.sqlite.prepare("SELECT COUNT(*) AS n FROM world_event_attacks").get().n,1);
+  assert.equal(same.sqlite.prepare("SELECT boss_hp_remaining AS hp FROM world_events WHERE id=8").get().hp,1000000-same.winner.body.damage);
+  assert.equal(same.sqlite.prepare("SELECT attacks FROM world_event_participants WHERE event_id=8 AND kingdom_id=10").get().attacks,1);
+  assert.equal(same.sqlite.prepare("SELECT quantity FROM army_units WHERE kingdom_id=10").get().quantity,30-same.winner.body.troopsLost,
+    "late duplicate debits no troops");
+
+  const divergent=await scenario({militia_1:2});
+  assert.equal(divergent.late.status,409,JSON.stringify(divergent.late.body));
+  assert.equal(divergent.late.body.code,"EVENT_ATTACK_PAYLOAD_MISMATCH");
+  assert.equal(divergent.sqlite.prepare("SELECT COUNT(*) AS n FROM world_event_attacks").get().n,1);
+  assert.equal(divergent.sqlite.prepare("SELECT boss_hp_remaining AS hp FROM world_events WHERE id=8").get().hp,1000000-divergent.winner.body.damage);
+  assert.equal(divergent.sqlite.prepare("SELECT quantity FROM army_units WHERE kingdom_id=10").get().quantity,30-divergent.winner.body.troopsLost,
+    "divergent late duplicate debits no troops");
+});

@@ -1,8 +1,17 @@
-name: Izzy capacity evidence validator (offline)
+name: Izzy stability evidence validator (offline)
 on:
   push:
-    branches: [izzy/verificar-provas-capacidade-900]
+    branches: [main]
     paths:
+      - 'scripts/stability-evidence-*.mjs'
+      - 'tests/stability-evidence-gate.test.js'
+      - 'scripts/capacity-evidence-*.mjs'
+      - 'tests/capacity-evidence-gate.test.js'
+      - '.github/workflows/capacity-evidence-offline.yml'
+  pull_request:
+    paths:
+      - 'scripts/stability-evidence-*.mjs'
+      - 'tests/stability-evidence-gate.test.js'
       - 'scripts/capacity-evidence-*.mjs'
       - 'tests/capacity-evidence-gate.test.js'
       - '.github/workflows/capacity-evidence-offline.yml'
@@ -19,5 +28,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Test capacity evidence and 24-hour qualification without network or credentials
+      # Decisao do proprietario (#794): liberacao sem quantidade minima de
+      # jogadores. Gate vigente = estabilidade 24h sem minimo. A prova de
+      # capacidade 900 CCU e apenas diagnostico opcional, nao bloqueia.
+      - name: Test 24-hour stability gate without minimum players (offline)
+        run: node --test tests/stability-evidence-gate.test.js
+      - name: Test optional capacity evidence diagnostic (offline, non-blocking gate)
         run: node --test tests/capacity-evidence-gate.test.js
