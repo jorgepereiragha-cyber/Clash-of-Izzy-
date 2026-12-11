@@ -118,7 +118,7 @@ test("site de download: nome oficial, botão sem href falso e links oficiais", a
     assert.match(html, /id="whatsapp-compras" href="https:\/\/wa\.me\/5547996531437\?text=[^"]+"/, page);
     assert.match(html, /Nenhuma cobrança é feita nesta página\./, page);
     // Artes oficiais izzy-* (sem texto de marca antiga) e alt com nome oficial.
-    assert.match(html, /assets\/art\/izzy-banner-loja-vip-herois\.webp/, page);
-    assert.match(html, /alt="Clash of Izzy Oficial: os três heróis VIP do reino\."/, page);
+    assert.match(html, /assets\/art\/izzy-banner-site-oficial\.webp/, page);
+    assert.match(html, /alt="Clash of Izzy Oficial: castelo dourado ao amanhecer, com heróis e um dragão sobre o reino\."/, page);
   }
 });

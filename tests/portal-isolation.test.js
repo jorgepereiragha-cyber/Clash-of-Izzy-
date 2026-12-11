@@ -28,7 +28,7 @@ test("portal isolado redireciona a raiz para a propaganda, sem abrir o jogo", as
 
 test("portal isolado só publica os arquivos essenciais de marketing",async()=>{
   const env=mockEnv();
-  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/royal-king.webp","/assets/art/izzy-banner-loja-vip-herois.webp","/assets/art/heroes/izzy-arthelion-aurendal.webp","/assets/art/heroes/izzy-meridran-astrolume.webp","/assets/art/heroes/izzy-kharzun-ventobravo.webp"];
+  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/royal-king.webp","/assets/art/izzy-banner-site-oficial.webp","/assets/art/izzy-banner-site-oficial-leve.webp","/assets/art/izzy-banner-site-por-do-sol.webp","/assets/art/izzy-banner-site-por-do-sol-leve.webp","/assets/art/heroes/izzy-arthelion-aurendal.webp","/assets/art/heroes/izzy-meridran-astrolume.webp","/assets/art/heroes/izzy-kharzun-ventobravo.webp"];
   for(const path of allow){
     const response=await portalWorker.fetch(req(path),env);
     assert.equal(response.status,200,path);
@@ -80,7 +80,7 @@ test("configuração deploy isola assets sem D1, Durable Objects e segredo do jo
   assert.doesNotMatch(portal,/href="\/(?:kingdom|world|arena|account|admin)\.html"/);
 });
 
-test("identidade oficial usa capa VIP responsiva sem ativar download inexistente",async()=>{
+test("identidade oficial usa banner pintado responsivo sem ativar download inexistente",async()=>{
   const main=await readFile(new URL("../portal.html",import.meta.url),"utf8");
   const publicHtml=await readFile(new URL("../public-portal/portal.html",import.meta.url),"utf8");
   const publicCss=await readFile(new URL("../public-portal/styles/coi-theme.css",import.meta.url),"utf8");
@@ -92,9 +92,9 @@ test("identidade oficial usa capa VIP responsiva sem ativar download inexistente
   assert.match(publicHtml,/class="hero"/);
   assert.doesNotMatch(publicHtml,/class="gallery"/);
   assert.match(publicHtml,/@media\(max-width:44rem\)/);
-  assert.ok(publicHtml.includes('src="/assets/art/izzy-banner-loja-vip-herois.webp"'));
-  const banner=await readFile(new URL("../public-portal/assets/art/izzy-banner-loja-vip-herois.webp",import.meta.url));
-  assert.deepEqual(banner,await readFile(new URL("../assets/art/izzy-banner-loja-vip-herois.webp",import.meta.url)));
+  assert.ok(publicHtml.includes('src="/assets/art/izzy-banner-site-oficial-leve.webp"'));
+  const banner=await readFile(new URL("../public-portal/assets/art/izzy-banner-site-oficial.webp",import.meta.url));
+  assert.deepEqual(banner,await readFile(new URL("../assets/art/izzy-banner-site-oficial.webp",import.meta.url)));
   assert.equal(banner.subarray(8,12).toString(),"WEBP");
   assert.ok(banner.length < 600_000,"limite de transferência por imagem");
   for (const name of ["arthelion-aurendal","meridran-astrolume","kharzun-ventobravo"]) {

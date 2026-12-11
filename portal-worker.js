@@ -4,7 +4,8 @@
 export const PORTAL_ASSET_PATHS = Object.freeze([
   "/portal.html", "/apoie.html", "/favicon.svg",
   "/styles/coi-theme.css", "/assets/brand/royal-king.webp",
-  "/assets/art/izzy-banner-loja-vip-herois.webp",
+  "/assets/art/izzy-banner-site-oficial.webp", "/assets/art/izzy-banner-site-oficial-leve.webp",
+  "/assets/art/izzy-banner-site-por-do-sol.webp", "/assets/art/izzy-banner-site-por-do-sol-leve.webp",
   "/assets/art/heroes/izzy-arthelion-aurendal.webp", "/assets/art/heroes/izzy-meridran-astrolume.webp",
   "/assets/art/heroes/izzy-kharzun-ventobravo.webp",
   "/assets/art/castle/izzy-castelo-solar-aurendal.webp",

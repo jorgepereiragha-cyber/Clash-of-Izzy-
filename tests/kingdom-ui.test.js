@@ -8,7 +8,7 @@ test("homepage exibe a capa oficial e só oferece o APK validado, sem jogar no n
   assert.doesNotMatch(html, /http-equiv="refresh"|mailto:|type="email"|<form\b/i);
   assert.doesNotMatch(html, /<nav\b/);
   assert.match(html, /<title>Clash of Izzy Oficial<\/title>/);
-  assert.match(html, /src="\/assets\/art\/izzy-banner-loja-vip-herois\.webp"/);
+  assert.match(html, /src="\/assets\/art\/izzy-banner-site-oficial-leve\.webp"/);
   assert.match(html, /id="download-apk" aria-disabled="true"/);
   assert.equal((html.match(/id="download-apk"/g)||[]).length, 1);
   assert.doesNotMatch(html, /id="play-now"|href="(?:\.\/|\/)?(?:kingdom|world|arena|account|market)\.html"/);

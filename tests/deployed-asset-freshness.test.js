@@ -7,7 +7,10 @@ const fixture = new Map([
   ["public-portal/portal.html", Buffer.from("<html>portal atualizado</html>")],
   ["public-portal/styles/coi-theme.css", Buffer.from("body{color:gold}")],
   ["public-portal/assets/brand/royal-king.webp", Buffer.from([0x52,0x49,0x46,0x46])],
-  ["public-portal/assets/art/izzy-banner-loja-vip-herois.webp", Buffer.from("Clash of Izzy visual 0")],
+  ["public-portal/assets/art/izzy-banner-site-oficial.webp", Buffer.from("Clash of Izzy visual 0")],
+  ["public-portal/assets/art/izzy-banner-site-oficial-leve.webp", Buffer.from("Clash of Izzy visual 0b")],
+  ["public-portal/assets/art/izzy-banner-site-por-do-sol.webp", Buffer.from("Clash of Izzy visual 0c")],
+  ["public-portal/assets/art/izzy-banner-site-por-do-sol-leve.webp", Buffer.from("Clash of Izzy visual 0d")],
   ["public-portal/assets/art/heroes/izzy-arthelion-aurendal.webp", Buffer.from("Clash of Izzy visual 1")],
   ["public-portal/assets/art/heroes/izzy-meridran-astrolume.webp", Buffer.from("Clash of Izzy visual 2")],
   ["public-portal/assets/art/heroes/izzy-kharzun-ventobravo.webp", Buffer.from("Clash of Izzy visual 3")],
@@ -44,7 +47,7 @@ function createFetch({replace, status = 200} = {}) {
 test("portal: verifies exact HTML, CSS and brand image with read-only GET", async () => {
   const { fetchImpl, requests } = createFetch();
   const report = await verifyDeployedAssets({ target: "portal", readLocal, fetchImpl, revision: "abcdef123" });
-  assert.deepEqual(report, { target: "portal", checked: 10, exactBytes: true });
+  assert.deepEqual(report, { target: "portal", checked: 13, exactBytes: true });
   assert.equal(requests.length, report.checked);
   assert(requests.every(x => x.method === "GET" && x.url.includes("coi_revision=abcdef123")));
   assert(requests.every(x => x.url.startsWith(TARGETS.portal.origin)));
@@ -141,7 +144,7 @@ test("worker: verifies photo-scan helper and all approved maps, rejecting stale 
 
 
 test("fails closed when any new campaign image is stale", async () => {
-  for (const path of ["/assets/art/izzy-banner-loja-vip-herois.webp",
+  for (const path of ["/assets/art/izzy-banner-site-oficial.webp",
     ...["arthelion-aurendal", "meridran-astrolume", "kharzun-ventobravo"].map(name => "/assets/art/heroes/izzy-" + name + ".webp")]) {
     const { fetchImpl } = createFetch({replace: request => request === path ? Buffer.from("stale image") : undefined});
     await assert.rejects(verifyDeployedAssets({target: "portal", readLocal, fetchImpl}),

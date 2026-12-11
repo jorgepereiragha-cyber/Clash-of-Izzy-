@@ -48,13 +48,48 @@ test("download: artes da vitrine leves, WebP e cópia do portal idêntica à rai
   }
 });
 
-test("download: corpo da raiz igual ao portal, cache acima de v179", async () => {
+test("download: corpo da raiz igual ao portal, cache acima de v180", async () => {
   const index = await read("index.html");
   const rootBody = index.split("<body>")[1];
   assert.equal(rootBody, (await read("portal.html")).split("<body>")[1]);
   assert.equal(await read("portal.html"), await read("public-portal/portal.html"));
   const sw = await read("sw.js");
   const version = Number(sw.match(/clash-of-izzy-shell-v(\d+)/)[1]);
-  assert.ok(version >= 180, "cache v180 ou acima: " + version);
+  assert.ok(version >= 181, "cache v181 ou acima: " + version);
   for (const asset of VITRINE) assert.ok(sw.includes('"/' + asset + '"'), asset + " no precache opcional");
+});
+
+const BANNERS = [
+  "assets/art/izzy-banner-site-oficial.webp",
+  "assets/art/izzy-banner-site-oficial-leve.webp",
+  "assets/art/izzy-banner-site-por-do-sol.webp",
+  "assets/art/izzy-banner-site-por-do-sol-leve.webp",
+];
+
+test("download: banners pintados amanhecer e pôr do sol, leves e sem duplicar", async () => {
+  const hashes = new Set();
+  for (const asset of BANNERS) {
+    const root = await bytes(asset);
+    assert.deepEqual(await bytes("public-portal/" + asset), root, asset);
+    assert.equal(root.subarray(8, 12).toString(), "WEBP", asset);
+    assert.ok(root.length < 80_000, asset + " leve no celular: " + root.length);
+    assert.ok(PORTAL_ASSET_PATHS.includes("/" + asset), asset + " no inventário do portal");
+    hashes.add(root.toString("base64").slice(0, 64) + root.length);
+  }
+  assert.equal(hashes.size, 4, "quatro artes distintas");
+  for (const page of ["index.html", "portal.html", "public-portal/portal.html"]) {
+    const html = await read(page);
+    assert.match(html, /src="\/assets\/art\/izzy-banner-site-oficial-leve\.webp"[^>]+fetchpriority="high"/, page);
+    assert.match(html, /src="\/assets\/art\/izzy-banner-site-por-do-sol-leve\.webp"[^>]+loading="lazy"/, page);
+    assert.match(html, /castelo dourado ao amanhecer/, page);
+    assert.match(html, /castelo ao pôr do sol/, page);
+    // Site apenas com direct para o WhatsApp do sistema e botão de download.
+    const anchors = html.match(/<a\b[^>]*>/g) || [];
+    assert.equal(anchors.length, 2, page + ": só download e WhatsApp");
+    assert.match(anchors[0], /id="download-apk"[^>]*aria-disabled="true"/, page);
+    assert.doesNotMatch(anchors[0], /href=/, page);
+    assert.match(anchors[1], /id="whatsapp-compras" href="https:\/\/wa\.me\//, page);
+  }
+  const sw = await read("sw.js");
+  for (const asset of BANNERS) assert.ok(sw.includes('"/' + asset + '"'), asset + " no precache opcional");
 });
