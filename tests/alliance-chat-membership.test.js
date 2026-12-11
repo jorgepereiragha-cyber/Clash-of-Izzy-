@@ -66,3 +66,15 @@ test("chat moderation rechecks membership and rank atomically at mutation",()=>{
   }finally{db.close();}
  }
 });
+
+
+test("chat moderation uses independent rate limits before mutations",()=>{
+ const reportAction=action.slice(action.indexOf('}else if(type==="alliance_chat_report"){'),action.indexOf('}else if(type==="alliance_chat_delete"){'));
+ const deleteAction=action.slice(action.indexOf('}else if(type==="alliance_chat_delete"){'));
+ for(const [section,scope,mutation] of [[reportAction,"report","INSERT OR IGNORE INTO alliance_chat_reports"],[deleteAction,"delete","DELETE FROM alliance_chat WHERE"]]){
+  const guard=section.indexOf('rateLimitDecision(env,"alliance-chat-'+scope+'-player",playerId,12,60)');
+  const early=section.indexOf("if(moderationLimit)return moderationLimit;");
+  const write=section.indexOf(mutation);
+  assert.ok(guard>=0&&early>guard&&write>early);
+ }
+});
