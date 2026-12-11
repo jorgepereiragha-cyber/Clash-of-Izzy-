@@ -44,16 +44,19 @@ test("chat: filtro no servidor, denúncia e exclusão por liderança", async () 
   assert.match(alliance, /data-chat-delete/);
 });
 
-test("perfil revisado do Preview inclui a migração 0072 como último candidato", async () => {
+test("perfil revisado do Preview termina na 0073 de presentes (0070→0071→0072→0073)", async () => {
   const migrationFiles = await readdir(new URL("../migrations/", import.meta.url));
   const expected = canonicalHistory(migrationFiles);
-  assert.equal(expected.at(-3), "0070_march_hero_snapshot.sql");
-  assert.equal(expected.at(-2), "0071_store_reversals_age_gate.sql");
-  assert.equal(expected.at(-1), "0072_alliance_chat_reports.sql");
+  assert.equal(expected.at(-4), "0070_march_hero_snapshot.sql");
+  assert.equal(expected.at(-3), "0071_store_reversals_age_gate.sql");
+  assert.equal(expected.at(-2), "0072_alliance_chat_reports.sql");
+  assert.equal(expected.at(-1), "0073_mail_gifts_activation_codes.sql");
   const profile = await read(".github/scripts/d1_preview_candidate_schema.py");
   assert.match(profile, /CHAT_REPORTS_MIGRATION = "0072_alliance_chat_reports\.sql"/);
   assert.match(profile, /CANDIDATE_WITH_CHAT_REPORTS = \(\*CANDIDATE_WITH_STORE_REVERSALS, CHAT_REPORTS_MIGRATION\)/);
   assert.match(profile, /candidate-before-chat-reports/);
+  assert.match(profile, /CANDIDATE_WITH_MAIL_GIFTS = \(\*CANDIDATE_WITH_CHAT_REPORTS, MAIL_GIFTS_MIGRATION\)/);
+  assert.match(profile, /candidate-before-mail-gifts/);
 });
 
 test("eventos: Em breve agrupados e calendário diário desligado em produção", async () => {
