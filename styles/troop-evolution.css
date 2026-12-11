@@ -42,3 +42,7 @@
 .coi-evo-art img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
 .coi-evo-art figcaption{padding:6px 10px;font-size:12px;font-weight:700;color:#5b4a1f;background:linear-gradient(180deg,#f6ecd2,#e9dcba)}
 .coi-training-art{max-width:340px}
+.coi-formations{margin-top:18px}
+.coi-formations h3{color:#f8e7b8;margin:0 0 4px}
+.coi-formations-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.coi-formation-card{margin:0}

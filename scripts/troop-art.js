@@ -78,3 +78,67 @@ export const TROOP_ART_PATHS = Object.freeze(
       (stage) => "/assets/art/troops/izzy-tropa-" + branch + "-faixa" + stage.stage + ".webp",
     )),
 );
+
+// Segunda folha do Jorge: tropas especializadas e formações especiais.
+// Galeria de apresentação junto da primeira folha, sem sistema novo:
+// nenhum bônus, custo ou tipo jogável nasce daqui. O título embutido da
+// folha foi recortado fora; nomes próprios de Eldoria em português.
+const formation = (slug, label, branch) => Object.freeze({
+  slug, label, branch,
+  src: "/assets/art/troops/izzy-formacao-" + slug + ".webp",
+});
+
+export const SPECIALIZED_FORMATIONS = Object.freeze([
+  formation("milicia-fronteira", "Milícia de fronteira", "infantaria"),
+  formation("machado-mercenario", "Machado mercenário", "infantaria"),
+  formation("lanceiros-vigia", "Lanceiros de vigia", "infantaria"),
+  formation("mercenarios-eldoria", "Mercenários de Eldoria", "infantaria"),
+  formation("muralha-escudos", "Muralha de escudos", "infantaria"),
+  formation("alabardeiros", "Alabardeiros", "infantaria"),
+  formation("espadachins-aco", "Espadachins de aço", "infantaria"),
+  formation("guarda-elite", "Guarda de elite", "infantaria"),
+  formation("cavalaria-leve", "Cavalaria leve", "cavalaria"),
+  formation("lanceiros-montados", "Lanceiros montados", "cavalaria"),
+  formation("cavalaria-patrulha", "Cavalaria de patrulha", "cavalaria"),
+  formation("cavaleiros-estandarte", "Cavaleiros de estandarte", "cavalaria"),
+  formation("escudeiros-cerco", "Escudeiros de cerco", "infantaria"),
+  formation("arqueiros-cavalo", "Arqueiros a cavalo", "arquearia"),
+  formation("arqueiros-eldoria", "Arqueiros de Eldoria", "arquearia"),
+  formation("besteiros-eldoria", "Besteiros de Eldoria", "arquearia"),
+  formation("cavalaria-alada", "Cavalaria alada", "cavalaria"),
+  formation("cavaleiros-grifo", "Cavaleiros de grifo", "cavalaria"),
+  formation("lanceiros-deserto", "Lanceiros do deserto", "cavalaria"),
+  formation("cavaleiros-prata", "Cavaleiros de prata", "cavalaria"),
+  formation("ariete-blindado", "Aríete blindado", "cerco"),
+  formation("balista-cerco", "Balista de cerco", "cerco"),
+  formation("trabuco-eldoria", "Trabuco de Eldoria", "cerco"),
+  formation("torre-cerco", "Torre de cerco", "cerco"),
+  formation("infantaria-dourada", "Infantaria dourada", "infantaria"),
+  formation("cavalaria-dourada", "Cavalaria dourada", "cavalaria"),
+  formation("arquearia-dourada", "Arquearia dourada", "arquearia"),
+  formation("canhao-dourado", "Canhão dourado", "cerco"),
+]);
+
+// Formação especializada que representa cada tipo jogável no
+// recrutamento. Mago segue sem arte própria nas duas folhas.
+export const TROOP_UNIT_FORMATION = Object.freeze({
+  militia: "milicia-fronteira",
+  swordsman: "espadachins-aco",
+  spearman: "lanceiros-vigia",
+  archer: "arqueiros-eldoria",
+  crossbowman: "besteiros-eldoria",
+  cavalry: "cavalaria-leve",
+  knight: "cavaleiros-prata",
+  catapult: "balista-cerco",
+  ram: "ariete-blindado",
+  trebuchet: "trabuco-eldoria",
+});
+
+export function specializedFormationForUnit(unitType) {
+  const slug = TROOP_UNIT_FORMATION[unitType];
+  return SPECIALIZED_FORMATIONS.find((item) => item.slug === slug) || null;
+}
+
+export const SPECIALIZED_FORMATION_PATHS = Object.freeze(
+  SPECIALIZED_FORMATIONS.map((item) => item.src),
+);

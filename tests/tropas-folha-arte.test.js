@@ -5,6 +5,8 @@ import { createHash } from "node:crypto";
 import {
   TROOP_ART_BRANCHES, TROOP_ART_PATHS, TROOP_ART_STAGES,
   troopArtFor, troopArtForUnit, troopArtStageForTier,
+  SPECIALIZED_FORMATIONS, SPECIALIZED_FORMATION_PATHS,
+  specializedFormationForUnit,
 } from "../scripts/troop-art.js";
 import { marchFormationSummary } from "../scripts/march-presentation.js";
 
@@ -65,4 +67,36 @@ test("ligação: evolução, recrutamento e marcha usam a arte; cache fora do es
   for (const path of TROOP_ART_PATHS) assert.ok(sw.includes(path), path);
   const required = sw.match(/const required = \[(.*?)\];/s)[1];
   assert.ok(!required.includes("troops"), "arte fora do shell essencial");
+});
+
+test("especializadas: 28 formações leves e únicas, sem título da folha", () => {
+  assert.equal(SPECIALIZED_FORMATIONS.length, 28);
+  assert.equal(new Set(SPECIALIZED_FORMATION_PATHS).size, 28);
+  const hashes = new Set();
+  for (const item of SPECIALIZED_FORMATIONS) {
+    const file = item.src.slice(1);
+    const size = statSync(new URL("../" + file, import.meta.url)).size;
+    assert.ok(size > 3000 && size < 40000, file + " leve: " + size);
+    hashes.add(createHash("sha256").update(bytes(file)).digest("hex"));
+    assert.ok(TROOP_ART_BRANCHES.includes(item.branch), item.slug);
+    assert.ok(!/sheet|specialized/i.test(item.label), item.label);
+  }
+  assert.equal(hashes.size, 28, "nenhuma formação duplicada");
+  const all = new Set([...TROOP_ART_PATHS, ...SPECIALIZED_FORMATION_PATHS]);
+  assert.equal(all.size, 56, "folhas sem duplicar arte entre si");
+});
+
+test("especializadas: tipo jogável tem formação; galeria e cache ligados", () => {
+  assert.equal(specializedFormationForUnit("militia").slug, "milicia-fronteira");
+  assert.equal(specializedFormationForUnit("knight").slug, "cavaleiros-prata");
+  assert.equal(specializedFormationForUnit("trebuchet").slug, "trabuco-eldoria");
+  assert.equal(specializedFormationForUnit("mage"), null);
+  const evolution = read("scripts/troop-evolution.js");
+  assert.match(evolution, /Formações especializadas de Eldoria/);
+  assert.match(evolution, /specializedFormationForUnit\(select\.value\)/);
+  const sw = read("sw.js");
+  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)[1]) >= 163);
+  for (const path of SPECIALIZED_FORMATION_PATHS) assert.ok(sw.includes(path), path);
+  const required = sw.match(/const required = \[(.*?)\];/s)[1];
+  assert.ok(!required.includes("formacao"), "galeria fora do shell essencial");
 });

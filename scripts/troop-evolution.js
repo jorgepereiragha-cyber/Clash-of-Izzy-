@@ -8,7 +8,7 @@
 // tests/evolucao-tropas-t19.test.js. Nenhum poder é inventado: poder/vida
 // por unidade = base × tier (fórmula do combate), bônus % = régua do
 // catálogo, custo = base × tier de origem.
-import { troopArtForUnit } from "./troop-art.js";
+import { troopArtForUnit, SPECIALIZED_FORMATIONS, specializedFormationForUnit } from "./troop-art.js";
 
 export const TIER_EPITHETS = Object.freeze([
   "Recruta", "Vigia", "Guarda", "Sentinela", "Juramentado", "Veterano",
@@ -374,13 +374,34 @@ function renderCard(state, stack) {
   return card;
 }
 
+function specializedGallery() {
+  const section = el("section", "coi-formations");
+  section.append(el("h3", null, "Formações especializadas de Eldoria"),
+    el("p", "muted",
+      "Tropas de elite, mercenários e divisões em arte pintada. "
+      + "Apresentação das formações do reino; o sistema de tropas segue T1–T19."));
+  const grid = el("div", "coi-formations-grid");
+  for (const item of SPECIALIZED_FORMATIONS) {
+    const figure = el("figure", "coi-evo-art coi-formation-card");
+    const img = document.createElement("img");
+    img.src = item.src; img.alt = item.label;
+    img.width = 480; img.height = 360;
+    img.loading = "lazy"; img.decoding = "async";
+    figure.append(img, el("figcaption", null, item.label));
+    grid.append(figure);
+  }
+  section.append(grid);
+  return section;
+}
+
 export function renderTroopEvolution(root, state) {
   if (!root) return;
   root.replaceChildren();
   const stacks = stacksFromState(state || {});
   if (!stacks.length) {
     root.append(el("p", "muted",
-      "Nenhuma tropa em serviço. Treine tropas T1 no recrutamento; depois evolua tier a tier até T19 aqui."));
+      "Nenhuma tropa em serviço. Treine tropas T1 no recrutamento; depois evolua tier a tier até T19 aqui."),
+      specializedGallery());
     return;
   }
   const homologated = state?.troopEvolutionT1119Enabled === true;
@@ -391,7 +412,7 @@ export function renderTroopEvolution(root, state) {
       : "T11–T19 aguardam homologação na prévia; até lá a evolução vai até T10.")));
   const grid = el("div", "coi-evo-grid");
   for (const stack of stacks) grid.append(renderCard(state, stack));
-  root.append(grid);
+  root.append(grid, specializedGallery());
 }
 
 if (typeof window !== "undefined" && typeof document !== "undefined") {
@@ -406,16 +427,19 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
       host.className = "coi-evo-art coi-training-art";
       select.before(host);
     }
+    const formation = specializedFormationForUnit(select.value);
     const art = troopArtForUnit(select.value, 1);
     host.replaceChildren();
-    host.hidden = !art;
-    if (!art) return;
+    host.hidden = !formation && !art;
+    if (!formation && !art) return;
     const img = document.createElement("img");
-    img.src = art.src; img.alt = art.caption;
+    img.src = formation ? formation.src : art.src;
+    img.alt = formation ? formation.label : art.caption;
     img.width = 480; img.height = 360;
     img.loading = "lazy"; img.decoding = "async";
     const caption = document.createElement("figcaption");
-    caption.textContent = art.caption + " · treino direto produz T1";
+    caption.textContent = (formation ? formation.label : art.caption)
+      + " · treino direto produz T1";
     host.append(img, caption);
   };
   document.addEventListener("change", (event) => {
