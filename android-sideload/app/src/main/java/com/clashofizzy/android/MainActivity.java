@@ -184,7 +184,7 @@ public final class MainActivity extends Activity {
         loadingPanel.addView(royalFrame, heroParams);
 
         TextView loadingTitle = new TextView(this);
-        loadingTitle.setText("Clash of Izzy");
+        loadingTitle.setText("Clash of Izzy Oficial");
         loadingTitle.setTextColor(Color.rgb(255, 219, 147));
         loadingTitle.setTextSize(29);
         loadingTitle.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
@@ -195,7 +195,7 @@ public final class MainActivity extends Activity {
 
         TextView loadingMessage = new TextView(this);
         loadingMessage.setText("Preparando Clash of Izzy e sincronizando seu reino…");
-        if (BuildConfig.BETA) loadingMessage.setText("Acesso por convite · sincronizando Clash of Izzy");
+        if (BuildConfig.BETA) loadingMessage.setText("Acesso por convite · sincronizando Clash of Izzy Oficial");
         loadingMessage.setTextColor(Color.rgb(216, 228, 233));
         loadingMessage.setTextSize(14);
         loadingMessage.setGravity(Gravity.CENTER);
@@ -438,7 +438,7 @@ public final class MainActivity extends Activity {
         offlinePanel.setOrientation(LinearLayout.VERTICAL);
         offlinePanel.setGravity(Gravity.CENTER);
         offlinePanel.setPadding(dp(28), dp(24), dp(28), dp(24));
-        offlinePanel.setContentDescription("Recuperação de conexão de Clash of Izzy");
+        offlinePanel.setContentDescription("Recuperação de conexão de Clash of Izzy Oficial");
         GradientDrawable recoveryBackground = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] { Color.rgb(9, 20, 32), Color.rgb(17, 34, 49) });
@@ -464,7 +464,7 @@ public final class MainActivity extends Activity {
         recoveryCard.addView(emblem, emblemParams);
 
         TextView title = new TextView(this);
-        title.setText("Clash of Izzy");
+        title.setText("Clash of Izzy Oficial");
         title.setTextColor(Color.rgb(244, 210, 143));
         title.setLetterSpacing(0.07f);
         title.setTextSize(27);
