@@ -27,6 +27,7 @@ import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
 import {openCapacitySocket} from "./capacity-realtime-probe.mjs";
+import {makePartitionDiagnostic, validatePartitionConfig} from "./capacity-partition-diagnostic.mjs";
 
 export const PRODUCTION_CONFIRMATION = "I_UNDERSTAND_THIS_IS_PRODUCTION_LOAD";
 const PRODUCTION_HOSTS = new Set([
@@ -59,6 +60,7 @@ export function parseCapacityLoadConfig(env = {}) {
     actionIntervalMs: int(env, "CAPACITY_ACTION_INTERVAL_MS", 5000, {min: 10, max: 60000}),
     requestTimeoutMs: int(env, "CAPACITY_REQUEST_TIMEOUT_MS", 10000, {min: 100, max: 120000}),
     generatorId: env.CAPACITY_GENERATOR_ID || "generator-1",
+    runId: env.CAPACITY_RUN_ID || null,
     generatorAccounts: int(env, "CAPACITY_GENERATOR_ACCOUNTS", players, {min: 1, max: 5000}),
     accountOffset: int(env, "CAPACITY_ACCOUNT_OFFSET", 0, {min: 0, max: 100000}),
     settlements: int(env, "CAPACITY_SETTLEMENTS", Math.ceil(players / 6), {min: 0, max: players}),
@@ -416,6 +418,12 @@ export function buildCapacityEvidence({config, run, sqlEvidence}) {
 
 export async function main(env = process.env) {
   const config = parseCapacityLoadConfig(env);
+  const partitioned = config.generatorAccounts !== config.players;
+  if (partitioned) {
+    validatePartitionConfig(config);
+    if (!config.outputDir) throw Error("Partition diagnostics require CAPACITY_OUTPUT_DIR");
+    if (config.sqlEvidencePath) throw Error("Per-partition diagnostics cannot issue a stage SQL receipt");
+  }
   const run = await runCapacityLoad({config});
   const summary = {
     target: config.targetBaseUrl,
@@ -430,7 +438,13 @@ export async function main(env = process.env) {
     realtimeDiagnostic: run.measurements.realtimeDiagnostic,
     integrity: run.integrity,
   };
-  if (config.outputDir) {
+  if (partitioned) {
+    const dir = join(config.outputDir, String(config.players), config.runId, "partitions");
+    mkdirSync(dir, {recursive: true});
+    const diagnostic = makePartitionDiagnostic(config, run);
+    writeFileSync(join(dir, config.generatorId + ".json"), JSON.stringify(diagnostic, null, 2), {flag:"wx"});
+    summary.partitionDiagnosticWritten = true;
+  } else if (config.outputDir) {
     mkdirSync(join(config.outputDir, String(config.players)), {recursive: true});
     writeFileSync(join(config.outputDir, String(config.players), "generator-summary.json"), JSON.stringify(summary, null, 2));
     if (config.sqlEvidencePath) {
