@@ -6,9 +6,9 @@ import { simulateBattle, calculateMarchDuration } from "../game-adapter.js";
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 
 test("forja usa o catálogo e a tabela de inventário existentes, sem criar outro motor", async () => {
-  const worker = await read("worker.js");
+  const worker = (await read("worker.js")) + (await read("equipment-catalog.js"));
   for (const id of ["iron_sword","rune_spear","raven_helm","warden_plate","storm_boots","frost_ring","mjolnir_fragment","valkyrie_charm"]) assert.ok(worker.includes(id));
-  assert.ok(worker.includes("const STARTER_EQUIPMENT_KEYS="));
+  assert.ok(worker.includes("STARTER_EQUIPMENT_KEYS="));
   assert.ok(worker.includes("STARTER_EQUIPMENT_KEYS.map"));
   assert.ok(worker.includes('type==="equipment_craft"'));
   assert.ok(worker.includes("UPDATE kingdoms SET gold=gold-?,iron=iron-?"));
@@ -17,7 +17,7 @@ test("forja usa o catálogo e a tabela de inventário existentes, sem criar outr
 });
 
 test("ciência da forja usa a tabela research existente e exige academia", async () => {
-  const worker = await read("worker.js");
+  const worker = (await read("worker.js")) + (await read("equipment-catalog.js"));
   for (const id of ["gear_forging","gear_ward","gear_vitality","gear_logistics"]) assert.ok(worker.includes(id));
   assert.ok(worker.includes('type==="research"'));
   assert.ok(worker.includes("key.startsWith(\"gear_\")"));
@@ -26,7 +26,7 @@ test("ciência da forja usa a tabela research existente e exige academia", async
 });
 
 test("bônus de equipamento e pesquisa são calculados no servidor", async () => {
-  const worker = await read("worker.js");
+  const worker = (await read("worker.js")) + (await read("equipment-catalog.js"));
   assert.ok(worker.includes("criticalChancePercent:Math.min(15,totals.critical)"));
   assert.ok(worker.includes("marchSpeedPercent:Math.min(25,totals.march+logistics)"));
   assert.ok(worker.includes("equipmentBonuses(equippedRows.results||[],gearResearchRows.results||[])"));
@@ -55,7 +55,7 @@ test("críticos são determinísticos e a duração da marcha respeita limites",
 
 
 test("heróis convocados e herói inicial compartilham uma única identidade de equipamento", async () => {
-  const worker = await read("worker.js");
+  const worker = (await read("worker.js")) + (await read("equipment-catalog.js"));
   assert.ok(worker.includes("async function syncHeroSystems"));
   assert.ok(worker.includes("INSERT OR IGNORE INTO hero_inventory"));
   assert.ok(worker.includes("ON CONFLICT(kingdom_id,hero_key) DO UPDATE"));
@@ -73,7 +73,7 @@ test("heróis convocados e herói inicial compartilham uma única identidade de 
 
 
 test("invocações em lote debitam gemas e gravam heróis/histórico atomicamente", async () => {
-  const worker = await read("worker.js");
+  const worker = (await read("worker.js")) + (await read("equipment-catalog.js"));
   const start = worker.indexOf('type==="hero_summon"');
   const end = worker.indexOf('type==="hero_evolve"', start);
   assert.ok(start >= 0 && end > start);
@@ -86,7 +86,7 @@ test("invocações em lote debitam gemas e gravam heróis/histórico atomicament
 });
 
 test("sincronização dos heróis evita atualizações sem mudança", async () => {
-  const worker = await read("worker.js");
+  const worker = (await read("worker.js")) + (await read("equipment-catalog.js"));
   const sync=worker.slice(worker.indexOf("function syncHeroSystems("),worker.indexOf("async function gameState("));
   assert.ok(sync.includes("WHERE heroes.level<>excluded.level OR heroes.experience<>excluded.experience"));
   assert.ok(sync.includes("SET level=excluded.level,experience=excluded.experience"));

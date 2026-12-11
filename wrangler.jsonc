@@ -59,6 +59,7 @@
     "NUBANK_PIX_RECEIVER_VERIFIED": "false",
     "PRODUCTION_MAINTENANCE_MODE": "false",
     "CHRISTMAS_EVENT_ENABLED": "false",
+    "DAILY_EVENTS_ENABLED": "false",
     "TROOP_EVOLUTION_T11_19_ENABLED": "false"
   },
   "previews": {

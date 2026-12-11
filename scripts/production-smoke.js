@@ -229,7 +229,7 @@ export async function runProductionSmokeTests({
   assert(arena.includes("purchase-request"), "A loja não registra pedidos vinculados ao reino.");
   assert(arena.includes("mercadopago_link"), "A loja não está configurada para Mercado Pago.");
   assert(
-    arena.includes("/store/checkout") || arena.includes("https://link.mercadopago.com.br/pagamentosskin"),
+    arena.includes("/store/checkout") && !arena.includes("link.mercadopago.com.br"),
     "O checkout Mercado Pago não está disponível."
   );
   assert(

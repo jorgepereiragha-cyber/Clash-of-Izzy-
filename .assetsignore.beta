@@ -212,3 +212,9 @@ integration/**
 # Bundled server configuration; the browser uses the Worker API instead.
 christmas-event.json
 promocao-vip-50.json
+
+# Pacote 2: catálogos/moderação importados pelo Worker nunca são assets públicos;
+# a vitrine VIP é servida somente leitura por GET /api/vip-showcase.
+equipment-catalog.js
+alliance-chat-moderation.js
+vip-shop-catalog.js

@@ -10,14 +10,15 @@ import { castleStageFor } from "../scripts/castle-stage-art.js";
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const read = rel => readFile(join(ROOT, rel), "utf8");
 
-test("estágio do castelo: Prestígio manda, sem Prestígio vale o nível", () => {
+test("estágio do castelo: maior estágio entre nível e Prestígio, sem regressão", () => {
   assert.equal(castleStageFor(1, 0).stage, "Pedra simples");
   assert.equal(castleStageFor(10, 0).stage, "Pedra trabalhada");
   assert.equal(castleStageFor(20, 0).stage, "Torres douradas");
   assert.equal(castleStageFor(30, 0).stage, "Dourado máximo");
-  assert.equal(castleStageFor(30, 1).art, CASTLE_ART.stageP1);
-  assert.equal(castleStageFor(30, 4).art, CASTLE_ART.stageP3);
-  assert.equal(castleStageFor(30, 5).art, CASTLE_ART.stageP5);
+  assert.equal(castleStageFor(30, 1).art, CASTLE_ART.stageMax, "virar P1 não regride o castelo 30");
+  assert.equal(castleStageFor(30, 4).art, CASTLE_ART.stageMax);
+  assert.equal(castleStageFor(30, 5).art, CASTLE_ART.stageMax);
+  assert.equal(castleStageFor(1, 5).art, CASTLE_ART.stageP5, "Prestígio maior que o nível manda");
   assert.equal(castleStageFor(30, 7).art, CASTLE_ART.stageMax);
   for (const stage of CASTLE_VISUAL_STAGES) {
     assert.ok(existsSync(join(ROOT, stage.art)), "arte do estágio existe: " + stage.art);
@@ -41,5 +42,6 @@ test("tela do reino liga a arte de estágio com fallback e nome oficial", async 
     assert.ok(sw.includes('"' + art + '"'), "arte no cache do shell: " + art);
   }
   assert.ok(sw.includes('"/scripts/castle-stage-art.js"') && sw.includes('"/castle-catalog.js"'));
+  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]) > 120, "cache renumerado acima de v120");
   assert.match(sw, /clash-of-izzy-shell-v(11[7-9]|1[2-9]\d)/, "cache renumerado acima de v116");
 });
