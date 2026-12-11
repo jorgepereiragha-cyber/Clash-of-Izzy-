@@ -80,6 +80,23 @@ cobertura temporal.
 - Mesmo com PASS, `launchAuthorized` continua `false`: a prova é um gate,
   não uma autorização de publicação.
 
+## Bloqueio de provisionamento e limites reais do Worker
+
+O código atual limita criação de convidados a 20 por IP/hora e ações a
+600 por IP/minuto. Com 300 contas por gerador e rampa de 300 s, o
+provisionamento público é incompatível com a quota; com intervalo de 5 s,
+o mix de 30% de ações prevê nominalmente 1.080 ações/minuto por gerador.
+O preflight bloqueia planos remotos incompatíveis antes de emitir requisições.
+Essas estimativas não são medições nem autorização de carga. Não remover
+ou contornar rate limits, nem alterar a produção. A prova exige um plano de
+provisionamento de identidades sintéticas autorizado, estritamente isolado,
+e revisão do cenário realista de ações sem comprometer as proteções.
+
+Os contadores HTTP registram uma falha por tentativa, inclusive exceções,
+respostas não JSON e respostas 2xx incompatíveis com o contrato da rota.
+Falhas de socket são mantidas separadamente. A latência HTTP inclui leitura
+do corpo JSON; o gate permanece INCONCLUSIVO.
+
 ## Cenários do jogador sintético
 
 Fluxos reais do jogo, sem tocar dados de jogadores reais (contas novas
