@@ -27,6 +27,7 @@ import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
 import {openCapacitySocket} from "./capacity-realtime-probe.mjs";
+import {createHostResourceSampler} from "./capacity-host-resources.mjs";
 import {makePartitionDiagnostic, validatePartitionConfig} from "./capacity-partition-diagnostic.mjs";
 
 export const PRODUCTION_CONFIRMATION = "I_UNDERSTAND_THIS_IS_PRODUCTION_LOAD";
@@ -150,10 +151,11 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   const activeSamples = []; // elapsed time and actual observed socket count
   const claimSuccessByPlayer = new Map();
   let duplicateClaims = 0;
-  const cpuStart = process.cpuUsage();
+  const resources = createHostResourceSampler();
+  resources.sample();
   const loopDelay = monitorEventLoopDelay({resolution: 20});
   loopDelay.enable();
-  let memoryPeakPct = 0;
+
 
   async function request(player, path, {method = "GET", body = null} = {}) {
     plannedAttempts += 1;
@@ -284,8 +286,6 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
         heartbeat.push(r.elapsed ?? 0);
         if (r.status >= 400) { errors += 1; unexpectedWsDrops += 1; }
       }
-      const mem = process.memoryUsage();
-      memoryPeakPct = Math.max(memoryPeakPct, (mem.rss / (1024 * 1024 * 1024)) * 100);
       await sleep(config.actionIntervalMs);
     }
     return player;
@@ -298,6 +298,7 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   const sampler = setInterval(() => {
     const elapsed = now() - startedAt;
     activeSamples.push({atMs: elapsed, active, openSockets: config.realtimeProbe ? observeOpenSockets() : 0});
+    resources.sample();
   }, Math.min(1000, Math.max(50, config.actionIntervalMs)));
   sampler.unref?.();
 
@@ -306,9 +307,7 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   loopDelay.disable();
 
   const endedAt = now();
-  const cpu = process.cpuUsage(cpuStart);
-  const wallMs = Math.max(1, endedAt - startedAt);
-  const cpuPeakPct = Math.min(100, ((cpu.user + cpu.system) / 1000 / wallMs) * 100);
+  const resourceDiagnostic = resources.result();
   const soakSamples = activeSamples.filter(s => s.atMs >= rampMs);
   const minimumActiveAccounts = soakSamples.length
     ? Math.min(...soakSamples.map(s => s.active))
@@ -326,11 +325,12 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     realtimeDiagnostic: {enabled: config.realtimeProbe === true, handshakes: socketHandshakes,
       reconnects: socketReconnects, unexpectedDrops: socketDrops, connectionFailures: socketConnectionFailures, peakObservedOpenSockets,
       pong: summarizeLatencies(socketPongs)},
+    resourceDiagnostic,
     generators: [{
       id: config.generatorId,
       accounts: config.generatorAccounts,
-      cpuPeakPct: Math.round(cpuPeakPct * 10) / 10,
-      memoryPeakPct: Math.round(memoryPeakPct * 10) / 10,
+      cpuPeakPct: resourceDiagnostic.cpuPeakPct,
+      memoryPeakPct: resourceDiagnostic.memoryPeakPct,
       eventLoopP99Ms: Math.round((loopDelay.percentile(99) / 1e6) * 1000) / 1000,
     }],
     barrierAccounts,
@@ -438,6 +438,7 @@ export async function main(env = process.env) {
     endpoints: run.measurements.endpoints,
     heartbeat: run.measurements.heartbeat,
     realtimeDiagnostic: run.measurements.realtimeDiagnostic,
+    resourceDiagnostic: run.measurements.resourceDiagnostic,
     integrity: run.integrity,
   };
   if (partitioned) {
