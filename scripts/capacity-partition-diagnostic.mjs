@@ -1,6 +1,7 @@
 // Offline aggregation of partition diagnostics, never a qualification receipt.
 import {readFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
+import {sampledCoverage} from "./capacity-sampled-coverage.mjs";
 
 const safeId = /^[A-Za-z0-9_-]{1,80}$/;
 const hex40 = /^[a-f0-9]{40}$/;
@@ -28,6 +29,7 @@ export function makePartitionDiagnostic(config, run) {
     handshakes:rt.handshakes, reconnects:rt.reconnects, unexpectedDrops:rt.unexpectedDrops,
     connectionFailures:rt.connectionFailures,
     endpoints:m.endpoints, pong:rt.pong, peakObservedOpenSockets:rt.peakObservedOpenSockets,
+    samples:run.samples ?? [],
     status:"INCONCLUSIVO", launchAuthorized:false,
   };
 }
@@ -58,6 +60,8 @@ export function aggregateCapacityDiagnostics(parts) {
   const commonStartedAt = Math.max(...parts.map(p => p.startedAt+p.rampSeconds*1000));
   const commonEndedAt = Math.min(...parts.map(p => p.endedAt));
   if (commonEndedAt <= commonStartedAt) throw Error("No common diagnostic window");
+  const coverage = first.realtimeEnabled === true && parts.every(p => Array.isArray(p.samples) && p.samples.length >= 2)
+    ? sampledCoverage(parts, commonStartedAt, commonEndedAt) : null;
   const totals = Object.fromEntries(fields.map(k => [k,parts.reduce((n,p)=>n+p[k],0)]));
   if (!Object.values(totals).every(count)) throw Error("Diagnostic counter overflow");
   return {
@@ -65,11 +69,12 @@ export function aggregateCapacityDiagnostics(parts) {
     generatorMeasurementComplete:false,runId:first.runId,target:first.target,sha:first.sha,databaseUuid:first.databaseUuid,
     players:first.players,partitionCount:parts.length,commonStartedAt,commonEndedAt,
     commonWindowSeconds:Math.floor((commonEndedAt-commonStartedAt)/1000),totals,
+    sampledCoverage:coverage,
     // No pooled percentile or simultaneous peak can be inferred from these summaries.
     partitions:sorted.map(p=>({generatorId:p.generatorId,offset:p.offset,accounts:p.accounts,
       endpoints:p.endpoints,pong:p.pong,peakObservedOpenSockets:p.peakObservedOpenSockets})),
     reasons:["Diagnostic counters only; shared window does not establish continuous concurrency",
-      "Raw synchronized samples, measured resource peaks and SQL receipts still required"],
+      "Clock synchronization, complete account identity, measured resource peaks and SQL receipts still required"],
   };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
