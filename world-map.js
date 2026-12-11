@@ -952,7 +952,7 @@ function renderMarches() {
       card.append(troops);
       if(formation.categories.length){
         const categories=make("div","march-categories");
-        for(const category of formation.categories)categories.append(make("span","",category.label+" "+fmt(category.count)));
+        for(const category of formation.categories){const chip=make("span","march-category-chip");if(category.art){const img=document.createElement("img");img.src=category.art;img.alt=category.artCaption||"";img.width=40;img.height=30;img.loading="lazy";img.decoding="async";chip.append(img);}chip.append(document.createTextNode(category.label+" "+fmt(category.count)));categories.append(chip);}
         card.append(categories);
       }
     }

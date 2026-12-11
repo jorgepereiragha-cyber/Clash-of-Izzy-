@@ -3,6 +3,7 @@
 // exército. Nenhum número daqui altera combate, velocidade ou chegada;
 // tropas e % vêm do estado/fotografia que o servidor já expõe.
 import { readMarchComposition } from "./march-visual-path.js";
+import { troopArtFor } from "./troop-art.js";
 
 const CATEGORIES = Object.freeze([
   ["infantaria", "Infantaria", ["militia", "swordsman", "spearman"]],
@@ -17,12 +18,21 @@ const CATEGORIES = Object.freeze([
 export function marchFormationSummary(unitsJson) {
   const composition = readMarchComposition(unitsJson);
   const total = composition.reduce((sum, unit) => sum + unit.count, 0);
-  const categories = CATEGORIES.map(([key, label, types]) => ({
-    key,
-    label,
-    count: composition.filter(unit => types.includes(unit.type))
-      .reduce((sum, unit) => sum + unit.count, 0),
-  })).filter(category => category.count > 0);
+  const categories = CATEGORIES.map(([key, label, types]) => {
+    const units = composition.filter(unit => types.includes(unit.type));
+    const highestTier = units.reduce((max, unit) => Math.max(max, unit.tier), 0);
+    // Arte pintada da faixa do maior tier da categoria; magos sem coluna
+    // na folha ficam só com o rótulo, sem arte fingida.
+    const art = troopArtFor(key, highestTier);
+    return {
+      key,
+      label,
+      count: units.reduce((sum, unit) => sum + unit.count, 0),
+      highestTier,
+      art: art ? art.src : null,
+      artCaption: art ? art.caption : null,
+    };
+  }).filter(category => category.count > 0);
   const highestTier = composition.reduce((max, unit) => Math.max(max, unit.tier), 0);
   return { total, categories, highestTier, stacks: composition.length };
 }

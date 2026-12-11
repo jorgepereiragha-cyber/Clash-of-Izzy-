@@ -8,6 +8,7 @@
 // tests/evolucao-tropas-t19.test.js. Nenhum poder é inventado: poder/vida
 // por unidade = base × tier (fórmula do combate), bônus % = régua do
 // catálogo, custo = base × tier de origem.
+import { troopArtForUnit } from "./troop-art.js";
 
 export const TIER_EPITHETS = Object.freeze([
   "Recruta", "Vigia", "Guarda", "Sentinela", "Juramentado", "Veterano",
@@ -265,7 +266,20 @@ function renderCard(state, stack) {
         + (view.wounded ? " · " + fmt(view.wounded) + " feridos (não evoluem)" : "")),
     );
     head.append(title, el("span", "coi-evo-tier", "T" + view.fromTier));
-    card.append(head, tierLadder(view));
+    card.append(head);
+    const art = troopArtForUnit(view.unitType, view.fromTier);
+    if (art) {
+      const figure = el("figure", "coi-evo-art");
+      const img = document.createElement("img");
+      img.src = art.src;
+      img.alt = art.caption;
+      img.width = 480; img.height = 360;
+      img.loading = "lazy"; img.decoding = "async";
+      figure.append(img, el("figcaption", null,
+        art.caption + (view.wounded ? " · feridos não evoluem" : "")));
+      card.append(figure);
+    }
+    card.append(tierLadder(view));
 
     if (view.maxed) {
       card.append(el("p", "coi-evo-maxed", "Tier máximo T19 alcançado. Poder " + fmt(view.powerFrom)
@@ -380,8 +394,34 @@ export function renderTroopEvolution(root, state) {
   root.append(grid);
 }
 
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && typeof document !== "undefined") {
   window.__coiRenderTroopEvolution = renderTroopEvolution;
+  const paintTrainingArt = () => {
+    const select = document.getElementById("unitType");
+    if (!select) return;
+    let host = document.getElementById("coiTroopPaintedPreview");
+    if (!host) {
+      host = document.createElement("figure");
+      host.id = "coiTroopPaintedPreview";
+      host.className = "coi-evo-art coi-training-art";
+      select.before(host);
+    }
+    const art = troopArtForUnit(select.value, 1);
+    host.replaceChildren();
+    host.hidden = !art;
+    if (!art) return;
+    const img = document.createElement("img");
+    img.src = art.src; img.alt = art.caption;
+    img.width = 480; img.height = 360;
+    img.loading = "lazy"; img.decoding = "async";
+    const caption = document.createElement("figcaption");
+    caption.textContent = art.caption + " · treino direto produz T1";
+    host.append(img, caption);
+  };
+  document.addEventListener("change", (event) => {
+    if (event.target?.id === "unitType") paintTrainingArt();
+  });
+  queueMicrotask(paintTrainingArt);
   const draw = () => {
     const root = document.getElementById("troopEvolution");
     const state = typeof window.__coiCityLayoutState === "function" ? window.__coiCityLayoutState() : null;

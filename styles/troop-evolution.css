@@ -38,3 +38,7 @@
 .coi-evo-button{min-height:48px;border:0;border-radius:12px;font-weight:800;font-size:16px;color:#052e12;background:linear-gradient(180deg,#4ade80,#16a34a);cursor:pointer}
 .coi-evo-button:disabled{background:linear-gradient(180deg,#6b7280,#4b5563);color:#e5e7eb;cursor:not-allowed}
 @media (max-width:560px){.coi-evo-stats{grid-template-columns:1fr}}
+.coi-evo-art{margin:10px 0 0;border:1px solid rgba(212,175,55,.45);border-radius:12px;overflow:hidden;background:#f0e7d0}
+.coi-evo-art img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.coi-evo-art figcaption{padding:6px 10px;font-size:12px;font-weight:700;color:#5b4a1f;background:linear-gradient(180deg,#f6ecd2,#e9dcba)}
+.coi-training-art{max-width:340px}
