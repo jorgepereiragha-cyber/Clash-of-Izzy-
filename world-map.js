@@ -10,6 +10,7 @@ import { createOverflowPanel } from "./scripts/expedition-overflow-panel.js";
 import { monsterPresentation } from "./scripts/monster-dragon-visual.js";
 import { marchDragonArt, marchDragonRarity, marchCompanionLabel, marchDragonTitle } from "./scripts/march-dragon-visual.js";
 import { marchFormationSummary, marchRouteGeometry, marchRouteProgress } from "./scripts/march-presentation.js";
+import { ICE_THRONE_CENTER, isIceThroneCenter } from "./scripts/ice-throne-center.js";
 
 const API = "/api";
 const $ = id => document.getElementById(id);
@@ -90,38 +91,20 @@ function make(tag, className, text) {
   if (text !== undefined && text !== null) node.textContent = String(text);
   return node;
 }
-// Original tactical silhouette. Inline SVG keeps the 2D fallback available
-// without an additional request, WebGL, or a device-specific emoji font.
-function imperialThroneArt() {
-  const ns = "http://www.w3.org/2000/svg";
-  const art = document.createElementNS(ns, "svg");
-  art.setAttribute("viewBox", "0 0 64 56");
-  art.setAttribute("width", "36");
-  art.setAttribute("height", "32");
+// Trono de Gelo pintado no centro do mapa (X 0 · Z 0): arte própria sobre o
+// marcador central existente, sem sistema novo. Proposta visual aguardando
+// homologação — a Guerra do Trono real segue as regras do servidor.
+function iceThroneArt() {
+  const art = make("img", "territory-throne-art territory-throne-art--gelo");
+  art.src = ICE_THRONE_CENTER.art;
+  art.alt = "";
+  art.loading = "lazy";
+  art.decoding = "async";
   art.setAttribute("aria-hidden", "true");
-  art.setAttribute("focusable", "false");
-  art.classList.add("territory-throne-art");
-  const layers = [
-    ["M5 46 32 39 59 46 32 54Z", "#0f1523"],
-    ["M9 37V21h4v5h5v-5h4v15h4V23h-3l9-12 9 12h-3v13h4V21h4v5h5v-5h4v16l-23 9Z", "#ce9b55"],
-    ["M9 37l23 9 23-9v7l-23 9-23-9Z", "#755036"],
-    ["M32 23h6v13h4V26h13v11l-23 9Z", "#987045"],
-    ["M23 23l9-12 9 12Z M9 32h13v3H9z M42 32h13v3H42z", "#f4ce80"],
-    ["M26 43V34a6 6 0 0 1 12 0v9l-6 3Z M14 28h3v3h-3z M47 28h3v3h-3z", "#251c21"],
-    ["M26 10l-2-7 5 3 3-5 3 5 5-3-2 7Z M26 12h12v2H26z", "#ffe49a"],
-  ];
-  for (const [d, fill] of layers) {
-    const path = document.createElementNS(ns, "path");
-    path.setAttribute("d", d);
-    path.setAttribute("fill", fill);
-    art.append(path);
-  }
-  // The map already hides the span in WebGL, where the sanctuary is a 3D model.
   const marker = make("span", "territory-throne-illustration");
   marker.append(art);
   return marker;
 }
-
 function fmt(value) {
   return Number(value || 0).toLocaleString("pt-BR");
 }
@@ -544,8 +527,12 @@ function renderMap() {
     if(!ready3D||!reused)setMarkerPosition(button,projected);
     if(!reused||previous.key!==contentKey){
     button.replaceChildren();
-    button.setAttribute("aria-label", territory.name + ", " + (isCastle ? "castelo de " + (territory.commander_name || "outro comandante") : isThrone ? resource.label : terrain.label) + ", " + owner);
-    button.title = isCastle
+    button.setAttribute("aria-label", isThrone
+      ? ICE_THRONE_CENTER.name + ", " + ICE_THRONE_CENTER.coordsLabel + ", centro do mapa, " + resource.label + ", " + owner + ". " + ICE_THRONE_CENTER.note
+      : territory.name + ", " + (isCastle ? "castelo de " + (territory.commander_name || "outro comandante") : terrain.label) + ", " + owner);
+    button.title = isThrone
+      ? ICE_THRONE_CENTER.name + " · " + ICE_THRONE_CENTER.coordsLabel + " · centro do mapa · " + owner
+      : isCastle
       ? territory.name + " · " + (territory.commander_name || "Comandante") + " · poder " + fmt(territory.power)
       : territory.name + " · " + resource.label + " · " + owner;
     if (isCastle) {
@@ -571,9 +558,9 @@ function renderMap() {
         button.setAttribute("aria-label", button.getAttribute("aria-label") + ", ataque a caminho");
       }
     } else {
-      button.append(isThrone ? imperialThroneArt() : (worldResourceArt(territory.resource_type,document)||make("span", "", resource.icon)));
+      button.append(isThrone ? iceThroneArt() : (worldResourceArt(territory.resource_type,document)||make("span", "", resource.icon)));
     }
-    button.append(make("small", "", territory.name));
+    button.append(make("small", "", isThrone ? ICE_THRONE_CENTER.shortName : territory.name));
     }
     if(!reused){
       button.addEventListener("click", () => {
@@ -863,7 +850,7 @@ function renderDetails() {
   const resource = RESOURCE[territory.resource_type] || { icon: "📍", label: "Recurso" };
   const terrain = TERRAIN[territory.terrain] || { icon: "🗺️", label: "Terreno" };
   const title=make("div",territory.territory_kind === "throne" ? "territory-title goat23-scene goat23-scene--throne" : "territory-title");
-  const resourceArt=territory.territory_kind==="throne"?imperialThroneArt():territory.territory_kind!=="castle"?worldResourceArt(territory.resource_type,document):null;
+  const resourceArt=isIceThroneCenter(territory)?iceThroneArt():territory.territory_kind!=="castle"?worldResourceArt(territory.resource_type,document):null;
   title.append(resourceArt||make("span","",resource.icon),document.createTextNode(territory.name));
   root.append(title);
   root.append(make("p", "muted", territoryOwner(territory)));
@@ -877,6 +864,8 @@ function renderDetails() {
     addStat(grid,"Escudo até",throne?.shieldUntil?new Date(throne.shieldUntil).toLocaleString("pt-BR"):"—");
     addStat(grid,"Aliança ocupante",throne?.occupantAllianceTag||"Nenhuma");
     addStat(grid,"Reino coroado",throne?.reigningKingdom||"Nenhum");
+    addStat(grid,"Marco central",ICE_THRONE_CENTER.name+" · "+ICE_THRONE_CENTER.coordsLabel);
+    addStat(grid,"Apresentação",ICE_THRONE_CENTER.note);
     addStat(grid,"Requisito","Aliança · Castelo 10 · 200 tropas");
     if(throne?.phase==="contest")addStat(grid,"Ocupação para vencer",throneHoldLabel(throne.holdRequiredMinutes)+" de ocupação contínua");
   }else if (isCastle) {
