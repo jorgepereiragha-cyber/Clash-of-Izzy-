@@ -13,9 +13,21 @@ test("the free-plan scheduler processes bounded batches instead of unbounded bac
   assert.ok(worker.includes("async function processMarches(env,kingdomId,batchSize=50)"));
   assert.ok(worker.includes("return resolveDueMarchKingdoms({"));
   assert.ok(worker.includes("resolveKingdom:(kingdomId,limit)=>processMarches(env,kingdomId,limit)"));
-  assert.ok(worker.includes("ORDER BY ends_at LIMIT 1"));
+  const eventStart = worker.indexOf("async function distributeAngelDeathRewards(");
+  const lifecycleStart = worker.indexOf("async function processAngelDeathEventLifecycle(", eventStart);
+  const eventEnd = worker.indexOf("async function processDueKingdomQueues(", lifecycleStart);
+  assert.ok(eventStart >= 0 && lifecycleStart > eventStart && eventEnd > lifecycleStart);
+  const payout = worker.slice(eventStart, lifecycleStart);
+  const lifecycle = worker.slice(lifecycleStart, eventEnd);
+  // One due event per invocation; legacy diagnostics are independently bounded.
+  assert.match(lifecycle, /ORDER BY e\.ends_at LIMIT 1"/);
+  assert.match(lifecycle, /ORDER BY wr\.event_id LIMIT 1"/);
   assert.ok(worker.includes("ROW_NUMBER() OVER (ORDER BY ep.score DESC,ep.damage DESC,ep.last_attack_at ASC,ep.kingdom_id ASC) AS final_rank"));
-  assert.ok(worker.includes("ORDER BY ranked.final_rank LIMIT 10"));
+  // Six statements per participant (including the rollback assertion);
+  // five participants preserve a bounded 30-statement write batch.
+  assert.match(payout, /ORDER BY ranked\.final_rank LIMIT 5"/);
+  assert.equal((payout.match(/statements\.push\(/g) || []).length, 6);
+  assert.equal((payout.match(/env\.DB\.batch\(statements\)/g) || []).length, 1);
   assert.ok(worker.includes("await processEmailQueue(env,1)"));
   assert.ok(worker.includes("ORDER BY expires_at LIMIT 100"));
   assert.ok(worker.includes("ORDER BY replay_expires_at,id LIMIT 25"));

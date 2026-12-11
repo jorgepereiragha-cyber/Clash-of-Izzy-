@@ -2497,20 +2497,29 @@ async function distributeAngelDeathRewards(env,eventId,now=new Date()){
     "SELECT ep.kingdom_id,k.player_id,ep.score,ROW_NUMBER() OVER (ORDER BY ep.score DESC,ep.damage DESC,ep.last_attack_at ASC,ep.kingdom_id ASC) AS final_rank "+
     "FROM world_event_participants ep JOIN kingdoms k ON k.id=ep.kingdom_id WHERE ep.event_id=? AND ep.score>0) ranked "+
     "LEFT JOIN world_event_rewards wr ON wr.event_id=? AND wr.kingdom_id=ranked.kingdom_id "+
-    "WHERE wr.id IS NULL OR wr.paid_at IS NULL ORDER BY ranked.final_rank LIMIT 10"
+    "WHERE wr.id IS NULL ORDER BY ranked.final_rank LIMIT 5"
   ).bind(eventId,eventId).all();
   const rows=participants.results||[];
   if(rows.length){
     const statements=[];
     for(let index=0;index<rows.length;index++){
       const participant=rows[index],rank=Number(participant.final_rank)||index+1,reward=angelDeathRewardForRank(rank),rewardJson=JSON.stringify(reward);
-      statements.push(env.DB.prepare("INSERT OR IGNORE INTO world_event_rewards(event_id,kingdom_id,rank,score,reward_json) VALUES(?,?,?,?,?)").bind(eventId,participant.kingdom_id,rank,participant.score,rewardJson));
-      statements.push(env.DB.prepare("UPDATE kingdoms SET food=food+?,wood=wood+?,stone=stone+?,iron=iron+?,gold=gold+?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND changes()>0").bind(reward.food,reward.wood,reward.stone,reward.iron,reward.gold,participant.kingdom_id));
-      statements.push(env.DB.prepare("UPDATE players SET gems=gems+? WHERE id=? AND changes()>0").bind(reward.gems,participant.player_id));
-      statements.push(env.DB.prepare("INSERT INTO inventory_items(kingdom_id,item_key,quantity) SELECT ?, 'death_essence', ? WHERE changes()>0 ON CONFLICT(kingdom_id,item_key) DO UPDATE SET quantity=quantity+excluded.quantity").bind(participant.kingdom_id,reward.deathEssence));
-      statements.push(env.DB.prepare("UPDATE world_event_rewards SET paid_at=? WHERE event_id=? AND kingdom_id=? AND paid_at IS NULL AND changes()>0").bind(now.toISOString(),eventId,participant.kingdom_id));
+      // A fresh marker belongs only to this atomic transaction. Never replay
+      // ambiguous legacy receipts with NULL paid_at without reconciliation.
+      const token="pending:"+crypto.randomUUID();
+      const guard="EXISTS(SELECT 1 FROM world_event_rewards WHERE event_id=? AND kingdom_id=? AND paid_at=?)";
+      const g=[eventId,participant.kingdom_id,token];
+      statements.push(env.DB.prepare("INSERT INTO world_event_rewards(event_id,kingdom_id,rank,score,reward_json,paid_at) VALUES(?,?,?,?,?,?) ON CONFLICT(event_id,kingdom_id) DO NOTHING").bind(eventId,participant.kingdom_id,rank,participant.score,rewardJson,token));
+      statements.push(env.DB.prepare("UPDATE kingdoms SET food=food+?,wood=wood+?,stone=stone+?,iron=iron+?,gold=gold+?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND player_id=? AND changes()=1 AND "+guard).bind(reward.food,reward.wood,reward.stone,reward.iron,reward.gold,participant.kingdom_id,participant.player_id,...g));
+      statements.push(env.DB.prepare("UPDATE players SET gems=gems+? WHERE id=? AND changes()=1 AND "+guard).bind(reward.gems,participant.player_id,...g));
+      statements.push(env.DB.prepare("INSERT INTO inventory_items(kingdom_id,item_key,quantity) SELECT ?, 'death_essence', ? WHERE changes()=1 AND "+guard+" ON CONFLICT(kingdom_id,item_key) DO UPDATE SET quantity=quantity+excluded.quantity").bind(participant.kingdom_id,reward.deathEssence,...g));
+      statements.push(env.DB.prepare("UPDATE world_event_rewards SET paid_at=? WHERE event_id=? AND kingdom_id=? AND paid_at=? AND changes()=1").bind(now.toISOString(),...g));
+      // Any skipped credit or finalization leaves the marker and must abort
+      // the entire D1 batch. A duplicate insert never owns this marker.
+      statements.push(env.DB.prepare("SELECT CASE WHEN "+guard+" THEN abs(-9223372036854775808) ELSE 1 END AS verified").bind(...g));
     }
-    await env.DB.batch(statements);
+    const result=await env.DB.batch(statements);
+    if(result.some(row=>row.success!==true))throw Error("Event reward batch failed");
   }
   await env.DB.prepare("UPDATE world_events SET status='completed',rewards_distributed_at=? WHERE id=? AND ends_at<=? AND NOT EXISTS(SELECT 1 FROM world_event_participants ep LEFT JOIN world_event_rewards wr ON wr.event_id=ep.event_id AND wr.kingdom_id=ep.kingdom_id WHERE ep.event_id=? AND ep.score>0 AND (wr.id IS NULL OR wr.paid_at IS NULL))")
     .bind(now.toISOString(),eventId,now.toISOString(),eventId).run();
@@ -2519,7 +2528,11 @@ async function distributeAngelDeathRewards(env,eventId,now=new Date()){
 async function processAngelDeathEventLifecycle(env,now=new Date()){
   if(!env.DB)return;
   await ensureAngelDeathWeekend(env,now);
-  const due=await env.DB.prepare("SELECT id FROM world_events WHERE event_key=? AND status IN ('scheduled','active') AND ends_at<=? ORDER BY ends_at LIMIT 1")
+  const unresolved=await env.DB.prepare("SELECT wr.event_id,COUNT(*) AS pending FROM world_event_rewards wr JOIN world_events e ON e.id=wr.event_id WHERE e.event_key=? AND e.status IN ('scheduled','active') AND e.ends_at<=? AND wr.paid_at IS NULL GROUP BY wr.event_id ORDER BY wr.event_id LIMIT 1")
+    .bind(ANGEL_DEATH_EVENT.key,now.toISOString()).first();
+  if(unresolved)console.error("angel_death_legacy_receipts_require_reconciliation",unresolved.event_id,unresolved.pending);
+  // Do not let an ambiguous old receipt starve future weekends.
+  const due=await env.DB.prepare("SELECT e.id FROM world_events e WHERE e.event_key=? AND e.status IN ('scheduled','active') AND e.ends_at<=? AND (NOT EXISTS(SELECT 1 FROM world_event_rewards wr WHERE wr.event_id=e.id AND wr.paid_at IS NULL) OR EXISTS(SELECT 1 FROM world_event_participants ep JOIN kingdoms k ON k.id=ep.kingdom_id LEFT JOIN world_event_rewards wr ON wr.event_id=ep.event_id AND wr.kingdom_id=ep.kingdom_id WHERE ep.event_id=e.id AND ep.score>0 AND wr.id IS NULL)) ORDER BY e.ends_at LIMIT 1")
     .bind(ANGEL_DEATH_EVENT.key,now.toISOString()).all();
   for(const row of due.results||[]){
     try{await distributeAngelDeathRewards(env,row.id,now);}
