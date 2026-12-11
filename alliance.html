@@ -19,7 +19,7 @@ header{padding:14px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-
 <main>
 <h1 id="title">Alianças do reino</h1><p class="muted" id="subtitle">Conectando ao servidor…</p><div id="status" class="status" role="status"></div>
 <section class="panel" aria-labelledby="globalSearchTitle">
-<h2 id="globalSearchTitle">🔎 Busca do mundo</h2>
+<h2 id="globalSearchTitle">Busca do mundo</h2>
 <p class="muted">Pesquise jogadores, reinos, alianças, territórios e skins em um só lugar.</p>
 <form id="worldSearchForm" class="row">
 <label class="hidden" for="worldSearchQuery">Buscar no mundo</label>
@@ -33,7 +33,7 @@ header{padding:14px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-
 <div id="worldSearchResults" class="muted" role="status" aria-live="polite">Digite 2 caracteres (ou 1 caractere CJK) para começar.</div>
 </section>
 <section id="noAlliance" class="panel hidden">
-<h2>🤝 Faça parte de uma aliança</h2><p class="muted">Crie sua própria aliança ou entre em uma usando a sigla recebida de outro comandante.</p>
+<h2>Faça parte de uma aliança</h2><p class="muted">Crie sua própria aliança ou entre em uma usando a sigla recebida de outro comandante.</p>
 <div class="section-grid">
 <form id="createForm"><h3>Criar aliança</h3><label for="newName">Nome</label><input id="newName" maxlength="32" minlength="3" required placeholder="Guardiões do reino"><label for="newTag">Sigla (2 a 5 caracteres)</label><input id="newTag" maxlength="5" minlength="2" placeholder="GUAR"><button type="submit">Fundar aliança</button></form>
 <form id="joinForm"><h3>Entrar em uma aliança</h3><label for="joinTag">Sigla da aliança</label><input id="joinTag" maxlength="5" required placeholder="GUAR"><button type="submit">Solicitar entrada</button></form>
@@ -44,7 +44,7 @@ header{padding:14px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-
 <div class="panel"><div class="row"><div><h2 id="allianceName"></h2><div id="allianceMeta" class="muted"></div></div><button id="leave" class="secondary">Sair da aliança</button></div></div>
 <div class="section-grid">
 <section class="panel"><h2>Membros · Clash of Izzy Oficial</h2><div id="members"></div><div id="inviteTools" class="hidden"><label for="inviteName">Convidar reino pelo nome exato</label><div class="row"><input id="inviteName" placeholder="Nome do reino"><button id="inviteBtn">Convidar</button></div></div></section>
-<section class="panel"><h2>📦 Depósito e doações</h2><div id="treasury" class="muted"></div><label for="donateResource">Recurso</label><select id="donateResource"><option value="food">Comida</option><option value="wood">Madeira</option><option value="stone">Pedra</option><option value="iron">Ferro</option><option value="gold">Ouro</option></select><label for="donateAmount">Quantidade (100 a 1.000.000)</label><input id="donateAmount" type="number" min="100" max="1000000" step="1" value="100"><button id="donateBtn">Doar recursos</button></section>
+<section class="panel"><h2>Depósito e doações</h2><div id="treasury" class="muted"></div><label for="donateResource">Recurso</label><select id="donateResource"><option value="food">Comida</option><option value="wood">Madeira</option><option value="stone">Pedra</option><option value="iron">Ferro</option><option value="gold">Ouro</option></select><label for="donateAmount">Quantidade (100 a 1.000.000)</label><input id="donateAmount" type="number" min="100" max="1000000" step="1" value="100"><button id="donateBtn">Doar recursos</button></section>
 </div>
 <section class="panel qf-territory"><h2>Território da aliança · Clash of Izzy Oficial</h2><div id="territory"></div></section>
 <section class="panel"><h2>Trono de Gelo · regras de participação · Clash of Izzy Oficial</h2><p class="muted">O Trono de Gelo fica no centro do mapa (X 0 · Z 0) e é disputado na Guerra do Trono.</p><ul><li><b>Somente alianças com no mínimo 20 membros podem participar do Trono de Gelo</b> (regra proposta, aguardando homologação no servidor).</li><li>É preciso pertencer a uma aliança e ter Castelo nível 10 ou mais.</li><li>Cerco com 200 a 10.000 tropas, somente na fase Guerra do Trono.</li><li>Escudo inicial de 35 dias, preparação de 24 horas, disputa de 8 horas e ciclo de 7 dias.</li><li>Vence quem mantiver 150 minutos de ocupação contínua dentro da disputa para a coroação.</li><li>A aliança precisa estar ativa no reino para participar (regra proposta, aguardando homologação no servidor).</li><li>A liderança da aliança declara a participação antes da janela da Guerra do Trono (regra proposta, aguardando homologação no servidor).</li><li>A aliança vencedora mantém o Trono de Gelo até a próxima guerra (regra proposta, aguardando homologação no servidor).</li></ul><p class="muted">Até a homologação, o servidor segue exigindo apenas ser membro de uma aliança; o mínimo de 20 membros e as regras acima ainda não são impostos na disputa.</p></section>
@@ -56,7 +56,7 @@ header{padding:14px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-
 <figure class="alliance-art"><img src="/assets/art/items/izzy-alianca-torre-vigia.webp" alt="Torre de Vigia da Aliança de Eldoria · Clash of Izzy Oficial" loading="lazy"><figcaption><b>Torre de Vigia da Aliança de Eldoria</b>DEF +1,80% · Vida +1,00% desenhado</figcaption></figure>
 </div><p class="muted">Arte pintada própria em apresentação: bônus % desenhados dentro dos tetos reais, aguardando servidor e homologação — sem uso, sem poder aplicado e sem cobrança até os gates. O território real segue reivindicado no mapa pela liderança.</p></section>
 <section class="panel"><h2>Chat da aliança · Clash of Izzy Oficial</h2><div id="chat" class="chat"></div><p id="chatConnection" class="muted" role="status"></p><form id="chatForm"><label for="message">Mensagem (até 300 caracteres)</label><div class="row"><input id="message" maxlength="300" required placeholder="Saudações, aliados…"><button id="chatSend" type="submit">Enviar</button></div></form></section>
-<div class="section-grid"><section class="panel"><h2>⚔️ Guerras</h2><div id="wars"></div><div id="warTools" class="hidden"><label for="enemyTag">Sigla da aliança adversária</label><div class="row"><input id="enemyTag" maxlength="5" placeholder="RIVAL"><button id="warBtn">Declarar guerra</button></div></div></section><section class="panel"><h2>📜 Convites recebidos</h2><div id="allianceInvites"></div></section></div>
+<div class="section-grid"><section class="panel"><h2>Guerras</h2><div id="wars"></div><div id="warTools" class="hidden"><label for="enemyTag">Sigla da aliança adversária</label><div class="row"><input id="enemyTag" maxlength="5" placeholder="RIVAL"><button id="warBtn">Declarar guerra</button></div></div></section><section class="panel"><h2>Convites recebidos</h2><div id="allianceInvites"></div></section></div>
 </section>
 <div id="loading" class="notice">Sincronizando com o servidor…</div>
 </main>
