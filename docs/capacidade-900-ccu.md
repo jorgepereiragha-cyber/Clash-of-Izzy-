@@ -42,6 +42,15 @@ ou lacuna interrompe a janela; não há extrapolação antes ou depois das
 amostras. Os relógios dos geradores ainda exigem sincronização comprovada,
 e o resultado não certifica conectividade contínua entre observações.
 
+O diagnóstico de recursos usa diferenças dos contadores de CPU do sistema
+operacional e memória ocupada em relação à memória total reportada pelo SO,
+com RSS do processo em bytes e picos observados nas amostras. Não assume
+1 GiB de RAM nem apresenta média de CPU da execução como pico. A visão do
+SO pode incluir outros processos ou ignorar quotas de contêiner; por isso
+quotaVerified e continuousPeakVerified continuam false. As métricas não
+qualificam a infraestrutura até a validação de isolamento, quotas e
+cobertura temporal.
+
 ## O que o validador offline exige (auditoria)
 
 `scripts/capacity-evidence-gate.mjs` + `capacity-evidence-bundle.mjs`:
