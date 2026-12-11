@@ -9,8 +9,10 @@ test.use({ serviceWorkers: "allow" });
 const serviceWorkerSource = await readFile(new URL("../../sw.js", import.meta.url), "utf8");
 const SHELL_CACHE = serviceWorkerSource.match(/const CACHE_NAME="(clash-of-izzy-shell-v\d+)"/)?.[1];
 if (!SHELL_CACHE) throw new Error("Não foi possível identificar o cache ativo do Service Worker.");
-const RUNTIME_CACHE = serviceWorkerSource.match(/const RUNTIME_CACHE_NAME = "(clash-of-izzy-runtime-v\d+)"/)?.[1];
-if (!RUNTIME_CACHE) throw new Error("Cache runtime ausente.");
+// Runtime assets must rotate with the release shell, not retain the old v3 cache.
+const RUNTIME_CACHE = SHELL_CACHE.replace("clash-of-izzy-shell-", "clash-of-izzy-runtime-");
+const LEGACY_CACHES = ["clash-of-izzy-shell-v0", "clash-of-izzy-runtime-v3"];
+const UNRELATED_CACHE = "qa-unrelated-cache";
 const CACHED_MODEL = "/assets/3d/kenney/castle-kit/Models/GLB%20format/tower-square.glb";
 const PORTAL_COVER = "/assets/art/izzy-banner-site-oficial-leve.webp";
 
@@ -22,6 +24,14 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
 
   // The promotional portal never auto-installs the WebView cache. Register it
   // explicitly for this isolated cache/lifecycle regression test.
+  // Seed obsolete release caches before installation, including the historical
+  // runtime v3; unrelated origin data must not be cleared by the cutover.
+  await page.evaluate(async names => {
+    for (const name of names) {
+      const cache = await caches.open(name);
+      await cache.put("/qa-obsolete-release.txt", new Response("legacy"));
+    }
+  }, [...LEGACY_CACHES, UNRELATED_CACHE]);
   await page.evaluate(() => navigator.serviceWorker.register("/sw.js"));
   await page.waitForFunction(async () => {
     const registration = await navigator.serviceWorker.getRegistration("/");
@@ -48,6 +58,9 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
   }
   const controlledScript = await page.evaluate(() => navigator.serviceWorker.controller.scriptURL);
   expect(new URL(controlledScript).pathname).toBe("/sw.js");
+  const cacheNamesAfterActivation = await page.evaluate(() => caches.keys());
+  for (const name of LEGACY_CACHES) expect(cacheNamesAfterActivation).not.toContain(name);
+  expect(cacheNamesAfterActivation).toContain(UNRELATED_CACHE);
 
   const shellState = await page.evaluate(async ({ cacheName, portalCover }) => {
     const names = await caches.keys();
