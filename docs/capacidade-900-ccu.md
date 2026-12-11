@@ -6,11 +6,14 @@ Nenhuma carga foi gerada contra produção ou Preview real. A qualificação
 continua dependendo de decisão de infraestrutura/custo do Jorge e do
 ambiente isolado de beta.
 
-Limite de homologação: o gerador HTTP atual não estabelece sessões WebSocket
-reais nem comprova heartbeat/reconexão de socket; suas medições são apenas
-diagnósticas (`generatorMeasurementComplete=false`). O gate de capacidade
-deve retornar INCONCLUSIVO até que existam provas reais de WebSocket e de
-recursos dos geradores. Recibos SQL precisam trazer contadores de integridade
+Limite de homologação: o gerador HTTP padrão não estabelece sessões WebSocket.
+O modo opcional `CAPACITY_REALTIME_PROBE=true` acrescenta diagnóstico de
+handshake com ticket descartável e sala atribuída pelo servidor, ping/pong,
+fechamento e reconexão, com métricas separadas em `realtimeDiagnostic`.
+Ainda não comprova a janela contínua, agregação entre geradores, recursos
+reais ou integridade remota. Ambos os modos permanecem diagnósticos
+(`generatorMeasurementComplete=false`); o gate deve retornar INCONCLUSIVO
+até a implementação e validação dos requisitos restantes. Recibos SQL precisam trazer contadores de integridade
 medidos; não se substituem por estimativas do cliente. Cada partição usa seu
 índice local na rampa, preservando o índice global das contas.
 
