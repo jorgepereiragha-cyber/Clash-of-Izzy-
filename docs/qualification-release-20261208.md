@@ -12,6 +12,15 @@ Base: 8183ce8589ff18333acc0e976264c1b74e5fa6ba. Nenhuma prova remota ou autoriza
 
 Gate final: nenhuma escrita D1 de produção, cobrança ou deploy automático nesta alteração. Estabilidade de 24h e APK físico exigem evidência do SHA candidato.
 
+
+## Como registrar as 24 horas de estabilidade
+
+1. Iniciar só após CI e testes funcionais aprovados, no Worker isolado de Preview que permaneça online. Registrar SHA, ID da versão publicada do Worker, identidade do D1 aprovado, horário UTC de início e registro de restauração ensaiada. O runner efêmero do smoke HTTP não serve para esta janela.
+2. Sondar a saúde do Worker a cada 5 minutos, com timeout e timestamp UTC, sem cache. Registrar todas as tentativas, inclusive timeout/erro, com status HTTP, estado de manutenção, SHA servido e latência. Guardar contagens de requisições e erros e p95 por fluxo medido, incluindo amostras funcionais sintéticas, sem confundir latência do health com a do jogo.
+3. Conferir no início e no fim (e depois de qualquer alerta) o ID da versão no histórico de deploy e a identidade do D1. Mudança de versão, redeploy mesmo com SHA igual, manutenção ou lacuna maior que 10 minutos invalida a janela. Não extrapolar dados ausentes.
+4. Usar contas sintéticas autorizadas para reconexão, coleta e replay de operação com verificação de saldos e recibos. Registrar integridade no início e no fim; exigir zero perda ou duplicação. Não ler dados pessoais nem usar produção como alvo.
+5. Encerrar só após 24 horas contínuas. Guardar série bruta, inventário de deploy, evidências dos fluxos funcionais, erro observado inferior a 0,1% e p95 de até 300 ms. A aprovação depende de medições e integridade, nunca de quantidade de jogadores. A janela não substitui Preview funcional, restauração, Android físico ou aprovação protegida de publicação.
+
 ## Recuperação: prova local e prova remota são diferentes
 
 O script .github/scripts/d1_restore_rehearsal_local.py restaura o perfil candidato SQLite em memória a partir de um backup local, injeta uma alteração sintética e compara integridade, FKs, histórico e conteúdo lógico. Não usa export SQL como backup D1, não acessa a Cloudflare e não prova Time Travel nem RTO/RPO remoto. O ensaio remoto deve ocorrer em banco descartável dedicado, com confirmação explícita do UUID, bookmark anterior à alteração sintética, restauração no alvo isolado, verificação do estado e limpeza, registrando duração e perdas. Nenhuma restauração em produção autorizada.
