@@ -9,7 +9,7 @@ test("the actual hunt species have their own lightweight portraits and keep thei
  const art=symbols(svg);assert.equal(keys.size,6);assert.deepEqual(new Set(art.keys()),keys);
  assert.equal(new Set(art.values()).size,6);
  for(const id of keys)assert.ok(client.includes(JSON.stringify(id)),id);
- assert.match(client,/monsterArt\(monster\.monster_key\)/);
+ assert.match(client,/monsterArt\(monster\)/);assert.match(client,/monsterPresentation\(/);
  assert.doesNotMatch(svg,/<image|<script|https?:\/\/(?!www\.w3\.org)/);
 });
 test("the five live catalogue legendary forge items use distinct art in the forge and inventory",async()=>{

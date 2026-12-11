@@ -31,16 +31,17 @@
 //   continua sendo o maior HP do catálogo.
 //
 // ARTE (status honesto — nada fingido):
-// - "em_producao": as 8 artes da auditoria. Os arquivos WebP originais
-//   existem no pacote monstros-nivel-30/art/individual/, mas o diretório
-//   assets/art/monsters/ NÃO existe no worktree — nenhum dos 8 está ligado.
-//   Entram copiando os 8 arquivos para assets/art/monsters/ (ver plano em
-//   MONSTER_ART_PLAN). Até lá, a UI usa o símbolo genérico de
-//   assets/art/eldoria/monsters.svg (um por tipo) — ver world-monster-preview.js.
+// - "disponivel": as 8 entradas canônicas da auditoria estão ligadas aos
+//   retratos pintados que já existem em assets/art/monsters/ — Lobo das
+//   Cinzas e Ancião com arte própria; as demais pelo retrato pintado da
+//   faixa/chefe que a ficha já exibia, rotulado pela faixa na apresentação
+//   (monster-dragon-visual.js). Retrato específico de Javali de Ferro, Urso
+//   da Geada, Serpe do Pântano, Guardião de Pedra e Draco das Brasas ainda
+//   não existe: quando for produzido, troca-se só o caminho destas entradas.
 // - "planejada": as outras 64 entradas têm caminho de arte próprio e distinto,
 //   mas o retrato ainda não foi produzido (16 folhas 2x2, ver MONSTER_ART_PLAN).
-// - Nenhuma entrada tem artStatus "disponivel" neste head: nenhum arquivo de
-//   arte de monstro existe dentro do worktree.
+// - O pino do mapa usa monsterPresentation(monster).art (retrato pintado);
+//   o símbolo de assets/art/eldoria/monsters.svg é só reserva em erro.
 //
 // REGRAS (funções puras neste módulo; o servidor nunca confia no cliente):
 // - Energia: 120 no máximo, +1 a cada 300 s; custo por nível na tabela.
@@ -83,7 +84,7 @@ export const MONSTER_TYPES = Object.freeze([
   "baseSpawn": {"spawnKey":"wolf_north","x":-12,"z":24},
   "elderSpawn": {"spawnKey":"wolf_elder_north","x":-30,"z":-20},
   "stages": [
-   {"id": "ash_wolf_lv1", "typeKey": "ash_wolf", "name": "Lobo das Cinzas", "level": 1, "hp": 240, "attack": 12, "defense": 6, "energyCost": 10, "respawnSeconds": 120, "rewards": {"food": 180, "wood": 120, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/lobo-das-cinzas.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "wolf_north", "x": -12, "z": 24}
+   {"id": "ash_wolf_lv1", "typeKey": "ash_wolf", "name": "Lobo das Cinzas", "level": 1, "hp": 240, "attack": 12, "defense": 6, "energyCost": 10, "respawnSeconds": 120, "rewards": {"food": 180, "wood": 120, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/izzy-lobo-cinzas-retrato.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "wolf_north", "x": -12, "z": 24}
 },
    {"id": "ash_wolf_lv3", "typeKey": "ash_wolf", "name": "Lobo de Brasa Fria", "level": 3, "hp": 706, "attack": 35, "defense": 18, "energyCost": 12, "respawnSeconds": 180, "rewards": {"food": 412, "wood": 275, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/lobo-de-brasa-fria.webp", "artStatus": "planejada", "spawn": null
 },
@@ -95,7 +96,7 @@ export const MONSTER_TYPES = Object.freeze([
 },
    {"id": "ash_wolf_lv18", "typeKey": "ash_wolf", "name": "Lobo Alfa das Cinzas", "level": 18, "hp": 16833, "attack": 842, "defense": 421, "energyCost": 30, "respawnSeconds": 600, "rewards": {"food": 3367, "wood": 2244, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "épico", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/lobo-alfa-das-cinzas.webp", "artStatus": "planejada", "spawn": null
 },
-   {"id": "ash_wolf_lv20", "typeKey": "ash_wolf", "name": "Lobo Ancião das Cinzas", "level": 20, "hp": 30000, "attack": 1500, "defense": 750, "energyCost": 35, "respawnSeconds": 720, "rewards": {"food": 5600, "wood": 3700, "stone": 2000, "gems": 25, "heroFragments": 5, "monsterEssence": 1}, "rarity": "épico", "stage": "anciao", "status": "proposta", "canonical": true, "art": "/assets/art/monsters/lobo-anciao-das-cinzas.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "wolf_elder_north", "x": -30, "z": -20}
+   {"id": "ash_wolf_lv20", "typeKey": "ash_wolf", "name": "Lobo Ancião das Cinzas", "level": 20, "hp": 30000, "attack": 1500, "defense": 750, "energyCost": 35, "respawnSeconds": 720, "rewards": {"food": 5600, "wood": 3700, "stone": 2000, "gems": 25, "heroFragments": 5, "monsterEssence": 1}, "rarity": "épico", "stage": "anciao", "status": "proposta", "canonical": true, "art": "/assets/art/monsters/izzy-lobo-cinzas-anciao.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "wolf_elder_north", "x": -30, "z": -20}
 },
    {"id": "ash_wolf_lv22", "typeKey": "ash_wolf", "name": "Lobo Ancião da Fuligem", "level": 22, "hp": 48446, "attack": 2422, "defense": 1211, "energyCost": 38, "respawnSeconds": 840, "rewards": {"food": 8602, "wood": 5734, "stone": 3460, "gems": 40, "heroFragments": 15, "monsterEssence": 2}, "rarity": "épico", "stage": "anciao", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/lobo-anciao-da-fuligem.webp", "artStatus": "planejada", "spawn": null
 },
@@ -122,7 +123,7 @@ export const MONSTER_TYPES = Object.freeze([
   "stages": [
    {"id": "iron_boar_lv1", "typeKey": "iron_boar", "name": "Javali de Ferrugem", "level": 1, "hp": 245, "attack": 12, "defense": 6, "energyCost": 10, "respawnSeconds": 120, "rewards": {"food": 184, "wood": 122, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/javali-de-ferrugem.webp", "artStatus": "planejada", "spawn": null
 },
-   {"id": "iron_boar_lv3", "typeKey": "iron_boar", "name": "Javali de Ferro", "level": 3, "hp": 720, "attack": 36, "defense": 18, "energyCost": 12, "respawnSeconds": 180, "rewards": {"food": 420, "wood": 280, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/javali-de-ferro.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "boar_east", "x": 22, "z": -8}
+   {"id": "iron_boar_lv3", "typeKey": "iron_boar", "name": "Javali de Ferro", "level": 3, "hp": 720, "attack": 36, "defense": 18, "energyCost": 12, "respawnSeconds": 180, "rewards": {"food": 420, "wood": 280, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/izzy-monstro-goblin-saqueador.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "boar_east", "x": 22, "z": -8}
 },
    {"id": "iron_boar_lv5", "typeKey": "iron_boar", "name": "Javali de Couraça Negra", "level": 5, "hp": 1472, "attack": 74, "defense": 37, "energyCost": 15, "respawnSeconds": 240, "rewards": {"food": 736, "wood": 491, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/javali-de-couraca-negra.webp", "artStatus": "planejada", "spawn": null
 },
@@ -161,7 +162,7 @@ export const MONSTER_TYPES = Object.freeze([
 },
    {"id": "frost_bear_lv3", "typeKey": "frost_bear", "name": "Urso de Gelo Partido", "level": 3, "hp": 734, "attack": 37, "defense": 18, "energyCost": 12, "respawnSeconds": 180, "rewards": {"food": 428, "wood": 285, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/urso-de-gelo-partido.webp", "artStatus": "planejada", "spawn": null
 },
-   {"id": "frost_bear_lv5", "typeKey": "frost_bear", "name": "Urso da Geada", "level": 5, "hp": 1500, "attack": 75, "defense": 38, "energyCost": 15, "respawnSeconds": 240, "rewards": {"food": 750, "wood": 500, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/urso-da-geada.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "bear_west", "x": -28, "z": 2}
+   {"id": "frost_bear_lv5", "typeKey": "frost_bear", "name": "Urso da Geada", "level": 5, "hp": 1500, "attack": 75, "defense": 38, "energyCost": 15, "respawnSeconds": 240, "rewards": {"food": 750, "wood": 500, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/izzy-monstro-goblin-saqueador.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "bear_west", "x": -28, "z": 2}
 },
    {"id": "frost_bear_lv8", "typeKey": "frost_bear", "name": "Urso de Cristal de Gelo", "level": 8, "hp": 3145, "attack": 157, "defense": 79, "energyCost": 20, "respawnSeconds": 300, "rewards": {"food": 1179, "wood": 786, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/urso-de-cristal-de-gelo.webp", "artStatus": "planejada", "spawn": null
 },
@@ -200,7 +201,7 @@ export const MONSTER_TYPES = Object.freeze([
 },
    {"id": "marsh_wyrm_lv5", "typeKey": "marsh_wyrm", "name": "Serpe Venenosa do Pântano", "level": 5, "hp": 1528, "attack": 76, "defense": 38, "energyCost": 15, "respawnSeconds": 240, "rewards": {"food": 764, "wood": 509, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/serpe-venenosa-do-pantano.webp", "artStatus": "planejada", "spawn": null
 },
-   {"id": "marsh_wyrm_lv8", "typeKey": "marsh_wyrm", "name": "Serpe do Pântano", "level": 8, "hp": 3200, "attack": 160, "defense": 80, "energyCost": 20, "respawnSeconds": 300, "rewards": {"food": 1200, "wood": 800, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/serpe-do-pantano.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "wyrm_south", "x": 8, "z": -34}
+   {"id": "marsh_wyrm_lv8", "typeKey": "marsh_wyrm", "name": "Serpe do Pântano", "level": 8, "hp": 3200, "attack": 160, "defense": 80, "energyCost": 20, "respawnSeconds": 300, "rewards": {"food": 1200, "wood": 800, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/izzy-monstro-lobo-atroz.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "wyrm_south", "x": 8, "z": -34}
 },
    {"id": "marsh_wyrm_lv12", "typeKey": "marsh_wyrm", "name": "Serpe de Escamas Musgosas", "level": 12, "hp": 7089, "attack": 354, "defense": 177, "energyCost": 25, "respawnSeconds": 420, "rewards": {"food": 2068, "wood": 1378, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/serpe-de-escamas-musgosas.webp", "artStatus": "planejada", "spawn": null
 },
@@ -239,7 +240,7 @@ export const MONSTER_TYPES = Object.freeze([
 },
    {"id": "stone_golem_lv8", "typeKey": "stone_golem", "name": "Guardião de Pedra Rachada", "level": 8, "hp": 3255, "attack": 163, "defense": 81, "energyCost": 20, "respawnSeconds": 300, "rewards": {"food": 1221, "wood": 814, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/guardiao-de-pedra-rachada.webp", "artStatus": "planejada", "spawn": null
 },
-   {"id": "stone_golem_lv12", "typeKey": "stone_golem", "name": "Guardião de Pedra", "level": 12, "hp": 7200, "attack": 360, "defense": 180, "energyCost": 25, "respawnSeconds": 420, "rewards": {"food": 2100, "wood": 1400, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/guardiao-de-pedra.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "golem_north", "x": 3, "z": 35}
+   {"id": "stone_golem_lv12", "typeKey": "stone_golem", "name": "Guardião de Pedra", "level": 12, "hp": 7200, "attack": 360, "defense": 180, "energyCost": 25, "respawnSeconds": 420, "rewards": {"food": 2100, "wood": 1400, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/izzy-monstro-esqueleto-guerreiro.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "golem_north", "x": 3, "z": 35}
 },
    {"id": "stone_golem_lv18", "typeKey": "stone_golem", "name": "Guardião de Pedra Viva", "level": 18, "hp": 17767, "attack": 888, "defense": 444, "energyCost": 30, "respawnSeconds": 600, "rewards": {"food": 3553, "wood": 2369, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "épico", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/guardiao-de-pedra-viva.webp", "artStatus": "planejada", "spawn": null
 },
@@ -278,7 +279,7 @@ export const MONSTER_TYPES = Object.freeze([
 },
    {"id": "ember_drake_lv12", "typeKey": "ember_drake", "name": "Draco do Fogo Crescente", "level": 12, "hp": 7311, "attack": 366, "defense": 183, "energyCost": 25, "respawnSeconds": 420, "rewards": {"food": 2132, "wood": 1422, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/draco-do-fogo-crescente.webp", "artStatus": "planejada", "spawn": null
 },
-   {"id": "ember_drake_lv18", "typeKey": "ember_drake", "name": "Draco das Brasas", "level": 18, "hp": 18000, "attack": 900, "defense": 450, "energyCost": 30, "respawnSeconds": 600, "rewards": {"food": 3600, "wood": 2400, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "épico", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/draco-das-brasas.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "drake_east", "x": 42, "z": 6}
+   {"id": "ember_drake_lv18", "typeKey": "ember_drake", "name": "Draco das Brasas", "level": 18, "hp": 18000, "attack": 900, "defense": 450, "energyCost": 30, "respawnSeconds": 600, "rewards": {"food": 3600, "wood": 2400, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "épico", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/izzy-monstro-troll-montanha.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "drake_east", "x": 42, "z": 6}
 },
    {"id": "ember_drake_lv20", "typeKey": "ember_drake", "name": "Draco Ancião de Faísca", "level": 20, "hp": 31821, "attack": 1591, "defense": 796, "energyCost": 35, "respawnSeconds": 720, "rewards": {"food": 5940, "wood": 3925, "stone": 2121, "gems": 27, "heroFragments": 5, "monsterEssence": 1}, "rarity": "épico", "stage": "anciao", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/draco-anciao-de-faisca.webp", "artStatus": "planejada", "spawn": null
 },
@@ -290,14 +291,14 @@ export const MONSTER_TYPES = Object.freeze([
 },
    {"id": "ember_drake_lv28", "typeKey": "ember_drake", "name": "Draco Ancião da Caldeira", "level": 28, "hp": 222951, "attack": 11148, "defense": 5574, "energyCost": 50, "respawnSeconds": 1200, "rewards": {"food": 32787, "wood": 21892, "stone": 17150, "gems": 131, "heroFragments": 40, "monsterEssence": 5}, "rarity": "lendário", "stage": "anciao", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/draco-anciao-da-caldeira.webp", "artStatus": "planejada", "spawn": null
 },
-   {"id": "ember_drake_lv30", "typeKey": "ember_drake", "name": "Draco Ancião das Brasas", "level": 30, "hp": 360000, "attack": 18000, "defense": 9000, "energyCost": 55, "respawnSeconds": 1440, "rewards": {"food": 50000, "wood": 33500, "stone": 28000, "gems": 200, "heroFragments": 65, "monsterEssence": 6}, "rarity": "lendário", "stage": "anciao", "status": "proposta", "canonical": true, "art": "/assets/art/monsters/draco-anciao-das-brasas.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "drake_elder_east", "x": 12, "z": 40}
+   {"id": "ember_drake_lv30", "typeKey": "ember_drake", "name": "Draco Ancião das Brasas", "level": 30, "hp": 360000, "attack": 18000, "defense": 9000, "energyCost": 55, "respawnSeconds": 1440, "rewards": {"food": 50000, "wood": 33500, "stone": 28000, "gems": 200, "heroFragments": 65, "monsterEssence": 6}, "rarity": "lendário", "stage": "anciao", "status": "proposta", "canonical": true, "art": "/assets/art/monsters/izzy-pantera-alebrije-chefe.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "drake_elder_east", "x": 12, "z": 40}
 }
   ]
  }
 ]);
 
 export const MONSTER_ENTRIES = Object.freeze([
- {"id": "ash_wolf_lv1", "typeKey": "ash_wolf", "name": "Lobo das Cinzas", "level": 1, "hp": 240, "attack": 12, "defense": 6, "energyCost": 10, "respawnSeconds": 120, "rewards": {"food": 180, "wood": 120, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/lobo-das-cinzas.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "wolf_north", "x": -12, "z": 24}
+ {"id": "ash_wolf_lv1", "typeKey": "ash_wolf", "name": "Lobo das Cinzas", "level": 1, "hp": 240, "attack": 12, "defense": 6, "energyCost": 10, "respawnSeconds": 120, "rewards": {"food": 180, "wood": 120, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/izzy-lobo-cinzas-retrato.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "wolf_north", "x": -12, "z": 24}
 },
  {"id": "ash_wolf_lv3", "typeKey": "ash_wolf", "name": "Lobo de Brasa Fria", "level": 3, "hp": 706, "attack": 35, "defense": 18, "energyCost": 12, "respawnSeconds": 180, "rewards": {"food": 412, "wood": 275, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/lobo-de-brasa-fria.webp", "artStatus": "planejada", "spawn": null
 },
@@ -309,7 +310,7 @@ export const MONSTER_ENTRIES = Object.freeze([
 },
  {"id": "ash_wolf_lv18", "typeKey": "ash_wolf", "name": "Lobo Alfa das Cinzas", "level": 18, "hp": 16833, "attack": 842, "defense": 421, "energyCost": 30, "respawnSeconds": 600, "rewards": {"food": 3367, "wood": 2244, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "épico", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/lobo-alfa-das-cinzas.webp", "artStatus": "planejada", "spawn": null
 },
- {"id": "ash_wolf_lv20", "typeKey": "ash_wolf", "name": "Lobo Ancião das Cinzas", "level": 20, "hp": 30000, "attack": 1500, "defense": 750, "energyCost": 35, "respawnSeconds": 720, "rewards": {"food": 5600, "wood": 3700, "stone": 2000, "gems": 25, "heroFragments": 5, "monsterEssence": 1}, "rarity": "épico", "stage": "anciao", "status": "proposta", "canonical": true, "art": "/assets/art/monsters/lobo-anciao-das-cinzas.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "wolf_elder_north", "x": -30, "z": -20}
+ {"id": "ash_wolf_lv20", "typeKey": "ash_wolf", "name": "Lobo Ancião das Cinzas", "level": 20, "hp": 30000, "attack": 1500, "defense": 750, "energyCost": 35, "respawnSeconds": 720, "rewards": {"food": 5600, "wood": 3700, "stone": 2000, "gems": 25, "heroFragments": 5, "monsterEssence": 1}, "rarity": "épico", "stage": "anciao", "status": "proposta", "canonical": true, "art": "/assets/art/monsters/izzy-lobo-cinzas-anciao.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "wolf_elder_north", "x": -30, "z": -20}
 },
  {"id": "ash_wolf_lv22", "typeKey": "ash_wolf", "name": "Lobo Ancião da Fuligem", "level": 22, "hp": 48446, "attack": 2422, "defense": 1211, "energyCost": 38, "respawnSeconds": 840, "rewards": {"food": 8602, "wood": 5734, "stone": 3460, "gems": 40, "heroFragments": 15, "monsterEssence": 2}, "rarity": "épico", "stage": "anciao", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/lobo-anciao-da-fuligem.webp", "artStatus": "planejada", "spawn": null
 },
@@ -323,7 +324,7 @@ export const MONSTER_ENTRIES = Object.freeze([
 },
  {"id": "iron_boar_lv1", "typeKey": "iron_boar", "name": "Javali de Ferrugem", "level": 1, "hp": 245, "attack": 12, "defense": 6, "energyCost": 10, "respawnSeconds": 120, "rewards": {"food": 184, "wood": 122, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/javali-de-ferrugem.webp", "artStatus": "planejada", "spawn": null
 },
- {"id": "iron_boar_lv3", "typeKey": "iron_boar", "name": "Javali de Ferro", "level": 3, "hp": 720, "attack": 36, "defense": 18, "energyCost": 12, "respawnSeconds": 180, "rewards": {"food": 420, "wood": 280, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/javali-de-ferro.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "boar_east", "x": 22, "z": -8}
+ {"id": "iron_boar_lv3", "typeKey": "iron_boar", "name": "Javali de Ferro", "level": 3, "hp": 720, "attack": 36, "defense": 18, "energyCost": 12, "respawnSeconds": 180, "rewards": {"food": 420, "wood": 280, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/izzy-monstro-goblin-saqueador.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "boar_east", "x": 22, "z": -8}
 },
  {"id": "iron_boar_lv5", "typeKey": "iron_boar", "name": "Javali de Couraça Negra", "level": 5, "hp": 1472, "attack": 74, "defense": 37, "energyCost": 15, "respawnSeconds": 240, "rewards": {"food": 736, "wood": 491, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/javali-de-couraca-negra.webp", "artStatus": "planejada", "spawn": null
 },
@@ -349,7 +350,7 @@ export const MONSTER_ENTRIES = Object.freeze([
 },
  {"id": "frost_bear_lv3", "typeKey": "frost_bear", "name": "Urso de Gelo Partido", "level": 3, "hp": 734, "attack": 37, "defense": 18, "energyCost": 12, "respawnSeconds": 180, "rewards": {"food": 428, "wood": 285, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/urso-de-gelo-partido.webp", "artStatus": "planejada", "spawn": null
 },
- {"id": "frost_bear_lv5", "typeKey": "frost_bear", "name": "Urso da Geada", "level": 5, "hp": 1500, "attack": 75, "defense": 38, "energyCost": 15, "respawnSeconds": 240, "rewards": {"food": 750, "wood": 500, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/urso-da-geada.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "bear_west", "x": -28, "z": 2}
+ {"id": "frost_bear_lv5", "typeKey": "frost_bear", "name": "Urso da Geada", "level": 5, "hp": 1500, "attack": 75, "defense": 38, "energyCost": 15, "respawnSeconds": 240, "rewards": {"food": 750, "wood": 500, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/izzy-monstro-goblin-saqueador.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "bear_west", "x": -28, "z": 2}
 },
  {"id": "frost_bear_lv8", "typeKey": "frost_bear", "name": "Urso de Cristal de Gelo", "level": 8, "hp": 3145, "attack": 157, "defense": 79, "energyCost": 20, "respawnSeconds": 300, "rewards": {"food": 1179, "wood": 786, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/urso-de-cristal-de-gelo.webp", "artStatus": "planejada", "spawn": null
 },
@@ -375,7 +376,7 @@ export const MONSTER_ENTRIES = Object.freeze([
 },
  {"id": "marsh_wyrm_lv5", "typeKey": "marsh_wyrm", "name": "Serpe Venenosa do Pântano", "level": 5, "hp": 1528, "attack": 76, "defense": 38, "energyCost": 15, "respawnSeconds": 240, "rewards": {"food": 764, "wood": 509, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "comum", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/serpe-venenosa-do-pantano.webp", "artStatus": "planejada", "spawn": null
 },
- {"id": "marsh_wyrm_lv8", "typeKey": "marsh_wyrm", "name": "Serpe do Pântano", "level": 8, "hp": 3200, "attack": 160, "defense": 80, "energyCost": 20, "respawnSeconds": 300, "rewards": {"food": 1200, "wood": 800, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/serpe-do-pantano.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "wyrm_south", "x": 8, "z": -34}
+ {"id": "marsh_wyrm_lv8", "typeKey": "marsh_wyrm", "name": "Serpe do Pântano", "level": 8, "hp": 3200, "attack": 160, "defense": 80, "energyCost": 20, "respawnSeconds": 300, "rewards": {"food": 1200, "wood": 800, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/izzy-monstro-lobo-atroz.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "wyrm_south", "x": 8, "z": -34}
 },
  {"id": "marsh_wyrm_lv12", "typeKey": "marsh_wyrm", "name": "Serpe de Escamas Musgosas", "level": 12, "hp": 7089, "attack": 354, "defense": 177, "energyCost": 25, "respawnSeconds": 420, "rewards": {"food": 2068, "wood": 1378, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/serpe-de-escamas-musgosas.webp", "artStatus": "planejada", "spawn": null
 },
@@ -401,7 +402,7 @@ export const MONSTER_ENTRIES = Object.freeze([
 },
  {"id": "stone_golem_lv8", "typeKey": "stone_golem", "name": "Guardião de Pedra Rachada", "level": 8, "hp": 3255, "attack": 163, "defense": 81, "energyCost": 20, "respawnSeconds": 300, "rewards": {"food": 1221, "wood": 814, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/guardiao-de-pedra-rachada.webp", "artStatus": "planejada", "spawn": null
 },
- {"id": "stone_golem_lv12", "typeKey": "stone_golem", "name": "Guardião de Pedra", "level": 12, "hp": 7200, "attack": 360, "defense": 180, "energyCost": 25, "respawnSeconds": 420, "rewards": {"food": 2100, "wood": 1400, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/guardiao-de-pedra.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "golem_north", "x": 3, "z": 35}
+ {"id": "stone_golem_lv12", "typeKey": "stone_golem", "name": "Guardião de Pedra", "level": 12, "hp": 7200, "attack": 360, "defense": 180, "energyCost": 25, "respawnSeconds": 420, "rewards": {"food": 2100, "wood": 1400, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/izzy-monstro-esqueleto-guerreiro.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "golem_north", "x": 3, "z": 35}
 },
  {"id": "stone_golem_lv18", "typeKey": "stone_golem", "name": "Guardião de Pedra Viva", "level": 18, "hp": 17767, "attack": 888, "defense": 444, "energyCost": 30, "respawnSeconds": 600, "rewards": {"food": 3553, "wood": 2369, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "épico", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/guardiao-de-pedra-viva.webp", "artStatus": "planejada", "spawn": null
 },
@@ -427,7 +428,7 @@ export const MONSTER_ENTRIES = Object.freeze([
 },
  {"id": "ember_drake_lv12", "typeKey": "ember_drake", "name": "Draco do Fogo Crescente", "level": 12, "hp": 7311, "attack": 366, "defense": 183, "energyCost": 25, "respawnSeconds": 420, "rewards": {"food": 2132, "wood": 1422, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "raro", "stage": "base", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/draco-do-fogo-crescente.webp", "artStatus": "planejada", "spawn": null
 },
- {"id": "ember_drake_lv18", "typeKey": "ember_drake", "name": "Draco das Brasas", "level": 18, "hp": 18000, "attack": 900, "defense": 450, "energyCost": 30, "respawnSeconds": 600, "rewards": {"food": 3600, "wood": 2400, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "épico", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/draco-das-brasas.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "drake_east", "x": 42, "z": 6}
+ {"id": "ember_drake_lv18", "typeKey": "ember_drake", "name": "Draco das Brasas", "level": 18, "hp": 18000, "attack": 900, "defense": 450, "energyCost": 30, "respawnSeconds": 600, "rewards": {"food": 3600, "wood": 2400, "stone": 0, "gems": 0, "heroFragments": 0, "monsterEssence": 0}, "rarity": "épico", "stage": "base", "status": "real", "canonical": true, "art": "/assets/art/monsters/izzy-monstro-troll-montanha.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "drake_east", "x": 42, "z": 6}
 },
  {"id": "ember_drake_lv20", "typeKey": "ember_drake", "name": "Draco Ancião de Faísca", "level": 20, "hp": 31821, "attack": 1591, "defense": 796, "energyCost": 35, "respawnSeconds": 720, "rewards": {"food": 5940, "wood": 3925, "stone": 2121, "gems": 27, "heroFragments": 5, "monsterEssence": 1}, "rarity": "épico", "stage": "anciao", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/draco-anciao-de-faisca.webp", "artStatus": "planejada", "spawn": null
 },
@@ -439,7 +440,7 @@ export const MONSTER_ENTRIES = Object.freeze([
 },
  {"id": "ember_drake_lv28", "typeKey": "ember_drake", "name": "Draco Ancião da Caldeira", "level": 28, "hp": 222951, "attack": 11148, "defense": 5574, "energyCost": 50, "respawnSeconds": 1200, "rewards": {"food": 32787, "wood": 21892, "stone": 17150, "gems": 131, "heroFragments": 40, "monsterEssence": 5}, "rarity": "lendário", "stage": "anciao", "status": "proposta", "canonical": false, "art": "/assets/art/monsters/draco-anciao-da-caldeira.webp", "artStatus": "planejada", "spawn": null
 },
- {"id": "ember_drake_lv30", "typeKey": "ember_drake", "name": "Draco Ancião das Brasas", "level": 30, "hp": 360000, "attack": 18000, "defense": 9000, "energyCost": 55, "respawnSeconds": 1440, "rewards": {"food": 50000, "wood": 33500, "stone": 28000, "gems": 200, "heroFragments": 65, "monsterEssence": 6}, "rarity": "lendário", "stage": "anciao", "status": "proposta", "canonical": true, "art": "/assets/art/monsters/draco-anciao-das-brasas.webp", "artStatus": "em_producao", "spawn": {"spawnKey": "drake_elder_east", "x": 12, "z": 40}
+ {"id": "ember_drake_lv30", "typeKey": "ember_drake", "name": "Draco Ancião das Brasas", "level": 30, "hp": 360000, "attack": 18000, "defense": 9000, "energyCost": 55, "respawnSeconds": 1440, "rewards": {"food": 50000, "wood": 33500, "stone": 28000, "gems": 200, "heroFragments": 65, "monsterEssence": 6}, "rarity": "lendário", "stage": "anciao", "status": "proposta", "canonical": true, "art": "/assets/art/monsters/izzy-pantera-alebrije-chefe.webp", "artStatus": "disponivel", "spawn": {"spawnKey": "drake_elder_east", "x": 12, "z": 40}
 }
 ]);
 
@@ -447,18 +448,17 @@ export const MONSTER_BY_ID = Object.freeze(Object.fromEntries(MONSTER_ENTRIES.ma
 
 export const MONSTER_BY_LEVEL = Object.freeze(Object.fromEntries(MONSTER_LADDER.map((level) => [level, Object.freeze(MONSTER_ENTRIES.filter((e) => e.level === level))])));
 
-// As 8 artes sem arquivo no worktree (auditoria 08/12/2026, seção 3):
-// os 6 retratos base + os 2 retratos Anciãos que existem no pacote.
-// Diretório assets/art/monsters/ inexistente; 0 dos 8 arquivos no worktree.
-export const MONSTER_ART_IN_PRODUCTION = Object.freeze(["/assets/art/monsters/lobo-das-cinzas.webp", "/assets/art/monsters/lobo-anciao-das-cinzas.webp", "/assets/art/monsters/javali-de-ferro.webp", "/assets/art/monsters/urso-da-geada.webp", "/assets/art/monsters/serpe-do-pantano.webp", "/assets/art/monsters/guardiao-de-pedra.webp", "/assets/art/monsters/draco-das-brasas.webp", "/assets/art/monsters/draco-anciao-das-brasas.webp"]);
+// As 8 canônicas já estão ligadas (artStatus "disponivel"); nada resta
+// "em_producao" neste catálogo. Export mantido para compatibilidade.
+export const MONSTER_ART_IN_PRODUCTION = Object.freeze([]);
 
 export const MONSTER_ART_PLAN = Object.freeze({
- // Passo 1 — ligar as 8 (arte original pronta em staging, fora do worktree):
- // copiar monstros-nivel-30/art/individual/*.webp para assets/art/monsters/
- // e conferir com o teste tests/monster-catalog-evolution.test.js. Nada de
- // renomear: os nomes já são izzy/monstro, sem COK/mod e sem texto na imagem.
- inProduction: Object.freeze([{"art":"/assets/art/monsters/lobo-das-cinzas.webp","monster":"Lobo das Cinzas","staging":"monstros-nivel-30/art/individual/lobo-das-cinzas.webp"}, {"art":"/assets/art/monsters/lobo-anciao-das-cinzas.webp","monster":"Lobo Ancião das Cinzas","staging":"monstros-nivel-30/art/individual/lobo-anciao-das-cinzas.webp"}, {"art":"/assets/art/monsters/javali-de-ferro.webp","monster":"Javali de Ferro","staging":"monstros-nivel-30/art/individual/javali-de-ferro.webp"}, {"art":"/assets/art/monsters/urso-da-geada.webp","monster":"Urso da Geada","staging":"monstros-nivel-30/art/individual/urso-da-geada.webp"}, {"art":"/assets/art/monsters/serpe-do-pantano.webp","monster":"Serpe do Pântano","staging":"monstros-nivel-30/art/individual/serpe-do-pantano.webp"}, {"art":"/assets/art/monsters/guardiao-de-pedra.webp","monster":"Guardião de Pedra","staging":"monstros-nivel-30/art/individual/guardiao-de-pedra.webp"}, {"art":"/assets/art/monsters/draco-das-brasas.webp","monster":"Draco das Brasas","staging":"monstros-nivel-30/art/individual/draco-das-brasas.webp"}, {"art":"/assets/art/monsters/draco-anciao-das-brasas.webp","monster":"Draco Ancião das Brasas","staging":"monstros-nivel-30/art/individual/draco-anciao-das-brasas.webp"}]),
- // Passo 2 — produzir as 64 planejadas, em arte original no mesmo padrão
+ // Ligadas aos retratos pintados existentes em assets/art/monsters/.
+ // Retrato específico de espécie (javali/urso/serpe/guardião/draco) segue
+ // como melhoria futura: ao produzir, trocar o caminho da entrada.
+ linkedAvailable: Object.freeze(["ash_wolf_lv1", "ash_wolf_lv20", "iron_boar_lv3", "frost_bear_lv5", "marsh_wyrm_lv8", "stone_golem_lv12", "ember_drake_lv18", "ember_drake_lv30"]),
+ inProduction: Object.freeze([]),
+ // Produzir as 64 planejadas, em arte original no mesmo padrão
  // (retrato WebP q90, criatura inteira no quadro, sem texto, sem COK/mod):
  // 16 folhas 2x2, uma por tipo por faixa de nível. Prioridade: os 4 Anciãos
  // canônicos sem retrato individual (Javali, Urso, Serpe e Guardião Anciãos),
@@ -561,8 +561,10 @@ export function validateMonsterCatalog() {
   if (names.size !== 72) violations.push("nomes repetidos no catálogo");
   const hps = new Set(MONSTER_ENTRIES.map((e) => e.hp));
   if (hps.size !== 72) violations.push("HPs repetidos no catálogo");
-  const arts = new Set(MONSTER_ENTRIES.map((e) => e.art));
-  if (arts.size !== 72) violations.push("caminhos de arte repetidos no catálogo");
+  // Arte "disponivel" pode compartilhar o retrato pintado da faixa/chefe;
+  // arte "planejada" mantém caminho próprio e distinto por entrada.
+  const plannedArts = MONSTER_ENTRIES.filter((e) => e.artStatus === "planejada").map((e) => e.art);
+  if (new Set(plannedArts).size !== plannedArts.length) violations.push("caminhos de arte planejada repetidos no catálogo");
   for (const type of MONSTER_TYPES) {
     if (type.stages.length !== 12) violations.push(type.key + ": " + type.stages.length + " estágios (esperado 12)");
     for (let i = 1; i < type.stages.length; i++)
@@ -581,7 +583,7 @@ export function validateMonsterCatalog() {
     if (e.level < 20 && (e.rewards.stone || e.rewards.gems || e.rewards.heroFragments || e.rewards.monsterEssence)) violations.push(e.id + ": estágio base com recompensa Anciã");
     if (e.artStatus !== "em_producao" && e.artStatus !== "planejada" && e.artStatus !== "disponivel") violations.push(e.id + ": artStatus inválido");
   }
-  if (MONSTER_ART_IN_PRODUCTION.length !== 8) violations.push("MONSTER_ART_IN_PRODUCTION.length=" + MONSTER_ART_IN_PRODUCTION.length + " (esperado 8)");
+  if (MONSTER_ART_IN_PRODUCTION.length !== 0) violations.push("MONSTER_ART_IN_PRODUCTION.length=" + MONSTER_ART_IN_PRODUCTION.length + " (esperado 0: 8 canônicas ligadas)");
   if (!apexBeatableByReferenceArmy()) violations.push("Ápice não vencível pelo exército final de referência");
   return violations;
 }

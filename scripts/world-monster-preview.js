@@ -10,14 +10,19 @@ const levelFilter=document.getElementById("worldMonsterLevel");
 const locate=document.getElementById("worldMonsterLocate");
 const readinessFilter=document.getElementById("worldMonsterReadiness");
 const MONSTER_KEYS=Object.freeze(["ash_wolf","iron_boar","frost_bear","marsh_wyrm","stone_golem","ember_drake"]);
-function monsterArt(key){
+function monsterArt(monster){
+ const key=typeof monster==="string"?monster:monster?.monster_key;
  if(!MONSTER_KEYS.includes(key))return element("span","◆");
  const fallback=()=>{
   const svg=createEntityArtElement({kind:"symbol",src:"/assets/art/eldoria/monsters.svg#"+key,viewBox:"0 0 64 64"},document);
   svg.classList.add("monster-portrait");
   return svg;
  };
- if(key!=="ash_wolf")return fallback();
+ // Pino e ficha usam o mesmo retrato pintado da apresentação (Lobo das
+ // Cinzas próprio; demais famílias pelo retrato pintado da faixa/chefe,
+ // rotulado na ficha). O símbolo SVG é só reserva se a imagem falhar.
+ const art=monsterPresentation(typeof monster==="object"&&monster?monster:{monster_key:key,level:1}).art;
+ if(!art)return fallback();
  const portrait=document.createElement("img");
  portrait.alt=""; // The marker and list already render name and level.
  portrait.className="monster-portrait";
@@ -25,7 +30,7 @@ function monsterArt(key){
  portrait.decoding="async";
  portrait.loading="lazy";
  portrait.addEventListener("error",()=>portrait.replaceWith(fallback()),{once:true});
- portrait.src="/assets/art/monsters/ash-wolf.webp";
+ portrait.src=art;
  return portrait;
 }
 function token(){
@@ -111,7 +116,7 @@ function addPin(monster,id,hp){
  const level=element("small","Nv. "+monster.level);level.className="monster-pin-level";
  const hpTrack=element("span");hpTrack.className="monster-pin-hp";hpTrack.setAttribute("aria-hidden","true");
  const hpFill=element("i");hpFill.style.width=view.hpPercent+"%";hpTrack.append(hpFill);
- button.append(monsterArt(monster.monster_key),level,hpTrack,badge);
+ button.append(monsterArt(monster),level,hpTrack,badge);
  button.title=view.name+" · Nv. "+monster.level+" · Vida "+view.hpPercentLabel+" · "+view.coordsLabel;
  button.setAttribute("aria-label",button.title);button.setAttribute("aria-pressed","false");
  button.addEventListener("pointerdown",event=>event.stopPropagation());
@@ -201,7 +206,7 @@ async function refresh(){
    const stage=element("div");stage.className="monster-stage "+view.stageClass;
    if(view.seal){const seal=element("span",view.seal);seal.className="monster-seal";stage.append(seal);}
    const levelBadge=element("span","Nv. "+view.level);levelBadge.className="monster-level-badge";stage.append(levelBadge);
-   if(view.art){const img=element("img");img.className="monster-boss-art";img.src=view.art;img.alt=view.name;img.loading="lazy";img.decoding="async";img.addEventListener("error",()=>img.replaceWith(monsterArt(monster.monster_key)),{once:true});stage.append(img);}else stage.append(monsterArt(monster.monster_key));
+   if(view.art){const img=element("img");img.className="monster-boss-art";img.src=view.art;img.alt=view.name;img.loading="lazy";img.decoding="async";img.addEventListener("error",()=>img.replaceWith(monsterArt(monster)),{once:true});stage.append(img);}else stage.append(monsterArt(monster));
    const caption=element("div");caption.className="monster-stage-caption";
    caption.append(element("strong",view.name),element("small",view.rarity+(view.element?" · "+view.element:"")));
    stage.append(caption);item.append(stage);
