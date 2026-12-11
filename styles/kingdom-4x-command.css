@@ -417,3 +417,15 @@
 @media(prefers-reduced-motion:reduce){
  .coi-fourx header .resources .resource.bump{animation:none;transition:none}
 }
+
+/* HUD dourado Clash of Izzy Oficial: hierarquia, contraste e icones proprios. */
+.panel h2{display:flex;align-items:center;gap:10px;letter-spacing:.02em;text-shadow:0 2px 6px #0009}
+.panel h2::before{content:"";flex:0 0 auto;width:4px;height:20px;border-radius:2px;background:linear-gradient(180deg,#f6dc9a,#8c5c2b);box-shadow:0 0 8px #e7bd6866}
+.panel h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#80643b99,transparent)}
+.muted{color:#c9d6e6}
+.coi-mobile-dock a{font-size:11px;letter-spacing:.03em;color:#f7e7c2}
+.coi-mobile-dock .coi-dock-art{width:34px;height:31px;pointer-events:none;filter:drop-shadow(0 2px 3px #000a)}
+.coi-mobile-dock a:active,.coi-mobile-dock a:focus-visible{background:linear-gradient(180deg,#3a2d1c,#1c2c44);border-color:#f4d28e;color:#ffe9b8}
+
+/* Optional collection illustration; never a gameplay marker. */
+.coi-dragon-collection-art { display:block; width:100%; max-width:640px; height:auto; margin:.5rem auto 1rem; border-radius:8px; }

@@ -3,17 +3,19 @@
 // Liga o catálogo oficial (castle-catalog.js) à interface: a arte pintada
 // do estágio atual aparece no painel do castelo/Prestígio e troca
 // automaticamente conforme o nível do castelo e o Prestígio do jogador.
-// Prestígio iniciado manda no estágio; sem Prestígio, vale o nível.
+// Vale o MAIOR estágio entre nível e Prestígio: virar P1 nunca regride
+// a arte de um castelo nível 30 para Pedra simples.
 // Se a imagem falhar, cai para a arte máxima oficial e, em último caso,
 // esconde a figura — a cidade 3D continua sendo a superfície principal.
-import { visualStageForPrestige, visualStageForCastleLevel, CASTLE_ART } from "../castle-catalog.js";
+import { visualStageForPrestige, visualStageForCastleLevel, CASTLE_ART, CASTLE_VISUAL_STAGES } from "../castle-catalog.js";
 
 export function castleStageFor(castleLevel = 1, prestige = 0) {
-  const p = Math.max(0, Math.min(7, Math.trunc(Number(prestige) || 0)));
-  return p > 0 ? visualStageForPrestige(p) : visualStageForCastleLevel(castleLevel);
+  const byLevel = CASTLE_VISUAL_STAGES.indexOf(visualStageForCastleLevel(castleLevel));
+  const byPrestige = CASTLE_VISUAL_STAGES.indexOf(visualStageForPrestige(prestige));
+  return CASTLE_VISUAL_STAGES[Math.max(byLevel, byPrestige)];
 }
 
-export function renderCastleStageArt(root, { castleLevel = 1, prestige = 0 } = {}) {
+export function renderCastleStageArt(root, { castleLevel = 1, prestige = 0, panel = null } = {}) {
   if (!root) return null;
   const stage = castleStageFor(castleLevel, prestige);
   const level = Math.max(1, Math.min(30, Math.trunc(Number(castleLevel) || 1)));
@@ -47,7 +49,10 @@ export function renderCastleStageArt(root, { castleLevel = 1, prestige = 0 } = {
   }
   figure.hidden = false;
   img.alt = alt;
-  caption.textContent = "🏰 " + stage.stage + (p > 0 ? " · Prestígio P" + p : " · Castelo nível " + level);
+  const panelName = p > 0 ? panel?.prestigeName : panel?.name;
+  caption.textContent = "🏰 " + stage.stage +
+    (panelName ? " · " + panelName : "") +
+    (p > 0 ? " · Prestígio P" + p : " · Castelo nível " + level);
   return stage;
 }
 
@@ -60,10 +65,11 @@ const root = typeof document !== "undefined" ? document.getElementById("castleSt
 if (root) {
   const update = detail => renderCastleStageArt(root, {
     castleLevel: castleLevelFrom(detail),
-    prestige: Number(detail?.castleVipLevel ?? window.__coiKingdomCastleVipLevel) || 0
+    prestige: Number(detail?.castleVipLevel ?? window.__coiKingdomCastleVipLevel) || 0,
+    panel: detail?.castlePanel ?? window.__coiKingdomCastlePanel ?? null
   });
   window.addEventListener("coi:kingdom-render", event => update(event.detail));
   if (window.__coiKingdomBuildings) {
-    update({ buildings: window.__coiKingdomBuildings, castleVipLevel: window.__coiKingdomCastleVipLevel });
+    update({ buildings: window.__coiKingdomBuildings, castleVipLevel: window.__coiKingdomCastleVipLevel, castlePanel: window.__coiKingdomCastlePanel });
   }
 }

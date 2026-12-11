@@ -43,15 +43,16 @@ test("the launch store exposes only six paid skins and blocks new requests for u
   const worker = await read("worker.js");
   assert.ok(worker.includes("const INITIAL_PAID_SKIN_LIMIT = 6"));
   assert.ok(worker.includes('skin_edition:"initial",skin_limit:INITIAL_PAID_SKIN_LIMIT'));
-  assert.ok(worker.includes("WHERE id=? AND id IN (SELECT id FROM skins ORDER BY id LIMIT ?)"));
-  assert.ok(worker.includes("WHERE name=? AND id IN (SELECT id FROM skins ORDER BY id LIMIT ?)"));
+  assert.ok(worker.includes("WHERE id=? AND name IN (${PAID_SKIN_NAME_PLACEHOLDERS})"), "compra filtrada pela allowlist de nomes oficiais");
+  assert.ok(!worker.includes("FROM skins ORDER BY id LIMIT"), "seed genérico nunca vaza por ordem de id");
+  assert.ok(worker.includes("WHERE name=? AND name IN (${PAID_SKIN_NAME_PLACEHOLDERS})"));
   assert.ok(worker.includes("Esta skin está bloqueada para uma atualização futura."));
   assert.ok(worker.includes("Skin não cadastrada ou bloqueada na edição inicial."));
 });
 
 test("global search filters unreleased paid skins from FTS and fallback queries", async () => {
   const worker = await read("worker.js");
-  const filter = "d.entity_type<>'skin' OR CAST(d.entity_key AS INTEGER) IN (SELECT id FROM skins ORDER BY id LIMIT ?)";
+  const filter = "d.entity_type<>'skin' OR CAST(d.entity_key AS INTEGER) IN (SELECT id FROM skins WHERE name IN (${PAID_SKIN_NAME_PLACEHOLDERS}))";
   assert.equal(worker.split(filter).length - 1, 3);
-  assert.ok(worker.includes("SELECT name FROM skins WHERE id IN (SELECT id FROM skins ORDER BY id LIMIT ?)"));
+  assert.ok(worker.includes("SELECT name FROM skins WHERE name IN (${PAID_SKIN_NAME_PLACEHOLDERS})"));
 });

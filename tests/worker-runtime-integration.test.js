@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp, rm } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
+import { PAID_CASTLE_SKIN_NAMES, skinByName } from "../skin-catalog.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const wrangler = path.join(root, "node_modules", "wrangler", "bin", "wrangler.js");
@@ -123,6 +124,17 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       "--local", "--persist-to", persistDir,
     ]);
 
+    // Test-only inventory: the historical migration seeds generic names.
+    // These fictional prices are local fixtures, not approved release prices.
+    const quote = value => "'" + value.replaceAll("'", "''") + "'";
+    const rows = PAID_CASTLE_SKIN_NAMES.map((name, index) => {
+      const { attackPercent, defensePercent } = skinByName(name).efeito;
+      return "(" + [quote(name), 80 + index, attackPercent, defensePercent].join(",") + ")";
+    });
+    await runCli(["--config", "wrangler.jsonc", "d1", "execute", "clash-of-izzy-db",
+      "--local", "--persist-to", persistDir, "--command",
+      "INSERT INTO skins(name, price_brl, attack_bonus_percent, defense_bonus_percent) VALUES " + rows.join(",") + ";"]);
+
     const port = await freePort();
     // Isolate the inspector from concurrent Wrangler dev processes in node --test.
     let inspectorPort = await freePort();
@@ -182,6 +194,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
     const catalogBefore = expectStatus(await api("/api/store/catalog"), 200, "catálogo público");
     assert.ok(Array.isArray(catalogBefore.skins));
     assert.equal(catalogBefore.skins.length, 6, "a loja libera somente seis skins na edição inicial");
+    assert.deepEqual(catalogBefore.skins.map(entry => entry.name).sort(), [...PAID_CASTLE_SKIN_NAMES].sort());
     assert.equal(catalogBefore.skin_edition, "initial");
     assert.equal(catalogBefore.skin_limit, 6);
     assert.ok(Array.isArray(catalogBefore.packages));

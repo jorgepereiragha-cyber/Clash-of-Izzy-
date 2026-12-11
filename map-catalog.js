@@ -304,7 +304,9 @@ export const MAP_SEASONAL_LAIRS = Object.freeze([
 export function monsterLair(spawnKey) {
   return MAP_MONSTER_LAIRS.find((l) => l.spawnKey === spawnKey) || null;
 }
-export function seasonalLairsVisibleAt(nowMs = Date.now()) {
+export function seasonalLairsVisibleAt(nowMs = Date.now(), env = null) {
+  // Mesma trava dos monstros: janela de datas E flag do evento ligada.
+  if (env?.CHRISTMAS_EVENT_ENABLED !== "true") return false;
   const start = Date.parse(MAP_CHRISTMAS_WINDOW.start);
   const end = Date.parse(MAP_CHRISTMAS_WINDOW.end);
   return Number.isFinite(nowMs) && nowMs >= start && nowMs <= end;

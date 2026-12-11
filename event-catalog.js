@@ -133,6 +133,7 @@ export function renderWorldEventCards({ eventState = null, valhallaConfig = null
   root.replaceChildren();
   const presentations = new Map(getEventPresentation({ eventState, valhallaConfig }).map(item => [item.key, item]));
 
+  const planned = [];
   for (const event of EVENT_CATALOG) {
     const presentation = presentations.get(event.key);
     const article = makeElement("article", "world-event-card");
@@ -171,7 +172,17 @@ export function renderWorldEventCards({ eventState = null, valhallaConfig = null
     }
 
     article.append(artwork, body);
-    root.append(article);
+    if (presentation.status.tone === "planned") planned.push(article);
+    else root.append(article);
+  }
+  if (planned.length) {
+    const group = makeElement("details", "world-event-planned-group");
+    const summary = makeElement("summary", "world-event-planned-summary",
+      "Em breve · " + planned.length + " eventos em preparação");
+    const grid = makeElement("div", "world-event-planned-grid");
+    grid.append(...planned);
+    group.append(summary, grid);
+    root.append(group);
   }
   root.setAttribute("aria-busy", "false");
 }

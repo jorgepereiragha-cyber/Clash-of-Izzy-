@@ -34,7 +34,7 @@ export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, mo
   // C-016: monstro natalino fora da janela do evento não pode ser caçado,
   // mesmo com o id conhecido (a listagem já os esconde fora da janela).
   // A hora é a do servidor, nunca a enviada pelo cliente.
-  if (CHRISTMAS_MONSTER_KEYS.has(target.monster_key) && !christmasMonstersVisibleAt(Date.now()))
+  if (CHRISTMAS_MONSTER_KEYS.has(target.monster_key) && !christmasMonstersVisibleAt(Date.now(),env))
     return { status: 409, error: "A Festa das Luzes de Inverno ainda não começou (ou já terminou)." };
   if (target.generation !== generation) return { status: 409, error: "A criatura reapareceu. Selecione-a novamente." };
   const hunt = evaluateMonsterHunt({ monster: target, kingdomRegion: region, clearedLevel: prior?.cleared_level, energyRow: prior, now });
