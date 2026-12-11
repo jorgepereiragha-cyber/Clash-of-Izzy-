@@ -20,17 +20,21 @@ import { DRAGON_CATALOG } from "../dragon-catalog.js";
 
 const read = (rel) => readFile(new URL(rel, import.meta.url), "utf8");
 
-// As 8 canônicas da auditoria, ligadas aos retratos pintados existentes
-// em assets/art/monsters/ (Lobo próprio; demais pela faixa/chefe rotulada).
+// As 12 canônicas com retrato pintado próprio por espécie (base + Ancião),
+// nenhuma reaproveitando arte de outra criatura.
 const EIGHT_LINKED_ART = Object.freeze([
   "/assets/art/monsters/izzy-lobo-cinzas-retrato.webp",
-  "/assets/art/monsters/izzy-monstro-goblin-saqueador.webp",
-  "/assets/art/monsters/izzy-monstro-goblin-saqueador.webp",
-  "/assets/art/monsters/izzy-monstro-lobo-atroz.webp",
-  "/assets/art/monsters/izzy-monstro-esqueleto-guerreiro.webp",
-  "/assets/art/monsters/izzy-monstro-troll-montanha.webp",
   "/assets/art/monsters/izzy-lobo-cinzas-anciao.webp",
-  "/assets/art/monsters/izzy-pantera-alebrije-chefe.webp",
+  "/assets/art/monsters/izzy-monstro-javali-ferro.webp",
+  "/assets/art/monsters/izzy-monstro-javali-ferro-anciao.webp",
+  "/assets/art/monsters/izzy-monstro-urso-geada.webp",
+  "/assets/art/monsters/izzy-monstro-urso-geada-anciao.webp",
+  "/assets/art/monsters/izzy-monstro-serpe-pantano.webp",
+  "/assets/art/monsters/izzy-monstro-serpe-pantano-ancia.webp",
+  "/assets/art/monsters/izzy-monstro-guardiao-pedra.webp",
+  "/assets/art/monsters/izzy-monstro-guardiao-pedra-anciao.webp",
+  "/assets/art/monsters/izzy-monstro-draco-brasas.webp",
+  "/assets/art/monsters/izzy-monstro-draco-brasas-anciao.webp",
 ]);
 
 test("catálogo tem 72 entradas: 6 tipos x 12 níveis da escada, sem nome repetido", () => {
@@ -167,11 +171,12 @@ test("recompensas por nível: canônicas iguais à política do servidor, teto d
   assert.equal(elderHuntAllowed(3), false);
 });
 
-test("8 canônicas ligadas a retrato pintado existente — disponivel, nenhuma em_producao", async () => {
+test("12 canônicas com retrato próprio por espécie — disponivel, nenhuma em_producao", async () => {
   assert.deepEqual([...MONSTER_ART_IN_PRODUCTION], []);
   assert.equal(MONSTER_ENTRIES.filter((e) => e.artStatus === "em_producao").length, 0);
   const available = MONSTER_ENTRIES.filter((e) => e.artStatus === "disponivel");
-  assert.equal(available.length, 8);
+  assert.equal(available.length, 12);
+  assert.equal(new Set(available.map((e) => e.art)).size, 12, "arte canônica duplicada");
   assert.deepEqual(available.map((e) => e.art).sort(), [...EIGHT_LINKED_ART].sort());
   assert.deepEqual(
     (await readdir(new URL("../assets/art/monsters/", import.meta.url))).sort(),
@@ -181,27 +186,37 @@ test("8 canônicas ligadas a retrato pintado existente — disponivel, nenhuma e
       "izzy-fera-juizo-chefe.webp",
       "izzy-lobo-cinzas-anciao.webp",
       "izzy-lobo-cinzas-retrato.webp",
+      "izzy-monstro-draco-brasas-anciao.webp",
+      "izzy-monstro-draco-brasas.webp",
       "izzy-monstro-esqueleto-guerreiro.webp",
       "izzy-monstro-goblin-saqueador.webp",
       "izzy-monstro-golem-magma.webp",
       "izzy-monstro-grifo-real.webp",
+      "izzy-monstro-guardiao-pedra-anciao.webp",
+      "izzy-monstro-guardiao-pedra.webp",
       "izzy-monstro-hidra-veneno.webp",
+      "izzy-monstro-javali-ferro-anciao.webp",
+      "izzy-monstro-javali-ferro.webp",
       "izzy-monstro-lobo-atroz.webp",
+      "izzy-monstro-serpe-pantano-ancia.webp",
+      "izzy-monstro-serpe-pantano.webp",
       "izzy-monstro-troll-montanha.webp",
+      "izzy-monstro-urso-geada-anciao.webp",
+      "izzy-monstro-urso-geada.webp",
       "izzy-pantera-alebrije-chefe.webp",
     ],
   );
   for (const art of new Set(EIGHT_LINKED_ART))
     assert.equal(existsSync(new URL(".." + art, import.meta.url)), true, art + " deveria existir");
   const planned = MONSTER_ENTRIES.filter((e) => e.artStatus === "planejada");
-  assert.equal(planned.length, 64);
+  assert.equal(planned.length, 60);
   for (const e of MONSTER_ENTRIES)
     assert.deepEqual(monsterArtForEntry(e), { path: e.art, status: e.artStatus });
-  assert.equal(MONSTER_ART_PLAN.plannedCount, 64);
-  assert.equal(MONSTER_ART_PLAN.plannedSheets, 16);
-  assert.deepEqual(MONSTER_ART_PLAN.priority, ["Javali Ancião de Ferro", "Urso Ancião da Geada", "Serpe Anciã do Pântano", "Guardião Ancião de Pedra"]);
+  assert.equal(MONSTER_ART_PLAN.plannedCount, 60);
+  assert.equal(MONSTER_ART_PLAN.plannedSheets, 15);
+  assert.deepEqual(MONSTER_ART_PLAN.priority, []);
   assert.equal(MONSTER_ART_PLAN.inProduction.length, 0);
-  assert.equal(MONSTER_ART_PLAN.linkedAvailable.length, 8);
+  assert.equal(MONSTER_ART_PLAN.linkedAvailable.length, 12);
 });
 
 test("entradas canônicas são idênticas às sementes das migrações 0048 e 0059", async () => {

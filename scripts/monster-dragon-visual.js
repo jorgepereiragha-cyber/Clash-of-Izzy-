@@ -2,9 +2,9 @@
 // Somente apresentação: nenhum poder, recompensa ou preço é criado aqui.
 // Dragões usam a arte pintada própria do catálogo canônico (dragon-catalog.js,
 // módulo do servidor); este espelho é conferido por trava anti-divergência em teste.
-// Monstros comuns usam retrato pintado próprio por faixa de nível (pacote do
-// Jorge), rotulado pela faixa; Ancião e Chefe do mapa têm retrato pintado
-// próprio de fera, nunca arte de outra criatura nem emoji como ícone.
+// Cada espécie canônica usa retrato pintado próprio (base e Ancião, folha do
+// Jorge 11/12/2026); faixa de nível e chefe genérico são só reserva para
+// tipo desconhecido. Nunca arte de outra criatura nem emoji como ícone.
 export const MONSTER_BOSS_ART = Object.freeze({
   elder: "/assets/art/monsters/izzy-fera-juizo-chefe.webp",
   apex: "/assets/art/monsters/izzy-pantera-alebrije-chefe.webp",
@@ -12,6 +12,14 @@ export const MONSTER_BOSS_ART = Object.freeze({
 
 // Lobo das Cinzas com arte pintada própria do pacote do Jorge: retrato no
 // monstro do mapa e closeup feroz no Ancião/Chefe. Nunca arte de outra fera.
+export const MONSTER_SPECIES_ART = Object.freeze({
+  iron_boar: Object.freeze({ base: "/assets/art/monsters/izzy-monstro-javali-ferro.webp", elder: "/assets/art/monsters/izzy-monstro-javali-ferro-anciao.webp", baseName: "Javali de Ferro", elderName: "Javali Ancião de Ferro" }),
+  frost_bear: Object.freeze({ base: "/assets/art/monsters/izzy-monstro-urso-geada.webp", elder: "/assets/art/monsters/izzy-monstro-urso-geada-anciao.webp", baseName: "Urso da Geada", elderName: "Urso Ancião da Geada" }),
+  marsh_wyrm: Object.freeze({ base: "/assets/art/monsters/izzy-monstro-serpe-pantano.webp", elder: "/assets/art/monsters/izzy-monstro-serpe-pantano-ancia.webp", baseName: "Serpe do Pântano", elderName: "Serpe Anciã do Pântano" }),
+  stone_golem: Object.freeze({ base: "/assets/art/monsters/izzy-monstro-guardiao-pedra.webp", elder: "/assets/art/monsters/izzy-monstro-guardiao-pedra-anciao.webp", baseName: "Guardião de Pedra", elderName: "Guardião Ancião de Pedra" }),
+  ember_drake: Object.freeze({ base: "/assets/art/monsters/izzy-monstro-draco-brasas.webp", elder: "/assets/art/monsters/izzy-monstro-draco-brasas-anciao.webp", baseName: "Draco das Brasas", elderName: "Draco Ancião das Brasas" }),
+});
+
 export const ASH_WOLF_ART = Object.freeze({
   base: "/assets/art/monsters/izzy-lobo-cinzas-retrato.webp",
   elder: "/assets/art/monsters/izzy-lobo-cinzas-anciao.webp",
@@ -182,13 +190,17 @@ export function monsterPresentation(row) {
         : "Recompensa prevista · aguardando homologação",
     art: row?.monster_key === "ash_wolf"
       ? (elder || apex ? ASH_WOLF_ART.elder : ASH_WOLF_ART.base)
-      : apex ? MONSTER_BOSS_ART.apex : elder ? MONSTER_BOSS_ART.elder
-      : monsterBandArt(level)?.art || null,
+      : Object.hasOwn(MONSTER_SPECIES_ART, row?.monster_key)
+        ? (elder || apex ? MONSTER_SPECIES_ART[row.monster_key].elder : MONSTER_SPECIES_ART[row.monster_key].base)
+        : apex ? MONSTER_BOSS_ART.apex : elder ? MONSTER_BOSS_ART.elder
+        : monsterBandArt(level)?.art || null,
     artNote: row?.monster_key === "ash_wolf"
       ? (elder || apex ? "Retrato pintado do Ancião das Cinzas" : "Retrato pintado do Lobo das Cinzas")
-      : apex || elder ? "Retrato pintado do chefe"
-      : monsterBandArt(level)
-        ? "Retrato pintado da faixa Nv. " + monsterBandArt(level).minLevel + "–" + monsterBandArt(level).maxLevel + " · " + monsterBandArt(level).name
-        : "Retrato em produção",
+      : Object.hasOwn(MONSTER_SPECIES_ART, row?.monster_key)
+        ? "Retrato pintado próprio · " + (elder || apex ? MONSTER_SPECIES_ART[row.monster_key].elderName : MONSTER_SPECIES_ART[row.monster_key].baseName)
+        : apex || elder ? "Retrato pintado do chefe"
+        : monsterBandArt(level)
+          ? "Retrato pintado da faixa Nv. " + monsterBandArt(level).minLevel + "–" + monsterBandArt(level).maxLevel + " · " + monsterBandArt(level).name
+          : "Retrato em produção",
   };
 }

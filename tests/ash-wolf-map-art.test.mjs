@@ -18,12 +18,16 @@ test("pino do mapa usa retrato pintado nas 6 famílias e SVG só se a imagem fal
  const cases = [
   [{monster_key:"ash_wolf",level:1},"/assets/art/monsters/izzy-lobo-cinzas-retrato.webp"],
   [{monster_key:"ash_wolf",level:20},"/assets/art/monsters/izzy-lobo-cinzas-anciao.webp"],
-  [{monster_key:"iron_boar",level:3},"/assets/art/monsters/izzy-monstro-goblin-saqueador.webp"],
-  [{monster_key:"frost_bear",level:5},"/assets/art/monsters/izzy-monstro-goblin-saqueador.webp"],
-  [{monster_key:"marsh_wyrm",level:8},"/assets/art/monsters/izzy-monstro-lobo-atroz.webp"],
-  [{monster_key:"stone_golem",level:12},"/assets/art/monsters/izzy-monstro-esqueleto-guerreiro.webp"],
-  [{monster_key:"ember_drake",level:18},"/assets/art/monsters/izzy-monstro-troll-montanha.webp"],
-  [{monster_key:"ember_drake",level:30},"/assets/art/monsters/izzy-pantera-alebrije-chefe.webp"],
+  [{monster_key:"iron_boar",level:3},"/assets/art/monsters/izzy-monstro-javali-ferro.webp"],
+  [{monster_key:"iron_boar",level:22},"/assets/art/monsters/izzy-monstro-javali-ferro-anciao.webp"],
+  [{monster_key:"frost_bear",level:5},"/assets/art/monsters/izzy-monstro-urso-geada.webp"],
+  [{monster_key:"frost_bear",level:24},"/assets/art/monsters/izzy-monstro-urso-geada-anciao.webp"],
+  [{monster_key:"marsh_wyrm",level:8},"/assets/art/monsters/izzy-monstro-serpe-pantano.webp"],
+  [{monster_key:"marsh_wyrm",level:26},"/assets/art/monsters/izzy-monstro-serpe-pantano-ancia.webp"],
+  [{monster_key:"stone_golem",level:12},"/assets/art/monsters/izzy-monstro-guardiao-pedra.webp"],
+  [{monster_key:"stone_golem",level:28},"/assets/art/monsters/izzy-monstro-guardiao-pedra-anciao.webp"],
+  [{monster_key:"ember_drake",level:18},"/assets/art/monsters/izzy-monstro-draco-brasas.webp"],
+  [{monster_key:"ember_drake",level:30},"/assets/art/monsters/izzy-monstro-draco-brasas-anciao.webp"],
  ];
  for (const [monster, expected] of cases) {
   const pin = art(monster);
