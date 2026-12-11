@@ -4,7 +4,7 @@
 // marca. Apresentação somente: nenhuma regra, poder ou custo muda aqui;
 // o servidor (troop-catalog.js) continua dono de T1–T19. A arte é da
 // faixa de tier, rotulada como tal — não é retrato de cada tipo.
-// Magos não têm coluna própria na folha: sem arte fingida para eles.
+// Folha dos magos (abaixo): 4 elementos × 7 faixas, mesmo padrão.
 
 export const TROOP_ART_BRANCHES = Object.freeze([
   "infantaria", "cavalaria", "arquearia", "cerco",
@@ -28,8 +28,8 @@ export const TROOP_ART_STAGES = Object.freeze([
   Object.freeze({ stage: 7, fromTier: 18, toTier: 19 }),
 ]);
 
-// Ramo visual de cada tipo real do catálogo. Mago fica de fora de
-// propósito: a folha não traz magos e arte de arqueiro não é mago.
+// Ramo visual de cada tipo real do catálogo. Mago tem folha própria
+// por elemento (mageArtFor), fora dos 4 ramos de formação.
 export const TROOP_ART_UNIT_BRANCH = Object.freeze({
   militia: "infantaria",
   swordsman: "infantaria",
@@ -68,9 +68,60 @@ export function troopArtFor(branch, tier) {
 }
 
 export function troopArtForUnit(unitType, tier) {
+  if (unitType === "mage") return mageArtFor("fogo", tier);
   const branch = TROOP_ART_UNIT_BRANCH[unitType];
   return branch ? troopArtFor(branch, tier) : null;
 }
+
+// Folha dos magos do Jorge: fogo, gelo, raio e cura × 7 faixas de
+// evolução (aprendiz → arquimago alado), recortadas sem moldura de
+// célula. O tipo jogável é um só (mage, Academia): o elemento é
+// apresentação da escola, sem bônus, custo ou tipo novo. A arte do
+// mago em evolução/recrutamento/marcha é a de fogo da faixa; as 4
+// escolas aparecem na galeria de magos.
+export const MAGE_ART_ELEMENTS = Object.freeze([
+  "fogo", "gelo", "raio", "cura",
+]);
+
+export const MAGE_ART_ELEMENT_LABELS = Object.freeze({
+  fogo: "Mago de fogo",
+  gelo: "Mago de gelo",
+  raio: "Mago de raio",
+  cura: "Mago de cura",
+});
+
+export function mageArtFor(element, tier) {
+  if (!MAGE_ART_ELEMENTS.includes(element)) return null;
+  const stage = troopArtStageForTier(tier);
+  if (!stage) return null;
+  return {
+    branch: "magos",
+    branchLabel: "Magos",
+    element,
+    stage: stage.stage,
+    fromTier: stage.fromTier,
+    toTier: stage.toTier,
+    src: "/assets/art/troops/izzy-mago-" + element + "-faixa" + stage.stage + ".webp",
+    caption: MAGE_ART_ELEMENT_LABELS[element] + " pintado da faixa T"
+      + stage.fromTier + "–T" + stage.toTier,
+  };
+}
+
+export const MAGE_FORMATIONS = Object.freeze(
+  MAGE_ART_ELEMENTS.flatMap((element) =>
+    TROOP_ART_STAGES.map((stage) => Object.freeze({
+      slug: "mago-" + element + "-faixa" + stage.stage,
+      label: MAGE_ART_ELEMENT_LABELS[element]
+        + " · faixa T" + stage.fromTier + "–T" + stage.toTier,
+      element,
+      stage: stage.stage,
+      src: "/assets/art/troops/izzy-mago-" + element + "-faixa" + stage.stage + ".webp",
+    }))),
+);
+
+export const MAGE_ART_PATHS = Object.freeze(
+  MAGE_FORMATIONS.map((item) => item.src),
+);
 
 export const TROOP_ART_PATHS = Object.freeze(
   TROOP_ART_BRANCHES.flatMap((branch) =>
@@ -120,7 +171,7 @@ export const SPECIALIZED_FORMATIONS = Object.freeze([
 ]);
 
 // Formação especializada que representa cada tipo jogável no
-// recrutamento. Mago segue sem arte própria nas duas folhas.
+// recrutamento. Mago usa a arte da folha dos magos (mageArtFor).
 export const TROOP_UNIT_FORMATION = Object.freeze({
   militia: "milicia-fronteira",
   swordsman: "espadachins-aco",

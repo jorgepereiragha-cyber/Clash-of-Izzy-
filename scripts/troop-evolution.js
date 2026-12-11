@@ -8,7 +8,7 @@
 // tests/evolucao-tropas-t19.test.js. Nenhum poder é inventado: poder/vida
 // por unidade = base × tier (fórmula do combate), bônus % = régua do
 // catálogo, custo = base × tier de origem.
-import { troopArtForUnit, SPECIALIZED_FORMATIONS, specializedFormationForUnit } from "./troop-art.js";
+import { troopArtForUnit, SPECIALIZED_FORMATIONS, specializedFormationForUnit, MAGE_FORMATIONS } from "./troop-art.js";
 
 export const TIER_EPITHETS = Object.freeze([
   "Recruta", "Vigia", "Guarda", "Sentinela", "Juramentado", "Veterano",
@@ -394,6 +394,26 @@ function specializedGallery() {
   return section;
 }
 
+function mageGallery() {
+  const section = el("section", "coi-formations");
+  section.append(el("h3", null, "Magos de Eldoria"),
+    el("p", "muted",
+      "Fogo, gelo, raio e cura em arte pintada, do aprendiz ao arquimago alado. "
+      + "Apresentação das escolas do reino; o mago segue um tipo só, treinado na Academia."));
+  const grid = el("div", "coi-formations-grid");
+  for (const item of MAGE_FORMATIONS) {
+    const figure = el("figure", "coi-evo-art coi-formation-card");
+    const img = document.createElement("img");
+    img.src = item.src; img.alt = item.label;
+    img.width = 480; img.height = 360;
+    img.loading = "lazy"; img.decoding = "async";
+    figure.append(img, el("figcaption", null, item.label));
+    grid.append(figure);
+  }
+  section.append(grid);
+  return section;
+}
+
 export function renderTroopEvolution(root, state) {
   if (!root) return;
   root.replaceChildren();
@@ -401,7 +421,7 @@ export function renderTroopEvolution(root, state) {
   if (!stacks.length) {
     root.append(el("p", "muted",
       "Nenhuma tropa em serviço. Treine tropas T1 no recrutamento; depois evolua tier a tier até T19 aqui."),
-      specializedGallery());
+      specializedGallery(), mageGallery());
     return;
   }
   const homologated = state?.troopEvolutionT1119Enabled === true;
@@ -412,7 +432,7 @@ export function renderTroopEvolution(root, state) {
       : "T11–T19 aguardam homologação na prévia; até lá a evolução vai até T10.")));
   const grid = el("div", "coi-evo-grid");
   for (const stack of stacks) grid.append(renderCard(state, stack));
-  root.append(grid, specializedGallery());
+  root.append(grid, specializedGallery(), mageGallery());
 }
 
 if (typeof window !== "undefined" && typeof document !== "undefined") {
