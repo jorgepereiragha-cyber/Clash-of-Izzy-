@@ -35,6 +35,13 @@ O resultado é sempre INCONCLUSIVO, mesmo com dados diagnósticos completos;
 a classificação final depende de amostras sincronizadas, identidade única
 das contas efetivamente criadas, recursos medidos e recibos SQL reais.
 
+Os relatórios agora incluem amostras temporais de contas ativas e sockets
+abertos. O agregador calcula a interseção das janelas observadas com todos
+os sockets abertos e intervalo entre amostras de até 5 segundos. Uma queda
+ou lacuna interrompe a janela; não há extrapolação antes ou depois das
+amostras. Os relógios dos geradores ainda exigem sincronização comprovada,
+e o resultado não certifica conectividade contínua entre observações.
+
 ## O que o validador offline exige (auditoria)
 
 `scripts/capacity-evidence-gate.mjs` + `capacity-evidence-bundle.mjs`:
