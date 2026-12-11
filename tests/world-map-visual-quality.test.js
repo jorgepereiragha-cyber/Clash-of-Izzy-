@@ -20,8 +20,8 @@ test("mapa: CSS visual precacheado e cache renumerado", async () => {
   assert.ok(sw.includes('"/styles/goat23-visual-padrao-cok.css"'), "CSS do mapa no precache");
   assert.ok(sw.includes('"/assets/brand/izzy-worldmap.webp"'), "fundo leve no precache");
   assert.ok(sw.includes('"/assets/art/maps/izzy-mapa-mundo-pintado.webp"'), "mapa pintado leve no precache");
-  assert.match(sw, /clash-of-izzy-shell-v188/);
-  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]) >= 188, "cache v188 ou acima");
+  assert.match(sw, /clash-of-izzy-shell-v189/);
+  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]) >= 189, "cache v189 ou acima");
 });
 
 test("mapa: pinos com toque de 44px e rótulo legível no mobile", async () => {
