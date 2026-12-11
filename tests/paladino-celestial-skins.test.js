@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import { SKIN_BONUS_CAPS } from "../skin-catalog.js";
-import { VIP_CASTLE_SKINS, VIP_CELESTIAL_PALADIN, vipShopView } from "../vip-shop-catalog.js";
+import { VIP_CASTLE_SKINS, VIP_CELESTIAL_PALADIN, VIP_WING_COLLECTION, vipShopView } from "../vip-shop-catalog.js";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 
@@ -26,7 +26,7 @@ test("bônus inflados normalizados aos tetos reais, proposta sem cobrança", () 
     assert.equal(item.source, "proposta", item.id);
     assert.match(item.title, /Clash of Izzy Oficial/);
     if (item.category === "Castelo Celestial") assert.match(item.unlocks, /arte pintada recortada da folha oficial, referência principal do Prestígio.*aguardando homologação/);
-    else assert.match(item.unlocks, /arte em produção.*aguardando homologação/);
+    else assert.match(item.unlocks, /arte pintada recortada da folha oficial.*aguardando homologação/);
     assert.doesNotMatch(item.name, /\b(?:Keep|Bastion|Sanctuary|Fortress|Archon|Citadel|Incipient|Vanguard|Guardian|Champion|Sovereign|Eternal)\b/i);
     for (const [key, cap] of Object.entries(SKIN_BONUS_CAPS)) {
       assert.ok(item.bonuses[key] >= 0 && item.bonuses[key] <= cap, item.id + " " + key);
@@ -55,5 +55,41 @@ test("ligação vitrine/cache: castelos com arte recortada, referência principa
   assert.match(showcase, /sem poder aplicado e sem botão de compra até os gates/);
   assert.match(css, /\.vip-celestial-art\{height:220px\}/);
   const version = Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]);
-  assert.ok(version >= 158, "cache v158 ou acima: " + version);
+  assert.ok(version >= 164, "cache v164 ou acima: " + version);
+});
+
+test("asas T1–T7 com arte recortada e restante na Coleção de Asas VIP", async () => {
+  const view = vipShopView();
+  assert.equal(view.counts.wingCollection, 29);
+  assert.equal(view.purchaseAvailable, false);
+  const wings = VIP_CELESTIAL_PALADIN.filter((i) => i.category === "Asas Celestiais");
+  assert.deepEqual(wings.map((i) => i.tier), ["T1", "T2", "T3", "T4", "T5", "T6 SVIP", "T7 SVIP"]);
+  const [showcase, sw] = await Promise.all([read("scripts/vip-showcase.js"), read("sw.js")]);
+  assert.match(showcase, /Coleção de Asas VIP/);
+  assert.match(showcase, /as mais bonitas no topo SVIP/);
+  const ids = new Set();
+  const hashes = new Set();
+  const { createHash } = await import("node:crypto");
+  for (const item of [...wings, ...VIP_WING_COLLECTION]) {
+    assert.ok(!ids.has(item.id), "id único " + item.id);
+    ids.add(item.id);
+    assert.equal(item.source, "proposta", item.id);
+    assert.match(item.title, /Clash of Izzy Oficial/);
+    assert.ok(item.art?.startsWith("/assets/art/equipment/izzy-asa-"), item.id);
+    assert.ok(sw.includes('"' + item.art + '"'), "precache opcional " + item.art);
+    const bytes = await readFile(new URL(".." + item.art, import.meta.url));
+    assert.ok(bytes.length > 3000 && bytes.length < 30000, item.art + " leve: " + bytes.length);
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    assert.ok(!hashes.has(hash), "arte única " + item.art);
+    hashes.add(hash);
+    for (const [key, cap] of Object.entries(SKIN_BONUS_CAPS)) {
+      assert.ok(item.bonuses[key] >= 0 && item.bonuses[key] <= cap, item.id + " " + key);
+    }
+    assert.ok(item.bonuses.marchSpeedPercent <= 0.8, item.id + " marcha no teto");
+  }
+  assert.equal(ids.size, 36, "36 células da folha, nenhuma fora");
+  const t7 = wings.at(-1);
+  assert.equal(t7.art, "/assets/art/equipment/izzy-asa-celestial-t7-svip.webp");
+  assert.equal(t7.bonuses.marchSpeedPercent, 0.8);
+  assert.equal(VIP_WING_COLLECTION.filter((i) => i.category === "Estandarte VIP").length, 2);
 });
