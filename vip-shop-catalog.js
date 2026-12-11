@@ -411,6 +411,19 @@ export const VIP_ALLIANCE_ITEMS = Object.freeze([
   { id: "torre_vigia_alianca", name: "Torre de Vigia da Aliança de Eldoria", title: "Aliança · Clash of Izzy Oficial", category: "Aliança", rarity: "blue", vipTier: 3, gemPrice: 4000, source: "proposta", bonuses: Object.freeze({ attackPercent: 0.8, defensePercent: 1.8, healthPercent: 1, criticalChancePercent: 0.2 }), unlocks: "Torre desenhada de vigilância do território da aliança, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
 ]);
 
+// Folha de prêmios de monstro pintada enviada por Jorge em 11/12/2026
+// (2×2 sem texto): Troféu de Caçada, Presa de Chefe, Escama de Dragão e
+// Baú de Caçada. Apresentação nos monstros/chefes do mapa e vitrine VIP
+// somente leitura: recompensa desenhada rotulada aguardando homologação,
+// preço em Diamantes como proposta — sem item no servidor, sem uso, sem
+// saque, sem poder aplicado e sem cobrança até os gates.
+export const VIP_MONSTER_PRIZES = Object.freeze([
+  { id: "trofeu_cacada", name: "Troféu de Caçada de Eldoria", title: "Prêmio de monstro · Clash of Izzy Oficial", category: "Prêmios de monstro", rarity: "blue", vipTier: 2, gemPrice: 2500, source: "proposta", effectLabel: "Desenhado como prêmio das caçadas comuns do mapa", unlocks: "Prêmio desenhado de monstro, recompensa aguardando homologação, sem uso nem cobrança até os gates" },
+  { id: "presa_chefe", name: "Presa de Chefe de Eldoria", title: "Prêmio de monstro · Clash of Izzy Oficial", category: "Prêmios de monstro", rarity: "purple", vipTier: 4, gemPrice: 5000, source: "proposta", effectLabel: "Desenhada como prêmio dos Anciões e chefes do mapa", unlocks: "Prêmio desenhado de chefe, recompensa aguardando homologação, sem uso nem cobrança até os gates" },
+  { id: "escama_dragao", name: "Escama de Dragão de Eldoria", title: "Prêmio de monstro · Clash of Izzy Oficial", category: "Prêmios de monstro", rarity: "purple", vipTier: 4, gemPrice: 6000, source: "proposta", effectLabel: "Desenhada como prêmio das feras dracônicas do mapa", unlocks: "Prêmio desenhado de fera dracônica, recompensa aguardando homologação, sem uso nem cobrança até os gates" },
+  { id: "bau_cacada", name: "Baú de Caçada de Eldoria", title: "Prêmio de monstro · Clash of Izzy Oficial", category: "Prêmios de monstro", rarity: "gold", vipTier: 5, gemPrice: 9000, source: "proposta", effectLabel: "Desenhado como prêmio máximo dos chefes do mapa", unlocks: "Prêmio desenhado de chefe do mapa, recompensa aguardando homologação, sem uso nem cobrança até os gates" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -555,6 +568,7 @@ export function vipShopView() {
     treasureChests: VIP_TREASURE_CHESTS,
     troopEvolutionItems: VIP_TROOP_EVOLUTION_ITEMS,
     allianceItems: VIP_ALLIANCE_ITEMS,
+    monsterPrizes: VIP_MONSTER_PRIZES,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -578,6 +592,7 @@ export function vipShopView() {
       treasureChests: VIP_TREASURE_CHESTS.length,
       troopEvolutionItems: VIP_TROOP_EVOLUTION_ITEMS.length,
       allianceItems: VIP_ALLIANCE_ITEMS.length,
+      monsterPrizes: VIP_MONSTER_PRIZES.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),

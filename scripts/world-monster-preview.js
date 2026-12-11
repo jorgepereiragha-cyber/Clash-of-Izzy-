@@ -209,6 +209,13 @@ async function refresh(){
     body.append(rewards);
     const note=element("span",view.rewardNote);note.className="monster-reward-note";body.append(note);
    }
+   if(view.prize){
+    const prize=element("div");prize.className="monster-prize";
+    const prizeArt=element("img");prizeArt.src=view.prize.art;prizeArt.alt=view.prize.name;prizeArt.loading="lazy";prizeArt.decoding="async";
+    const prizeText=element("span");
+    prizeText.append(element("strong",view.prize.name),element("small",view.prize.note));
+    prize.append(prizeArt,prizeText);body.append(prize);
+   }
    body.append(element("span",hp>0?"Criatura ativa":"Reaparece às "+new Date(monster.respawn_at*1000).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})));
    if(progress){
     const cost=progress.energyCosts?.[monster.level];

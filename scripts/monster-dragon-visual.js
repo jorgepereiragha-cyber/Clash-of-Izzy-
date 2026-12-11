@@ -37,6 +37,37 @@ export function monsterBandArt(level) {
   return MONSTER_BAND_ART.find((b) => lv >= b.minLevel && lv <= b.maxLevel) || null;
 }
 
+// Prêmios de monstro pintados (Jorge, 11/12/2026): apresentação do prêmio
+// desenhado por tipo de alvo. Não cria saque nem recompensa: a recompensa
+// real continua sendo somente a do catálogo enviado pelo servidor.
+export const MONSTER_PRIZE_ART = Object.freeze({
+  trofeu_cacada: "/assets/art/items/izzy-premio-monstro-trofeu.webp",
+  presa_chefe: "/assets/art/items/izzy-premio-monstro-presa.webp",
+  escama_dragao: "/assets/art/items/izzy-premio-monstro-escama.webp",
+  bau_cacada: "/assets/art/items/izzy-premio-monstro-bau.webp",
+});
+
+export const MONSTER_PRIZES = Object.freeze({
+  trofeu_cacada: Object.freeze({ id: "trofeu_cacada", name: "Troféu de Caçada de Eldoria", art: MONSTER_PRIZE_ART.trofeu_cacada }),
+  presa_chefe: Object.freeze({ id: "presa_chefe", name: "Presa de Chefe de Eldoria", art: MONSTER_PRIZE_ART.presa_chefe }),
+  escama_dragao: Object.freeze({ id: "escama_dragao", name: "Escama de Dragão de Eldoria", art: MONSTER_PRIZE_ART.escama_dragao }),
+  bau_cacada: Object.freeze({ id: "bau_cacada", name: "Baú de Caçada de Eldoria", art: MONSTER_PRIZE_ART.bau_cacada }),
+});
+
+export function monsterPrizePresentation(row, { elder = false, apex = false } = {}) {
+  const prize = apex
+    ? MONSTER_PRIZES.bau_cacada
+    : row?.monster_key === "ember_drake"
+      ? MONSTER_PRIZES.escama_dragao
+      : elder
+        ? MONSTER_PRIZES.presa_chefe
+        : MONSTER_PRIZES.trofeu_cacada;
+  return {
+    ...prize,
+    note: "Prêmio desenhado · recompensa aguardando homologação, sem saque ativo",
+  };
+}
+
 export const DRAGON_ART = Object.freeze({
   ember_wyrm: "/assets/art/dragons/izzy-dragao-brasa-de-arven.webp",
   mist_talon: "/assets/art/dragons/izzy-dragao-garra-da-nevoa.webp",
@@ -143,6 +174,7 @@ export function monsterPresentation(row) {
     hpPercentLabel: hpPercentLabel(row?.hp, row?.max_hp),
     coordsLabel: "X " + Math.trunc(Number(row?.x) || 0) + " · Z " + Math.trunc(Number(row?.z) || 0),
     rewardLines,
+    prize: monsterPrizePresentation(row, { elder, apex }),
     rewardNote: !rewardLines.length
       ? null
       : catalog?.status === "real"
