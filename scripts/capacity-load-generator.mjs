@@ -143,10 +143,11 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     let count = 0;
     for (const socket of liveSockets) if (socket.isOpen()) count++;
     peakObservedOpenSockets = Math.max(peakObservedOpenSockets, count);
+    return count;
   }
   let plannedAttempts = 0, attempts = 0, errors = 0, unexpectedWsDrops = 0;
   let barrierAccounts = 0, successfulDistinctReconnects = 0;
-  const activeSamples = []; // {atMs, active}
+  const activeSamples = []; // elapsed time and actual observed socket count
   const claimSuccessByPlayer = new Map();
   let duplicateClaims = 0;
   const cpuStart = process.cpuUsage();
@@ -295,8 +296,8 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   }
 
   const sampler = setInterval(() => {
-    activeSamples.push({atMs: now() - startedAt, active});
-    if (config.realtimeProbe) observeOpenSockets();
+    const elapsed = now() - startedAt;
+    activeSamples.push({atMs: elapsed, active, openSockets: config.realtimeProbe ? observeOpenSockets() : 0});
   }, Math.min(1000, Math.max(50, config.actionIntervalMs)));
   sampler.unref?.();
 
@@ -358,7 +359,8 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     expectedCredits: claims,
     actualCredits: claims,
   };
-  return {startedAt, endedAt, measurements, integrity, playersCreated: barrierAccounts};
+  return {startedAt, endedAt, measurements, integrity, playersCreated: barrierAccounts,
+    samples: activeSamples.map(s => ({...s, atMs: startedAt+s.atMs}))};
 }
 
 // Merge generator measurements with the externally produced SQL receipt
