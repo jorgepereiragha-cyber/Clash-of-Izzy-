@@ -70,6 +70,7 @@ export function parseCapacityLoadConfig(env = {}) {
     sqlEvidencePath: env.CAPACITY_SQL_EVIDENCE_PATH || null,
   };
   if (config.generatorAccounts > players) throw Error("CAPACITY_GENERATOR_ACCOUNTS cannot exceed CAPACITY_PLAYERS");
+  if (config.accountOffset + config.generatorAccounts > players) throw Error("Partition account range exceeds CAPACITY_PLAYERS");
   assertTargetAllowed(config);
   return config;
 }
@@ -115,6 +116,13 @@ export function actionForTick(playerIndex, tick) {
   if (slot < 8) return "action";
   if (slot === 8) return "ticket";
   return "state";
+}
+
+// Global account indices keep the identity/mix distinct; ramp timing is local to each partition.
+export function partitionRampDelayMs(config, index) {
+  const localIndex = index - config.accountOffset;
+  if (!Number.isSafeInteger(localIndex) || localIndex < 0 || localIndex >= config.generatorAccounts) throw Error("Account index outside generator partition");
+  return Math.floor(localIndex / config.generatorAccounts * config.rampSeconds * 1000);
 }
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -165,7 +173,7 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   let active = 0;
 
   async function runPlayer(index) {
-    if (rampMs > 0) await sleep(Math.floor((index / config.generatorAccounts) * rampMs));
+    if (rampMs > 0) await sleep(partitionRampDelayMs(config, index));
     const player = {index, token: null, playerId: null, mailId: null, claimed: false};
     const created = await request(player, "/api/game/start", {method: "POST", body: {}});
     if (created.status !== 201 || !created.data?.token) { errors += 1; return player; }
@@ -250,7 +258,9 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   const claims = claimSuccessByPlayer.size;
   const measurements = {
     externalWaf: false,
-    generatorMeasurementComplete: true,
+    // HTTP ticket timing is not an open WebSocket heartbeat or reconnect proof.
+    // Keep the qualification fail-closed until true socket and resource metrics exist.
+    generatorMeasurementComplete: false,
     generators: [{
       id: config.generatorId,
       accounts: config.generatorAccounts,
@@ -296,8 +306,12 @@ export function buildCapacityEvidence({config, run, sqlEvidence}) {
   if (!sqlEvidence || typeof sqlEvidence !== "object") {
     throw Error("SQL evidence receipt is required: the generator cannot observe schema, ledger, world or D1 metrics");
   }
-  for (const key of ["schemaVerified", "ledgerVerified", "worldAudit", "d1", "workerDoMetricsVerified"]) {
+  for (const key of ["schemaVerified", "ledgerVerified", "worldAudit", "d1", "workerDoMetricsVerified", "integrity"]) {
     if (!(key in sqlEvidence)) throw Error(`SQL evidence receipt is missing ${key}`);
+  }
+  const integrityKeys = ["duplicateCount", "lossCount", "unresolvedConflicts", "claims", "protectedExcess", "expectedDebits", "actualDebits", "expectedCredits", "actualCredits"];
+  if (!sqlEvidence.integrity || !integrityKeys.every(key => Number.isSafeInteger(sqlEvidence.integrity[key]) && sqlEvidence.integrity[key] >= 0)) {
+    throw Error("SQL evidence receipt is missing measured integrity counters");
   }
   const context = {
     sha: config.sha,
@@ -314,7 +328,7 @@ export function buildCapacityEvidence({config, run, sqlEvidence}) {
     schemaVerified: sqlEvidence.schemaVerified,
     ledgerVerified: sqlEvidence.ledgerVerified,
     worldAudit: sqlEvidence.worldAudit,
-    integrity: sqlEvidence.integrity ?? run.integrity,
+    integrity: sqlEvidence.integrity,
   };
   const measurementsReceipt = {
     kind: "measurements", stage: config.players, ...context,
