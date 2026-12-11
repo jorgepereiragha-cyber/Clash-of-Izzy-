@@ -453,6 +453,26 @@ export function renderVipShowcase(root, view = vipShopView()) {
     abyssCollection.append(card);
   }
 
+  const celestial = section(root, "vip-celestial-paladin", "Paladino Celestial de Eldoria", "Castelos P1–P7 SVIP e asas T1–T7 · bônus % normalizados aos tetos reais · arte em produção; os castelos pintados já aplicados seguem como referência principal até as folhas de sprites chegarem.");
+  for (const item of view.celestialPaladin || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(null, item.name + " · Clash of Izzy Oficial", "vip-celestial-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(item.tier, "vip-chip-rarity"),
+      chip(item.category, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", "ATQ " + formatPercent(item.bonuses.attackPercent) + " · DEF " + formatPercent(item.bonuses.defensePercent) + " · Marcha " + formatPercent(item.bonuses.marchSpeedPercent) + " · desenhado, aguardando homologação"),
+      el("p", "", item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · sem poder aplicado e sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    celestial.append(card);
+  }
+
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");
   for (const step of PRESTIGE_LADDER) {
     const card = showcaseCard(step.level >= 6 ? "gold" : step.level >= 4 ? "purple" : "blue");
