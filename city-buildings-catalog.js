@@ -6,8 +6,8 @@
 // enviada por Jorge em 10/12/2026 foi recortada limpa (fundo transparente,
 // sem texto/marca) e mapeada por identidade visual; a mina de cristais
 // azuis enviada depois entrou como Mina de Mitril pela identidade do
-// cristal: 15 edifícios do manifesto com arte; hospital, taverna, fazenda,
-// serraria e mina de ferro seguem "arte em produção". As 2 sobras da folha (castelo
+// cristal; depois hospital, taverna, fazenda, serraria e mina de ferro
+// pintados fecharam os 20 edifícios do manifesto com arte. As 2 sobras da folha (castelo
 // de bandeiras e muralha com balista) foram para a vitrine VIP somente
 // leitura (VIP_BUILDING_SKINS em vip-shop-catalog.js), sem duplicar sistema.
 import { BUILDING_CATALOG, buildingUpgradeCost } from "./castle-catalog.js";
@@ -38,6 +38,11 @@ export const CITY_BUILDING_ART = Object.freeze({
   city_wall_gate: "/assets/art/buildings/izzy-edificio-muralha-portao.webp",
   crystal_spire: "/assets/art/buildings/izzy-edificio-torre-cristal.webp",
   mithril_mine: "/assets/art/buildings/izzy-edificio-mina-mitril.webp",
+  hospital: "/assets/art/buildings/izzy-edificio-hospital.webp",
+  wishing_well_tavern: "/assets/art/buildings/izzy-edificio-taverna.webp",
+  farm: "/assets/art/buildings/izzy-edificio-fazenda.webp",
+  sawmill: "/assets/art/buildings/izzy-edificio-serraria.webp",
+  iron_mine: "/assets/art/buildings/izzy-edificio-mina-ferro.webp",
 });
 
 const b = (sheet, cell, id, name, footprint, anchor, system, status, role, extra = {}) =>

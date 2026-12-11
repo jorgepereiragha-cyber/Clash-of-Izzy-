@@ -54,6 +54,5 @@ test("ligação cidade/cache: painel na ordem, arte em produção, sem cobrança
   }
   const version = Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1]);
   assert.ok(version >= 159, "cache v159 ou acima: " + version);
-  assert.deepEqual(cityBuildingsView().artPending,
-    ["hospital", "wishing_well_tavern", "farm", "sawmill", "iron_mine"]);
+  assert.deepEqual(cityBuildingsView().artPending, []);
 });
