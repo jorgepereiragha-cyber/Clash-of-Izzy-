@@ -27,6 +27,7 @@ import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
 import {openCapacitySocket} from "./capacity-realtime-probe.mjs";
+import {assessGuestRamp} from "./capacity-guest-ramp-preflight.mjs";
 import {createHostResourceSampler} from "./capacity-host-resources.mjs";
 import {makePartitionDiagnostic, validatePartitionConfig} from "./capacity-partition-diagnostic.mjs";
 
@@ -134,6 +135,10 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Date.now()} = {}) {
   assertTargetAllowed(config);
+  const preflight = assessGuestRamp(config);
+  if (!isLoopback(config.host) && (preflight.guestRampBlocked || preflight.nominalActionBudgetExceeded)) {
+    throw Error("Remote guest load plan conflicts with Worker rate limits; use approved isolated QA provisioning before qualification");
+  }
   const startedAt = now();
   const latencies = Object.fromEntries(ENDPOINTS.map(e => [e, []]));
   const heartbeat = [];
@@ -172,17 +177,22 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
         body: body === null ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(config.requestTimeoutMs),
       });
+      let data = null;
+      try { data = await response.json(); } catch {}
       const elapsed = performance.now() - t0;
       if (latencies[path]) latencies[path].push(elapsed);
-      let data = null;
-      try { data = await response.json(); } catch { /* non-JSON counted below */ }
-      if (path === "/api/realtime/eldoria/ticket" && response.status >= 200 && response.status < 300 &&
-          (response.status !== 201 || !Number.isSafeInteger(data?.room) || data.room < 0 || data.room >= 8 ||
-            typeof data?.ticket !== "string" || !/^[a-f0-9-]{72}$/i.test(data.ticket))) {
-        // A missing/invalid shard or ticket is not a successful realtime response.
-        return {status: 502, data: null, elapsed};
+      const status = response.status;
+      const expectedStatus = path === "/api/game/start" || path === "/api/realtime/eldoria/ticket" ? 201 : 200;
+      const validBody = data !== null && typeof data === "object" && !Array.isArray(data) &&
+        (path === "/api/game/start" ? typeof data.token === "string" && data.token.length > 0 :
+         path === "/api/realtime/eldoria/ticket" ? Number.isSafeInteger(data.room) && data.room >= 0 && data.room < 8 && typeof data.ticket === "string" && /^[a-f0-9-]{72}$/i.test(data.ticket) :
+         path === "/api/game/state" ? data.state !== null && typeof data.state === "object" :
+         path === "/api/game/action" ? data.success === true || (body?.type === "castle_panel" && data.ok === true) : true);
+      if (status !== expectedStatus || !validBody) {
+        errors += 1;
+        return {status: status >= 200 && status < 300 ? 502 : status, data: null, elapsed};
       }
-      return {status: response.status, data, elapsed};
+      return {status, data, elapsed};
     } catch (error) {
       errors += 1;
       return {status: 0, data: null, error};
@@ -199,7 +209,7 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     if (rampMs > 0) await sleep(partitionRampDelayMs(config, index));
     const player = {index, token: null, playerId: null, mailId: null, claimed: false};
     const created = await request(player, "/api/game/start", {method: "POST", body: {}});
-    if (created.status !== 201 || !created.data?.token) { errors += 1; return player; }
+    if (created.status !== 201 || !created.data?.token) return player;
     player.token = created.data.token;
     player.playerId = created.data.state?.player?.player_id ?? null;
     const mailbox = created.data.state?.mailbox ?? created.data.state?.kingdom?.mailbox ?? [];
@@ -218,7 +228,7 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
         if (prior > 0) duplicateClaims += 1;
         claimSuccessByPlayer.set(index, prior + 1);
         player.claimed = true;
-      } else errors += 1;
+      }
     }
     // Optional real transport diagnostic; the HTTP-only path is not a socket proof.
     let socket = null;
@@ -257,8 +267,8 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
       heartbeat.push(ticket.elapsed ?? 0);
       if (ticket.status >= 200 && ticket.status < 300) {
         const state = await request(player, "/api/game/state");
-        if (state.status === 200) successfulDistinctReconnects += 1; else errors += 1;
-      } else { errors += 1; unexpectedWsDrops += 1; }
+        if (state.status === 200) successfulDistinctReconnects += 1;
+      } else { unexpectedWsDrops += 1; }
     }
 
     let tick = 0;
@@ -272,19 +282,17 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
       const kind = actionForTick(index, tick);
       tick += 1;
       if (kind === "state") {
-        const r = await request(player, "/api/game/state");
-        if (r.status !== 200) errors += 1;
+        await request(player, "/api/game/state");
       } else if (kind === "action") {
         // Idempotent-safe mutation: marking mail read never grants value.
         const body = player.mailId !== null
           ? {type: "mail_read", mailId: player.mailId}
           : {type: "castle_panel"};
-        const r = await request(player, "/api/game/action", {method: "POST", body});
-        if (r.status >= 400) errors += 1;
+        await request(player, "/api/game/action", {method: "POST", body});
       } else {
         const r = await request(player, "/api/realtime/eldoria/ticket", {method: "POST", body: {}});
         heartbeat.push(r.elapsed ?? 0);
-        if (r.status >= 400) { errors += 1; unexpectedWsDrops += 1; }
+        if (r.status !== 201) unexpectedWsDrops += 1;
       }
       await sleep(config.actionIntervalMs);
     }
