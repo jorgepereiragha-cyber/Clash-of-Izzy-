@@ -32,6 +32,7 @@ portal-worker.js
 angel-death-event.js
 api-rate-limit.js
 beta-access.js
+capacity-synthetic.js
 battle-replay.js
 email-system.js
 kingdom-queue-rules.js
@@ -112,6 +113,9 @@ hero-assignments-4x.js
 hero-occupancy.js
 pix-reconciliation.js
 dragon-catalog.js
+march-dragon.js
+dragon-expansion-catalog.js
+hero-equipment-expansion-catalog.js
 master-pack.js
 daily-package-offers.js
 promo-vip-50.js
@@ -209,3 +213,6 @@ promocao-vip-50.json
 equipment-catalog.js
 alliance-chat-moderation.js
 vip-shop-catalog.js
+vip-svip-tiers.js
+# Presentes por correio/códigos: módulo só do servidor, nunca asset do navegador.
+mail-gifts.js

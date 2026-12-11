@@ -51,6 +51,8 @@ CANDIDATE_WITH_HERO_FREEZE = (*CANDIDATE_WITH_SUMMON_IDEMPOTENCY, HERO_FREEZE_MI
 STORE_REVERSALS_MIGRATION = "0071_store_reversals_age_gate.sql"
 CANDIDATE_WITH_STORE_REVERSALS = (*CANDIDATE_WITH_HERO_FREEZE, STORE_REVERSALS_MIGRATION)
 RETRY_TABLE = "march_scheduler_retry"
+MAIL_GIFTS_TABLE = "gift_code_redemptions"
+MAIL_GIFTS_EMPTY_QUERY = "SELECT COUNT(*) AS total FROM " + MAIL_GIFTS_TABLE
 # Production-only history, recovered 08/12/2026 (DV-10): applied directly to the
 # production (and beta) D1 on 2026-12-06, never to the Preview. The files exist
 # in the repo so production history is reproducible, but they are NOT candidate
@@ -80,6 +82,15 @@ CANDIDATE_WITH_CHAT_REPORTS = (*CANDIDATE_WITH_STORE_REVERSALS, CHAT_REPORTS_MIG
 REPORTS_TABLE = "alliance_chat_reports"
 REPORTS_EMPTY_QUERY = "SELECT COUNT(*) AS total FROM " + REPORTS_TABLE
 pre.ALLOWED.add(REPORTS_EMPTY_QUERY)
+
+# 0073 cria presentes por correio (reward_key 'gift_package') e codigos de
+# ativacao (gift_code_redemptions), atras de flags desligadas
+# (VIP_MONTHLY_GIFT_ENABLED/GIFT_CODES_ENABLED). Perfil final empilhado
+# sobre o chat (0072): ordem 0070 -> 0071 -> 0072 -> 0073, sem reaplicar
+# a 0070. Pix/VIP/cobranca continuam desligados.
+MAIL_GIFTS_MIGRATION = "0073_mail_gifts_activation_codes.sql"
+CANDIDATE_WITH_MAIL_GIFTS = (*CANDIDATE_WITH_CHAT_REPORTS, MAIL_GIFTS_MIGRATION)
+pre.ALLOWED.add(MAIL_GIFTS_EMPTY_QUERY)
 
 def checkout_has_candidate():
     return (pre.ROOT / "migrations" / CANDIDATE[0]).is_file()
@@ -113,7 +124,7 @@ def checkout_profile():
     # the ladder (0066), exploration (0067), hero occupancy (0068), hero
     # summon idempotency (0069) and march hero snapshot (0070) migrations,
     # stacked on retry.
-    free.require(extra in (CANDIDATE, CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS), "Candidate migration list no longer matches the reviewed profile")
+    free.require(extra in (CANDIDATE, CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS), "Candidate migration list no longer matches the reviewed profile")
     return extra
 
 def require_preview_baseline_extra(history):
@@ -183,7 +194,7 @@ def expected_full_profile(profile=None):
     # CANDIDATE_WITH_SUMMON_IDEMPOTENCY são aceitos literalmente porque os
     # ramos candidate-before-occupancy, candidate-before-summon-idempotency e
     # candidate-before-hero-freeze inspecionam esses perfis intermediários.
-    free.require(profile in (CANDIDATE, CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, target), "Unreviewed candidate profile")
+    free.require(profile in (CANDIDATE, CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, target), "Unreviewed candidate profile")
     with connect_reference() as local:
         apply_candidate_locally(local, profile)
         q = reader(local)
@@ -206,12 +217,14 @@ def inspect_profile(query, profile):
     free.require(not drift, "Preview schema drift: " + ", ".join(drift))
     free.require(query(free.SEEDS) == expected_seeds, "Preview monster seeds differ from candidate")
     counts = {name: query(sql)[0]["total"] for name, sql in EMPTY_QUERIES.items()}
-    if profile in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS):
+    if profile in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS):
         counts[RETRY_TABLE] = query(RETRY_EMPTY_QUERY)[0]["total"]
-    if profile in (CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS):
+    if profile in (CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS):
         counts[REVERSALS_TABLE] = query(REVERSALS_EMPTY_QUERY)[0]["total"]
-    if profile == CANDIDATE_WITH_CHAT_REPORTS:
+    if profile in (CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS):
         counts[REPORTS_TABLE] = query(REPORTS_EMPTY_QUERY)[0]["total"]
+    if profile == CANDIDATE_WITH_MAIL_GIFTS:
+        counts[MAIL_GIFTS_TABLE] = query(MAIL_GIFTS_EMPTY_QUERY)[0]["total"]
     free.require(all(count == 0 for count in counts.values()), "Preview must not contain players or payment data")
     return {"history": history, "counts": counts, "profile": "candidate"}
 
@@ -228,37 +241,41 @@ def inspect_before_prepare(query):
         # the activation side already does for the before-retry branch: the
         # raw history contains 0057, which expected_history would reject.
         if tuple(baseline[-n:]) == CANDIDATE and free.expected_history(baseline[:-n], True):
-            if target in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS):
+            if target in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS):
                 result = inspect_profile(query, CANDIDATE)
                 return {**result, "profile": "candidate-before-retry"}
         m = len(CANDIDATE_WITH_RETRY)
-        if target in (CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS) and tuple(baseline[-m:]) == CANDIDATE_WITH_RETRY and free.expected_history(baseline[:-m], True):
+        if target in (CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS) and tuple(baseline[-m:]) == CANDIDATE_WITH_RETRY and free.expected_history(baseline[:-m], True):
             result = inspect_profile(query, CANDIDATE_WITH_RETRY)
             return {**result, "profile": "candidate-before-ladder"}
         p = len(CANDIDATE_WITH_LADDER)
-        if target in (CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS) and tuple(baseline[-p:]) == CANDIDATE_WITH_LADDER and free.expected_history(baseline[:-p], True):
+        if target in (CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS) and tuple(baseline[-p:]) == CANDIDATE_WITH_LADDER and free.expected_history(baseline[:-p], True):
             result = inspect_profile(query, CANDIDATE_WITH_LADDER)
             return {**result, "profile": "candidate-before-exploration"}
         q = len(CANDIDATE_WITH_EXPLORATION)
-        if target in (CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS) and tuple(baseline[-q:]) == CANDIDATE_WITH_EXPLORATION and free.expected_history(baseline[:-q], True):
+        if target in (CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS) and tuple(baseline[-q:]) == CANDIDATE_WITH_EXPLORATION and free.expected_history(baseline[:-q], True):
             result = inspect_profile(query, CANDIDATE_WITH_EXPLORATION)
             return {**result, "profile": "candidate-before-occupancy"}
         r = len(CANDIDATE_WITH_OCCUPANCY)
-        if target in (CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS) and tuple(baseline[-r:]) == CANDIDATE_WITH_OCCUPANCY and free.expected_history(baseline[:-r], True):
+        if target in (CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS) and tuple(baseline[-r:]) == CANDIDATE_WITH_OCCUPANCY and free.expected_history(baseline[:-r], True):
             result = inspect_profile(query, CANDIDATE_WITH_OCCUPANCY)
             return {**result, "profile": "candidate-before-summon-idempotency"}
         r = len(CANDIDATE_WITH_SUMMON_IDEMPOTENCY)
-        if target in (CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS) and tuple(baseline[-r:]) == CANDIDATE_WITH_SUMMON_IDEMPOTENCY and free.expected_history(baseline[:-r], True):
+        if target in (CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS) and tuple(baseline[-r:]) == CANDIDATE_WITH_SUMMON_IDEMPOTENCY and free.expected_history(baseline[:-r], True):
             result = inspect_profile(query, CANDIDATE_WITH_SUMMON_IDEMPOTENCY)
             return {**result, "profile": "candidate-before-hero-freeze"}
         r = len(CANDIDATE_WITH_HERO_FREEZE)
-        if target in (CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS) and tuple(baseline[-r:]) == CANDIDATE_WITH_HERO_FREEZE and free.expected_history(baseline[:-r], True):
+        if target in (CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS) and tuple(baseline[-r:]) == CANDIDATE_WITH_HERO_FREEZE and free.expected_history(baseline[:-r], True):
             result = inspect_profile(query, CANDIDATE_WITH_HERO_FREEZE)
             return {**result, "profile": "candidate-before-store-reversals"}
         r = len(CANDIDATE_WITH_STORE_REVERSALS)
-        if target == CANDIDATE_WITH_CHAT_REPORTS and tuple(baseline[-r:]) == CANDIDATE_WITH_STORE_REVERSALS and free.expected_history(baseline[:-r], True):
+        if target in (CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS) and tuple(baseline[-r:]) == CANDIDATE_WITH_STORE_REVERSALS and free.expected_history(baseline[:-r], True):
             result = inspect_profile(query, CANDIDATE_WITH_STORE_REVERSALS)
             return {**result, "profile": "candidate-before-chat-reports"}
+        r = len(CANDIDATE_WITH_CHAT_REPORTS)
+        if target == CANDIDATE_WITH_MAIL_GIFTS and tuple(baseline[-r:]) == CANDIDATE_WITH_CHAT_REPORTS and free.expected_history(baseline[:-r], True):
+            result = inspect_profile(query, CANDIDATE_WITH_CHAT_REPORTS)
+            return {**result, "profile": "candidate-before-mail-gifts"}
         return inspect_candidate(query)
     with connect_reference() as baseline:
         reference = reader(baseline)
@@ -341,7 +358,7 @@ def self_test():
         db.execute("DROP TABLE unexpected_table")
         target = checkout_profile()
         apply_candidate_locally(db, CANDIDATE)
-        if target in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS):
+        if target in (CANDIDATE_WITH_RETRY, CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS):
             reject("exact free baseline")
             assert inspect_before_prepare(q)["profile"] == "candidate-before-retry"
             db.execute("CREATE TABLE unexpected_table (id INTEGER PRIMARY KEY)")
@@ -353,27 +370,33 @@ def self_test():
                 raise AssertionError("Drift in seven-migration profile accepted")
             db.execute("DROP TABLE unexpected_table")
             apply_candidate_locally(db, (RETRY_MIGRATION,))
-            if target in (CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS):
+            if target in (CANDIDATE_WITH_LADDER, CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-ladder"
                 apply_candidate_locally(db, (LADDER_MIGRATION,))
-            if target in (CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS):
+            if target in (CANDIDATE_WITH_EXPLORATION, CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-exploration"
                 apply_candidate_locally(db, (EXPLORATION_MIGRATION,))
-            if target in (CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS):
+            if target in (CANDIDATE_WITH_OCCUPANCY, CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-occupancy"
                 apply_candidate_locally(db, (OCCUPANCY_MIGRATION,))
-            if target in (CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS):
+            if target in (CANDIDATE_WITH_SUMMON_IDEMPOTENCY, CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-summon-idempotency"
                 apply_candidate_locally(db, (SUMMON_IDEMPOTENCY_MIGRATION,))
-            if target in (CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS):
+            if target in (CANDIDATE_WITH_HERO_FREEZE, CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-hero-freeze"
                 apply_candidate_locally(db, (HERO_FREEZE_MIGRATION,))
-            if target in (CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS):
+            if target in (CANDIDATE_WITH_STORE_REVERSALS, CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-store-reversals"
                 apply_candidate_locally(db, (STORE_REVERSALS_MIGRATION,))
-            if target == CANDIDATE_WITH_CHAT_REPORTS:
+            if target in (CANDIDATE_WITH_CHAT_REPORTS, CANDIDATE_WITH_MAIL_GIFTS):
                 assert inspect_before_prepare(q)["profile"] == "candidate-before-chat-reports"
                 apply_candidate_locally(db, (CHAT_REPORTS_MIGRATION,))
+            if target == CANDIDATE_WITH_MAIL_GIFTS:
+                assert inspect_before_prepare(q)["profile"] == "candidate-before-mail-gifts"
+                apply_candidate_locally(db, (MAIL_GIFTS_MIGRATION,))
+                counts = inspect_candidate(q)["counts"]
+                assert counts[MAIL_GIFTS_TABLE] == counts[REPORTS_TABLE] == counts[REVERSALS_TABLE] == 0
+            elif target == CANDIDATE_WITH_CHAT_REPORTS:
                 counts = inspect_candidate(q)["counts"]
                 assert counts[REPORTS_TABLE] == counts[REVERSALS_TABLE] == 0
             # Even a synthetic retry record must be rejected before remote preparation.
@@ -393,6 +416,10 @@ def self_test():
         assert candidate_result["profile"] == "candidate"
         if target == CANDIDATE_WITH_CHAT_REPORTS:
             # 0072 aplicada localmente: tabela de denuncias existe e vazia.
+            assert candidate_result["counts"][REPORTS_TABLE] == 0
+        if target == CANDIDATE_WITH_MAIL_GIFTS:
+            # 0073 aplicada localmente: resgates e denuncias existem e vazios.
+            assert candidate_result["counts"][MAIL_GIFTS_TABLE] == 0
             assert candidate_result["counts"][REPORTS_TABLE] == 0
         db.execute("CREATE TABLE unexpected_table (id INTEGER PRIMARY KEY)")
         reject("schema drift")
@@ -424,6 +451,9 @@ def self_test():
         assert "0055_mailbox_hunt_loot.sql" not in staged
         assert "0042_level_packs_p1_p8.sql" not in staged
         if checkout_profile() == CANDIDATE_WITH_CHAT_REPORTS:
+            assert CHAT_REPORTS_MIGRATION in staged
+        if checkout_profile() == CANDIDATE_WITH_MAIL_GIFTS:
+            assert MAIL_GIFTS_MIGRATION in staged
             assert CHAT_REPORTS_MIGRATION in staged
         cfg = json.loads(config.read_text())
         assert cfg["d1_databases"][0]["database_id"] == recovery.TARGETS["preview"][2]

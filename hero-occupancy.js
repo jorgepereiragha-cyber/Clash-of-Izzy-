@@ -133,11 +133,16 @@ function sanitizeSnapshotGearResearch(rows) {
   }
   return out;
 }
-export function heroSnapshotForDispatch(hero, equipmentRows, gearResearchRows) {
+// O 4º argumento é o dragão equipado no despacho (march-dragon.js): quando
+// informado (mesmo null), o campo `dragon` entra na fotografia e a marcha
+// liquida com ele; omitido, o snapshot fica no formato anterior (legado).
+export function heroSnapshotForDispatch(hero, equipmentRows, gearResearchRows, dragonSnapshot) {
   if (!hero || !isValidHeroKey(hero.hero_key)) {
     const gearResearch = sanitizeSnapshotGearResearch(gearResearchRows);
     // Pesquisas de equipamento são do reino, mesmo sem herói equipado.
-    return JSON.stringify(gearResearch.length ? {hero_key: null, gear_research: gearResearch} : {hero_key: null});
+    const bare = gearResearch.length ? {hero_key: null, gear_research: gearResearch} : {hero_key: null};
+    if (dragonSnapshot !== undefined) bare.dragon = dragonSnapshot;
+    return JSON.stringify(bare);
   }
   const level = Math.max(1, Math.floor(Number(hero.level) || 1));
   const stars = Math.max(1, Math.floor(Number(hero.stars) || 1));
@@ -147,6 +152,7 @@ export function heroSnapshotForDispatch(hero, equipmentRows, gearResearchRows) {
   if (equipment.length > 0) snapshot.equipment = equipment;
   const gearResearch = sanitizeSnapshotGearResearch(gearResearchRows);
   if (gearResearch.length > 0) snapshot.gear_research = gearResearch;
+  if (dragonSnapshot !== undefined) snapshot.dragon = dragonSnapshot;
   return JSON.stringify(snapshot);
 }
 

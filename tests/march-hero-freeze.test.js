@@ -219,8 +219,8 @@ test("worker.js: despacho grava o snapshot e a liquidação o usa", async () => 
     "worker.js deve importar heroSnapshotForDispatch");
   assert.ok(worker.includes("heroGearFromSnapshot,heroFreeGuardSql"),
     "worker.js deve importar heroGearFromSnapshot");
-  assert.ok(worker.includes("const heroSnapshotJson=heroSnapshotForDispatch(activeHero,equippedRows.results||[],gearResearchRows.results||[]);"),
-    "despacho deve congelar o snapshot do herói ativo com os equipamentos");
+  assert.ok(worker.includes("const heroSnapshotJson=heroSnapshotForDispatch(activeHero,equippedRows.results||[],gearResearchRows.results||[],dragonSnapshotForDispatch(equippedDragon));"),
+    "despacho deve congelar o snapshot do herói ativo com os equipamentos e o dragão acompanhante");
   assert.ok(worker.includes("INSERT INTO marches(kingdom_id,target_territory_id,march_type,units_json,hero_key,hero_snapshot_json,status,started_at,arrives_at) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=?"),
     "INSERT da marcha deve gravar hero_snapshot_json");
   const start = worker.indexOf("async function processMarches");
@@ -253,12 +253,13 @@ test("SQL real do Worker insere o snapshot somente quando o débito foi aplicado
   } finally { sql.close(); }
 });
 
-test("perfil do Preview aceita a migração 0070 no candidato (0071 da loja e 0072 do chat empilhadas depois)", async () => {
+test("perfil do Preview: 0070 → 0071 loja → 0072 chat → 0073 presentes", async () => {
   const migrationFiles = await readdir(new URL("../migrations/", import.meta.url));
   const expected = canonicalHistory(migrationFiles);
   assert.ok(expected.includes("0070_march_hero_snapshot.sql"), "0070 fora do perfil canônico do Preview");
-  assert.equal(expected.at(-3), "0070_march_hero_snapshot.sql");
-  assert.equal(expected.at(-2), "0071_store_reversals_age_gate.sql");
-  assert.equal(expected.at(-1), "0072_alliance_chat_reports.sql");
+  assert.equal(expected.at(-4), "0070_march_hero_snapshot.sql");
+  assert.equal(expected.at(-3), "0071_store_reversals_age_gate.sql");
+  assert.equal(expected.at(-2), "0072_alliance_chat_reports.sql");
+  assert.equal(expected.at(-1), "0073_mail_gifts_activation_codes.sql");
   assert.equal(expected.length, migrationFiles.filter(n => /^\d{4}_.+\.sql$/.test(n)).length - 5);
 });

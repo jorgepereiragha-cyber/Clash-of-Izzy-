@@ -13,7 +13,7 @@ test("o inventário do portal contém a arte Clash of Izzy mas não telas de jog
   assert.ok(!PORTAL_ASSET_PATHS.includes("/assets/brand/izzy-"+key+".webp"));
  }
  assert.ok(!PORTAL_ASSET_PATHS.includes("/assets/brand/hero-emblem.svg"));
- for (const path of ["/assets/art/izzy-banner-loja-vip-herois.webp", "/assets/art/heroes/izzy-arthelion-aurendal.webp", "/assets/art/heroes/izzy-meridran-astrolume.webp", "/assets/art/heroes/izzy-kharzun-ventobravo.webp"]) assert.ok(PORTAL_ASSET_PATHS.includes(path));
+ for (const path of ["/assets/art/izzy-banner-site-oficial.webp", "/assets/art/izzy-banner-site-oficial-leve.webp", "/assets/art/izzy-banner-site-por-do-sol.webp", "/assets/art/izzy-banner-site-por-do-sol-leve.webp", "/assets/art/heroes/izzy-arthelion-aurendal.webp", "/assets/art/heroes/izzy-meridran-astrolume.webp", "/assets/art/heroes/izzy-kharzun-ventobravo.webp"]) assert.ok(PORTAL_ASSET_PATHS.includes(path));
  for(const path of ["/market.html","/world.html","/kingdom.html","/beta-access.html","/api/game/state","/sw.js"])
   assert.ok(!PORTAL_ASSET_PATHS.includes(path));
 });
@@ -41,6 +41,6 @@ test("a auditoria bloqueia inclusão de jogo, links, sumiço de arte e HTML dive
  await rm(link);
  await writeFile(rootPortal,"outro HTML");
  await assert.rejects(checkPublicPortalAssets(args),/não corresponde/);
- await rm(join(directory,"assets/art/izzy-banner-loja-vip-herois.webp"));
- await assert.rejects(checkPublicPortalAssets(args),/izzy-banner-loja-vip-herois/);
+ await rm(join(directory,"assets/art/izzy-banner-site-oficial.webp"));
+ await assert.rejects(checkPublicPortalAssets(args),/izzy-banner-site-oficial/);
 });

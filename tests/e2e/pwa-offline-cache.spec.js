@@ -12,7 +12,7 @@ if (!SHELL_CACHE) throw new Error("Não foi possível identificar o cache ativo 
 const RUNTIME_CACHE = serviceWorkerSource.match(/const RUNTIME_CACHE_NAME = "(clash-of-izzy-runtime-v\d+)"/)?.[1];
 if (!RUNTIME_CACHE) throw new Error("Cache runtime ausente.");
 const CACHED_MODEL = "/assets/3d/kenney/castle-kit/Models/GLB%20format/tower-square.glb";
-const PORTAL_COVER = "/assets/art/izzy-banner-loja-vip-herois.webp";
+const PORTAL_COVER = "/assets/art/izzy-banner-site-oficial-leve.webp";
 
 test("PWA activates its Service Worker and serves previously cached shell and GLB offline", async ({ page, context }) => {
   // Start on the canonical portal route, not / (instant meta refresh),
@@ -85,9 +85,10 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
   expect(shellState.marketRuntime).toBe(true);
   expect(shellState.portalCover).toBe(true);
 
-  const portalEmblem = await page.locator(".hero img").evaluate(image => ({ complete: image.complete, naturalWidth: image.naturalWidth, path: new URL(image.currentSrc).pathname }));
+  const portalEmblem = await page.locator(".hero:not(.hero-por-do-sol) img").evaluate(image => ({ complete: image.complete, naturalWidth: image.naturalWidth, path: new URL(image.currentSrc).pathname }));
   expect(portalEmblem.complete).toBe(true);
-  expect(portalEmblem.path).toBe(PORTAL_COVER);
+  // srcset/DPR: Pixel 5 (DPR alto) recebe a capa completa; telas leves, a leve precacheada.
+  expect(["/assets/art/izzy-banner-site-oficial.webp", PORTAL_COVER]).toContain(portalEmblem.path);
   expect(portalEmblem.naturalWidth).toBeGreaterThan(100);
 
   // GLBs are cached at runtime by the existing same-origin Cache API strategy.

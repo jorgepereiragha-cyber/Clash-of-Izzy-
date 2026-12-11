@@ -51,14 +51,46 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <link rel="stylesheet" href="/styles/android-experience.css">
   <link rel="stylesheet" href="/styles/events-hub.css">
 <link rel="stylesheet" href="/styles/goat23-natal.css">
+<link rel="stylesheet" href="/styles/quickshare-art.css">
+<link rel="stylesheet" href="/styles/qualidade-final.css">
 </head>
 <body>
 <header>
  <small>Evento mundial · Clash of Izzy</small>
- <h1>⚔️ EVENTOS MUNDIAIS</h1>
+ <h1>EVENTOS MUNDIAIS · Clash of Izzy Oficial</h1>
  <div>Oito desafios para os reinos</div>
 </header>
 <main>
+ <section class="panel" aria-labelledby="benefits-title">
+  <h2 id="benefits-title">Centro de Benefícios · Clash of Izzy Oficial</h2>
+  <p class="muted">Banners com contagem regressiva. Selo Real é benefício do servidor; o resto é prévia rotulada. Para participar dos eventos do reino é preciso estar em uma aliança (regra proposta, aguardando homologação no servidor).</p>
+  <div class="qf-banners" data-benefits-center></div>
+ </section>
+ <section class="panel" aria-labelledby="kingdom-events-rules-title">
+  <h2 id="kingdom-events-rules-title">Eventos do reino · regra de participação · Clash of Izzy Oficial</h2>
+  <ul>
+   <li><b>Para participar dos eventos do reino é preciso estar em uma aliança</b> (regra proposta, aguardando homologação no servidor).</li>
+   <li>Vale para os eventos mundiais e chefes do reino, como o Anjo da Morte e as caçadas de chefes.</li>
+   <li>Quem ainda não tem aliança pode entrar em uma ou fundar a sua na <a href="/alliance.html">tela da aliança</a> antes da janela do evento.</li>
+   <li>Recompensa diária e benefícios pessoais não são eventos do reino e seguem as regras próprias do servidor.</li>
+  </ul>
+  <p class="muted">Até a homologação, o servidor ainda não bloqueia quem participa sem aliança; a regra acima é proposta exibida para preparação dos jogadores.</p>
+ </section>
+ <section class="panel" aria-labelledby="christmas-title">
+  <h2 id="christmas-title">Natal do Reino · preparado e desligado · Clash of Izzy Oficial</h2>
+  <p class="muted">Evento de Natal preparado para o dia certo: janela de 18 de dezembro de 2026 a 1º de janeiro de 2027 (Brasília), resgate até 7 de janeiro de 2027, e flag desligada. Ativação automática só dentro da janela com a flag ligada pelo fluxo protegido após os gates; fora da janela ou com a flag desligada, permanece inativo, sem recompensa nem cobrança. Bônus desenhados nos tetos reais: ATQ/DEF até +2,00%, Vida até +1,60% e Marcha até +0,80%, recompensa fixa sem ilimitado, aguardando homologação.</p>
+  <div class="qf-banners">
+   <figure><img src="/assets/art/items/izzy-natal-arvore-real.webp" alt="Árvore Real · Clash of Izzy Oficial" loading="lazy"><figcaption>Árvore Real</figcaption></figure>
+   <figure><img src="/assets/art/items/izzy-natal-presente-real.webp" alt="Presente Real · Clash of Izzy Oficial" loading="lazy"><figcaption>Presente Real</figcaption></figure>
+   <figure><img src="/assets/art/items/izzy-natal-rena-guerra.webp" alt="Rena de Guerra · Clash of Izzy Oficial" loading="lazy"><figcaption>Rena de Guerra</figcaption></figure>
+   <figure><img src="/assets/art/items/izzy-natal-castelo-nevado.webp" alt="Castelo Nevado · Clash of Izzy Oficial" loading="lazy"><figcaption>Castelo Nevado</figcaption></figure>
+  </div>
+ </section>
+ <section class="panel" aria-labelledby="bosses-title">
+  <h2 id="bosses-title">Chefes mundiais · Clash of Izzy Oficial</h2>
+  <p class="muted">Barra de vida e recompensas por chefe. Chefe em preparação não promete saque.</p>
+  <div class="qf-bosses" data-world-bosses></div>
+ </section>
  <section class="event-hub" id="world-events" aria-labelledby="world-events-title">
   <div class="event-hub-heading">
    <div><h2 id="world-events-title">Os oito eventos do Clash of Izzy</h2><p>Veja o que está ativo, o que depende da configuração do servidor e quais desafios estão em preparação. Prêmios futuros aparecem apenas como prévia.</p></div>
@@ -114,7 +146,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   </div>
  </section>
  <section class="panel">
-  <h2>❤️ Vida global do Anjo da Morte</h2>
+  <h2>Vida global do Anjo da Morte</h2>
   <div class="health"><div id="bossHpBar"></div></div>
   <div class="muted" id="bossHpText">Carregando vida do chefe…</div>
   <div class="stats">
@@ -158,9 +190,12 @@ button:disabled{opacity:.4;cursor:not-allowed}
    <div class="reward"><b>Todos os colocados</b><small>Comida, madeira, pedra e ferro conforme sua posição</small></div>
   </div>
  </section>
+<section class="panel"><div data-quickshare="events"></div></section>
 </main>
 <script type="module" src="/events.js"></script>
 <script src="/navigation.js" defer></script>
   <script src="/scripts/pwa-runtime.js" defer></script>
+<script type="module" src="/scripts/quickshare-art.js"></script>
+<script type="module" src="/scripts/qualidade-final.js"></script>
 </body>
 </html>

@@ -1,0 +1,38 @@
+/* Chat com avatar/moldura/selos, território, benefícios, chefes e VIP/SVIP.
+   Preto e ouro, moldura dupla, sem emoji como ícone — Clash of Izzy Oficial. */
+.qf-avatar{flex:0 0 46px;width:46px;height:46px;border-radius:10px;display:grid;place-items:center;
+ background:radial-gradient(circle at 50% 30%,#3d5a7d,#101d30 75%);border:2px solid #80643b;
+ color:#f2cd7a;font-weight:950;font-size:18px;box-shadow:inset 0 0 0 2px #0009,0 2px 8px #0008}
+.qf-avatar.rank-lider{border-color:#f0c75e;box-shadow:0 0 12px #f0c75e66,inset 0 0 0 2px #0009}
+.qf-avatar.rank-co_lider,.qf-avatar.rank-oficial{border-color:#b48ce8}
+.qf-avatar.prestige{border-color:#f0c75e}
+.qf-msg,.qf-member{display:flex;gap:10px;align-items:flex-start}
+.qf-msg-body,.qf-member-body{min-width:0;flex:1}
+.qf-seals{display:flex;gap:5px;flex-wrap:wrap;margin:3px 0}
+.qf-seal{display:inline-flex;padding:2px 8px;border:1px solid #a4774e;border-radius:999px;
+ background:#2a2113;color:#ffe3a4;font-size:11px;font-weight:800}
+.qf-seal.rank{background:linear-gradient(#8c5c2b,#68451f);color:#fff}
+.qf-territory .qf-bar,.qf-progress,.qf-hp{height:14px;border-radius:99px;overflow:hidden;
+ background:#090d17;border:1px solid #8d6c60;margin:8px 0}
+.qf-territory .qf-bar>div,.qf-progress>div{height:100%;background:linear-gradient(90deg,#8c5c2b,#f0c75e)}
+.qf-hp>div{height:100%;background:linear-gradient(90deg,#8b263b,#e15a54,#f0b45d)}
+.qf-note{color:#c9d4e2;line-height:1.55}
+.qf-pct{color:#f2cd7a;font-weight:900}
+.qf-banners{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.qf-banner{border:1px solid #80643b;border-radius:14px;overflow:hidden;background:#15192a;box-shadow:0 10px 24px #0007}
+.qf-banner img{width:100%;height:130px;object-fit:cover;display:block}
+.qf-banner-body{padding:12px}.qf-banner-body h3{margin:8px 0 6px;color:#f2cd7a}
+.qf-count{color:#ffe3a4;font-weight:900;font-variant-numeric:tabular-nums}
+.qf-btn{display:inline-flex;margin-top:8px;padding:9px 14px;border:1px solid #e5bb65;border-radius:9px;
+ background:linear-gradient(#2e7d46,#1d5c31);color:#fff;font-weight:900;text-decoration:none}
+.qf-bosses{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.qf-boss{border:2px solid #a4774e;border-radius:14px;overflow:hidden;background:#15192a}
+.qf-boss img{width:100%;height:170px;object-fit:cover;display:block}
+.qf-boss-body{padding:12px}.qf-boss-body h3{margin:8px 0 6px;color:#f2cd7a}
+.qf-boss-body h3 small{color:#c0bdca;font-size:12px}
+.qf-hp-note{color:#ffe3a4;font-size:12px}
+.qf-tiers{display:grid;gap:7px;margin-top:10px}
+.qf-tier{display:grid;gap:2px;padding:10px;border:1px solid #65503f;border-radius:10px;background:#101827}
+.qf-tier b{color:#ffe09b}.qf-tier span{color:#c9d4e2;font-size:12px}
+.qf-tier.reached{border-color:#f0c75e;box-shadow:0 0 10px #f0c75e44}
+@media(max-width:560px){.qf-avatar{flex-basis:40px;width:40px;height:40px}}

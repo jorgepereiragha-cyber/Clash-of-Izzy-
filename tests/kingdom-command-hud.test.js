@@ -91,7 +91,7 @@ test("HUD pairs the actual server commander with local artwork and shows only th
   {hero_key:"kael_sunwarden",name:"Kael",level:12,portrait_symbol:"kael"}
  ],activeCastleSkin:{id:7,name:"Fortaleza Glacial",attackPercent:1.5,defensePercent:2.5}};
  assert.deepEqual(summarizeCommandIdentity(detail),{
-  hero:{name:"Kael",level:12,portraitHref:"/assets/art/heroes/portraits.svg#kael"},
+  hero:{name:"Kael",title:null,rarityLabel:null,portraitWebp:null,level:12,portraitHref:"/assets/art/heroes/portraits.svg#kael"},
   skin:{name:"Fortaleza Glacial",attack:1.5,defense:2.5}
  });
  detail.heroInventory[1].portrait_symbol="https://outside.test#fake";

@@ -44,16 +44,19 @@ test("chat: filtro no servidor, denúncia e exclusão por liderança", async () 
   assert.match(alliance, /data-chat-delete/);
 });
 
-test("perfil revisado do Preview inclui a migração 0072 como último candidato", async () => {
+test("perfil revisado do Preview termina na 0073 de presentes (0070→0071→0072→0073)", async () => {
   const migrationFiles = await readdir(new URL("../migrations/", import.meta.url));
   const expected = canonicalHistory(migrationFiles);
-  assert.equal(expected.at(-3), "0070_march_hero_snapshot.sql");
-  assert.equal(expected.at(-2), "0071_store_reversals_age_gate.sql");
-  assert.equal(expected.at(-1), "0072_alliance_chat_reports.sql");
+  assert.equal(expected.at(-4), "0070_march_hero_snapshot.sql");
+  assert.equal(expected.at(-3), "0071_store_reversals_age_gate.sql");
+  assert.equal(expected.at(-2), "0072_alliance_chat_reports.sql");
+  assert.equal(expected.at(-1), "0073_mail_gifts_activation_codes.sql");
   const profile = await read(".github/scripts/d1_preview_candidate_schema.py");
   assert.match(profile, /CHAT_REPORTS_MIGRATION = "0072_alliance_chat_reports\.sql"/);
   assert.match(profile, /CANDIDATE_WITH_CHAT_REPORTS = \(\*CANDIDATE_WITH_STORE_REVERSALS, CHAT_REPORTS_MIGRATION\)/);
   assert.match(profile, /candidate-before-chat-reports/);
+  assert.match(profile, /CANDIDATE_WITH_MAIL_GIFTS = \(\*CANDIDATE_WITH_CHAT_REPORTS, MAIL_GIFTS_MIGRATION\)/);
+  assert.match(profile, /candidate-before-mail-gifts/);
 });
 
 test("eventos: Em breve agrupados e calendário diário desligado em produção", async () => {
@@ -91,7 +94,8 @@ test("VIP: vitrine somente leitura, IDs resolvidos ou em produção, sem compra"
   // nunca são importados como assets públicos pelo navegador.
   assert.match(market, /fetch\("\/api\/vip-showcase"/);
   assert.doesNotMatch(market, /vip-shop-catalog\.js|equipment-catalog\.js/);
-  assert.match(market, /Em produção/);
+  assert.match(market, /renderVipShowcase/);
+  assert.match(market, /purchaseAvailable !== false/);
   assert.doesNotMatch(market, /vip-buy|Comprar VIP/);
   const workerSource = await read("worker.js");
   assert.match(workerSource, /url\.pathname==="\/api\/vip-showcase"/);
@@ -111,10 +115,12 @@ test("GET /api/vip-showcase serve só a projeção da vitrine, sem compra", asyn
   assert.equal(body.purchaseAvailable, false);
   assert.equal(body.heroes.length, vipShowcase().heroes.length);
   assert.equal(body.equipment.length, vipShowcase().equipment.length);
-  assert.deepEqual(Object.keys(body.heroes[0]).sort(),
-    ["name", "skill", "skillPower", "status", "title", "vipTier"]);
-  assert.deepEqual(Object.keys(body.equipment[0]).sort(),
-    ["bonus", "name", "percentStats", "status", "vipTier"]);
+  // Vitrine rica completa (castelos, dragões, itens) só para exibição:
+  // arte, % e preço proposta, sem nenhuma rota de compra.
+  for (const section of ["castleSkins", "dragons", "beastSkins", "speedups", "counts"]) {
+    assert.ok(body[section], section);
+  }
+  assert.ok(body.heroes[0].name && body.equipment[0].name);
   const post = await worker.fetch(
     new Request("https://example.test/api/vip-showcase", { method: "POST" }), env, {});
   assert.equal(post.status, 405);

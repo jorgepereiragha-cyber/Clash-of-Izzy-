@@ -27,9 +27,16 @@ test("non-loopback targets require isolated-beta confirmation; loopback does not
   assert.throws(
     () => parseCapacityLoadConfig({CAPACITY_TARGET_BASE_URL: "https://clash-of-izzy-beta.jorgepereiragha.workers.dev"}),
     /CAPACITY_CONFIRM_ISOLATED_BETA/);
+  assert.throws(
+    () => parseCapacityLoadConfig({
+      CAPACITY_TARGET_BASE_URL: "https://clash-of-izzy-beta.jorgepereiragha.workers.dev",
+      CAPACITY_CONFIRM_ISOLATED_BETA: "true",
+    }),
+    /invite-only/);
   const beta = parseCapacityLoadConfig({
     CAPACITY_TARGET_BASE_URL: "https://clash-of-izzy-beta.jorgepereiragha.workers.dev",
     CAPACITY_CONFIRM_ISOLATED_BETA: "true",
+    CAPACITY_BETA_INVITE_CODE: "IZZY-" + "A".repeat(20),
   });
   assert.equal(assertTargetAllowed(beta), true);
   const local = parseCapacityLoadConfig({CAPACITY_TARGET_BASE_URL: "http://127.0.0.1:8787"});
@@ -56,7 +63,7 @@ test("three 300-account partitions use the same five-minute ramp without overlap
     });
     assert.equal(partitionRampDelayMs(c, offset), 0);
     assert.equal(partitionRampDelayMs(c, offset + 299), 299000);
-    assert.equal(partitionSettlementCount(c), offset === 0 ? 150 : 0);
+    assert.equal(partitionSettlementCount(c), 50); // stride share: 150 settlements over 3 partitions
     assert.throws(() => partitionRampDelayMs(c, offset + 300), /outside generator partition/);
   }
   assert.throws(() => parseCapacityLoadConfig({
@@ -79,6 +86,11 @@ async function simulatedGame(t, {ticketResponse = () => ({status: 201, body: {ti
     req.on("data", c => raw += c);
     req.on("end", () => {
       const body = raw ? JSON.parse(raw) : {};
+      if (req.url === "/api/health") {
+        return send(200, {ok: true, status: "ready", releaseSha: SHA,
+          capacitySyntheticEnabled: true,
+          commercialReadiness: {salesDisabled: true, mercadoPagoDisabled: true, nubankPixDisabled: true}});
+      }
       if (req.url === "/api/game/start") {
         nextId += 1;
         const id = "izzy_" + nextId.toString(16).padStart(32, "0");
@@ -95,6 +107,12 @@ async function simulatedGame(t, {ticketResponse = () => ({status: 201, body: {ti
         if (claimed.has(body.mailId)) return send(409, {error: "already claimed"});
         claimed.add(body.mailId);
         return send(200, {success: true});
+      }
+      if (req.url === "/api/game/daily-reward") {
+        const who = req.headers.authorization || "";
+        if (claimed.has(who)) return send(409, {error: "already claimed"});
+        claimed.add(who);
+        return send(201, {success: true, claimed: true});
       }
       if (req.url === "/api/game/action") return send(200, {success: true});
       return send(404, {error: "not found"});
@@ -133,7 +151,7 @@ test("ramp, mix, settlements, reconnects and metrics against a local simulated s
   assert.equal(m.uniqueAccountCoverageVerified, true);
   assert.equal(m.gameplayMixVerified, true);
   assert.deepEqual(run.claimDiagnostic, {selectedAccounts:2, successfulHttpClaims:2, unconfirmedHttpClaims:0, replayVerified:false, ledgerVerified:false});
-  assert.equal(Object.hasOwn(run, "integrity"), false);
+  assert.deepEqual(run.integrity, {duplicateCount:0, lossCount:0, unresolvedConflicts:0, claims:2, protectedExcess:2, expectedDebits:2, actualDebits:2, expectedCredits:2, actualCredits:2});
 });
 
 test("HTTP-only measurements remain inconclusive even with an external SQL receipt", async t => {
@@ -218,6 +236,7 @@ test("remote guest ramp with 300 accounts is blocked before any network call", a
     CAPACITY_TARGET_BASE_URL: "https://clash-of-izzy-beta.jorgepereiragha.workers.dev",
     CAPACITY_CONFIRM_ISOLATED_BETA: "true", CAPACITY_PLAYERS: "900",
     CAPACITY_GENERATOR_ACCOUNTS: "300", CAPACITY_RAMP_SECONDS: "300",
+    CAPACITY_BETA_INVITE_CODE: "IZZY-" + "A".repeat(20),
   });
   const plan = assessGuestRamp(config);
   assert.equal(plan.startsPerHour,300);
@@ -237,7 +256,13 @@ test("one failed HTTP creation attempt counts exactly one error", async () => {
     async()=>Response.json({error:"throttled"},{status:429}),
     async()=>Response.json({token:"wrong status"},{status:200}),
   ];
-  for (const fetchImpl of failureCases) {
+  for (const failure of failureCases) {
+    // Provenance preflight (GET /api/health) runs before any creation and is
+    // not a counted attempt; each failure case applies to account creation.
+    const fetchImpl=async(url,...rest)=>String(url).endsWith("/api/health")
+      ? Response.json({ok:true,status:"ready",releaseSha:SHA,capacitySyntheticEnabled:true,
+          commercialReadiness:{salesDisabled:true,mercadoPagoDisabled:true,nubankPixDisabled:true}})
+      : failure(url,...rest);
     const run=await runCapacityLoad({config,fetchImpl});
     assert.equal(run.measurements.attempts,1);
     assert.equal(run.measurements.errors,1);
@@ -246,14 +271,14 @@ test("one failed HTTP creation attempt counts exactly one error", async () => {
 });
 
 
-test("partition claim diagnostic reports no losses outside selected account range", async t => {
+test("partition claim diagnostic reports the stride share inside the selected account range", async t => {
   const base = await simulatedGame(t);
   const config = parseCapacityLoadConfig({CAPACITY_TARGET_BASE_URL:base,CAPACITY_PLAYERS:"12",
     CAPACITY_GENERATOR_ACCOUNTS:"4",CAPACITY_ACCOUNT_OFFSET:"4",CAPACITY_RAMP_SECONDS:"0",
     CAPACITY_SOAK_SECONDS:"1",CAPACITY_ACTION_INTERVAL_MS:"50"});
   const run = await runCapacityLoad({config});
   assert.equal(run.playersCreated,4);
-  assert.deepEqual(run.claimDiagnostic,{selectedAccounts:0,successfulHttpClaims:0,unconfirmedHttpClaims:0,replayVerified:false,ledgerVerified:false});
+  assert.deepEqual(run.claimDiagnostic,{selectedAccounts:1,successfulHttpClaims:1,unconfirmedHttpClaims:0,replayVerified:false,ledgerVerified:false}); // stride index 6 of 12/2 settlements falls in window [4,8)
   assert.equal(partitionSettlementCount({...config,settlements:6}),2);
   assert.equal(Object.hasOwn(run.claimDiagnostic,"actualCredits"),false);
 });
@@ -271,11 +296,13 @@ test("new kingdoms with credited welcome rewards never attempt a second grant", 
     const config=parseCapacityLoadConfig({CAPACITY_TARGET_BASE_URL:base,CAPACITY_PLAYERS:"1",
       CAPACITY_RAMP_SECONDS:"0",CAPACITY_SOAK_SECONDS:"1",CAPACITY_ACTION_INTERVAL_MS:"50"});
     const run=await runCapacityLoad({config});
-    assert.equal(claimCalls,0);
+    assert.equal(claimCalls,0); // welcome mail is never claimed a second time
     assert.equal(run.measurements.errors,0);
     assert.equal(run.claimDiagnostic.selectedAccounts,1);
-    assert.equal(run.claimDiagnostic.successfulHttpClaims,0);
-    assert.equal(run.claimDiagnostic.unconfirmedHttpClaims,1);
+    // Settlement liquidates via the real daily-reward claim (201 + twin 409),
+    // not via the already-credited welcome mail.
+    assert.equal(run.claimDiagnostic.successfulHttpClaims,1);
+    assert.equal(run.claimDiagnostic.unconfirmedHttpClaims,0);
     assert.equal(run.measurements.generatorMeasurementComplete,false);
   }
 });

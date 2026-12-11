@@ -12,7 +12,7 @@
 //     As peças NÃO são re-listadas aqui à mão: são derivadas do módulo.
 //   - vip-shop-catalog.js: vitrine. VIP_SKIN_SETS espelha os mesmos 20
 //     nomes de skin-sets.js (mesma entidade, não um segundo item) e
-//     VIP_CASTLE_SKINS é a fonte das 4 skins de castelo VIP (proposta).
+//     VIP_CASTLE_SKINS é a fonte das 10 skins de castelo VIP (proposta).
 //   - new-player-package.js: fonte canônica da Aurora dos Fundadores
 //     (limite 300, 30 dias, selo de Pioneiro). Nada aqui redefine esses
 //     valores: são importados.
@@ -220,27 +220,46 @@ function buildPantheonEntries() {
 // 0,35–2,34% da migração 0028) — substituem o bônus por fórmula
 // (id*37 % 200), que era genérico e indistinguível por skin.
 // Preço em BRL: PROPOSTA (só o Pacote Master R$ 399,00 é real no repo).
-// Arte: em_producao — não existe arquivo para nenhuma das 6.
+// Arte: pintada própria enviada por Jorge em 10/12/2026, recorte limpo
+// sem texto embutido, uma por skin.
 // ---------------------------------------------------------------------------
 const PAID_CASTLE_SKINS = [
-  { id: "castelo_pago_01", name: "Bastião da Primeira Pedra", rarity: "rara", attackPercent: 0.85, defensePercent: 1.1, priceBrl: 79, visual: "Pedra clara lavrada, estandarte azul e portão de carvalho" },
-  { id: "castelo_pago_02", name: "Torreão do Vento Norte", rarity: "rara", attackPercent: 1.2, defensePercent: 0.7, priceBrl: 129, visual: "Torreão cinzento, flâmulas brancas e telhado de ardósia" },
-  { id: "castelo_pago_03", name: "Cidadela do Lago Espelhado", rarity: "épica", attackPercent: 0.6, defensePercent: 1.45, priceBrl: 199, visual: "Muralhas azul-claras, reflexo d'água e jardins suspensos" },
-  { id: "castelo_pago_04", name: "Fortaleza da Chama Serena", rarity: "épica", attackPercent: 1.55, defensePercent: 0.55, priceBrl: 299, visual: "Pedra escura, brasas douradas e tochas de vigília" },
-  { id: "castelo_pago_05", name: "Muralha da Estrela Guia", rarity: "lendária", attackPercent: 0.95, defensePercent: 1.8, priceBrl: 449, visual: "Muralha prateada, estrela-guia no portão e luz fria" },
-  { id: "castelo_pago_06", name: "Palácio do Horizonte Dourado", rarity: "lendária", attackPercent: 1.9, defensePercent: 1.95, priceBrl: 599, visual: "Palácio dourado, cúpulas brancas e estandarte do Trono" },
+  { id: "castelo_pago_01", name: "Bastião da Primeira Pedra", rarity: "rara", attackPercent: 0.85, defensePercent: 1.1, priceBrl: 79, visual: "Pedra antiga tomada pela floresta, runas verdes e névoa", art: "/assets/art/castle/izzy-castelo-bastiao-primeira-pedra.webp" },
+  { id: "castelo_pago_02", name: "Torreão do Vento Norte", rarity: "rara", attackPercent: 1.2, defensePercent: 0.7, priceBrl: 129, visual: "Torreões de gelo sob aurora do norte, cristal azul", art: "/assets/art/castle/izzy-castelo-torreao-vento-norte.webp" },
+  { id: "castelo_pago_03", name: "Cidadela do Lago Espelhado", rarity: "épica", attackPercent: 0.6, defensePercent: 1.45, priceBrl: 199, visual: "Cidadela de cristal ao pôr do sol, fera alada sobre as torres", art: "/assets/art/castle/izzy-castelo-cidadela-lago-espelhado.webp" },
+  { id: "castelo_pago_04", name: "Fortaleza da Chama Serena", rarity: "épica", attackPercent: 1.55, defensePercent: 0.55, priceBrl: 299, visual: "Fortaleza vulcânica, rios de lava e dragão de pedra", art: "/assets/art/castle/izzy-castelo-fortaleza-chama-serena.webp" },
+  { id: "castelo_pago_05", name: "Muralha da Estrela Guia", rarity: "lendária", attackPercent: 0.95, defensePercent: 1.8, priceBrl: 449, visual: "Cidadela celeste prateada entre nuvens e relâmpagos", art: "/assets/art/castle/izzy-castelo-muralha-estrela-guia.webp" },
+  { id: "castelo_pago_06", name: "Palácio do Horizonte Dourado", rarity: "lendária", attackPercent: 1.9, defensePercent: 1.95, priceBrl: 599, visual: "Palácio dourado de torres aladas e estandarte do Trono", art: "/assets/art/castle/izzy-castelo-palacio-horizonte-dourado.webp" },
 ];
 
 // ---------------------------------------------------------------------------
 // 6. SKINS DE CASTELO VIP — derivadas de vip-shop-catalog.js (proposta).
 // Somente visuais: o poder do castelo vem do Prestígio P1–P7, não da skin.
-// Arte: em_producao — não existe arquivo para nenhuma das 4.
+// Arte: as 10 têm arte pintada própria enviada por Jorge, recorte limpo.
 // ---------------------------------------------------------------------------
 const VIP_CASTLE_RARITY = Object.freeze({
   castle_skin_solar: "épica",
   castle_skin_obsidian: "épica",
   castle_skin_throne: "lendária",
   castle_skin_sovereign: "mítica",
+  castle_skin_guardiao_alado: "mítica",
+  castle_skin_sol_nascente: "lendária",
+  castle_skin_cacador_ancestral: "lendária",
+  castle_skin_julgamento_eterno: "lendária",
+  castle_skin_abismo_violeta: "mítica",
+  castle_skin_tempestade_celeste: "mítica",
+});
+const VIP_CASTLE_PAINTED_ART = Object.freeze({
+  castle_skin_solar: "/assets/art/castle/izzy-castelo-solar-aurendal.webp",
+  castle_skin_obsidian: "/assets/art/castle/izzy-castelo-obsidiana-duat.webp",
+  castle_skin_throne: "/assets/art/castle/izzy-castelo-trono-apocaliptico.webp",
+  castle_skin_sovereign: "/assets/art/castle/izzy-castelo-soberano-alebrije.webp",
+  castle_skin_guardiao_alado: "/assets/art/castle/izzy-castelo-guardiao-alado-vip.webp",
+  castle_skin_sol_nascente: "/assets/art/castle/izzy-castelo-sol-nascente.webp",
+  castle_skin_cacador_ancestral: "/assets/art/castle/izzy-castelo-cacador-ancestral.webp",
+  castle_skin_julgamento_eterno: "/assets/art/castle/izzy-castelo-julgamento-eterno.webp",
+  castle_skin_abismo_violeta: "/assets/art/castle/izzy-castelo-abismo-violeta.webp",
+  castle_skin_tempestade_celeste: "/assets/art/castle/izzy-castelo-tempestade-celeste.webp",
 });
 
 function buildVipCastleEntries() {
@@ -255,7 +274,9 @@ function buildVipCastleEntries() {
     slotLabel: "Castelo",
     rarity: VIP_CASTLE_RARITY[skin.id] || "épica",
     efeito: effect({}, `${skin.unlocks}. Somente visual: nenhum bônus de combate.`),
-    arte: inProduction("Skin de castelo VIP sem arte original produzida; não usar prévia genérica."),
+    arte: VIP_CASTLE_PAINTED_ART[skin.id]
+      ? Object.freeze({ status: "existe", tipo: "pintada", file: VIP_CASTLE_PAINTED_ART[skin.id], nota: "Arte pintada própria enviada por Jorge, recorte limpo sem texto embutido." })
+      : inProduction("Skin de castelo VIP sem arte original produzida; não usar prévia genérica."),
     obtencao: Object.freeze({
       tipo: "diamantes",
       precoDiamantes: skin.gemPrice,
@@ -471,7 +492,7 @@ function buildSkinCatalog() {
       slotLabel: "Castelo",
       rarity: item.rarity,
       efeito: effect({ attackPercent: item.attackPercent, defensePercent: item.defensePercent }, item.visual),
-      arte: inProduction("Skin paga de castelo sem arte original produzida; não usar prévia genérica nem o esquema de castle-previews.svg."),
+      arte: Object.freeze({ status: "existe", tipo: "pintada", file: item.art, nota: "Arte pintada própria enviada por Jorge, recorte limpo sem texto embutido." }),
       obtencao: Object.freeze({
         tipo: "reais",
         precoBrl: item.priceBrl,

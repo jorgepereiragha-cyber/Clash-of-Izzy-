@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<!-- Brasões próprios das facções de Eldoria — Clash of Izzy Oficial.
+     Heráldica geométrica desenhada para o jogo; nenhuma arte de terceiros. -->
+<symbol id="brasao-leao" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="46" fill="#2a1c08" stroke="#c7a86f" stroke-width="3"/>
+  <circle cx="50" cy="50" r="38" fill="none" stroke="#f1d078" stroke-width="1.5" opacity=".7"/>
+  <path d="M50 18l7 10 12-4-3 12 11 6-10 8 4 12-13-3-8 10-8-10-13 3 4-12-10-8 11-6-3-12 12 4z" fill="#c7a86f"/>
+  <circle cx="50" cy="50" r="13" fill="#5a3d16"/>
+  <path d="M41 44l5 4M59 44l-5 4" stroke="#f1d078" stroke-width="3" stroke-linecap="round"/>
+  <path d="M42 58q8 6 16 0" fill="none" stroke="#f1d078" stroke-width="3" stroke-linecap="round"/>
+</symbol>
+<symbol id="brasao-vento" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="46" fill="#0d2238" stroke="#9fb8ca" stroke-width="3"/>
+  <circle cx="50" cy="50" r="38" fill="none" stroke="#dcecf5" stroke-width="1.5" opacity=".7"/>
+  <path d="M18 66l20-34 10 16 8-12 26 30z" fill="#dcecf5"/>
+  <path d="M38 32l10 16-7 2-6-8zM56 36l26 30H62l-8-14z" fill="#9fb8ca"/>
+  <path d="M22 78h56" stroke="#dcecf5" stroke-width="3" stroke-linecap="round"/>
+</symbol>
+<symbol id="brasao-mare" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="46" fill="#08222e" stroke="#3e7d8c" stroke-width="3"/>
+  <circle cx="50" cy="50" r="38" fill="none" stroke="#a0e6f0" stroke-width="1.5" opacity=".7"/>
+  <path d="M16 42q11-12 23 0t23 0 22 0v10q-11 12-22 0t-23 0-23 0z" fill="#a0e6f0"/>
+  <path d="M16 62q11-12 23 0t23 0 22 0v10q-11 12-22 0t-23 0-23 0z" fill="#3e7d8c"/>
+  <circle cx="50" cy="26" r="6" fill="#a0e6f0"/>
+</symbol>
+<symbol id="brasao-sol" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="46" fill="#2e1c05" stroke="#d29b3a" stroke-width="3"/>
+  <circle cx="50" cy="50" r="38" fill="none" stroke="#ffe3a1" stroke-width="1.5" opacity=".7"/>
+  <g stroke="#d29b3a" stroke-width="5" stroke-linecap="round">
+    <path d="M50 14v14M50 72v14M14 50h14M72 50h14M25 25l10 10M65 65l10 10M75 25L65 35M35 65L25 75"/>
+  </g>
+  <circle cx="50" cy="50" r="16" fill="#ffe3a1"/>
+  <circle cx="50" cy="50" r="9" fill="#d29b3a"/>
+</symbol>
+<symbol id="brasao-portao" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="46" fill="#241708" stroke="#8c6a4a" stroke-width="3"/>
+  <circle cx="50" cy="50" r="38" fill="none" stroke="#e8cfa0" stroke-width="1.5" opacity=".7"/>
+  <path d="M24 80V34h12v-8h8v8h12v-8h8v8h12v46h-14V56q0-12-12-12t-12 12v24z" fill="#e8cfa0"/>
+  <path d="M38 80V56q0-12 12-12t12 12v24z" fill="#3d2a16"/>
+  <circle cx="50" cy="34" r="4" fill="#8c6a4a"/>
+</symbol>
+</svg>
