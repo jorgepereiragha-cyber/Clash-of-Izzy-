@@ -63,12 +63,12 @@ test("o nome oficial aparece nas superfícies do jogo e no instalador", async ()
     assert.doesNotMatch(title, /GOAT 23|Eldoria/i, page);
   }
   const manifest = JSON.parse(await read("manifest.json"));
-  assert.equal(manifest.name, "Clash of Izzy");
-  assert.equal(manifest.short_name, "Clash of Izzy");
+  assert.equal(manifest.name, "Clash of Izzy Oficial");
+  assert.equal(manifest.short_name, "Clash of Izzy Oficial");
   const gradle = await read("android-sideload/app/build.gradle");
   const labels = [...gradle.matchAll(/appLabel:\s*'([^']+)'/g)].map(match => match[1]);
   assert.ok(labels.length > 0);
-  assert.ok(labels.every(label => label === "Clash of Izzy"));
+  assert.ok(labels.every(label => label === "Clash of Izzy Oficial"));
 });
 
 test("a vitrine usa o nome oficial sem trocar as chaves já gravadas", () => {

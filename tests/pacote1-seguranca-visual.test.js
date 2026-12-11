@@ -54,7 +54,7 @@ test("cópia honesta e nome oficial padronizado", async () => {
   assert.ok(!arena.includes("conclua a compra pelo checkout seguro do Mercado Pago"),
     "arena não promete checkout com vendas desligadas");
   assert.ok(arena.includes("Nenhum pagamento é cobrado nesta tela."));
-  assert.ok(admin.includes("<title>Clash of Izzy Oficial · Administração</title>"));
+  assert.ok(admin.includes("<title>Clash of Izzy Oficial</title>"));
   for (const page of [apoie, portalApoie]) {
     assert.ok(page.includes('og:title" content="Apoie o Clash of Izzy Oficial'));
   }

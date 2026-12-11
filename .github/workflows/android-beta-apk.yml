@@ -139,7 +139,7 @@ jobs:
           if [[ "$metadata" != "package: name='com.clashofizzy.android.beta'"* ||
                 "$metadata" != *"versionCode='${GITHUB_RUN_NUMBER}'"* ||
                 "$metadata" != *"versionName='2.0.${GITHUB_RUN_NUMBER}-acesso'"* ]] ||
-              ! grep -Fxq "application-label:'Clash of Izzy'" <<< "$badging"; then
+              ! grep -Fxq "application-label:'Clash of Izzy Oficial'" <<< "$badging"; then
             echo "::error::APK de acesso nao corresponde ao pacote, versao e identidade Clash of Izzy desta execucao."
             exit 1
           fi

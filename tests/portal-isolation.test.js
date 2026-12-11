@@ -155,12 +155,12 @@ test("Clash of Izzy preserves mirrored portals and official installer validation
  assert.doesNotMatch(a,/id="download-invite"|findInviteApk|invite-checksum/);
  assert.match(a,/clash-of-izzy-android\.apk/);
  assert.match(a,/aria-disabled="true"/);
- assert.equal(JSON.parse(manifest).name,"Clash of Izzy");
+ assert.equal(JSON.parse(manifest).name,"Clash of Izzy Oficial");
  assert.ok(android.includes('android:label="${appLabel}"'));
- assert.match(gradle,/appLabel: 'Clash of Izzy'/);
+ assert.match(gradle,/appLabel: 'Clash of Izzy Oficial'/);
  assert.match(gradle,/applicationId 'com\.clashofizzy\.android'/);
  assert.match(a,/>Baixar APK Android<\/a>/);
  assert.match(index,/<h1>Clash of Izzy Oficial<\/h1>/);
  assert.match(await read("logo.svg"),/>CLASH OF<\/text>/);
- assert.match(activity,/loadingTitle\.setText\("Clash of Izzy"\)/);
+ assert.match(activity,/loadingTitle\.setText\("Clash of Izzy Oficial"\)/);
 });

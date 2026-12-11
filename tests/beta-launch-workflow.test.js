@@ -105,7 +105,7 @@ test("beta publication accepts the definitive brand and rejects a stale or mixed
  assert.ok(start>=0&&end>start);
  const verify=new Function("page","gradle",workflow.slice(start,end));
  const page="<title>Clash of Izzy | Acesso por convite</title><h1>Clash of Izzy</h1>";
- const newLabel="manifestPlaceholders = [appLabel: 'Clash of Izzy']";
+ const newLabel="manifestPlaceholders = [appLabel: 'Clash of Izzy Oficial']";
  const oldLabel=newLabel.replace("Clash of Izzy","Clash of Eldoria");
  assert.doesNotThrow(()=>verify(page,newLabel+"\n"+newLabel));
  assert.throws(()=>verify(page,oldLabel),/Identidade publica legada/);
