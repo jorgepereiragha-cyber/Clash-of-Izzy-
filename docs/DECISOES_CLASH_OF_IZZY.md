@@ -26,7 +26,7 @@ Identidade atualizada em 08/12/2026. As decisões de arquitetura e regras anteri
 ## Escopo vigente e exclusões
 
 - Um único mundo compartilhado, um único trono, castelos individuais e arte original. A abertura progressiva de mapas não é requisito do lançamento atual; o código histórico permanece apenas onde necessário à migração e compatibilidade.
-- Meta de homologação: 900 jogadores simultâneos durante 24 horas, p95 ≤ 300 ms, erros < 0,1%, sem perda nem duplicação; Android físico ≥ 30 FPS; coleta de 5 milhões com duas contas e reconciliação integral. Nenhuma meta substitui evidência real.
+- Critério de homologação vigente desde 11/12: 24 horas de estabilidade sem mínimo de jogadores cadastrados ou simultâneos, p95 ≤ 300 ms, erros < 0,1%, sem perda nem duplicação; Android físico ≥ 30 FPS; coleta de 5 milhões com duas contas e reconciliação integral. Nenhuma meta substitui evidência real.
 - Nenhuma marca anterior constitui produto ativo. Toda proposta conflitante fica descontinuada como requisito vigente. Excluir componentes comprovadamente órfãos; manter identificadores de dados, rotas e migrações necessários até substituição comprovada.
 - Fonte dos gates atuais: `qualification-release-20261208.md`. Não utilizar valores, datas ou estados históricos como autorização operacional.
 

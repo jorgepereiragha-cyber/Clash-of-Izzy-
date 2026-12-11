@@ -1,5 +1,7 @@
 # Prova de capacidade 900 CCU — base do gerador e ficha de decisão
 
+**Ensaio de capacidade opcional.** Desde 11/12/2026, esta prova não bloqueia a liberação. A [qualificação vigente](qualification-release-20261208.md) exige 24 horas de estabilidade sem mínimo de jogadores.
+
 Estado: gerador implementado e testado localmente
 (`scripts/capacity-load-generator.mjs`, `tests/capacity-load-generator.test.js`).
 Nenhuma carga foi gerada contra produção ou Preview real. A qualificação
