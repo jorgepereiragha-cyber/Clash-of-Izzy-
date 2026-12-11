@@ -20,9 +20,9 @@ const req = (path, method="GET") => new Request("https://promocao.example" + pat
 
 test("portal isolado redireciona a raiz para a propaganda, sem abrir o jogo", async ()=>{
   const env=mockEnv();
-  const response=await portalWorker.fetch(req("/?utm_source=campanha"),env);
+  const response=await portalWorker.fetch(req("/?utm_source=chatgpt.com&UTM_medium=referral&lang=pt-BR"),env);
   assert.equal(response.status,302);
-  assert.equal(response.headers.get("location"),"https://promocao.example/portal.html?utm_source=campanha");
+  assert.equal(response.headers.get("location"),"https://promocao.example/portal.html?lang=pt-BR");
   assert.deepEqual(env.served,[]);
 });
 
