@@ -16,8 +16,8 @@ export function classifyStabilityEvidence(e,env={}){
  if(!e||e.sha!==sha||e.paymentsDisabled!==true||e.authorized!==true)return result("INCONCLUSIVO",["Unverified target/authorization"]);
  const missing=[];
  if(!digest(e.measurementsArtifactSha256)||!digest(e.sqlArtifactSha256)||e.schemaVerified!==true||e.ledgerVerified!==true)missing.push("Missing positive SQL or measurement evidence");
- if(!validN(e.sustainedSeconds)||!validN(e.maxSampleGapSeconds)||e.maxSampleGapSeconds>300)missing.push("Incomplete stability window coverage");
- if(!validCount(e.healthChecks)||e.healthChecks===0||!validCount(e.healthFailures))missing.push("Missing health evidence");
+ if(!validN(e.sustainedSeconds)||!validN(e.maxSampleGapSeconds)||e.maxSampleGapSeconds===0||e.maxSampleGapSeconds>300)missing.push("Incomplete stability window coverage");
+ if(!validCount(e.healthChecks)||!validCount(e.healthFailures)||e.healthFailures>e.healthChecks||e.healthChecks<Math.ceil(STABILITY_SECONDS/300)+1)missing.push("Missing or inconsistent health evidence");
  const inv=e.integrity;
  const keys=["duplicateCount","lossCount","unresolvedConflicts","expectedDebits","actualDebits","expectedCredits","actualCredits"];
  if(!inv||!keys.every(k=>validCount(inv[k])))missing.push("Missing integrity counters");
@@ -25,16 +25,17 @@ export function classifyStabilityEvidence(e,env={}){
   if(missing.length)return result("INCONCLUSIVO",[...missing,"Suspected integrity divergence: stop and review"]);
   return result("FAIL",["Integrity divergence"]);
  }
+ if(inv&&keys.every(k=>validCount(inv[k]))&&(inv.expectedDebits===0||inv.expectedCredits===0))missing.push("Missing positive synthetic ledger transactions");
  const endpoints=["/api/game/state","/api/game/action","/api/realtime/eldoria/ticket"];
  const triple=v=>v&&[v.p50,v.p95,v.p99].every(validN)&&v.p50<=v.p95&&v.p95<=v.p99;
- if(!e.endpoints||!endpoints.every(k=>triple(e.endpoints[k])&&validCount(e.endpoints[k].samples)))missing.push("Missing endpoint percentiles");
- if(!validCount(e.plannedAttempts)||!validCount(e.attempts)||!validCount(e.errors)||e.errors>e.attempts||e.attempts>e.plannedAttempts)missing.push("Invalid attempt denominator");
+ if(!e.endpoints||!endpoints.every(k=>triple(e.endpoints[k])&&validCount(e.endpoints[k].samples)&&e.endpoints[k].samples>0))missing.push("Missing endpoint percentiles");
+ if(!validCount(e.plannedAttempts)||e.plannedAttempts===0||!validCount(e.attempts)||e.attempts===0||!validCount(e.errors)||e.errors>e.attempts||e.attempts>e.plannedAttempts)missing.push("Invalid attempt denominator");
  if(missing.length)return result("INCONCLUSIVO",missing);
  const fails=[];
  if(e.sustainedSeconds<STABILITY_SECONDS)fails.push("24h stability window missed");
  if(e.healthFailures>0)fails.push("Health failures during stability window");
- if(e.plannedAttempts>0&&(e.errors+e.plannedAttempts-e.attempts)/e.plannedAttempts>=0.001)fails.push("Error budget exceeded");
- if(endpoints.some(k=>e.endpoints[k].samples>0&&e.endpoints[k].p95>300))fails.push("Latency SLO missed");
+ if((e.errors+e.plannedAttempts-e.attempts)/e.plannedAttempts>=0.001)fails.push("Error budget exceeded");
+ if(endpoints.some(k=>e.endpoints[k].p95>300))fails.push("Latency SLO missed");
  return result(fails.length?"FAIL":"PASS",fails);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

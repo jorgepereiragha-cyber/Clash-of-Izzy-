@@ -22,3 +22,31 @@ test("sem evidencia positiva fica inconclusivo",()=>{
 test("sha divergente fica inconclusivo",()=>{
  assert.equal(classifyStabilityEvidence(base(),{EXPECTED_SHA:"c".repeat(40)}).status,"INCONCLUSIVO");
 });
+
+// No minimum of real players is required. Technical probes must still exist.
+test("zero jogadores reais com sondas positivas pode passar",()=>{
+ const e={...base(),realPlayers:0};
+ assert.equal(classifyStabilityEvidence(e,{EXPECTED_SHA:sha}).status,"PASS");
+});
+test("zero tentativas tecnicas nao comprova estabilidade",()=>{
+ const e={...base(),plannedAttempts:0,attempts:0,errors:0};
+ assert.equal(classifyStabilityEvidence(e,{EXPECTED_SHA:sha}).status,"INCONCLUSIVO");
+});
+test("endpoint sem amostras nao comprova latencia",()=>{
+ const e=base();e.endpoints["/api/game/action"].samples=0;
+ assert.equal(classifyStabilityEvidence(e,{EXPECTED_SHA:sha}).status,"INCONCLUSIVO");
+});
+test("health isolado ou intervalo zero nao comprova 24h",()=>{
+ for(const change of [{healthChecks:1},{maxSampleGapSeconds:0},{healthFailures:1441}]){
+  assert.equal(classifyStabilityEvidence({...base(),...change},{EXPECTED_SHA:sha}).status,"INCONCLUSIVO");
+ }
+});
+test("ledger sem debitos e creditos nao comprova reconciliacao",()=>{
+ const e=base();Object.assign(e.integrity,{expectedDebits:0,actualDebits:0,expectedCredits:0,actualCredits:0});
+ assert.equal(classifyStabilityEvidence(e,{EXPECTED_SHA:sha}).status,"INCONCLUSIVO");
+});
+test("limites de latencia e erro permanecem obrigatorios",()=>{
+ const e=base();e.endpoints["/api/game/action"]={p50:10,p95:301,p99:400,samples:100};
+ assert.equal(classifyStabilityEvidence(e,{EXPECTED_SHA:sha}).status,"FAIL");
+ assert.equal(classifyStabilityEvidence({...base(),errors:10},{EXPECTED_SHA:sha}).status,"FAIL");
+});
