@@ -191,7 +191,11 @@ self.addEventListener("fetch", event => {
     const cacheKey = shellCacheKey(url.pathname) || url.pathname;
     const runtime = isRuntimeAsset(url.pathname) && !isShellPath(url.pathname);
     const activeCacheName = runtime ? RUNTIME_CACHE_NAME : CACHE_NAME;
-    const cached = await caches.match(cacheKey, { cacheName: activeCacheName });
+    // Three.js is precached in this release's shell, even though a miss is
+    // stored on demand in its runtime cache. Never search older caches.
+    const fromCurrentShell = runtime && url.pathname.startsWith("/vendor/three/");
+    const cached = (fromCurrentShell && await caches.match(cacheKey, { cacheName: CACHE_NAME })) ||
+      await caches.match(cacheKey, { cacheName: activeCacheName });
     if (cached) return cached;
     const response = await fetch(request);
     // Avoid persisting live HTML via fetch('/kingdom') either: only the

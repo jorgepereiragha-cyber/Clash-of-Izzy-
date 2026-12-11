@@ -46,7 +46,8 @@ function makeHarness(responder = () => makeResponse(), { failCacheWrites = false
         async delete(key) { return store.delete(key); },
       };
     },
-    async match(key) {
+    async match(key, options = {}) {
+      if (options.cacheName) return stores.get(options.cacheName)?.get(key);
       for (const store of stores.values()) {
         if (store.has(key)) return store.get(key);
       }
@@ -345,4 +346,19 @@ test("PWA transition precaches the active realtime client instead of the retired
   assert.ok(!h.stores.has(priorCache), "retire the old shell and its stale imports");
   assert.ok(h.stores.get(SHELL_CACHE).has(newPath), "warm the renamed module for offline use");
   assert.ok((await readFile(new URL(".." + newPath, import.meta.url), "utf8")).includes("coi-eldoria"));
+});
+
+
+test("PWA resolves offline Three.js modules only from the current precache", async () => {
+  const h = makeHarness();
+  const loader = "/vendor/three/build/three.module.js";
+  const stale = makeResponse({ status: 418 });
+  await (await h.caches.open("unrelated-cache")).put(loader, stale);
+  await h.lifecycle("install");
+  await h.lifecycle("activate");
+  h.offline();
+  const asset = await h.dispatch(loader);
+  assert.equal(asset.result.status, 200);
+  assert.equal(asset.result, h.stores.get(SHELL_CACHE).get(loader));
+  assert.equal(h.stores.get("unrelated-cache").get(loader), stale);
 });
