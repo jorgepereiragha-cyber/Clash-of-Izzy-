@@ -101,7 +101,7 @@ jobs:
           const appLabels=[...gradle.matchAll(/appLabel:\s*['"]([^'"]+)['"]/g)].map((match)=>match[1]);
           if(!page.includes("<title>Clash of Izzy | Acesso por convite</title>")||
             !page.includes("<h1>Clash of Izzy</h1>")||
-            appLabels.length!==2||appLabels.some((label)=>label!=="Clash of Izzy"))
+            appLabels.length!==2||appLabels.some((label)=>label!=="Clash of Izzy Oficial"))
             throw Error("Identidade publica legada; nada aplicado");
           for(const key of ["BETA_GATHERING_5M_ENABLED","BETA_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED",
             "BETA_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED","BETA_EXPEDITION_OVERFLOW_ACCESS_ENABLED",

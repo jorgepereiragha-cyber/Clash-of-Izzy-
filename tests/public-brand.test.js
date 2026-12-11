@@ -13,7 +13,7 @@ test("public Clash of Izzy brand replaces old and third-party game names",async(
  for(const path of ["arena.html","alliance.html","equipment-ui.html","portal.html","manifest.json"])
   assert.match(await read(path),/Clash of Izzy/i,path);
  const android=await read("android-sideload/app/build.gradle");
- assert.equal((android.match(/appLabel:\s*'Clash of Izzy'/g)||[]).length,2,'release and beta Android labels');
+ assert.equal((android.match(/appLabel:\s*'Clash of Izzy Oficial'/g)||[]).length,2,'release and beta Android labels');
  assert.match(android,/applicationId\s+'com\.clashofizzy\.android'/);
  assert.equal(await read("favicon.svg"),await read("public-portal/favicon.svg"));
 });
@@ -43,12 +43,13 @@ test("mapa e novos registros usam os rótulos oficiais sem alterar chaves de per
 });
 
 test("public browser titles and navigation use only the official brand",async()=>{
- const pages=["account.html","alliance.html","apoie.html","arena.html","beta-access.html","equipment-ui.html","events.html","index.html","kingdom.html","market.html","offline.html","portal.html","public-portal/apoie.html","public-portal/portal.html","world.html"];
+ const pages=["admin.html","privacidade.html","reembolso.html","termos.html","account.html","alliance.html","apoie.html","arena.html","beta-access.html","equipment-ui.html","events.html","index.html","kingdom.html","market.html","offline.html","portal.html","public-portal/apoie.html","public-portal/portal.html","world.html"];
  for(const path of pages){
   const source=await read(path);
   assert.deepEqual([...source.matchAll(/<title>([^<]+)<\/title>/gi)].map(match=>match[1]),["Clash of Izzy Oficial"],path);
   assert.doesNotMatch(source,/chatgpt\.com|openai\.com|\bChatGPT\b|\bMuse\b/i,path);
  }
+ assert.doesNotMatch(await read("offline.html"),/⚔/);
  const nav=await read("navigation.js");
  assert.match(nav,/aria-label="Clash of Izzy Oficial"/);
  assert.match(nav,/<b>Clash of Izzy Oficial<\/b>/);

@@ -18,9 +18,9 @@ test("APK usa somente nome oficial e arte oficial de ícone e splash", async () 
     ]);
   // Nome exibido oficial e package id preservado.
   assert.match(gradle, /applicationId 'com\.clashofizzy\.android'/);
-  assert.equal((gradle.match(/appLabel: 'Clash of Izzy'/g) || []).length, 2);
+  assert.equal((gradle.match(/appLabel: 'Clash of Izzy Oficial'/g) || []).length, 2);
   assert.match(manifest, /android:label="\$\{appLabel\}"/);
-  assert.match(activity, /loadingTitle\.setText\("Clash of Izzy"\)/);
+  assert.match(activity, /loadingTitle\.setText\("Clash of Izzy Oficial"\)/);
   // Ícone oficial (escudo) em todas as superfícies do launcher e splash do sistema.
   for (const xml of [foreground, legacy, legacyRound]) {
     assert.match(xml, /@drawable\/coi_icon/);

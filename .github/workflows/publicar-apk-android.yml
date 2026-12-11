@@ -209,7 +209,7 @@ jobs:
           [[ "$actual_cert" == "$normalized_cert" ]] || { echo "::error::Certificado APK diferente do aprovado; release cancelada."; exit 1; }
           badging="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$src")"
           package_info="$(sed -n '1p' <<< "$badging")"
-          grep -Fxq "application-label:'Clash of Izzy'" <<< "$badging" || {
+          grep -Fxq "application-label:'Clash of Izzy Oficial'" <<< "$badging" || {
             echo "::error::Nome publico do APK divergente"; exit 1;
           }
           [[ "$package_info" == *"name='com.clashofizzy.android'"* && "$package_info" == *"versionCode='$ANDROID_VERSION_CODE'"* && "$package_info" == *"versionName='$ANDROID_VERSION_NAME'"* ]] || { echo "::error::Pacote ou versao Android nao corresponde ao esperado."; exit 1; }

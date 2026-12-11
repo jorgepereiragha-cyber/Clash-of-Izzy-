@@ -27,7 +27,7 @@ android {
 
     defaultConfig {
         applicationId 'com.clashofizzy.android'
-        manifestPlaceholders = [appLabel: 'Clash of Izzy']
+        manifestPlaceholders = [appLabel: 'Clash of Izzy Oficial']
         minSdk 24
         targetSdk 35
         versionCode androidVersionCode
@@ -71,7 +71,7 @@ android {
             initWith release
             applicationIdSuffix '.beta'
             versionNameSuffix '-acesso'
-            manifestPlaceholders = [appLabel: 'Clash of Izzy']
+            manifestPlaceholders = [appLabel: 'Clash of Izzy Oficial']
             buildConfigField 'boolean', 'BETA', 'true'
             // Unsigned when beta credentials are absent: never fall back to release signing.
             signingConfig betaSigningAvailable ? signingConfigs.beta : null
