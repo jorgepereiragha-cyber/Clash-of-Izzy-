@@ -36,7 +36,8 @@ const CANDIDATE = [
   "0064_founder_eligibility_start.sql", "0065_march_scheduler_retry.sql",
   "0066_monster_hunt_ladder_checks.sql", "0067_map_exploration_claims.sql",
   "0068_hero_occupancy.sql", "0069_hero_summon_idempotency.sql", "0070_march_hero_snapshot.sql",
-  "0071_store_reversals_age_gate.sql", "0072_alliance_chat_reports.sql"
+  "0071_store_reversals_age_gate.sql", "0072_alliance_chat_reports.sql",
+  "0073_mail_gifts_activation_codes.sql"
 ];
 const sameOrder = (a,b) => a.length === b.length && a.every((name,index) => name === b[index]);
 const sameSet = (a,b) => a.length === b.length && new Set(a).size === a.length &&
@@ -86,8 +87,9 @@ export function canonicalHistory(files) {
     !PREVIEW_EXCLUDED.has(name) && name !== PREVIEW_EXTENSION);
   // Reviewed candidate lengths grow one per candidate migration: 12 ends at
   // 0069 (summon idempotency), 13 ends at 0070 (march hero snapshot),
-  // 14 ends at 0071 (store reversals/age gate), 15 adds chat moderation.
-  if (![7,8,9,10,11,12,13,14,15].includes(candidate.length) || !sameOrder(candidate,CANDIDATE.slice(0,candidate.length))) {
+  // 14 ends at 0071 (store reversals/age gate), 15 adds 0072 (chat
+  // moderation), 16 adds 0073 (mail gifts + activation codes).
+  if (![7,8,9,10,11,12,13,14,15,16].includes(candidate.length) || !sameOrder(candidate,CANDIDATE.slice(0,candidate.length))) {
     throw new Error("Unreviewed Preview candidate migration profile.");
   }
   return [...baseline, PREVIEW_EXTENSION, ...candidate];

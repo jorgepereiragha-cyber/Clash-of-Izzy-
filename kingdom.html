@@ -53,6 +53,18 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 .pet-rarity-legendary{color:#ffecba;background:#5b431b;border-color:#e7be67}
 .pet-rarity-mythic{color:#ffe0f3;background:#67294e;border-color:#ee83c0}
 .pet-rarity-unknown{color:#e1e8f0;background:#283748;border-color:#72859c}
+.gift-mail{background:linear-gradient(160deg,#f3e2b8,#e4c98d 55%,#d9ba7c);color:#4a2f14;border:2px solid #b8862f;border-radius:12px;padding:14px;box-shadow:inset 0 0 0 2px #fff3d0,inset 0 0 24px #b8862f55}
+.gift-mail strong{color:#5b3410;font-size:15px}
+.gift-mail p{color:#6b4423}
+.gift-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin:10px 0}
+.gift-item{display:flex;align-items:center;gap:8px;background:#fff8e6cc;border:1px solid #c9a24d;border-radius:9px;padding:6px}
+.gift-item-art{flex:0 0 44px;width:44px;height:44px;object-fit:cover;border-radius:7px;border:2px solid #d4af37;box-shadow:0 0 0 1px #7a5510,0 2px 6px #0006;background:#2a1c08}
+.gift-item-name{display:block;font-size:11px;font-weight:700;color:#5b3410;line-height:1.25}
+.gift-item-qty{display:block;font-size:14px;font-weight:900;color:#a11d1d}
+.gift-collect{background:linear-gradient(#3fae4a,#1e7a2e);border-color:#14551f;color:#fff;font-weight:900;padding:10px 22px;border-radius:9px}
+.gift-collect:disabled{background:linear-gradient(#8a8a8a,#666);border-color:#444}
+.gift-code-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.gift-code-form input{flex:1;min-width:160px;padding:10px;border-radius:9px;border:1px solid #b8862f;background:#fff8e6;color:#4a2f14;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .pet-card{position:relative;overflow:hidden;border:1px solid #6d6249;background:linear-gradient(155deg,#202e40,#101924 72%);border-radius:12px;padding:12px}
 .pet-card.is-active{border-color:#e3c27b;box-shadow:inset 0 0 0 1px #e3c27b66}
 .pet-card-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
@@ -992,17 +1004,37 @@ function renderHeroEquipmentExpansion(){
  if(!heroes.length&&!skins.length){const empty=document.createElement("div");empty.className="muted";empty.textContent="Catálogo de expansão indisponível. Atualize o reino.";root.append(empty);}
 }
 
+function giftPackageForMail(mail){
+ const match=/^gift:([a-z_]+):[A-Za-z0-9-]+$/.exec(String(mail?.source_key||""));
+ return match?state?.giftPackages?.[match[1]]||null:null;
+}
 function renderKingdomMailbox(){
  const root=document.getElementById("kingdomMailbox");if(!root)return;
  root.replaceChildren();
  const messages=Array.isArray(state?.mailbox)?state.mailbox:[];
- if(!messages.length){const msg=document.createElement("div");msg.className="muted";msg.textContent="Caixa de mensagens vazia.";root.append(msg);return;}
+ if(!messages.length){const msg=document.createElement("div");msg.className="muted";msg.textContent="Caixa de mensagens vazia.";root.append(msg);}
  for(const mail of messages){
-  const card=document.createElement("div");card.className="event";
+  const gift=mail.reward_key==="gift_package"?giftPackageForMail(mail):null;
+  const card=document.createElement("div");card.className=gift?"event gift-mail":"event";
   const title=document.createElement("strong");title.textContent=mail.title+(mail.read_at?"":" · Nova");
   const body=document.createElement("p");body.textContent=mail.body;
   card.append(title,body);
-  if(mail.reward_key==="welcome_v1"){
+  if(gift){
+   const list=document.createElement("div");list.className="gift-items";
+   for(const entry of gift.items||[]){
+    const cell=document.createElement("div");cell.className="gift-item";
+    const art=document.createElement("img");art.className="gift-item-art";art.src=entry.art;art.alt="";art.loading="lazy";art.decoding="async";
+    const text=document.createElement("span");
+    const name=document.createElement("span");name.className="gift-item-name";name.textContent=entry.label;
+    const qty=document.createElement("span");qty.className="gift-item-qty";qty.textContent="x"+fmt(entry.quantity);
+    text.append(name,qty);cell.append(art,text);list.append(cell);
+   }
+   const button=document.createElement("button");button.type="button";button.className="gift-collect";
+   button.disabled=busy||Boolean(mail.claimed_at);
+   button.textContent=mail.claimed_at?"✓ Presente coletado":"Coletar";
+   if(!mail.claimed_at)button.addEventListener("click",()=>runKingdomPanelAction({type:"mail_claim",mailId:mail.id},"Presente coletado e creditado ao seu reino."));
+   card.append(list,button);
+  }else if(mail.reward_key==="welcome_v1"){
    const button=document.createElement("button");button.type="button";
    button.disabled=busy||Boolean(mail.claimed_at);
    button.textContent=mail.claimed_at?"✓ Recompensa resgatada":"Resgatar 1.000 comida + 500 madeira";
@@ -1014,6 +1046,18 @@ function renderKingdomMailbox(){
    card.append(button);
   }
   root.append(card);
+ }
+ if(state?.giftCodesEnabled){
+  const form=document.createElement("div");form.className="gift-code-form";
+  const input=document.createElement("input");input.type="text";input.maxLength=24;
+  input.placeholder="Código de ativação";input.setAttribute("aria-label","Código de ativação");
+  const button=document.createElement("button");button.type="button";button.disabled=busy;button.textContent="Resgatar código";
+  button.addEventListener("click",()=>{
+   const code=input.value.trim().toUpperCase();
+   if(!code){setStatus("Informe o código de ativação.",true);return;}
+   runKingdomPanelAction({type:"gift_code_redeem",code},"Código resgatado. O presente chegou ao seu correio.");
+  });
+  form.append(input,button);root.append(form);
  }
 }
 function renderKingdomBackpack(){

@@ -214,3 +214,5 @@ equipment-catalog.js
 alliance-chat-moderation.js
 vip-shop-catalog.js
 vip-svip-tiers.js
+# Presentes por correio/códigos: módulo só do servidor, nunca asset do navegador.
+mail-gifts.js
