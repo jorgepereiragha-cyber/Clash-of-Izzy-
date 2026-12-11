@@ -1639,7 +1639,7 @@ const member=await env.DB.prepare("SELECT alliance_id FROM alliance_members WHER
 if(!member)return json({error:"Você não pertence a uma aliança."},409);
 const messageId=Number(body.messageId);
 if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
-const reported=await env.DB.prepare("INSERT OR IGNORE INTO alliance_chat_reports(alliance_id,message_id,reporter_kingdom_id) SELECT ?,id,? FROM alliance_chat WHERE id=? AND alliance_id=? AND kingdom_id<>?").bind(member.alliance_id,k.id,messageId,member.alliance_id,k.id).run();
+const reported=await env.DB.prepare("INSERT OR IGNORE INTO alliance_chat_reports(alliance_id,message_id,reporter_kingdom_id) SELECT ?,id,? FROM alliance_chat WHERE id=? AND alliance_id=? AND kingdom_id<>? AND EXISTS(SELECT 1 FROM alliance_members am WHERE am.alliance_id=alliance_chat.alliance_id AND am.kingdom_id=?)").bind(member.alliance_id,k.id,messageId,member.alliance_id,k.id,k.id).run();
 if(reported?.meta?.changes!==1)return json({error:"Mensagem não encontrada, já denunciada ou é sua."},409);
 }else if(type==="alliance_chat_delete"){
 const member=await env.DB.prepare("SELECT alliance_id,rank FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
@@ -1649,10 +1649,11 @@ if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem i
 const target=await env.DB.prepare("SELECT kingdom_id FROM alliance_chat WHERE id=? AND alliance_id=?").bind(messageId,member.alliance_id).first();
 if(!target)return json({error:"Mensagem não encontrada nesta aliança."},404);
 if(target.kingdom_id!==k.id&&!canModerateAllianceChat(member))return json({error:"Somente o autor ou a liderança pode excluir esta mensagem."},403);
-await env.DB.batch([
- env.DB.prepare("DELETE FROM alliance_chat_reports WHERE message_id=? AND alliance_id=?").bind(messageId,member.alliance_id),
- env.DB.prepare("DELETE FROM alliance_chat WHERE id=? AND alliance_id=?").bind(messageId,member.alliance_id)
+const deleted=await env.DB.batch([
+ env.DB.prepare("DELETE FROM alliance_chat WHERE id=? AND alliance_id=? AND EXISTS(SELECT 1 FROM alliance_members am WHERE am.alliance_id=alliance_chat.alliance_id AND am.kingdom_id=? AND (alliance_chat.kingdom_id=am.kingdom_id OR am.rank IN ('lider','co_lider','oficial')))").bind(messageId,member.alliance_id,k.id),
+ env.DB.prepare("DELETE FROM alliance_chat_reports WHERE message_id=? AND alliance_id=? AND changes()=1").bind(messageId,member.alliance_id)
 ]);
+if(deleted[0]?.meta?.changes!==1)return json({error:"Mensagem ou autorização alterada. Atualize a aliança."},409);
 }else if(type==="alliance_war_declare"){
     const member=await env.DB.prepare("SELECT alliance_id,rank FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
     const targetTag=String(body.targetTag||"").trim().toUpperCase();
