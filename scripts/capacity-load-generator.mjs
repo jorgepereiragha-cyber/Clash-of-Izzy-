@@ -135,7 +135,13 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   const latencies = Object.fromEntries(ENDPOINTS.map(e => [e, []]));
   const heartbeat = [];
   const socketPongs = [];
-  let socketHandshakes = 0, socketReconnects = 0, socketDrops = 0, liveSockets = 0, peakLiveSockets = 0;
+  let socketHandshakes = 0, socketReconnects = 0, socketDrops = 0, socketConnectionFailures = 0, peakObservedOpenSockets = 0;
+  const liveSockets = new Set();
+  function observeOpenSockets() {
+    let count = 0;
+    for (const socket of liveSockets) if (socket.isOpen()) count++;
+    peakObservedOpenSockets = Math.max(peakObservedOpenSockets, count);
+  }
   let plannedAttempts = 0, attempts = 0, errors = 0, unexpectedWsDrops = 0;
   let barrierAccounts = 0, successfulDistinctReconnects = 0;
   const activeSamples = []; // {atMs, active}
@@ -226,14 +232,19 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
       if (config.realtimeProbe) {
         try {
           socket = await connectSocket();
-          liveSockets++; peakLiveSockets = Math.max(peakLiveSockets, liveSockets);
+          liveSockets.add(socket); observeOpenSockets();
           if (index < config.reconnects) {
-            socket.close(); socket = null; liveSockets--;
+            await socket.disconnect(); liveSockets.delete(socket); socket = null;
             socket = await connectSocket();
-            liveSockets++; peakLiveSockets = Math.max(peakLiveSockets, liveSockets);
-            socketReconnects++;
+            liveSockets.add(socket); observeOpenSockets();
+            const state = await request(player, "/api/game/state");
+            if (state.status === 200 && socket.isOpen()) socketReconnects++;
+            else socketConnectionFailures++;
           }
-        } catch { /* Reported separately; never qualifies this diagnostic. */ }
+        } catch {
+          socketConnectionFailures++;
+          if (socket) { socket.close(); liveSockets.delete(socket); socket = null; }
+        }
       }
     // Distinct reconnect: fresh ticket + state read for the first M players.
     if (!config.realtimeProbe && index < config.reconnects) {
@@ -250,7 +261,7 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     while (now() - startedAt < totalMs) {
       if (socket && now() >= nextSocketPing) {
         try { socketPongs.push(await socket.ping()); }
-        catch { socket.close(); socket = null; liveSockets--; }
+        catch { socket.close(); liveSockets.delete(socket); socket = null; }
         nextSocketPing = now() + 30000;
       }
       const kind = actionForTick(index, tick);
@@ -276,13 +287,14 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     }
     return player;
     } finally {
-      if (socket) { socket.close(); liveSockets--; }
+      if (socket) { socket.close(); liveSockets.delete(socket); }
       active -= 1;
     }
   }
 
   const sampler = setInterval(() => {
     activeSamples.push({atMs: now() - startedAt, active});
+    if (config.realtimeProbe) observeOpenSockets();
   }, Math.min(1000, Math.max(50, config.actionIntervalMs)));
   sampler.unref?.();
 
@@ -309,7 +321,7 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     // Keep the qualification fail-closed until true socket and resource metrics exist.
     generatorMeasurementComplete: false,
     realtimeDiagnostic: {enabled: config.realtimeProbe === true, handshakes: socketHandshakes,
-      reconnects: socketReconnects, unexpectedDrops: socketDrops, peakLiveSockets,
+      reconnects: socketReconnects, unexpectedDrops: socketDrops, connectionFailures: socketConnectionFailures, peakObservedOpenSockets,
       pong: summarizeLatencies(socketPongs)},
     generators: [{
       id: config.generatorId,
