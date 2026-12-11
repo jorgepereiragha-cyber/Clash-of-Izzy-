@@ -368,6 +368,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       const initialMilitia = state.troops.find(unit => unit.unit_type === "militia" && Number(unit.tier) === 1);
       assert.ok(initialMilitia && Number(initialMilitia.quantity) >= 1, "reino inicial possui milícia para o evento");
       if (eventState.event.status === "active" && Number(eventState.event.boss_hp_remaining) > 0) {
+        assert.ok(Number(initialMilitia.quantity) > 1, "o ataque cobre o envio parcial de uma pilha");
         const attack = expectStatus(await api("/api/game/event/attack", {
           method: "POST", token: tokenA,
           body: { requestId: eventRequestId, eventId: eventState.event.id, units: { militia_1: 1 } },

@@ -2431,7 +2431,7 @@ async function angelDeathEventAttack(env,playerId,body,now=new Date()){
     if(quantity===0)continue;
     const row=available.get(key);
     if(!row||quantity>Number(row.quantity))return json({error:"Seu exército mudou. Atualize a página antes de atacar."},409);
-    selected.push({...row,quantity});
+    selected.push({...row,quantity,availableQuantity:Number(row.quantity)});
     total+=quantity;
   }
   if(!selected.length)return json({error:"Selecione pelo menos uma tropa."},400);
@@ -2467,9 +2467,13 @@ async function angelDeathEventAttack(env,playerId,body,now=new Date()){
     snapshot[key]={quantity:row.quantity,loss:Number(simulation.losses[key]||0)};
   }
   const snapshotJson=JSON.stringify(snapshot),expectedRows=selected.length;
+  // Replay compares requested quantities. The SQL guard compares the full stacks we read.
+  const expectedStacksJson=JSON.stringify(Object.fromEntries(
+    selected.map(row=>[row.unit_type+"_"+row.tier,{quantity:row.availableQuantity}])
+  ));
   const previousBattleToken=battleState?.battle_token??"",battleToken=crypto.randomUUID();
   const troopUpdate=env.DB.prepare("UPDATE army_units SET quantity=quantity-CAST(json_extract((SELECT value FROM json_each(?) WHERE key=army_units.unit_type||'_'||army_units.tier),'$.loss') AS INTEGER) WHERE kingdom_id=? AND quantity>0 AND EXISTS(SELECT 1 FROM json_each(?) AS selected WHERE selected.key=army_units.unit_type||'_'||army_units.tier) AND (SELECT COUNT(*) FROM json_each(?) AS requested JOIN army_units AS current ON current.kingdom_id=? AND current.unit_type||'_'||current.tier=requested.key AND current.quantity=CAST(json_extract(requested.value,'$.quantity') AS INTEGER))=? AND EXISTS(SELECT 1 FROM kingdoms WHERE id=? AND battle_token=?) AND EXISTS(SELECT 1 FROM world_events WHERE id=? AND status='active' AND boss_hp_remaining>0 AND starts_at<=? AND ends_at>?)")
-    .bind(snapshotJson,kingdom.id,snapshotJson,snapshotJson,kingdom.id,expectedRows,kingdom.id,battleToken,event.id,instant,instant);
+    .bind(snapshotJson,kingdom.id,snapshotJson,expectedStacksJson,kingdom.id,expectedRows,kingdom.id,battleToken,event.id,instant,instant);
   const statements=[
     env.DB.prepare("UPDATE kingdoms SET battle_token=? WHERE id=? AND COALESCE(battle_token,'')=COALESCE(?, '')").bind(battleToken,kingdom.id,previousBattleToken),
     troopUpdate,
