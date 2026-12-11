@@ -64,7 +64,7 @@ test("three 300-account partitions use the same five-minute ramp without overlap
   }), /Partition account range/);
 });
 
-async function simulatedGame(t) {
+async function simulatedGame(t, {ticketResponse = () => ({status: 201, body: {ticket: "a".repeat(72), room: 7}})} = {}) {
   const claimed = new Set();
   let nextId = 0;
   const server = createServer((req, res) => {
@@ -82,7 +82,11 @@ async function simulatedGame(t) {
         return send(201, {token: "token-" + id, state: {player: {player_id: id}, mailbox: [{id: nextId, reward_key: "welcome_v1"}]}});
       }
       if (req.url === "/api/game/state") return send(200, {state: {ok: true}});
-      if (req.url === "/api/realtime/eldoria/ticket") return send(201, {ticket: "t"});
+      if (req.url === "/api/realtime/eldoria/ticket") {
+        if (req.headers["x-coi-shard-support"] !== "1") return send(400, {error: "shard support required"});
+        const ticket = ticketResponse();
+        return send(ticket.status, ticket.body);
+      }
       if (req.url === "/api/game/action" && body.type === "mail_claim") {
         if (claimed.has(body.mailId)) return send(409, {error: "already claimed"});
         claimed.add(body.mailId);
@@ -172,4 +176,27 @@ test("HTTP-only measurements remain inconclusive even with an external SQL recei
   }));
   assert.equal(verdict.status, "INCONCLUSIVO", JSON.stringify(verdict.reasons));
   assert.equal(verdict.launchAuthorized, false);
+});
+
+test("capacity diagnostic rejects malformed or legacy realtime tickets instead of counting reconnects", async t => {
+  const cases = [
+    {status: 201, body: {ticket: "a".repeat(72)}},
+    {status: 201, body: {ticket: "a".repeat(72), room: -1}},
+    {status: 201, body: {ticket: "a".repeat(72), room: 8}},
+    {status: 201, body: {ticket: "a".repeat(72), room: "0"}},
+    {status: 201, body: {ticket: "t", room: 0}},
+    {status: 200, body: {ticket: "a".repeat(72), room: 0}},
+  ];
+  await Promise.all(cases.map(async response => {
+    const base = await simulatedGame(t, {ticketResponse: () => response});
+    const config = parseCapacityLoadConfig({
+      CAPACITY_TARGET_BASE_URL: base, CAPACITY_PLAYERS: "1",
+      CAPACITY_RAMP_SECONDS: "0", CAPACITY_SOAK_SECONDS: "1",
+      CAPACITY_ACTION_INTERVAL_MS: "50", CAPACITY_RECONNECTS: "1",
+    });
+    const run = await runCapacityLoad({config});
+    assert.equal(run.measurements.successfulDistinctReconnects, 0);
+    assert.ok(run.measurements.errors > 0);
+    assert.equal(run.measurements.generatorMeasurementComplete, false);
+  }));
 });
