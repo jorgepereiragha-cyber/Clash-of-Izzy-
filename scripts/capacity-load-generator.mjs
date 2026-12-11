@@ -26,6 +26,7 @@ import {monitorEventLoopDelay} from "node:perf_hooks";
 import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
+import {openCapacitySocket} from "./capacity-realtime-probe.mjs";
 
 export const PRODUCTION_CONFIRMATION = "I_UNDERSTAND_THIS_IS_PRODUCTION_LOAD";
 const PRODUCTION_HOSTS = new Set([
@@ -66,6 +67,7 @@ export function parseCapacityLoadConfig(env = {}) {
     databaseUuid: env.EXPECTED_BETA_UUID || null,
     allowProduction: env.CAPACITY_ALLOW_PRODUCTION === PRODUCTION_CONFIRMATION,
     confirmIsolatedBeta: env.CAPACITY_CONFIRM_ISOLATED_BETA === "true",
+    realtimeProbe: env.CAPACITY_REALTIME_PROBE === "true",
     outputDir: env.CAPACITY_OUTPUT_DIR || null,
     sqlEvidencePath: env.CAPACITY_SQL_EVIDENCE_PATH || null,
   };
@@ -132,6 +134,8 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
   const startedAt = now();
   const latencies = Object.fromEntries(ENDPOINTS.map(e => [e, []]));
   const heartbeat = [];
+  const socketPongs = [];
+  let socketHandshakes = 0, socketReconnects = 0, socketDrops = 0, liveSockets = 0, peakLiveSockets = 0;
   let plannedAttempts = 0, attempts = 0, errors = 0, unexpectedWsDrops = 0;
   let barrierAccounts = 0, successfulDistinctReconnects = 0;
   const activeSamples = []; // {atMs, active}
@@ -205,8 +209,34 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
         player.claimed = true;
       } else errors += 1;
     }
+    // Optional real transport diagnostic; the HTTP-only path is not a socket proof.
+    let socket = null;
+    async function connectSocket() {
+      const issued = await request(player, "/api/realtime/eldoria/ticket", {method: "POST", body: {}});
+      if (issued.status !== 201) throw Error("Realtime ticket unavailable");
+      const connected = await openCapacitySocket({baseUrl: config.targetBaseUrl, room: issued.data.room, ticket: issued.data.ticket,
+        timeoutMs: config.requestTimeoutMs, onUnexpectedDrop: () => { socketDrops++; }});
+      try {
+        socketPongs.push(await connected.ping());
+        socketHandshakes++;
+        return connected;
+      } catch (error) { connected.close(); throw error; }
+    }
+    try {
+      if (config.realtimeProbe) {
+        try {
+          socket = await connectSocket();
+          liveSockets++; peakLiveSockets = Math.max(peakLiveSockets, liveSockets);
+          if (index < config.reconnects) {
+            socket.close(); socket = null; liveSockets--;
+            socket = await connectSocket();
+            liveSockets++; peakLiveSockets = Math.max(peakLiveSockets, liveSockets);
+            socketReconnects++;
+          }
+        } catch { /* Reported separately; never qualifies this diagnostic. */ }
+      }
     // Distinct reconnect: fresh ticket + state read for the first M players.
-    if (index < config.reconnects) {
+    if (!config.realtimeProbe && index < config.reconnects) {
       const ticket = await request(player, "/api/realtime/eldoria/ticket", {method: "POST", body: {}});
       heartbeat.push(ticket.elapsed ?? 0);
       if (ticket.status >= 200 && ticket.status < 300) {
@@ -216,7 +246,13 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     }
 
     let tick = 0;
+    let nextSocketPing = now() + 27000 + (index % 6000);
     while (now() - startedAt < totalMs) {
+      if (socket && now() >= nextSocketPing) {
+        try { socketPongs.push(await socket.ping()); }
+        catch { socket.close(); socket = null; liveSockets--; }
+        nextSocketPing = now() + 30000;
+      }
       const kind = actionForTick(index, tick);
       tick += 1;
       if (kind === "state") {
@@ -238,8 +274,11 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
       memoryPeakPct = Math.max(memoryPeakPct, (mem.rss / (1024 * 1024 * 1024)) * 100);
       await sleep(config.actionIntervalMs);
     }
-    active -= 1;
     return player;
+    } finally {
+      if (socket) { socket.close(); liveSockets--; }
+      active -= 1;
+    }
   }
 
   const sampler = setInterval(() => {
@@ -269,6 +308,9 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
     // HTTP ticket timing is not an open WebSocket heartbeat or reconnect proof.
     // Keep the qualification fail-closed until true socket and resource metrics exist.
     generatorMeasurementComplete: false,
+    realtimeDiagnostic: {enabled: config.realtimeProbe === true, handshakes: socketHandshakes,
+      reconnects: socketReconnects, unexpectedDrops: socketDrops, peakLiveSockets,
+      pong: summarizeLatencies(socketPongs)},
     generators: [{
       id: config.generatorId,
       accounts: config.generatorAccounts,
@@ -373,6 +415,7 @@ export async function main(env = process.env) {
     errorRate: run.measurements.attempts ? run.measurements.errors / run.measurements.attempts : null,
     endpoints: run.measurements.endpoints,
     heartbeat: run.measurements.heartbeat,
+    realtimeDiagnostic: run.measurements.realtimeDiagnostic,
     integrity: run.integrity,
   };
   if (config.outputDir) {
