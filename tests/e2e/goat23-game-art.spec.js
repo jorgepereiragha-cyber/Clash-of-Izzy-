@@ -9,7 +9,7 @@ async function hasArt(page, locator, id) {
 for (const [width,height] of [[360,760],[390,844],[430,932]]) {
 test(`portal art loads in the real mobile UI and throne card only appears for the throne (${width}px)`,async({page})=>{
   await page.setViewportSize({width,height});
-  await page.addInitScript(()=>{ localStorage.setItem("coi_game_token","goat23-art-test");localStorage.setItem("coi_graphics_preference","2d"); });
+  await page.addInitScript(()=>{ localStorage.setItem("coi_game_token","goat23-art-test");localStorage.setItem("coi_graphics_preference","2d");sessionStorage.setItem("coi_hero_entrada_vista","1"); });
   // Synthetic QA state: exercises the actual renderers, not live player data.
   const kael={hero_key:"kael_sunwarden",name:"Kael",title:"Guardião do Sol",rarity:"blue",rarity_label:"Azul · Raro",level:1,max_level:50,stars:1,max_stars:6,fragments:0,fragments_to_next:10,stats:{hp:1400,attack:250,defense:180,speed:64},combat_bonuses:{attackPercent:0.99,defensePercent:0.77,healthPercent:0.45,criticalChancePercent:0.07},skill:"Lâmina Solar",skill_description:"Golpe de luz que fortalece a linha de frente",skill_power:2.1,portrait_symbol:"kael",portrait_alt:"Kael — Guardião do Sol"};
   const merlin={...kael,hero_key:"merlin_arquimago",name:"Merlin",title:"O Arquimago Supremo",rarity:"purple",rarity_label:"Roxo · Épico",max_level:70,max_stars:7,stats:{hp:2800,attack:650,defense:250,speed:65},combat_bonuses:{attackPercent:0.99,defensePercent:0.23,healthPercent:0.23,criticalChancePercent:0.45},skill:"Meteoro Ancestral",skill_description:"Invoca destruição dos céus",skill_power:5,portrait_symbol:"mage",portrait_alt:"Merlin — O Arquimago Supremo"};

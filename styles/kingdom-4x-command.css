@@ -90,7 +90,8 @@
   white-space:nowrap;background:#23374a;
 }
 .coi-fourx .layout{grid-template-columns:minmax(0,1.65fr) minmax(265px,.85fr);align-items:start}
-.coi-city-panel{min-width:0}
+.coi-city-panel{min-width:0;align-self:start}
+.layout>*{min-width:0}
 .coi-city-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-bottom:8px}
 .coi-fourx .coi-city-heading h2{margin:0}
 .coi-city-heading a{min-height:44px}
@@ -114,7 +115,7 @@
 .coi-fourx .building.castle{box-shadow:0 0 0 2px #ffe1a03d,0 10px 22px #0009}
 .coi-mobile-dock{display:none}
 @media(max-width:900px){
-  .coi-fourx .layout{grid-template-columns:1fr}
+  .coi-fourx .layout{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:760px){
   .coi-fourx header{
@@ -151,7 +152,7 @@
   .coi-fourx .hero{gap:4px}
   .coi-fourx .hero h1{font-size:24px}
   .coi-fourx .hero .toolbar{margin-top:7px}
-  .coi-command-deck{grid-template-columns:1fr;padding:13px;gap:9px}
+  .coi-command-deck{grid-template-columns:minmax(0,1fr);padding:13px;gap:9px}
   .coi-command-metrics{gap:6px}
   .coi-command-metrics>div{padding:9px 5px}
   .coi-command-metrics strong{font-size:16px}
@@ -220,7 +221,7 @@
 .coi-graphics-hint{grid-column:1/-1;color:#bdcbd8;font-size:11px;line-height:1.4}
 .coi-city-panel:has(.coi-graphics-controls) .coi-city-stage{margin-bottom:12px}
 @media(max-width:760px){
- .coi-graphics-controls{grid-template-columns:1fr;gap:9px;padding:11px}
+ .coi-graphics-controls{grid-template-columns:minmax(0,1fr);gap:9px;padding:11px}
  .coi-graphics-form{justify-content:stretch}
  .coi-graphics-form select{max-width:none}
 }

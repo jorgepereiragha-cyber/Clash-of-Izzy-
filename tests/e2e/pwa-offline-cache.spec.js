@@ -87,7 +87,8 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
 
   const portalEmblem = await page.locator(".hero:not(.hero-por-do-sol) img").evaluate(image => ({ complete: image.complete, naturalWidth: image.naturalWidth, path: new URL(image.currentSrc).pathname }));
   expect(portalEmblem.complete).toBe(true);
-  expect(portalEmblem.path).toBe(PORTAL_COVER);
+  // srcset/DPR: Pixel 5 (DPR alto) recebe a capa completa; telas leves, a leve precacheada.
+  expect(["/assets/art/izzy-banner-site-oficial.webp", PORTAL_COVER]).toContain(portalEmblem.path);
   expect(portalEmblem.naturalWidth).toBeGreaterThan(100);
 
   // GLBs are cached at runtime by the existing same-origin Cache API strategy.

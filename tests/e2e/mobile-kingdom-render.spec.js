@@ -82,7 +82,7 @@ async function installApiFixtures(page, overrides = {}) {
   const state = { ...makeKingdomState(), ...overrides };
 
   await page.addInitScript(token => {
-    window.localStorage.setItem("coi_game_token", token);
+    window.localStorage.setItem("coi_game_token", token); window.sessionStorage.setItem("coi_hero_entrada_vista","1");
   }, SESSION_TOKEN);
 
   await page.route("**/api/game/state", async route => {
