@@ -17,6 +17,24 @@ até a implementação e validação dos requisitos restantes. Recibos SQL preci
 medidos; não se substituem por estimativas do cliente. Cada partição usa seu
 índice local na rampa, preservando o índice global das contas.
 
+## Consolidação diagnóstica das partições
+
+Para execução particionada, informar o mesmo CAPACITY_RUN_ID, SHA esperado,
+UUID beta, alvo, população, rampa, soak e modo realtime em todos os geradores;
+usar IDs distintos e faixas sem sobreposição. O gerador exige confirmação
+de beta isolado e CAPACITY_OUTPUT_DIR; não permite recibo SQL por partição.
+Cada arquivo é gravado sem sobrescrita em
+<output>/<população>/<runId>/partitions/<generatorId>.json.
+
+Após recolher os arquivos da mesma execução, o comando offline
+`node scripts/capacity-partition-diagnostic.mjs <partição1.json> <partição2.json> <partição3.json>`
+consolida contadores, valida cobertura das faixas e calcula a janela temporal
+comum. Não combina percentis individuais por média, não soma picos como
+se fossem simultâneos e não declara que as contas permaneceram conectadas.
+O resultado é sempre INCONCLUSIVO, mesmo com dados diagnósticos completos;
+a classificação final depende de amostras sincronizadas, identidade única
+das contas efetivamente criadas, recursos medidos e recibos SQL reais.
+
 ## O que o validador offline exige (auditoria)
 
 `scripts/capacity-evidence-gate.mjs` + `capacity-evidence-bundle.mjs`:
