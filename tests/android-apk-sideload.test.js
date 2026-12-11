@@ -201,3 +201,16 @@ test('Prazo da abertura inicia antes de loadUrl e não depende do primeiro callb
   assert.match(activity,/if \(pendingLoadTimeout == null\) scheduleStartupTimeout\(\);/);
   assert.match(activity,/hasLoadedPage = false;\s*mainFrameFailed = false;\s*loadingPanel\.setVisibility\(View\.VISIBLE\);\s*scheduleStartupTimeout\(\);/);
 });
+
+test('release 2.0.1 exige versão e pacote oficiais e registra a origem do APK', () => {
+  const build = workflow.split('- name: Compilar APK de release assinado')[1]
+    .split('- name: Publicar APK de release')[0];
+  assert.match(build, /ANDROID_VERSION_NAME: '2\.0\.1'/);
+  assert.match(build, /ANDROID_VERSION_CODE: '5'/);
+  assert.ok(build.includes("name='com.clashofizzy.android'"));
+  assert.ok(build.includes("versionName='2.0.1'"));
+  assert.ok(build.includes("versionCode='5'"));
+  assert.match(build, /app-release\.apk\.provenance\.txt/);
+  assert.match(build, /source_commit/);
+  assert.match(build, /physical Android validation required/);
+});

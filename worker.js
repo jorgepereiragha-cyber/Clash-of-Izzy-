@@ -1639,6 +1639,8 @@ async function gameAction(env,playerId,body){
     if(!member)return json({error:"Você não pertence a uma aliança."},409);
     const messageId=Number(body.messageId);
     if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
+    const moderationLimit=await rateLimitDecision(env,"alliance-chat-report-player",playerId,12,60);
+    if(moderationLimit)return moderationLimit;
     const reported=await env.DB.prepare(reportAllianceChatSql).bind(k.id,messageId,member.alliance_id).run();
     if(reported?.meta?.changes!==1)return json({error:"Mensagem não encontrada, já denunciada, é sua ou sua associação mudou."},409);
   }else if(type==="alliance_chat_delete"){
@@ -1646,6 +1648,8 @@ async function gameAction(env,playerId,body){
     if(!member)return json({error:"Você não pertence a uma aliança."},409);
     const messageId=Number(body.messageId);
     if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
+    const moderationLimit=await rateLimitDecision(env,"alliance-chat-delete-player",playerId,12,60);
+    if(moderationLimit)return moderationLimit;
     const target=await env.DB.prepare("SELECT kingdom_id FROM alliance_chat WHERE id=? AND alliance_id=?").bind(messageId,member.alliance_id).first();
     if(!target)return json({error:"Mensagem não encontrada nesta aliança."},404);
     if(target.kingdom_id!==k.id&&!canModerateAllianceChat(member))return json({error:"Somente o autor ou a liderança pode excluir esta mensagem."},403);

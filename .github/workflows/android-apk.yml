@@ -130,6 +130,8 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          ANDROID_VERSION_NAME: '2.0.1'
+          ANDROID_VERSION_CODE: '5'
         run: gradle --no-daemon assembleRelease
       - name: Verificar assinatura do APK de release
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.tipo == 'assinado' }}
@@ -137,7 +139,14 @@ jobs:
           set -euo pipefail
           dir=android-sideload/app/build/outputs/apk/release
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$dir/app-release.apk"
+          metadata="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$dir/app-release.apk" | sed -n '1p')"
+          [[ "$metadata" == *"name='com.clashofizzy.android'"* && "$metadata" == *"versionCode='5'"* && "$metadata" == *"versionName='2.0.1'"* ]] || { echo "::error::Identidade ou versao do APK oficial incorreta"; exit 1; }
           (cd "$dir" && sha256sum app-release.apk > app-release.apk.sha256)
+          {
+            printf 'source_commit=%s\n' "$(git rev-parse HEAD)"
+            printf 'apk_sha256=%s\n' "$(cut -d' ' -f1 "$dir/app-release.apk.sha256")"
+            printf '%s\n' 'variant=release' 'version_name=2.0.1' 'version_code=5' 'scope=build-only; physical Android validation required'
+          } > "$dir/app-release.apk.provenance.txt"
           echo "APK de release SHA-256: $(cut -d' ' -f1 "$dir/app-release.apk.sha256")" >> "$GITHUB_STEP_SUMMARY"
       - name: Publicar APK de release (ZIP no GitHub Actions)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.tipo == 'assinado' }}

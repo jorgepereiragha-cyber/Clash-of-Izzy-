@@ -53,3 +53,34 @@ test("autor pode remover sua mensagem sem cargo de moderação", t => {
   const db = fixture(t);
   assert.equal(db.prepare(deleteAllianceChatSql).run(1, 10, 2).changes, 1);
 });
+
+
+test("denúncia e remoção recusam associação obsoleta e remoção recusa cargo revogado", t => {
+  const db = fixture(t);
+  assert.equal(db.prepare(reportAllianceChatSql).run(1, 1, 10).changes, 1);
+  db.exec("UPDATE alliance_members SET rank='membro' WHERE kingdom_id=1");
+  db.exec("BEGIN");
+  assert.equal(db.prepare(deleteAllianceChatSql).run(1, 10, 1).changes, 0);
+  assert.equal(db.prepare(deleteReportsSql).run(1, 10).changes, 0);
+  db.exec("COMMIT");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM alliance_chat_reports").get().n, 1);
+  db.exec("UPDATE alliance_members SET alliance_id=20 WHERE kingdom_id=3");
+  assert.equal(db.prepare(reportAllianceChatSql).run(3, 1, 10).changes, 0);
+  assert.equal(db.prepare(deleteAllianceChatSql).run(1, 10, 3).changes, 0);
+});
+
+test("moderação aplica limites independentes antes da gravação", () => {
+  const reportStart = worker.indexOf('}else if(type==="alliance_chat_report"){');
+  const deleteStart = worker.indexOf('}else if(type==="alliance_chat_delete"){', reportStart);
+  const nextStart = worker.indexOf('}else if(type==="alliance_war_declare"){', deleteStart);
+  assert.ok(reportStart >= 0 && deleteStart > reportStart && nextStart > deleteStart);
+  for (const [section, scope, mutation] of [
+    [worker.slice(reportStart, deleteStart), "report", "prepare(reportAllianceChatSql)"],
+    [worker.slice(deleteStart, nextStart), "delete", "prepare(deleteAllianceChatSql)"],
+  ]) {
+    const guard = section.indexOf('rateLimitDecision(env,"alliance-chat-'+scope+'-player",playerId,12,60)');
+    const early = section.indexOf("if(moderationLimit)return moderationLimit;");
+    const write = section.indexOf(mutation);
+    assert.ok(guard >= 0 && early > guard && write > early);
+  }
+});
