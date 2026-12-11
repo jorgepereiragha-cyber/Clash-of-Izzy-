@@ -101,6 +101,12 @@ test("diretrizes vigentes descontinuam campanhas e regras conflitantes", async (
   assert.match(current, /(?:sem quantidade mínima|sem mínimo) de jogadores/i);
   assert.match(current, /estabilidade (?:do servidor durante )?24 horas|24 horas de estabilidade/i);
   assert.doesNotMatch(current, /900 jogadores simultâneos durante 24 horas/i);
+  const qualification = await read("docs/qualification-release-20261208.md");
+  assert.match(qualification, /24 horas em Preview isolado/);
+  assert.match(qualification, /sem mínimo de jogadores cadastrados, conectados ou simultâneos/);
+  assert.match(qualification, /900 CCU é opcional e não entra na liberação/);
+  assert.match(qualification, /lacuna maior que 5 minutos/);
+  assert.match(await read("docs/ORGANIZACAO_INTERNA_CLASH_OF_IZZY.md"), /24h de estabilidade sem mínimo de jogadores/);
   assert.doesNotMatch(current, /GOAT 23|Clash of Eldoria|Clash of Ozzy/i);
   assert.match(await read("docs/ABERTURA_DE_MAPAS_700_1000.md"), /DESCONTINUADA COMO POLÍTICA DE LANÇAMENTO/);
   await assert.rejects(read("docs/GOAT23_DECISOES.md"), {code:"ENOENT"});
