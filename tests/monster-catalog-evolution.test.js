@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import {
   MONSTER_LADDER, MONSTER_ENERGY_MAX, MONSTER_ENERGY_RECOVERY_SECONDS,
   MONSTER_ELDER_DAILY_CAP, MONSTER_APEX_ID, MONSTER_APEX_LEVEL,
@@ -22,7 +22,7 @@ const read = (rel) => readFile(new URL(rel, import.meta.url), "utf8");
 
 // Os 8 sem arte (auditoria 08/12/2026, seção 3): os 6 retratos base + os 2
 // retratos Anciãos que existem no pacote. O diretório assets/art/monsters/
-// não existe no worktree — nenhum dos 8 está ligado.
+// do catálogo ainda não foi entregue — nenhum dos 8 está ligado no catálogo.
 const EIGHT_WITHOUT_ART = Object.freeze([
   "/assets/art/monsters/lobo-das-cinzas.webp",
   "/assets/art/monsters/javali-de-ferro.webp",
@@ -168,17 +168,22 @@ test("recompensas por nível: canônicas iguais à política do servidor, teto d
   assert.equal(elderHuntAllowed(3), false);
 });
 
-test("monstros sem arte estão marcados em_producao — exatamente os 8 da auditoria", () => {
+test("monstros sem arte estão marcados em_producao — exatamente os 8 da auditoria", async () => {
   assert.deepEqual([...MONSTER_ART_IN_PRODUCTION].sort(), [...EIGHT_WITHOUT_ART].sort());
   const inProduction = MONSTER_ENTRIES.filter((e) => e.artStatus === "em_producao");
   assert.equal(inProduction.length, 8);
   assert.deepEqual(inProduction.map((e) => e.art).sort(), [...EIGHT_WITHOUT_ART].sort());
-  // Nenhum dos 8 arquivos existe no worktree: o diretório não existe.
-  assert.equal(existsSync(new URL("../assets/art/monsters/", import.meta.url)), false);
+  // O diretório só tem o sprite de prévia do Lobo das Cinzas (ash-wolf.webp,
+  // ligado no marcador/ficha) e o README: nenhum dos 8 retratos do catálogo
+  // foi entregue ainda, então os 8 seguem honestamente em_producao.
+  assert.deepEqual(
+    (await readdir(new URL("../assets/art/monsters/", import.meta.url))).sort(),
+    ["README.md", "ash-wolf.webp"],
+  );
   for (const art of EIGHT_WITHOUT_ART)
     assert.equal(existsSync(new URL(".." + art, import.meta.url)), false, art + " existe e não deveria estar marcado em_producao");
   // As outras 64 têm caminho próprio e distinto, marcado como planejada —
-  // nunca como disponível: nenhuma arte de monstro existe no worktree.
+  // nunca como disponível: nenhum retrato do catálogo existe no worktree.
   const planned = MONSTER_ENTRIES.filter((e) => e.artStatus === "planejada");
   assert.equal(planned.length, 64);
   assert.equal(MONSTER_ENTRIES.filter((e) => e.artStatus === "disponivel").length, 0);
