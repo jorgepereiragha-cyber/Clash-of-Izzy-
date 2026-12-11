@@ -76,7 +76,7 @@ test("all six persisted monster types have distinct original tactical portraits"
  assert.match(ui,/\/assets\/art\/eldoria\/monsters\.svg#"\+key/);
  // 3 usos: pino do mapa, reserva quando a arte pintada falha ao carregar e
  // ficha sem arte pintada — todos caem na silhueta tática do atlas.
- assert.equal((ui.match(/monsterArt\(monster\)/g)||[]).length,3);
+ assert.equal((ui.match(/(?<!function )monsterArt\(monster\)/g)||[]).length,3);
  assert.match(ui,/addEventListener\("error",\(\)=>img\.replaceWith\(monsterArt\(monster\)\)/);
   assert.match(ui,/monsterPresentation\(typeof monster==="object"&&monster\?monster:/);
 });
