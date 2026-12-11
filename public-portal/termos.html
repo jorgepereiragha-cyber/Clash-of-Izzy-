@@ -4,7 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101520">
-<title>Termos de Compra — Clash of Izzy Oficial</title>
+<title>Clash of Izzy Oficial</title>
+<script>
+/* Keep the public address clean without reloading or changing account links. */
+{
+  const address = new URL(location.href);
+  const tracking = [...address.searchParams.keys()].filter(key => /^utm_/i.test(key));
+  if (tracking.length) {
+    for (const key of tracking) address.searchParams.delete(key);
+    history.replaceState(history.state, "", address.pathname + address.search + address.hash);
+  }
+}
+</script>
 <style>
 body{margin:0;background:#101520;color:#f3efdf;font:1rem/1.6 system-ui,sans-serif}
 main{width:min(760px,calc(100% - 2rem));margin:2rem auto}

@@ -19,6 +19,17 @@
 <link rel="preload" as="image" type="image/webp" imagesrcset="/assets/art/izzy-banner-site-oficial-leve.webp 640w, /assets/art/izzy-banner-site-oficial.webp 1024w" imagesizes="(max-width: 44rem) 100vw, 1024px">
 <link rel="stylesheet" href="/styles/coi-theme.css">
 <title>Clash of Izzy Oficial</title>
+<script>
+/* Keep the public address clean without reloading or changing account links. */
+{
+  const address = new URL(location.href);
+  const tracking = [...address.searchParams.keys()].filter(key => /^utm_/i.test(key));
+  if (tracking.length) {
+    for (const key of tracking) address.searchParams.delete(key);
+    history.replaceState(history.state, "", address.pathname + address.search + address.hash);
+  }
+}
+</script>
 <style>
 :root{color-scheme:dark;--gold:#f5d893;--paper:#f3efdf;--line:#564426}
 *{box-sizing:border-box}

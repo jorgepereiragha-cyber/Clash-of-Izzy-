@@ -11,6 +11,17 @@
 <meta property="og:image" content="https://clash-of-izzy-portal.jorgepereiragha.workers.dev/assets/brand/royal-king.webp">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>Clash of Izzy Oficial</title>
+<script>
+/* Keep the public address clean without reloading or changing account links. */
+{
+  const address = new URL(location.href);
+  const tracking = [...address.searchParams.keys()].filter(key => /^utm_/i.test(key));
+  if (tracking.length) {
+    for (const key of tracking) address.searchParams.delete(key);
+    history.replaceState(history.state, "", address.pathname + address.search + address.hash);
+  }
+}
+</script>
 <style>
 :root{color-scheme:dark;--gold:#f0c472;--ink:#f8f1df;--muted:#c9d3e5;--night:#08162b}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
