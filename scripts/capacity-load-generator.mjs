@@ -161,8 +161,9 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
       if (latencies[path]) latencies[path].push(elapsed);
       let data = null;
       try { data = await response.json(); } catch { /* non-JSON counted below */ }
-      if (path === "/api/realtime/eldoria/ticket" && response.status === 201 &&
-          (!Number.isSafeInteger(data?.room) || data.room < 0 || data.room >= 8 || !/^[a-f0-9-]{72}$/i.test(String(data?.ticket || "")))) {
+      if (path === "/api/realtime/eldoria/ticket" && response.status >= 200 && response.status < 300 &&
+          (response.status !== 201 || !Number.isSafeInteger(data?.room) || data.room < 0 || data.room >= 8 ||
+            typeof data?.ticket !== "string" || !/^[a-f0-9-]{72}$/i.test(data.ticket))) {
         // A missing/invalid shard or ticket is not a successful realtime response.
         return {status: 502, data: null, elapsed};
       }
