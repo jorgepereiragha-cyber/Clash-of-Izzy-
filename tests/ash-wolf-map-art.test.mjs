@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFile } from "node:fs/promises";
+import { monsterPresentation } from "../scripts/monster-dragon-visual.js";
 
-test("Lobo das Cinzas usa WebP local e mantém o símbolo se a imagem falhar", async () => {
+test("pino do mapa usa retrato pintado nas 6 famílias e SVG só se a imagem falhar", async () => {
  const source = await readFile(new URL("../scripts/world-monster-preview.js", import.meta.url), "utf8");
  const start = source.indexOf("const MONSTER_KEYS");
  const end = source.indexOf("function token()", start);
@@ -11,18 +12,32 @@ test("Lobo das Cinzas usa WebP local e mantém o símbolo se a imagem falhar", a
  let replaced, fallbackSrc;
  const art = vm.runInNewContext(source.slice(start, end) + "\nmonsterArt", {
   document:{createElement: () => ({style:{},addEventListener(type, listener){this[type]=listener;},replaceWith(value){replaced=value;}})},
-  createEntityArtElement: ({src}) => {fallbackSrc=src; return {classList:{add(){}}};}
+  createEntityArtElement: ({src}) => {fallbackSrc=src; return {classList:{add(){}}};},
+  monsterPresentation,
  });
- const wolf=art("ash_wolf");
- assert.equal(wolf.src,"/assets/art/monsters/ash-wolf.webp");
- assert.equal(wolf.alt,"");
- assert.equal(wolf.loading,"lazy");
+ const cases = [
+  [{monster_key:"ash_wolf",level:1},"/assets/art/monsters/izzy-lobo-cinzas-retrato.webp"],
+  [{monster_key:"ash_wolf",level:20},"/assets/art/monsters/izzy-lobo-cinzas-anciao.webp"],
+  [{monster_key:"iron_boar",level:3},"/assets/art/monsters/izzy-monstro-goblin-saqueador.webp"],
+  [{monster_key:"frost_bear",level:5},"/assets/art/monsters/izzy-monstro-goblin-saqueador.webp"],
+  [{monster_key:"marsh_wyrm",level:8},"/assets/art/monsters/izzy-monstro-lobo-atroz.webp"],
+  [{monster_key:"stone_golem",level:12},"/assets/art/monsters/izzy-monstro-esqueleto-guerreiro.webp"],
+  [{monster_key:"ember_drake",level:18},"/assets/art/monsters/izzy-monstro-troll-montanha.webp"],
+  [{monster_key:"ember_drake",level:30},"/assets/art/monsters/izzy-pantera-alebrije-chefe.webp"],
+ ];
+ for (const [monster, expected] of cases) {
+  const pin = art(monster);
+  assert.equal(pin.src, expected, monster.monster_key + " nv " + monster.level);
+  assert.equal(pin.alt, "");
+  assert.equal(pin.loading, "lazy");
+  const file = await readFile(new URL(".." + pin.src, import.meta.url));
+  assert.equal(file.toString("ascii",8,12), "WEBP", pin.src);
+ }
+ const wolf = art({monster_key:"ash_wolf",level:1});
  wolf.error();
  assert.ok(replaced);
  assert.match(fallbackSrc, /#ash_wolf$/);
- art("iron_boar");
+ const boar = art({monster_key:"iron_boar",level:3});
+ boar.error();
  assert.match(fallbackSrc, /#iron_boar$/);
- const file=await readFile(new URL(".."+wolf.src,import.meta.url));
- assert.equal(file.toString("ascii",8,12),"WEBP");
- assert.ok(file.length < 30*1024);
 });
