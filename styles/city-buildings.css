@@ -1,0 +1,10 @@
+.coi-city-buildings{margin:16px auto;max-width:1100px;padding:16px;color:#f3e5c3}
+.coi-city-buildings h2{font-size:1.25rem;margin:0 0 6px;color:#e8c877}
+.coi-city-buildings h3{margin:18px 0 8px;color:#e8c877}
+.coi-city-buildings-note{opacity:.85;margin:0}
+.coi-city-buildings-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.coi-city-building{background:linear-gradient(180deg,#1b2740,#101827);border:1px solid #8a6d3b;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.coi-city-building.is-proposal{border-style:dashed;opacity:.92}
+.coi-city-building-art{height:110px;border-radius:8px;background:radial-gradient(circle at 50% 30%,#2c3d63,#131c2e);display:flex;align-items:center;justify-content:center;color:#cbb27a;font-size:.8rem;letter-spacing:.04em}
+.coi-city-building-meta{opacity:.75}
+.coi-city-building a{color:#e8c877;font-weight:600}
