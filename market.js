@@ -220,7 +220,19 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
       root.append(card);
     }
   }
-  function heroPortrait(symbol){
+  function heroPortrait(hero){
+    // Retrato pintado oficial quando o servidor informa o WebP canônico;
+    // sem ele, cai para o símbolo SVG (nunca quebra o card).
+    if(typeof hero?.portrait_webp==="string"&&hero.portrait_webp.startsWith("/assets/art/heroes/")&&hero.portrait_webp.endsWith(".webp")){
+      const img=document.createElement("img");
+      img.className="market-portrait";
+      img.alt=hero.name||"Herói";
+      img.loading="lazy";img.decoding="async";
+      img.addEventListener("error",()=>img.replaceWith(heroPortrait({...hero,portrait_webp:null})),{once:true});
+      img.src=hero.portrait_webp;
+      return img;
+    }
+    const symbol=hero?.portrait_symbol;
     if(!/^[a-z0-9-]+$/.test(symbol||""))return node("div","market-icon","⚔️");
     const portrait=createEntityArtElement({kind:"symbol",src:"/assets/art/heroes/portraits.svg#"+symbol,viewBox:"0 0 320 480"});
     portrait.classList.add("market-portrait");
@@ -257,7 +269,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
       const hero=state.heroInventory?.find(item=>item.hero_key===offer.heroKey);
       const rarity=rarityNames[offer.rarity]||"Raridade não informada";
       card.dataset.heroRarity=["white","blue","purple","gold"].includes(offer.rarity)?offer.rarity:"unknown";
-      card.append(heroPortrait(hero?.portrait_symbol),node("h3","",offer.name),node("p","",rarity+" · "+fmt(offer.stars)+" estrela(s)"));
+      card.append(heroPortrait(hero),node("h3","",offer.name),node("p","",rarity+" · "+fmt(offer.stars)+" estrela(s)"));
       card.append(node("p","market-reward","+"+fmt(offer.quantity)+" fragmentos · "+fmt(offer.fragments)+" no herói"));
       card.append(costsLine(offer.costs));
       const unavailable=offerStatus(card,offer.stock,offer.costs);

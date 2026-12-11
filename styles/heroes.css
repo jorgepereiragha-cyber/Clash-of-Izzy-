@@ -153,3 +153,44 @@ img.hero-roster-portrait{object-fit:cover}
 .hero-roster-card[data-hero-aura^="aura-eldoria-"] .hero-roster-portrait{
   box-shadow:0 0 0 1px var(--hero-rarity-color,#b58b4c),0 0 12px hsl(var(--hero-aura-hue,42),72%,65%);
 }
+
+/* #839 — apresentação dos heróis: retrato em destaque e moldura própria.
+   Mantém o DOM, raridades, seleção, atributos e contratos existentes. */
+.hero-roster-section{
+  border-color:#9c7944;
+  background:linear-gradient(160deg,#202733,#111822 55%,#10131b);
+}
+.hero-roster-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.hero-roster-card{
+  grid-template-columns:minmax(96px,34%) minmax(0,1fr);
+  align-items:start;
+  gap:12px;
+  padding:12px;
+  border-radius:6px;
+  background:linear-gradient(150deg,#262c35,#161b25 65%,#111722);
+}
+.hero-roster-portrait{
+  width:100%;
+  min-width:0;
+  aspect-ratio:2/3;
+  border:2px solid var(--hero-rarity-color,#b58b4c);
+  border-radius:4px;
+  background:radial-gradient(ellipse at 50% 35%,#39404a,#111722 75%);
+}
+img.hero-roster-portrait{object-fit:cover;object-position:center 25%}
+.hero-roster-name{font-size:16px;line-height:1.25}
+.hero-roster-meta{gap:5px 7px;font-size:12px}
+.hero-roster-stars{color:var(--hero-rarity-color,#ffd879)}
+.hero-roster-stats{font-size:12px;overflow-wrap:anywhere}
+.hero-roster-select{
+  background:linear-gradient(180deg,#725533,#42301e);
+  border-color:#d2aa63;
+  border-radius:5px;
+}
+.hero-roster-select:focus-visible{outline:2px solid #fff0c9;outline-offset:3px}
+@media(max-width:420px){
+  .hero-roster-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .hero-roster-card{grid-template-columns:minmax(88px,34%) minmax(0,1fr);padding:9px;gap:9px}
+  .hero-roster-portrait{width:100%}
+  .hero-roster-stats{grid-template-columns:minmax(0,1fr)}
+}

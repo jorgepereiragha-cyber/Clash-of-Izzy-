@@ -11,8 +11,21 @@ const readinessFilter=document.getElementById("worldMonsterReadiness");
 const MONSTER_KEYS=Object.freeze(["ash_wolf","iron_boar","frost_bear","marsh_wyrm","stone_golem","ember_drake"]);
 function monsterArt(key){
  if(!MONSTER_KEYS.includes(key))return element("span","◆");
- const svg=createEntityArtElement({kind:"symbol",src:"/assets/art/eldoria/monsters.svg#"+key,viewBox:"0 0 64 64"},document);
- svg.classList.add("monster-portrait");return svg;
+ const fallback=()=>{
+  const svg=createEntityArtElement({kind:"symbol",src:"/assets/art/eldoria/monsters.svg#"+key,viewBox:"0 0 64 64"},document);
+  svg.classList.add("monster-portrait");
+  return svg;
+ };
+ if(key!=="ash_wolf")return fallback();
+ const portrait=document.createElement("img");
+ portrait.alt=""; // The marker and list already render name and level.
+ portrait.className="monster-portrait";
+ portrait.style.objectFit="contain";
+ portrait.decoding="async";
+ portrait.loading="lazy";
+ portrait.addEventListener("error",()=>portrait.replaceWith(fallback()),{once:true});
+ portrait.src="/assets/art/monsters/ash-wolf.webp";
+ return portrait;
 }
 function token(){
  for(const key of ["localStorage","sessionStorage"]){

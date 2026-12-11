@@ -19,7 +19,7 @@ import { parseTroopUnits, readPersistedTroopUnits, troopUnitsToRows, troopKeyTyp
 import { hospitalEnabled,HOSPITAL_PER_LEVEL,HOSPITAL_HEAL_MAX,recoverableLosses,hospitalHealCost,hospitalAdmission } from "./hospital-policy.js";
 import { scienceEnabled,SCIENCE_CATALOG,sciencePercent,scienceRequirement,scienceDuration,scienceView,scienceUpgradeCost,hospitalScienceCapacity,imperialScienceCap,imperialCombatBonuses } from "./castle-science.js";
 import { EQUIPMENT_CATALOG,EQUIPMENT_PROGRESSION,STARTER_EQUIPMENT_KEYS,EQUIPMENT_RESEARCH } from "./equipment-catalog.js";
-import { filterAllianceChatMessage,canModerateAllianceChat } from "./alliance-chat-moderation.js";
+import { filterAllianceChatMessage,canModerateAllianceChat,reportAllianceChatSql,deleteAllianceChatSql } from "./alliance-chat-moderation.js";
 import { vipShowcase } from "./vip-shop-catalog.js";
 import { HERO_TEMPLATES, HERO_RARITY, HERO_STAR_COST, HERO_SUMMON_RARITY_ODDS, heroView, getHeroCombatBonuses, getHeroSummonOdds, resolveHeroPortrait } from "./hero-catalog.js";
 import { ANGEL_DEATH_EVENT, getAngelDeathWeekendWindow, simulateAngelDeathAttack, angelDeathRewardForRank, sameAngelDeathAttackUnits } from "./angel-death-event.js";
@@ -78,6 +78,7 @@ import {activateCastleShield,castleShieldState,castleShieldsEnabled,containsCast
 
 // Launch edition: keep the full catalog in D1, but expose only six paid skins.
 const INITIAL_PAID_SKIN_LIMIT = 6;
+const PAID_SKIN_NAME_PLACEHOLDERS = PAID_CASTLE_SKIN_NAMES.map(() => "?").join(",");
 const BUILDINGS = {
   castle:{label:"Castelo",wood:300,stone:200,food:0,iron:0},
   barracks:{label:"Quartel",wood:180,stone:90,food:0,iron:0},
@@ -168,7 +169,7 @@ async function getCosmeticState(env,kingdomId){
  let founderSeal=null;
  try{
   const grant=await env.DB.prepare("SELECT serial,granted_at,expires_at FROM founder_skin_grants WHERE kingdom_id=?").bind(kingdomId).first();
-  if(grant)founderSeal={serial:Number(grant.serial),grantedAt:grant.granted_at,expiresAt:grant.expires_at,active:isFounderSkinActive(grant,new Date().toISOString())};
+  if(grant)founderSeal={serial:Number(grant.serial),grantedAt:grant.granted_at,expiresAt:grant.expires_at,active:isFounderSkinActive(grant,new Date().toISOString()),art:"/assets/art/skins/izzy-aurora-fundadores.webp",name:"Aurora dos Fundadores"};
  }catch{}
  const [owned,claims,wallet]=await env.DB.batch([
   env.DB.prepare("SELECT item_id,kind,acquired_at,equipped_slot FROM kingdom_cosmetics WHERE kingdom_id=? ORDER BY acquired_at").bind(kingdomId),
@@ -1630,29 +1631,34 @@ async function gameAction(env,playerId,body){
     if(chatLimit)return chatLimit;
     const sent=await env.DB.batch([
       env.DB.prepare("INSERT INTO alliance_chat(alliance_id,kingdom_id,message) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM alliance_members WHERE alliance_id=? AND kingdom_id=?)").bind(member.alliance_id,k.id,message,member.alliance_id,k.id),
-      env.DB.prepare("DELETE FROM alliance_chat WHERE alliance_id=? AND id NOT IN (SELECT id FROM alliance_chat WHERE alliance_id=? ORDER BY id DESC LIMIT 50) AND changes()=1").bind(member.alliance_id,member.alliance_id)
+      env.DB.prepare("DELETE FROM alliance_chat WHERE alliance_id=? AND id NOT IN (SELECT id FROM alliance_chat WHERE alliance_id=? ORDER BY id DESC LIMIT 50) AND NOT EXISTS(SELECT 1 FROM alliance_chat_reports r WHERE r.alliance_id=alliance_chat.alliance_id AND r.message_id=alliance_chat.id) AND changes()=1").bind(member.alliance_id,member.alliance_id)
     ]);
     if(sent[0]?.meta?.changes!==1)return json({error:"Sua associação mudou. Atualize a aliança antes de enviar."},409);
   }else if(type==="alliance_chat_report"){
-const member=await env.DB.prepare("SELECT alliance_id FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
-if(!member)return json({error:"Você não pertence a uma aliança."},409);
-const messageId=Number(body.messageId);
-if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
-const reported=await env.DB.prepare("INSERT OR IGNORE INTO alliance_chat_reports(alliance_id,message_id,reporter_kingdom_id) SELECT ?,id,? FROM alliance_chat WHERE id=? AND alliance_id=? AND kingdom_id<>?").bind(member.alliance_id,k.id,messageId,member.alliance_id,k.id).run();
-if(reported?.meta?.changes!==1)return json({error:"Mensagem não encontrada, já denunciada ou é sua."},409);
-}else if(type==="alliance_chat_delete"){
-const member=await env.DB.prepare("SELECT alliance_id,rank FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
-if(!member)return json({error:"Você não pertence a uma aliança."},409);
-const messageId=Number(body.messageId);
-if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
-const target=await env.DB.prepare("SELECT kingdom_id FROM alliance_chat WHERE id=? AND alliance_id=?").bind(messageId,member.alliance_id).first();
-if(!target)return json({error:"Mensagem não encontrada nesta aliança."},404);
-if(target.kingdom_id!==k.id&&!canModerateAllianceChat(member))return json({error:"Somente o autor ou a liderança pode excluir esta mensagem."},403);
-await env.DB.batch([
- env.DB.prepare("DELETE FROM alliance_chat_reports WHERE message_id=? AND alliance_id=?").bind(messageId,member.alliance_id),
- env.DB.prepare("DELETE FROM alliance_chat WHERE id=? AND alliance_id=?").bind(messageId,member.alliance_id)
-]);
-}else if(type==="alliance_war_declare"){
+    const member=await env.DB.prepare("SELECT alliance_id FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
+    if(!member)return json({error:"Você não pertence a uma aliança."},409);
+    const messageId=Number(body.messageId);
+    if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
+    const moderationLimit=await rateLimitDecision(env,"alliance-chat-report-player",playerId,12,60);
+    if(moderationLimit)return moderationLimit;
+    const reported=await env.DB.prepare(reportAllianceChatSql).bind(k.id,messageId,member.alliance_id).run();
+    if(reported?.meta?.changes!==1)return json({error:"Mensagem não encontrada, já denunciada, é sua ou sua associação mudou."},409);
+  }else if(type==="alliance_chat_delete"){
+    const member=await env.DB.prepare("SELECT alliance_id,rank FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
+    if(!member)return json({error:"Você não pertence a uma aliança."},409);
+    const messageId=Number(body.messageId);
+    if(!Number.isSafeInteger(messageId)||messageId<=0)return json({error:"Mensagem inválida."},400);
+    const moderationLimit=await rateLimitDecision(env,"alliance-chat-delete-player",playerId,12,60);
+    if(moderationLimit)return moderationLimit;
+    const target=await env.DB.prepare("SELECT kingdom_id FROM alliance_chat WHERE id=? AND alliance_id=?").bind(messageId,member.alliance_id).first();
+    if(!target)return json({error:"Mensagem não encontrada nesta aliança."},404);
+    if(target.kingdom_id!==k.id&&!canModerateAllianceChat(member))return json({error:"Somente o autor ou a liderança pode excluir esta mensagem."},403);
+    const removed=await env.DB.batch([
+      env.DB.prepare(deleteAllianceChatSql).bind(messageId,member.alliance_id,k.id),
+      env.DB.prepare("DELETE FROM alliance_chat_reports WHERE message_id=? AND alliance_id=? AND changes()=1").bind(messageId,member.alliance_id)
+    ]);
+    if(removed[0]?.meta?.changes!==1)return json({error:"Mensagem indisponível ou sua permissão mudou."},409);
+  }else if(type==="alliance_war_declare"){
     const member=await env.DB.prepare("SELECT alliance_id,rank FROM alliance_members WHERE kingdom_id=?").bind(k.id).first();
     const targetTag=String(body.targetTag||"").trim().toUpperCase();
     if(!member||!["lider","co_lider","oficial"].includes(member.rank))return json({error:"Seu cargo não pode declarar guerra."},403);
@@ -2775,13 +2781,15 @@ async function handleFetch(request,env){
     }
   }
   if(url.pathname==="/api/vip-showcase"){
-if(request.method!=="GET")return json({error:"Método não permitido."},405);
-const limited=await rateLimitDecision(env,"vip-showcase-ip",request.headers.get("CF-Connecting-IP")||"unknown",60,60);
-if(limited)return limited;
-const showcase=vipShowcase();
-return json({purchaseAvailable:false,heroes:showcase.heroes,equipment:showcase.equipment});
-}
-if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
+    if(request.method!=="GET")return json({error:"Método não permitido."},405);
+    const limited=await rateLimitDecision(env,"vip-showcase-ip",request.headers.get("CF-Connecting-IP")||"unknown",60,60);
+    if(limited)return limited;
+    const showcase=vipShowcase();
+    const heroes=showcase.heroes.map(({name,title,skill,skillPower,vipTier,status})=>({name,title,skill,skillPower,vipTier,status}));
+    const equipment=showcase.equipment.map(({name,bonus,percentStats,vipTier,status})=>({name,bonus,percentStats,vipTier,status}));
+    return json({purchaseAvailable:false,heroes,equipment});
+  }
+  if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
   if(url.pathname.startsWith("/api/account/"))return await handlePlayerAccountRoute(request,env,{json,readBody,gameIdentity,rateLimitDecision});
   // Fail closed for NEW sales; existing signed provider webhooks still reconcile.
   if(env.COMMERCIAL_SALES_ENABLED!=="true"){
@@ -2846,7 +2854,7 @@ if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
       const levelPackPlayerId=env.LEVEL_PACKS_PUBLIC_ENABLED==="true"?null:request.headers.get("Authorization")?await gameIdentity(request,env):null;
       const levelPacksVisible=levelPacksEnabledForPlayer(env,levelPackPlayerId);
       const [skins,packages]=await Promise.all([
-        env.DB.prepare("SELECT id,name,price_brl,attack_bonus_percent,defense_bonus_percent FROM skins ORDER BY id LIMIT ?").bind(INITIAL_PAID_SKIN_LIMIT).all(),
+        env.DB.prepare(`SELECT id,name,price_brl,attack_bonus_percent,defense_bonus_percent FROM skins WHERE name IN (${PAID_SKIN_NAME_PLACEHOLDERS})`).bind(...PAID_CASTLE_SKIN_NAMES).all(),
         env.DB.prepare("SELECT id,name,price_brl,gems FROM vip_packages ORDER BY price_brl,name").all()
       ]);
       return json({skins:skins.results||[],packages:(packages.results||[]).filter(item=>(item.name!==MASTER_PACK_NAME||env.MASTER_PACK_ENABLED==="true")&&(!getLevelPackByName(item.name)||levelPacksVisible)).map(item=>{const levelPack=getLevelPackByName(item.name);return levelPack?{...item,levelPack:publicLevelPack(levelPack,env)}:item.name===MASTER_PACK_NAME?{...item,bonus:MASTER_PACK_BONUSES,oneTime:true}:isDailyPackage(item.name)?{...item,dailyLimitHours:DAILY_PACKAGE_COOLDOWN_HOURS}:item;}),skin_edition:"initial",skin_limit:INITIAL_PAID_SKIN_LIMIT,whatsapp:"+5547996531437"});
@@ -2950,17 +2958,21 @@ if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
     if(!env.SESSION_SECRET)return json({error:"Sessão indisponível."},503);
     const playerId=await gameIdentity(request,env);
     if(!playerId)return json({error:"Sessão do jogador inválida."},401);
-    const limited=await rateLimitDecision(env,"purchase-request-player",playerId,5,3600);
-    if(limited)return limited;
     const body=await readBody(request,8192);
     if(body.__bodyError)return json({error:"Solicitação inválida."},400);
     const kind=String(body.kind||""),itemId=Number(body.itemId),requestKey=String(body.requestKey||"");
     if(!Number.isSafeInteger(itemId)||itemId<1||!requestKey||!/^[a-zA-Z0-9_-]{12,64}$/.test(requestKey)||!["vip_package","skin"].includes(kind))return json({error:"Pacote ou solicitação inválida."},400);
+    const limited=await rateLimitDecision(env,"purchase-request-player",playerId,5,3600);
+    if(limited)return limited;
     const requestedPaymentMethod=String(body.paymentMethod||"mercadopago_link");
-    if(!["mercadopago_link","manual_whatsapp","pix"].includes(requestedPaymentMethod))return json({error:"Método de pagamento inválido."},400);
+    // Canais manuais/legados fora do caminho de venda: so checkout vinculado
+    // ao pedido (Mercado Pago) ou Pix com conciliacao bancaria (Nubank).
+    if(!["mercadopago_link","pix"].includes(requestedPaymentMethod))return json({error:"Método de pagamento inválido."},400);
+        if(body.ageConfirmed!==true||body.termsAccepted!==true)
+      return json({error:"Confirme a maioridade e aceite os termos de compra para concluir.",code:"AGE_CONFIRMATION_REQUIRED"},400);
     if(requestedPaymentMethod==="pix" && !nubankPixReady(env))return json({error:"O Pix Nubank ainda não está habilitado para pedidos.",code:"NUBANK_PIX_NOT_CONFIGURED"},503);
     if(requestedPaymentMethod==="mercadopago_link"&&(env.MP_PAYMENTS_ENABLED!=="true"||!env.MP_ACCESS_TOKEN||!env.MP_WEBHOOK_SECRET))return json({error:"O checkout Mercado Pago ainda não está habilitado para pedidos.",code:"MP_NOT_CONFIGURED"},503);
-    const paymentMethod=requestedPaymentMethod==="mercadopago_link"?"mercadopago_link":requestedPaymentMethod==="pix"?"pix":"manual";
+    const paymentMethod=requestedPaymentMethod;
     const paymentReference=null;
     const player=await env.DB.prepare("SELECT id,name,player_id FROM players WHERE player_id=?").bind(playerId).first();
     if(!player)return json({error:"Jogador não encontrado."},404);
@@ -2968,7 +2980,7 @@ if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
     if(!kingdom)return json({error:"Reino não encontrado."},404);
     const item=kind==="vip_package"
       ?await env.DB.prepare("SELECT id,name,price_brl,gems FROM vip_packages WHERE id=?").bind(itemId).first()
-      :await env.DB.prepare("SELECT id,name,price_brl FROM skins WHERE id=? AND id IN (SELECT id FROM skins ORDER BY id LIMIT ?)").bind(itemId,INITIAL_PAID_SKIN_LIMIT).first();
+      :await env.DB.prepare(`SELECT id,name,price_brl FROM skins WHERE id=? AND name IN (${PAID_SKIN_NAME_PLACEHOLDERS})`).bind(itemId,...PAID_CASTLE_SKIN_NAMES).first();
     if(!item)return json({error:kind==="skin"?"Esta skin está bloqueada para uma atualização futura.":"Produto não encontrado no catálogo."},404);
     const levelPack=kind==="vip_package"?getLevelPackByName(item.name):null;
     if(levelPack){
@@ -3036,12 +3048,12 @@ if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
     try{
       const statement=dailyPurchase
         ?env.DB.prepare(
-          "INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot) " +
-          "SELECT ?,?,?,?,?,?,'BRL',?,?,?,?,? WHERE NOT EXISTS (" +
+          "INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot,age_confirmed_at,terms_version) " +
+          "SELECT ?,?,?,?,?,?,'BRL',?,?,?,?,?,CURRENT_TIMESTAMP,'2026-12-10' WHERE NOT EXISTS (" +
           "SELECT 1 FROM purchase_requests WHERE player_id=? AND product_kind='vip_package' AND product_id=? " +
           "AND status='approved' AND COALESCE(reviewed_at,created_at)>=datetime('now','-24 hours'))"
         ).bind(player.id,kingdom.id,kind,item.id,item.name,chargedPriceBrl,Number(item.gems||0),paymentMethod,paymentReference,requestKey,promoSnapshotJson,player.id,item.id)
-        :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?,?)")
+        :env.DB.prepare("INSERT INTO purchase_requests(player_id,kingdom_id,product_kind,product_id,product_name,price_brl,currency,gems_amount,payment_method,payment_reference,request_key,price_snapshot,age_confirmed_at,terms_version) VALUES(?,?,?,?,?,?,'BRL',?,?,?,?,?,CURRENT_TIMESTAMP,'2026-12-10')")
           .bind(player.id,kingdom.id,kind,item.id,item.name,chargedPriceBrl,kind==="vip_package"?Number(item.gems||0):0,paymentMethod,paymentReference,requestKey,promoSnapshotJson);
       const inserted=await statement.run();
       if(dailyPurchase&&!inserted.meta?.changes)return json({error:"Este pacote já foi adquirido nas últimas 24 horas. Cada categoria pode ser comprada novamente após 24 horas do último pagamento confirmado.",code:"DAILY_PACKAGE_LIMIT"},409);
@@ -3061,7 +3073,7 @@ if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
       throw error;
     }
     const created=await env.DB.prepare("SELECT id,status,product_name,price_brl,currency,payment_method,payment_reference,created_at FROM purchase_requests WHERE player_id=? AND request_key=?").bind(player.id,requestKey).first();
-    return json({success:true,request:created,message:paymentMethod==="mercadopago_link"?"Pedido registrado. Finalize o pagamento no checkout seguro.":paymentMethod==="pix"?"Pedido Pix Nubank registrado e ainda não pago. Solicite cobrança no suporte e aguarde a conciliação bancária.":"Pedido registrado para conferência manual."},201);
+    return json({success:true,request:created,message:paymentMethod==="mercadopago_link"?"Pedido registrado. Finalize o pagamento no checkout seguro.":"Pedido Pix Nubank registrado e ainda não pago. Aguarde a conciliação bancária para a entrega."},201);
   }
   // Pacote de Boas-Vindas de Izzy + Aurora dos Fundadores (migração 0060).
   // Grátis, nunca vendido; elegibilidade e expiração no servidor.
@@ -3320,8 +3332,8 @@ if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
         if(wantsEntities){
           try{
             const indexed=await env.DB.prepare(
-              "SELECT d.entity_type,d.entity_key,d.title,d.subtitle,COALESCE((SELECT tag FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)), '') AS alliance_tag,COALESCE((SELECT terrain FROM world_territories WHERE id=CAST(d.entity_key AS INTEGER)), '') AS territory_terrain,COALESCE((SELECT power FROM kingdoms WHERE id=CAST(d.entity_key AS INTEGER)),0) AS power,COALESCE((SELECT a.tag FROM alliance_members am JOIN alliances a ON a.id=am.alliance_id WHERE am.kingdom_id=CAST(d.entity_key AS INTEGER)), '') AS kingdom_alliance_tag,COALESCE((SELECT level FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)),1) AS alliance_level,COALESCE((SELECT COUNT(*) FROM alliance_members WHERE alliance_id=CAST(d.entity_key AS INTEGER)),0) AS member_count,COALESCE((SELECT territory_count FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)),0) AS territory_count,f.rank AS search_rank FROM game_search_fts f JOIN game_search_documents d ON d.id=f.rowid WHERE game_search_fts MATCH ? AND (?='all' OR d.entity_type=?) AND (d.entity_type<>'kingdom' OR (CAST(d.entity_key AS INTEGER)<>COALESCE((SELECT k.id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?),-1))) AND (d.entity_type<>'skin' OR CAST(d.entity_key AS INTEGER) IN (SELECT id FROM skins ORDER BY id LIMIT ?)) ORDER BY f.rank LIMIT ?"
-            ).bind(ftsQuery,kind,entityType,playerId,INITIAL_PAID_SKIN_LIMIT,limit*4).all();
+              `SELECT d.entity_type,d.entity_key,d.title,d.subtitle,COALESCE((SELECT tag FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)), '') AS alliance_tag,COALESCE((SELECT terrain FROM world_territories WHERE id=CAST(d.entity_key AS INTEGER)), '') AS territory_terrain,COALESCE((SELECT power FROM kingdoms WHERE id=CAST(d.entity_key AS INTEGER)),0) AS power,COALESCE((SELECT a.tag FROM alliance_members am JOIN alliances a ON a.id=am.alliance_id WHERE am.kingdom_id=CAST(d.entity_key AS INTEGER)), '') AS kingdom_alliance_tag,COALESCE((SELECT level FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)),1) AS alliance_level,COALESCE((SELECT COUNT(*) FROM alliance_members WHERE alliance_id=CAST(d.entity_key AS INTEGER)),0) AS member_count,COALESCE((SELECT territory_count FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)),0) AS territory_count,f.rank AS search_rank FROM game_search_fts f JOIN game_search_documents d ON d.id=f.rowid WHERE game_search_fts MATCH ? AND (?='all' OR d.entity_type=?) AND (d.entity_type<>'kingdom' OR (CAST(d.entity_key AS INTEGER)<>COALESCE((SELECT k.id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?),-1))) AND (d.entity_type<>'skin' OR CAST(d.entity_key AS INTEGER) IN (SELECT id FROM skins WHERE name IN (${PAID_SKIN_NAME_PLACEHOLDERS}))) ORDER BY f.rank LIMIT ?`
+            ).bind(ftsQuery,kind,entityType,playerId,...PAID_CASTLE_SKIN_NAMES,limit*4).all();
             if((indexed.results||[]).length)usedFts=true;
             for(const row of indexed.results||[]){
               if(row.entity_type==="kingdom")addResult({type:"kingdom",name:row.title,power:Number(row.power||0),allianceTag:row.kingdom_alliance_tag||""},row.search_rank);
@@ -3333,8 +3345,8 @@ if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
           if(queryLength>=3){
             try{
               const partial=await env.DB.prepare(
-                "SELECT d.entity_type,d.entity_key,d.title,d.subtitle,COALESCE((SELECT tag FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)), '') AS alliance_tag,COALESCE((SELECT terrain FROM world_territories WHERE id=CAST(d.entity_key AS INTEGER)), '') AS territory_terrain,COALESCE((SELECT power FROM kingdoms WHERE id=CAST(d.entity_key AS INTEGER)),0) AS power,COALESCE((SELECT a.tag FROM alliance_members am JOIN alliances a ON a.id=am.alliance_id WHERE am.kingdom_id=CAST(d.entity_key AS INTEGER)), '') AS kingdom_alliance_tag,COALESCE((SELECT level FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)),1) AS alliance_level,COALESCE((SELECT COUNT(*) FROM alliance_members WHERE alliance_id=CAST(d.entity_key AS INTEGER)),0) AS member_count,COALESCE((SELECT territory_count FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)),0) AS territory_count,s.rank AS search_rank FROM game_search_substring_fts s JOIN game_search_documents d ON d.id=s.rowid WHERE game_search_substring_fts MATCH ? AND (?='all' OR d.entity_type=?) AND (d.entity_type<>'kingdom' OR (CAST(d.entity_key AS INTEGER)<>COALESCE((SELECT k.id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?),-1))) AND (d.entity_type<>'skin' OR CAST(d.entity_key AS INTEGER) IN (SELECT id FROM skins ORDER BY id LIMIT ?)) ORDER BY s.rank LIMIT ?"
-              ).bind(substringQuery,kind,entityType,playerId,INITIAL_PAID_SKIN_LIMIT,limit*4).all();
+                `SELECT d.entity_type,d.entity_key,d.title,d.subtitle,COALESCE((SELECT tag FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)), '') AS alliance_tag,COALESCE((SELECT terrain FROM world_territories WHERE id=CAST(d.entity_key AS INTEGER)), '') AS territory_terrain,COALESCE((SELECT power FROM kingdoms WHERE id=CAST(d.entity_key AS INTEGER)),0) AS power,COALESCE((SELECT a.tag FROM alliance_members am JOIN alliances a ON a.id=am.alliance_id WHERE am.kingdom_id=CAST(d.entity_key AS INTEGER)), '') AS kingdom_alliance_tag,COALESCE((SELECT level FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)),1) AS alliance_level,COALESCE((SELECT COUNT(*) FROM alliance_members WHERE alliance_id=CAST(d.entity_key AS INTEGER)),0) AS member_count,COALESCE((SELECT territory_count FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)),0) AS territory_count,s.rank AS search_rank FROM game_search_substring_fts s JOIN game_search_documents d ON d.id=s.rowid WHERE game_search_substring_fts MATCH ? AND (?='all' OR d.entity_type=?) AND (d.entity_type<>'kingdom' OR (CAST(d.entity_key AS INTEGER)<>COALESCE((SELECT k.id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?),-1))) AND (d.entity_type<>'skin' OR CAST(d.entity_key AS INTEGER) IN (SELECT id FROM skins WHERE name IN (${PAID_SKIN_NAME_PLACEHOLDERS}))) ORDER BY s.rank LIMIT ?`
+              ).bind(substringQuery,kind,entityType,playerId,...PAID_CASTLE_SKIN_NAMES,limit*4).all();
               entitySubstringAvailable=true;
               if((partial.results||[]).length)usedFts=true;
               for(const row of partial.results||[]){
@@ -3350,8 +3362,8 @@ if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
           if(fuzzyQuery){
             try{
               const fuzzy=await env.DB.prepare(
-                "SELECT d.entity_type,d.entity_key,d.title,d.subtitle,COALESCE((SELECT tag FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)), '') AS alliance_tag,COALESCE((SELECT terrain FROM world_territories WHERE id=CAST(d.entity_key AS INTEGER)), '') AS territory_terrain,COALESCE((SELECT power FROM kingdoms WHERE id=CAST(d.entity_key AS INTEGER)),0) AS power,COALESCE((SELECT a.tag FROM alliance_members am JOIN alliances a ON a.id=am.alliance_id WHERE am.kingdom_id=CAST(d.entity_key AS INTEGER)), '') AS kingdom_alliance_tag,COALESCE((SELECT level FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)),1) AS alliance_level,COALESCE((SELECT COUNT(*) FROM alliance_members WHERE alliance_id=CAST(d.entity_key AS INTEGER)),0) AS member_count,COALESCE((SELECT territory_count FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)),0) AS territory_count,s.rank AS search_rank FROM game_search_substring_fts s JOIN game_search_documents d ON d.id=s.rowid WHERE game_search_substring_fts MATCH ? AND (?='all' OR d.entity_type=?) AND (d.entity_type<>'kingdom' OR (CAST(d.entity_key AS INTEGER)<>COALESCE((SELECT k.id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?),-1))) AND (d.entity_type<>'skin' OR CAST(d.entity_key AS INTEGER) IN (SELECT id FROM skins ORDER BY id LIMIT ?)) ORDER BY s.rank LIMIT ?"
-              ).bind(fuzzyQuery,kind,entityType,playerId,INITIAL_PAID_SKIN_LIMIT,Math.min(160,limit*8)).all();
+                `SELECT d.entity_type,d.entity_key,d.title,d.subtitle,COALESCE((SELECT tag FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)), '') AS alliance_tag,COALESCE((SELECT terrain FROM world_territories WHERE id=CAST(d.entity_key AS INTEGER)), '') AS territory_terrain,COALESCE((SELECT power FROM kingdoms WHERE id=CAST(d.entity_key AS INTEGER)),0) AS power,COALESCE((SELECT a.tag FROM alliance_members am JOIN alliances a ON a.id=am.alliance_id WHERE am.kingdom_id=CAST(d.entity_key AS INTEGER)), '') AS kingdom_alliance_tag,COALESCE((SELECT level FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)),1) AS alliance_level,COALESCE((SELECT COUNT(*) FROM alliance_members WHERE alliance_id=CAST(d.entity_key AS INTEGER)),0) AS member_count,COALESCE((SELECT territory_count FROM alliances WHERE id=CAST(d.entity_key AS INTEGER)),0) AS territory_count,s.rank AS search_rank FROM game_search_substring_fts s JOIN game_search_documents d ON d.id=s.rowid WHERE game_search_substring_fts MATCH ? AND (?='all' OR d.entity_type=?) AND (d.entity_type<>'kingdom' OR (CAST(d.entity_key AS INTEGER)<>COALESCE((SELECT k.id FROM kingdoms k JOIN players p ON p.id=k.player_id WHERE p.player_id=?),-1))) AND (d.entity_type<>'skin' OR CAST(d.entity_key AS INTEGER) IN (SELECT id FROM skins WHERE name IN (${PAID_SKIN_NAME_PLACEHOLDERS}))) ORDER BY s.rank LIMIT ?`
+              ).bind(fuzzyQuery,kind,entityType,playerId,...PAID_CASTLE_SKIN_NAMES,Math.min(160,limit*8)).all();
               if((fuzzy.results||[]).length)usedFts=true;
               for(const row of fuzzy.results||[]){
                 if(row.entity_type==="kingdom")addResult({type:"kingdom",name:row.title,power:Number(row.power||0),allianceTag:row.kingdom_alliance_tag||""},row.search_rank,true);
@@ -3377,7 +3389,7 @@ if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
               for(const row of rows.results||[])addResult({type:"territory",name:row.name,terrain:row.terrain});
             }
           if((kind==="all"||kind==="skins")&&(!hasType("skin")||!entitySubstringAvailable||needsShortUnicodeFallback)){
-              const rows=await env.DB.prepare("SELECT name FROM skins WHERE id IN (SELECT id FROM skins ORDER BY id LIMIT ?) AND name LIKE ? ESCAPE '!' COLLATE NOCASE ORDER BY id LIMIT ?").bind(INITIAL_PAID_SKIN_LIMIT,pattern,categoryLimit).all();
+              const rows=await env.DB.prepare(`SELECT name FROM skins WHERE name IN (${PAID_SKIN_NAME_PLACEHOLDERS}) AND name LIKE ? ESCAPE '!' COLLATE NOCASE ORDER BY id LIMIT ?`).bind(...PAID_CASTLE_SKIN_NAMES,pattern,categoryLimit).all();
               for(const row of rows.results||[])addResult({type:"skin",name:row.name,description:"Skin cosmética"});
             }
         }
@@ -3585,7 +3597,8 @@ if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
     }
     if(url.pathname==="/api/admin/purchase-requests"){
       const rows=await env.DB.prepare("SELECT r.id,r.product_kind,r.product_name,r.price_brl,r.currency,r.gems_amount,r.payment_method,r.payment_reference,r.mp_order_id,r.mp_payment_status,r.status,r.created_at,p.player_id,p.name AS player_name,k.kingdom_name FROM purchase_requests r JOIN players p ON p.id=r.player_id JOIN kingdoms k ON k.id=r.kingdom_id WHERE r.status='pending' ORDER BY r.created_at ASC LIMIT 100").all();
-      return json({requests:rows.results||[]});
+      const reversals=await env.DB.prepare("SELECT id,provider_order_id,request_id,support_order_id,kind,amount_cents,gems_debited,gems_shortfall,status_detail,created_at,revoked_at FROM payment_reversals ORDER BY created_at DESC LIMIT 100").all().then(res=>res.results||[]).catch(()=>[]);
+    return json({requests:rows.results||[],reversals});
     }
     if(url.pathname==="/api/admin/purchase-requests/review"){
       const id=Number(body.requestId),decision=String(body.decision||"");
@@ -3661,7 +3674,7 @@ if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
     if(url.pathname==="/api/admin/unlock-skin"){
       const id=String(body.playerId||"").trim(),name=String(body.skin||"").trim();if(!id||!name)return json({error:"Informe o ID do jogador e a skin."},400);
       const player=await env.DB.prepare("SELECT id FROM players WHERE player_id=?").bind(id).first();if(!player)return json({error:"Jogador não encontrado."},404);
-      const skin=await env.DB.prepare("SELECT id FROM skins WHERE name=? AND id IN (SELECT id FROM skins ORDER BY id LIMIT ?)").bind(name,INITIAL_PAID_SKIN_LIMIT).first();if(!skin)return json({error:"Skin não cadastrada ou bloqueada na edição inicial."},404);
+      const skin=await env.DB.prepare(`SELECT id FROM skins WHERE name=? AND name IN (${PAID_SKIN_NAME_PLACEHOLDERS})`).bind(name,...PAID_CASTLE_SKIN_NAMES).first();if(!skin)return json({error:"Skin não cadastrada ou bloqueada na edição inicial."},404);
       await env.DB.prepare("INSERT OR IGNORE INTO player_skins(player_id,skin_id) VALUES(?,?)").bind(player.id,skin.id).run();return json({success:true,message:"Skin liberada para o jogador."});
     }
     if(url.pathname==="/api/admin/vip-packages"){

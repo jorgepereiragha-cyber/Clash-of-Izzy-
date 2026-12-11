@@ -293,6 +293,15 @@
         count.textContent=equippedCount+"/"+totalPieces;
         header.append(emblem,heading,count);
 
+        if(typeof set.art==="string"&&set.art.startsWith("/assets/art/skins/")&&set.art.endsWith(".webp")){
+          const setArt=document.createElement("img");
+          setArt.className="pantheon-set-art";
+          setArt.src=set.art;
+          setArt.alt="Arte oficial do conjunto "+(set.name||"")+" do Clash of Izzy Oficial";
+          setArt.loading="lazy";setArt.decoding="async";
+          setArt.addEventListener("error",()=>setArt.remove(),{once:true});
+          card.append(setArt);
+        }
         const description=document.createElement("p");
         description.className="pantheon-set-description";
         description.textContent=set.description||"Cinco peças ancestrais formam este conjunto.";
@@ -380,6 +389,24 @@
         card.append(header,description,progress,milestones,nextLine,activeBonus,items);
         root.append(card);
       }
+    }
+    const founder=cosmetics.founderSeal;
+    if(founder&&typeof founder.art==="string"&&founder.art.startsWith("/assets/art/skins/")){
+      const founderCard=document.createElement("article");
+      founderCard.className="pantheon-set-card founder-skin-card";
+      const founderArt=document.createElement("img");
+      founderArt.className="pantheon-set-art";
+      founderArt.src=founder.art;
+      founderArt.alt="Aurora dos Fundadores — arte oficial do Clash of Izzy Oficial";
+      founderArt.loading="lazy";founderArt.decoding="async";
+      founderArt.addEventListener("error",()=>founderArt.remove(),{once:true});
+      const founderTitle=document.createElement("h3");
+      founderTitle.textContent="🌅 "+(founder.name||"Aurora dos Fundadores")+" · Fundador nº "+fmt(founder.serial);
+      const founderNote=document.createElement("p");
+      founderNote.className="pantheon-set-description";
+      founderNote.textContent=founder.active?"Pele premium de fundador ativa. O selo é permanente.":"O período da pele premium terminou. O selo de fundador é permanente.";
+      founderCard.append(founderArt,founderTitle,founderNote);
+      root.prepend(founderCard);
     }
     const summary=$("pantheon-set-bonus-summary");
     if(summary)summary.textContent="Bônus combinados em combate: "+describeSkinBonuses(cosmetics.skinSetBonuses||{});
@@ -576,6 +603,29 @@
       });
       const details=document.createElement("div");
       details.append(copy,button);
+      const inspect=document.createElement("button");
+      inspect.type="button";inspect.className="hero-roster-inspect";
+      inspect.textContent="Ver ficha do herói";
+      inspect.addEventListener("click",()=>{
+        if(typeof HTMLDialogElement==="undefined"||!HTMLDialogElement.prototype.showModal)return;
+        const dialog=document.createElement("dialog");
+        dialog.className="hero-detail-dialog";
+        dialog.setAttribute("aria-label","Ficha: "+name.textContent);
+        if(card.dataset.heroRarity)dialog.dataset.heroRarity=card.dataset.heroRarity;
+        const close=document.createElement("button");
+        close.type="button";close.className="hero-detail-close";close.textContent="Fechar ficha";
+        const artwork=portrait.cloneNode(true);
+        const info=copy.cloneNode(true);
+        // Ficha somente leitura: nunca duplicar ações, IDs ou eventos da coleção.
+        info.querySelectorAll("button,input,select,textarea,a").forEach(node=>node.remove());
+        for(const element of [artwork,info,...artwork.querySelectorAll("[id]"),...info.querySelectorAll("[id]")])element.removeAttribute("id");
+        dialog.append(close,artwork,info);
+        close.addEventListener("click",()=>dialog.close());
+        dialog.addEventListener("close",()=>{dialog.remove();if(inspect.isConnected)inspect.focus();},{once:true});
+        document.body.append(dialog);
+        try{dialog.showModal();close.focus();}catch{dialog.remove();inspect.focus();}
+      });
+      if(typeof HTMLDialogElement!=="undefined"&&HTMLDialogElement.prototype.showModal)details.append(inspect);
       card.append(portrait,details);
       root.append(card);
     }

@@ -47,11 +47,12 @@ test("chat: filtro no servidor, denúncia e exclusão por liderança", async () 
 test("perfil revisado do Preview inclui a migração 0072 como último candidato", async () => {
   const migrationFiles = await readdir(new URL("../migrations/", import.meta.url));
   const expected = canonicalHistory(migrationFiles);
-  assert.equal(expected.at(-2), "0070_march_hero_snapshot.sql");
+  assert.equal(expected.at(-3), "0070_march_hero_snapshot.sql");
+  assert.equal(expected.at(-2), "0071_store_reversals_age_gate.sql");
   assert.equal(expected.at(-1), "0072_alliance_chat_reports.sql");
   const profile = await read(".github/scripts/d1_preview_candidate_schema.py");
   assert.match(profile, /CHAT_REPORTS_MIGRATION = "0072_alliance_chat_reports\.sql"/);
-  assert.match(profile, /CANDIDATE_WITH_CHAT_REPORTS = \(\*CANDIDATE_WITH_HERO_FREEZE, CHAT_REPORTS_MIGRATION\)/);
+  assert.match(profile, /CANDIDATE_WITH_CHAT_REPORTS = \(\*CANDIDATE_WITH_STORE_REVERSALS, CHAT_REPORTS_MIGRATION\)/);
   assert.match(profile, /candidate-before-chat-reports/);
 });
 

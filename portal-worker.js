@@ -2,7 +2,7 @@
 // Deploy separado do Worker principal que atende o aplicativo Android.
 // Canonical asset allowlist, shared with the CI and protected deployment audit.
 export const PORTAL_ASSET_PATHS = Object.freeze([
-  "/portal.html", "/apoie.html", "/favicon.svg",
+  "/portal.html", "/apoie.html", "/termos.html", "/reembolso.html", "/privacidade.html", "/favicon.svg",
   "/styles/coi-theme.css", "/assets/brand/royal-king.webp",
   "/assets/art/izzy-banner-loja-vip-herois.webp",
   "/assets/art/heroes/izzy-arthelion-aurendal.webp", "/assets/art/heroes/izzy-meridran-astrolume.webp",
