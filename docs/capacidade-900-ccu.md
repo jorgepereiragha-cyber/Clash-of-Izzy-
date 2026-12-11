@@ -1,4 +1,12 @@
-# Prova de capacidade 900 CCU — base do gerador e ficha de decisão
+# Prova de capacidade 900 CCU — diagnóstico opcional (não é mais gate)
+
+> Decisão do proprietário em 11/12/2026 (issue #794): a exigência de 900
+> jogadores simultâneos e qualquer quantidade mínima foram retiradas da
+> liberação. O gate vigente é estabilidade de 24h sem mínimo, banco íntegro
+> e zero duplicação (`scripts/stability-evidence-gate.mjs`). Este documento
+> e o gerador permanecem apenas como diagnóstico opcional de capacidade.
+
+**Ensaio de capacidade opcional.** Desde 11/12/2026, esta prova não bloqueia a liberação. A [qualificação vigente](qualification-release-20261208.md) exige 24 horas de estabilidade sem mínimo de jogadores.
 
 Estado: gerador implementado e testado localmente
 (`scripts/capacity-load-generator.mjs`, `tests/capacity-load-generator.test.js`).

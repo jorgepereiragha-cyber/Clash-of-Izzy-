@@ -2431,7 +2431,7 @@ async function angelDeathEventAttack(env,playerId,body,now=new Date()){
     if(quantity===0)continue;
     const row=available.get(key);
     if(!row||quantity>Number(row.quantity))return json({error:"Seu exército mudou. Atualize a página antes de atacar."},409);
-    selected.push({...row,quantity});
+    selected.push({...row,quantity,availableQuantity:Number(row.quantity)});
     total+=quantity;
   }
   if(!selected.length)return json({error:"Selecione pelo menos uma tropa."},400);
@@ -2467,23 +2467,44 @@ async function angelDeathEventAttack(env,playerId,body,now=new Date()){
     snapshot[key]={quantity:row.quantity,loss:Number(simulation.losses[key]||0)};
   }
   const snapshotJson=JSON.stringify(snapshot),expectedRows=selected.length;
+  // Replay compares requested quantities. The SQL guard compares the full stacks we read.
+  const expectedStacksJson=JSON.stringify(Object.fromEntries(
+    selected.map(row=>[row.unit_type+"_"+row.tier,{quantity:row.availableQuantity}])
+  ));
   const previousBattleToken=battleState?.battle_token??"",battleToken=crypto.randomUUID();
-  const troopUpdate=env.DB.prepare("UPDATE army_units SET quantity=quantity-CAST(json_extract((SELECT value FROM json_each(?) WHERE key=army_units.unit_type||'_'||army_units.tier),'$.loss') AS INTEGER) WHERE kingdom_id=? AND quantity>0 AND EXISTS(SELECT 1 FROM json_each(?) AS selected WHERE selected.key=army_units.unit_type||'_'||army_units.tier) AND (SELECT COUNT(*) FROM json_each(?) AS requested JOIN army_units AS current ON current.kingdom_id=? AND current.unit_type||'_'||current.tier=requested.key AND current.quantity=CAST(json_extract(requested.value,'$.quantity') AS INTEGER))=? AND EXISTS(SELECT 1 FROM kingdoms WHERE id=? AND battle_token=?) AND EXISTS(SELECT 1 FROM world_events WHERE id=? AND status='active' AND boss_hp_remaining>0 AND starts_at<=? AND ends_at>?)")
-    .bind(snapshotJson,kingdom.id,snapshotJson,snapshotJson,kingdom.id,expectedRows,kingdom.id,battleToken,event.id,instant,instant);
+  const troopUpdate=env.DB.prepare("UPDATE army_units SET quantity=quantity-CAST(json_extract((SELECT value FROM json_each(?) WHERE key=army_units.unit_type||'_'||army_units.tier),'$.loss') AS INTEGER) WHERE kingdom_id=? AND quantity>0 AND EXISTS(SELECT 1 FROM json_each(?) AS selected WHERE selected.key=army_units.unit_type||'_'||army_units.tier) AND (SELECT COUNT(*) FROM json_each(?) AS requested JOIN army_units AS current ON current.kingdom_id=? AND current.unit_type||'_'||current.tier=requested.key AND current.quantity=CAST(json_extract(requested.value,'$.quantity') AS INTEGER))=? AND EXISTS(SELECT 1 FROM kingdoms WHERE id=? AND battle_token=?) AND EXISTS(SELECT 1 FROM world_events WHERE id=? AND status='active' AND boss_hp_remaining>0 AND starts_at<=? AND ends_at>?) AND NOT EXISTS(SELECT 1 FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?)")
+    .bind(snapshotJson,kingdom.id,snapshotJson,expectedStacksJson,kingdom.id,expectedRows,kingdom.id,battleToken,event.id,instant,instant,event.id,kingdom.id,requestId);
   const statements=[
-    env.DB.prepare("UPDATE kingdoms SET battle_token=? WHERE id=? AND COALESCE(battle_token,'')=COALESCE(?, '')").bind(battleToken,kingdom.id,previousBattleToken),
+    // Receipt absence is rechecked inside the batch: a request that read a
+    // fresh token after a concurrent duplicate committed must not debit
+    // troops or violate the receipt UNIQUE constraint; it replays instead.
+    env.DB.prepare("UPDATE kingdoms SET battle_token=? WHERE id=? AND COALESCE(battle_token,'')=COALESCE(?, '') AND NOT EXISTS(SELECT 1 FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?)").bind(battleToken,kingdom.id,previousBattleToken,event.id,kingdom.id,requestId),
     troopUpdate,
     env.DB.prepare("INSERT INTO world_event_attacks(event_id,kingdom_id,request_id,damage,score,troop_losses_json) SELECT ?,?,?,MIN(?,boss_hp_remaining),MIN(?,boss_hp_remaining),? FROM world_events WHERE id=? AND status='active' AND boss_hp_remaining>0 AND starts_at<=? AND ends_at>? AND changes()=? AND EXISTS(SELECT 1 FROM kingdoms WHERE id=? AND battle_token=?)")
       .bind(event.id,kingdom.id,requestId,simulation.damage,simulation.damage,snapshotJson,event.id,instant,instant,expectedRows,kingdom.id,battleToken),
-    env.DB.prepare("UPDATE world_events SET boss_hp_remaining=MAX(0,boss_hp_remaining-(SELECT damage FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?)),boss_defeated_at=CASE WHEN boss_hp_remaining<=(SELECT damage FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?) THEN COALESCE(boss_defeated_at,?) ELSE boss_defeated_at END WHERE id=? AND EXISTS(SELECT 1 FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?)")
+    // changes()=1 ties settlement to the receipt inserted by the previous
+    // statement. A concurrent duplicate that lost the token CAS inserts no
+    // receipt, so it must not settle the winner's receipt a second time.
+    env.DB.prepare("UPDATE world_events SET boss_hp_remaining=MAX(0,boss_hp_remaining-(SELECT damage FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?)),boss_defeated_at=CASE WHEN boss_hp_remaining<=(SELECT damage FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?) THEN COALESCE(boss_defeated_at,?) ELSE boss_defeated_at END WHERE id=? AND changes()=1 AND EXISTS(SELECT 1 FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?)")
       .bind(event.id,kingdom.id,requestId,event.id,kingdom.id,requestId,instant,event.id,event.id,kingdom.id,requestId),
-    env.DB.prepare("INSERT OR IGNORE INTO world_event_participants(event_id,kingdom_id,first_attack_at,last_attack_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?)")
-      .bind(event.id,kingdom.id,instant,instant,event.id,kingdom.id,requestId),
-    env.DB.prepare("UPDATE world_event_participants SET score=score+(SELECT score FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?),damage=damage+(SELECT damage FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?),attacks=attacks+1,troops_lost=troops_lost+?,last_attack_at=? WHERE event_id=? AND kingdom_id=? AND EXISTS(SELECT 1 FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?)")
-      .bind(event.id,kingdom.id,requestId,event.id,kingdom.id,requestId,simulation.troopsLost,instant,event.id,kingdom.id,event.id,kingdom.id,requestId)
+    env.DB.prepare("INSERT INTO world_event_participants(event_id,kingdom_id,score,damage,attacks,troops_lost,first_attack_at,last_attack_at) SELECT ?,?,(SELECT score FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?),(SELECT damage FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?),1,?,?,? WHERE changes()=1 AND EXISTS(SELECT 1 FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?) ON CONFLICT(event_id,kingdom_id) DO UPDATE SET score=score+excluded.score,damage=damage+excluded.damage,attacks=attacks+1,troops_lost=troops_lost+excluded.troops_lost,last_attack_at=excluded.last_attack_at")
+      .bind(event.id,kingdom.id,event.id,kingdom.id,requestId,event.id,kingdom.id,requestId,simulation.troopsLost,instant,instant,event.id,kingdom.id,requestId)
   ];
   const result=await env.DB.batch(statements);
-  if(!result[2]?.meta?.changes)return json({error:"O exército mudou, o chefe foi derrotado ou outro ataque foi processado. Atualize e tente novamente."},409);
+  if(!result[2]?.meta?.changes){
+    // A concurrent request with the same id may have committed first. Replay
+    // its receipt instead of reporting a conflict for an attack that landed.
+    const raced=await env.DB.prepare("SELECT damage,score,troop_losses_json FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?")
+      .bind(event.id,kingdom.id,requestId).first();
+    if(raced){
+      const racedSnapshot=JSON.parse(raced.troop_losses_json||"{}");
+      if(!sameAngelDeathAttackUnits(racedSnapshot,body.units))
+        return json({error:"Este identificador pertence a um ataque anterior com outras tropas. Reenvie a composição original antes de iniciar um novo ataque.",code:"EVENT_ATTACK_PAYLOAD_MISMATCH"},409);
+      const losses=Object.fromEntries(Object.entries(racedSnapshot).map(([key,value])=>[key,Number(value?.loss||0)]));
+      return json({success:true,duplicate:true,damage:Number(raced.damage||0),score:Number(raced.score||0),losses,troopsLost:Object.values(losses).reduce((sum,value)=>sum+value,0)});
+    }
+    return json({error:"O exército mudou, o chefe foi derrotado ou outro ataque foi processado. Atualize e tente novamente."},409);
+  }
   const [updated,attackRecord]=await Promise.all([
     env.DB.prepare("SELECT boss_hp_remaining FROM world_events WHERE id=?").bind(event.id).first(),
     env.DB.prepare("SELECT damage,score FROM world_event_attacks WHERE event_id=? AND kingdom_id=? AND request_id=?").bind(event.id,kingdom.id,requestId).first()

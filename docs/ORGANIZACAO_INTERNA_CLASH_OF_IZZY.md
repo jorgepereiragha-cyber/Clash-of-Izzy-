@@ -15,7 +15,7 @@
 
 ## Critério de conclusão
 
-Para cada exclusão ou migração: registrar consumidor, referências, razão, diff, teste de regressão e rollback. Verificar CI do SHA exato, Preview isolado, caches, duas contas com coleta 5M e replay, D1, 900 CCU/24h, p95 ≤ 300 ms, erro < 0,1% e Android físico ≥ 30 FPS. Comercial continua desligado. Código aprovado em CI não equivale a deploy ou homologação remota.
+Para cada exclusão ou migração: registrar consumidor, referências, razão, diff, teste de regressão e rollback. Verificar CI do SHA exato, Preview isolado, caches, duas contas com coleta 5M e replay, D1, 24h de estabilidade sem mínimo de jogadores, p95 ≤ 300 ms, erro < 0,1% e Android físico ≥ 30 FPS. Comercial continua desligado. Código aprovado em CI não equivale a deploy ou homologação remota.
 
 A auditoria inicial de inventário não equivale a uma prova de ausência de referências dinâmicas. Contratos legados restantes devem ser migrados com compatibilidade explícita, nunca substituídos globalmente por texto.
 

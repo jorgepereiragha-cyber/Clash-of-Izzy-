@@ -25,7 +25,10 @@ export default {
     }
     if (url.pathname === "/" || url.pathname === "/index.html") {
       const target = new URL("/portal.html", url);
-      target.search = url.search; // Preservar parâmetros UTM das campanhas.
+      target.search = url.search;
+      for (const key of [...target.searchParams.keys()]) {
+        if (/^utm_/i.test(key)) target.searchParams.delete(key);
+      }
       return new Response(null, {
         status: 302,
         headers: { ...publicHeaders, "Location": target.toString() }
