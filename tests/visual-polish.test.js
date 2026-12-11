@@ -38,3 +38,18 @@ test("aperfeiçoamento não altera índices, atributos de combate ou integridade
  assert.ok((portrait.match(/<symbol\b/g)||[]).length>=70);
  assert.doesNotMatch(styles,/display\s*:\s*none\s*!important/);
 });
+
+test("vitrine premium usa arte local e preserva apresentação responsiva",async()=>{
+ const [styles,market,equipment]=await Promise.all([
+  read("styles/visual-polish.css"),read("market.html"),read("equipment-ui.html")
+ ]);
+ for(const html of [market,equipment]) assert.match(html,/href="\/styles\/visual-polish\.css"/);
+ assert.match(styles,/#vip-shop\s+\.section-heading\s*\{/);
+ assert.match(styles,/#vip-catalog\s+\.vip-showcase-card\s*\{/);
+ assert.match(styles,/\.mobile-equipment-container\s+\.hero-roster-card\s+\.hero-roster-portrait\s*\{/);
+ assert.match(styles,/@media\(max-width:440px\)/);
+ const art=await readFile(new URL("../assets/art/izzy-banner-loja-vip-herois.webp",import.meta.url));
+ assert.equal(art.subarray(0,4).toString(),"RIFF");
+ assert.equal(art.subarray(8,12).toString(),"WEBP");
+ assert.match(market,/id="vip-catalog"/);
+});

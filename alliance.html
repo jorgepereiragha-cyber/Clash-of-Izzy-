@@ -114,10 +114,17 @@ document.querySelectorAll("[data-accept]").forEach(b=>b.addEventListener("click"
 $("createForm").addEventListener("submit",e=>{e.preventDefault();act({type:"alliance_create",name:$("newName").value,tag:$("newTag").value})});
 $("joinForm").addEventListener("submit",e=>{e.preventDefault();act({type:"alliance_join",tag:$("joinTag").value})});
 function paintAllianceChat(allianceId,rows){
- const key=JSON.stringify([allianceId,rows.map(m=>[m.id,m.kingdom_name,m.message,m.created_at])]);
+ const key=JSON.stringify([allianceId,state?.alliance?.rank,state?.kingdom?.id,rows.map(m=>[m.id,m.kingdom_name,m.message,m.created_at])]);
  if(key===chatFeedKey)return;
  chatFeedKey=key;
- $("chat").innerHTML=rows.map(m=>'<div class="message"><b>'+esc(m.kingdom_name)+'</b><div>'+esc(m.message)+'</div><small>'+esc(m.created_at)+'</small></div>').join("")||'<p class="muted">O chat ainda está vazio. Dê as boas-vindas aos aliados!</p>';
+ const leadership=["lider","co_lider","oficial"].includes(state?.alliance?.rank);
+ $("chat").innerHTML=rows.map(m=>{
+  const mine=Number(m.kingdom_id)===Number(state?.kingdom?.id);
+  const tools='<span class="row">'+(mine?"":'<button data-chat-report="'+Number(m.id)+'">Denunciar</button>')+((mine||leadership)?'<button data-chat-delete="'+Number(m.id)+'">Excluir</button>':"")+"</span>";
+  return '<div class="message"><b>'+esc(m.kingdom_name)+'</b><div>'+esc(m.message)+'</div><small>'+esc(m.created_at)+'</small>'+tools+'</div>';
+ }).join("")||'<p class="muted">O chat ainda está vazio. Dê as boas-vindas aos aliados!</p>';
+ document.querySelectorAll("[data-chat-report]").forEach(b=>b.addEventListener("click",()=>act({type:"alliance_chat_report",messageId:Number(b.dataset.chatReport)})));
+ document.querySelectorAll("[data-chat-delete]").forEach(b=>b.addEventListener("click",()=>{if(confirm("Excluir esta mensagem do chat?"))act({type:"alliance_chat_delete",messageId:Number(b.dataset.chatDelete)});}));
 }
 async function refreshAllianceChat(){
  const alliance=state?.alliance;

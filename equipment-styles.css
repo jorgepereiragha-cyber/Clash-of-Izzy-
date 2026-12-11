@@ -192,6 +192,7 @@
 .pantheon-set-heading h3{margin:0;color:#fff0ca;font-size:15px;line-height:1.25}
 .pantheon-set-heading p{margin:4px 0 0;color:#bac9d9;font-size:11px;line-height:1.35}
 .pantheon-set-count{color:#ffe0a0;font-variant-numeric:tabular-nums;font-size:14px}
+.pantheon-set-art{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin:10px 0 2px;border:1px solid var(--pantheon-accent,#b99556)}
 .pantheon-set-description{margin:9px 0;color:#ccd7e2;font-size:12px;line-height:1.45}
 .pantheon-set-progress{height:7px;margin:9px 0 8px;overflow:hidden;border-radius:99px;background:#08121f;border:1px solid #43546a}
 .pantheon-set-progress span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--pantheon-accent,#b99556),#fff0b4);transition:width .2s ease}

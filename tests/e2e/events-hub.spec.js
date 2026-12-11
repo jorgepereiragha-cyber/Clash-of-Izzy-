@@ -30,7 +30,15 @@ test("hub de oito eventos funciona em viewport Android estreito e identifica pr�
 
   await page.goto("/events.html");
   await expect(page.locator("#worldEventGrid .world-event-card")).toHaveCount(8);
-  await expect(page.locator('[data-event-key="festa_luzes_inverno"]')).toBeVisible();
+  const plannedGroup = page.locator("#worldEventGrid details.world-event-planned-group");
+  const winterCard = plannedGroup.locator('[data-event-key="festa_luzes_inverno"]');
+  await expect(plannedGroup.locator("summary")).toContainText("Em breve");
+  await expect(plannedGroup).toHaveJSProperty("open", false);
+  await expect(winterCard).toBeHidden();
+  await plannedGroup.locator("summary").click();
+  await expect(plannedGroup).toHaveJSProperty("open", true);
+  await expect(winterCard).toBeVisible();
+  await expect(plannedGroup.locator('[data-event-key="shiva"]')).toBeVisible();
   await expect(page.locator('[data-event-key="angel_of_death"] .world-event-status')).toHaveText("Em andamento");
   await expect(page.locator('[data-event-key="valhalla"] .world-event-status')).toHaveText("Desativado no servidor");
   await expect(page.locator('[data-event-key="shiva"]')).toContainText("Prévia de prêmios");

@@ -46,6 +46,7 @@
 .pantheon-set-head h4{margin:0;color:#fff0c8;font-size:16px}
 .pantheon-set-head p{margin:3px 0 0;color:#bccbd9;font-size:11px}
 .pantheon-set-progress{flex:0 0 auto;color:var(--pantheon-accent);font-size:12px;font-variant-numeric:tabular-nums}
+.pantheon-set-art{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin:10px 0 2px;border:1px solid #d8b36b55}
 .pantheon-set-description{margin:9px 0 12px;color:#c8d3df;font-size:12px;line-height:1.45}
 .pantheon-piece-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
 .pantheon-piece{display:grid;grid-template-rows:auto 1fr auto;gap:6px;min-width:0;padding:9px;border:1px solid #52677d;border-radius:9px;background:#0d1b2b}
@@ -98,7 +99,7 @@
  <div id="territoryList"><div class="territoryCard">Carregando territórios…</div></div>
 </section>
 <section id="materialsPanel" aria-label="Inventário de materiais"><div id="materialsHead"><h2>🏰 Materiais do Castelo</h2><button id="materialsClose" type="button">Fechar</button></div><div id="materialsList"><div class="materialItem">Carregando inventário…</div></div><div id="castleNextUpgrade" class="materialItem" style="margin-top:10px"><strong>🏰 Próxima evolução</strong><small>Carregando requisitos…</small></div><p id="materialsNote" class="materialsNote">Os materiais são conquistados em atividades do reino e usados para evoluir o Castelo. A Medalha SVIP é especial, mas não é obrigatória para subir o nível.</p></section>
-<div id="shop"><div class="inside"><h2>🛒 Loja da arena</h2><p>Melhore seu herói durante a partida ou consulte os pacotes e skins oficiais.</p><button id="buyDamage">Espada solar (+25 dano) · 300 ouro</button><button id="buyHealth">Armadura (+150 vida) · 250 ouro</button><button id="buySpeed">Botas (+velocidade) · 200 ouro</button><hr><p><b>Pacotes VIP e skins oficiais</b><br>Escolha seu pacote e conclua a compra pelo checkout seguro do Mercado Pago. A liberação ocorre após a confirmação do pagamento.</p><div id="catalog">Carregando catálogo oficial…</div><div class="purchase-meta" style="display:grid;gap:8px;margin:12px 0"><label>Forma de pagamento<select id="purchaseMethod" aria-label="Forma de pagamento"><option value="mercadopago_link" selected>Mercado Pago · checkout oficial</option><option value="pix" disabled>Nubank Pix · aguardando configuração</option></select></label><p>Os pagamentos são liberados apenas quando o recebedor e a integração estiverem configurados. Mercado Pago: confirmação pelo provedor. Nubank Pix: conciliação manual no extrato antes da entrega. Não envie senhas ou códigos de acesso.</p></div><p id="purchaseNotice" role="status" aria-live="polite">Pedidos vinculados ao seu reino.</p><button id="pixSupportButton" type="button" hidden>Solicitar cobrança Nubank Pix</button><div id="pixPaymentDetails" hidden><label>Chave Pix Nubank do pedido:<input type="text" id="pixKeyValue" readonly autocomplete="off" aria-label="Chave Pix para pagar o pedido" style="width:100%;padding:10px;margin:8px 0;background:#17283c;color:#fff5de;border:1px solid #d8ad5f;border-radius:8px"></label><button id="pixCopyKey" type="button">Copiar chave Pix</button><p id="pixPaymentSummary">Confira o nome do recebedor no seu banco antes de transferir. A entrega é manual após crédito confirmado.</p></div><hr><section id="kingdomStore" aria-live="polite"><h3>🏰 Loja e Coleções do Reino</h3><p>Conecte seu reino para carregar suas moedas, itens, skins e recompensas.</p></section><button id="whatsapp">Falar sobre outros pacotes no WhatsApp</button><button id="closeShop">Fechar</button></div></div>
+<div id="shop"><div class="inside"><h2>🛒 Loja da arena</h2><p>Melhore seu herói durante a partida ou consulte os pacotes e skins oficiais.</p><button id="buyDamage">Espada solar (+25 dano) · 300 ouro</button><button id="buyHealth">Armadura (+150 vida) · 250 ouro</button><button id="buySpeed">Botas (+velocidade) · 200 ouro</button><hr><p><b>Pacotes VIP e skins oficiais</b><br>As vendas estão temporariamente indisponíveis enquanto a loja oficial é preparada e provada. Nenhum pagamento é cobrado nesta tela.</p><div id="catalog">Carregando catálogo oficial…</div><div class="purchase-meta" style="display:grid;gap:8px;margin:12px 0"><label>Forma de pagamento<select id="purchaseMethod" aria-label="Forma de pagamento"><option value="mercadopago_link" selected>Mercado Pago · checkout oficial</option><option value="pix" disabled>Nubank Pix · aguardando configuração</option></select></label><label style="display:flex;gap:8px;align-items:flex-start"><input id="ageTermsConfirm" type="checkbox"> <span>Sou maior de 18 anos e aceito os <a href="/termos.html" target="_blank" rel="noopener">Termos de Compra</a>, a <a href="/reembolso.html" target="_blank" rel="noopener">Política de Reembolso</a> e a <a href="/privacidade.html" target="_blank" rel="noopener">Privacidade</a> do Clash of Izzy Oficial.</span></label><p>Os pagamentos são liberados apenas quando o recebedor e a integração estiverem configurados. Mercado Pago: confirmação pelo provedor. Nubank Pix: conciliação manual no extrato antes da entrega. Não envie senhas ou códigos de acesso.</p></div><p id="purchaseNotice" role="status" aria-live="polite">Pedidos vinculados ao seu reino.</p><div id="pixPaymentDetails" hidden><label>Chave Pix Nubank do pedido:<input type="text" id="pixKeyValue" readonly autocomplete="off" aria-label="Chave Pix para pagar o pedido" style="width:100%;padding:10px;margin:8px 0;background:#17283c;color:#fff5de;border:1px solid #d8ad5f;border-radius:8px"></label><button id="pixCopyKey" type="button">Copiar chave Pix</button><p id="pixPaymentSummary">Confira o nome do recebedor no seu banco antes de transferir. A entrega é manual após crédito confirmado.</p></div><hr><section id="kingdomStore" aria-live="polite"><h3>🏰 Loja e Coleções do Reino</h3><p>Conecte seu reino para carregar suas moedas, itens, skins e recompensas.</p></section><button id="closeShop">Fechar</button></div></div>
 <script type="module">
 import * as THREE from 'three';
 import { arenaMarchAvailability } from './scripts/arena-march-policy.js';
@@ -524,7 +525,6 @@ function updateSkillHud(){document.querySelectorAll('[data-skill]').forEach(b=>{
 function toggleShop(show){document.getElementById('shop').style.display=show?'flex':'none';if(show){refreshKingdomStore();loadCatalog()}}
 document.getElementById('attack').onclick=attack;document.querySelectorAll('[data-skill]').forEach(b=>b.onclick=()=>skill(b.dataset.skill));document.getElementById('openShop').onclick=()=>toggleShop(true);document.getElementById('closeShop').onclick=()=>toggleShop(false);
 document.getElementById('buyDamage').onclick=()=>{if(gold<300)return;gold-=300;damageBonus+=25;updateHud()};document.getElementById('buyHealth').onclick=()=>{if(gold<250)return;gold-=250;healthBonus+=150;player.max+=150;player.hp=Math.min(player.max,player.hp+150);updateHud()};document.getElementById('buySpeed').onclick=()=>{if(gold<200)return;gold-=200;speedBonus+=2;updateHud()};
-document.getElementById('whatsapp').onclick=()=>window.open('https://wa.me/5547996531437?text='+encodeURIComponent('Olá! Quero consultar os pacotes e skins do Clash of Izzy.'),'_blank','noopener');
 function storeCard(title,description,buttonLabel,onClick,disabled=false,artId=null){
  const card=document.createElement('article');card.className='storeCard';
  const heading=document.createElement('strong');heading.textContent=title;
@@ -601,6 +601,7 @@ function renderKingdomStore(){
   heading.append(title,subtitle);
   const progress=document.createElement('strong');progress.className='pantheon-set-progress';progress.textContent=Number(set.equippedCount||0)+'/'+Number(set.totalPieces||5)+' equipadas';
   head.append(heading,progress);card.append(head);
+  if(typeof set.art==='string'&&set.art.startsWith('/assets/art/skins/')&&set.art.endsWith('.webp')){const setArt=document.createElement('img');setArt.className='pantheon-set-art';setArt.src=set.art;setArt.alt='Arte oficial do conjunto '+(set.name||'')+' do Clash of Izzy Oficial';setArt.loading='lazy';setArt.decoding='async';setArt.addEventListener('error',()=>setArt.remove(),{once:true});card.append(setArt);}
   const description=document.createElement('p');description.className='pantheon-set-description';description.textContent=set.description||'';card.append(description);
   const pieces=document.createElement('div');pieces.className='pantheon-piece-grid';
   for(const item of set.items||[]){
@@ -640,6 +641,8 @@ function renderKingdomStore(){
   }
   card.append(threshold);pantheonGrid.append(card);
  }
+ const founderSeal=cosmetics.founderSeal;
+ if(founderSeal&&typeof founderSeal.art==='string'&&founderSeal.art.startsWith('/assets/art/skins/')){const founderCard=document.createElement('section');founderCard.className='pantheon-set-card founder-skin-card';const founderArt=document.createElement('img');founderArt.className='pantheon-set-art';founderArt.src=founderSeal.art;founderArt.alt='Aurora dos Fundadores — arte oficial do Clash of Izzy Oficial';founderArt.loading='lazy';founderArt.decoding='async';founderArt.addEventListener('error',()=>founderArt.remove(),{once:true});const founderTitle=document.createElement('h4');founderTitle.textContent='🌅 '+(founderSeal.name||'Aurora dos Fundadores')+' · Fundador nº '+Number(founderSeal.serial||0).toLocaleString('pt-BR');const founderNote=document.createElement('p');founderNote.className='pantheon-set-description';founderNote.textContent=founderSeal.active?'Pele premium de fundador ativa. O selo é permanente.':'O período da pele premium terminou. O selo de fundador é permanente.';founderCard.append(founderArt,founderTitle,founderNote);pantheonGrid.prepend(founderCard);}
  if(!pantheonGrid.children.length){const empty=document.createElement('p');empty.className='storeMuted';empty.textContent='Nenhum conjunto disponível no momento.';pantheonGrid.append(empty);}
  root.append(pantheonGrid);
  const activeSetBonus=cosmetics.skinSetBonuses||{};
@@ -692,9 +695,9 @@ async function refreshKingdomStore(){
 let paymentMethodStatus={known:false,mercadoPago:false,nubankPix:false};
 async function requestOfficialPurchase(item,kind,button){
  const notice=document.getElementById('purchaseNotice');
- const supportButton=document.getElementById('pixSupportButton');if(supportButton)supportButton.hidden=true;
  const pixDetails=document.getElementById('pixPaymentDetails');if(pixDetails)pixDetails.hidden=true;
  const paymentMethod=document.getElementById('purchaseMethod')?.value==='pix'?'pix':'mercadopago_link';
+ if(!document.getElementById('ageTermsConfirm')?.checked){notice.textContent='Confirme a maioridade e aceite os termos de compra para concluir.';return}
  if(!paymentMethodStatus.known){notice.textContent='Verificando se o recebimento está habilitado. Tente novamente em instantes.';return}
  if(paymentMethod==='pix'&&!paymentMethodStatus.nubankPix){notice.textContent='Nubank Pix indisponível até a validação do recebedor e da conta.';return}
  if(paymentMethod==='mercadopago_link'&&!paymentMethodStatus.mercadoPago){notice.textContent='Mercado Pago indisponível até configurar o checkout e o webhook da conta autorizada.';return}
@@ -707,7 +710,7 @@ async function requestOfficialPurchase(item,kind,button){
   const response=await fetch(API_BASE+'/store/purchase-request',{
    method:'POST',
    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-   body:JSON.stringify({kind,itemId:item.id,requestKey:crypto.randomUUID(),paymentMethod})
+   body:JSON.stringify({kind,itemId:item.id,requestKey:crypto.randomUUID(),paymentMethod,ageConfirmed:true,termsAccepted:true})
   });
   const requestData=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(requestData.error||'Não foi possível registrar o pedido.');
@@ -717,9 +720,8 @@ async function requestOfficialPurchase(item,kind,button){
   if(paymentMethod==='pix'){
    const value=Number(requestData.request?.price_brl??item.price_brl);
    const amount=Number.isFinite(value)&&value>0?'R$ '+value.toFixed(2).replace('.',','):'valor a confirmar';
-   notice.textContent='Pedido #'+requestId+' registrado, ainda não pago ('+amount+'). Solicite cobrança Nubank Pix no canal de suporte e aguarde a conferência do crédito no extrato antes da entrega.';
+   notice.textContent='Pedido #'+requestId+' registrado, ainda não pago ('+amount+'). Use a chave Pix do pedido abaixo e aguarde a conferência do crédito no extrato antes da entrega.';
    button.textContent='Pix pendente · Pedido #'+requestId;
-   if(supportButton){supportButton.hidden=false;supportButton.onclick=()=>document.getElementById('whatsapp')?.click();}
    // The CPF Pix key is never shipped in HTML; only this authenticated pending order may read it.
    try{
      const payResponse=await fetch(API_BASE+'/store/pix-instructions',{
@@ -840,7 +842,6 @@ async function loadPaymentMethods(){
 }
 void loadPaymentMethods();
 document.getElementById('purchaseMethod')?.addEventListener('change',()=>{
- const button=document.getElementById('pixSupportButton');if(button)button.hidden=true;
  const details=document.getElementById('pixPaymentDetails');if(details)details.hidden=true;
 });
 document.getElementById('pixCopyKey')?.addEventListener('click',async()=>{

@@ -1,0 +1,2 @@
+# Coleção de dragões: ilustração candidata
+Fonte: arte fornecida por Damian no pacote ClashOfIzzy_ArteCompleta_Tudo.zip; arquivo fca7c970-87bb-49b0-938d-4d48e70d0701.jpg. Variantes WebP de 480 e 960 px, processadas do mesmo original. Uso decorativo no painel da coleção; não identifica dragão individual e não representa uma marcha registrada. Confirmar autorização de publicação e aparência no Preview antes de liberar.
