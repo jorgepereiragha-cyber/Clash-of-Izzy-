@@ -15,6 +15,7 @@
 <script src="/scripts/skin-art.js"></script>
 <link rel="stylesheet" href="/styles/royal-journey.css">
 <link rel="stylesheet" href="/styles/goat23-entrada.css">
+<link rel="stylesheet" href="/styles/hero-entrada-video.css">
 <link rel="stylesheet" href="/styles/goat23-novo-jogador.css">
 <meta name="theme-color" content="#142b44"><meta name="description" content="Comande seu reino, evolua construções e prepare seu exército em Clash of Izzy.">
 <link rel="manifest" href="/manifest.json"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -188,6 +189,12 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 <link rel="stylesheet" href="/styles/goat23-visual-padrao-cok.css">
 </head>
 <body class="coi-fourx goat23-game-art">
+<div id="coiHeroEntrada" hidden role="dialog" aria-label="Abertura Clash of Izzy Oficial">
+<video src="/assets/art/heroes/izzy-rovan-brasaferro-animado.mp4" poster="/assets/art/heroes/izzy-rovan-brasaferro.webp" autoplay muted playsinline preload="metadata" aria-hidden="true"></video>
+<img class="coi-hero-entrada-poster" src="/assets/art/heroes/izzy-rovan-brasaferro.webp" alt="" aria-hidden="true">
+<button type="button" class="coi-hero-entrada-pular" data-hero-entrada-pular>Pular</button>
+<div class="coi-hero-entrada-copy"><h1>Clash of Izzy Oficial</h1><p>Forje seu castelo. Comande heróis e dragões.</p><div class="coi-hero-entrada-barra" aria-hidden="true"><i></i></div></div>
+</div>
 <div id="goat23Entrada" hidden></div>
 <header><div class="top"><div class="brand"><img class="brand-royal-seal" src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="44" height="44" loading="eager" decoding="async"><strong style="font-size:clamp(1rem,4vw,1.6rem);letter-spacing:.06em">Clash of Izzy Oficial</strong></div><div id="status" role="status">Conectando ao reino…</div></div><div class="resources" id="resources"><div class="resource" aria-label="Comida: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="food" aria-hidden="true">🌾</span><b>—</b><span class="coi-resource-label">Comida</span></div><div class="resource" aria-label="Madeira: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="wood" aria-hidden="true">🪵</span><b>—</b><span class="coi-resource-label">Madeira</span></div><div class="resource" aria-label="Pedra: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="stone" aria-hidden="true">🪨</span><b>—</b><span class="coi-resource-label">Pedra</span></div><div class="resource" aria-label="Ferro: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="iron" aria-hidden="true">⛓️</span><b>—</b><span class="coi-resource-label">Ferro</span></div><div class="resource" aria-label="Ouro: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="gold" aria-hidden="true">🪙</span><b>—</b><span class="coi-resource-label">Ouro</span></div><div class="resource" aria-label="Diamantes: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="gems" aria-hidden="true">💎</span><b>—</b><span class="coi-resource-label">Diamantes</span></div></div></header>
 <main>
@@ -1621,7 +1628,7 @@ document.getElementById("playerSearchForm").addEventListener("submit",searchPlay
 document.getElementById("refresh").addEventListener("click",connect);document.getElementById("goMap").addEventListener("click",()=>location.href="/world.html");
 const initialPlayerSearch=new URLSearchParams(location.search).get("playerSearch");
 connect().then(()=>{if(initialPlayerSearch){document.getElementById("playerSearchInput").value=initialPlayerSearch;document.getElementById("playerSearchForm").requestSubmit();}});
-</script><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script><script type="module" src="/scripts/kingdom-command-hud.js"></script><script type="module" src="/scripts/royal-journey.js"></script><script type="module" src="/scripts/kingdom-visual-boot.js"></script><script type="module" src="/scripts/castle-stage-art.js"></script><script type="module" src="/scripts/kingdom-entity-art-boot.js"></script><script type="module" src="/scripts/city-layout-editor.js"></script><script type="module" src="/scripts/kingdom-4x-systems.js"></script><script src="/scripts/ambient-particles.js" defer></script><script src="/valhalla-shop-ui.js" defer></script><script src="/player-engagement.js" defer></script><script src="/scripts/goat23-entrada.js" defer></script>
+</script><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script><script type="module" src="/scripts/kingdom-command-hud.js"></script><script type="module" src="/scripts/royal-journey.js"></script><script type="module" src="/scripts/kingdom-visual-boot.js"></script><script type="module" src="/scripts/castle-stage-art.js"></script><script type="module" src="/scripts/kingdom-entity-art-boot.js"></script><script type="module" src="/scripts/city-layout-editor.js"></script><script type="module" src="/scripts/kingdom-4x-systems.js"></script><script src="/scripts/ambient-particles.js" defer></script><script src="/valhalla-shop-ui.js" defer></script><script src="/player-engagement.js" defer></script><script src="/scripts/goat23-entrada.js" defer></script><script src="/scripts/hero-entrada-video.js" defer></script>
 <script src="/scripts/goat23-novo-jogador.js" defer></script><script src="/navigation.js" defer></script>
   <script src="/scripts/pwa-runtime.js" defer></script>
   <script src="/scripts/android-fps-hud.js" defer></script>
