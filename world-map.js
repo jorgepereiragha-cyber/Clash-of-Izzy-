@@ -9,6 +9,7 @@ import { startRealtimePresence } from "./scripts/realtime-client.js";
 import { createOverflowPanel } from "./scripts/expedition-overflow-panel.js";
 import { monsterPresentation } from "./scripts/monster-dragon-visual.js";
 import { marchDragonArt, marchDragonRarity, marchCompanionLabel, marchDragonTitle } from "./scripts/march-dragon-visual.js";
+import { marchFormationSummary, marchRouteGeometry, marchRouteProgress } from "./scripts/march-presentation.js";
 
 const API = "/api";
 const $ = id => document.getElementById(id);
@@ -333,14 +334,27 @@ export function pointInMapSector(x,z) {
 function tacticalMarches(now=worldClock.now()) {
   if (!$('worldMap').classList.contains('map-3d-fallback')) return;
   const home=tacticalHome();
-  for (const marker of $('mapContent').querySelectorAll('.tactical-march')) {
+  const content=$('mapContent');
+  for (const {node:marker,route} of tacticalMarchPool.values()) {
     const { x, z, start, end, originX, originZ } = marker.dataset;
     const origin=originX===undefined?home:{x:Number(originX),z:Number(originZ)};
     if(!origin)continue;
-    const point=marchVisualPoint(origin,{x:Number(x),z:Number(z)},marchVisualProgress(now,Number(start),Number(end)));
+    const target={x:Number(x),z:Number(z)};
+    const point=marchVisualPoint(origin,target,marchVisualProgress(now,Number(start),Number(end)));
     const projected=projectTacticalPoint(point.x,point.z);
     marker.toggleAttribute("data-outside-sector",!pointInMapSector(point.x,point.z));
     setMarkerPosition(marker,projected);
+    if(route){
+      const geometry=marchRouteGeometry(projectTacticalPoint(origin.x,origin.z),projectTacticalPoint(target.x,target.z),content.clientWidth,content.clientHeight);
+      route.hidden=!geometry;
+      if(geometry){
+        route.style.left=geometry.left+"%";route.style.top=geometry.top+"%";
+        route.style.width=geometry.length+"px";
+        route.style.transform="translateY(-50%) rotate("+geometry.angle+"rad)";
+        route.style.setProperty("--march-progress",String(marchRouteProgress(now,Number(start),Number(end))));
+      }
+      route.toggleAttribute("data-outside-sector",!pointInMapSector(point.x,point.z));
+    }
   }
 }
 // Retain only markers in the current sector. Detached nodes are never reused.
@@ -355,7 +369,7 @@ function setMarkerPosition(node, projected) {
 }
 function removeStaleMarkers(previous, next) {
   for (const [id, entry] of previous) {
-    if (next.get(id)?.node !== entry.node) entry.node.remove();
+    if (next.get(id)?.node !== entry.node) { entry.node.remove(); entry.route?.remove(); }
   }
 }
 const markerSelector = ".map-center,.territory-pin,.resource-node-pin,.world-monster-pin";
@@ -595,6 +609,10 @@ function renderMap() {
     const previous=tacticalMarchPool.get(id);
     const reused=previous?.node.parentNode===root;
     const marker=reused?previous.node:make("span","tactical-march");
+    const route=reused&&previous.route?previous.route:make("span","march-route");
+    route.dataset.type=march.march_type;route.setAttribute("aria-hidden","true");
+    const formation=marchFormationSummary(march.units_json);
+    if(formation.total>0)marker.dataset.troops=fmt(formation.total);else delete marker.dataset.troops;
     const glyph=cue?.glyph||(march.march_type==="gather"?"◆":"⚑");
     const dragonArt=marchDragonArt(march.companion?.dragon);
     if(dragonArt){
@@ -618,8 +636,8 @@ function renderMap() {
     else{delete marker.dataset.originX;delete marker.dataset.originZ;}
     marker.dataset.start=marchTimestamp(march.started_at);marker.dataset.end=marchTimestamp(march.arrives_at);
     marker.setAttribute("aria-hidden","true");
-    nextMarchPool.set(id,{node:marker});
-    if(!reused)newMarkers.append(marker);
+    nextMarchPool.set(id,{node:marker,route});
+    if(!reused)newMarkers.append(route,marker);
   }
   removeStaleMarkers(tacticalMarchPool,nextMarchPool);
   tacticalMarchPool=nextMarchPool;
@@ -916,17 +934,33 @@ function renderMarches() {
     try{const report=JSON.parse(event.payload_json);if(Number.isSafeInteger(report.marchId)&&!reports.has(report.marchId))reports.set(report.marchId,report);}catch{}
   }
   for (const march of marches.slice(0, 10)) {
-    const card = make("div", "march");
+    const card = make("div", "march");card.dataset.type=march.march_type||"";
     const types={hunt:"Caça",gather:"Coleta",scout:"Exploração",attack:"Conquista",reinforce:"Reforço",return:"Retorno"};
     const statuses={marching:"Em marcha",completed:"Concluída",arrived:"Chegou",returning:"Retornando",cancelled:"Cancelada"};
     const title = make("strong", "", (types[march.march_type] || "Marcha") + " · " + (march.expeditionId?march.nodeId: march.monster_name || territories.get(Number(march.target_territory_id)) || "Território"));
     const date = march.arrives_at ? new Date(marchTimestamp(march.arrives_at)).toLocaleString("pt-BR") : "—";
-    card.append(title, make("div", "muted", march.expeditionPhase?({outbound:"A caminho da coleta",gathering:"No ponto de coleta",returning:"Retornando ao castelo"})[march.expeditionPhase]:statuses[march.status]||"Situação indisponível"));
+    const head=make("div","march-head");
+    head.append(make("span","march-type",types[march.march_type]||"Marcha"),title,
+      make("span","march-status",march.expeditionPhase?({outbound:"A caminho da coleta",gathering:"No ponto de coleta",returning:"Retornando ao castelo"})[march.expeditionPhase]:statuses[march.status]||"Situação indisponível"));
+    card.append(head);
+    const targetPoint=canonicalMarchTarget(march,state.worldCoordinateSpace);
+    if(targetPoint)card.append(make("div","muted","Destino X "+fmt(targetPoint.x)+" · Z "+fmt(targetPoint.z)+" · Clash of Izzy Oficial"));
+    const formation=marchFormationSummary(march.units_json);
+    if(formation.total>0){
+      const troops=make("div","march-troops");
+      troops.append(make("b","",fmt(formation.total)),make("span","","tropas em marcha"+(formation.highestTier>1?" · até T"+formation.highestTier:"")));
+      card.append(troops);
+      if(formation.categories.length){
+        const categories=make("div","march-categories");
+        for(const category of formation.categories)categories.append(make("span","",category.label+" "+fmt(category.count)));
+        card.append(categories);
+      }
+    }
     if(march.expeditionPhase==="returning")card.append(make("div","muted",march.cargoAmount>0?"Carga em transporte: "+fmt(march.cargoAmount)+" "+(RESOURCE[march.cargoResource]?.label||""):"Retorno sem carga"));
     if(march.status==="marching"){
       card.append(make("div","muted","Chegada prevista: "+(date==="Invalid Date"?"—":date)));
       if(marchCountdown(march)){
-        const label=make("div","muted");
+        const label=make("div","march-countdown");
         const bar=make("progress");
         bar.max=1;
         bar.style.width="100%";
