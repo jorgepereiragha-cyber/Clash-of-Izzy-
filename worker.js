@@ -1712,8 +1712,15 @@ async function gameAction(env,playerId,body){
     if(membership.role==="leader"){
       const count=await env.DB.prepare("SELECT COUNT(*) AS total FROM alliance_members WHERE alliance_id=?").bind(membership.alliance_id).first();
       if(count.total>1)return json({error:"O líder deve transferir a liderança antes de sair."},409);
-      const removed=await env.DB.prepare("DELETE FROM alliances WHERE id=? AND leader_kingdom_id=? AND (SELECT COUNT(*) FROM alliance_members WHERE alliance_id=?)=1 AND NOT EXISTS(SELECT 1 FROM rallies WHERE alliance_id=? AND status IN ('gathering','marching'))").bind(membership.alliance_id,k.id,membership.alliance_id,membership.alliance_id).run();
-      if(removed.meta?.changes!==1)return json({error:"Aliança alterada ou rally ativo. Aguarde a resolução antes de sair."},409);
+      // Dissolver não pode deixar chat, denúncias nem associação órfãos se o
+      // cascade de FK não estiver ativo: limpezas só rodam se a aliança sumiu.
+      const dissolve=await env.DB.batch([
+        env.DB.prepare("DELETE FROM alliances WHERE id=? AND leader_kingdom_id=? AND (SELECT COUNT(*) FROM alliance_members WHERE alliance_id=?)=1 AND NOT EXISTS(SELECT 1 FROM rallies WHERE alliance_id=? AND status IN ('gathering','marching'))").bind(membership.alliance_id,k.id,membership.alliance_id,membership.alliance_id),
+        env.DB.prepare("DELETE FROM alliance_chat_reports WHERE alliance_id=? AND NOT EXISTS(SELECT 1 FROM alliances WHERE id=?)").bind(membership.alliance_id,membership.alliance_id),
+        env.DB.prepare("DELETE FROM alliance_chat WHERE alliance_id=? AND NOT EXISTS(SELECT 1 FROM alliances WHERE id=?)").bind(membership.alliance_id,membership.alliance_id),
+        env.DB.prepare("DELETE FROM alliance_members WHERE alliance_id=? AND NOT EXISTS(SELECT 1 FROM alliances WHERE id=?)").bind(membership.alliance_id,membership.alliance_id)
+      ]);
+      if(dissolve[0].meta?.changes!==1)return json({error:"Aliança alterada ou rally ativo. Aguarde a resolução antes de sair."},409);
     }else await env.DB.prepare("DELETE FROM alliance_members WHERE kingdom_id=?").bind(k.id).run();
   }else if(type==="dragon_unlock"){
     const dragonKey=String(body.dragonKey||""),dragon=Object.hasOwn(DRAGON_BY_KEY,dragonKey)?DRAGON_BY_KEY[dragonKey]:null;
