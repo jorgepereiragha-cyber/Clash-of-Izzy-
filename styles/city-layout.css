@@ -35,5 +35,5 @@
 .coi-recruitment-site:hover{border-color:#ffe09d;filter:brightness(1.12)}
 .coi-recruitment-site:focus-visible{outline:3px solid #ffe39a;outline-offset:3px}
 #coiDragonPanel,#hero-summon-title{scroll-margin-top:100px}
-@media(max-width:650px){.coi-recruitment-sites{grid-template-columns:1fr;gap:7px}.coi-recruitment-site{min-height:60px}.coi-site-crest{flex-basis:42px;width:42px;height:42px;font-size:25px}}
+@media(max-width:650px){.coi-recruitment-sites{grid-template-columns:minmax(0,1fr);gap:7px}.coi-recruitment-site{min-height:60px}.coi-site-crest{flex-basis:42px;width:42px;height:42px;font-size:25px}}
 @media(prefers-reduced-motion:reduce){.coi-recruitment-site{transition:none}}

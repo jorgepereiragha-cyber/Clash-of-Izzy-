@@ -416,7 +416,12 @@ export function castlePanel({kingdom={},buildings=[],research=[]}={}){
     wallLevel:levelOf("wall"),watchtowerLevel:levels.get("watchtower")||0,castleLevel,
     wallHp:kingdom.wall_hp??null,wallMaxHpValue:kingdom.wall_max_hp??null
   });
-  const stage=visualStageForPrestige(prestige);
+  // Maior estágio entre nível e Prestígio: virar P1 nunca regride a arte
+  // de um castelo nível 30 (Dourado máximo) para Pedra simples.
+  const stage=CASTLE_VISUAL_STAGES[Math.max(
+    CASTLE_VISUAL_STAGES.indexOf(visualStageForCastleLevel(castleLevel)),
+    CASTLE_VISUAL_STAGES.indexOf(visualStageForPrestige(prestige))
+  )];
   return Object.freeze({
     castleLevel,name:entry.name,role:entry.role,
     prestige,prestigeName:prestigeEntry?prestigeEntry.name:null,

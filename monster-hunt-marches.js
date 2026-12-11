@@ -9,7 +9,7 @@ const eligibilityErrors = {
   INSUFFICIENT_ENERGY: "Energia de caça insuficiente.",
 };
 
-export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, monsterId, generation, requestId, unitsJson, unitCount, maxSlots, damage, startedAt, arrivesAt, heroKey }) {
+export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, monsterId, generation, requestId, unitsJson, unitCount, maxSlots, damage, startedAt, arrivesAt, heroKey, snapshotJson }) {
   const db = env.DB;
   const key = `${kingdomId}:${requestId.toLowerCase()}`;
   const existing = async () => {
@@ -34,7 +34,7 @@ export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, mo
   // C-016: monstro natalino fora da janela do evento não pode ser caçado,
   // mesmo com o id conhecido (a listagem já os esconde fora da janela).
   // A hora é a do servidor, nunca a enviada pelo cliente.
-  if (CHRISTMAS_MONSTER_KEYS.has(target.monster_key) && !christmasMonstersVisibleAt(Date.now()))
+  if (CHRISTMAS_MONSTER_KEYS.has(target.monster_key) && !christmasMonstersVisibleAt(Date.now(),env))
     return { status: 409, error: "A Festa das Luzes de Inverno ainda não começou (ou já terminou)." };
   if (target.generation !== generation) return { status: 409, error: "A criatura reapareceu. Selecione-a novamente." };
   const hunt = evaluateMonsterHunt({ monster: target, kingdomRegion: region, clearedLevel: prior?.cleared_level, energyRow: prior, now });
@@ -66,8 +66,8 @@ export async function dispatchMonsterHunt(env, { kingdomId, region, playerId, mo
     // A marcha da caçada registra o herói: sem ele, o bônus de caçada seria
     // dado de novo a outra marcha simultânea. O débito acima já recusou o
     // herói ocupado, então aqui só se registra quem foi usado.
-    db.prepare(`INSERT INTO marches(kingdom_id,march_type,units_json,hero_key,status,started_at,arrives_at)
-      SELECT ?,'attack',?,?,'marching',?,? WHERE changes()=?`).bind(kingdomId, unitsJson, heroKey||null, startedAt, arrivesAt, unitCount),
+    db.prepare(`INSERT INTO marches(kingdom_id,march_type,units_json,hero_key,hero_snapshot_json,status,started_at,arrives_at)
+      SELECT ?,'attack',?,?,?,'marching',?,? WHERE changes()=?`).bind(kingdomId, unitsJson, heroKey||null, snapshotJson||null, startedAt, arrivesAt, unitCount),
     db.prepare(`INSERT INTO monster_hunt_marches(march_id,dispatch_key,monster_id,generation,level,damage,energy_cost)
       SELECT last_insert_rowid(),?,?,?,?,?,? WHERE changes()=1`)
       .bind(key, monsterId, generation, hunt.level, damage, hunt.energyCost),

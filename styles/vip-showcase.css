@@ -1,0 +1,51 @@
+/* Vitrine VIP dourada — Clash of Izzy Oficial. Preto e ouro, moldura por
+   raridade, arte full-bleed. Somente leitura: nenhum botão de compra. */
+.vip-showcase{display:grid;gap:22px;margin-top:14px}
+.vip-banner{position:relative;overflow:hidden;border:2px solid #c9a227;border-radius:16px;background:#0b1220;box-shadow:0 0 0 1px #000,0 12px 32px #0008}
+.vip-banner-art{margin:0;height:230px}
+.vip-banner-art img{width:100%;height:100%;object-fit:cover;display:block}
+.vip-banner-text{position:absolute;inset:auto 0 0 0;padding:44px 18px 16px;background:linear-gradient(transparent,#060b14e8 55%);color:#f7ead0}
+.vip-banner-text h3{margin:0 0 6px;font-size:24px;color:#ffe9a8;text-shadow:0 2px 8px #000}
+.vip-banner-text p{margin:0 0 10px;max-width:720px;line-height:1.5;color:#e8dcc0}
+.vip-block-heading h3{margin:0;color:#ffe9a8;font-size:20px}
+.vip-block-heading p{margin:4px 0 12px;color:#b7c6d7;line-height:1.5}
+.vip-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.vip-card{display:flex;flex-direction:column;overflow:hidden;border:2px solid #8a6d1f;border-radius:14px;background:linear-gradient(160deg,#1a2436,#0d1524);box-shadow:inset 0 0 0 1px #ffe9a833,0 8px 22px #0007;color:#e8dcc0}
+.vip-card h4{margin:8px 0 4px;font-size:17px;color:#fff3d6}
+.vip-card p{margin:3px 0;line-height:1.45;font-size:13px;color:#c9d4e2}
+.vip-rarity-gold,.vip-rarity-dourado{border-color:#f5b301;box-shadow:inset 0 0 0 1px #ffe9a866,0 0 18px #f5b30133,0 8px 22px #0007}
+.vip-rarity-purple,.vip-rarity-roxo{border-color:#9b4dff;box-shadow:inset 0 0 0 1px #d9b8ff44,0 0 14px #9b4dff2b,0 8px 22px #0007}
+.vip-rarity-blue,.vip-rarity-azul{border-color:#3f8cff}
+.vip-rarity-verde{border-color:#3fae5a}
+.vip-art{margin:0;position:relative;background:radial-gradient(ellipse at 50% 30%,#2a3a55,#0b1220 78%)}
+.vip-art img{width:100%;height:100%;object-fit:cover;display:block}
+.vip-hero-art{height:260px}
+.vip-dragon-art,.vip-castle-art,.vip-beast-art{height:220px}
+.vip-kit-art{height:280px}
+.vip-abyss-art{height:260px}
+.vip-celestial-art{height:220px}
+.vip-speedup-art{height:260px}
+.vip-speedup-art img{object-fit:contain}
+.vip-treasure-art{height:260px}
+.vip-treasure-art img{object-fit:contain}
+.vip-abyss-art img{object-position:center 28%}
+.vip-equipment-art{height:170px}
+.vip-equipment-art img{object-fit:contain;padding:10px;box-sizing:border-box}
+.vip-icon-plate{display:grid;place-items:center}
+.vip-icon-plate svg{width:96px;height:96px;color:#f5d99e}
+.vip-art-fallback{display:grid;place-items:center;height:100%;min-height:170px;padding:18px;text-align:center;color:#d8c690;font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:12px;background:repeating-linear-gradient(45deg,#141f33 0 14px,#101a2c 14px 28px)}
+.vip-card-body{display:flex;flex-direction:column;gap:2px;padding:12px 14px 14px;flex:1}
+.vip-card>.vip-chip,.vip-card>h4,.vip-card>p{margin-left:14px;margin-right:14px}
+.vip-card>.vip-chip:first-child{margin-top:12px}
+.vip-card>p:last-child{margin-bottom:14px}
+.vip-title{color:#d8c690!important;font-weight:650}
+.vip-bonus{color:#ffd968!important;font-weight:800;font-size:14px!important}
+.vip-note{color:#93a7bd!important;font-size:12px!important}
+.vip-chip{display:inline-block;width:fit-content;padding:3px 9px;border:1px solid #c9a227;border-radius:999px;background:#231a05;color:#ffe9a8;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
+.vip-chip-rarity{border-color:#5b6f88;background:#101a2c;color:#c9d4e2;margin-left:6px}
+.vip-card-body .vip-chip-rarity{margin-left:0}
+.vip-chip-locked{border-color:#7a5a12;background:#171106;color:#e8cf8f;text-transform:none;letter-spacing:0}
+.vip-card-footer{margin-top:auto;padding-top:10px;display:grid;gap:8px}
+.vip-price{color:#ffe9a8;font-size:15px}
+@media(max-width:900px){.vip-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.vip-grid{grid-template-columns:1fr}.vip-banner-art{height:190px}.vip-hero-art{height:300px}}

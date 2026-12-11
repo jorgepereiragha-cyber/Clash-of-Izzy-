@@ -1,0 +1,8 @@
+/* Placas de catálogo Quick Share — Clash of Izzy Oficial (arte final em produção). */
+.qs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:10px}
+.qs-card{display:flex;flex-direction:column;gap:5px;padding:10px;border:1px solid #c7a86f;border-radius:12px;background:linear-gradient(180deg,#1b1409,#100c06);color:#f5e7c8}
+.qs-card img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:1px solid #8a6d35}
+.qs-card strong{color:#f3d27a;font-size:14px}
+.qs-card small{color:#cbb27a}
+.qs-line{color:#f3d27a;font-weight:700;font-size:12.5px;margin:0}
+.qs-note{color:#b9a888;font-size:12px;margin:0}

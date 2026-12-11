@@ -9,10 +9,13 @@
   <link rel="stylesheet" href="/styles/coi-theme.css">
   <link rel="stylesheet" href="/styles/navigation.css">
   <link rel="stylesheet" href="/market.css">
+  <link rel="stylesheet" href="/styles/vip-showcase.css">
   <link rel="stylesheet" href="/styles/visual-polish.css">
   <link rel="stylesheet" href="/styles/goat23-game-art.css">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <title>Clash of Izzy Oficial</title>
+<link rel="stylesheet" href="/styles/quickshare-art.css">
+  <link rel="stylesheet" href="/styles/qualidade-final.css">
 </head>
 <body class="goat23-game-art goat23-market">
   <main class="market-shell">
@@ -113,12 +116,21 @@
 
     <section class="market-section" id="vip-shop">
       <div class="section-heading">
-        <div><h2>Loja VIP</h2><p>Vitrine do catálogo VIP — heróis, dragões, skins e equipamentos.</p></div>
+        <div><h2>Loja VIP · Clash of Izzy Oficial</h2><p>Heróis VIP, equipamentos VIP, castelos VIP e dragões com arte pintada, bônus % claros e preço em Diamantes.</p></div>
         <span class="vip-seal" id="vip-seal">Em breve — vendas desligadas</span>
       </div>
-      <div id="vip-catalog" class="market-grid">
+      <div data-quickshare="castles"></div>
+      <div id="vip-catalog">
         <p class="empty-state">Carregando catálogo VIP…</p>
       </div>
+    </section>
+
+    <section class="market-section" id="vip-svip">
+      <div class="section-heading">
+        <div><h2>Degraus VIP e SVIP · Clash of Izzy Oficial</h2><p>Progressão em degraus com bônus % claros, atrás dos gates de lançamento.</p></div>
+        <span class="vip-seal">Sem compra disponível</span>
+      </div>
+      <div data-vip-svip><p class="empty-state">Carregando degraus…</p></div>
     </section>
 
     <footer class="market-footer">
@@ -129,17 +141,30 @@
   <script src="/scripts/pwa-runtime.js" defer></script>
   <script src="/market.js" type="module"></script>
   <script type="module">
-    import { vipShopView } from "/vip-shop-catalog.js";
-    const view = vipShopView();
+    // Vitrine VIP rica somente leitura: a view completa vem de
+    // GET /api/vip-showcase (purchaseAvailable:false) e o renderizador
+    // local só apresenta arte, % e preço proposta — nenhum catálogo do
+    // servidor é importado pelo navegador e não há botão de compra.
     const el = document.getElementById("vip-catalog");
-    if (el && !view.purchaseAvailable) {
-      const c = view.counts;
-      el.innerHTML = "<p class=\"empty-state\">Vitrine — nenhuma compra disponível. "
-        + c.heroes + " heróis · " + c.dragons + " dragões · "
-        + c.skinPieces + " peças de conjuntos de panteão · "
-        + c.castleSkins + " skins de castelo · " + c.equipment + " equipamentos.</p>";
+    try {
+      const response = await fetch("/api/vip-showcase", { cache: "no-store" });
+      if (!response.ok) throw new Error("vitrine indisponível");
+      const view = await response.json();
+      if (!Array.isArray(view?.heroes) || !Array.isArray(view?.equipment)
+          || view.purchaseAvailable !== false) throw new Error("vitrine inválida");
+      const { renderVipShowcase } = await import("/scripts/vip-showcase.js");
+      if (!renderVipShowcase(el, view)) throw new Error("vitrine inválida");
+    } catch {
+      if (el) {
+        const p = document.createElement("p");
+        p.className = "empty-state";
+        p.textContent = "Vitrine VIP temporariamente indisponível — vendas desligadas.";
+        el.replaceChildren(p);
+      }
     }
   </script>
   <script src="/navigation.js" defer></script>
+<script type="module" src="/scripts/quickshare-art.js"></script>
+  <script type="module" src="/scripts/qualidade-final.js"></script>
 </body>
 </html>

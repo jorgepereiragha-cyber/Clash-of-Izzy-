@@ -11,7 +11,10 @@ const rows=[
 ];
 export const DAILY_EVENTS=Object.freeze(rows.map(([key,name,objective,attackBonusPercent],index)=>
   Object.freeze({key,name,objective,attackBonusPercent,weekday:index+1})));
-export const dailyEventsPreviewEnabled=env=>(env?.ENVIRONMENT==="beta"||env?.ENVIRONMENT==="preview")&&env?.DAILY_EVENTS_PREVIEW_ENABLED==="true";
+// Calendário diário atrás de flag: desligado em produção até os gates.
+// Só liga em beta/preview com DAILY_EVENTS_PREVIEW_ENABLED="true".
+export const DAILY_EVENTS_PRODUCTION_ENABLED=false;
+export const dailyEventsPreviewEnabled=env=>DAILY_EVENTS_PRODUCTION_ENABLED!==true&&(env?.ENVIRONMENT==="beta"||env?.ENVIRONMENT==="preview")&&env?.DAILY_EVENTS_PREVIEW_ENABLED==="true";
 const DAY=86400000;
 export function dailyEventAt(now=new Date()){
   const date=new Date(now);

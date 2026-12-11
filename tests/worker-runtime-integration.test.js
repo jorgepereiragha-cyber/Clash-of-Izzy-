@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp, rm } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
+import { PAID_CASTLE_SKIN_NAMES, skinByName } from "../skin-catalog.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const wrangler = path.join(root, "node_modules", "wrangler", "bin", "wrangler.js");
@@ -123,6 +124,17 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       "--local", "--persist-to", persistDir,
     ]);
 
+    // Test-only inventory: the historical migration seeds generic names.
+    // These fictional prices are local fixtures, not approved release prices.
+    const quote = value => "'" + value.replaceAll("'", "''") + "'";
+    const rows = PAID_CASTLE_SKIN_NAMES.map((name, index) => {
+      const { attackPercent, defensePercent } = skinByName(name).efeito;
+      return "(" + [quote(name), 80 + index, attackPercent, defensePercent].join(",") + ")";
+    });
+    await runCli(["--config", "wrangler.jsonc", "d1", "execute", "clash-of-izzy-db",
+      "--local", "--persist-to", persistDir, "--command",
+      "INSERT INTO skins(name, price_brl, attack_bonus_percent, defense_bonus_percent) VALUES " + rows.join(",") + ";"]);
+
     const port = await freePort();
     // Isolate the inspector from concurrent Wrangler dev processes in node --test.
     let inspectorPort = await freePort();
@@ -182,6 +194,7 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
     const catalogBefore = expectStatus(await api("/api/store/catalog"), 200, "catálogo público");
     assert.ok(Array.isArray(catalogBefore.skins));
     assert.equal(catalogBefore.skins.length, 6, "a loja libera somente seis skins na edição inicial");
+    assert.deepEqual(catalogBefore.skins.map(entry => entry.name).sort(), [...PAID_CASTLE_SKIN_NAMES].sort());
     assert.equal(catalogBefore.skin_edition, "initial");
     assert.equal(catalogBefore.skin_limit, 6);
     assert.ok(Array.isArray(catalogBefore.packages));
@@ -264,6 +277,47 @@ test("Worker + D1: rotas, autenticação e 34 ações do jogo em fluxos reais", 
       "reino inicial entrega tropas utilizáveis");
     const kingdomB = Number(startB.state.kingdom.id);
     const kingdomC = Number(startC.state.kingdom.id);
+    await t.test("recompensa inicial: D1 local recusa replay e credita fixture legada uma única vez sob concorrência", async () => {
+      // Only the disposable local D1 created above is touched. Freeze natural
+      // production for C so exact resource deltas cannot be confused with farming.
+      const localSql = async command => rowsFromD1Json(await runCli([
+        "--config","wrangler.jsonc","d1","execute","clash-of-izzy-db",
+        "--local","--persist-to",persistDir,"--json","--command",command
+      ]));
+      assert.ok(Number.isSafeInteger(kingdomC) && kingdomC > 0);
+      const query = "SELECT k.food,k.wood,k.last_production_at,m.id AS mail_id,m.claimed_at FROM kingdoms k JOIN kingdom_mailbox m ON m.kingdom_id=k.id WHERE k.id="+kingdomC+" AND m.reward_key='welcome_v1'";
+      const initialRows = await localSql(query);
+      assert.equal(initialRows.length,1);
+      const initial=initialRows[0], mailId=Number(initial.mail_id);
+      assert.ok(initial.claimed_at && Number.isSafeInteger(mailId) && mailId>0);
+      assert.ok(Number(initial.food)>=1000 && Number(initial.wood)>=500);
+      const restoreTime = initial.last_production_at === null ? "NULL" : quote(initial.last_production_at);
+      const claim = token => api("/api/game/action",{method:"POST",token,body:{type:"mail_claim",mailId}});
+      try {
+        await localSql("UPDATE kingdoms SET last_production_at='2099-01-01T00:00:00.000Z' WHERE id="+kingdomC);
+        const replays=await Promise.all([claim(tokenC),claim(tokenC)]);
+        for(const response of replays) expectStatus(response,409,"replay da recompensa já entregue");
+        const credited=(await localSql(query))[0];
+        assert.equal(Number(credited.food),Number(initial.food));
+        assert.equal(Number(credited.wood),Number(initial.wood));
+        assert.equal(credited.claimed_at,initial.claimed_at);
+        // Simulate historical unclaimed mail only in the local fixture:
+        // undo the initial grant, then contend for the exact same reward.
+        await localSql("UPDATE kingdoms SET food=food-1000,wood=wood-500 WHERE id="+kingdomC+"; UPDATE kingdom_mailbox SET claimed_at=NULL WHERE id="+mailId+" AND kingdom_id="+kingdomC+";");
+        expectStatus(await claim(tokenB),409,"outro reino não pode resgatar a mensagem");
+        const concurrent=await Promise.all([claim(tokenC),claim(tokenC)]);
+        assert.deepEqual(concurrent.map(x=>x.status).sort((a,b)=>a-b),[200,409]);
+        expectStatus(await claim(tokenC),409,"replay posterior à liquidação");
+        const finalRows=await localSql(query);
+        assert.equal(finalRows.length,1);
+        assert.ok(finalRows[0].claimed_at);
+        assert.equal(Number(finalRows[0].food),Number(initial.food));
+        assert.equal(Number(finalRows[0].wood),Number(initial.wood));
+      } finally {
+        await localSql("UPDATE kingdoms SET last_production_at="+restoreTime+" WHERE id="+kingdomC);
+      }
+    });
+
     const playerA = stateA.player.player_id;
     const playerC = startC.state.player.player_id;
     const referralSummary = expectStatus(await api("/api/game/referral/link", { token: tokenA }), 200, "link autenticado de indicação");

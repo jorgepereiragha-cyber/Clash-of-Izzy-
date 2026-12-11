@@ -1,0 +1,48 @@
+/* Evolução de tropas T1–T19 — preto e ouro, moldura por faixa de tier. */
+.coi-evo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:10px}
+.coi-evo-card{border:2px solid #6b7280;border-radius:14px;padding:14px;background:linear-gradient(180deg,rgba(24,20,14,.96),rgba(10,9,7,.98));color:#f3e9d2;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.coi-evo-card.band-raro{border-color:#3b82f6}
+.coi-evo-card.band-epico{border-color:#a855f7;box-shadow:0 0 14px rgba(168,85,247,.35)}
+.coi-evo-card.band-lendario{border-color:#d4af37;box-shadow:0 0 18px rgba(212,175,55,.5)}
+.coi-evo-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.coi-evo-head strong{font-size:17px;color:#f8e7b8}
+.coi-evo-head small{display:block;color:#cbbd97;margin-top:2px}
+.coi-evo-tier{font-weight:800;color:#1a1408;background:linear-gradient(180deg,#f6d97b,#c9a227);border-radius:8px;padding:4px 10px;white-space:nowrap}
+.coi-evo-ladder{display:flex;flex-wrap:wrap;gap:3px;margin:10px 0}
+.coi-evo-step{font-size:10px;font-weight:700;padding:3px 5px;border-radius:5px;border:1px solid #4b5563;color:#d1d5db;background:rgba(255,255,255,.04)}
+.coi-evo-step.band-raro{border-color:#3b82f6}
+.coi-evo-step.band-epico{border-color:#a855f7}
+.coi-evo-step.band-lendario{border-color:#d4af37;color:#f6d97b}
+.coi-evo-step.is-current{background:linear-gradient(180deg,#f6d97b,#c9a227);color:#1a1408}
+.coi-evo-step.is-next{outline:2px solid #22c55e;outline-offset:1px}
+.coi-evo-step.is-locked{opacity:.45}
+.coi-evo-target{margin:6px 0}
+.coi-evo-target strong{color:#f6d97b}
+.coi-evo-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:8px 0}
+.coi-evo-stat{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(212,175,55,.25);padding-bottom:4px}
+.coi-evo-stat span{color:#cbbd97;font-size:13px}
+.coi-evo-stat b{color:#f8e7b8;font-size:13px;white-space:nowrap}
+.coi-evo-locked{border:1px solid #a855f7;border-radius:10px;padding:8px 10px;background:rgba(88,28,135,.25);color:#e9d5ff;font-size:13px}
+.coi-evo-maxed{color:#f6d97b;font-weight:600}
+.coi-evo-reqs{list-style:none;margin:8px 0;padding:0;font-size:13px}
+.coi-evo-reqs li{padding:2px 0 2px 18px;position:relative}
+.coi-evo-reqs li::before{content:"";position:absolute;left:0;top:8px;width:9px;height:9px;border-radius:50%}
+.coi-evo-reqs li.is-met{color:#bbf7d0}
+.coi-evo-reqs li.is-met::before{background:#22c55e}
+.coi-evo-reqs li.is-missing{color:#fecaca}
+.coi-evo-reqs li.is-missing::before{background:#ef4444}
+.coi-evo-controls{display:grid;gap:8px;margin-top:10px}
+.coi-evo-controls label{display:grid;gap:4px;font-size:13px;color:#cbbd97}
+.coi-evo-controls input{min-height:44px;border-radius:10px;border:1px solid #c9a227;background:#14110b;color:#f8e7b8;padding:8px 10px;font-size:16px}
+.coi-evo-quote{margin:0;color:#f6d97b;font-weight:600;font-size:13px}
+.coi-evo-button{min-height:48px;border:0;border-radius:12px;font-weight:800;font-size:16px;color:#052e12;background:linear-gradient(180deg,#4ade80,#16a34a);cursor:pointer}
+.coi-evo-button:disabled{background:linear-gradient(180deg,#6b7280,#4b5563);color:#e5e7eb;cursor:not-allowed}
+@media (max-width:560px){.coi-evo-stats{grid-template-columns:1fr}}
+.coi-evo-art{margin:10px 0 0;border:1px solid rgba(212,175,55,.45);border-radius:12px;overflow:hidden;background:#f0e7d0}
+.coi-evo-art img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.coi-evo-art figcaption{padding:6px 10px;font-size:12px;font-weight:700;color:#5b4a1f;background:linear-gradient(180deg,#f6ecd2,#e9dcba)}
+.coi-training-art{max-width:340px}
+.coi-formations{margin-top:18px}
+.coi-formations h3{color:#f8e7b8;margin:0 0 4px}
+.coi-formations-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.coi-formation-card{margin:0}

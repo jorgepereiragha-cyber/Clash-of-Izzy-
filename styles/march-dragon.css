@@ -1,0 +1,22 @@
+/* Dragão acompanhante da marcha — Clash of Izzy Oficial.
+   Marcador do mapa com arte pintada em moldura por raridade, cartão da
+   marcha com herói + dragão e seleção do dragão na formação. */
+.tactical-march.has-dragon{width:44px;height:44px;padding:0;overflow:hidden;background:#101d30;box-shadow:0 3px 10px #000a}
+.tactical-march.has-dragon img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.tactical-march.has-dragon[data-rarity="blue"]{border-color:#6db3f2}
+.tactical-march.has-dragon[data-rarity="purple"]{border-color:#c792ea;box-shadow:0 0 10px #9d6bff88}
+.tactical-march.has-dragon[data-rarity="gold"]{border-color:#f2c14e;box-shadow:0 0 12px #f2c14e99}
+.march-companion{display:flex;align-items:center;gap:9px;margin-top:7px;padding:7px 8px;border:1px solid #8a6d2f;border-radius:9px;background:linear-gradient(145deg,#1d2c44,#0d1828)}
+.march-companion img{width:46px;height:46px;flex:0 0 46px;object-fit:cover;border-radius:50%;border:2px solid #f2c14e}
+.march-companion[data-rarity="blue"] img{border-color:#6db3f2}
+.march-companion[data-rarity="purple"] img{border-color:#c792ea}
+.march-companion .companion-text{font-size:12px;line-height:1.45;color:#ffe9b8}
+.march-dragon-select{margin:10px 0;padding:10px;border:1px solid #8a6d2f;border-radius:10px;background:linear-gradient(145deg,#1b3049,#0d1828)}
+.march-dragon-select h3{margin:0 0 4px;font-size:13px;color:#ffe9b8}
+.march-dragon-options{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+.march-dragon-option{display:flex;align-items:center;gap:7px;min-height:48px;padding:5px 9px 5px 5px;border:1px solid #52677d;border-radius:9px;background:#0e1a2a;color:#e8eef7;font-size:12px;cursor:pointer;touch-action:manipulation}
+.march-dragon-option img{width:38px;height:38px;object-fit:cover;border-radius:50%;border:2px solid #6db3f2}
+.march-dragon-option[data-rarity="purple"] img{border-color:#c792ea}
+.march-dragon-option[data-rarity="gold"] img{border-color:#f2c14e}
+.march-dragon-option[aria-pressed="true"]{border-color:#f2c14e;background:#2a2110;color:#ffe9b8;box-shadow:0 0 8px #f2c14e66}
+.march-dragon-option:focus-visible{outline:3px solid #ffda91;outline-offset:2px}

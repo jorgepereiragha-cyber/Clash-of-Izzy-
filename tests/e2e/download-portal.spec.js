@@ -7,18 +7,20 @@ const prefix = "https://github.com/jorgepereiragha-cyber/Clash-of-Izzy-/releases
 const apk = "clash-of-izzy-android.apk";
 const digest = "sha256:" + "a".repeat(64);
 
-test("Android: marketing homepage promotes gated APK with official browser and portal links", async ({ page }) => {
+test("Android: marketing homepage promotes gated APK with only WhatsApp contact", async ({ page }) => {
   await page.route(releases, route => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }));
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('a[href^="mailto:"], input[type="email"]')).toHaveCount(0);
   await expect(page.locator("h1")).toContainText("Clash of Izzy");
   await expect(page.getByRole("navigation")).toHaveCount(0);
-  const illustration = await page.locator(".hero img").evaluate(async image => {
+  await expect(page.locator(".hero img")).toHaveCount(2);
+  await expect(page.locator(".hero-por-do-sol img")).toHaveAttribute("src", /izzy-banner-site-por-do-sol/);
+  const illustration = await page.locator(".hero:not(.hero-por-do-sol) img").evaluate(async image => {
     await image.decode();
     return {url:image.currentSrc, width:image.naturalWidth, topGap:image.getBoundingClientRect().top-image.closest(".hero").getBoundingClientRect().top};
   });
-  expect(illustration.url).toContain("/assets/art/izzy-banner-loja-vip-herois.webp");
+  expect(illustration.url).toMatch(/\/assets\/art\/izzy-banner-site-oficial(-leve)?\.webp$/);
   expect(illustration.width).toBeGreaterThan(100);
   expect(Math.abs(illustration.topGap)).toBeLessThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -30,8 +32,9 @@ test("Android: marketing homepage promotes gated APK with official browser and p
     await expect(button).toHaveAttribute("aria-disabled", "true");
     await expect(button).not.toHaveAttribute("href", /./);
   }
-  await expect(page.locator("a[href$='/kingdom.html']")).toHaveCount(1);
-  await expect(page.locator("a[href$='/portal']")).toHaveCount(1);
+  await expect(page.locator("a[href$='/kingdom.html']")).toHaveCount(0);
+  await expect(page.locator("a[href$='/portal']")).toHaveCount(0);
+  await expect(page.locator('a[href^="https://wa.me/"]')).toHaveCount(1);
   await expect(page.locator(".feature-card,.gallery-grid,.shot-placeholder")).toHaveCount(0);
   await expect(page.locator("details, .share-row, a[href='/apoie.html']")).toHaveCount(0);
   await expect(page.getByText("O APK oficial ainda não está disponível")).toBeVisible();
@@ -100,15 +103,15 @@ test("Android: capa responsiva e botão acima dos destaques, sem menus secundár
     await page.goto("/portal.html");
     await expect(page.locator("#download-status")).toContainText("O APK oficial ainda não está disponível");
     await expect(page.locator("#download-apk")).toBeInViewport({ratio:0.9});
-    await expect(page.locator(".hero img")).toBeInViewport({ratio:0.9});
-    await expect.poll(()=>page.locator(".hero img").evaluate(img=>img.complete && img.naturalWidth>100)).toBe(true);
+    await expect(page.locator(".hero:not(.hero-por-do-sol) img")).toBeInViewport({ratio:0.9});
+    await expect.poll(()=>page.locator(".hero:not(.hero-por-do-sol) img").evaluate(img=>img.complete && img.naturalWidth>100)).toBe(true);
     await expect(page.locator(".gallery img")).toHaveCount(0);
     await expect(page.locator(".hero-list .hero-card")).toHaveCount(3);
     const [download, highlights] = await Promise.all([".download-wrap", ".vip-heroes"].map(s => page.locator(s).boundingBox()));
     expect(highlights.y).toBeGreaterThanOrEqual(download.y + download.height);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:join(evidenceDir,`portal-${width}x${height}-downloads-indisponiveis.png`),animations:"disabled"});
-    const [art,cta]=await Promise.all([".hero img","#download-apk"].map(selector=>page.locator(selector).boundingBox()));
+    const [art,cta]=await Promise.all([".hero:not(.hero-por-do-sol) img","#download-apk"].map(selector=>page.locator(selector).boundingBox()));
     expect(cta.height).toBeGreaterThanOrEqual(44);
     expect(Math.abs((cta.x+cta.width/2)-(art.x+art.width/2))).toBeLessThan(2);
     await expect(page.locator(".download-btn:visible")).toHaveCount(1);
@@ -259,12 +262,13 @@ test("brand assets are identical between homepage and public portal and every re
   const [home,portal,publicPortal]=pages;
   expect(portal).toBe(publicPortal);
   for(const page of pages){
-    expect(page).toContain('src="/assets/art/izzy-banner-loja-vip-herois.webp"');
+    expect(page).toContain('src="/assets/art/izzy-banner-site-oficial-leve.webp"');
     for (const path of ["/assets/art/heroes/izzy-arthelion-aurendal.webp","/assets/art/heroes/izzy-meridran-astrolume.webp","/assets/art/heroes/izzy-kharzun-ventobravo.webp"]) expect(page).toContain('src="'+path+'"');
     expect(page).not.toMatch(/\/assets\/brand\/(?:goat23-|eldoria-)[^"'\s]+\.webp/);
   }
   const brandPaths=new Set(pages.flatMap(page=>Array.from(page.matchAll(/\/assets\/art\/(?:heroes\/)?[a-z0-9-]+\.webp/g),match=>match[0])));
-  expect(brandPaths.size).toBe(4);
+  expect(brandPaths.size).toBe(7);
+  for(const banner of ["/assets/art/izzy-banner-site-oficial.webp","/assets/art/izzy-banner-site-oficial-leve.webp","/assets/art/izzy-banner-site-por-do-sol.webp","/assets/art/izzy-banner-site-por-do-sol-leve.webp"]) expect(brandPaths.has(banner),banner).toBe(true);
   for(const path of brandPaths){
     const gameBytes=await readFile(new URL(path.slice(1),root));
     const portalBytes=await readFile(new URL("public-portal"+path,root));

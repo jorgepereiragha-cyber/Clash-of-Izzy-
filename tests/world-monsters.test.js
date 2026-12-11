@@ -74,7 +74,10 @@ test("all six persisted monster types have distinct original tactical portraits"
  for(const id of ids){assert.ok(migration.includes("'"+id+"'"));assert.ok(ui.includes('"'+id+'"'));}
  assert.match(ui,/MONSTER_KEYS\.includes\(key\)/);
  assert.match(ui,/\/assets\/art\/eldoria\/monsters\.svg#"\+key/);
- assert.equal((ui.match(/monsterArt\(monster\.monster_key\)/g)||[]).length,2);
+ // 3 usos: pino do mapa, reserva quando a arte pintada falha ao carregar e
+ // ficha sem arte pintada — todos caem na silhueta tática do atlas.
+ assert.equal((ui.match(/monsterArt\(monster\.monster_key\)/g)||[]).length,3);
+ assert.match(ui,/addEventListener\("error",\(\)=>img\.replaceWith\(monsterArt\(monster\.monster_key\)\)/);
 });
 
 test("3D monster models have bounded distinct silhouettes and ignore invalid or dead spawns",async()=>{

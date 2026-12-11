@@ -44,8 +44,11 @@
 .goat23-city-bg{background-image:url("/assets/art/izzy-city.webp");background-size:cover;background-position:center}
 
 /* ---------- Mapa mundial: camada de orientação ---------- */
-.goat23-world-bg{background-image:url("/assets/brand/izzy-worldmap.webp");background-size:cover;background-position:center}
-@media(min-width:1200px){.goat23-world-bg{background-image:url("/assets/art/izzy-worldmap.webp")}}
+/* Mapa-múndi pintado de Eldoria (castelos, rios, montanhas, deserto e mar,
+   sem texto nem marca): leve no celular, arte grande só em tela larga. Marcadores,
+   o zoom e o fallback 2D/3D ficam por cima, sem alteração. */
+.goat23-world-bg{background-image:url("/assets/art/maps/izzy-mapa-mundo-pintado.webp");background-size:cover;background-position:center}
+@media(min-width:1200px){.goat23-world-bg{background-image:url("/assets/art/maps/izzy-mapa-mundo-pintado-grande.webp")}}
 .world-map .territory-pin small{max-width:136px;overflow:hidden;text-overflow:ellipsis}
 .map-label{color:#f5edda99;font-size:10px;letter-spacing:.12em;text-transform:uppercase}
 

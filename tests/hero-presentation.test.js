@@ -338,5 +338,6 @@ test("quatro retratos em WebP têm arte local e símbolos SVG de reserva", async
     assert.equal(bytes.toString("ascii",0,4),"RIFF");
     assert.equal(bytes.toString("ascii",8,12),"WEBP");
   }
-  assert.equal(heroView({hero_key:"soldado_basico"}).portrait_webp,null);
+  assert.equal(heroView({hero_key:"kael_sunwarden"}).portrait_webp,"/assets/art/heroes/izzy-kael.webp");
+  assert.equal(heroView({hero_key:"soldado_basico"}).portrait_webp,"/assets/art/heroes/izzy-darian-ferrovale.webp");
 });

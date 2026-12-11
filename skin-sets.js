@@ -172,6 +172,7 @@ export function buildSkinSetGallery(ownedRows = []) {
       subtitle: set.subtitle,
       description: set.description,
       icon: set.icon,
+      art: set.art,
       items,
       equippedCount,
       totalPieces: set.items.length,

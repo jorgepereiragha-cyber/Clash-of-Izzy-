@@ -230,7 +230,9 @@ test("covis sazonais: 3, janela de Natal real", () => {
   assert.equal(MAP_SEASONAL_LAIRS.length, 3);
   assert.equal(MAP_CHRISTMAS_WINDOW.start, "2026-12-18T00:00:00-03:00");
   assert.equal(MAP_CHRISTMAS_WINDOW.end, "2027-01-01T23:59:59-03:00");
-  assert.equal(seasonalLairsVisibleAt(Date.parse("2026-12-25T12:00:00-03:00")), true);
+  assert.equal(seasonalLairsVisibleAt(Date.parse("2026-12-25T12:00:00-03:00"), {CHRISTMAS_EVENT_ENABLED:"true"}), true);
+  assert.equal(seasonalLairsVisibleAt(Date.parse("2026-12-25T12:00:00-03:00")), false, "data sozinha não liga o evento");
+  assert.equal(seasonalLairsVisibleAt(Date.parse("2026-12-25T12:00:00-03:00"), {CHRISTMAS_EVENT_ENABLED:"false"}), false);
   assert.equal(seasonalLairsVisibleAt(Date.parse("2026-12-17T23:59:59-03:00")), false);
   assert.equal(seasonalLairsVisibleAt(Date.parse("2027-01-02T00:00:00-03:00")), false);
   const rena = MAP_SEASONAL_LAIRS.find((l) => l.monsterKey === "rena_nevasca");

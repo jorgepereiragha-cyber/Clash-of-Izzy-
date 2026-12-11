@@ -19,8 +19,11 @@ export const worldMonstersEnabled=env=>env?.GAME_4X_SYSTEMS_ENABLED==="true"&&
 export const CHRISTMAS_MONSTER_KEYS = new Set(["rena_nevasca", "urso_aurora", "senhor_nevasca_caca"]);
 const CHRISTMAS_START_MS = Date.parse("2026-12-18T00:00:00-03:00");
 const CHRISTMAS_END_MS = Date.parse("2027-01-01T23:59:59-03:00");
-export function christmasMonstersVisibleAt(nowMs = Date.now()) {
-  return Number.isFinite(nowMs) && nowMs >= CHRISTMAS_START_MS && nowMs <= CHRISTMAS_END_MS;
+export function christmasMonstersVisibleAt(nowMs = Date.now(), env = null) {
+  // Data sozinha não liga o evento: sem a flag CHRISTMAS_EVENT_ENABLED,
+  // os monstros natalinos não aparecem nem em 18/12 com o evento desligado.
+  return env?.CHRISTMAS_EVENT_ENABLED === "true" &&
+    Number.isFinite(nowMs) && nowMs >= CHRISTMAS_START_MS && nowMs <= CHRISTMAS_END_MS;
 }
 
 // Lazy, server-authoritative respawn; no rewards or troop mutations.
@@ -42,7 +45,7 @@ export async function worldMonsterPreview(env,playerId){
   env.DB.prepare("SELECT id,monster_key,name,level,x,z,max_hp,hp,respawn_at,generation FROM world_monsters WHERE map_region=? ORDER BY level,id LIMIT 50").bind(region).all(),
   huntProgressView(env.DB,kingdom.id)
  ]);
- const monsters=(result.results||[]).filter(m=>christmasMonstersVisibleAt()||!CHRISTMAS_MONSTER_KEYS.has(m.monster_key)).map(m=>{
+ const monsters=(result.results||[]).filter(m=>christmasMonstersVisibleAt(Date.now(),env)||!CHRISTMAS_MONSTER_KEYS.has(m.monster_key)).map(m=>{
    const entry=monsterEntry(m.monster_key,Number(m.level));
    return {...m,...(entry?{catalog:entry}:{})};
  });

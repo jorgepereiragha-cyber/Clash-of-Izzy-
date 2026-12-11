@@ -39,9 +39,10 @@ const EVENT_CATALOG = [
   {
     key: "wild_hunt",
     name: "Caçada Selvagem",
-    epithet: "Rastros de Fenrir",
-    image: "/assets/art/events/wild-hunt.svg",
-    imageAlt: "Lobo colossal com chifres entre pinheiros nevados",
+    epithet: "A Fera da Caçada",
+    image: "/assets/art/events/izzy-fera-cacada-selvagem.webp",
+    fallbackImage: "/assets/art/events/wild-hunt.svg",
+    imageAlt: "Fera leonina colossal de juba dourada e chifres rugindo nas montanhas",
     description: "Caçada cooperativa planejada para o mapa compartilhado. O banco já possui tabelas de caçada, mas o controlador de combate e a distribuição ainda não estão conectados.",
     rewardMode: "preview",
     rewardText: "Prévia: runas por contribuição, baú de participação e bônus por chefe derrotado. Não há saque ativo nesta edição."
@@ -133,6 +134,7 @@ export function renderWorldEventCards({ eventState = null, valhallaConfig = null
   root.replaceChildren();
   const presentations = new Map(getEventPresentation({ eventState, valhallaConfig }).map(item => [item.key, item]));
 
+  const planned = [];
   for (const event of EVENT_CATALOG) {
     const presentation = presentations.get(event.key);
     const article = makeElement("article", "world-event-card");
@@ -171,7 +173,17 @@ export function renderWorldEventCards({ eventState = null, valhallaConfig = null
     }
 
     article.append(artwork, body);
-    root.append(article);
+    if (presentation.status.tone === "planned") planned.push(article);
+    else root.append(article);
+  }
+  if (planned.length) {
+    const group = makeElement("details", "world-event-planned-group");
+    const summary = makeElement("summary", "world-event-planned-summary",
+      "Em breve · " + planned.length + " eventos em preparação");
+    const grid = makeElement("div", "world-event-planned-grid");
+    grid.append(...planned);
+    group.append(summary, grid);
+    root.append(group);
   }
   root.setAttribute("aria-busy", "false");
 }

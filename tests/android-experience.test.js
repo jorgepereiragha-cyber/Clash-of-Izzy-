@@ -146,7 +146,7 @@ test("Android native launcher presents the independent hero emblem and promo por
   const commandSeal = (kingdom.match(/<img\b[^>]*>/gi) || []).find(tag => /\bclass="coi-command-seal"/.test(tag) && /\bid="coiCommandFallback"/.test(tag));
   assert.ok(commandSeal, "The commander must have the official fallback image");
   assert.match(commandSeal, /\bsrc="\/assets\/brand\/royal-king\.webp"/);
-  assert.match(portal, /assets\/art\/izzy-banner-loja-vip-herois\.webp/);
+  assert.match(portal, /assets\/art\/izzy-banner-site-oficial\.webp/);
   assert.doesNotMatch(portal, /\/scripts\/pwa-runtime\.js|href="\/manifest\.json"/);
 });
 

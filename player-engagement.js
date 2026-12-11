@@ -79,13 +79,18 @@
   }
   function drawDaily(data) {
     daily.hidden = false;
-    const items = $("dailyRewardDays"); items.replaceChildren();
-    for (const reward of data.rewards || []) {
-      const item = document.createElement("li");
-      item.className = "coi-daily-day" + (Number(reward.day) === Number(data.day) ? " current" : "");
-      const title = document.createElement("strong"); title.textContent = "Dia " + reward.day;
-      const detail = document.createElement("span"); detail.textContent = rewardText(reward);
-      item.append(title,detail); items.append(item);
+    const items = $("dailyRewardDays");
+    if (typeof window.__coiRenderDailyCalendar === "function") {
+      window.__coiRenderDailyCalendar(items, data);
+    } else {
+      items.replaceChildren();
+      for (const reward of data.rewards || []) {
+        const item = document.createElement("div");
+        item.className = "coi-daily-day" + (Number(reward.day) === Number(data.day) ? " current" : "");
+        const title = document.createElement("strong"); title.textContent = "Dia " + reward.day;
+        const detail = document.createElement("span"); detail.textContent = rewardText(reward);
+        item.append(title,detail); items.append(item);
+      }
     }
     $("dailyClaim").disabled = data.claimed === true || busy;
     $("dailyStatus").textContent = data.claimed ? "Recompensa de hoje já recebida. Volte no próximo dia UTC."

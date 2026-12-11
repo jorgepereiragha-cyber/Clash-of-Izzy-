@@ -10,7 +10,7 @@ export async function huntCombatForKingdom(db,kingdomId){
   bestAvailableHero(db,kingdomId),
   db.prepare("SELECT dragon_key,level,bond FROM dragons WHERE kingdom_id=?").bind(kingdomId).first()
  ]);
- return {hero:getHeroCombatBonuses(hero||{}),dragon:getDragonCombatBonuses(dragon||{}),heroKey:hero?.hero_key||null};
+ return {hero:getHeroCombatBonuses(hero||{}),dragon:getDragonCombatBonuses(dragon||{}),heroKey:hero?.hero_key||null,heroRow:hero||null,dragonRow:dragon||null};
 }
 // A reino sem histórico começa com energia cheia; o primeiro despacho persiste o gasto.
 export async function huntProgressView(db,kingdomId,now=Math.floor(Date.now()/1000)){
