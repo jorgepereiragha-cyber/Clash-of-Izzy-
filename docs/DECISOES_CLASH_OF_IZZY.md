@@ -26,7 +26,7 @@ Identidade atualizada em 08/12/2026. As decisões de arquitetura e regras anteri
 ## Escopo vigente e exclusões
 
 - Um único mundo compartilhado, um único trono, castelos individuais e arte original. A abertura progressiva de mapas não é requisito do lançamento atual; o código histórico permanece apenas onde necessário à migração e compatibilidade.
-- Meta de homologação: 900 jogadores simultâneos durante 24 horas, p95 ≤ 300 ms, erros < 0,1%, sem perda nem duplicação; Android físico ≥ 30 FPS; coleta de 5 milhões com duas contas e reconciliação integral. Nenhuma meta substitui evidência real.
+- Meta de homologação (decisão do proprietário em 11/12/2026, issue #794): sem quantidade mínima de jogadores para liberar — a exigência de 900 simultâneos foi retirada. Gate vigente: estabilidade do servidor durante 24 horas sem mínimo de jogadores, banco íntegro, p95 ≤ 300 ms, erros < 0,1%, sem perda nem duplicação; APK 2.0.1 homologado em Android físico ≥ 30 FPS; coleta de 5 milhões com duas contas e reconciliação integral; componentes obsoletos excluídos, qualidade visual profissional e somente a nova versão pública. Validador: `scripts/stability-evidence-gate.mjs`. O gerador/validador de capacidade 900 permanece como diagnóstico opcional, não como gate de liberação. Nenhuma meta substitui evidência real.
 - Nenhuma marca anterior constitui produto ativo. Toda proposta conflitante fica descontinuada como requisito vigente. Excluir componentes comprovadamente órfãos; manter identificadores de dados, rotas e migrações necessários até substituição comprovada.
 - Fonte dos gates atuais: `qualification-release-20261208.md`. Não utilizar valores, datas ou estados históricos como autorização operacional.
 
