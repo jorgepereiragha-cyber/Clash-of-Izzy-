@@ -150,6 +150,8 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
       const headers = {accept: "application/json"};
       if (method === "POST") headers["content-type"] = "application/json";
       if (player?.token) headers.authorization = `Bearer ${player.token}`;
+      // Match the production client: the server chooses one of eight rooms.
+      if (path === "/api/realtime/eldoria/ticket") headers["X-COI-Shard-Support"] = "1";
       const response = await fetchImpl(config.targetBaseUrl + path, {
         method, headers, redirect: "error",
         body: body === null ? undefined : JSON.stringify(body),
@@ -159,6 +161,11 @@ export async function runCapacityLoad({config, fetchImpl = fetch, now = () => Da
       if (latencies[path]) latencies[path].push(elapsed);
       let data = null;
       try { data = await response.json(); } catch { /* non-JSON counted below */ }
+      if (path === "/api/realtime/eldoria/ticket" && response.status === 201 &&
+          (!Number.isSafeInteger(data?.room) || data.room < 0 || data.room >= 8 || !/^[a-f0-9-]{72}$/i.test(String(data?.ticket || "")))) {
+        // A missing/invalid shard or ticket is not a successful realtime response.
+        return {status: 502, data: null, elapsed};
+      }
       return {status: response.status, data, elapsed};
     } catch (error) {
       errors += 1;
