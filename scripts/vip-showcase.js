@@ -186,6 +186,13 @@ export const VIP_MONSTER_PRIZE_ART = Object.freeze({
   bau_cacada: "/assets/art/items/izzy-premio-monstro-bau.webp",
 });
 
+export const VIP_THRONE_ART = Object.freeze({
+  trono_imperial: "/assets/art/items/izzy-trono-imperial.webp",
+  coroa_soberano: "/assets/art/items/izzy-trono-coroa-soberano.webp",
+  cetro_real: "/assets/art/items/izzy-trono-cetro-real.webp",
+  salao_trono: "/assets/art/items/izzy-trono-salao.webp",
+});
+
 export const VIP_EPIC_SLOT_ART = Object.freeze({
   weapon: VIP_EPIC_EQUIPMENT_ART.epic_arma,
   helmet: VIP_EPIC_EQUIPMENT_ART.epic_elmo,
@@ -660,6 +667,26 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     monsterPrizes.append(card);
+  }
+
+  const throneItems = section(root, "vip-throne-items", "Trono Imperial", "Arte pintada própria · trono, coroa, cetro e salão desenhados para o Lorde, bônus % dentro dos tetos reais e preço em Diamantes como proposta · sem uso, sem poder aplicado e sem cobrança até os gates.");
+  for (const item of view.throneItems || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(VIP_THRONE_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-treasure-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      chip(item.category, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", "ATQ " + formatPercent(item.bonuses.attackPercent) + " · DEF " + formatPercent(item.bonuses.defensePercent) + " · Vida " + formatPercent(item.bonuses.healthPercent) + " · Crítico " + formatPercent(item.bonuses.criticalChancePercent) + " · desenhado, aguardando homologação"),
+      el("p", "", item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    throneItems.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");

@@ -424,6 +424,19 @@ export const VIP_MONSTER_PRIZES = Object.freeze([
   { id: "bau_cacada", name: "Baú de Caçada de Eldoria", title: "Prêmio de monstro · Clash of Izzy Oficial", category: "Prêmios de monstro", rarity: "gold", vipTier: 5, gemPrice: 9000, source: "proposta", effectLabel: "Desenhado como prêmio máximo dos chefes do mapa", unlocks: "Prêmio desenhado de chefe do mapa, recompensa aguardando homologação, sem uso nem cobrança até os gates" },
 ]);
 
+// Folha do trono pintada enviada por Jorge em 11/12/2026 (2×2 sem texto):
+// Trono Imperial, Coroa do Soberano, Cetro Real e Salão do Trono.
+// Apresentação no painel do Lorde e vitrine VIP somente leitura: preço em
+// Diamantes como proposta e bônus % desenhados dentro dos tetos reais
+// (ATQ/DEF 2,5% · Vida 2% · Crítico 0,75%) — sem item no servidor, sem
+// uso, sem poder aplicado e sem cobrança até os gates.
+export const VIP_THRONE_ITEMS = Object.freeze([
+  { id: "trono_imperial", name: "Trono Imperial de Eldoria", title: "Trono · Clash of Izzy Oficial", category: "Trono", rarity: "gold", vipTier: 6, gemPrice: 12000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2, defensePercent: 2, healthPercent: 1.5, criticalChancePercent: 0.6 }), unlocks: "Trono desenhado do Lorde no salão real, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "coroa_soberano", name: "Coroa do Soberano de Eldoria", title: "Trono · Clash of Izzy Oficial", category: "Trono", rarity: "gold", vipTier: 6, gemPrice: 10000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.8, defensePercent: 1.8, healthPercent: 1.2, criticalChancePercent: 0.6 }), unlocks: "Coroa desenhada do Soberano no perfil do Lorde, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "cetro_real", name: "Cetro Real de Eldoria", title: "Trono · Clash of Izzy Oficial", category: "Trono", rarity: "purple", vipTier: 5, gemPrice: 8000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2, defensePercent: 1.2, healthPercent: 1, criticalChancePercent: 0.75 }), unlocks: "Cetro desenhado do Lorde nas cerimônias do reino, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "salao_trono", name: "Salão do Trono de Eldoria", title: "Trono · Clash of Izzy Oficial", category: "Trono", rarity: "purple", vipTier: 5, gemPrice: 9000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.2, defensePercent: 2, healthPercent: 1.5, criticalChancePercent: 0.3 }), unlocks: "Salão desenhado do trono como cenário do Lorde, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -569,6 +582,7 @@ export function vipShopView() {
     troopEvolutionItems: VIP_TROOP_EVOLUTION_ITEMS,
     allianceItems: VIP_ALLIANCE_ITEMS,
     monsterPrizes: VIP_MONSTER_PRIZES,
+    throneItems: VIP_THRONE_ITEMS,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -593,6 +607,7 @@ export function vipShopView() {
       troopEvolutionItems: VIP_TROOP_EVOLUTION_ITEMS.length,
       allianceItems: VIP_ALLIANCE_ITEMS.length,
       monsterPrizes: VIP_MONSTER_PRIZES.length,
+      throneItems: VIP_THRONE_ITEMS.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),

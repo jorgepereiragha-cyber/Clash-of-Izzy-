@@ -450,4 +450,10 @@
 .coi-lord-bar--xp{accent-color:#4f9be0}
 .coi-lord-bar--energy{accent-color:#58c472}
 .coi-lord-gear-bonuses{color:#f3d27a;font-weight:800}
+.coi-throne{margin-top:14px}
+.coi-throne-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.coi-throne-art{margin:0;background:#0e1a2a;border:1px solid #80643b;border-radius:10px;overflow:hidden}
+.coi-throne-art img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.coi-throne-art figcaption{padding:8px;font-size:12px}
+.coi-throne-art b{color:#f3d27a;display:block}
 @media (max-width:560px){.coi-lord-stage{grid-template-columns:minmax(84px,1fr) minmax(128px,1.6fr) minmax(84px,1fr);gap:6px}.coi-lord-portrait{min-height:280px}.coi-lord-slot{padding:6px}}
