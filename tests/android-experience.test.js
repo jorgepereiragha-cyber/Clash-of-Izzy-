@@ -138,7 +138,7 @@ test("Android native launcher presents the independent hero emblem and promo por
     assert.match(adaptive, /@color\/coi_icon_background/);
   }
   assert.match(foreground, /@drawable\/coi_icon/);
-  assert.match(foreground, /android:width="108dp"/);
+  assert.match(foreground, /android:width="84dp"/);
   assert.match(legacy, /@drawable\/coi_icon/);
   assert.match(legacyRound, /@drawable\/coi_icon/);
   assert.match(systemSplash, /android:windowSplashScreenAnimatedIcon/);

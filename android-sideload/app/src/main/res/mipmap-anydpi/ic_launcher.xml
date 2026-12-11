@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- API 24-25 fallback: official Clash of Izzy shield icon; no duplicated raster densities. -->
+<!-- API 24-25 fallback: official Clash of Izzy Oficial king icon; no duplicated raster densities. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/coi_icon_background" />
     <item android:width="108dp" android:height="108dp" android:gravity="center">

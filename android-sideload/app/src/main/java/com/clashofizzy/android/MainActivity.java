@@ -131,13 +131,13 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Official Clash of Izzy entry art (android/splash/coi-splash-1152.webp),
-        // bundled locally: castle and throne splash behind the loading panel.
+        // Official Clash of Izzy Oficial entry art (android/splash/coi-splash-576.webp),
+        // bundled locally: king, castle, dragon and official name splash behind the loading panel.
         // Assets stay local; no additional network requests or WebGL contexts.
         ImageView splashArt = new ImageView(this);
         splashArt.setImageResource(R.drawable.coi_splash);
         splashArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        splashArt.setContentDescription("Castelo e trono do reino de Clash of Izzy ao amanhecer");
+        splashArt.setContentDescription("Rei de Clash of Izzy Oficial diante do castelo e do exército, com dragão ao fundo");
         root.addView(splashArt, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
@@ -173,7 +173,7 @@ public final class MainActivity extends Activity {
         royalFrame.setBackground(emblemBorder);
         ImageView heroEmblem = new ImageView(this);
         heroEmblem.setImageResource(R.drawable.coi_icon);
-        heroEmblem.setContentDescription("Brasão oficial do Clash of Izzy: escudo dourado com leão e coroa");
+        heroEmblem.setContentDescription("Ícone oficial de Clash of Izzy Oficial: rei coroado em armadura dourada");
         heroEmblem.setScaleType(ImageView.ScaleType.FIT_CENTER);
         heroEmblem.setAdjustViewBounds(true);
         heroEmblem.setPadding(dp(5), dp(5), dp(5), dp(5));
