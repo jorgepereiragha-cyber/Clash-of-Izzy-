@@ -111,12 +111,14 @@ test("identidade oficial usa capa VIP responsiva sem ativar download inexistente
   assert.doesNotMatch(publicHtml,/shot-placeholder|feature-card|gallery-grid/);
   assert.doesNotMatch(publicHtml,/<details|share-row|id="share-portal"|href="\/apoie\.html"/);
   assert.doesNotMatch(publicHtml,/id="checksum-link"|id="download-retry"|id="release-status-link"/);
-  assert.doesNotMatch(publicHtml,/<a[^>]*href=/);
+  // Único link da página: contato por WhatsApp para compras diretas.
+  assert.deepEqual([...publicHtml.matchAll(/<a[^>]*href="([^"]+)"/g)].map(m=>m[1].split("?")[0]),
+    ["https://wa.me/5547996531437"]);
   assert.ok(publicHtml.indexOf("<h1>") < publicHtml.indexOf('id="download-apk"'));
   assert.doesNotMatch(publicHtml,/class="tagline"/);
   assert.match(publicHtml,/function validAsset\(asset, expectedName\)/);
   assert.doesNotMatch(publicHtml,/href="\/(?:kingdom|world|arena)\.html"/);
-  assert.match(publicHtml,/© 2026 Clash of Izzy/);
+  assert.match(publicHtml,/© 2026 Clash of Izzy Oficial/);
 });
 
 test("os heróis VIP usam apenas artes locais e ficam abaixo do download",async()=>{

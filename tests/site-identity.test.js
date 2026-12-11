@@ -41,9 +41,9 @@ test("a entrada pública não carrega a navegação interna do jogo", async () =
   const index = await read("index.html");
   assert.doesNotMatch(index, /navigation\.(?:js|css)/);
   assert.match(index, /<h1>Clash of Izzy Oficial<\/h1>/);
-  // Raiz e portal compartilham o corpo; só a raiz traz os links secundários
-  // (jogar no navegador / portal), preservando o isolamento Android do portal.
-  const rootBody = index.split("<body>")[1].replace(/<div class="alt-links">[\s\S]*?<\/div>\n/, "");
+  // Raiz e portal compartilham o corpo: jogo apenas no APK, site só para
+  // download do APK e contato por WhatsApp para compras diretas.
+  const rootBody = index.split("<body>")[1];
   assert.equal(rootBody, (await read("portal.html")).split("<body>")[1]);
 });
 
@@ -113,14 +113,12 @@ test("site de download: nome oficial, botão sem href falso e links oficiais", a
     // Botão presente, aguardando o APK oficial: sem href até a release validada.
     assert.match(html, /<a class="download-btn" id="download-apk" aria-disabled="true" tabindex="-1">Baixar APK Android<\/a>/, page);
     assert.match(html, /O APK oficial ainda não está disponível\./, page);
-    if (page === "index.html") {
-      assert.match(html, /href="https:\/\/clash-of-izzy\.jorgepereiragha\.workers\.dev\/kingdom\.html">Jogar no navegador<\/a>/, page);
-      assert.match(html, /href="https:\/\/clash-of-izzy-portal\.jorgepereiragha\.workers\.dev\/portal">Portal oficial de download<\/a>/, page);
-    } else {
-      assert.doesNotMatch(html, /kingdom\.html/, page + " mantém isolamento Android");
-    }
+    assert.doesNotMatch(html, /Jogar no navegador|kingdom\.html|chatgpt|inteligência artificial/i, page);
+    assert.match(html, /Jogo ativo apenas no APK Android/, page);
+    assert.match(html, /id="whatsapp-compras" href="https:\/\/wa\.me\/5547996531437\?text=[^"]+"/, page);
+    assert.match(html, /Nenhuma cobrança é feita nesta página\./, page);
     // Artes oficiais izzy-* (sem texto de marca antiga) e alt com nome oficial.
     assert.match(html, /assets\/art\/izzy-banner-loja-vip-herois\.webp/, page);
-    assert.match(html, /alt="Clash of Izzy: os três heróis VIP do reino\."/, page);
+    assert.match(html, /alt="Clash of Izzy Oficial: os três heróis VIP do reino\."/, page);
   }
 });

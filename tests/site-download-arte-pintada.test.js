@@ -29,6 +29,11 @@ test("download: vitrine pintada de castelo, mapa e dragão nas três cópias", a
     assert.match(html, /<a class="download-btn" id="download-apk" aria-disabled="true" tabindex="-1">Baixar APK Android<\/a>/, page);
     assert.match(html, /O APK oficial ainda não está disponível\./, page);
     assert.match(html, /o botão só ativa com a release oficial publicada e validada, sem link falso/, page);
+    // Direção do proprietário: jogo apenas no APK; site só download + WhatsApp.
+    assert.match(html, /Jogo ativo apenas no APK Android/, page);
+    assert.match(html, /id="whatsapp-compras" href="https:\/\/wa\.me\/5547996531437\?text=[^"]+" target="_blank" rel="noopener noreferrer">WhatsApp — compras diretas<\/a>/, page);
+    assert.match(html, /serve apenas para baixar o APK Android e entrar em contato pelo WhatsApp para compras diretas\. Nenhuma cobrança é feita nesta página\./, page);
+    assert.doesNotMatch(html, /Jogar no navegador|kingdom\.html|chatgpt|inteligência artificial/i, page);
   }
 });
 
@@ -43,13 +48,13 @@ test("download: artes da vitrine leves, WebP e cópia do portal idêntica à rai
   }
 });
 
-test("download: corpo da raiz igual ao portal, cache acima de v154", async () => {
+test("download: corpo da raiz igual ao portal, cache acima de v179", async () => {
   const index = await read("index.html");
-  const rootBody = index.split("<body>")[1].replace(/<div class="alt-links">[\s\S]*?<\/div>\n/, "");
+  const rootBody = index.split("<body>")[1];
   assert.equal(rootBody, (await read("portal.html")).split("<body>")[1]);
   assert.equal(await read("portal.html"), await read("public-portal/portal.html"));
   const sw = await read("sw.js");
   const version = Number(sw.match(/clash-of-izzy-shell-v(\d+)/)[1]);
-  assert.ok(version >= 155, "cache v155 ou acima: " + version);
+  assert.ok(version >= 180, "cache v180 ou acima: " + version);
   for (const asset of VITRINE) assert.ok(sw.includes('"/' + asset + '"'), asset + " no precache opcional");
 });
