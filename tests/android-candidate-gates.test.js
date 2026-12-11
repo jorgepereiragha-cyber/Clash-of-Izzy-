@@ -70,18 +70,19 @@ test("Candidato instala Chromium com dependencias antes dos testes de integracao
   assert.ok(install >= 0 && browser > install && gate > browser, "Chromium deve estar disponivel antes de npm test");
 });
 
-test("QA publica exclusivamente um artefato cifrado para destinatario validado antes da assinatura", () => {
-  const validation = candidate.indexOf("Validar destinatario de QA antes de assinar");
+test("QA guarda um unico artefato interno direto apos verificacao, sem release publica", () => {
   const signing = candidate.indexOf("Validar assinatura privada antes do build");
-  const encrypt = candidate.indexOf("Criptografar candidato para QA autorizado");
+  const verify = candidate.indexOf("Conferir assinatura, identidade, versao e checksum");
   const upload = candidate.indexOf("actions/upload-artifact@v4");
-  assert.ok(validation >= 0 && signing > validation && encrypt > signing && upload > encrypt);
-  assert.ok(candidate.includes("vars.ANDROID_QA_AGE_RECIPIENT"));
-  assert.ok(candidate.includes('age -r "$QA_AGE_RECIPIENT"'));
+  assert.ok(signing >= 0 && verify > signing && upload > verify);
   const artifact = candidate.slice(upload, candidate.indexOf("Apagar material temporario", upload));
-  assert.match(artifact, /path: .*clash-of-izzy-qa\.tar\.age/);
-  assert.doesNotMatch(artifact, /\.apk(?:\s|\.|$)/);
+  assert.match(artifact, /clash-of-izzy-android-candidato-interno\.apk\n/);
+  assert.match(artifact, /clash-of-izzy-android-candidato-interno\.apk\.sha256/);
+  assert.match(artifact, /clash-of-izzy-android-candidato-interno\.apk\.provenance\.txt/);
+  assert.match(artifact, /retention-days: 3/);
+  assert.doesNotMatch(candidate, /\.tar\.age|ANDROID_QA_AGE_RECIPIENT|gh release/);
   assert.equal((candidate.match(/actions\/upload-artifact@v4/g) || []).length, 1);
+  assert.match(candidate, /environment: production/);
   assert.match(candidate, /if: always\(\)/);
   assert.doesNotMatch(candidate, /AGE-SECRET-KEY-/);
 });
