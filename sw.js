@@ -104,7 +104,7 @@ self.addEventListener("install", event => {
 
 // Keep application navigation available offline without caching arbitrary same-origin
 // responses, authorization-bearing requests or URLs containing user-supplied parameters.
-const RUNTIME_CACHE_NAME = "clash-of-izzy-runtime-v3";
+const RUNTIME_CACHE_NAME = CACHE_NAME.replace("clash-of-izzy-shell-", "clash-of-izzy-runtime-");
 const RUNTIME_CACHE_MAX_ENTRIES = 64;
 const RUNTIME_ASSET_PATTERN = /\.(?:glb|gltf|bin|ktx2|png|jpe?g|webp|avif|svg|wasm|js|css)$/i;
 
@@ -174,8 +174,8 @@ self.addEventListener("fetch", event => {
       } catch {
         // The shell is stored under pathname only. Client-side routes retain
         // their query parameters in the browser even while offline.
-        return (await caches.match(shellCacheKey(url.pathname) || url.pathname)) ||
-          (await caches.match("/offline.html")) ||
+        return (await caches.match(shellCacheKey(url.pathname) || url.pathname, { cacheName: CACHE_NAME })) ||
+          (await caches.match("/offline.html", { cacheName: CACHE_NAME })) ||
           new Response("Sem conexão. Reconecte-se para abrir o Clash of Izzy.", {
             status: 503, headers: { "content-type": "text/plain; charset=utf-8" }
           });
@@ -189,7 +189,9 @@ self.addEventListener("fetch", event => {
   if (url.search || (!isShellPath(url.pathname) && !isRuntimeAsset(url.pathname))) return;
   event.respondWith((async () => {
     const cacheKey = shellCacheKey(url.pathname) || url.pathname;
-    const cached = await caches.match(cacheKey);
+    const runtime = isRuntimeAsset(url.pathname) && !isShellPath(url.pathname);
+    const activeCacheName = runtime ? RUNTIME_CACHE_NAME : CACHE_NAME;
+    const cached = await caches.match(cacheKey, { cacheName: activeCacheName });
     if (cached) return cached;
     const response = await fetch(request);
     // Avoid persisting live HTML via fetch('/kingdom') either: only the
@@ -197,8 +199,7 @@ self.addEventListener("fetch", event => {
     const isHtmlDocument = cacheKey === "/" || cacheKey.endsWith(".html");
     if (!isHtmlDocument && canStoreResponse(response)) {
       try {
-        const runtime = isRuntimeAsset(url.pathname) && !isShellPath(url.pathname);
-        const cache = await caches.open(runtime ? RUNTIME_CACHE_NAME : CACHE_NAME);
+        const cache = await caches.open(activeCacheName);
         await cache.put(cacheKey, response.clone());
         if (runtime) await limitRuntimeCache(cache);
       } catch {
