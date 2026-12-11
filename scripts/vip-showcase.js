@@ -535,7 +535,7 @@ export function renderVipShowcase(root, view = vipShopView()) {
   }
 
 
-  const kingdomItems = section(root, "vip-kingdom-items", "Itens do Reino VIP", "Recursos, escudo, teleporte, marcha, batalha, VIP, baú, ouro e acelerações com arte pintada própria · preço em Diamantes como proposta · % normalizados aos tetos reais, economia valorizada, sem uso nem cobrança até os gates.");
+  const kingdomItems = section(root, "vip-kingdom-items", "Itens do Reino VIP", "Recursos, escudo, teleporte, marcha, batalha, VIP, baú, ouro e acelerações com arte pintada própria · preço em Diamantes como proposta · % permanentes nos tetos reais e Ataque/Defesa como bônus temporário de 1 hora não acumulável, economia valorizada, sem uso nem cobrança até os gates.");
   for (const item of view.kingdomItems || []) {
     const card = showcaseCard(item.rarity);
     card.append(artFigure(VIP_KINGDOM_ITEM_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-celestial-art", "Arte em produção"));
@@ -546,7 +546,9 @@ export function renderVipShowcase(root, view = vipShopView()) {
       chip(item.category, "vip-chip-rarity"),
       el("h4", "", item.name),
       el("p", "vip-title", item.title),
-      el("p", "vip-bonus", "ATQ " + formatPercent(item.bonuses.attackPercent) + " · DEF " + formatPercent(item.bonuses.defensePercent) + " · Vida " + formatPercent(item.bonuses.healthPercent) + " · Marcha " + formatPercent(item.bonuses.marchSpeedPercent) + " · desenhado, aguardando homologação"),
+      el("p", "vip-bonus", item.temporaryBonus
+        ? (item.temporaryBonus.attackPercent ? "ATQ +" + item.temporaryBonus.attackPercent + "%" : "DEF +" + item.temporaryBonus.defensePercent + "%") + " TEMPORÁRIO por " + item.temporaryBonus.durationHours + " hora, não acumulável · proposta, aguardando homologação do servidor"
+        : "ATQ " + formatPercent(item.bonuses.attackPercent) + " · DEF " + formatPercent(item.bonuses.defensePercent) + " · Vida " + formatPercent(item.bonuses.healthPercent) + " · Marcha " + formatPercent(item.bonuses.marchSpeedPercent) + " · desenhado, aguardando homologação"),
       el("p", "", item.effect),
       el("p", "vip-note", sourceLabel(item) + " · sem uso, sem poder aplicado e sem botão de compra até os gates"),
       cardFooter(item),

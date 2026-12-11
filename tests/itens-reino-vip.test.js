@@ -44,8 +44,13 @@ test("% normalizados aos tetos reais, economia valorizada, sem cobrança", () =>
   }
   const ataque = VIP_KINGDOM_ITEMS.find((item) => item.id === "item_ataque");
   const defesa = VIP_KINGDOM_ITEMS.find((item) => item.id === "item_defesa");
-  assert.equal(ataque.bonuses.attackPercent, 2, "original +20% normalizado, sem inflar");
-  assert.equal(defesa.bonuses.defensePercent, 2, "original +20% normalizado, sem inflar");
+  // Ataque/Defesa: bônus temporário de item, fora do teto permanente.
+  assert.equal(ataque.bonuses.attackPercent, 0, "sem bônus permanente de ataque");
+  assert.equal(defesa.bonuses.defensePercent, 0, "sem bônus permanente de defesa");
+  assert.deepEqual({ ...ataque.temporaryBonus }, { kind: "temporario", attackPercent: 25, durationHours: 1, stackable: false });
+  assert.deepEqual({ ...defesa.temporaryBonus }, { kind: "temporario", defensePercent: 30, durationHours: 1, stackable: false });
+  assert.match(ataque.effect, /ATQ \+25% TEMPORÁRIO por 1 hora, não acumulável/);
+  assert.match(defesa.effect, /DEF \+30% TEMPORÁRIO por 1 hora, não acumulável/);
   const ouro = VIP_KINGDOM_ITEMS.find((item) => item.id === "item_moedas_ouro");
   assert.match(ouro.effect, /sem ouro ilimitado/);
 });
@@ -55,9 +60,11 @@ test("vitrine ligada, cache acima do vigente e fora do shell essencial", async (
   assert.match(showcase, /Itens do Reino VIP/);
   assert.match(showcase, /VIP_KINGDOM_ITEM_ART\[item\.id\]/);
   assert.match(showcase, /sem uso, sem poder aplicado e sem botão de compra até os gates/);
+  assert.match(showcase, /TEMPORÁRIO por/);
+  assert.match(showcase, /não acumulável/);
   const sw = await read("sw.js");
   const version = Number(sw.match(/clash-of-izzy-shell-v(\d+)/)[1]);
-  assert.ok(version >= 169, "cache v" + version);
+  assert.ok(version >= 183, "cache v" + version);
   for (const path of Object.values(VIP_KINGDOM_ITEM_ART)) {
     assert.ok(sw.includes('"' + path + '"'), path + " no precache opcional");
   }
