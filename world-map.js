@@ -866,7 +866,8 @@ function renderDetails() {
     addStat(grid,"Reino coroado",throne?.reigningKingdom||"Nenhum");
     addStat(grid,"Marco central",ICE_THRONE_CENTER.name+" · "+ICE_THRONE_CENTER.coordsLabel);
     addStat(grid,"Apresentação",ICE_THRONE_CENTER.note);
-    addStat(grid,"Requisito","Aliança · Castelo 10 · 200 tropas");
+    addStat(grid,"Requisito","Aliança com no mínimo "+ICE_THRONE_CENTER.minimumAllianceMembers+" membros · Castelo 10 · cerco de 200 a 10.000 tropas");
+    addStat(grid,"Regras de participação",ICE_THRONE_CENTER.participationRules.join(" "));
     if(throne?.phase==="contest")addStat(grid,"Ocupação para vencer",throneHoldLabel(throne.holdRequiredMinutes)+" de ocupação contínua");
   }else if (isCastle) {
     addStat(grid, "Comandante", territory.commander_name || "Comandante");
