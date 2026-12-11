@@ -27,10 +27,10 @@ test("7 monstros pintados por faixa, leves, sem duplicar o Lobo das Cinzas", asy
   assert.equal(monsterBandArt(99), null);
   // Vida % e coordenadas reais no card; ash_wolf mantém arte própria.
   const troll = monsterPresentation({ monster_key: "frost_bear", name: "Urso da Geada", level: 18, hp: 9000, max_hp: 18000, x: -20, z: 14 });
-  assert.match(troll.art, /troll-montanha/);
+  assert.match(troll.art, /izzy-monstro-urso-geada\.webp/);
   assert.equal(troll.hpPercentLabel, "50,0%");
   assert.equal(troll.coordsLabel, "X -20 · Z 14");
-  assert.match(troll.artNote, /faixa Nv\. 16–20/);
+  assert.match(troll.artNote, /Retrato pintado próprio · Urso da Geada/);
   const wolf = monsterPresentation({ monster_key: "ash_wolf", level: 8, hp: 10, max_hp: 10, x: -12, z: 24 });
   assert.equal(wolf.art, ASH_WOLF_ART.base);
 });

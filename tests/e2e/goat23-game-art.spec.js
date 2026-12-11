@@ -56,7 +56,7 @@ test(`portal art loads in the real mobile UI and throne card only appears for th
     await castle.click({trial:true});
   }
   await expect(page.locator(".world-monster-pin[data-monster-id='1'] img.monster-portrait")).toHaveAttribute("src","/assets/art/monsters/izzy-lobo-cinzas-retrato.webp");
-  await expect(page.locator(".world-monster-pin[data-monster-id='2'] img.monster-portrait")).toHaveAttribute("src","/assets/art/monsters/izzy-monstro-goblin-saqueador.webp");
+  await expect(page.locator(".world-monster-pin[data-monster-id='2'] img.monster-portrait")).toHaveAttribute("src","/assets/art/monsters/izzy-monstro-javali-ferro.webp");
   // Every visible pin keeps an independent tap target in the crowded mobile sector.
   const crowdedPins=page.locator("#mapContent :is(.territory-pin,.world-monster-pin):visible");
   await expect(crowdedPins).toHaveCount(6);
