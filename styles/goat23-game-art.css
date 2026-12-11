@@ -40,10 +40,10 @@
    terreno/castelo, sem os nomes e textos embutidos nas artes originais.
    Fundo leve por padrão; arte grande só em tela larga (>=1200px). */
 .goat23-game-art .goat23-scene--reino { --goat-scene: url("/assets/art/maps/izzy-mapa-reino-soberano.webp"); --goat-image-y: 42%; }
-.goat23-game-art .goat23-scene--world { --goat-scene: url("/assets/art/maps/izzy-mapa-mundo-soberano.webp"); display: grid; }
+.goat23-game-art .goat23-scene--world { --goat-scene: url("/assets/art/maps/izzy-mapa-mundo-pintado.webp"); display: grid; }
 @media (min-width: 1200px) {
   .goat23-game-art .goat23-scene--reino { --goat-scene: url("/assets/art/maps/izzy-mapa-reino-soberano-grande.webp"); }
-  .goat23-game-art .goat23-scene--world { --goat-scene: url("/assets/art/maps/izzy-mapa-mundo-soberano-grande.webp"); }
+  .goat23-game-art .goat23-scene--world { --goat-scene: url("/assets/art/maps/izzy-mapa-mundo-pintado-grande.webp"); }
 }
 .goat23-scene--world > span { color: var(--goat-gold); font-size: .7rem; font-weight: 750; letter-spacing: .08em; }
 .goat23-scene--heroes { --goat-scene: url("/assets/brand/izzy-hero.webp"); --goat-image-y: 34%; }

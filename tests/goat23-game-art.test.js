@@ -16,8 +16,8 @@ test("game surfaces keep four optimized artworks outside the standalone portal",
     assert.ok(bytes.length < 160_000);
     assert.ok(art.includes("/" + path));
   }
-  // O cenário do mundo usa os mapas soberanos pintados (recortes limpos).
-  for (const name of ["izzy-mapa-mundo-soberano", "izzy-mapa-reino-soberano", "izzy-mapa-estrategico-soberano"]) {
+  // O cenário do mundo usa o mapa-múndi pintado e os mapas soberanos (recortes limpos).
+  for (const name of ["izzy-mapa-mundo-pintado", "izzy-mapa-reino-soberano", "izzy-mapa-estrategico-soberano"]) {
     const path = "assets/art/maps/" + name + ".webp";
     const bytes = read(path);
     assert.equal(bytes.toString("ascii",0,4), "RIFF");

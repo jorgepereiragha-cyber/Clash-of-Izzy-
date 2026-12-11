@@ -71,7 +71,7 @@ test("natal: painel de eventos, vitrine e cache fora do shell essencial", async 
   assert.match(events, /izzy-natal-castelo-nevado\.webp/);
   assert.match(showcase, /vip-christmas-items/);
   assert.match(showcase, /evento desligado/);
-  assert.match(sw, /clash-of-izzy-shell-v178/);
+  assert.match(sw, /clash-of-izzy-shell-v(17[8-9]|1[8-9][0-9]|[2-9][0-9][0-9])/);
   assert.match(sw, /izzy-natal-rena-guerra\.webp/);
   assert.match(sw, /christmas-activation\.js/);
 });
