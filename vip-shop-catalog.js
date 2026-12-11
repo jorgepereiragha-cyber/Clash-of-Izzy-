@@ -376,6 +376,22 @@ export const VIP_SPEEDUPS = Object.freeze([
   { id: "acc_3d", name: "Ampulheta de Aceleração de 3 Dias", title: "Aceleração · Clash of Izzy Oficial", category: "Aceleração", rarity: "gold", vipTier: 3, gemPrice: 1000, source: "proposta", seconds: 259200, durationLabel: "3 dias", unlocks: "Reduziria 3 dias de fila; item desenhado, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
 ]);
 
+// Aceleradores de Marcha pintados enviados por Jorge em 11/12/2026
+// (folha 2x2 sem texto/marca: couro, aço azul, roxo/dourado com
+// ampulheta e celestial dourado). São a evolução em 4 níveis do item
+// Marcha já catalogado nos itens do reino (frente isolada) — na
+// reconciliação substituem o item genérico, sem duplicar sistema.
+// Vitrine somente leitura e mochila: bônus de marcha desenhado dentro
+// do teto real (+0,80% máximo), preço em Diamantes como proposta,
+// economia valorizada — sem item no servidor, sem uso, sem poder
+// aplicado e sem cobrança até os gates.
+export const VIP_MARCH_ACCELERATORS = Object.freeze([
+  { id: "acelerador_marcha_1", name: "Acelerador de Marcha I", title: "Marcha · Clash of Izzy Oficial", category: "Acelerador de Marcha", rarity: "blue", vipTier: 2, gemPrice: 800, source: "proposta", level: 1, bonuses: Object.freeze({ marchSpeedPercent: 0.2 }), effectLabel: "Marcha +0,20% desenhado", unlocks: "Bota de couro alada desenhada para acelerar a marcha, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "acelerador_marcha_2", name: "Acelerador de Marcha II", title: "Marcha · Clash of Izzy Oficial", category: "Acelerador de Marcha", rarity: "blue", vipTier: 3, gemPrice: 1500, source: "proposta", level: 2, bonuses: Object.freeze({ marchSpeedPercent: 0.4 }), effectLabel: "Marcha +0,40% desenhado", unlocks: "Bota de aço azul alada desenhada para acelerar a marcha, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "acelerador_marcha_3", name: "Acelerador de Marcha III", title: "Marcha · Clash of Izzy Oficial", category: "Acelerador de Marcha", rarity: "purple", vipTier: 4, gemPrice: 3000, source: "proposta", level: 3, bonuses: Object.freeze({ marchSpeedPercent: 0.6 }), effectLabel: "Marcha +0,60% desenhado", unlocks: "Bota roxa e dourada alada com ampulheta desenhada para acelerar a marcha, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "acelerador_marcha_supremo", name: "Acelerador de Marcha Supremo", title: "Marcha · Clash of Izzy Oficial", category: "Acelerador de Marcha", rarity: "gold", vipTier: 5, gemPrice: 6000, source: "proposta", level: 4, bonuses: Object.freeze({ marchSpeedPercent: 0.8 }), effectLabel: "Marcha +0,80% desenhado, teto real", unlocks: "Bota celestial dourada alada desenhada para acelerar a marcha no teto real, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+]);
+
 // Baús de tesouro pintados enviados por Jorge em 11/12/2026: arte oficial
 // das moedas do reino (Diamantes = contrato `gems`, Ouro = contrato `gold`).
 // Vitrine somente leitura: quantidade fixa definida pelo servidor quando
@@ -615,6 +631,7 @@ export function vipShopView() {
     celestialPaladin: VIP_CELESTIAL_PALADIN,
     buildingSkins: VIP_BUILDING_SKINS,
     speedups: VIP_SPEEDUPS,
+    marchAccelerators: VIP_MARCH_ACCELERATORS,
     treasureChests: VIP_TREASURE_CHESTS,
     troopEvolutionItems: VIP_TROOP_EVOLUTION_ITEMS,
     allianceItems: VIP_ALLIANCE_ITEMS,
@@ -642,6 +659,7 @@ export function vipShopView() {
       celestialPaladin: VIP_CELESTIAL_PALADIN.length,
       buildingSkins: VIP_BUILDING_SKINS.length,
       speedups: VIP_SPEEDUPS.length,
+      marchAccelerators: VIP_MARCH_ACCELERATORS.length,
       treasureChests: VIP_TREASURE_CHESTS.length,
       troopEvolutionItems: VIP_TROOP_EVOLUTION_ITEMS.length,
       allianceItems: VIP_ALLIANCE_ITEMS.length,

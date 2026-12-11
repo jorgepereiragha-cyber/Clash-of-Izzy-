@@ -125,6 +125,12 @@ export const ITEM_PRESENTATION = Object.freeze({
   acc_12h: Object.freeze({ name: "Ampulheta de Aceleração de 12 Horas", category: "acelerar", rarity: "raro", icon: "speedup", art: "/assets/art/items/izzy-aceleracao-12h.webp" }),
   acc_1d: Object.freeze({ name: "Ampulheta de Aceleração de 24 Horas", category: "acelerar", rarity: "epico", icon: "speedup", art: "/assets/art/items/izzy-aceleracao-24h.webp" }),
   acc_3d: Object.freeze({ name: "Ampulheta de Aceleração de 3 Dias", category: "acelerar", rarity: "lendario", icon: "speedup", art: "/assets/art/items/izzy-aceleracao-3d.webp" }),
+  // Aceleradores de Marcha pintados: apresentação de proposta — só
+  // aparecem na mochila se o servidor um dia conceder.
+  acelerador_marcha_1: Object.freeze({ name: "Acelerador de Marcha I", category: "acelerar", rarity: "raro", icon: "speedup", art: "/assets/art/items/izzy-acelerador-marcha-1.webp" }),
+  acelerador_marcha_2: Object.freeze({ name: "Acelerador de Marcha II", category: "acelerar", rarity: "raro", icon: "speedup", art: "/assets/art/items/izzy-acelerador-marcha-2.webp" }),
+  acelerador_marcha_3: Object.freeze({ name: "Acelerador de Marcha III", category: "acelerar", rarity: "epico", icon: "speedup", art: "/assets/art/items/izzy-acelerador-marcha-3.webp" }),
+  acelerador_marcha_supremo: Object.freeze({ name: "Acelerador de Marcha Supremo", category: "acelerar", rarity: "lendario", icon: "speedup", art: "/assets/art/items/izzy-acelerador-marcha-supremo.webp" }),
   // Baús de tesouro pintados: apresentação de proposta — só aparecem na
   // mochila se o servidor um dia conceder; nenhuma concessão inventada.
   bau_diamantes: Object.freeze({ name: "Baú de Diamantes de Eldoria", category: "materiais", rarity: "epico", icon: "diamond", art: "/assets/art/items/izzy-bau-diamantes.webp" }),

@@ -153,6 +153,15 @@ export const VIP_SPEEDUP_ART = Object.freeze({
   acc_3d: "/assets/art/items/izzy-aceleracao-3d.webp",
 });
 
+// Aceleradores de Marcha pintados (Jorge, 11/12/2026): folha 2x2 sem
+// texto, recorte limpo; evolução do item Marcha, vitrine somente leitura.
+export const VIP_MARCH_ACCELERATOR_ART = Object.freeze({
+  acelerador_marcha_1: "/assets/art/items/izzy-acelerador-marcha-1.webp",
+  acelerador_marcha_2: "/assets/art/items/izzy-acelerador-marcha-2.webp",
+  acelerador_marcha_3: "/assets/art/items/izzy-acelerador-marcha-3.webp",
+  acelerador_marcha_supremo: "/assets/art/items/izzy-acelerador-marcha-supremo.webp",
+});
+
 // Baús de Diamantes e de Ouro pintados (Jorge, 11/12/2026): recorte limpo
 // sem moldura nem rótulo; arte oficial das moedas, vitrine somente leitura.
 export const VIP_TREASURE_CHEST_ART = Object.freeze({
@@ -605,6 +614,26 @@ export function renderVipShowcase(root, view) {
     );
     card.append(body);
     speedups.append(card);
+  }
+
+  const marchAccelerators = section(root, "vip-march-accelerators", "Aceleradores de Marcha", "Arte pintada própria · evolução em 4 níveis do item Marcha, bônus desenhado até o teto real de +0,80% e preço em Diamantes como proposta · sem uso, sem poder aplicado e sem cobrança até os gates.");
+  for (const item of view.marchAccelerators || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(VIP_MARCH_ACCELERATOR_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-speedup-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      chip(item.category, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", "Marcha " + formatPercent(item.bonuses.marchSpeedPercent) + " · desenhado, aguardando homologação"),
+      el("p", "", item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · sem poder aplicado e sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    marchAccelerators.append(card);
   }
 
   const treasureChests = section(root, "vip-treasure-chests", "Baús de Tesouro", "Arte oficial dos Diamantes e do Ouro · quantidade fixa definida pelo servidor, economia valorizada e escassa · sem ouro ilimitado, sem concessão nem cobrança até os gates.");
