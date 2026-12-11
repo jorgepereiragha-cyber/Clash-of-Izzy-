@@ -193,6 +193,19 @@ export const VIP_THRONE_ART = Object.freeze({
   salao_trono: "/assets/art/items/izzy-trono-salao.webp",
 });
 
+// Conjuntos de trono Gelo e Dragão (Jorge, 11/12/2026): recorte limpo sem
+// duplicar o Imperial; vitrine somente leitura até os gates.
+export const VIP_THRONE_SET_ART = Object.freeze({
+  trono_gelo: "/assets/art/items/izzy-trono-gelo.webp",
+  coroa_gelo: "/assets/art/items/izzy-trono-gelo-coroa.webp",
+  cetro_gelo: "/assets/art/items/izzy-trono-gelo-cetro.webp",
+  salao_gelo: "/assets/art/items/izzy-trono-gelo-salao.webp",
+  trono_dragao_sombrio: "/assets/art/items/izzy-trono-dragao.webp",
+  coroa_dragao: "/assets/art/items/izzy-trono-dragao-coroa.webp",
+  cetro_dragao: "/assets/art/items/izzy-trono-dragao-cetro.webp",
+  salao_dragao: "/assets/art/items/izzy-trono-dragao-salao.webp",
+});
+
 export const VIP_EPIC_SLOT_ART = Object.freeze({
   weapon: VIP_EPIC_EQUIPMENT_ART.epic_arma,
   helmet: VIP_EPIC_EQUIPMENT_ART.epic_elmo,
@@ -687,6 +700,26 @@ export function renderVipShowcase(root, view = vipShopView()) {
     );
     card.append(body);
     throneItems.append(card);
+  }
+
+  const throneSetItems = section(root, "vip-throne-set-items", "Conjuntos do Trono VIP", "Arte pintada própria · conjuntos de Gelo e do Dragão Sombrio com trono, coroa, cetro e salão desenhados para o Lorde, bônus % dentro dos tetos reais e preço em Diamantes como proposta · sem uso, sem poder aplicado e sem cobrança até os gates.");
+  for (const item of view.throneSetItems || []) {
+    const card = showcaseCard(item.rarity);
+    card.append(artFigure(VIP_THRONE_SET_ART[item.id], item.name + " · Clash of Izzy Oficial", "vip-treasure-art", "Arte em produção"));
+    const body = el("div", "vip-card-body");
+    body.append(
+      chip("VIP " + item.vipTier, "vip-chip-tier"),
+      chip(VIP_RARITY_LABELS[item.rarity] || item.rarity, "vip-chip-rarity"),
+      chip(item.category, "vip-chip-rarity"),
+      el("h4", "", item.name),
+      el("p", "vip-title", item.title),
+      el("p", "vip-bonus", "ATQ " + formatPercent(item.bonuses.attackPercent) + " · DEF " + formatPercent(item.bonuses.defensePercent) + " · Vida " + formatPercent(item.bonuses.healthPercent) + " · Crítico " + formatPercent(item.bonuses.criticalChancePercent) + " · desenhado, aguardando homologação"),
+      el("p", "", item.unlocks),
+      el("p", "vip-note", sourceLabel(item) + " · sem botão de compra até os gates"),
+      cardFooter(item),
+    );
+    card.append(body);
+    throneSetItems.append(card);
   }
 
   const prestige = section(root, "vip-prestige", "Prestígio do castelo P1–P7", "Progressão real do servidor após o castelo nível 30: custo em Diamantes e bônus % por nível.");

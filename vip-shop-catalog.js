@@ -437,6 +437,24 @@ export const VIP_THRONE_ITEMS = Object.freeze([
   { id: "salao_trono", name: "Salão do Trono de Eldoria", title: "Trono · Clash of Izzy Oficial", category: "Trono", rarity: "purple", vipTier: 5, gemPrice: 9000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.2, defensePercent: 2, healthPercent: 1.5, criticalChancePercent: 0.3 }), unlocks: "Salão desenhado do trono como cenário do Lorde, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
 ]);
 
+// Conjuntos de trono pintados enviados por Jorge em 11/12/2026: Imperial
+// dourado (já aplicado acima, sem duplicar), Gelo prata/azul e Dragão
+// sombrio — cada conjunto com trono, coroa, cetro e salão, sem texto.
+// Vitrine VIP somente leitura: preço em Diamantes como proposta e bônus %
+// desenhados dentro dos tetos reais (ATQ/DEF 2,5% · Vida 2% · Crítico
+// 0,75%) — sem item no servidor, sem uso, sem poder aplicado e sem
+// cobrança até os gates.
+export const VIP_THRONE_SET_ITEMS = Object.freeze([
+  { id: "trono_gelo", name: "Trono de Gelo de Eldoria", title: "Conjunto do Trono de Gelo · Clash of Izzy Oficial", category: "Trono de Gelo", rarity: "purple", vipTier: 5, gemPrice: 11000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.6, defensePercent: 2, healthPercent: 1.5, criticalChancePercent: 0.45 }), unlocks: "Trono de gelo desenhado do Lorde, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "coroa_gelo", name: "Coroa de Gelo de Eldoria", title: "Conjunto do Trono de Gelo · Clash of Izzy Oficial", category: "Trono de Gelo", rarity: "purple", vipTier: 5, gemPrice: 9000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.5, defensePercent: 1.8, healthPercent: 1.2, criticalChancePercent: 0.45 }), unlocks: "Coroa de gelo desenhada do Lorde, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "cetro_gelo", name: "Cetro de Gelo de Eldoria", title: "Conjunto do Trono de Gelo · Clash of Izzy Oficial", category: "Trono de Gelo", rarity: "purple", vipTier: 5, gemPrice: 8000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.8, defensePercent: 1.2, healthPercent: 1, criticalChancePercent: 0.6 }), unlocks: "Cetro de gelo desenhado do Lorde, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "salao_gelo", name: "Salão de Gelo de Eldoria", title: "Conjunto do Trono de Gelo · Clash of Izzy Oficial", category: "Trono de Gelo", rarity: "purple", vipTier: 5, gemPrice: 9000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.2, defensePercent: 1.8, healthPercent: 1.5, criticalChancePercent: 0.3 }), unlocks: "Salão de gelo desenhado como cenário do Lorde, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "trono_dragao_sombrio", name: "Trono do Dragão Sombrio de Eldoria", title: "Conjunto do Trono do Dragão · Clash of Izzy Oficial", category: "Trono do Dragão", rarity: "gold", vipTier: 6, gemPrice: 14000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2.2, defensePercent: 1.8, healthPercent: 1.5, criticalChancePercent: 0.6 }), unlocks: "Trono do dragão sombrio desenhado do Lorde, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "coroa_dragao", name: "Coroa do Dragão de Eldoria", title: "Conjunto do Trono do Dragão · Clash of Izzy Oficial", category: "Trono do Dragão", rarity: "gold", vipTier: 6, gemPrice: 11000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2, defensePercent: 1.6, healthPercent: 1.2, criticalChancePercent: 0.6 }), unlocks: "Coroa do dragão desenhada do Lorde, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "cetro_dragao", name: "Cetro do Dragão de Eldoria", title: "Conjunto do Trono do Dragão · Clash of Izzy Oficial", category: "Trono do Dragão", rarity: "gold", vipTier: 6, gemPrice: 10000, source: "proposta", bonuses: Object.freeze({ attackPercent: 2.2, defensePercent: 1.2, healthPercent: 1, criticalChancePercent: 0.75 }), unlocks: "Cetro do dragão desenhado do Lorde, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+  { id: "salao_dragao", name: "Salão do Dragão de Eldoria", title: "Conjunto do Trono do Dragão · Clash of Izzy Oficial", category: "Trono do Dragão", rarity: "purple", vipTier: 5, gemPrice: 10000, source: "proposta", bonuses: Object.freeze({ attackPercent: 1.6, defensePercent: 2, healthPercent: 1.5, criticalChancePercent: 0.45 }), unlocks: "Salão do dragão desenhado como cenário do Lorde, aguardando servidor e homologação, sem uso nem cobrança até os gates" },
+]);
+
 // ---------------------------------------------------------------------------
 // MOEDAS DA LOJA — Ouro e Diamante (atualização 07/12/2026, pedido do usuário).
 // REAL (repo): market.js rotula gold → "Ouro" (moeda do jogo, recurso) e
@@ -583,6 +601,7 @@ export function vipShopView() {
     allianceItems: VIP_ALLIANCE_ITEMS,
     monsterPrizes: VIP_MONSTER_PRIZES,
     throneItems: VIP_THRONE_ITEMS,
+    throneSetItems: VIP_THRONE_SET_ITEMS,
     equipment: VIP_EQUIPMENT,
     equipmentRarities: EQUIPMENT_RARITIES,
     equipmentCurrencies: EQUIPMENT_CURRENCIES,
@@ -608,6 +627,7 @@ export function vipShopView() {
       allianceItems: VIP_ALLIANCE_ITEMS.length,
       monsterPrizes: VIP_MONSTER_PRIZES.length,
       throneItems: VIP_THRONE_ITEMS.length,
+      throneSetItems: VIP_THRONE_SET_ITEMS.length,
       equipment: VIP_EQUIPMENT.length,
       equipmentByRarity: Object.fromEntries(
         EQUIPMENT_RARITIES.map((r) => [r.key, VIP_EQUIPMENT.filter((e) => e.rarity === r.key).length]),
