@@ -247,8 +247,8 @@ test("mobile bestiary paints live species art and keeps full hunt state when fil
   await expect(wolf).toContainText("Custo previsto: 2 energia");
   await expect(wolfPin).toHaveAttribute("data-readiness","ready");
   await expect(wolfPin.locator("img.monster-portrait")).toHaveAttribute("src","/assets/art/monsters/ash-wolf.webp");
-  await expect(wolf.locator("img.monster-portrait")).toHaveAttribute("src","/assets/art/monsters/ash-wolf.webp");
-  await expect.poll(()=>wolf.locator("img.monster-portrait").evaluate(img=>img.naturalWidth)).toBeGreaterThan(30);
+  await expect(wolf.locator("img.monster-boss-art")).toHaveAttribute("src","/assets/art/monsters/izzy-lobo-cinzas-retrato.webp");
+  await expect.poll(()=>wolf.locator("img.monster-boss-art").evaluate(img=>img.naturalWidth)).toBeGreaterThan(30);
   await page.locator("#worldMonsterReadiness").selectOption("ready");
   await expect(page.locator("#worldMonsterList article").filter({hasText:"Javali de Ferro"})).toBeHidden();
   await expect(wolf).toBeVisible();

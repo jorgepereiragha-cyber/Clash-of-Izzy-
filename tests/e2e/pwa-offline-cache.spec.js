@@ -85,7 +85,7 @@ test("PWA activates its Service Worker and serves previously cached shell and GL
   expect(shellState.marketRuntime).toBe(true);
   expect(shellState.portalCover).toBe(true);
 
-  const portalEmblem = await page.locator(".hero img").evaluate(image => ({ complete: image.complete, naturalWidth: image.naturalWidth, path: new URL(image.currentSrc).pathname }));
+  const portalEmblem = await page.locator(".hero:not(.hero-por-do-sol) img").evaluate(image => ({ complete: image.complete, naturalWidth: image.naturalWidth, path: new URL(image.currentSrc).pathname }));
   expect(portalEmblem.complete).toBe(true);
   expect(portalEmblem.path).toBe(PORTAL_COVER);
   expect(portalEmblem.naturalWidth).toBeGreaterThan(100);

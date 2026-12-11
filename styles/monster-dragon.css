@@ -21,6 +21,7 @@
 .coi-dragon-art-card .dragon-bonus{color:#ffe6ad;font-weight:800}
 
 /* ---------- Monstros: card de chefe do mapa ---------- */
+#worldMonsterList .monster-record[hidden],.world-monster-pin[hidden]{display:none!important}
 #worldMonsterList .monster-record{overflow:hidden;padding:0;border:2px solid var(--rarity,#c7a86f);border-radius:14px;background:#14100c;box-shadow:0 0 16px var(--rarity-glow,transparent);display:grid;gap:8px}
 .monster-stage{position:relative;display:grid;place-items:center;min-height:168px;padding:18px 12px 34px}
 .monster-stage--ash{background:radial-gradient(ellipse at 50% 30%,#4a4038,#1c1712 72%)}

@@ -713,7 +713,16 @@
         // Ficha somente leitura: nunca duplicar ações, IDs ou eventos da coleção.
         info.querySelectorAll("button,input,select,textarea,a").forEach(node=>node.remove());
         for(const element of [artwork,info,...artwork.querySelectorAll("[id]"),...info.querySelectorAll("[id]")])element.removeAttribute("id");
-        dialog.append(close,artwork,info);
+        const heading=document.createElement("div");
+        heading.className="hero-detail-heading";
+        const headingName=document.createElement("h3");
+        headingName.className="hero-roster-name";
+        headingName.textContent=name.textContent;
+        const headingTitle=document.createElement("p");
+        headingTitle.className="hero-roster-title";
+        headingTitle.textContent=title.textContent;
+        heading.append(headingName,headingTitle);
+        dialog.append(close,artwork,heading,info);
         close.addEventListener("click",()=>dialog.close());
         dialog.addEventListener("close",()=>{dialog.remove();if(inspect.isConnected)inspect.focus();},{once:true});
         document.body.append(dialog);
