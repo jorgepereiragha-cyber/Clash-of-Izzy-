@@ -15,6 +15,9 @@ export const TARGETS = Object.freeze({
       ["public-portal/assets/art/heroes/izzy-arthelion-aurendal.webp", "/assets/art/heroes/izzy-arthelion-aurendal.webp"],
       ["public-portal/assets/art/heroes/izzy-meridran-astrolume.webp", "/assets/art/heroes/izzy-meridran-astrolume.webp"],
       ["public-portal/assets/art/heroes/izzy-kharzun-ventobravo.webp", "/assets/art/heroes/izzy-kharzun-ventobravo.webp"],
+      ["public-portal/assets/art/castle/izzy-castelo-solar-aurendal.webp", "/assets/art/castle/izzy-castelo-solar-aurendal.webp"],
+      ["public-portal/assets/art/maps/izzy-mapa-reino-soberano-grande.webp", "/assets/art/maps/izzy-mapa-reino-soberano-grande.webp"],
+      ["public-portal/assets/art/dragons/izzy-dragao-vip-dourado-castelo.webp", "/assets/art/dragons/izzy-dragao-vip-dourado-castelo.webp"],
     ],
   },
   worker: {
