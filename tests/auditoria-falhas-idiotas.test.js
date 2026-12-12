@@ -29,7 +29,7 @@ test("auditoria de falhas: regressoes web e splash robusta", () => {
   assert.ok(pwa.includes('status.dataset.kind === "offline"'));
 
   const sw = read("sw.js");
-  assert.ok(sw.includes("clash-of-izzy-shell-v196"));
+  assert.ok(sw.includes("clash-of-izzy-shell-v202"));
   assert.ok(!sw.includes("izzy-capital-eldoria.webp"));
   assert.ok(!sw.includes("izzy-mapa-mundo-soberano.webp"));
   assert.ok(sw.includes("izzy-mapa-mundo-pintado-grande.webp"));

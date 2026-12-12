@@ -300,6 +300,14 @@ function normalizedRarity(value) {
  * Template base stats already encode the intended rarity tier; applying a
  * second 1.8x/3.5x rarity multiplier here double-counted rarity.
  */
+const SEASONAL_PAINTED_PORTRAITS = Object.freeze({
+  "odin_awakened": "/assets/art/heroes/izzy-odin-desperto.webp",
+  "thor_ragnarok": "/assets/art/heroes/izzy-thor-ragnarok.webp",
+  "freya_vanir": "/assets/art/heroes/izzy-freya-vanir.webp",
+  "loki_chaos": "/assets/art/heroes/izzy-loki-caos.webp",
+  "valhalla_king": "/assets/art/heroes/izzy-rei-valhalla.webp"
+});
+
 export function heroView(row = {}) {
   const heroKey = String(row.hero_key || "");
   const template = Object.hasOwn(HERO_TEMPLATES, heroKey) ? HERO_TEMPLATES[heroKey] : null;
@@ -336,7 +344,8 @@ export function heroView(row = {}) {
     milestone_unlocked: stars >= evolution.milestone.stars,
     next_milestone_stars: stars < evolution.milestone.stars ? evolution.milestone.stars : null,
   } : null;
-  const resolvedPortrait = resolveHeroPortrait(template);
+  const paintedSeasonal = Object.hasOwn(SEASONAL_PAINTED_PORTRAITS, heroKey) ? SEASONAL_PAINTED_PORTRAITS[heroKey] : null;
+  const resolvedPortrait = resolveHeroPortrait(template || (paintedSeasonal ? {portrait_webp: paintedSeasonal} : null));
 
   const seasonalRarity = !template && Object.hasOwn(SEASONAL_PORTRAITS, heroKey) ? row.seasonal_rarity : null;
   const rarityLabel = seasonalRarity === "mythic"

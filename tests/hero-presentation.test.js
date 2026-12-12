@@ -301,7 +301,15 @@ test("82 hero keys resolve the same portrait in the server card and playable man
  assert.deepEqual(cards.map(c=>c.hero_key).sort(),Object.keys(manifest).sort());
  assert.equal(new Set(cards.map(c=>c.portrait_symbol)).size,82);
  for(const card of cards){
-  assert.equal(manifest[card.hero_key].canvas2d.symbol,card.portrait_symbol,card.hero_key);
+  const spec=manifest[card.hero_key].canvas2d;
+  if(card.portrait_webp){
+   assert.equal("/assets/"+spec.src,card.portrait_webp,card.hero_key);
+   const bytes=await readFile(new URL(".."+card.portrait_webp,import.meta.url));
+   assert.equal(bytes.toString("ascii",0,4),"RIFF");
+   assert.equal(bytes.toString("ascii",8,12),"WEBP");
+  }else{
+   assert.equal(spec.symbol,card.portrait_symbol,card.hero_key);
+  }
   for(const attr of ["hp","attack","defense","speed"])assert.ok(Number.isFinite(card.stats[attr])&&card.stats[attr]>0,card.hero_key+":"+attr);
  }
 });

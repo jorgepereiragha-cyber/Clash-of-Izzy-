@@ -43,6 +43,13 @@ test("playable heroes, dragons, troops and castle stages resolve distinct existi
   const manifest=JSON.parse(source("assets/3d/manifest.json"));
   const atlases=new Map();
   function resolve(spec) {
+    if (spec?.src) {
+      assert.match(spec.src, /^art\/heroes\/izzy-[a-z0-9-]+\.webp$/);
+      const bytes=read("assets/"+spec.src);
+      assert.equal(bytes.toString("ascii",0,4),"RIFF");
+      assert.equal(bytes.toString("ascii",8,12),"WEBP");
+      return "webp:"+bytes.toString("base64");
+    }
     assert.ok(spec?.atlas && spec?.symbol, "entity must have a concrete atlas symbol");
     if(!atlases.has(spec.atlas)){
       const rows=[...source("assets/"+spec.atlas).matchAll(/<symbol\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g)];
