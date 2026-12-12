@@ -69,7 +69,7 @@
       f.appendChild(el("strong",null,"Aurora dos Fundadores"));
       if(founder.grant){
         f.appendChild(el("span",null,"Selo Pioneiro de Izzy nº "+founder.grant.serial+" — "+(founder.grant.active?("ativa por mais "+founder.grant.daysLeft+" dias"): "expirada; o selo fica para sempre")));
-      }else if(founder.remaining>0){
+      }else if(typeof founder.remaining==="number"&&founder.remaining>0){
         const btn=el("button","coi-novo-btn","Resgatar a Aurora dos Fundadores");
         btn.addEventListener("click",async()=>{
           btn.disabled=true;
