@@ -67,6 +67,20 @@ jobs:
           test -x "$sdkmanager_cmd"
           yes | "$sdkmanager_cmd" --licenses > /dev/null || true
           "$sdkmanager_cmd" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Validar destinatario de QA antes de assinar
+        shell: bash
+        env:
+          QA_AGE_RECIPIENT: ${{ vars.ANDROID_QA_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          [[ "$QA_AGE_RECIPIENT" =~ ^age1[a-z0-9]+$ ]] || {
+            echo "::error::Configure a chave publica age do responsavel por QA no ambiente protegido."
+            exit 1
+          }
+          sudo apt-get update -qq
+          sudo apt-get install -y age
+          printf 'qa-recipient-check' | age -r "$QA_AGE_RECIPIENT" -o "$RUNNER_TEMP/izzy-qa-recipient-check.age"
+          rm -f "$RUNNER_TEMP/izzy-qa-recipient-check.age"
       - name: Validar assinatura privada antes do build
         shell: bash
         env:
@@ -133,7 +147,7 @@ jobs:
             printf '%s\n' 'scope=physical-qa-only; not a public release'
           } > "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.provenance.txt"
           echo "APK 2.0.1 (codigo 5) assinado para testar sobre o 2.0.0 (codigo 4)." >> "$GITHUB_STEP_SUMMARY"
-          echo "Artefato interno direto sem criptografia, autorizado para teste do APK; retencao de 3 dias." >> "$GITHUB_STEP_SUMMARY"
+          echo "Artefato cifrado para QA autorizado; retencao de 3 dias." >> "$GITHUB_STEP_SUMMARY"
           echo "Esta rotina NAO ativa cobrancas, NAO migra D1 e NAO publica GitHub Releases." >> "$GITHUB_STEP_SUMMARY"
       - name: Conferir main antes de guardar artefato interno
         shell: bash
@@ -146,19 +160,27 @@ jobs:
           test -s "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk"
           test -s "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.sha256"
           test -s "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.provenance.txt"
-      - name: Guardar APK interno assinado por 3 dias
+      - name: Criptografar candidato para QA autorizado
+        shell: bash
+        env:
+          QA_AGE_RECIPIENT: ${{ vars.ANDROID_QA_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$QA_APPROVED_SHA" ]] || exit 1
+          tar -C "$RUNNER_TEMP" -cf - clash-of-izzy-android-candidato-interno.apk clash-of-izzy-android-candidato-interno.apk.sha256 clash-of-izzy-android-candidato-interno.apk.provenance.txt |
+            age -r "$QA_AGE_RECIPIENT" -o "$RUNNER_TEMP/clash-of-izzy-qa.tar.age"
+          test -s "$RUNNER_TEMP/clash-of-izzy-qa.tar.age"
+      - name: Guardar somente pacote criptografado por 3 dias
         uses: actions/upload-artifact@v4
         with:
           name: clash-of-izzy-android-candidato-assinado
-          path: |
-            ${{ runner.temp }}/clash-of-izzy-android-candidato-interno.apk
-            ${{ runner.temp }}/clash-of-izzy-android-candidato-interno.apk.sha256
-            ${{ runner.temp }}/clash-of-izzy-android-candidato-interno.apk.provenance.txt
+          path: ${{ runner.temp }}/clash-of-izzy-qa.tar.age
           if-no-files-found: error
           retention-days: 3
       - name: Apagar material temporario da assinatura
         if: always()
         run: |
           rm -f "$RUNNER_TEMP/clash-izzy-candidate.jks" "$RUNNER_TEMP/clash-izzy-candidate.csr"
-          rm -f "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk" "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.sha256" "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.provenance.txt"
+          rm -f "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk" "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.sha256" "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.provenance.txt" "$RUNNER_TEMP/clash-of-izzy-qa.tar.age" "$RUNNER_TEMP/izzy-qa-recipient-check.age"
           rm -f android-sideload/app/build/outputs/apk/release/app-release.apk

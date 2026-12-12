@@ -69,6 +69,6 @@ test("ligação: servidor congela/liquida/expõe, mapa mostra e formação selec
   assert.match(world, /Dragão da marcha · Clash of Izzy Oficial/);
   assert.match(world, /march-dragon\.css/);
   assert.match(sw, /march-dragon-visual\.js/);
-  assert.match(sw, /clash-of-izzy-shell-v1(3[8-9]|[4-9]\d)/);
+  assert.ok(Number(sw.match(/clash-of-izzy-shell-v(\d+)/)?.[1])>=138);
   for (const file of [".assetsignore", ".assetsignore.beta"]) assert.match(read(file), /^march-dragon\.js$/m);
 });

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {HERO_TEMPLATES} from "../hero-catalog.js";
+import {HERO_TEMPLATES,heroView} from "../hero-catalog.js";
 import {DRAGON_CATALOG} from "../dragon-catalog.js";
 import {UNIT_STYLES} from "../scripts/kingdom-army-visual.js";
 import {KingdomEntityArtController,normalizeQualityProfile} from "../scripts/kingdom-entity-art-boot.js";
@@ -22,8 +22,11 @@ test("canonical 2D art index references real symbols and approved enabled GLB en
      if(!entry.canvas2d)continue;
      const asset=resolveEntity2DAsset(manifest,category,key);
      if(category==="heroes"&&asset.kind==="image"){
-       const hero=HERO_TEMPLATES[key];
-       assert.equal(asset.src,hero.portrait_webp||hero.art);
+       assert.equal(asset.src,heroView({hero_key:key}).portrait_webp,key);
+       if(entry.canvas2d.atlas){
+         const svg=await readFile(new URL("../assets/"+entry.canvas2d.atlas,import.meta.url),"utf8");
+         assert.ok(svg.includes('id="'+entry.canvas2d.symbol+'"'),key);
+       }
        const bytes=await readFile(new URL(".."+asset.src,import.meta.url));
        assert.equal(bytes.toString("ascii",0,4),"RIFF");
        assert.equal(bytes.toString("ascii",8,12),"WEBP");
@@ -82,7 +85,7 @@ test("controller uses official keys and real local atlas symbols, never syntheti
  const keys=Object.keys(art.heroes),portraits=keys.map(key=>controller.getHeroPortrait(key).src);
  assert.equal(new Set(portraits).size,82);
  assert.equal(controller.getHeroPortrait("kael_sunwarden").src,"/assets/art/heroes/izzy-kael.webp");
- assert.equal(keys.filter(key=>controller.getHeroPortrait(key).kind==="image").length,77);
+ assert.equal(keys.filter(key=>controller.getHeroPortrait(key).kind==="image").length,82);
  assert.equal(controller.getHeroPortrait("hero_01"),null);
  assert.equal(controller.drawCanvas2DEntity(null,{category:"buildings",id:"castle"}),false);
  assert.equal(controller.drawCanvas2DEntity({drawImage(){throw Error("should not draw");}},{category:"buildings",id:"castle",x:0,y:0,w:20,h:20}),false);
