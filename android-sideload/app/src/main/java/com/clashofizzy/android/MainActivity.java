@@ -27,6 +27,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import org.json.JSONObject;
@@ -531,7 +532,12 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
                 Math.min(dp(420), availableWidth), ViewGroup.LayoutParams.WRAP_CONTENT);
         cardParams.gravity = Gravity.CENTER;
-        offlinePanel.addView(recoveryCard, cardParams);
+        // A tela pode ficar baixa em paisagem ou com fonte ampliada.
+        // Preserve o cartão centralizado, mas permita alcançar o botão por rolagem.
+        ScrollView recoveryScroll = new ScrollView(this);
+        recoveryScroll.addView(recoveryCard, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        offlinePanel.addView(recoveryScroll, cardParams);
         root.addView(offlinePanel, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
