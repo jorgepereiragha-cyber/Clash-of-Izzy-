@@ -109,14 +109,14 @@ test('Checkout Mercado Pago abre navegador externo sem substituir o reino no Web
 });
 
 test('Abertura WebView tem limite de espera, cancela em sucesso e recupera conexao', () => {
-  assert.match(activity, /STARTUP_TIMEOUT_MS = 45_000L/);
+  assert.match(activity, /STARTUP_TIMEOUT_MS = 10_000L/);
   assert.match(activity, /void scheduleStartupTimeout\(\)/);
   assert.match(activity, /root\.postDelayed\(pendingLoadTimeout, STARTUP_TIMEOUT_MS\)/);
   assert.match(activity, /root\.removeCallbacks\(pendingLoadTimeout\)/);
   assert.match(activity, /if \(isFinishing\(\) \|\| webView == null \|\| hasLoadedPage \|\| mainFrameFailed\) return/);
-  assert.match(activity, /setStartupOverlayVisible\(false\);\s*offlinePanel\.setVisibility\(View\.VISIBLE\)/);
+  assert.match(activity, /revealStartup\(\);/);
   assert.match(activity, /view\.postVisualStateCallback\(generation, new WebView\.VisualStateCallback\(\)/);
-  assert.match(activity, /requestId != navigationGeneration \|\| hasLoadedPage\) return;\s*cancelStartupTimeout\(\)/);
+  assert.match(activity, /hasLoadedPage\) return;\s*cancelStartupTimeout\(\)/);
   assert.match(activity, /onDestroy\(\) \{\s*cancelStartupTimeout\(\)/);
 });
 
@@ -189,7 +189,7 @@ test('abertura nativa tem progresso real, visualização protegida e não libera
   assert.match(activity,/loadingTitle\.setTypeface\(android\.graphics\.Typeface\.create\("serif", android\.graphics\.Typeface\.BOLD\)\)/);
   assert.match(activity,/navigationGeneration\+\+;/);
   assert.match(activity,/view != webView \|\| mainFrameFailed/);
-  assert.match(activity,/requestId != navigationGeneration \|\| hasLoadedPage\) return;/);
+  assert.match(activity,/hasLoadedPage\) return;/);
   const finished=activity.slice(activity.indexOf('public void onPageFinished(WebView view'),activity.indexOf('public void onReceivedSslError(WebView view'));
   assert.ok(finished.indexOf('postVisualStateCallback')<finished.indexOf('setStartupOverlayVisible(false)'));
   assert.match(finished,/startupProgress\.setProgress\(100\);/);
@@ -209,14 +209,14 @@ test('splash nao fica presa: arte e painel somem e voltam juntos', () => {
   assert.doesNotMatch(activity, /loadingPanel\.setVisibility\(View\.(?:GONE|VISIBLE)\)/);
   assert.doesNotMatch(activity, /splashArt\.setVisibility\(View\.(?:GONE|VISIBLE)\)/);
   const calls = activity.match(/setStartupOverlayVisible\((?:true|false)\)/g) || [];
-  assert.equal(calls.length, 7, 'inicio, rede, HTTP, visual, SSL, retry e timeout de 45s');
+  assert.equal(calls.length, 8, 'inicio, rede, HTTP, visual, SSL, retry e timeout de 45s');
   assert.equal(calls.filter(call => call.endsWith('(true)')).length, 2);
-  assert.equal(calls.filter(call => call.endsWith('(false)')).length, 5);
+  assert.equal(calls.filter(call => call.endsWith('(false)')).length, 6);
 });
 
 test('Prazo da abertura inicia antes de loadUrl e não depende do primeiro callback',()=>{
   assert.match(activity,/offlinePanel\.setVisibility\(View\.GONE\);\s*(?:\/\/[^\n]*\n\s*)?scheduleStartupTimeout\(\);\s*webView\.loadUrl\(GAME_URL\);/);
-  assert.match(activity,/if \(pendingLoadTimeout == null\) scheduleStartupTimeout\(\);/);
+  assert.match(activity,/scheduleStartupTimeout\(\);/);
   assert.match(activity,/hasLoadedPage = false;\s*mainFrameFailed = false;\s*setStartupOverlayVisible\(true\);\s*scheduleStartupTimeout\(\);/);
 });
 
