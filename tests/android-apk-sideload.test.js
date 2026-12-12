@@ -209,9 +209,9 @@ test('splash nao fica presa: arte e painel somem e voltam juntos', () => {
   assert.doesNotMatch(activity, /loadingPanel\.setVisibility\(View\.(?:GONE|VISIBLE)\)/);
   assert.doesNotMatch(activity, /splashArt\.setVisibility\(View\.(?:GONE|VISIBLE)\)/);
   const calls = activity.match(/setStartupOverlayVisible\((?:true|false)\)/g) || [];
-  assert.equal(calls.length, 8, 'inicio, rede, HTTP, visual, SSL, retry e timeout de 45s');
+  assert.equal(calls.length, 7, 'inicio e retry mostram; rede, HTTP, visual, SSL e revealStartup (teto de 10s) escondem');
   assert.equal(calls.filter(call => call.endsWith('(true)')).length, 2);
-  assert.equal(calls.filter(call => call.endsWith('(false)')).length, 6);
+  assert.equal(calls.filter(call => call.endsWith('(false)')).length, 5);
 });
 
 test('Prazo da abertura inicia antes de loadUrl e não depende do primeiro callback',()=>{
