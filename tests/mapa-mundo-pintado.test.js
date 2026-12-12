@@ -39,7 +39,7 @@ test("mapa pintado: fundo do mapa-múndi leve no mobile, grande só em tela larg
 test("mapa pintado: precache opcional, fora do shell essencial, marcadores e Trono de Gelo intactos", async () => {
   const sw = await read("sw.js");
   assert.ok(sw.includes('"/' + LEVE + '"'), "fundo leve no precache opcional");
-  assert.ok(!sw.includes('"/' + GRANDE + '"'), "arte grande fora do precache");
+  assert.ok(sw.includes('"/' + GRANDE + '"'), "arte grande no precache opcional");
   const required = sw.match(/const required = \[([^\]]+)\]/)[1];
   assert.ok(!required.includes("pintado"), "mapa nunca bloqueia a instalação do shell");
   const version = Number(sw.match(/clash-of-izzy-shell-v(\d+)/)[1]);
