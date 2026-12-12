@@ -36,6 +36,15 @@ on:
         description: "Run de prova canonica somente leitura aprovado no SHA atual (obrigatorio em deploy)"
         type: string
         required: false
+      operation:
+        description: "promotion, first_install ou resume"
+        type: choice
+        required: true
+        default: promotion
+        options:
+          - promotion
+          - first_install
+          - resume
 permissions:
   contents: read
   actions: read
@@ -90,8 +99,8 @@ jobs:
           assert "Confirmar schema autorizado e ausencia de jogadores antes de testar" in required_names
           post=s.rsplit("- name: Verificar troca congelada sem reabrir o jogo",1)[1]
           assert 'EXPECTED_ELDORIA_SHA="$TARGET_SHA" node scripts/check-frozen-worker-cutover.mjs' in post
-          assert 'EXPECTED_ELDORIA_SHA="$APPROVED_PREVIOUS_SHA" node scripts/check-frozen-worker-cutover.mjs' in s
-          assert 'c["vars"]["PRODUCTION_MAINTENANCE_MODE"]="true"' in s
+          assert 'if [ "$OPERATION" != "first_install" ]; then EXPECTED_ELDORIA_SHA="$APPROVED_PREVIOUS_SHA" node scripts/check-frozen-worker-cutover.mjs; fi' in s
+          assert 'c["vars"]["PRODUCTION_MAINTENANCE_MODE"]="false" if os.environ.get("OPERATION")=="resume" else "true"' in s
           assert 'require_proof("MAINTENANCE_PROOF_RUN_ID","4x-preview-http-smoke.yml","Provar pausa e retomada com cron real (somente Preview)"' in s
           assert "scripts/check-android-release-server.mjs &&" not in post
           # GITHUB_ENV only becomes available in subsequent runner steps.
@@ -116,6 +125,7 @@ jobs:
     timeout-minutes: 30
     environment: production
     env:
+      OPERATION: ${{ inputs.operation }}
       TARGET_SHA: ${{ github.sha }}
       GAMEPLAY_PROOF_SHA: 4f7c5eba6ef9e75369bef974770477e26bbfaa6b
     steps:
@@ -215,7 +225,7 @@ jobs:
           assert c["vars"]["CIVILIZATION_ENABLED"]=="true","Perfil de civilizacoes divergente"
           for k in """COMMERCIAL_SALES_ENABLED MP_PAYMENTS_ENABLED LEVEL_PACKS_ENABLED LEVEL_PACKS_PUBLIC_ENABLED LEVEL_PACKS_PROPOSED_PRICES_APPROVED NUBANK_PIX_ENABLED NUBANK_PIX_RECEIVER_VERIFIED""".split():
               assert c["vars"][k]=="false"
-          c["vars"]["PRODUCTION_MAINTENANCE_MODE"]="true"
+          c["vars"]["PRODUCTION_MAINTENANCE_MODE"]="false" if os.environ.get("OPERATION")=="resume" else "true"
           c["vars"]["ELDORIA_RELEASE_SHA"]=os.environ["TARGET_SHA"]
           with open(p,"w") as f:json.dump(c,f,indent=2)
           PY
@@ -301,7 +311,7 @@ jobs:
       - name: Validar auditoria Cloudflare em manutencao comprovada
         if: ${{ inputs.audit_only == false }}
         env:
-          COI_EXPECTED_FROZEN_SHA: ${{ inputs.approved_previous_sha }}
+          COI_EXPECTED_FROZEN_SHA: ${{ inputs.operation == 'first_install' && '' || inputs.approved_previous_sha }}
         run: |
           set -euo pipefail
           node scripts/cloudflare-remote-audit.mjs
@@ -319,10 +329,10 @@ jobs:
           const response=await fetch(LIVE_API_URL,{redirect:"error",cache:"no-store",headers:{Accept:"application/json","Cache-Control":"no-cache"},signal:AbortSignal.timeout(12000)});
           const health=await response.json();
           const previousSha=typeof health.releaseSha==="string" && /^[a-f0-9]{40}$/.test(health.releaseSha) ? health.releaseSha : "not-reported";
-          if(previousSha===process.env.TARGET_SHA)throw Error("SHA alvo ja publicado; auditar sem novo deploy");
+          if(process.env.OPERATION!=="resume"&&previousSha===process.env.TARGET_SHA)throw Error("SHA alvo ja publicado; auditar sem novo deploy");
           const approvedPreviousSha=process.env.APPROVED_PREVIOUS_SHA || "";
           if(!/^[a-f0-9]{40}$/.test(approvedPreviousSha)||previousSha!==approvedPreviousSha)throw Error("SHA anterior deve corresponder a versao explicitamente aprovada");
-          assertFrozenHealth(health,response.status,approvedPreviousSha);
+          if(process.env.OPERATION==="first_install"){if(health.maintenance===true)throw Error("Worker ja congelado; usar promotion");}else assertFrozenHealth(health,response.status,approvedPreviousSha);
           if(health.gameplayReadiness?.advanced4x===true){
             assertGameplayConfiguration(health,response.status,approvedPreviousSha);
             console.log("Previous public release SHA: "+previousSha+"; existing 4X release verified; preserve gameplay");
@@ -362,10 +372,10 @@ jobs:
           with urllib.request.urlopen(req,timeout=25) as response: current=json.load(response)["object"]["sha"]
           assert current==os.environ["TARGET_SHA"],"Main mudou durante preflight; nenhuma publicacao executada"
           PY
-          EXPECTED_ELDORIA_SHA="$APPROVED_PREVIOUS_SHA" node scripts/check-frozen-worker-cutover.mjs
+          if [ "$OPERATION" != "first_install" ]; then EXPECTED_ELDORIA_SHA="$APPROVED_PREVIOUS_SHA" node scripts/check-frozen-worker-cutover.mjs; fi
           npx --no-install wrangler --config wrangler.jsonc deploy
       - name: Verificar troca congelada sem reabrir o jogo
-        if: ${{ inputs.audit_only == false }}
+        if: ${{ inputs.audit_only == false && inputs.operation != 'resume' }}
         run: |
           set -euo pipefail
           for attempt in 1 2 3 4 5; do
@@ -383,5 +393,24 @@ jobs:
             fi
             if [[ "$attempt" -lt 5 ]]; then sleep 6; fi
           done
-          echo "::error::Troca congelada nao comprovada. Nao reabrir nem publicar APK. Avaliar versao anterior e D1."
+          echo "::error::Troca congelada nao comprovada. Nao reabrir nem publicar APK. Avaliar versao anterior registrada."
           exit 1
+      - name: Verificar retomada sem manutencao no mesmo SHA
+        if: ${{ inputs.audit_only == false && inputs.operation == 'resume' }}
+        run: |
+              set -euo pipefail
+              for attempt in 1 2 3 4 5; do
+                if node --input-type=module - <<'JS'
+              import { LIVE_API_URL, assertGameplayConfiguration } from "./scripts/check-android-release-server.mjs";
+              const response=await fetch(LIVE_API_URL,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
+              const health=await response.json();
+              if(health.maintenance===true)throw Error("Manutencao ainda ativa apos retomada");
+              assertGameplayConfiguration(health,response.status,process.env.TARGET_SHA);
+              if(["salesDisabled","mercadoPagoDisabled","nubankPixDisabled"].some(k=>health.commercialReadiness?.[k]!==true))throw Error("Comercial/Pix/VIP nao confirmado desligado");
+              console.log("Retomada verificada no SHA "+process.env.TARGET_SHA);
+              JS
+                then exit 0; fi
+                if [[ "$attempt" -lt 5 ]]; then sleep 6; fi
+              done
+              echo "::error::Retomada nao comprovada."
+              exit 1
