@@ -21,8 +21,18 @@ test("canonical 2D art index references real symbols and approved enabled GLB en
      for(const id of entry.webgl?.modelIds||[])assert.ok(available.some(a=>a.id===id&&manifest.files[a.src]),id);
      if(!entry.canvas2d)continue;
      const asset=resolveEntity2DAsset(manifest,category,key);
-     assert.equal(asset.kind,"symbol");
-     const [path,symbol]=asset.src.split("#");
+     assert.ok(asset,key);
+     if(asset.kind==="image"){
+       assert.equal(category,"heroes");
+       assert.match(asset.src,/^\/assets\/art\/heroes\/izzy-[a-z0-9-]+\.webp$/);
+       const image=await readFile(new URL(".."+asset.src,import.meta.url));
+       assert.equal(image.toString("ascii",0,4),"RIFF");
+       assert.equal(image.toString("ascii",8,12),"WEBP");
+     }else assert.equal(asset.kind,"symbol");
+     // Check the original atlas symbol even when a painted portrait is active.
+     const [path,symbol]=asset.kind==="image"
+       ? ["/assets/"+entry.canvas2d.atlas,entry.canvas2d.symbol]
+       : asset.src.split("#");
      const svg=await readFile(new URL(".."+path,import.meta.url),"utf8");
      assert.ok(svg.includes('id="'+symbol+'"'),asset.src);
    }
