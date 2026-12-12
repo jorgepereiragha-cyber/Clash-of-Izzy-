@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/styles/troop-evolution.css">
 <link rel="stylesheet" href="/styles/monster-dragon.css">
 <link rel="stylesheet" href="/styles/quickshare-art.css">
-<script src="/scripts/skin-art.js"></script>
+<script defer src="/scripts/skin-art.js"></script>
 <link rel="stylesheet" href="/styles/royal-journey.css">
 <link rel="stylesheet" href="/styles/goat23-entrada.css">
 <link rel="stylesheet" href="/styles/hero-entrada-video.css">
@@ -212,7 +212,6 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 <header><div class="top"><div class="brand"><img class="brand-royal-seal" src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="44" height="44" loading="eager" decoding="async"><strong style="font-size:clamp(1rem,4vw,1.6rem);letter-spacing:.06em">Clash of Izzy Oficial</strong></div><div id="status" role="status">Conectando ao reino…</div></div><div class="resources" id="resources"><div class="resource" aria-label="Comida: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="food" aria-hidden="true">🌾</span><b>—</b><span class="coi-resource-label">Comida</span></div><div class="resource" aria-label="Madeira: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="wood" aria-hidden="true">🪵</span><b>—</b><span class="coi-resource-label">Madeira</span></div><div class="resource" aria-label="Pedra: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="stone" aria-hidden="true">🪨</span><b>—</b><span class="coi-resource-label">Pedra</span></div><div class="resource" aria-label="Ferro: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="iron" aria-hidden="true">⛓️</span><b>—</b><span class="coi-resource-label">Ferro</span></div><div class="resource" aria-label="Ouro: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="gold" aria-hidden="true">🪙</span><b>—</b><span class="coi-resource-label">Ouro</span></div><div class="resource" aria-label="Diamantes: aguardando sincronização"><span class="resource-icon" data-entity-art-category="resources" data-entity-art-id="gems" aria-hidden="true">💎</span><b>—</b><span class="coi-resource-label">Diamantes</span></div></div></header>
 <main>
 <div class="hero"><div><h1 id="kingdomName">Seu Reino</h1><div class="muted" id="playerName">Carregando comandante…</div></div><div class="toolbar"><button class="secondary" id="refresh">↻ Atualizar</button></div></div>
-<div id="coiNovoJogador"></div>
 <div id="loading" role="status" aria-live="polite"><img src="/assets/brand/royal-king.webp" alt="" aria-hidden="true" width="76" height="76" decoding="async"><strong>Preparando seu reino</strong><span>Conectando com segurança ao seu reino…</span></div>
 <div id="game" hidden>
 <section class="coi-command-deck" aria-label="Comando do reino">
@@ -394,6 +393,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  <div class="events" id="castleSkins" aria-live="polite"></div>
 </section>
 <div class="stack">
+<div id="coiNovoJogador"></div>
 <section class="coi-royal-journey" id="coiRoyalJourney" aria-labelledby="coiJourneyTitle">
  <div class="coi-royal-journey-copy">
   <h2 id="coiJourneyTitle">Preparando sua próxima decisão…</h2>

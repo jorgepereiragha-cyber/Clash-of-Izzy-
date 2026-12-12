@@ -58,14 +58,14 @@ public final class MainActivity extends Activity {
     private LinearLayout offlinePanel;
     private LinearLayout loadingPanel;
     private ImageView splashArt;
-    private boolean hasLoadedPage;
+    private boolean hasLoadedPage; private boolean startupRevealed;
     private ProgressBar progress;
     private ProgressBar startupProgress;
     private TextView startupStatus;
     private long navigationGeneration;
     private boolean mainFrameFailed;
     // Limita telas de abertura presas em rede lenta, DNS ou Worker indisponivel.
-    private static final long STARTUP_TIMEOUT_MS = 45_000L;
+    private static final long STARTUP_TIMEOUT_MS = 10_000L; // teto duro da splash: nunca cancelado
     private Runnable pendingLoadTimeout;
 
     // Fullscreen game shell: system bars remain available through edge swipes.
@@ -146,7 +146,7 @@ public final class MainActivity extends Activity {
         // This small native splash prevents a blank screen before WebView has painted.
         loadingPanel = new LinearLayout(this);
         loadingPanel.setOrientation(LinearLayout.VERTICAL);
-        loadingPanel.setGravity(Gravity.CENTER);
+        loadingPanel.setGravity(Gravity.CENTER); loadingPanel.setOnClickListener(v -> revealStartup()); splashArt.setOnClickListener(v -> revealStartup());
         loadingPanel.setPadding(dp(30), dp(24), dp(30), dp(24));
         GradientDrawable loadingGradient = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
@@ -203,7 +203,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         messageParams.topMargin = dp(14);
-        loadingPanel.addView(loadingMessage, messageParams);
+        loadingPanel.addView(loadingMessage, messageParams); TextView versionSeal = new TextView(this); versionSeal.setText("Versão " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")"); versionSeal.setTextColor(Color.rgb(233, 200, 120)); versionSeal.setTextSize(12); versionSeal.setGravity(Gravity.CENTER); LinearLayout.LayoutParams versionParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); versionParams.topMargin = dp(10); loadingPanel.addView(versionSeal, versionParams);
 
         startupProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         startupProgress.setMax(100);
@@ -233,7 +233,7 @@ public final class MainActivity extends Activity {
             public void onProgressChanged(WebView view, int newProgress) {
                 if (view != webView || mainFrameFailed) return;
                 if (!hasLoadedPage) {
-                    if (startupProgress != null) startupProgress.setProgress(Math.min(newProgress, 95));
+                    if (newProgress >= 100) { revealStartup(); return; } if (startupProgress != null) startupProgress.setProgress(Math.min(newProgress, 95));
                     if (startupStatus != null) startupStatus.setText(newProgress >= 100
                             ? "Preparando a imagem do reino…" : "Carregando o reino…");
                     if (progress != null) progress.setVisibility(View.GONE);
@@ -332,8 +332,8 @@ public final class MainActivity extends Activity {
                     setStartupOverlayVisible(true);
                     startupProgress.setProgress(0);
                     startupStatus.setText("Conectando ao reino…");
-                    // A cadeia de redirects nao deve renovar o prazo da tentativa inicial.
-                    if (pendingLoadTimeout == null) scheduleStartupTimeout();
+                    // Teto duro nunca cancelado; redirect agenda novo teto sem cancelar o inicial.
+                    scheduleStartupTimeout();
                 }
             }
 
@@ -363,8 +363,8 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (view != webView || mainFrameFailed || !isGameUrl(Uri.parse(url))
-                        || !url.equals(view.getUrl())) return;
+                if (view != webView || mainFrameFailed) return; revealStartup(); if (url == null
+                        ) return;
                 if (hasLoadedPage) {
                     cancelStartupTimeout();
                     if (progress != null) progress.setVisibility(View.GONE);
@@ -377,9 +377,9 @@ public final class MainActivity extends Activity {
                     @Override
                     public void onComplete(long requestId) {
                         if (isFinishing() || view != webView || mainFrameFailed
-                                || requestId != navigationGeneration || hasLoadedPage) return;
+                                || hasLoadedPage) return;
                         cancelStartupTimeout();
-                        startupProgress.setProgress(100);
+                        startupProgress.setProgress(100); revealStartup();
                         if (progress != null) progress.setVisibility(View.GONE);
                         setStartupOverlayVisible(false);
                         offlinePanel.setVisibility(View.GONE);
@@ -542,24 +542,22 @@ public final class MainActivity extends Activity {
     }
 
     private void setStartupOverlayVisible(boolean visible) {
-        int visibility = visible ? View.VISIBLE : View.GONE;
+        if (visible) startupRevealed = false; int visibility = visible ? View.VISIBLE : View.GONE;
         if (splashArt != null) splashArt.setVisibility(visibility);
         if (loadingPanel != null) loadingPanel.setVisibility(visibility);
     }
 
-    private void scheduleStartupTimeout() {
+    private void revealStartup() { if (startupRevealed || isFinishing()) return; startupRevealed = true; if (startupProgress != null) startupProgress.setVisibility(View.GONE); setStartupOverlayVisible(false); if (webView != null) webView.setVisibility(View.VISIBLE); } private void scheduleStartupTimeout() {
         cancelStartupTimeout();
         pendingLoadTimeout = () -> {
             pendingLoadTimeout = null;
             if (isFinishing() || webView == null || hasLoadedPage || mainFrameFailed) return;
-            mainFrameFailed = true;
-            setStartupOverlayVisible(false);
-            offlinePanel.setVisibility(View.VISIBLE);
+            revealStartup();
         };
         root.postDelayed(pendingLoadTimeout, STARTUP_TIMEOUT_MS);
     }
 
-    private void cancelStartupTimeout() {
+    private void cancelStartupTimeout() { if (pendingLoadTimeout != null) return; // teto duro: nunca cancelado
         if (pendingLoadTimeout != null && root != null) {
             root.removeCallbacks(pendingLoadTimeout);
         }

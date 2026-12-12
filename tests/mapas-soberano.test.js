@@ -51,7 +51,7 @@ test("mapas soberanos: reino no cabeçalho da cidade e estratégico no painel t�
 test("mapas soberanos: precache opcional dos leves, grandes fora e cache renumerado", async () => {
   const sw = await read("sw.js");
   for (const rel of LIGHT) assert.ok(sw.includes('"/' + rel + '"'), rel + " no precache opcional");
-  for (const rel of GRANDE) assert.ok(!sw.includes('"/' + rel + '"'), rel + " fora do precache");
+  for (const rel of GRANDE.filter((r) => !r.includes("pintado-grande"))) assert.ok(!sw.includes('"/' + rel + '"'), rel + " fora do precache"); assert.ok(sw.includes('"/assets/art/maps/izzy-mapa-mundo-pintado-grande.webp"'), "pintado-grande no precache opcional"); assert.ok(!sw.includes("izzy-mapa-mundo-soberano.webp"), "soberano fantasma fora do precache");
   const required = sw.match(/const required = \[([^\]]+)\]/)[1];
   assert.ok(!required.includes("pintado") && !required.includes("soberano"), "mapa nunca bloqueia a instalação do shell");
   const version = Number(sw.match(/clash-of-izzy-shell-v(\d+)/)[1]);

@@ -5,16 +5,16 @@
 (function(){
   const box=document.getElementById("coiNovoJogador");
   if(!box) return;
-  function token(){ try{ return localStorage.getItem("coi_game_token")||""; }catch{ return ""; } }
+  function token(){ try{ return localStorage.getItem("coi_game_token")||sessionStorage.getItem("coi_game_token")||""; }catch{ return ""; } }
   async function api(path,body){
     const t=token();
-    if(!t) return null;
+    if(!t) return null; const controller=new AbortController(); const timer=setTimeout(()=>controller.abort(),15000);
     try{
       const r=await fetch(path,{method:body?"POST":"GET",cache:"no-store",
         headers:{"Content-Type":"application/json",Authorization:"Bearer "+t},
-        body:body?JSON.stringify(body):undefined});
+        body:body?JSON.stringify(body):undefined,signal:controller.signal});
       if(!r.ok) return {error:true,status:r.status,message:(await r.json().catch(()=>({}))).error||("HTTP "+r.status)};
-      return await r.json();
+      const data=await r.json(); clearTimeout(timer); return data;
     }catch{ return null; }
   }
   function el(tag,cls,text){ const n=document.createElement(tag); if(cls) n.className=cls; if(text!=null) n.textContent=text; return n; }
@@ -28,7 +28,7 @@
     card.appendChild(el("h2",null,"Pacote de Boas-Vindas de Izzy"));
     card.appendChild(el("p","coi-novo-sub","Grátis, para sempre. Nunca vendido — é o começo da sua jornada."));
     if(welcome){
-      for(const s of welcome.stages){
+      for(const s of (Array.isArray(welcome.stages)?welcome.stages:[])){
         const row=el("div","coi-novo-etapa");
         row.appendChild(el("strong",null,"Etapa "+s.stage+" — "+s.name));
         const reward=[];
@@ -69,7 +69,7 @@
       f.appendChild(el("strong",null,"Aurora dos Fundadores"));
       if(founder.grant){
         f.appendChild(el("span",null,"Selo Pioneiro de Izzy nº "+founder.grant.serial+" — "+(founder.grant.active?("ativa por mais "+founder.grant.daysLeft+" dias"): "expirada; o selo fica para sempre")));
-      }else if(founder.remaining>0){
+      }else if(typeof founder.remaining==="number"&&founder.remaining>0){
         const btn=el("button","coi-novo-btn","Resgatar a Aurora dos Fundadores");
         btn.addEventListener("click",async()=>{
           btn.disabled=true;
@@ -88,4 +88,5 @@
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",render);
   else render();
+window.addEventListener("coi:kingdom-render",()=>{if(!box.hasChildNodes())render();});
 })();
