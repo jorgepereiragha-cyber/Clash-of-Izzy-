@@ -88,4 +88,5 @@
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",render);
   else render();
+window.addEventListener("coi:kingdom-render",()=>{if(!box.hasChildNodes())render();});
 })();
