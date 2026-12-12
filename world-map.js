@@ -762,6 +762,7 @@ function renderTroops() {
 function legacyWorldGatherEnabled(){return state?.legacyWorldGatherEnabled!==false;}
 function updateActionButtons() {
   const unavailable=busy||mapCoordinateSyncFailed;
+  updateMarchDragonButtons();
   const territory = getSelectedTerritory();
   const total=Object.values(selectedUnits).reduce((sum,value)=>sum+Math.max(0,Math.floor(Number(value)||0)),0);
   const hasTroops=total>0&&total<=Number(state?.marchCapacity?.maximum||0);
@@ -1037,6 +1038,12 @@ async function updateRealmCards({background=false}={}){
     label.textContent="Não foi possível consultar o desbloqueio dos mapas.";
   }
 }
+function updateMarchDragonButtons(){
+  const options=$("marchDragonOptions")?.querySelectorAll("button.march-dragon-option");
+  for(const option of options||[]){
+    option.disabled=busy||mapCoordinateSyncFailed||option.getAttribute("aria-pressed")==="true";
+  }
+}
 function renderMarchDragonSelect(){
   const root=$("marchDragonOptions");if(!root||!state)return;
   const owned=(Array.isArray(state.dragonCollection)?state.dragonCollection:[]).filter(d=>d.owned);
@@ -1046,7 +1053,6 @@ function renderMarchDragonSelect(){
     const option=make("button","march-dragon-option");option.type="button";
     option.dataset.rarity=marchDragonRarity(dragon);
     option.setAttribute("aria-pressed",String(Boolean(dragon.equipped)));
-    option.disabled=busy||Boolean(dragon.equipped);
     option.title=dragon.equipped?"Dragão que acompanha a próxima marcha":"Equipar para acompanhar a próxima marcha";
     const art=marchDragonArt(dragon);
     if(art){const img=document.createElement("img");img.src=art;img.alt="";img.loading="lazy";option.append(img);}
@@ -1055,17 +1061,27 @@ function renderMarchDragonSelect(){
     option.addEventListener("click",()=>void equipMarchDragon(dragon.key));
     root.append(option);
   }
+  updateMarchDragonButtons();
 }
 async function equipMarchDragon(dragonKey){
-  if(busy||mapCoordinateSyncFailed)return;
-  busy=true;updateActionButtons();renderMarchDragonSelect();
+  const requestToken=token;
+  if(busy||mapCoordinateSyncFailed||!requestToken||readWorldSession().token!==requestToken)return;
+  busy=true;worldRefreshGate.invalidate();updateActionButtons();
   try{
     const result=await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"dragon_equip",dragonKey})});
+    if(readWorldSession().token!==requestToken)return;
+    worldRefreshGate.invalidate();
     applyWorldState(result);
-    $("marchNotice").textContent="Dragão equipado: ele acompanha o herói na próxima marcha.";
+    if(!state.dragonCollection?.some(dragon=>dragon.key===dragonKey&&dragon.equipped===true)){
+      throw new Error("O servidor não confirmou o dragão selecionado.");
+    }
+    $("marchNotice").textContent="Dragão equipado: a nova seleção vale para as próximas marchas compatíveis.";
     setStatus("● Reino sincronizado");
-  }catch(error){$("marchNotice").textContent=error.message;setStatus(error.message,true);}
-  finally{busy=false;updateActionButtons();renderMarchDragonSelect();}
+  }catch(error){
+    if(readWorldSession().token===requestToken){$("marchNotice").textContent=error.message;setStatus(error.message,true);}
+  }finally{
+    busy=false;if(readWorldSession().token===requestToken)updateActionButtons();
+  }
 }
 function render() {
   renderMarchDragonSelect();
