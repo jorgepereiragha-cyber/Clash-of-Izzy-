@@ -108,7 +108,15 @@ export async function handlePlayerAccountRoute(request, env, ctx) {
 
   if (url.pathname === "/api/account/google/config" && request.method === "GET") {
     const clientId = isGoogleWebClientId(env.GOOGLE_WEB_CLIENT_ID) ? env.GOOGLE_WEB_CLIENT_ID : null;
-    return ctx.json({ enabled: Boolean(clientId), clientId });
+    if (!clientId) return ctx.json({enabled:false,clientId:null,reason:"GOOGLE_CLIENT_NOT_CONFIGURED"});
+    // Compile a read-only query against both required tables, without reading player data.
+    // A configured OAuth client alone must not advertise working account recovery.
+    try {
+      await env.DB.prepare("SELECT 1 FROM google_account_links CROSS JOIN google_auth_challenges LIMIT 0").first();
+    } catch {
+      return ctx.json({enabled:false,clientId:null,reason:"GOOGLE_SCHEMA_UNAVAILABLE"});
+    }
+    return ctx.json({enabled:true,clientId});
   }
 
   if (url.pathname === "/api/account/google/challenge" && request.method === "POST") {
