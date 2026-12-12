@@ -82,6 +82,18 @@ test('A recuperação offline usa cartão medieval, botão acessível e largura 
   assert.match(activity, /hasLoadedPage = false;/);
 });
 
+test('Recuperação offline permite alcançar o botão em telas baixas sem alterar o cartão', () => {
+  const recovery = activity.slice(activity.indexOf('offlinePanel = new LinearLayout(this)'),
+    activity.indexOf('private void setStartupOverlayVisible'));
+  assert.match(activity, /import android\.widget\.ScrollView;/);
+  assert.match(recovery, /recoveryCard\.addView\(retry,/);
+  assert.match(recovery, /ScrollView recoveryScroll = new ScrollView\(this\);/);
+  assert.match(recovery, /recoveryScroll\.addView\(recoveryCard, new FrameLayout\.LayoutParams\(\s*ViewGroup\.LayoutParams\.MATCH_PARENT, ViewGroup\.LayoutParams\.WRAP_CONTENT\)\);/);
+  assert.match(recovery, /offlinePanel\.addView\(recoveryScroll, cardParams\);/);
+  assert.doesNotMatch(recovery, /offlinePanel\.addView\(recoveryCard,/);
+  assert.match(recovery, /Math\.min\(dp\(420\), availableWidth\), ViewGroup\.LayoutParams\.WRAP_CONTENT/);
+});
+
 test('Android pausa a renderização WebView em segundo plano e retoma sem recarregar a página',()=>{
   assert.match(activity,/protected void onPause\(\)/);
   assert.match(activity,/if \(webView != null\) webView\.onPause\(\)/);
