@@ -57,6 +57,7 @@ public final class MainActivity extends Activity {
     private WebView popupWebView;
     private LinearLayout offlinePanel;
     private LinearLayout loadingPanel;
+    private ImageView splashArt;
     private boolean hasLoadedPage;
     private ProgressBar progress;
     private ProgressBar startupProgress;
@@ -134,7 +135,7 @@ public final class MainActivity extends Activity {
         // Official Clash of Izzy Oficial entry art (android/splash/coi-splash-576.webp),
         // bundled locally: king, castle, dragon and official name splash behind the loading panel.
         // Assets stay local; no additional network requests or WebGL contexts.
-        ImageView splashArt = new ImageView(this);
+        splashArt = new ImageView(this);
         splashArt.setImageResource(R.drawable.coi_splash);
         splashArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
         splashArt.setContentDescription("Rei de Clash of Izzy Oficial diante do castelo e do exército, com dragão ao fundo");
@@ -328,7 +329,7 @@ public final class MainActivity extends Activity {
                 mainFrameFailed = false;
                 offlinePanel.setVisibility(View.GONE);
                 if (!hasLoadedPage) {
-                    loadingPanel.setVisibility(View.VISIBLE);
+                    setStartupOverlayVisible(true);
                     startupProgress.setProgress(0);
                     startupStatus.setText("Conectando ao reino…");
                     // A cadeia de redirects nao deve renovar o prazo da tentativa inicial.
@@ -342,7 +343,7 @@ public final class MainActivity extends Activity {
                 if (request.isForMainFrame()) {
                     cancelStartupTimeout();
                     mainFrameFailed = true;
-                    loadingPanel.setVisibility(View.GONE);
+                    setStartupOverlayVisible(false);
                     offlinePanel.setVisibility(View.VISIBLE);
                 }
             }
@@ -355,7 +356,7 @@ public final class MainActivity extends Activity {
                 if (request.isForMainFrame() && errorResponse.getStatusCode() >= 400) {
                     cancelStartupTimeout();
                     mainFrameFailed = true;
-                    loadingPanel.setVisibility(View.GONE);
+                    setStartupOverlayVisible(false);
                     offlinePanel.setVisibility(View.VISIBLE);
                 }
             }
@@ -380,7 +381,7 @@ public final class MainActivity extends Activity {
                         cancelStartupTimeout();
                         startupProgress.setProgress(100);
                         if (progress != null) progress.setVisibility(View.GONE);
-                        loadingPanel.setVisibility(View.GONE);
+                        setStartupOverlayVisible(false);
                         offlinePanel.setVisibility(View.GONE);
                         hasLoadedPage = true;
                     }
@@ -399,7 +400,7 @@ public final class MainActivity extends Activity {
                         !failedUrl.equals(pageUrl) && !failedUrl.equals(originalUrl)) return;
                 cancelStartupTimeout();
                 mainFrameFailed = true;
-                loadingPanel.setVisibility(View.GONE);
+                setStartupOverlayVisible(false);
                 offlinePanel.setVisibility(View.VISIBLE);
             }
 
@@ -508,7 +509,7 @@ public final class MainActivity extends Activity {
             offlinePanel.setVisibility(View.GONE);
             hasLoadedPage = false;
             mainFrameFailed = false;
-            loadingPanel.setVisibility(View.VISIBLE);
+            setStartupOverlayVisible(true);
             scheduleStartupTimeout();
             if (webView != null) webView.loadUrl(GAME_URL);
         });
@@ -540,13 +541,19 @@ public final class MainActivity extends Activity {
         webView.loadUrl(GAME_URL);
     }
 
+    private void setStartupOverlayVisible(boolean visible) {
+        int visibility = visible ? View.VISIBLE : View.GONE;
+        if (splashArt != null) splashArt.setVisibility(visibility);
+        if (loadingPanel != null) loadingPanel.setVisibility(visibility);
+    }
+
     private void scheduleStartupTimeout() {
         cancelStartupTimeout();
         pendingLoadTimeout = () -> {
             pendingLoadTimeout = null;
             if (isFinishing() || webView == null || hasLoadedPage || mainFrameFailed) return;
             mainFrameFailed = true;
-            loadingPanel.setVisibility(View.GONE);
+            setStartupOverlayVisible(false);
             offlinePanel.setVisibility(View.VISIBLE);
         };
         root.postDelayed(pendingLoadTimeout, STARTUP_TIMEOUT_MS);
