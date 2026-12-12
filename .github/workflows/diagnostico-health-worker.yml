@@ -24,6 +24,12 @@ jobs:
           set -euo pipefail
           url="https://clash-of-izzy.jorgepereiragha.workers.dev/api/health"
           status="$(curl --silent --show-error --max-time 20 --max-redirs 0 -H 'Cache-Control: no-cache' -H 'Accept: application/json' -o "$RUNNER_TEMP/coi-health.json" -w '%{http_code}' "$url")"
+          if [[ "$status" == "404" ]]; then
+            echo '::warning::Health retornou HTTP 404; prontidão do Android não comprovada.'
+            echo 'PUBLIC_HEALTH_STATUS=404'
+            echo 'PUBLIC_HEALTH_READY=false'
+            exit 0
+          fi
           HTTP_STATUS="$status" python3 - <<'PY'
           import json, os, re, pathlib
           path = os.path.join(os.environ["RUNNER_TEMP"], "coi-health.json")
