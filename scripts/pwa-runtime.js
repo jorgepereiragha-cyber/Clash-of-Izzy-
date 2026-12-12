@@ -30,7 +30,7 @@
     if (!persistent) hideTimer = window.setTimeout(() => { node.hidden = true; }, 3200);
   }
 
-  function appResumed(reason) {
+  function appResumed(reason) { if (navigator.onLine && status && !status.hidden && status.dataset.kind === "offline") announce("Conexão restabelecida. Sincronizando o estado do reino…", "online");
     window.dispatchEvent(new CustomEvent("coi:app-resume", { detail: { reason } }));
   }
 

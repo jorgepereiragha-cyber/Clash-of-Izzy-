@@ -32,7 +32,7 @@
   root.hidden = false;
   const skip = root.querySelector("[data-hero-entrada-pular]");
   skip?.addEventListener("click", close);
-  root.addEventListener("click", event => { if (event.target === root) close(); });
+  root.addEventListener("click", close);
   document.addEventListener("keydown", event => { if (event.key === "Escape") close(); }, { once: true });
   timer = setTimeout(close, MAX_MS);
   const video = root.querySelector("video");
