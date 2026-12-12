@@ -37,3 +37,24 @@
   .coi-welcome h2 { font-size: 18px; }
   .coi-founder img.coi-seal-art { width: 56px; height: 56px; }
 }
+
+/* Cartão renderizado por scripts/goat23-novo-jogador.js (classes coi-novo-*):
+   compacto e profissional, sem empurrar a cidade para baixo do dock no celular. */
+.coi-novo-jogador { box-sizing: border-box; margin: 8px 0; padding: 10px 12px;
+  background: linear-gradient(135deg, #14243a, #1d2c1e); color: var(--coi-cream);
+  border: 1px solid var(--coi-gold-dim); border-radius: 12px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.coi-novo-jogador h2 { margin: 0; font-size: 16px; line-height: 1.25; color: var(--coi-gold); }
+.coi-novo-sub { margin: 2px 0 8px; font-size: 12.5px; line-height: 1.35; color: var(--coi-muted); }
+.coi-novo-etapa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+  padding: 6px 0; border-top: 1px solid #2a3f5c; font-size: 13px; }
+.coi-novo-etapa strong { color: var(--coi-cream); }
+.coi-novo-recompensa { color: var(--coi-muted); font-size: 12.5px; }
+.coi-novo-btn { margin-left: auto; background: var(--coi-gold); color: #101a2b; border: 0;
+  border-radius: 8px; padding: 6px 14px; font-weight: 700; font-size: 13px; cursor: pointer;
+  min-height: 40px; }
+.coi-novo-btn[disabled] { background: #5a5344; color: #cbbf9f; cursor: default; }
+.coi-novo-herois { display: grid; gap: 4px; width: 100%; font-size: 13px; }
+.coi-novo-fundador { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+  padding-top: 6px; border-top: 1px solid #2a3f5c; font-size: 12.5px; color: var(--coi-muted); }
+.coi-novo-fundador strong { color: var(--coi-gold); font-size: 13px; }
