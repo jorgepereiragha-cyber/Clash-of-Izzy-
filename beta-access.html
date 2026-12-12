@@ -5,29 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Clash of Izzy Oficial</title>
+<title>Clash of Izzy Oficial | Acesso por convite</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(circle at top,#263d67,#081525 70%);color:#f8edda;display:grid;place-items:center;padding:18px}
 main{width:min(100%,420px);padding:32px 25px;border:1px solid #a48651;border-radius:20px;background:#0b1929ed;box-shadow:0 12px 44px #0008}
 h1{font-size:1.6rem;margin:0 0 10px;color:#f4d69a}p{line-height:1.5;color:#d3deeb}
-label{display:block;margin:22px 0 10px;font-weight:600}input{width:100%;padding:15px;font-size:1rem;letter-spacing:.04em;background:#07111f;border:1px solid #9e8a66;border-radius:9px;color:white}
+label{display:block;margin:22px 0 10px;font-weight:600}input{width:100%;padding:15px;font:clamp(.775rem,3.7vw,1rem) ui-monospace,monospace;background:#07111f;border:1px solid #9e8a66;border-radius:9px;color:white}
 button{cursor:pointer;display:block;width:100%;margin-top:16px;padding:15px;font-weight:700;font-size:1rem;background:#e6bd72;color:#091524;border:0;border-radius:9px}
 button:disabled{opacity:.65;cursor:wait}#status{min-height:26px;font-weight:600}small{color:#a8b7c8}
 </style>
 </head>
 <body>
 <main>
-<h1>Clash of Izzy</h1>
-<p>Este ambiente é separado do jogo oficial. Digite o código recebido no convite para acessar o seu reino de teste.</p>
+<h1>Clash of Izzy Oficial</h1>
+<p>Digite o código recebido no convite para entrar no seu reino.</p>
 <form id="form">
 <label for="code">Código de convite</label>
-<input id="code" name="code" type="text" placeholder="Digite o código" autocomplete="off" maxlength="25" required spellcheck="false">
+<input id="code" name="code" type="text" placeholder="IZZY-..." autocomplete="off" autocapitalize="characters" maxlength="96" aria-describedby="code-help" required spellcheck="false">
+<small id="code-help">Cole o código completo, com 25 caracteres incluindo o hífen.</small>
 <button id="submit" type="submit">Entrar no reino</button>
 </form>
 <section id="active-session" hidden>
 <p>Esta sessão já tem autorização para o acesso por convite.</p>
-<p>Os sistemas legados de estratégia foram reaproveitados sem ativar pagamentos: evolua o castelo 4X, negocie recursos virtuais e explore o mundo medieval.</p>
+<p>Evolua o castelo, explore o mapa mundial, reúna recursos e fortaleça sua aliança.</p>
 <nav aria-label="Sistemas liberados para testar" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0">
 <a href="/kingdom.html" style="color:#f4d69a">Castelo e 4X</a>
 <a href="/world.html" style="color:#f4d69a">Mapa mundial</a>
@@ -44,6 +45,7 @@ button:disabled{opacity:.65;cursor:wait}#status{min-height:26px;font-weight:600}
 </main>
 <script>
 const form=document.getElementById("form"),button=document.getElementById("submit"),status=document.getElementById("status");
+const codeField=document.getElementById("code");
 const activeSession=document.getElementById("active-session"),logout=document.getElementById("logout");
 function setSession(active){form.hidden=active;activeSession.hidden=!active;}
 fetch("/api/beta/access/status",{cache:"no-store",credentials:"same-origin"})
@@ -52,7 +54,7 @@ const serverStatus=document.getElementById("server-status");
 fetch("/api/health",{cache:"no-store",credentials:"same-origin"})
   .then(async response=>{
     const health=await response.json().catch(()=>null);
-    serverStatus.textContent=response.ok&&health?.status==="ready"&&health?.checks?.database===true
+    serverStatus.textContent=response.ok&&health?.ok===true&&health?.status==="ready"&&health?.checks?.database===true&&health?.androidApiContract==="eldoria-android-v1"&&["session","schema","expeditionSchema"].every(k=>health.checks?.[k]===true)&&Array.isArray(health.missingTables)&&health.missingTables.length===0&&Array.isArray(health.missingTriggers)&&health.missingTriggers.length===0
       ?"Servidor disponível para acesso por convite."
       :"Servidor ainda não está pronto. Tente novamente mais tarde.";
   })
@@ -70,26 +72,55 @@ logout.addEventListener("click",async()=>{
   }catch{status.textContent="Não foi possível encerrar. Tente novamente.";}
   finally{logout.disabled=false;}
 });
+let submitting=false,retryUntil=0;
+function syncSubmitButton(){
+  button.disabled=submitting||Date.now()<retryUntil;
+}
+function blockUntilRetry(response){
+  const raw=response.headers.get("Retry-After");
+  const seconds=raw&&/^\d{1,4}$/.test(raw)?Math.max(1,Number(raw)):600;
+  retryUntil=Date.now()+seconds*1000;
+  const minutes=Math.ceil(seconds/60);
+  status.textContent=seconds<60
+    ?"Muitas tentativas. Aguarde "+seconds+" s antes de tentar de novo."
+    :"Muitas tentativas. Aguarde "+minutes+" min antes de tentar de novo.";
+  setTimeout(()=>{
+    syncSubmitButton();
+    if(Date.now()>=retryUntil){
+      status.textContent="Você já pode tentar com o código completo.";
+    }
+  },seconds*1000);
+}
 form.addEventListener("submit",async e=>{
-  e.preventDefault();button.disabled=true;status.textContent="Validando convite...";
+  e.preventDefault();
+  if(submitting||Date.now()<retryUntil)return;
+  // Normalize common copy/paste wrappers without accepting a partial code.
+  const code=codeField.value.trim().replace(/^`{1,3}|`{1,3}$/g,"").trim().toUpperCase();
+  if(!/^IZZY-[A-Z2-7]{20}$/.test(code)){
+    status.textContent="Código incompleto ou com caracteres inválidos. Cole os 25 caracteres do convite.";
+    codeField.focus();
+    return;
+  }
+  let entering=false;
+  codeField.value=code;submitting=true;syncSubmitButton();status.textContent="Validando convite...";
   try{
     const res=await fetch("/api/beta/invite/redeem",{
       method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",
-      body:JSON.stringify({code:document.getElementById("code").value})
+      body:JSON.stringify({code})
     });
+    if(res.status===429){blockUntilRetry(res);return;}
     if(!res.ok){
-      status.textContent=res.status===429
-        ?"Muitas tentativas. Tente novamente mais tarde."
-        :res.status===503
-          ?"Servidor temporariamente indisponível ou banco incompleto. O acesso não foi autorizado."
-          :res.status===403
-            ?"Convite inválido, expirado ou indisponível."
-            :"Não foi possível validar o convite (HTTP "+res.status+"). Tente novamente.";
+      status.textContent=res.status===503
+        ?"Servidor temporariamente indisponível ou banco incompleto. O acesso não foi autorizado."
+        :res.status===403
+          ?"Convite inválido, expirado ou já usado."
+          :"Não foi possível validar o convite (HTTP "+res.status+"). Tente novamente.";
       return;
     }
     window.location.replace("/kingdom.html");
+    entering=true;
   }catch{status.textContent="Sem conexão. Verifique a internet e tente novamente."}
-  finally{button.disabled=false}
+  finally{if(!entering){submitting=false;syncSubmitButton()}}
 });
 </script>
 </body>
