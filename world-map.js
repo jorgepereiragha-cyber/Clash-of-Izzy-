@@ -859,6 +859,16 @@ function renderDetails() {
   const isCastle = territory.territory_kind === "castle";
   const isThrone = territory.territory_kind === "throne";
   if(isThrone){
+    const imperialArt = make("figure", "imperial-throne-reference");
+    const imperialImage = make("img", "imperial-throne-image");
+    imperialImage.src = "/assets/art/castle/izzy-trono-imperial.webp";
+    imperialImage.alt = "Arte oficial do Trono Imperial";
+    imperialImage.width = 1024;
+    imperialImage.height = 1024;
+    imperialImage.loading = "lazy";
+    imperialImage.decoding = "async";
+    imperialArt.append(imperialImage, make("figcaption", "", "Arte oficial do Trono Imperial · referência visual do território central; não altera as regras do Trono de Gelo."));
+    root.append(imperialArt);
     const throne=state.throne;
     const phases={shield:"Escudo de proteção",preparation:"Preparação",contest:"Guerra do Trono",recovery:"Recuperação"};
     addStat(grid,"Situação",phases[throne?.phase]||"Consultando o servidor");
