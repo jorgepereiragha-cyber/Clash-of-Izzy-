@@ -105,6 +105,10 @@ jobs:
           assert "scripts/check-android-release-server.mjs &&" not in post
           # GITHUB_ENV only becomes available in subsequent runner steps.
           assert re.search(r"^          PY\n      - name: Validar auditoria Cloudflare e pagamentos com ambiente normalizado\n        run: \|\n          set -euo pipefail\n          node scripts/cloudflare-remote-audit\.mjs\n",s,re.M)
+          audit=s.split("- name: Validar auditoria Cloudflare antes da publicacao protegida",1)[1].split("- name: Registrar versao anterior",1)[0]
+          assert "first_install)" in audit and "unset COI_EXPECTED_FROZEN_SHA" in audit
+          assert "promotion|resume)" in audit and 'export COI_EXPECTED_FROZEN_SHA="$APPROVED_PREVIOUS_SHA"' in audit
+          assert 'node scripts/cloudflare-remote-audit.mjs' in audit
           db=sqlite3.connect(":memory:")
           db.executescript(pathlib.Path("migrations/0041_4x_industries_defenses_progression.sql").read_text())
           assert db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type IN ('table','index') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%'").fetchone()[0]==7
@@ -308,12 +312,25 @@ jobs:
           node scripts/cloudflare-remote-audit.mjs
           node scripts/check-worker-only-payment-state.mjs
         if: ${{ inputs.audit_only == true }}
-      - name: Validar auditoria Cloudflare em manutencao comprovada
+      - name: Validar auditoria Cloudflare antes da publicacao protegida
         if: ${{ inputs.audit_only == false }}
         env:
-          COI_EXPECTED_FROZEN_SHA: ${{ inputs.operation == 'first_install' && '' || inputs.approved_previous_sha }}
+          APPROVED_PREVIOUS_SHA: ${{ inputs.approved_previous_sha }}
         run: |
           set -euo pipefail
+          case "$OPERATION" in
+            first_install)
+              unset COI_EXPECTED_FROZEN_SHA
+              ;;
+            promotion|resume)
+              [[ "$APPROVED_PREVIOUS_SHA" =~ ^[a-f0-9]{40}$ ]]
+              export COI_EXPECTED_FROZEN_SHA="$APPROVED_PREVIOUS_SHA"
+              ;;
+            *)
+              echo "::error::Operacao de publicacao desconhecida."
+              exit 1
+              ;;
+          esac
           node scripts/cloudflare-remote-audit.mjs
       - name: Registrar versao anterior e confirmar estado 4X e comercial
         if: ${{ inputs.audit_only == false }}
