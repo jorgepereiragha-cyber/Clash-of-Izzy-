@@ -1318,457 +1318,327 @@
   "heroes": {
    "soldado_basico": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "guard",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-darian-ferrovale.webp"
     }
    },
    "arqueiro_comum": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "archer",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-lyria-falcobruma.webp"
     }
    },
    "cavaleiro_iniciante": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "knight",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-torven-galopardo.webp"
     }
    },
    "curandeiro_aldeia": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "healer",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-elara-ervalume.webp"
     }
    },
    "capitao_espada": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "commander",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-rovan-brasaferro.webp"
     }
    },
    "mestre_arco": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "master-archer",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-serin-longavento.webp"
     }
    },
    "cavaleiro_dragao": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "dragon-knight",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-veyron-escamaforte.webp"
     }
    },
    "sacerdotisa_luar": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "moon-priestess",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-maelis-pratalua.webp"
     }
    },
    "rei_artur": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "arthur",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-arthelion-aurendal.webp"
     }
    },
    "merlin_arquimago": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "mage",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-meridran-astrolume.webp"
     }
    },
    "joana_darc": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "valkyrie",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-serah-valen.webp"
     }
    },
    "genghis_khan": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "raider",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-kharzun-ventobravo.webp"
     }
    },
    "kael_sunwarden": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "kael",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-kael.webp"
     }
    },
    "amun_ra_solar": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "amun-ra",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-amon-ra.webp"
     }
    },
    "anubis_duat": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "anubis",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-anubis.webp"
     }
    },
    "isis_eternal_wings": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "isis",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-isis.webp"
     }
    },
    "horus_eternal_eye": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "horus",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-horus.webp"
     }
    },
    "sekhmet_crimson_lioness": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "sekhmet",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-sekhmet.webp"
     }
    },
    "eldoria_white_01": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-01",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-brann-corvapedra.webp"
     }
    },
    "eldoria_white_02": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-02",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-ina-rosaforte.webp"
     }
    },
    "eldoria_white_03": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-03",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-taren-bosquedouro.webp"
     }
    },
    "eldoria_white_04": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-04",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-milla-valtim.webp"
     }
    },
    "eldoria_white_05": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-05",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-orin-pedrafria.webp"
     }
    },
    "eldoria_white_06": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-06",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-sela-campolume.webp"
     }
    },
    "eldoria_white_07": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-07",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-fenric-arcoledo.webp"
     }
    },
    "eldoria_white_08": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-08",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-nara-ambravia.webp"
     }
    },
    "eldoria_white_09": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-09",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-alden-ponteluz.webp"
     }
    },
    "eldoria_white_10": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-10",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-tessa-grangarda.webp"
     }
    },
    "eldoria_white_11": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-11",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-rurik-vinhamar.webp"
     }
    },
    "eldoria_white_12": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-12",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-elin-corvassol.webp"
     }
    },
    "eldoria_white_13": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-13",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-ciro-palhaforte.webp"
     }
    },
    "eldoria_white_14": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-white-14",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-vina-cristalina.webp"
     }
    },
    "eldoria_blue_15": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-15",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-ivar-ferronevoa.webp"
     }
    },
    "eldoria_blue_16": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-16",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-lyss-tecevento.webp"
     }
    },
    "eldoria_blue_17": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-17",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-corvin-lumealto.webp"
     }
    },
    "eldoria_blue_18": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-18",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-adria-talhapedra.webp"
     }
    },
    "eldoria_blue_19": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-19",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-beren-escamaluz.webp"
     }
    },
    "eldoria_blue_20": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-20",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-veyla-marebrava.webp"
     }
    },
    "eldoria_blue_21": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-21",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-garric-ventroura.webp"
     }
    },
    "eldoria_blue_22": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-22",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-isen-roscaelo.webp"
     }
    },
    "eldoria_blue_23": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-23",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-selene-cinderval.webp"
     }
    },
    "eldoria_blue_24": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-24",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-tork-brumamar.webp"
     }
    },
    "eldoria_blue_25": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-25",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-naia-cristalflo.webp"
     }
    },
    "eldoria_blue_26": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-26",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-aeron-falcorruna.webp"
     }
    },
    "eldoria_blue_27": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-blue-27",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-livra-vesper.webp"
     }
    },
    "eldoria_purple_28": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-purple-28",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-eldrin-setearcos.webp"
     }
    },
    "eldoria_purple_29": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-purple-29",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-aelira-valnox.webp"
     }
    },
    "eldoria_purple_30": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-purple-30",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-vardek-solferro.webp"
     }
    },
    "eldoria_purple_31": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-purple-31",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-sylena-dragonave.webp"
     }
    },
    "eldoria_purple_32": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-purple-32",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-draven-corsal.webp"
     }
    },
    "eldoria_purple_33": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-purple-33",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-miren-aureliar.webp"
     }
    },
    "eldoria_purple_34": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-purple-34",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-keldra-pratoceu.webp"
     }
    },
    "eldoria_purple_35": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-purple-35",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-eryon-coracaoruna.webp"
     }
    },
    "eldoria_purple_36": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-purple-36",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-thalia-neromanto.webp"
     }
    },
    "eldoria_gold_37": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-gold-37",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-aurelion-auriforte.webp"
     }
    },
    "eldoria_gold_38": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-gold-38",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-zerya-coroasolar.webp"
     }
    },
    "eldoria_gold_39": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-gold-39",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-vhaldrin.webp"
     }
    },
    "eldoria_gold_40": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-gold-40",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-iskaria-alvorada.webp"
     }
    },
    "eldoria_gold_41": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-gold-41",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-tyren.webp"
     }
    },
    "eldoria_gold_42": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-gold-42",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-maeritha-fenixmar.webp"
     }
    },
    "eldoria_gold_43": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-gold-43",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-caldor-lendaurora.webp"
     }
    },
    "eldoria_gold_44": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-gold-44",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-lysandra-coronalume.webp"
     }
    },
    "eldoria_gold_45": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-gold-45",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-fenrion.webp"
     }
    },
    "eldoria_gold_46": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-gold-46",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-orarya-tronoalto.webp"
     }
    },
    "eldoria_gold_47": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "eldoria-gold-47",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-saryndra.webp"
     }
    },
    "odin_awakened": {
@@ -1808,86 +1678,62 @@
    },
    "anu": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "anu",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-anu.webp"
     }
    },
    "enlil": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "enlil",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-enlil.webp"
     }
    },
    "enki": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "enki",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-enki.webp"
     }
    },
    "inanna": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "inanna",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-inanna.webp"
     }
    },
    "gilgamesh": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "gilgamesh",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-gilgamesh.webp"
     }
    },
    "ra": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "ra",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-ra.webp"
     }
    },
    "bastet": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "bastet",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-bastet.webp"
     }
    },
    "zeus": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "zeus",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-zeus.webp"
     }
    },
    "atena": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "atena",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-atena.webp"
     }
    },
    "ares": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "ares",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-ares.webp"
     }
    },
    "apolo": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "apolo",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-apolo.webp"
     }
    },
    "hades": {
     "canvas2d": {
-     "atlas": "art/heroes/portraits.svg",
-     "symbol": "hades",
-     "viewBox": "0 0 320 480"
+     "src": "art/heroes/izzy-hades.webp"
     }
    }
   },
