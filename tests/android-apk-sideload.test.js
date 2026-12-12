@@ -66,8 +66,8 @@ test('APK client keeps city navigation and official game backend separate', () =
 test('Tela de abertura nativa usa a identidade do jogo e libera acesso quando a pagina conclui', () => {
   assert.match(activity, /GradientDrawable\.Orientation\.TOP_BOTTOM/);
   assert.match(activity, /loadingTitle\.setText\("Clash of Izzy Oficial"\)/);
-  assert.match(activity, /loadingPanel\.setVisibility\(View\.GONE\)/);
-  assert.match(activity, /if \(!hasLoadedPage\) \{\s*loadingPanel\.setVisibility\(View\.VISIBLE\);\s*startupProgress\.setProgress\(0\);/);
+  assert.match(activity, /setStartupOverlayVisible\(false\)/);
+  assert.match(activity, /if \(!hasLoadedPage\) \{\s*setStartupOverlayVisible\(true\);\s*startupProgress\.setProgress\(0\);/);
   assert.match(activity, /progress\.setProgressTintList/);
   assert.match(activity, /offlinePanel\.setVisibility\(View\.VISIBLE\)/);
   assert.doesNotMatch(activity, /WebView\.setWebContentsDebuggingEnabled\(true\)/);
@@ -114,7 +114,7 @@ test('Abertura WebView tem limite de espera, cancela em sucesso e recupera conex
   assert.match(activity, /root\.postDelayed\(pendingLoadTimeout, STARTUP_TIMEOUT_MS\)/);
   assert.match(activity, /root\.removeCallbacks\(pendingLoadTimeout\)/);
   assert.match(activity, /if \(isFinishing\(\) \|\| webView == null \|\| hasLoadedPage \|\| mainFrameFailed\) return/);
-  assert.match(activity, /loadingPanel\.setVisibility\(View\.GONE\);\s*offlinePanel\.setVisibility\(View\.VISIBLE\)/);
+  assert.match(activity, /setStartupOverlayVisible\(false\);\s*offlinePanel\.setVisibility\(View\.VISIBLE\)/);
   assert.match(activity, /view\.postVisualStateCallback\(generation, new WebView\.VisualStateCallback\(\)/);
   assert.match(activity, /requestId != navigationGeneration \|\| hasLoadedPage\) return;\s*cancelStartupTimeout\(\)/);
   assert.match(activity, /onDestroy\(\) \{\s*cancelStartupTimeout\(\)/);
@@ -191,15 +191,33 @@ test('abertura nativa tem progresso real, visualização protegida e não libera
   assert.match(activity,/view != webView \|\| mainFrameFailed/);
   assert.match(activity,/requestId != navigationGeneration \|\| hasLoadedPage\) return;/);
   const finished=activity.slice(activity.indexOf('public void onPageFinished(WebView view'),activity.indexOf('public void onReceivedSslError(WebView view'));
-  assert.ok(finished.indexOf('postVisualStateCallback')<finished.indexOf('loadingPanel.setVisibility(View.GONE)'));
+  assert.ok(finished.indexOf('postVisualStateCallback')<finished.indexOf('setStartupOverlayVisible(false)'));
   assert.match(finished,/startupProgress\.setProgress\(100\);/);
 });
 
 
+test('splash nao fica presa: arte e painel somem e voltam juntos', () => {
+  assert.match(activity, /private ImageView splashArt;/);
+  assert.doesNotMatch(activity, /ImageView splashArt = new ImageView/);
+  assert.match(activity, /splashArt = new ImageView\(this\);/);
+  const overlay = activity.slice(
+    activity.indexOf('private void setStartupOverlayVisible(boolean visible)'),
+    activity.indexOf('private void scheduleStartupTimeout()'),
+  );
+  assert.match(overlay, /splashArt\.setVisibility\(visibility\)/);
+  assert.match(overlay, /loadingPanel\.setVisibility\(visibility\)/);
+  assert.doesNotMatch(activity, /loadingPanel\.setVisibility\(View\.(?:GONE|VISIBLE)\)/);
+  assert.doesNotMatch(activity, /splashArt\.setVisibility\(View\.(?:GONE|VISIBLE)\)/);
+  const calls = activity.match(/setStartupOverlayVisible\((?:true|false)\)/g) || [];
+  assert.equal(calls.length, 7, 'inicio, rede, HTTP, visual, SSL, retry e timeout de 45s');
+  assert.equal(calls.filter(call => call.endsWith('(true)')).length, 2);
+  assert.equal(calls.filter(call => call.endsWith('(false)')).length, 5);
+});
+
 test('Prazo da abertura inicia antes de loadUrl e não depende do primeiro callback',()=>{
   assert.match(activity,/offlinePanel\.setVisibility\(View\.GONE\);\s*(?:\/\/[^\n]*\n\s*)?scheduleStartupTimeout\(\);\s*webView\.loadUrl\(GAME_URL\);/);
   assert.match(activity,/if \(pendingLoadTimeout == null\) scheduleStartupTimeout\(\);/);
-  assert.match(activity,/hasLoadedPage = false;\s*mainFrameFailed = false;\s*loadingPanel\.setVisibility\(View\.VISIBLE\);\s*scheduleStartupTimeout\(\);/);
+  assert.match(activity,/hasLoadedPage = false;\s*mainFrameFailed = false;\s*setStartupOverlayVisible\(true\);\s*scheduleStartupTimeout\(\);/);
 });
 
 test('release 2.0.1 exige versão e pacote oficiais e registra a origem do APK', () => {
