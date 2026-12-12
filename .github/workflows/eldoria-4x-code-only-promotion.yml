@@ -396,21 +396,21 @@ jobs:
           echo "::error::Troca congelada nao comprovada. Nao reabrir nem publicar APK. Avaliar versao anterior registrada."
           exit 1
       - name: Verificar retomada sem manutencao no mesmo SHA
-            if: ${{ inputs.audit_only == false && inputs.operation == 'resume' }}
-                run: |
-                    set -euo pipefail
-                    for attempt in 1 2 3 4 5; do
-                      if node --input-type=module - <<'JS'
-                    import { LIVE_API_URL, assertGameplayConfiguration } from "./scripts/check-android-release-server.mjs";
-                    const response=await fetch(LIVE_API_URL,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
-                    const health=await response.json();
-                    if(health.maintenance===true)throw Error("Manutencao ainda ativa apos retomada");
-                    assertGameplayConfiguration(health,response.status,process.env.TARGET_SHA);
-                    if(["salesDisabled","mercadoPagoDisabled","nubankPixDisabled"].some(k=>health.commercialReadiness?.[k]!==true))throw Error("Comercial/Pix/VIP nao confirmado desligado");
-                    console.log("Retomada verificada no SHA "+process.env.TARGET_SHA);
-                    JS
-                      then exit 0; fi
-                      if [[ "$attempt" -lt 5 ]]; then sleep 6; fi
-                    done
-                    echo "::error::Retomada nao comprovada."
+        if: ${{ inputs.audit_only == false && inputs.operation == 'resume' }}
+                    run: |
+                  set -euo pipefail
+                  for attempt in 1 2 3 4 5; do
+                    if node --input-type=module - <<'JS'
+                  import { LIVE_API_URL, assertGameplayConfiguration } from "./scripts/check-android-release-server.mjs";
+                  const response=await fetch(LIVE_API_URL,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
+                  const health=await response.json();
+                  if(health.maintenance===true)throw Error("Manutencao ainda ativa apos retomada");
+                  assertGameplayConfiguration(health,response.status,process.env.TARGET_SHA);
+                  if(["salesDisabled","mercadoPagoDisabled","nubankPixDisabled"].some(k=>health.commercialReadiness?.[k]!==true))throw Error("Comercial/Pix/VIP nao confirmado desligado");
+                  console.log("Retomada verificada no SHA "+process.env.TARGET_SHA);
+                  JS
+                    then exit 0; fi
+                    if [[ "$attempt" -lt 5 ]]; then sleep 6; fi
+                  done
+                  echo "::error::Retomada nao comprovada."
           exit 1
