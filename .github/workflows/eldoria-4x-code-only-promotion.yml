@@ -397,10 +397,10 @@ jobs:
           exit 1
       - name: Verificar retomada sem manutencao no mesmo SHA
         if: ${{ inputs.audit_only == false && inputs.operation == 'resume' }}
-                    run: |
-                  set -euo pipefail
-                  for attempt in 1 2 3 4 5; do
-                    if node --input-type=module - <<'JS'
+                run: |
+              set -euo pipefail
+              for attempt in 1 2 3 4 5; do
+                if node --input-type=module - <<'JS'
                   import { LIVE_API_URL, assertGameplayConfiguration } from "./scripts/check-android-release-server.mjs";
                   const response=await fetch(LIVE_API_URL,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
                   const health=await response.json();
@@ -413,4 +413,4 @@ jobs:
                     if [[ "$attempt" -lt 5 ]]; then sleep 6; fi
                   done
                   echo "::error::Retomada nao comprovada."
-          exit 1
+                  exit 1
