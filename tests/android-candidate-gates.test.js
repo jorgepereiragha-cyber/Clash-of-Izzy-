@@ -70,17 +70,21 @@ test("Candidato instala Chromium com dependencias antes dos testes de integracao
   assert.ok(install >= 0 && browser > install && gate > browser, "Chromium deve estar disponivel antes de npm test");
 });
 
-test("QA guarda um unico artefato interno direto apos verificacao, sem release publica", () => {
+test("QA guarda um unico artefato cifrado apos verificacao, sem release publica", () => {
   const signing = candidate.indexOf("Validar assinatura privada antes do build");
   const verify = candidate.indexOf("Conferir assinatura, identidade, versao e checksum");
   const upload = candidate.indexOf("actions/upload-artifact@v4");
-  assert.ok(signing >= 0 && verify > signing && upload > verify);
+  const encrypt = candidate.indexOf("Criptografar candidato para QA autorizado");
+  assert.ok(signing >= 0 && verify > signing && encrypt > verify && upload > encrypt);
   const artifact = candidate.slice(upload, candidate.indexOf("Apagar material temporario", upload));
-  assert.match(artifact, /clash-of-izzy-android-candidato-interno\.apk\n/);
-  assert.match(artifact, /clash-of-izzy-android-candidato-interno\.apk\.sha256/);
-  assert.match(artifact, /clash-of-izzy-android-candidato-interno\.apk\.provenance\.txt/);
+  assert.match(artifact, /path: \$\{\{ runner\.temp \}\}\/clash-of-izzy-qa\.tar\.age/);
+  assert.doesNotMatch(artifact, /\.apk(?:\b|\.)/);
+  const encryption = candidate.slice(encrypt, upload);
+  for (const name of ["clash-of-izzy-android-candidato-interno.apk", "clash-of-izzy-android-candidato-interno.apk.sha256", "clash-of-izzy-android-candidato-interno.apk.provenance.txt"]) assert.ok(encryption.includes(name));
+  assert.match(encryption, /age -r "\$QA_AGE_RECIPIENT"/);
   assert.match(artifact, /retention-days: 3/);
-  assert.doesNotMatch(candidate, /\.tar\.age|ANDROID_QA_AGE_RECIPIENT|gh release/);
+  assert.match(candidate, /ANDROID_QA_AGE_RECIPIENT/);
+  assert.doesNotMatch(candidate, /gh release/);
   assert.equal((candidate.match(/actions\/upload-artifact@v4/g) || []).length, 1);
   assert.match(candidate, /environment: production/);
   assert.match(candidate, /if: always\(\)/);
