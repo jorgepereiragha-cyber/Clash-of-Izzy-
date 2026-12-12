@@ -1773,6 +1773,7 @@
    },
    "odin_awakened": {
     "canvas2d": {
+     "src": "art/heroes/izzy-odin-desperto.webp",
      "atlas": "art/heroes/portraits.svg",
      "symbol": "odin",
      "viewBox": "0 0 320 480"
@@ -1780,6 +1781,7 @@
    },
    "thor_ragnarok": {
     "canvas2d": {
+     "src": "art/heroes/izzy-thor-ragnarok.webp",
      "atlas": "art/heroes/portraits.svg",
      "symbol": "thor",
      "viewBox": "0 0 320 480"
@@ -1787,6 +1789,7 @@
    },
    "freya_vanir": {
     "canvas2d": {
+     "src": "art/heroes/izzy-freya-vanir.webp",
      "atlas": "art/heroes/portraits.svg",
      "symbol": "freya",
      "viewBox": "0 0 320 480"
@@ -1794,6 +1797,7 @@
    },
    "loki_chaos": {
     "canvas2d": {
+     "src": "art/heroes/izzy-loki-caos.webp",
      "atlas": "art/heroes/portraits.svg",
      "symbol": "loki",
      "viewBox": "0 0 320 480"
@@ -1801,6 +1805,7 @@
    },
    "valhalla_king": {
     "canvas2d": {
+     "src": "art/heroes/izzy-rei-valhalla.webp",
      "atlas": "art/heroes/portraits.svg",
      "symbol": "valhalla-king",
      "viewBox": "0 0 320 480"
