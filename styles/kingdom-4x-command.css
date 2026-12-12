@@ -222,12 +222,9 @@
 .coi-city-panel:has(.coi-graphics-controls) .coi-city-stage{margin-bottom:12px}
 @media(max-width:760px){
  .coi-graphics-controls{grid-template-columns:minmax(0,1fr);gap:9px;padding:11px}
- .coi-graphics-form{justify-content:stretch}
- .coi-graphics-form select{max-width:none}
-}
-@media(max-width:360px){
- .coi-graphics-form{display:grid;grid-template-columns:minmax(0,1fr) auto}
- .coi-graphics-form label{grid-column:1/-1}
+ .coi-graphics-form{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch}
+ .coi-graphics-form select{width:100%;max-width:none;box-sizing:border-box}
+ .coi-graphics-form button{width:100%}
 }
 @media(prefers-reduced-motion:reduce){
  .coi-graphics-controls *{animation:none!important;transition:none!important}

@@ -454,6 +454,18 @@ test.describe("Mobile kingdom rendering", () => {
     await expect(page.locator("#city #kingdom3d")).toHaveCount(0);
     await expect(page.locator('#city .building[data-building="castle"]')).toBeVisible();
     await expect(page.locator("#coiGraphicsApply")).toBeDisabled();
+    // Mobile controls use separate rows so longer quality labels remain readable.
+    for (const width of [360, 390, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      const bounds = await page.locator(".coi-graphics-form").evaluate(form => {
+        const select = form.querySelector("select").getBoundingClientRect();
+        const button = form.querySelector("button").getBoundingClientRect();
+        return { selectWidth: select.width, formWidth: form.clientWidth, selectBottom: select.bottom, buttonTop: button.top };
+      });
+      expect(bounds.selectWidth).toBeGreaterThanOrEqual(bounds.formWidth - 2);
+      expect(bounds.buttonTop).toBeGreaterThanOrEqual(bounds.selectBottom);
+    }
+    await page.setViewportSize({ width: 360, height: 800 });
     await mkdir("test-results/visual-preview", { recursive: true });
     await page.locator(".coi-city-panel").screenshot({
       path: "test-results/visual-preview/cidade-360px-2d.png"

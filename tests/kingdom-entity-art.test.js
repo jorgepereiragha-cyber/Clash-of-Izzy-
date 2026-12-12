@@ -21,6 +21,14 @@ test("canonical 2D art index references real symbols and approved enabled GLB en
      for(const id of entry.webgl?.modelIds||[])assert.ok(available.some(a=>a.id===id&&manifest.files[a.src]),id);
      if(!entry.canvas2d)continue;
      const asset=resolveEntity2DAsset(manifest,category,key);
+     if(category==="heroes"&&asset.kind==="image"){
+       const hero=HERO_TEMPLATES[key];
+       assert.equal(asset.src,hero.portrait_webp||hero.art);
+       const bytes=await readFile(new URL(".."+asset.src,import.meta.url));
+       assert.equal(bytes.toString("ascii",0,4),"RIFF");
+       assert.equal(bytes.toString("ascii",8,12),"WEBP");
+       continue;
+     }
      assert.equal(asset.kind,"symbol");
      const [path,symbol]=asset.src.split("#");
      const svg=await readFile(new URL(".."+path,import.meta.url),"utf8");
@@ -73,6 +81,8 @@ test("controller uses official keys and real local atlas symbols, never syntheti
  for(const key of Object.keys(UNIT_STYLES))assert.equal(controller.getTroopIcon(key).src,"/assets/art/eldoria/hud.svg#troop-"+key);
  const keys=Object.keys(art.heroes),portraits=keys.map(key=>controller.getHeroPortrait(key).src);
  assert.equal(new Set(portraits).size,82);
+ assert.equal(controller.getHeroPortrait("kael_sunwarden").src,"/assets/art/heroes/izzy-kael.webp");
+ assert.equal(keys.filter(key=>controller.getHeroPortrait(key).kind==="image").length,77);
  assert.equal(controller.getHeroPortrait("hero_01"),null);
  assert.equal(controller.drawCanvas2DEntity(null,{category:"buildings",id:"castle"}),false);
  assert.equal(controller.drawCanvas2DEntity({drawImage(){throw Error("should not draw");}},{category:"buildings",id:"castle",x:0,y:0,w:20,h:20}),false);
