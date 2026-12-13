@@ -48,26 +48,49 @@ from pathlib import Path
 sys.path.insert(0,sys.argv[1])
 from d1_deploy_history_gate import validate_history
 with tempfile.TemporaryDirectory() as root:
-    for name in ["0001_base.sql","0002_next.sql"]:
+    for name in ["0001_base.sql","0002_next.sql","0003_extra.sql"]:
         Path(root,name).touch()
     def payload(names):
         return {"success":True,"result":[{"success":True,"results":[{"name":n} for n in names]}]}
-    assert validate_history(payload(["0001_base.sql"]),root)==({"0001_base.sql"},["0002_next.sql"])
-    assert validate_history(payload(["0002_next.sql","0001_base.sql"]),root)==({"0001_base.sql","0002_next.sql"},[])
-    invalid=[payload([]),payload(["0003_unknown.sql"]),payload(["0001_base.sql","0001_base.sql"]),payload([None]),{"success":False}, {"success":True,"result":[{"success":False,"results":[]}]}]
+    expected={"0001_base.sql","0002_next.sql"}
+    assert validate_history(payload(["0001_base.sql"]),root,expected)==({"0001_base.sql"},["0002_next.sql"])
+    assert validate_history(payload(["0002_next.sql","0001_base.sql"]),root,expected)==({"0001_base.sql","0002_next.sql"},[])
+    try:
+        validate_history(payload(["0001_base.sql"]),root,expected | {"0004_missing.sql"})
+    except ValueError as error:
+        assert "Expected migration sources absent from checkout" in str(error), str(error)
+    else:
+        raise AssertionError("Missing expected SQL source accepted")
+    invalid=[payload([]),payload(["0003_unknown.sql"]),payload(["0001_base.sql","0001_base.sql"]),payload([None]),{"success":False}, {"success":True,"result":[{"success":False,"results":[]} ]},payload(["0001_base.sql","0003_extra.sql"])]
     for value in invalid:
         try:
-            validate_history(value,root)
+            validate_history(value,root,expected)
         except ValueError:
             continue
         raise AssertionError("Invalid history accepted")
-print("8 history validation cases passed")
+production_dir=sys.argv[2]
+production={"0054_civilizations.sql","0055_mailbox_hunt_loot.sql"}
+production.update({p.name for p in Path(production_dir).glob("*.sql") if int(p.name[:4])<=53 and int(p.name[:4]) not in (42,43,44)})
+assert len(production)==55, sorted(production)
+assert Path(production_dir,"0061_vip_promotion_50.sql").is_file()
+assert validate_history(payload(sorted(production)),production_dir,production)==(production,[])
+try:
+    validate_history(payload(sorted(production)+["0061_vip_promotion_50.sql"]),production_dir,production)
+except ValueError:
+    pass
+else:
+    raise AssertionError("Preview-only migration accepted in production profile")
+print("12 history validation cases passed")
 `;
-  const result=spawnSync(process.env.PYTHON || (process.platform==="win32"?"python":"python3"),["-c",script,fileURLToPath(new URL("../.github/scripts/",import.meta.url))],{encoding:"utf8"});
+  const result=spawnSync(process.env.PYTHON || (process.platform==="win32"?"python":"python3"),["-c",script,fileURLToPath(new URL("../.github/scripts/",import.meta.url)),fileURLToPath(new URL("../migrations/",import.meta.url))],{encoding:"utf8"});
   assert.equal(result.status,0,result.error?.message||result.stderr);
-  assert.match(result.stdout,/8 history validation cases passed/);
+  assert.match(result.stdout,/12 history validation cases passed/);
   const workflow=await readFile(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
-  const guard=workflow.indexOf('validate_history(payload, "migrations")');
+  const guard=workflow.indexOf('validate_history(payload, "migrations", expected)');
   assert.ok(guard>=0&&guard<workflow.indexOf("Capture D1 pre-deployment restore point"));
   assert.match(workflow,/except ValueError as error:\s+raise SystemExit\(/);
+  const gate=workflow.slice(workflow.indexOf("Bloquear migrations comerciais pendentes no deploy completo"),workflow.indexOf("Capture D1 pre-deployment restore point"));
+  assert.match(gate,/expected=\{p\.name for p in Path\("migrations"\)\.glob\("\*\.sql"\)/);
+  assert.ok(gate.includes('"0054_civilizations.sql"')&&gate.includes('"0055_mailbox_hunt_loot.sql"'));
+  assert.ok(!gate.includes('validate_history(payload, "migrations")'));
 });

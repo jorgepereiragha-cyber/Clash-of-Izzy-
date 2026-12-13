@@ -176,13 +176,21 @@ jobs:
             headers={"Authorization":"Bearer "+os.environ["CLOUDFLARE_API_TOKEN"],"Content-Type":"application/json"})
           with urllib.request.urlopen(request,timeout=30) as response:payload=json.load(response)
           import sys
+          from pathlib import Path
           sys.path.insert(0, ".github/scripts")
           from d1_deploy_history_gate import validate_history
+          # Production profile (55 audited migrations): numeric prefix <= 53
+          # except 0042/0043/0044, plus the recovered 0054_civilizations.sql
+          # and 0055_mailbox_hunt_loot.sql. Preview-only migrations (e.g.
+          # 0061_vip_promotion_50.sql) are never required here; see
+          # tests/production-d1-promotion-history.test.js.
+          expected={p.name for p in Path("migrations").glob("*.sql") if int(p.name[:4])<=53 and int(p.name[:4]) not in (42,43,44)}
+          expected.update({"0054_civilizations.sql","0055_mailbox_hunt_loot.sql"})
           try:
-              applied, pending_local = validate_history(payload, "migrations")
+              applied, pending_expected = validate_history(payload, "migrations", expected)
           except ValueError as error:
               raise SystemExit("D1 history not verified; full production deploy refused: " + str(error))
-          print("Versioned D1 migrations pending (review required): " + repr(pending_local))
+          print("Versioned D1 migrations pending (review required): " + repr(pending_expected))
           commercial={
             "0040_support_packages.sql",
             "0042_level_packs_p1_p8.sql",
