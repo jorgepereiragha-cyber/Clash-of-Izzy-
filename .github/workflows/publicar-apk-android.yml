@@ -227,6 +227,12 @@ jobs:
       - name: Revalidar politica de distribuicao imediatamente antes de liberar APK
         id: release_policy
         run: node scripts/check-commercial-store.mjs "$RELEASE_MODE"
+      - name: Executar smoke de producao obrigatorio
+        id: release_smoke
+        timeout-minutes: 5
+        env:
+          WORKER_BASE_URL: https://clash-of-izzy.jorgepereiragha.workers.dev
+        run: node scripts/production-smoke.js
       - name: Bloquear publicacao sem assinatura e verificacoes obrigatorias
         shell: bash
         env:
@@ -234,12 +240,14 @@ jobs:
           RELEASE_VERIFIED: ${{ steps.release_verified.outcome }}
           RELEASE_HEALTH: ${{ steps.release_health.outcome }}
           RELEASE_POLICY: ${{ steps.release_policy.outcome }}
+          RELEASE_SMOKE: ${{ steps.release_smoke.outcome }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_SIGNED" == "success" ]] || { echo "::error::Etapa obrigatoria release_signed nao concluida."; exit 1; }
           [[ "$RELEASE_VERIFIED" == "success" ]] || { echo "::error::Etapa obrigatoria release_verified nao concluida."; exit 1; }
           [[ "$RELEASE_HEALTH" == "success" ]] || { echo "::error::Etapa obrigatoria release_health nao concluida."; exit 1; }
           [[ "$RELEASE_POLICY" == "success" ]] || { echo "::error::Etapa obrigatoria release_policy nao concluida."; exit 1; }
+          [[ "$RELEASE_SMOKE" == "success" ]] || { echo "::error::Smoke obrigatorio nao concluido."; exit 1; }
       - name: Publicar release oficial com APK e checksum
         id: release_published
         shell: bash
@@ -281,6 +289,7 @@ jobs:
           RELEASE_VERIFIED: ${{ steps.release_verified.outcome }}
           RELEASE_HEALTH: ${{ steps.release_health.outcome }}
           RELEASE_POLICY: ${{ steps.release_policy.outcome }}
+          RELEASE_SMOKE: ${{ steps.release_smoke.outcome }}
           RELEASE_PUBLISHED: ${{ steps.release_published.outcome }}
         run: |
           set -euo pipefail
@@ -288,6 +297,7 @@ jobs:
           [[ "$RELEASE_VERIFIED" == "success" ]] || { echo "::error::Etapa obrigatoria release_verified nao concluida."; exit 1; }
           [[ "$RELEASE_HEALTH" == "success" ]] || { echo "::error::Etapa obrigatoria release_health nao concluida."; exit 1; }
           [[ "$RELEASE_POLICY" == "success" ]] || { echo "::error::Etapa obrigatoria release_policy nao concluida."; exit 1; }
+          [[ "$RELEASE_SMOKE" == "success" ]] || { echo "::error::Smoke obrigatorio nao concluido."; exit 1; }
           [[ "$RELEASE_PUBLISHED" == "success" ]] || { echo "::error::Etapa obrigatoria release_published nao concluida."; exit 1; }
 
   release-required:
