@@ -15,8 +15,8 @@ const cases = [
     ["Confirmar etapas obrigatorias da release", ["RELEASE_SIGNED","RELEASE_VERIFIED","RELEASE_HEALTH","RELEASE_POLICY","RELEASE_SMOKE","RELEASE_PUBLISHED"]],
   ]],
   ["android-candidate-apk.yml", "candidate-required", "signed-candidate", [
-    ["Bloquear entrega sem assinatura e criptografia verificadas", ["RELEASE_SIGNED","RELEASE_VERIFIED","RELEASE_SHA","RELEASE_ENCRYPTED"]],
-    ["Confirmar etapas obrigatorias do candidato", ["RELEASE_SIGNED","RELEASE_VERIFIED","RELEASE_SHA","RELEASE_ENCRYPTED","RELEASE_UPLOADED"]],
+    ["Bloquear entrega sem assinatura e criptografia verificadas", ["RELEASE_SIGNED","RELEASE_VERIFIED","RELEASE_SHA","RELEASE_ENCRYPTED","RELEASE_SERVER"]],
+    ["Confirmar etapas obrigatorias do candidato", ["RELEASE_SIGNED","RELEASE_VERIFIED","RELEASE_SHA","RELEASE_ENCRYPTED","RELEASE_SERVER","RELEASE_UPLOADED"]],
   ]],
 ];
 

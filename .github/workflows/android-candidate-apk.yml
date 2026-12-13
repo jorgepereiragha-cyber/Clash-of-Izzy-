@@ -191,6 +191,11 @@ jobs:
           tar -C "$RUNNER_TEMP" -cf - clash-of-izzy-android-candidato-interno.apk clash-of-izzy-android-candidato-interno.apk.sha256 clash-of-izzy-android-candidato-interno.apk.provenance.txt |
             age -r "$QA_AGE_RECIPIENT" -o "$RUNNER_TEMP/clash-of-izzy-qa.tar.age"
           test -s "$RUNNER_TEMP/clash-of-izzy-qa.tar.age"
+      - name: Confirmar servidor pronto no mesmo SHA antes da entrega de QA
+        id: release_server
+        env:
+          EXPECTED_ELDORIA_SHA: ${{ env.QA_APPROVED_SHA }}
+        run: node scripts/check-android-release-server.mjs
       - name: Bloquear entrega sem assinatura e criptografia verificadas
         shell: bash
         env:
@@ -198,11 +203,13 @@ jobs:
           RELEASE_VERIFIED: ${{ steps.release_verified.outcome }}
           RELEASE_SHA: ${{ steps.release_sha.outcome }}
           RELEASE_ENCRYPTED: ${{ steps.release_encrypted.outcome }}
+          RELEASE_SERVER: ${{ steps.release_server.outcome }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_SIGNED" == "success" ]] || { echo "::error::Etapa obrigatoria release_signed nao concluida."; exit 1; }
           [[ "$RELEASE_VERIFIED" == "success" ]] || { echo "::error::Etapa obrigatoria release_verified nao concluida."; exit 1; }
           [[ "$RELEASE_SHA" == "success" ]] || { echo "::error::Etapa obrigatoria release_sha nao concluida."; exit 1; }
+          [[ "$RELEASE_SERVER" == "success" ]] || { echo "::error::Servidor homologado no mesmo SHA nao comprovado."; exit 1; }
           [[ "$RELEASE_ENCRYPTED" == "success" ]] || { echo "::error::Etapa obrigatoria release_encrypted nao concluida."; exit 1; }
       - name: Guardar somente pacote criptografado por 3 dias
         id: release_uploaded
@@ -226,12 +233,14 @@ jobs:
           RELEASE_VERIFIED: ${{ steps.release_verified.outcome }}
           RELEASE_SHA: ${{ steps.release_sha.outcome }}
           RELEASE_ENCRYPTED: ${{ steps.release_encrypted.outcome }}
+          RELEASE_SERVER: ${{ steps.release_server.outcome }}
           RELEASE_UPLOADED: ${{ steps.release_uploaded.outcome }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_SIGNED" == "success" ]] || { echo "::error::Etapa obrigatoria release_signed nao concluida."; exit 1; }
           [[ "$RELEASE_VERIFIED" == "success" ]] || { echo "::error::Etapa obrigatoria release_verified nao concluida."; exit 1; }
           [[ "$RELEASE_SHA" == "success" ]] || { echo "::error::Etapa obrigatoria release_sha nao concluida."; exit 1; }
+          [[ "$RELEASE_SERVER" == "success" ]] || { echo "::error::Servidor homologado no mesmo SHA nao comprovado."; exit 1; }
           [[ "$RELEASE_ENCRYPTED" == "success" ]] || { echo "::error::Etapa obrigatoria release_encrypted nao concluida."; exit 1; }
           [[ "$RELEASE_UPLOADED" == "success" ]] || { echo "::error::Etapa obrigatoria release_uploaded nao concluida."; exit 1; }
 

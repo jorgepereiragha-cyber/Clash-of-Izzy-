@@ -96,3 +96,14 @@ for (const path of ["index.html","portal.html","public-portal/portal.html"]) {
   assert.equal(accepted.official.href,root+"v2.0.1/"+commercialName);
  });
 }
+
+test("páginas de entrada não anunciam jogo ativo nem compras no lançamento gratuito", () => {
+ const paths = ["index.html", "portal.html", "public-portal/portal.html"];
+ const pages = paths.map(path => readFileSync(new URL("../"+path, import.meta.url), "utf8"));
+ for(const html of pages){
+  assert.doesNotMatch(html, /jogo (?:[ée] )?ativo apenas|compras diretas|compras%20diretas/i);
+  assert.match(html, /WhatsApp — contato oficial/);
+  assert.match(html, /id="download-apk" aria-disabled="true"/);
+ }
+ assert.equal(pages[1],pages[2]);
+});

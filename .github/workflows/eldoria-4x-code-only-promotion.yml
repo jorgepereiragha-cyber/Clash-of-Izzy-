@@ -29,6 +29,10 @@ on:
         description: "SHA completo da versao 4X anterior, confirmado antes do deploy (obrigatorio se 4X ja ativo)"
         type: string
         required: false
+      d1_profile_proof_run_id:
+        description: "Run remoto D1 do mesmo SHA, com preservacao e integridade homologadas"
+        required: false
+        type: string
       preview_proof_run_id:
         description: "Run de homologacao HTTP 4X Preview aprovado no SHA atual (obrigatorio em deploy)"
         type: string
@@ -42,7 +46,7 @@ on:
         type: string
         required: false
       operation:
-        description: "promotion, first_install ou resume"
+        description: "promotion, first_install, resume, ou recover_closed_audit (sem deploy)"
         type: choice
         required: true
         default: promotion
@@ -50,6 +54,7 @@ on:
           - promotion
           - first_install
           - resume
+          - recover_closed_audit
 permissions:
   contents: read
   actions: read
@@ -120,8 +125,10 @@ jobs:
           assert "inputs.closed_route_preflight_only == false" in promote.split("    steps:",1)[0]
           assert "CLOUDFLARE_WORKER_READ_TOKEN" in closed and "wrangler" not in closed
           assert "verifyClosedRouteBaseline" in closed and "proof.proven !== true" in closed
-          pending=promote.split("- name: Bloquear publicacao enquanto perfil D1 estiver pendente",1)[1].split("- name: Exigir provas aprovadas",1)[0]
-          assert "inputs.audit_only == false" in pending and "exit 1" in pending
+          profile=promote.split("- name: Exigir perfil D1 aprovado e configurado",1)[1].split("- name: Exigir provas aprovadas",1)[0]
+          assert "inputs.audit_only == false" in profile and "d1_release_profile_gate.py check-config" in profile
+          assert 'require_proof("D1_PROFILE_PROOF_RUN_ID","d1-release-profile-proof.yml","prove-d1-profile"' in s
+          assert "d1_release_profile_gate.py verify-production" in s
           db=sqlite3.connect(":memory:")
           db.executescript(pathlib.Path("migrations/0041_4x_industries_defenses_progression.sql").read_text())
           assert db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type IN ('table','index') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%'").fetchone()[0]==7
@@ -132,6 +139,8 @@ jobs:
           assert all(json.loads(q).startswith("SELECT ") for _,q in pairs)
           print("DDL 0041, auditor canonico e sintaxe local comprovados")
           PY
+          python3 .github/scripts/test_d1_release_profile_gate.py
+          node --test tests/closed-route-recovery-plan.test.mjs
   closed_route_preflight:
     needs: validate
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.closed_route_preflight_only == true && inputs.audit_only == true }}
@@ -153,11 +162,15 @@ jobs:
         env:
           ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           WORKER_AUDIT_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_READ_TOKEN }}
+          RECOVERY_OPERATION: ${{ inputs.operation }}
+          RECOVERY_APPROVED_SHA: ${{ inputs.approved_target_sha }}
+          RECOVERY_TARGET_SHA: ${{ github.sha }}
           APPROVED_PREVIOUS_SHA: ${{ inputs.approved_previous_sha }}
         run: |
           set -euo pipefail
           node --input-type=module - <<'JS'
           import { verifyClosedRouteBaseline } from "./scripts/closed-route-baseline.mjs";
+          import { planClosedRouteRecovery, readRecoveryConfig } from "./scripts/plan-closed-route-recovery.mjs";
           try {
             const proof = await verifyClosedRouteBaseline({
               accountId: process.env.ACCOUNT_ID,
@@ -167,6 +180,14 @@ jobs:
             for (const check of proof.checks) console.log(check.name + ": " + (check.ok ? "OK" : "NAO COMPROVADO"));
             if (proof.proven !== true || proof.exposureClosed !== true) throw new Error();
             console.log("Versao ativa: " + proof.activeVersionId + "; SHA: " + proof.releaseSha);
+            if (process.env.RECOVERY_OPERATION === "recover_closed_audit") {
+              if (process.env.RECOVERY_APPROVED_SHA !== process.env.RECOVERY_TARGET_SHA) throw new Error();
+              const plan = planClosedRouteRecovery({baseline: proof, targetSha: process.env.RECOVERY_TARGET_SHA,
+                approvedPreviousSha: process.env.APPROVED_PREVIOUS_SHA, config: readRecoveryConfig()});
+              if (plan.deploymentAuthorized !== false) throw new Error();
+              console.log("Plano congelado verificado no SHA " + plan.targetSha +
+                "; rota, previews e cron desativados no plano. Nenhuma alteracao efetuada.");
+            }
             console.log("Auditoria parcial: nao comprova isolamento de escritores, esquema D1 ou prontidao de publicacao.");
           } catch {
             console.error("Baseline remoto nao comprovado; nenhuma publicacao autorizada.");
@@ -178,7 +199,7 @@ jobs:
     concurrency:
       group: clash-of-izzy-cloudflare-production
       cancel-in-progress: false
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.closed_route_preflight_only == false && (inputs.audit_only == true || inputs.confirm_quiescent == true) }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.closed_route_preflight_only == false && inputs.operation != 'recover_closed_audit' && (inputs.audit_only == true || inputs.confirm_quiescent == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
@@ -195,21 +216,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Bloquear publicacao enquanto perfil D1 estiver pendente
+      - name: Exigir perfil D1 aprovado e configurado
         if: ${{ inputs.audit_only == false }}
-        run: |
-          echo "::error::Perfil D1 homologado ainda nao vinculado; publicacao bloqueada."
-          exit 1
+        run: python3 -E .github/scripts/d1_release_profile_gate.py check-config
       - name: Exigir provas aprovadas e ausencia de publicacoes anteriores pendentes
         if: ${{ inputs.audit_only == false }}
         env:
           GH_TOKEN: ${{ github.token }}
           APPROVED_TARGET_SHA: ${{ inputs.approved_target_sha }}
+          D1_PROFILE_PROOF_RUN_ID: ${{ inputs.d1_profile_proof_run_id }}
           PREVIEW_PROOF_RUN_ID: ${{ inputs.preview_proof_run_id }}
           RELOCATION_PROOF_RUN_ID: ${{ inputs.relocation_proof_run_id }}
           MAINTENANCE_PROOF_RUN_ID: ${{ inputs.maintenance_proof_run_id }}
         run: |
-          python3 - <<'PY'
+          python3 -E - <<'PY'
           import json,os,re,urllib.request
           import urllib.parse
           base="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]
@@ -227,6 +247,7 @@ jobs:
               r=get(rid)
               assert r["status"]=="completed" and r["conclusion"]=="success",key+" nao aprovado"
               assert r["head_sha"]==target and r["head_branch"]=="main",key+" SHA/branch divergente"
+              assert r.get("head_repository",{}).get("full_name")==os.environ["GITHUB_REPOSITORY"],key+" repositorio divergente"
               assert r["path"].split("@")[0]==".github/workflows/"+workflow and r["event"]=="workflow_dispatch",key+" workflow/evento incorreto"
               jobs=api("/actions/runs/"+rid+"/attempts/"+str(r["run_attempt"])+"/jobs?per_page=100")["jobs"]
               matches=[j for j in jobs if j["name"]==job_name]
@@ -236,6 +257,11 @@ jobs:
               if readonly_guard is not None:
                   assert steps.get(readonly_guard)=="skipped",key+" nao corresponde ao modo somente leitura"
               print(key+" aprovado no SHA "+target+" (run "+rid+")")
+          require_proof("D1_PROFILE_PROOF_RUN_ID","d1-release-profile-proof.yml","prove-d1-profile",[
+              "Verificar SHA, isolamento e identidade do D1 descartavel",
+              "Homologar historico e schema aprovados no D1 descartavel",
+              "Provar integridade referencial, preservacao e recuperacao dos registros",
+              "Verificar limpeza e isolamento final do D1 descartavel"])
           require_proof("PREVIEW_PROOF_RUN_ID","4x-preview-http-smoke.yml","live-preview",[
               "Validar autorizacao explicita do Preview antes de carregar credenciais",
               "Travar o SHA da candidata antes de ler credenciais",
@@ -295,6 +321,7 @@ jobs:
           npx --no-install wrangler --config wrangler.jsonc deploy --dry-run --outdir="$RUNNER_TEMP/eldoria-bundle"
       - name: Auditar schema 0041, historico exato e coordenadas reais antes de publicar
         env:
+          D1_REQUIRE_REVIEWED_PROFILE: ${{ inputs.audit_only == false }}
           RAW_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -326,6 +353,11 @@ jobs:
           known_production_history={"0054_civilizations.sql","0055_mailbox_hunt_loot.sql"}
           assert all(pathlib.Path("migrations",name).is_file() for name in known_production_history),"Arquivos DV-10 ausentes"
           expected.update(known_production_history)
+          if __import__("os").environ.get("D1_REQUIRE_REVIEWED_PROFILE") == "true":
+              import sys
+              sys.path.insert(0, ".github/scripts")
+              from d1_release_profile_gate import load_target
+              expected=set(load_target()["history"])
           history=[r["name"] for r in query("SELECT name FROM d1_migrations ORDER BY id")]
           assert len(history)==len(expected) and set(history)==expected,"Historico divergente"
           local=sqlite3.connect(":memory:")
@@ -437,6 +469,7 @@ jobs:
         id: release_deploy
         if: ${{ inputs.audit_only == false }}
         env:
+          D1_READ_TOKEN: ${{ secrets.CLOUDFLARE_D1_READ_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           APPROVED_PREVIOUS_SHA: ${{ inputs.approved_previous_sha }}
         run: |
@@ -450,6 +483,7 @@ jobs:
           assert current==os.environ["TARGET_SHA"],"Main mudou durante preflight; nenhuma publicacao executada"
           PY
           if [ "$OPERATION" != "first_install" ]; then EXPECTED_ELDORIA_SHA="$APPROVED_PREVIOUS_SHA" node scripts/check-frozen-worker-cutover.mjs; fi
+          ACCOUNT_ID="$CLOUDFLARE_ACCOUNT_ID" python3 -E .github/scripts/d1_release_profile_gate.py verify-production
           npx --no-install wrangler --config wrangler.jsonc deploy
       - name: Verificar troca congelada sem reabrir o jogo
         id: release_frozen
@@ -543,3 +577,20 @@ jobs:
           set -euo pipefail
           [[ "$GITHUB_REF" == 'refs/heads/main' ]] || { echo '::error::Fluxo de release requer main.'; exit 1; }
           [[ "$RELEASE_JOB_RESULT" == 'success' ]] || { echo "::error::Job obrigatorio nao concluido: $RELEASE_JOB_RESULT"; exit 1; }
+
+  closed-route-recovery-required:
+    name: Exigir conclusao efetiva do plano de recuperacao
+    needs: closed_route_preflight
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'recover_closed_audit' }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Reprovar plano de recuperacao ignorado ou malsucedido
+        shell: bash
+        env:
+          RECOVERY_JOB_RESULT: ${{ needs.closed_route_preflight.result }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main && "$RECOVERY_JOB_RESULT" == success ]] ||
+            { echo "::error::Plano autenticado de recuperacao nao executado ou malsucedido."; exit 1; }

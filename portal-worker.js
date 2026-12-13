@@ -23,6 +23,13 @@ export default {
         status: 405, headers: { ...publicHeaders, "Allow": "GET, HEAD" }
       });
     }
+    // Mantem os links antigos acessiveis sem divulgar ofertas ou encaminhar ao checkout.
+    if (url.pathname === "/apoie" || url.pathname === "/apoie.html") {
+      return new Response(null, {
+        status: 302,
+        headers: { ...publicHeaders, Location: new URL("/portal.html", url).toString() }
+      });
+    }
     if (url.pathname === "/" || url.pathname === "/index.html") {
       const target = new URL("/portal.html", url);
       target.search = url.search;
@@ -43,7 +50,7 @@ export default {
     const response = await env.ASSETS.fetch(request);
     // HTML de distribuição deve ser consultado novamente, inclusive em HEAD
     // e redirecionamentos canônicos. Preservar status e demais cabeçalhos.
-    if (["/portal", "/portal.html", "/apoie", "/apoie.html"].includes(url.pathname)) {
+    if (["/portal", "/portal.html"].includes(url.pathname)) {
       const headers = new Headers(response.headers);
       for (const [name, value] of Object.entries(publicHeaders)) headers.set(name, value);
       return new Response(request.method === "HEAD" ? null : response.body, {

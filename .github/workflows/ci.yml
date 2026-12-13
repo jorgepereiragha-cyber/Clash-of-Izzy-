@@ -31,8 +31,10 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/eldoria-workflow-venv"
           "$RUNNER_TEMP/eldoria-workflow-venv/bin/python" -m pip --disable-pip-version-check install "PyYAML==6.0.2"
       - name: Validar estrutura do workflow
+        id: workflow_structure
         run: '"$RUNNER_TEMP/eldoria-workflow-venv/bin/python" scripts/validate_workflow_order.py'
       - name: Testar auditoria de snapshots D1 offline
+        id: snapshot_d1
         run: python3 tests/d1-march-snapshot-audit.test.py
       - name: Setup Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
@@ -41,31 +43,51 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Reject high or critical npm advisories
+        id: dependency_audit
         run: npm audit --audit-level=high
       - name: Reject duplicate modern D1 migration prefixes
+        id: migration_order
         run: node --test tests/modern-d1-migration-order.test.js
       - name: Validate D1 migrations locally
+        id: local_d1
         run: npx wrangler --config wrangler.jsonc d1 migrations apply clash-of-izzy-db --local
       - name: Validate isolated Preview D1 migrations locally
+        id: local_preview_d1
         run: npm run db:migrate:preview:local
       - name: Prove essential 0037-0039 repair with isolated local Wrangler D1
+        id: core_d1_repair
         run: node scripts/prove-d1-core-offline.mjs
       - name: Validate exact candidate Preview schema profile
+        id: preview_profile
         run: |
           set -euo pipefail
           test -s .github/scripts/d1_preview_candidate_schema.py
           test -s migrations/0054_hero_summon_pity.sql
           test -s migrations/0073_mail_gifts_activation_codes.sql
-          python3 .github/scripts/d1_preview_candidate_schema.py
+          python3 -E - <<'PREVIEW_PY'
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          import d1_preview_candidate_schema as candidate
+
+          if not candidate.checkout_has_candidate():
+              raise SystemExit("Mandatory D1 Preview candidate migrations are missing.")
+          if candidate.checkout_profile() != candidate.CANDIDATE_WITH_MAIL_GIFTS:
+              raise SystemExit("D1 Preview profile differs from the complete reviewed candidate.")
+          candidate.self_test()
+          PREVIEW_PY
       - name: Validate service worker
+        id: service_worker
         run: node --check sw.js
       - name: Validate 3D asset manifest and local GLB files
+        id: assets
         run: npm run assets:validate
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Test gameplay rules and Worker-D1 integration
+        id: gameplay
         run: npm test
       - name: Validate mobile kingdom UI in Chromium
+        id: chromium
         run: npm run test:e2e
       - name: Archive Playwright diagnostics
         if: failure()
@@ -100,7 +122,33 @@ jobs:
           WORKER_BASE_URL: https://clash-of-izzy.jorgepereiragha.workers.dev
         run: node scripts/production-smoke.js
       - name: Validate Worker bundle
+        id: worker_bundle
         run: npm run check
+      - name: Require actual success of mandatory CI steps
+        if: always()
+        shell: bash
+        env:
+          WORKFLOW_STRUCTURE: ${{ steps.workflow_structure.outcome }}
+          SNAPSHOT_D1: ${{ steps.snapshot_d1.outcome }}
+          DEPENDENCY_AUDIT: ${{ steps.dependency_audit.outcome }}
+          MIGRATION_ORDER: ${{ steps.migration_order.outcome }}
+          LOCAL_D1: ${{ steps.local_d1.outcome }}
+          LOCAL_PREVIEW_D1: ${{ steps.local_preview_d1.outcome }}
+          CORE_D1_REPAIR: ${{ steps.core_d1_repair.outcome }}
+          PREVIEW_PROFILE: ${{ steps.preview_profile.outcome }}
+          SERVICE_WORKER: ${{ steps.service_worker.outcome }}
+          ASSETS: ${{ steps.assets.outcome }}
+          GAMEPLAY: ${{ steps.gameplay.outcome }}
+          CHROMIUM: ${{ steps.chromium.outcome }}
+          WORKER_BUNDLE: ${{ steps.worker_bundle.outcome }}
+        run: |
+          set -euo pipefail
+          for check in WORKFLOW_STRUCTURE SNAPSHOT_D1 DEPENDENCY_AUDIT MIGRATION_ORDER LOCAL_D1 LOCAL_PREVIEW_D1 CORE_D1_REPAIR PREVIEW_PROFILE SERVICE_WORKER ASSETS GAMEPLAY CHROMIUM WORKER_BUNDLE; do
+            if [[ "${!check:-}" != success ]]; then
+              echo "::error::Mandatory CI check $check did not run successfully (outcome: ${!check:-missing})."
+              exit 1
+            fi
+          done
 
   closed-route-baseline-v5:
     if: >-
