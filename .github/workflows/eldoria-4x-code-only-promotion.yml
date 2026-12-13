@@ -11,6 +11,11 @@ on:
         required: true
         type: boolean
         default: true
+      closed_route_preflight_only:
+        description: "Auditoria autenticada da rota fechada; nunca publica nem migra"
+        required: true
+        type: boolean
+        default: false
       confirm_quiescent:
         description: "Confirmo janela sem escritas de jogadores, sem deploys concorrentes e Workers Builds automatico suspenso para o Worker de jogo"
         required: true
@@ -61,7 +66,7 @@ jobs:
           node-version: "22"
       - name: Validar auditor e sintaxe dos scripts de promocao sem credenciais
         run: |
-          node --test tests/canonical-world-snapshot.test.mjs tests/frozen-worker-cutover.test.mjs tests/android-release-readiness.test.js tests/cloudflare-remote-audit.test.js tests/release-fail-closed.test.mjs
+          node --test tests/closed-route-baseline.test.mjs tests/canonical-world-snapshot.test.mjs tests/frozen-worker-cutover.test.mjs tests/android-release-readiness.test.js tests/cloudflare-remote-audit.test.js tests/release-fail-closed.test.mjs
           python3 - <<'PY'
           import ast,json,pathlib,re,sqlite3
           p=pathlib.Path(".github/workflows/eldoria-4x-code-only-promotion.yml")
@@ -109,6 +114,14 @@ jobs:
           assert "first_install)" in audit and "unset COI_EXPECTED_FROZEN_SHA" in audit
           assert "promotion|resume)" in audit and 'export COI_EXPECTED_FROZEN_SHA="$APPROVED_PREVIOUS_SHA"' in audit
           assert 'node scripts/cloudflare-remote-audit.mjs' in audit
+          closed=s.split("\n  closed_route_preflight:\n",1)[1].split("\n  promote:\n",1)[0]
+          promote=s.split("\n  promote:\n",1)[1]
+          assert "inputs.closed_route_preflight_only == true && inputs.audit_only == true" in closed
+          assert "inputs.closed_route_preflight_only == false" in promote.split("    steps:",1)[0]
+          assert "CLOUDFLARE_WORKER_READ_TOKEN" in closed and "wrangler" not in closed
+          assert "verifyClosedRouteBaseline" in closed and "proof.proven !== true" in closed
+          pending=promote.split("- name: Bloquear publicacao enquanto perfil D1 estiver pendente",1)[1].split("- name: Exigir provas aprovadas",1)[0]
+          assert "inputs.audit_only == false" in pending and "exit 1" in pending
           db=sqlite3.connect(":memory:")
           db.executescript(pathlib.Path("migrations/0041_4x_industries_defenses_progression.sql").read_text())
           assert db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type IN ('table','index') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%'").fetchone()[0]==7
@@ -119,12 +132,53 @@ jobs:
           assert all(json.loads(q).startswith("SELECT ") for _,q in pairs)
           print("DDL 0041, auditor canonico e sintaxe local comprovados")
           PY
+  closed_route_preflight:
+    needs: validate
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.closed_route_preflight_only == true && inputs.audit_only == true }}
+    concurrency:
+      group: clash-of-izzy-cloudflare-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Comprovar baseline da rota fechada pela API administrativa
+        env:
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WORKER_AUDIT_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_READ_TOKEN }}
+          APPROVED_PREVIOUS_SHA: ${{ inputs.approved_previous_sha }}
+        run: |
+          set -euo pipefail
+          node --input-type=module - <<'JS'
+          import { verifyClosedRouteBaseline } from "./scripts/closed-route-baseline.mjs";
+          try {
+            const proof = await verifyClosedRouteBaseline({
+              accountId: process.env.ACCOUNT_ID,
+              token: process.env.WORKER_AUDIT_TOKEN,
+              expectedPreviousSha: process.env.APPROVED_PREVIOUS_SHA,
+            });
+            for (const check of proof.checks) console.log(check.name + ": " + (check.ok ? "OK" : "NAO COMPROVADO"));
+            if (proof.proven !== true || proof.exposureClosed !== true) throw new Error();
+            console.log("Versao ativa: " + proof.activeVersionId + "; SHA: " + proof.releaseSha);
+            console.log("Auditoria parcial: nao comprova isolamento de escritores, esquema D1 ou prontidao de publicacao.");
+          } catch {
+            console.error("Baseline remoto nao comprovado; nenhuma publicacao autorizada.");
+            process.exitCode = 1;
+          }
+          JS
   promote:
     needs: validate
     concurrency:
       group: clash-of-izzy-cloudflare-production
       cancel-in-progress: false
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.audit_only == true || inputs.confirm_quiescent == true) }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.closed_route_preflight_only == false && (inputs.audit_only == true || inputs.confirm_quiescent == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
@@ -141,6 +195,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Bloquear publicacao enquanto perfil D1 estiver pendente
+        if: ${{ inputs.audit_only == false }}
+        run: |
+          echo "::error::Perfil D1 homologado ainda nao vinculado; publicacao bloqueada."
+          exit 1
       - name: Exigir provas aprovadas e ausencia de publicacoes anteriores pendentes
         if: ${{ inputs.audit_only == false }}
         env:
