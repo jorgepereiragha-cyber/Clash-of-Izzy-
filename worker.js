@@ -2690,8 +2690,11 @@ async function handleFetch(request,env){
   if(url.pathname==="/api/realtime/eldoria/ticket"){
     if(request.method!=="POST")return json({error:"Método não permitido."},405);
     if(!env.ELDORIA_ROOM)return json({error:"Sala realtime ainda não implantada."},503);
-    const playerId=await gameIdentity(request,env);
-    if(!playerId)return json({error:"Sessão do jogador inválida."},401);
+    if(!env.DB||!env.SESSION_SECRET)return json({error:"Autenticação temporariamente indisponível.",code:"AUTH_UNAVAILABLE"},503,{"Retry-After":"15"});
+    let playerId;
+    try{playerId=await gameIdentity(request,env);}
+    catch{return json({error:"Autenticação temporariamente indisponível.",code:"AUTH_UNAVAILABLE"},503,{"Retry-After":"15"});}
+    if(!playerId)return json({error:"Sessão do jogador inválida.",code:"INVALID_SESSION"},401);
     const limited=await rateLimitDecision(env,"eldoria-realtime-ticket",playerId,20,60);
     if(limited)return limited;
     // Legacy WebViews omit this opt-in header and stay in the original room.
