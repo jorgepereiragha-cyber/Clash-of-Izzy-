@@ -19,9 +19,13 @@ function validState(s) {
     integer(s.lastCheckAt) && integer(s.proofUntil) && integer(s.cycleUntil) &&
     (s.session === null || identifier(s.session)) &&
     (s.cycle === null || identifier(s.cycle)) && validRooms(s.rooms) &&
-    identifier(s.incidentId) && (s.mode !== "OPEN" || s.session !== null);
+    identifier(s.incidentId) && (s.lastApprovalId === null || identifier(s.lastApprovalId)) && (s.mode !== "OPEN" || s.session !== null);
 }
 function invalidate(s, reason) {
+  if(s.mode==="OPEN"){
+    if(s.epoch<Number.MAX_SAFE_INTEGER)s.epoch++;
+    s.session=null;s.counter=0;
+  }
   s.mode="CLOSED";s.expiresAt=0;s.streak=0;s.lastCheckAt=0;s.proofUntil=0;s.cycle=null;s.cycleUntil=0;
   return closed(s,reason);
 }
@@ -37,7 +41,7 @@ export class ContainmentAuthority {
     ctx.storage.transactionSync(()=>{
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS control_state (id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL)");
       if([...ctx.storage.sql.exec("SELECT state FROM control_state WHERE id=1")].length)throw Error("authority already provisioned");
-      const state={schema:1,epoch,mode:"CLOSED",lastTime:now,expiresAt:0,counter:0,streak:0,lastCheckAt:0,proofUntil:0,cycleUntil:0,session:null,cycle:null,rooms:[...rooms].sort(),incidentId};
+      const state={schema:1,epoch,mode:"CLOSED",lastTime:now,expiresAt:0,counter:0,streak:0,lastCheckAt:0,proofUntil:0,cycleUntil:0,session:null,cycle:null,rooms:[...rooms].sort(),incidentId,lastApprovalId:null};
       ctx.storage.sql.exec("INSERT INTO control_state (id,state) VALUES (1,?)",JSON.stringify(state));
     });
   }
@@ -100,6 +104,7 @@ export class ContainmentAuthority {
       if(!healthy(proof)||!integer(proof.validUntil)||proof.validUntil<=now||proof.validUntil>now+LEASE_MS){
         return invalidate(s,"HEALTH_NOT_VERIFIED");
       }
+      if(now>=s.proofUntil){s.streak=0;s.lastCheckAt=0;}
       s.proofUntil=proof.validUntil;
       if(s.streak===0||now-s.lastCheckAt>=CHECK_INTERVAL_MS){
         s.streak=Math.min(3,s.streak+1);s.lastCheckAt=now;
@@ -113,12 +118,12 @@ export class ContainmentAuthority {
   // actual room receipts, D1 and human approval is still required.
   authorizeOpen({epoch,incidentId,approvalId,verified}={}) {
     return this.change((s,now)=>{
-      if(s.mode!=="CLOSED"||epoch!==s.epoch||incidentId!==s.incidentId||!identifier(approvalId))return closed(s,"APPROVAL_FENCED");
+      if(s.mode!=="CLOSED"||s.epoch===Number.MAX_SAFE_INTEGER||epoch!==s.epoch||incidentId!==s.incidentId||!identifier(approvalId)||approvalId===s.lastApprovalId)return closed(s,"APPROVAL_FENCED");
       if(s.streak!==3||now>=s.proofUntil)return closed(s,"RECOVERY_UNVERIFIED");
-      if(verified?.status!=="PASS"||verified.provenanceVerified!==true||verified.integrityVerified!==true||
+      if(verified?.epoch!==s.epoch||verified?.incidentId!==s.incidentId||verified?.approvalId!==approvalId||verified?.status!=="PASS"||verified.provenanceVerified!==true||verified.integrityVerified!==true||
          verified.quiescenceVerified!==true||verified.humanApprovalVerified!==true||!hash(verified.sealedSha256)||
          !validRooms(verified.rooms)||JSON.stringify([...verified.rooms].sort())!==JSON.stringify(s.rooms))return closed(s,"EVIDENCE_UNVERIFIED");
-      s.mode="OPEN";s.expiresAt=Math.min(now+LEASE_MS,s.proofUntil);
+      s.lastApprovalId=approvalId;s.mode="OPEN";s.expiresAt=Math.min(now+LEASE_MS,s.proofUntil);
       return {status:"OPEN",admitted:false,epoch:s.epoch,expiresAt:s.expiresAt};
     });
   }
@@ -128,7 +133,7 @@ export class ContainmentAuthority {
     return this.change((s)=>{
       if(epoch!==s.epoch||!identifier(incidentId))return closed(s,"FENCED");
       if(s.epoch===Number.MAX_SAFE_INTEGER)return invalidate(s,"EPOCH_EXHAUSTED");
-      s.epoch++;s.incidentId=incidentId;s.session=null;s.counter=0;
+      s.mode="CLOSED";s.epoch++;s.incidentId=incidentId;s.session=null;s.counter=0;
       return invalidate(s,"CONTAINMENT_REQUIRED");
     });
   }

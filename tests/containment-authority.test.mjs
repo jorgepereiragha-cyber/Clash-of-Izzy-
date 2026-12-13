@@ -16,7 +16,7 @@ function setup({provision=true}={}){
  }}};
  const a=new ContainmentAuthority(ctx,{now:()=>now});
  if(provision)ContainmentAuthority.provisionIsolated(ctx,{epoch:1,rooms:["r0","r1"],incidentId:"initial",now});
- const verified={status:"PASS",provenanceVerified:true,integrityVerified:true,quiescenceVerified:true,humanApprovalVerified:true,sealedSha256:"a".repeat(64),rooms:["r0","r1"]};
+ const verified={epoch:1,incidentId:"initial",approvalId:"approval",status:"PASS",provenanceVerified:true,integrityVerified:true,quiescenceVerified:true,humanApprovalVerified:true,sealedSha256:"a".repeat(64),rooms:["r0","r1"]};
  const observe=(n,status="PASS")=>{
   const cycle="c"+n;assert.equal(a.issueCycle({epoch:1,session:"s1",cycle}).status,"CYCLE");
   return a.observe({epoch:1,session:"s1",cycle,counter:n,proof:{status,health:true,integrity:true,supervision:true,validUntil:now+15000}});
@@ -58,7 +58,7 @@ test("duplicate cycle does not refresh deadline or increase streak",()=>{
 test("health failure revokes existing lease and resets recovery",()=>{
  const x=setup();x.ready();x.open();x.advance(5000);
  assert.equal(x.observe(4,"UNKNOWN").reason,"HEALTH_NOT_VERIFIED");assert.equal(x.a.admission().admitted,false);
- assert.equal(x.open().reason,"RECOVERY_UNVERIFIED");x.db.close();
+ assert.equal(x.open().reason,"APPROVAL_FENCED");x.db.close();
 });
 test("new session and new epoch invalidate old commands",()=>{
  const x=setup();x.ready();x.open();
@@ -79,6 +79,27 @@ test("cycle deadline is exclusive and session replacement cannot inherit authori
  const x=setup();x.ready();x.open();
  assert.equal(x.a.register({epoch:1,session:"s2"}).reason,"SESSION_REGISTERED");
  assert.equal(x.a.admission().admitted,false);
- const c=x.a.issueCycle({epoch:1,session:"s2",cycle:"new"});x.setTime(c.expiresAt);
- assert.equal(x.a.observe({epoch:1,session:"s2",cycle:"new",counter:1,proof:{}}).reason,"STALE_OR_REPLAY");x.db.close();
+ const c=x.a.issueCycle({epoch:2,session:"s2",cycle:"new"});x.setTime(c.expiresAt);
+ assert.equal(x.a.observe({epoch:2,session:"s2",cycle:"new",counter:1,proof:{}}).reason,"STALE_OR_REPLAY");x.db.close();
+});
+
+test("recovery confirmations separated by expired evidence cannot form a streak",()=>{
+ const x=setup();x.a.register({epoch:1,session:"s1"});assert.equal(x.observe(1).streak,1);x.advance(16000);
+ assert.equal(x.observe(2).streak,1);x.advance(10000);assert.equal(x.observe(3).streak,2);
+ assert.equal(x.open().reason,"RECOVERY_UNVERIFIED");x.db.close();
+});
+test("expiration fences prior approval and requires a newly bound approval",()=>{
+ const x=setup();x.ready();x.open();x.advance(15000);
+ assert.equal(x.a.admission().epoch,2);
+ assert.equal(x.a.register({epoch:2,session:"s2"}).reason,"SESSION_REGISTERED");
+ for(let i=1;i<=3;i++){
+  if(i>1)x.advance(10000);
+  const cycle="new"+i;
+  x.a.issueCycle({epoch:2,session:"s2",cycle});
+  x.a.observe({epoch:2,session:"s2",cycle,counter:i,proof:{status:"PASS",health:true,integrity:true,supervision:true,validUntil:x.clock()+15000}});
+ }
+ assert.equal(x.a.authorizeOpen({epoch:2,incidentId:"initial",approvalId:"approval",verified:{...x.verified,epoch:2}}).reason,"APPROVAL_FENCED");
+ assert.equal(x.a.authorizeOpen({epoch:2,incidentId:"initial",approvalId:"new-approval",verified:{...x.verified,approvalId:"new-approval"}}).reason,"EVIDENCE_UNVERIFIED");
+ assert.equal(x.a.authorizeOpen({epoch:2,incidentId:"initial",approvalId:"new-approval",verified:{...x.verified,epoch:2,approvalId:"new-approval"}}).status,"OPEN");
+ x.db.close();
 });
