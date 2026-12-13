@@ -21,7 +21,7 @@ jobs:
       - name: Exercise actual release guards and exact APK/server identity
         run: |
           set -euo pipefail
-          node --test tests/release-fail-closed.test.mjs tests/android-release-readiness.test.js tests/android-qa-apk-digest.test.mjs tests/production-smoke-network-diagnostics.test.js tests/realtime-room.test.js tests/realtime-client.test.js tests/service-worker-cache.test.js tests/sw-release-cutover.test.mjs tests/world-map-visual-quality.test.js
+          node --test tests/release-fail-closed.test.mjs tests/android-release-readiness.test.js tests/android-qa-apk-digest.test.mjs tests/production-smoke-network-diagnostics.test.js tests/realtime-room.test.js tests/realtime-client.test.js tests/service-worker-cache.test.js tests/sw-release-cutover.test.mjs tests/world-map-visual-quality.test.js tests/containment-evidence-seal.test.mjs
       - name: Prove synthetic HTTP 404 is rejected
         run: |
           set -euo pipefail
