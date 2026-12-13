@@ -58,8 +58,48 @@ WHERE name='purchase_requests'
 UPDATE sqlite_sequence
 SET seq=MAX(seq, COALESCE((SELECT seq FROM sqlite_sequence WHERE name='purchase_requests'),0))
 WHERE name='purchase_requests_new';
+CREATE TABLE _migration_0071_mercadopago_orders AS SELECT "order_id", "request_id", "external_reference", "amount_cents", "currency", "status", "status_detail", "payment_ids_json", "created_at", "fulfilled_at" FROM mercadopago_orders;
+DROP TABLE mercadopago_orders;
+CREATE TABLE _migration_0071_master_bonus_claims AS SELECT "request_id", "kingdom_id", "granted_at" FROM master_bonus_claims;
+DROP TABLE master_bonus_claims;
+CREATE TABLE _migration_0071_level_pack_claims AS SELECT "request_id", "kingdom_id", "pack_level", "granted_at" FROM level_pack_claims;
+DROP TABLE level_pack_claims;
 DROP TABLE purchase_requests;
 ALTER TABLE purchase_requests_new RENAME TO purchase_requests;
+CREATE TABLE mercadopago_orders (
+  order_id TEXT PRIMARY KEY,
+  request_id INTEGER NOT NULL UNIQUE REFERENCES purchase_requests(id) ON DELETE RESTRICT,
+  external_reference TEXT NOT NULL UNIQUE,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  currency TEXT NOT NULL CHECK (currency = 'BRL'),
+  status TEXT NOT NULL,
+  status_detail TEXT,
+  payment_ids_json TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  fulfilled_at TEXT
+);
+INSERT INTO mercadopago_orders ("order_id", "request_id", "external_reference", "amount_cents", "currency", "status", "status_detail", "payment_ids_json", "created_at", "fulfilled_at") SELECT "order_id", "request_id", "external_reference", "amount_cents", "currency", "status", "status_detail", "payment_ids_json", "created_at", "fulfilled_at" FROM _migration_0071_mercadopago_orders;
+CREATE INDEX idx_mercadopago_orders_request
+  ON mercadopago_orders(request_id, created_at DESC);
+DROP TABLE _migration_0071_mercadopago_orders;
+CREATE TABLE master_bonus_claims(
+ request_id INTEGER NOT NULL UNIQUE REFERENCES purchase_requests(id),
+ kingdom_id INTEGER NOT NULL UNIQUE REFERENCES kingdoms(id) ON DELETE CASCADE,
+ granted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+INSERT INTO master_bonus_claims ("request_id", "kingdom_id", "granted_at") SELECT "request_id", "kingdom_id", "granted_at" FROM _migration_0071_master_bonus_claims;
+
+DROP TABLE _migration_0071_master_bonus_claims;
+CREATE TABLE level_pack_claims (
+  request_id INTEGER PRIMARY KEY REFERENCES purchase_requests(id) ON DELETE RESTRICT,
+  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE RESTRICT,
+  pack_level INTEGER NOT NULL CHECK(pack_level IN (10,20,30,40,50,60,70,80)),
+  granted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (kingdom_id,pack_level)
+);
+INSERT INTO level_pack_claims ("request_id", "kingdom_id", "pack_level", "granted_at") SELECT "request_id", "kingdom_id", "pack_level", "granted_at" FROM _migration_0071_level_pack_claims;
+CREATE INDEX idx_level_pack_claims_kingdom ON level_pack_claims(kingdom_id,pack_level);
+DROP TABLE _migration_0071_level_pack_claims;
 CREATE INDEX IF NOT EXISTS idx_purchase_requests_status_created
   ON purchase_requests(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_purchase_requests_player_created
