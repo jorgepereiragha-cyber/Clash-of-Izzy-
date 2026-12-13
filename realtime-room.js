@@ -21,10 +21,27 @@ export class EldoriaRoom {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
+    if (this.enforceMaintenance()) return;
     // Exact application heartbeat: keep idle sockets hibernated when supported.
     if (typeof ctx.setWebSocketAutoResponse === "function" && typeof globalThis.WebSocketRequestResponsePair === "function") {
       ctx.setWebSocketAutoResponse(new globalThis.WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
     }
+  }
+
+  // Local maintenance guard. A distributed incident controller must still
+  // wake every room and confirm closure of already-hibernating sockets.
+  enforceMaintenance(socket) {
+    if (!deploymentMaintenanceEnabled(this.env)) return false;
+    // The runtime may answer exact heartbeat requests without calling the handler.
+    if (typeof this.ctx.setWebSocketAutoResponse === "function") {
+      this.ctx.setWebSocketAutoResponse();
+    }
+    const sockets = new Set(this.ctx.getWebSockets());
+    if (socket) sockets.add(socket);
+    for (const client of sockets) {
+      try { client.close(1012, "Game maintenance"); } catch {}
+    }
+    return true;
   }
 
   async issueTicket(request) {
@@ -59,7 +76,7 @@ export class EldoriaRoom {
   }
 
   async fetch(request) {
-    if (deploymentMaintenanceEnabled(this.env)) return json({code:"GAME_MAINTENANCE",maintenance:true},503);
+    if (this.enforceMaintenance()) return json({code:"GAME_MAINTENANCE",maintenance:true},503);
     const url = new URL(request.url);
     if (url.pathname === "/ticket") return this.issueTicket(request);
     if (url.hostname === "eldoria.internal" && url.pathname === "/world-changed" && request.method === "POST" && worldInvalidationEnabled(this.env)) {
@@ -86,6 +103,8 @@ export class EldoriaRoom {
     const ticket = String(request.headers.get("X-COI-Realtime-Ticket") || "");
     const ticketData = await this.consumeTicket(ticket);
     if (!ticketData) return new Response("Unauthorized", { status: 401 });
+    // Recheck after the awaited ticket transaction before accepting a new socket.
+    if (this.enforceMaintenance()) return json({code:"GAME_MAINTENANCE",maintenance:true},503);
     // Recheck after the asynchronous ticket transaction; another handshake may have filled the room.
     // No await between this check and acceptWebSocket.
     if (this.ctx.getWebSockets().length >= MAX_CONNECTIONS) {
@@ -108,11 +127,12 @@ export class EldoriaRoom {
 
   async alarm() {
     // Pending tickets remain expired. The next normal ticket schedules cleanup.
-    if (deploymentMaintenanceEnabled(this.env)) return;
+    if (this.enforceMaintenance()) return;
     const now = Date.now();
     const tickets = await this.ctx.storage.list({ prefix: "realtime-ticket:" });
     let nextExpiry = null;
     for (const [key, value] of tickets) {
+      if (this.enforceMaintenance()) return;
       const expiresAt = Number(value?.expiresAt || 0);
       if (!expiresAt || expiresAt <= now) {
         await this.ctx.storage.delete(key);
@@ -120,10 +140,12 @@ export class EldoriaRoom {
         nextExpiry = nextExpiry === null ? expiresAt : Math.min(nextExpiry, expiresAt);
       }
     }
+    if (this.enforceMaintenance()) return;
     if (nextExpiry !== null) await this.ctx.storage.setAlarm(nextExpiry);
   }
 
   async webSocketMessage(socket, message) {
+    if (this.enforceMaintenance(socket)) return;
     if (typeof message !== "string" || message.length > 1024) {
       try { socket.close(1009, "Message too large or invalid"); } catch {}
       return;
@@ -163,6 +185,7 @@ export class EldoriaRoom {
   }
 
   broadcastPresence() {
+    if (deploymentMaintenanceEnabled(this.env)) return;
     const sockets = this.ctx.getWebSockets();
     const message = JSON.stringify({ type: "presence", online: sockets.length, room: "eldoria" });
     for (const socket of sockets) {
