@@ -434,6 +434,13 @@ jobs:
               done
               echo "::error::Retomada nao comprovada."
               exit 1
+      - name: Executar smoke de producao obrigatorio
+        id: release_smoke
+        if: ${{ inputs.audit_only == false && inputs.operation == 'resume' }}
+        timeout-minutes: 5
+        env:
+          WORKER_BASE_URL: https://clash-of-izzy.jorgepereiragha.workers.dev
+        run: node scripts/production-smoke.js
       - name: Exigir publicacao efetiva
         if: ${{ always() && inputs.audit_only == false }}
         shell: bash
@@ -455,9 +462,11 @@ jobs:
         shell: bash
         env:
           RELEASE_RESUME: ${{ steps.release_resume.outcome }}
+          RELEASE_SMOKE: ${{ steps.release_smoke.outcome }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_RESUME" == "success" ]] || { echo "::error::Etapa obrigatoria release_resume nao concluida."; exit 1; }
+          [[ "$RELEASE_SMOKE" == "success" ]] || { echo "::error::Smoke obrigatorio nao concluido."; exit 1; }
 
   promotion-required:
     name: Exigir conclusao efetiva do fluxo promotion
