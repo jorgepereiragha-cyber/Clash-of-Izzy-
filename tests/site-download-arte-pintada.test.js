@@ -27,11 +27,11 @@ test("download: vitrine pintada de castelo, mapa e dragão nas três cópias", a
     // Botão honesto: sem href até a release oficial validada.
     assert.match(html, /<a class="download-btn" id="download-apk" aria-disabled="true" tabindex="-1">Baixar APK Android<\/a>/, page);
     assert.match(html, /O APK oficial ainda não está disponível\./, page);
-    assert.match(html, /o botão só ativa com a release oficial publicada e validada, sem link falso/, page);
-    // Direção do proprietário: jogo apenas no APK; site só download + WhatsApp.
-    assert.match(html, /Jogo ativo apenas no APK Android/, page);
-    assert.match(html, /id="whatsapp-compras" href="https:\/\/wa\.me\/5547996531437\?text=[^"]+" target="_blank" rel="noopener noreferrer">WhatsApp — compras diretas<\/a>/, page);
-    assert.match(html, /serve apenas para baixar o APK Android e entrar em contato pelo WhatsApp para compras diretas\. Nenhuma cobrança é feita nesta página\./, page);
+    assert.match(html, /O botão só fica disponível após a publicação da versão oficial validada do APK/, page);
+    // O portal oferece contato, sem afirmar que o jogo ou as compras estão ativos.
+    assert.doesNotMatch(html, /Jogo ativo apenas no APK Android|compras diretas/i, page);
+    assert.match(html, /id="whatsapp-compras" href="https:\/\/wa\.me\/5547996531437\?text=[^"]+" target="_blank" rel="noopener noreferrer">WhatsApp — contato oficial<\/a>/, page);
+    assert.match(html, /O WhatsApp é um canal de contato\. Não há vendas nem cobranças nesta página\./, page);
     assert.doesNotMatch(html, /Jogar no navegador|kingdom\.html|chatgpt|inteligência artificial/i, page);
   }
 });

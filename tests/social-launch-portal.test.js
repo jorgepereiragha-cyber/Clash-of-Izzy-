@@ -10,7 +10,9 @@ test("official and isolated portal display exactly the same social launch metada
   assert.match(portal,/twitter:card/);
   assert.match(portal,/rel="canonical"/);
   assert.match(portal,/og:image/);
-  assert.match(portal,/O APK oficial para Android será oferecido quando a release oficial estiver publicada/);
+  assert.match(portal,/<meta property="og:description" content="[^"]*Consulte a disponibilidade do APK oficial\./);
+  assert.match(portal,/<meta name="twitter:description" content="[^"]*Consulte a disponibilidade do APK oficial\./);
+  assert.doesNotMatch(portal,/jogo ativo apenas|compras diretas/i);
 });
 test("minimal portal preserves sharing metadata without visible social menus or payment links",()=>{
  const portal=read("public-portal/portal.html");
