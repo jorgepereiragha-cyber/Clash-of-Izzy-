@@ -111,6 +111,7 @@ jobs:
           keytool -certreq -alias "$SIGNING_ALIAS" -keystore "$RUNNER_TEMP/clash-izzy-candidate.jks" -storepass "$STORE_PASS" -keypass "$KEY_PASS" -file "$RUNNER_TEMP/clash-izzy-candidate.csr" > /dev/null
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/clash-izzy-candidate.jks" >> "$GITHUB_ENV"
       - name: Compilar candidato com a chave comercial permanente
+        id: release_signed
         working-directory: android-sideload
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
@@ -118,6 +119,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: gradle --no-daemon assembleRelease
       - name: Conferir assinatura, identidade, versao e checksum
+        id: release_verified
         shell: bash
         env:
           CERT_PIN: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
@@ -150,6 +152,7 @@ jobs:
           echo "Artefato cifrado para QA autorizado; retencao de 3 dias." >> "$GITHUB_STEP_SUMMARY"
           echo "Esta rotina NAO ativa cobrancas, NAO migra D1 e NAO publica GitHub Releases." >> "$GITHUB_STEP_SUMMARY"
       - name: Conferir main antes de guardar artefato interno
+        id: release_sha
         shell: bash
         run: |
           set -euo pipefail
@@ -161,6 +164,7 @@ jobs:
           test -s "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.sha256"
           test -s "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.provenance.txt"
       - name: Criptografar candidato para QA autorizado
+        id: release_encrypted
         shell: bash
         env:
           QA_AGE_RECIPIENT: ${{ vars.ANDROID_QA_AGE_RECIPIENT }}
@@ -171,7 +175,21 @@ jobs:
           tar -C "$RUNNER_TEMP" -cf - clash-of-izzy-android-candidato-interno.apk clash-of-izzy-android-candidato-interno.apk.sha256 clash-of-izzy-android-candidato-interno.apk.provenance.txt |
             age -r "$QA_AGE_RECIPIENT" -o "$RUNNER_TEMP/clash-of-izzy-qa.tar.age"
           test -s "$RUNNER_TEMP/clash-of-izzy-qa.tar.age"
+      - name: Bloquear entrega sem assinatura e criptografia verificadas
+        shell: bash
+        env:
+          RELEASE_SIGNED: ${{ steps.release_signed.outcome }}
+          RELEASE_VERIFIED: ${{ steps.release_verified.outcome }}
+          RELEASE_SHA: ${{ steps.release_sha.outcome }}
+          RELEASE_ENCRYPTED: ${{ steps.release_encrypted.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SIGNED" == "success" ]] || { echo "::error::Etapa obrigatoria release_signed nao concluida."; exit 1; }
+          [[ "$RELEASE_VERIFIED" == "success" ]] || { echo "::error::Etapa obrigatoria release_verified nao concluida."; exit 1; }
+          [[ "$RELEASE_SHA" == "success" ]] || { echo "::error::Etapa obrigatoria release_sha nao concluida."; exit 1; }
+          [[ "$RELEASE_ENCRYPTED" == "success" ]] || { echo "::error::Etapa obrigatoria release_encrypted nao concluida."; exit 1; }
       - name: Guardar somente pacote criptografado por 3 dias
+        id: release_uploaded
         uses: actions/upload-artifact@v4
         with:
           name: clash-of-izzy-android-candidato-assinado
@@ -184,3 +202,36 @@ jobs:
           rm -f "$RUNNER_TEMP/clash-izzy-candidate.jks" "$RUNNER_TEMP/clash-izzy-candidate.csr"
           rm -f "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk" "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.sha256" "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.provenance.txt" "$RUNNER_TEMP/clash-of-izzy-qa.tar.age" "$RUNNER_TEMP/izzy-qa-recipient-check.age"
           rm -f android-sideload/app/build/outputs/apk/release/app-release.apk
+      - name: Confirmar etapas obrigatorias do candidato
+        if: ${{ always() }}
+        shell: bash
+        env:
+          RELEASE_SIGNED: ${{ steps.release_signed.outcome }}
+          RELEASE_VERIFIED: ${{ steps.release_verified.outcome }}
+          RELEASE_SHA: ${{ steps.release_sha.outcome }}
+          RELEASE_ENCRYPTED: ${{ steps.release_encrypted.outcome }}
+          RELEASE_UPLOADED: ${{ steps.release_uploaded.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SIGNED" == "success" ]] || { echo "::error::Etapa obrigatoria release_signed nao concluida."; exit 1; }
+          [[ "$RELEASE_VERIFIED" == "success" ]] || { echo "::error::Etapa obrigatoria release_verified nao concluida."; exit 1; }
+          [[ "$RELEASE_SHA" == "success" ]] || { echo "::error::Etapa obrigatoria release_sha nao concluida."; exit 1; }
+          [[ "$RELEASE_ENCRYPTED" == "success" ]] || { echo "::error::Etapa obrigatoria release_encrypted nao concluida."; exit 1; }
+          [[ "$RELEASE_UPLOADED" == "success" ]] || { echo "::error::Etapa obrigatoria release_uploaded nao concluida."; exit 1; }
+
+  candidate-required:
+    name: Exigir conclusao efetiva do fluxo candidate
+    needs: signed-candidate
+    if: ${{ always() }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Reprovar job obrigatorio ignorado ou malsucedido
+        shell: bash
+        env:
+          RELEASE_JOB_RESULT: ${{ needs.signed-candidate.result }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == 'refs/heads/main' ]] || { echo '::error::Fluxo de release requer main.'; exit 1; }
+          [[ "$RELEASE_JOB_RESULT" == 'success' ]] || { echo "::error::Job obrigatorio nao concluido: $RELEASE_JOB_RESULT"; exit 1; }
