@@ -1,34 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 const migration = readFileSync(new URL("../migrations/0071_store_reversals_age_gate.sql", import.meta.url), "utf8");
 const tables = ["purchase_requests", "support_orders"];
 
-// Minimal pre-0071 fixture with real copied columns and AUTOINCREMENT.
-// This tests the whole SQL migration, not the live D1 schema or inbound FKs.
+// Use the checked-in migration history rather than stubs missing columns or FKs.
+const migrationsDir = new URL("../migrations/", import.meta.url);
+const prior = readdirSync(migrationsDir)
+  .filter(name => /^\d{4}_.*\.sql$/.test(name) && name.slice(0, 4) < "0071")
+  .sort();
+assert.ok(prior.includes("0070_march_hero_snapshot.sql"));
+
 function fixture() {
-  const db = new DatabaseSync(":memory:");
-  db.exec(`PRAGMA foreign_keys=ON;
-    CREATE TABLE players(id INTEGER PRIMARY KEY);
-    CREATE TABLE kingdoms(id INTEGER PRIMARY KEY);
-    INSERT INTO players VALUES(1); INSERT INTO kingdoms VALUES(1);
-    CREATE TABLE purchase_requests(
-      id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER REFERENCES players(id),
-      kingdom_id INTEGER REFERENCES kingdoms(id), product_kind TEXT, product_id INTEGER,
-      product_name TEXT, price_brl REAL, currency TEXT, gems_amount INTEGER,
-      payment_method TEXT, payment_reference TEXT, request_key TEXT, status TEXT,
-      created_at TEXT, reviewed_at TEXT, reviewed_by TEXT, mp_external_reference TEXT,
-      mp_idempotency_key TEXT, mp_order_id TEXT, mp_checkout_url TEXT, mp_payment_status TEXT,
-      mp_checkout_lock TEXT, mp_checkout_lock_expires_at INTEGER, price_snapshot TEXT);
-    CREATE TABLE support_orders(
-      id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER REFERENCES players(id),
-      tier TEXT, amount_cents INTEGER, request_key TEXT, external_reference TEXT,
-      idempotency_key TEXT, mp_order_id TEXT, mp_checkout_url TEXT, mp_payment_status TEXT,
-      lock_token TEXT, lock_expires_at INTEGER, status TEXT, created_at TEXT, confirmed_at TEXT);
-    CREATE TABLE mercadopago_orders(order_id TEXT PRIMARY KEY);`);
-  return db;
+  const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });
+  try {
+    for (const name of prior) db.exec(readFileSync(new URL(name, migrationsDir), "utf8"));
+    db.exec(`PRAGMA foreign_keys=ON;
+      INSERT INTO players(id,player_id) VALUES(1,'qa-0071-historical-ids');
+      INSERT INTO kingdoms(id,player_id) VALUES(1,1);`);
+    assert.equal(db.prepare("PRAGMA foreign_keys").get().foreign_keys, 1);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
 
 function insert(db, table, n) {
