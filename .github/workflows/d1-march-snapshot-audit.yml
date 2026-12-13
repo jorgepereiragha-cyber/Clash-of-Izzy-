@@ -27,3 +27,107 @@ jobs:
           D1_READ_TOKEN: ${{ secrets.CLOUDFLARE_D1_READ_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 .github/scripts/audit-d1-march-snapshot.py
+
+  production-profile-observation:
+    name: Observe production D1 profile (read-only, no release authorization)
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    environment: d1-audit-production
+    concurrency:
+      group: clash-of-izzy-cloudflare-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify offline D1 profile comparator before authenticated read
+        run: python3 -B -m unittest discover -s .github/scripts -p test_audit_d1_profile.py -v
+      - name: Capture production profile hashes and integrity counts without row data
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_READ_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 - <<'PY'
+          import datetime, hashlib, json, os, pathlib, re, sys
+          sys.path.insert(0, ".github/scripts")
+          import audit_d1_profile as profile
+          import d1_equipment_0045 as pre
+          import d1_selective_recovery_0045_0046 as recovery
+
+          def require(ok, message):
+              if not ok:
+                  raise RuntimeError(message)
+
+          def digest(value):
+              return hashlib.sha256(json.dumps(value, ensure_ascii=True, sort_keys=True,
+                  separators=(",", ":")).encode("utf-8")).hexdigest()
+
+          require(os.environ.get("GITHUB_REPOSITORY") == "jorgepereiragha-cyber/Clash-of-Izzy-",
+                  "Unexpected repository")
+          require(os.environ.get("GITHUB_REF") == "refs/heads/main"
+                  and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch",
+                  "Protected main dispatch required")
+          sha = os.environ.get("GITHUB_SHA", "")
+          require(re.fullmatch(r"[a-f0-9]{40}", sha), "Invalid checkout SHA")
+          token, account = recovery.credentials()
+          require(account.lower() == "ed443802b956d175409db190a0fe8d0e", "Unexpected account")
+          pre.ALLOWED.update({profile.HISTORY_SQL, profile.SCHEMA_SQL, recovery.FK,
+                              *profile.COUNT_SQL.values()})
+          binding, _, query = recovery.remote_binding("production", token, account)
+          require(binding["database_id"] == "7e63af59-d9ff-4159-a9cf-b02e35b92605",
+                  "Unexpected production database")
+
+          def observe():
+              manifest = {"history": [row["name"] for row in query(profile.HISTORY_SQL)],
+                          "schema": query(profile.SCHEMA_SQL)}
+              history, objects = profile.parse(manifest)
+              catalog = {p.name for p in pathlib.Path("migrations").glob("*.sql")}
+              require(set(history).issubset(catalog), "Unrecognized migration history; review required")
+              canonical_schema = [[kind, name, table, tokens]
+                                  for (kind, name), (table, tokens) in sorted(objects.items())]
+              return history, digest(canonical_schema)
+
+          history, schema_hash = observe()
+          counts = {}
+          fk_violations = len(query(recovery.FK))
+          for key, sql in profile.COUNT_SQL.items():
+              rows = query(sql)
+              expected = {"total", "invalidos"} if key in ("players", "skins", "vip_packages", "army_units") else {"total"}
+              if key == "army_units":
+                  expected.add("t11_t19")
+              require(isinstance(rows, list) and len(rows) == 1
+                      and isinstance(rows[0], dict) and set(rows[0]) == expected
+                      and all(type(value) is int and value >= 0 for value in rows[0].values()),
+                      "Invalid aggregate evidence")
+              counts[key] = rows[0]
+          require(observe() == (history, schema_hash), "Profile changed during observation")
+          integrity_ok = fk_violations == 0 and all(
+              row.get("invalidos", 0) == 0 for row in counts.values()
+          ) and counts["army_orphans"]["total"] == counts["army_duplicates"]["total"] == 0
+          report = {"environment": "production", "database_id": binding["database_id"],
+                    "workflow_sha": sha, "run_id": os.environ["GITHUB_RUN_ID"],
+                    "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+                    "observed_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "history": history, "history_sha256": digest(history),
+                    "schema_sha256": schema_hash, "counts": counts,
+                    "foreign_key_violations": fk_violations, "integrity_checks_ok": integrity_ok,
+                    "profile_approved": False, "migration_authorized": False,
+                    "release_authorized": False}
+          output = pathlib.Path(os.environ["RUNNER_TEMP"]) / "izzy-production-profile-observation.json"
+          output.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
+          print("Production metadata and aggregate counts captured; no profile approval or release authorization.")
+          require(integrity_ok, "Production integrity checks failed")
+          PY
+      - name: Archive observation (no raw DDL, row data, credentials or bookmark)
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: izzy-production-profile-observation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/izzy-production-profile-observation.json
+          if-no-files-found: error
+          retention-days: 7
