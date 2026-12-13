@@ -26,6 +26,8 @@ jobs:
       ANDROID_VERSION_CODE: "5"
       ANDROID_VERSION_NAME: "2.0.1"
       QA_APPROVED_SHA: ${{ inputs.approved_sha }}
+      OFFICIAL_200_CERT_SHA256: ${{ vars.ANDROID_OFFICIAL_200_CERT_SHA256 }}
+      OFFICIAL_200_APK_SHA256: ${{ vars.ANDROID_OFFICIAL_200_APK_SHA256 }}
     steps:
       - name: Checkout da main
         uses: actions/checkout@v4
@@ -43,6 +45,16 @@ jobs:
             echo "::error::O SHA aprovado, o checkout e a main atual devem ser identicos."
             exit 1
           }
+      - name: Exigir referencia historica oficial antes de compilar
+        shell: bash
+        env:
+          CERT_PIN: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          historical_cert="$(printf '%s' "$OFFICIAL_200_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$historical_cert" =~ ^[0-9a-f]{64}$ && "$OFFICIAL_200_APK_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Referencia historica oficial 2.0.0 ausente ou invalida; nao usar certificado debug."; exit 1; }
+          configured_cert="$(printf '%s' "$CERT_PIN" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$configured_cert" == "$historical_cert" ]] || { echo "::error::Pin atual diverge do certificado oficial 2.0.0."; exit 1; }
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -109,6 +121,8 @@ jobs:
           chmod 600 "$RUNNER_TEMP/clash-izzy-candidate.jks"
           keytool -list -keystore "$RUNNER_TEMP/clash-izzy-candidate.jks" -storepass "$STORE_PASS" > /dev/null
           keytool -certreq -alias "$SIGNING_ALIAS" -keystore "$RUNNER_TEMP/clash-izzy-candidate.jks" -storepass "$STORE_PASS" -keypass "$KEY_PASS" -file "$RUNNER_TEMP/clash-izzy-candidate.csr" > /dev/null
+          key_cert="$(keytool -exportcert -alias "$SIGNING_ALIAS" -keystore "$RUNNER_TEMP/clash-izzy-candidate.jks" -storepass "$STORE_PASS" | sha256sum | cut -d' ' -f1)"
+          [[ "$key_cert" == "$expected" ]] || { echo "::error::Certificado da chave diverge da referencia oficial; nao compilar."; exit 1; }
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/clash-izzy-candidate.jks" >> "$GITHUB_ENV"
       - name: Compilar candidato com a chave comercial permanente
         id: release_signed
@@ -145,6 +159,8 @@ jobs:
             printf 'source_commit=%s\n' "$QA_APPROVED_SHA"
             printf 'apk_sha256=%s\n' "$apk_sha"
             printf 'cert_sha256=%s\n' "$actual"
+            printf 'official_200_apk_sha256=%s\n' "$OFFICIAL_200_APK_SHA256"
+            printf 'official_200_cert_sha256=%s\n' "$(printf '%s' "$OFFICIAL_200_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
             printf 'version_name=%s\nversion_code=%s\n' "$ANDROID_VERSION_NAME" "$ANDROID_VERSION_CODE"
             printf '%s\n' 'scope=physical-qa-only; not a public release'
           } > "$RUNNER_TEMP/clash-of-izzy-android-candidato-interno.apk.provenance.txt"

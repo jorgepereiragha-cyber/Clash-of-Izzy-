@@ -63,6 +63,8 @@ jobs:
       EXPECTED_ELDORIA_SHA: ${{ github.sha }}
       QA_APPROVED_SOURCE_SHA: ${{ inputs.approved_source_sha }}
       QA_APPROVED_APK_SHA256: ${{ inputs.approved_apk_sha256 }}
+      OFFICIAL_200_CERT_SHA256: ${{ vars.ANDROID_OFFICIAL_200_CERT_SHA256 }}
+      OFFICIAL_200_APK_SHA256: ${{ vars.ANDROID_OFFICIAL_200_APK_SHA256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -114,7 +116,10 @@ jobs:
           done
           cert="$(printf "%s" "$ANDROID_RELEASE_CERT_SHA256" | tr -d ":" | tr "[:upper:]" "[:lower:]")"
           [[ "$cert" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Configure a variavel ANDROID_RELEASE_CERT_SHA256 (fingerprint SHA-256 do certificado)."; exit 1; }
-          echo "Credenciais presentes; o certificado ainda sera validado no APK assinado."
+          historical_cert="$(printf '%s' "$OFFICIAL_200_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$historical_cert" =~ ^[0-9a-f]{64}$ && "$OFFICIAL_200_APK_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Referencia historica oficial 2.0.0 ausente ou invalida; nao usar certificado debug."; exit 1; }
+          [[ "$cert" == "$historical_cert" ]] || { echo "::error::Pin atual diverge do certificado oficial 2.0.0."; exit 1; }
+          echo "Credenciais presentes; referencia historica e pin conferidos; certificado ainda sera validado na chave e no APK."
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -166,6 +171,7 @@ jobs:
           STORE_PASS: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
           SIGNING_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          CERT_PIN: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
           test -n "$KEYSTORE_B64" && test -n "$STORE_PASS" && test -n "$SIGNING_ALIAS" && test -n "$KEY_PASS" || {
@@ -184,6 +190,11 @@ jobs:
           fi
           unset encoded
           chmod 600 "$RUNNER_TEMP/clash-izzy-release.jks"
+          keytool -certreq -alias "$SIGNING_ALIAS" -keystore "$RUNNER_TEMP/clash-izzy-release.jks" -storepass "$STORE_PASS" -keypass "$KEY_PASS" -file "$RUNNER_TEMP/clash-izzy-release.csr" >/dev/null
+          rm -f "$RUNNER_TEMP/clash-izzy-release.csr"
+          key_cert="$(keytool -exportcert -alias "$SIGNING_ALIAS" -keystore "$RUNNER_TEMP/clash-izzy-release.jks" -storepass "$STORE_PASS" | sha256sum | cut -d' ' -f1)"
+          expected="$(printf '%s' "$CERT_PIN" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$key_cert" == "$expected" ]] || { echo "::error::Certificado da chave diverge da referencia oficial; nao compilar."; exit 1; }
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/clash-izzy-release.jks" >> "$GITHUB_ENV"
       - name: Compilar release assinada
         id: release_signed
