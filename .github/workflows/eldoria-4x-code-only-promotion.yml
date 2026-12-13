@@ -375,6 +375,7 @@ jobs:
           print("Previous Worker version recorded; no rollback performed")
           PY
       - name: Publicar apenas Worker e assets no SHA aprovado
+        id: release_deploy
         if: ${{ inputs.audit_only == false }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -392,6 +393,7 @@ jobs:
           if [ "$OPERATION" != "first_install" ]; then EXPECTED_ELDORIA_SHA="$APPROVED_PREVIOUS_SHA" node scripts/check-frozen-worker-cutover.mjs; fi
           npx --no-install wrangler --config wrangler.jsonc deploy
       - name: Verificar troca congelada sem reabrir o jogo
+        id: release_frozen
         if: ${{ inputs.audit_only == false && inputs.operation != 'resume' }}
         run: |
           set -euo pipefail
@@ -413,6 +415,7 @@ jobs:
           echo "::error::Troca congelada nao comprovada. Nao reabrir nem publicar APK. Avaliar versao anterior registrada."
           exit 1
       - name: Verificar retomada sem manutencao no mesmo SHA
+        id: release_resume
         if: ${{ inputs.audit_only == false && inputs.operation == 'resume' }}
         run: |
               set -euo pipefail
@@ -431,3 +434,44 @@ jobs:
               done
               echo "::error::Retomada nao comprovada."
               exit 1
+      - name: Exigir publicacao efetiva
+        if: ${{ always() && inputs.audit_only == false }}
+        shell: bash
+        env:
+          RELEASE_DEPLOY: ${{ steps.release_deploy.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_DEPLOY" == "success" ]] || { echo "::error::Etapa obrigatoria release_deploy nao concluida."; exit 1; }
+      - name: Exigir verificacao da troca congelada
+        if: ${{ always() && inputs.audit_only == false && inputs.operation != 'resume' }}
+        shell: bash
+        env:
+          RELEASE_FROZEN: ${{ steps.release_frozen.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_FROZEN" == "success" ]] || { echo "::error::Etapa obrigatoria release_frozen nao concluida."; exit 1; }
+      - name: Exigir verificacao da retomada
+        if: ${{ always() && inputs.audit_only == false && inputs.operation == 'resume' }}
+        shell: bash
+        env:
+          RELEASE_RESUME: ${{ steps.release_resume.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_RESUME" == "success" ]] || { echo "::error::Etapa obrigatoria release_resume nao concluida."; exit 1; }
+
+  promotion-required:
+    name: Exigir conclusao efetiva do fluxo promotion
+    needs: promote
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.audit_only == false }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Reprovar job obrigatorio ignorado ou malsucedido
+        shell: bash
+        env:
+          RELEASE_JOB_RESULT: ${{ needs.promote.result }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == 'refs/heads/main' ]] || { echo '::error::Fluxo de release requer main.'; exit 1; }
+          [[ "$RELEASE_JOB_RESULT" == 'success' ]] || { echo "::error::Job obrigatorio nao concluido: $RELEASE_JOB_RESULT"; exit 1; }
