@@ -61,7 +61,7 @@ jobs:
           node-version: "22"
       - name: Validar auditor e sintaxe dos scripts de promocao sem credenciais
         run: |
-          node --test tests/canonical-world-snapshot.test.mjs tests/frozen-worker-cutover.test.mjs tests/android-release-readiness.test.js tests/cloudflare-remote-audit.test.js
+          node --test tests/canonical-world-snapshot.test.mjs tests/frozen-worker-cutover.test.mjs tests/android-release-readiness.test.js tests/cloudflare-remote-audit.test.js tests/release-fail-closed.test.mjs
           python3 - <<'PY'
           import ast,json,pathlib,re,sqlite3
           p=pathlib.Path(".github/workflows/eldoria-4x-code-only-promotion.yml")
