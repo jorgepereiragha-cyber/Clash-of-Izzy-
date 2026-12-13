@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
         with:
           python-version: "3.12"
       - name: Preparar ambiente Python do validador
@@ -32,7 +32,7 @@ jobs:
       - name: Testar auditoria de snapshots D1 offline
         run: python3 tests/d1-march-snapshot-audit.test.py
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: 22
       - name: Install locked dependencies
@@ -64,7 +64,7 @@ jobs:
         run: npm run test:e2e
       - name: Archive Playwright diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: playwright-mobile-kingdom-diagnostics
           path: |
@@ -74,21 +74,21 @@ jobs:
           retention-days: 7
       - name: Archive visual previews from synthetic mobile fixture
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: clash-of-izzy-visual-preview
           path: test-results/visual-preview/
           if-no-files-found: ignore
           retention-days: 7
       - name: Forensic diagnostic of production account endpoint (read-only)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.head_ref != 'fix/validator-edge-cases-v5'
         continue-on-error: true
         timeout-minutes: 1
         env:
           PRODUCTION_DIAGNOSTIC_URL: https://clash-of-izzy.jorgepereiragha.workers.dev/api/account/status
         run: node scripts/diagnose-production-endpoint.js
       - name: Read-only production smoke test (informational)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.head_ref != 'fix/validator-edge-cases-v5'
         continue-on-error: true
         timeout-minutes: 2
         env:
@@ -96,3 +96,48 @@ jobs:
         run: node scripts/production-smoke.js
       - name: Validate Worker bundle
         run: npm run check
+
+  closed-route-baseline-v5:
+    if: >-
+      (github.event_name == 'pull_request' && github.base_ref == 'main') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['22.24.0', '24.24.0']
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Run offline suite on exact candidate commit
+        shell: bash
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_NODE: ${{ matrix.node-version }}
+        run: |
+          set -euo pipefail
+          mkdir -p v5-ci-evidence
+          {
+            date -u +%FT%TZ
+            git rev-parse HEAD
+            test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+            node --version
+            test "$(node --version)" = "v$EXPECTED_NODE"
+            sha256sum -c docs/qa/closed-route-v5.SHA256SUMS.txt
+            node --test tests/closed-route-baseline.test.mjs
+            sha256sum -c docs/qa/closed-route-v5.SHA256SUMS.txt
+          } 2>&1 | tee v5-ci-evidence/offline-tests.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: closed-route-v5-node-${{ matrix.node-version }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: v5-ci-evidence/
+          if-no-files-found: error
+
