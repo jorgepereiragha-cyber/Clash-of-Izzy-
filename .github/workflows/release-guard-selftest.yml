@@ -21,6 +21,8 @@ jobs:
           node-version: "22"
       - name: Test offline D1 profile comparator
         run: python3 -B -m unittest discover -s .github/scripts -p test_audit_d1_profile.py -v
+      - name: Test the isolated D1 preflight (offline only)
+        run: python3 -B -m unittest discover -s .github/scripts -p test_d1_disposable_preflight.py -v
       - name: Exercise actual release guards and exact APK/server identity
         run: |
           set -euo pipefail
