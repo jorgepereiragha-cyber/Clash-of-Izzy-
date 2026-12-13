@@ -1,0 +1,75 @@
+name: Candidate APK 2.0.1 compile check (no distribution)
+on:
+  push:
+    branches: [qa/release-fail-closed-ff36ca7]
+permissions:
+  contents: read
+jobs:
+  local-authority:
+    name: Local workerd containment authority
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/containment-local-runtime.test.mjs tests/containment-authority.test.mjs
+  compile:
+    name: Verify native 2.0.1 release compilation (unsigned)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Install Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_HOME"
+          sdkmanager_cmd="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager_cmd"
+          yes | "$sdkmanager_cmd" --licenses > /dev/null || true
+          "$sdkmanager_cmd" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Compile native release with no signing credentials
+        working-directory: android-sideload
+        env:
+          ANDROID_VERSION_CODE: "5"
+          ANDROID_VERSION_NAME: "2.0.1"
+          ANDROID_KEYSTORE_PATH: ""
+          ANDROID_KEYSTORE_PASSWORD: ""
+          ANDROID_KEY_ALIAS: ""
+          ANDROID_KEY_PASSWORD: ""
+        run: gradle --no-daemon assembleRelease
+      - name: Check source and unsigned package identity; do not distribute
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          apk=android-sideload/app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          badging="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk")"
+          package="$(printf '%s\n' "$badging" | sed -n '1p')"
+          [[ "$package" == *"name='com.clashofizzy.android'"* ]]
+          [[ "$package" == *"versionCode='5'"* ]]
+          [[ "$package" == *"versionName='2.0.1'"* ]]
+          if "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk" >/dev/null 2>&1; then
+            echo "::error::Unexpected signed artifact in compile-only check"
+            exit 1
+          fi
+          printf 'source_commit=%s\n' "$GITHUB_SHA"
+          printf 'scope=unsigned-native-compilation-only; no artifact distribution or physical QA\n'
+      - name: Remove temporary APK
+        if: always()
+        run: rm -rf android-sideload/app/build/outputs/apk

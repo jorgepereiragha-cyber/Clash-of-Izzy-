@@ -362,3 +362,28 @@ test("PWA resolves offline Three.js modules only from the current precache", asy
   assert.equal(asset.result, h.stores.get(SHELL_CACHE).get(loader));
   assert.equal(h.stores.get("unrelated-cache").get(loader), stale);
 });
+
+test("realtime client prefers fresh network bytes and never masks a server refusal", async () => {
+  const path = "/scripts/realtime-client.js";
+  const fresh = makeResponse({headers:{"X-Fixture-Version":"fresh"}});
+  const stale = makeResponse({headers:{"X-Fixture-Version":"cached"}});
+  let live = fresh;
+  const h = makeHarness(() => live);
+  await (await h.caches.open(SHELL_CACHE)).put(path,stale);
+  assert.equal((await h.dispatch(path)).result,fresh);
+  assert.ok(h.networkCalls.includes(ORIGIN+path));
+  live=makeResponse({status:503});
+  assert.equal((await h.dispatch(path)).result.status,503);
+  live=makeResponse({status:403});
+  assert.equal((await h.dispatch(path)).result.status,403);
+  h.offline();
+  assert.equal((await h.dispatch(path)).result,stale);
+});
+
+test("offline realtime module never falls back to a previous release cache", async () => {
+  const path = "/scripts/realtime-client.js";
+  const h = makeHarness();
+  await (await h.caches.open("clash-of-izzy-shell-v202")).put(path,makeResponse());
+  h.offline();
+  assert.equal((await h.dispatch(path)).result.status,503);
+});

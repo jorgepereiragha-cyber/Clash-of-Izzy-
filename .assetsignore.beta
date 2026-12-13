@@ -102,6 +102,7 @@ scripts/validate-core-loop.sh
 
 # Durable Object server implementation must not be a public static asset.
 realtime-room.js
+containment-authority.js
 
 scripts/staging-load-smoke.mjs
 scripts/cloudflare-remote-audit.mjs

@@ -212,3 +212,81 @@ test("Eldoria rechecks capacity after ticket consumption", async () => {
   assert.equal(fake.entries.has("realtime-ticket:" + ticket),false);
   assert.equal(sockets.length,200);
 });
+
+test("maintenance rejects messages on an existing socket and clears the auto heartbeat", async () => {
+  const closed = [], sent = [], auto = [];
+  const socket = { close: (...args) => closed.push(args), send: value => sent.push(value) };
+  const fake = roomContext([socket]);
+  fake.ctx.setWebSocketAutoResponse = (...args) => auto.push(args);
+  const env = { ENVIRONMENT: "production", PRODUCTION_MAINTENANCE_MODE: "false" };
+  const room = new EldoriaRoom(fake.ctx, env);
+  env.PRODUCTION_MAINTENANCE_MODE = "true";
+  await room.webSocketMessage(socket, JSON.stringify({ type: "ping" }));
+  assert.deepEqual(closed, [[1012, "Game maintenance"]]);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(auto.at(-1), []);
+  room.broadcastPresence();
+  assert.deepEqual(sent, []);
+});
+
+test("room constructed in maintenance clears automatic heartbeat and closes existing sockets", () => {
+  const auto = [], closed = [];
+  const fake = roomContext([{ close: (...args) => closed.push(args) }]);
+  fake.ctx.setWebSocketAutoResponse = (...args) => auto.push(args);
+  new EldoriaRoom(fake.ctx, { ENVIRONMENT: "preview", PREVIEW_DEPLOYMENT_MAINTENANCE_MODE: "true" });
+  assert.deepEqual(auto, [[]]);
+  assert.deepEqual(closed, [[1012, "Game maintenance"]]);
+});
+
+test("alarm during maintenance neither reads nor writes ticket storage and closes sockets", async () => {
+  const closed = [];
+  const fake = roomContext([{ close: (...args) => closed.push(args) }]);
+  const env = { ENVIRONMENT: "preview", PREVIEW_DEPLOYMENT_MAINTENANCE_MODE: "false" };
+  const room = new EldoriaRoom(fake.ctx, env);
+  for (const key of ["list", "delete", "setAlarm"]) {
+    fake.ctx.storage[key] = async () => { assert.fail("unexpected storage call: " + key); };
+  }
+  env.PREVIEW_DEPLOYMENT_MAINTENANCE_MODE = "true";
+  await room.alarm();
+  assert.deepEqual(closed, [[1012, "Game maintenance"]]);
+});
+
+test("maintenance beginning during ticket consumption blocks the handshake", async () => {
+  const fake = roomContext([]);
+  const env = { ENVIRONMENT: "production", PRODUCTION_MAINTENANCE_MODE: "false" };
+  const room = new EldoriaRoom(fake.ctx, env);
+  const ticket = "a".repeat(72);
+  fake.entries.set("realtime-ticket:" + ticket, {
+    playerId: "izzy_0123456789abcdef0123456789abcdef", expiresAt: Date.now() + 30000
+  });
+  const transaction = fake.ctx.storage.transaction;
+  fake.ctx.storage.transaction = async callback => {
+    const result = await transaction(callback);
+    env.PRODUCTION_MAINTENANCE_MODE = "true";
+    return result;
+  };
+  fake.ctx.acceptWebSocket = () => assert.fail("new socket admitted during maintenance");
+  const response = await room.fetch(new Request("https://eldoria.internal/socket", {
+    headers: { Upgrade: "websocket", "Sec-WebSocket-Protocol": "coi-eldoria", "X-COI-Realtime-Ticket": ticket }
+  }));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, "GAME_MAINTENANCE");
+  assert.equal(fake.entries.has("realtime-ticket:" + ticket), false);
+});
+
+test("application heartbeat echoes only a valid nonce and is rejected in maintenance", async () => {
+  const sent=[], closed=[];
+  const socket={send:value=>sent.push(JSON.parse(value)),close:(...args)=>closed.push(args)};
+  const fake=roomContext([socket]);
+  const env={ENVIRONMENT:"production",PRODUCTION_MAINTENANCE_MODE:"false"};
+  const room=new EldoriaRoom(fake.ctx,env);
+  await room.webSocketMessage(socket,JSON.stringify({type:"ping",nonce:7}));
+  assert.equal(sent[0].type,"pong");
+  assert.equal(sent[0].nonce,7);
+  await room.webSocketMessage(socket,JSON.stringify({type:"ping",nonce:-1}));
+  assert.deepEqual(sent[1],{type:"error",code:"invalid_nonce"});
+  env.PRODUCTION_MAINTENANCE_MODE="true";
+  await room.webSocketMessage(socket,JSON.stringify({type:"ping",nonce:8}));
+  assert.equal(sent.length,2);
+  assert.deepEqual(closed,[[1012,"Game maintenance"]]);
+});
