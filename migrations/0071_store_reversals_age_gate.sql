@@ -58,11 +58,22 @@ WHERE name='purchase_requests'
 UPDATE sqlite_sequence
 SET seq=MAX(seq, COALESCE((SELECT seq FROM sqlite_sequence WHERE name='purchase_requests'),0))
 WHERE name='purchase_requests_new';
-CREATE TABLE _migration_0071_mercadopago_orders AS SELECT "order_id", "request_id", "external_reference", "amount_cents", "currency", "status", "status_detail", "payment_ids_json", "created_at", "fulfilled_at" FROM mercadopago_orders;
+CREATE TABLE _migration_0071_mercadopago_orders AS SELECT source."order_id", source."request_id", source."external_reference", source."amount_cents", source."currency", source."status", source."status_detail", source."payment_ids_json", source."created_at", source."fulfilled_at" FROM mercadopago_orders AS source;
 DROP TABLE mercadopago_orders;
-CREATE TABLE _migration_0071_master_bonus_claims AS SELECT "request_id", "kingdom_id", "granted_at" FROM master_bonus_claims;
+CREATE TABLE _migration_0071_master_bonus_claims AS SELECT source."request_id", source."kingdom_id", source."granted_at" FROM master_bonus_claims AS source;
 DROP TABLE master_bonus_claims;
-CREATE TABLE _migration_0071_level_pack_claims AS SELECT "request_id", "kingdom_id", "pack_level", "granted_at" FROM level_pack_claims;
+-- O Preview gratuito nunca executou a 0042. Materialize somente a tabela
+-- canonica vazia quando ela nao existir, sem aplicar a migracao comercial
+-- inteira ou alterar seu historico. Se existir, copie seus registros antes
+-- de recriar o vinculo com a nova purchase_requests.
+CREATE TABLE IF NOT EXISTS level_pack_claims (
+  request_id INTEGER PRIMARY KEY REFERENCES purchase_requests(id) ON DELETE RESTRICT,
+  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE RESTRICT,
+  pack_level INTEGER NOT NULL CHECK(pack_level IN (10,20,30,40,50,60,70,80)),
+  granted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (kingdom_id,pack_level)
+);
+CREATE TABLE _migration_0071_level_pack_claims AS SELECT source."request_id", source."kingdom_id", source."pack_level", source."granted_at" FROM level_pack_claims AS source;
 DROP TABLE level_pack_claims;
 DROP TABLE purchase_requests;
 ALTER TABLE purchase_requests_new RENAME TO purchase_requests;
