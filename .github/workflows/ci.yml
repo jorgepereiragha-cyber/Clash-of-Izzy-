@@ -98,7 +98,9 @@ jobs:
         run: npm run check
 
   closed-route-baseline-v5:
-    if: github.event_name == 'pull_request' && github.head_ref == 'fix/validator-edge-cases-v5'
+    if: >-
+      (github.event_name == 'pull_request' && github.base_ref == 'main') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -109,15 +111,15 @@ jobs:
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: ${{ matrix.node-version }}
-      - name: Run offline suite on exact PR commit
+      - name: Run offline suite on exact candidate commit
         shell: bash
         env:
-          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           EXPECTED_NODE: ${{ matrix.node-version }}
         run: |
           set -euo pipefail
@@ -135,7 +137,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
-          name: closed-route-v5-node-${{ matrix.node-version }}-${{ github.event.pull_request.head.sha }}
+          name: closed-route-v5-node-${{ matrix.node-version }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: v5-ci-evidence/
           if-no-files-found: error
 
