@@ -140,7 +140,8 @@ jobs:
           print("DDL 0041, auditor canonico e sintaxe local comprovados")
           PY
           python3 .github/scripts/test_d1_release_profile_gate.py
-          node --test tests/closed-route-recovery-plan.test.mjs
+          node --test tests/canonical-public-release.test.mjs
+          node --test tests/closed-route-recovery-plan.test.mjs tests/closed-route-audit-receipt.test.mjs tests/closed-frozen-installation.test.mjs
   closed_route_preflight:
     needs: validate
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.closed_route_preflight_only == true && inputs.audit_only == true }}
@@ -170,23 +171,26 @@ jobs:
           set -euo pipefail
           node --input-type=module - <<'JS'
           import { verifyClosedRouteBaseline } from "./scripts/closed-route-baseline.mjs";
-          import { planClosedRouteRecovery, readRecoveryConfig } from "./scripts/plan-closed-route-recovery.mjs";
+          import { buildClosedRouteAuditReceipt } from "./scripts/closed-route-audit-receipt.mjs";
+          import { readRecoveryConfig } from "./scripts/plan-closed-route-recovery.mjs";
           try {
+            const receiptRequested = process.env.RECOVERY_OPERATION === "recover_closed_audit";
+            if (receiptRequested && process.env.RECOVERY_APPROVED_SHA !== process.env.RECOVERY_TARGET_SHA) throw new Error();
             const proof = await verifyClosedRouteBaseline({
               accountId: process.env.ACCOUNT_ID,
               token: process.env.WORKER_AUDIT_TOKEN,
               expectedPreviousSha: process.env.APPROVED_PREVIOUS_SHA,
+              requireCriticalBindings: receiptRequested,
             });
             for (const check of proof.checks) console.log(check.name + ": " + (check.ok ? "OK" : "NAO COMPROVADO"));
             if (proof.proven !== true || proof.exposureClosed !== true) throw new Error();
             console.log("Versao ativa: " + proof.activeVersionId + "; SHA: " + proof.releaseSha);
-            if (process.env.RECOVERY_OPERATION === "recover_closed_audit") {
-              if (process.env.RECOVERY_APPROVED_SHA !== process.env.RECOVERY_TARGET_SHA) throw new Error();
-              const plan = planClosedRouteRecovery({baseline: proof, targetSha: process.env.RECOVERY_TARGET_SHA,
-                approvedPreviousSha: process.env.APPROVED_PREVIOUS_SHA, config: readRecoveryConfig()});
-              if (plan.deploymentAuthorized !== false) throw new Error();
-              console.log("Plano congelado verificado no SHA " + plan.targetSha +
-                "; rota, previews e cron desativados no plano. Nenhuma alteracao efetuada.");
+            if (receiptRequested) {
+              const receipt = buildClosedRouteAuditReceipt({
+                actualTargetSha: process.env.RECOVERY_TARGET_SHA, approvedTargetSha: process.env.RECOVERY_APPROVED_SHA,
+                approvedPreviousSha: process.env.APPROVED_PREVIOUS_SHA, baseline: proof, config: readRecoveryConfig(),
+              });
+              console.log("CLOSED_ROUTE_AUDIT_RECEIPT=" + JSON.stringify(receipt));
             }
             console.log("Auditoria parcial: nao comprova isolamento de escritores, esquema D1 ou prontidao de publicacao.");
           } catch {
@@ -252,7 +256,19 @@ jobs:
               jobs=api("/actions/runs/"+rid+"/attempts/"+str(r["run_attempt"])+"/jobs?per_page=100")["jobs"]
               matches=[j for j in jobs if j["name"]==job_name]
               assert len(matches)==1 and matches[0]["conclusion"]=="success",key+" job real nao comprovado"
-              steps={step["name"]:step["conclusion"] for step in matches[0]["steps"]}
+              job=matches[0]
+              if key=="D1_PROFILE_PROOF_RUN_ID":
+                  assert r.get("id")==int(rid) and type(r["run_attempt"]) is int and r["run_attempt"]>0,key+" run ou tentativa divergente"
+                  assert job.get("run_id")==int(rid) and job.get("head_sha")==target and job.get("status")=="completed",key+" identidade ou estado do job divergente"
+                  ordered=[]
+                  for name in required_steps:
+                      occurrences=[step for step in job["steps"] if step.get("name")==name]
+                      assert len(occurrences)==1,key+" etapa de prova ausente ou duplicada"
+                      step=occurrences[0]
+                      assert step.get("status")=="completed" and type(step.get("number")) is int and step["number"]>0,key+" etapa incompleta ou sem ordem confiavel"
+                      ordered.append(step["number"])
+                  assert all(a<b for a,b in zip(ordered,ordered[1:])),key+" ordem de prova divergente"
+              steps={step["name"]:step["conclusion"] for step in job["steps"]}
               assert all(steps.get(name)=="success" for name in required_steps),key+" etapa de prova ausente ou pulada"
               if readonly_guard is not None:
                   assert steps.get(readonly_guard)=="skipped",key+" nao corresponde ao modo somente leitura"
@@ -527,6 +543,11 @@ jobs:
               done
               echo "::error::Retomada nao comprovada."
               exit 1
+      - name: Conferir origem e shell oficiais no SHA aprovado
+        id: release_public_shell
+        if: ${{ inputs.audit_only == false && inputs.operation == 'resume' }}
+        timeout-minutes: 3
+        run: node scripts/verify-canonical-public-release.mjs "$TARGET_SHA" .
       - name: Executar smoke de producao obrigatorio
         id: release_smoke
         if: ${{ inputs.audit_only == false && inputs.operation == 'resume' }}
@@ -556,9 +577,11 @@ jobs:
         env:
           RELEASE_RESUME: ${{ steps.release_resume.outcome }}
           RELEASE_SMOKE: ${{ steps.release_smoke.outcome }}
+          RELEASE_PUBLIC_SHELL: ${{ steps.release_public_shell.outcome }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_RESUME" == "success" ]] || { echo "::error::Etapa obrigatoria release_resume nao concluida."; exit 1; }
+          [[ "$RELEASE_PUBLIC_SHELL" == "success" ]] || { echo "::error::Publicacao do shell oficial nao comprovada."; exit 1; }
           [[ "$RELEASE_SMOKE" == "success" ]] || { echo "::error::Smoke obrigatorio nao concluido."; exit 1; }
 
   promotion-required:

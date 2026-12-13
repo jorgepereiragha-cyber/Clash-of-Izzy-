@@ -60,22 +60,47 @@ async function getList(f,url,token,{requireInfo=false,dedupe="id",verifyAccount=
  if(firstInfo&&all.length!==firstInfo.total_count)throw Error("total_count divergente do obtido");
  return all;
 }
-export async function verifyClosedRouteBaseline({fetchImpl=fetch,accountId,token,expectedPreviousSha}={}){
+const PRODUCTION_D1="7e63af59-d9ff-4159-a9cf-b02e35b92605";
+function getCriticalBindingIds(bindings) {
+  const db=bindings.filter(x=>x?.name==="DB" || x?.type==="d1");
+  if(db.length!==1 || db[0].name!=="DB" || db[0].type!=="d1" ||
+    [db[0].database_id,db[0].id].filter(x=>x!==undefined).length===0 ||
+    [db[0].database_id,db[0].id].some(x=>x!==undefined && x!==PRODUCTION_D1))
+    throw Error("binding D1 de producao divergente");
+  const room=bindings.filter(x=>x?.name==="ELDORIA_ROOM" || x?.type==="durable_object_namespace");
+  if(room.length!==1 || room[0].name!=="ELDORIA_ROOM" ||
+    room[0].type!=="durable_object_namespace" || room[0].class_name!=="EldoriaRoom" ||
+    typeof room[0].namespace_id!=="string" || !/^[a-f0-9]{32}$/.test(room[0].namespace_id) ||
+    (room[0].script_name!==undefined && room[0].script_name!==SCRIPT) ||
+    (room[0].environment!==undefined && room[0].environment!=="production") ||
+    room[0].dispatch_namespace!==undefined) throw Error("namespace realtime de producao divergente");
+  return {d1Id:PRODUCTION_D1,roomId:room[0].namespace_id};
+}
+
+export async function verifyClosedRouteBaseline({fetchImpl=fetch,accountId,token,expectedPreviousSha,requireCriticalBindings=false,previousIdentity=null}={}){
   if(typeof expectedPreviousSha!=="string"||!SHA_RE.test(expectedPreviousSha))throw Error("SHA anterior aprovado invalido.");
   if(typeof accountId!=="string"||!/^[a-f0-9]{32}$/.test(accountId))throw Error("CLOUDFLARE_ACCOUNT_ID invalido.");
   if(typeof token!=="string"||!token||/\s/.test(token))throw Error("CLOUDFLARE_API_TOKEN ausente/invalido.");
   const checks=[];const run=async(n,fn,req=true)=>{try{checks.push({name:n,required:req,ok:true,detail:await fn()||"OK"});return true}catch(e){checks.push({name:n,required:req,ok:false,detail:String(e?.message||e).slice(0,135)});return false}};
   const base=`${API}/accounts/${accountId}/workers/scripts/${SCRIPT}`;
-  let activeVersionId=null,maintenance=null,releaseSha=null,cron=null,exposureClosed=false;
-  const depOk=await run("Deployment ativo unico a 100%",async()=>{
+  let activeVersionId=null,maintenance=null,releaseSha=null,cron=null,exposureClosed=false,criticalBindings=null;
+  let deployment=null;
+  async function readDeployment() {
     const rows=(await getJson(fetchImpl,base+"/deployments",token))?.deployments;
     if(!Array.isArray(rows)||!rows.length)throw Error("historico indisponivel");
     if(rows.some(r=>!validDate(r?.created_on)))throw Error("data de deployment invalida");
     const withTs=rows.map(r=>({r,ts:Date.parse(r.created_on)})).sort((a,b)=>a.ts-b.ts);
-    const latest=withTs[withTs.length-1].r;
-    if(withTs.filter(x=>x.ts===Date.parse(latest.created_on)).length!==1)throw Error("deployment ambiguo (mesmo timestamp)");
-    const v=latest.versions;if(!Array.isArray(v)||v.length!==1||v[0].percentage!==100)throw Error("versao unica a 100% nao comprovada");
-    if(typeof v[0]?.version_id!=="string"||!UUID_RE.test(v[0].version_id))throw Error("UUID invalido");activeVersionId=v[0].version_id;return "UUID "+activeVersionId;});
+    const {r:latest,ts}=withTs[withTs.length-1];
+    if(withTs.filter(x=>x.ts===ts).length!==1)throw Error("deployment ambiguo (mesmo timestamp)");
+    const v=latest.versions;if(!Array.isArray(v)||v.length!==1||v[0]?.percentage!==100)throw Error("versao unica a 100% nao comprovada");
+    if(typeof v[0].version_id!=="string"||!UUID_RE.test(v[0].version_id))throw Error("UUID da versao invalido");
+    if(requireCriticalBindings && (typeof latest.id!=="string"||!UUID_RE.test(latest.id)))throw Error("UUID do deployment invalido");
+    return {versionId:v[0].version_id, id:latest.id, ts};
+  }
+  const depOk=await run("Deployment ativo unico a 100%",async()=>{
+    deployment=await readDeployment();
+    activeVersionId=deployment.versionId;
+    return "UUID "+activeVersionId;});
   if(depOk)await run("Bindings (SHA/4X/comercio/manutencao)",async()=>{
     const bindings=(await getJson(fetchImpl,base+"/versions/"+activeVersionId,token))?.resources?.bindings;
     if(!Array.isArray(bindings))throw Error("bindings indisponiveis");
@@ -85,6 +110,11 @@ export async function verifyClosedRouteBaseline({fetchImpl=fetch,accountId,token
     if(m.get("CIVILIZATION_ENABLED")!=="true")throw Error("civilizacoes divergente");
     for(const k of COMMERCIAL_KEYS)if(m.get(k)!=="false")throw Error("comercio nao false: "+k);
     maintenance=m.get("PRODUCTION_MAINTENANCE_MODE");if(maintenance!=="true"&&maintenance!=="false")throw Error("manutencao nao observavel");
+    if(requireCriticalBindings) {
+      const watched=new Set(["ELDORIA_RELEASE_SHA","CIVILIZATION_ENABLED","PRODUCTION_MAINTENANCE_MODE",...GAMEPLAY_KEYS,...COMMERCIAL_KEYS]);
+      if(bindings.some(b=>watched.has(b?.name)&&b.type!=="plain_text"))throw Error("tipo divergente em binding obrigatorio");
+      criticalBindings=getCriticalBindingIds(bindings);
+    }
     return "SHA + 12 flags + comercio false + manutencao="+maintenance;});
   await run("Exposicao fechada (workers.dev + previews + dominios + rotas)",async()=>{
     const sub=await getJson(fetchImpl,base+"/subdomain",token);
@@ -102,7 +132,26 @@ export async function verifyClosedRouteBaseline({fetchImpl=fetch,accountId,token
     if(!Array.isArray(s?.schedules))throw Error("cron malformado/nao informado");
     for(const x of s.schedules){if(!x||typeof x.cron!=="string")throw Error("entrada de cron ausente ou nao string");if(!validCron(x.cron))throw Error("expressao cron invalida: "+x.cron);}
     cron=s.schedules.map(x=>x.cron);return JSON.stringify(cron);});
-  return{proven:checks.every(c=>c.ok||!c.required),checks,activeVersionId,releaseSha,maintenance,cron,exposureClosed};
+  if(requireCriticalBindings && depOk && previousIdentity)await run("Bindings verificados na versao anterior",async()=>{
+    const {versionId,sha,roomId}=previousIdentity;
+    if(typeof versionId!=="string" || !UUID_RE.test(versionId) ||
+      typeof sha!=="string" || !SHA_RE.test(sha) ||
+      typeof roomId!=="string" || !/^[a-f0-9]{32}$/.test(roomId))
+      throw Error("identidade anterior invalida");
+    const metadata=await getJson(fetchImpl,base+"/versions/"+versionId,token);
+    const bindings=metadata?.resources?.bindings;
+    if(!Array.isArray(bindings))throw Error("bindings anteriores indisponiveis");
+    const release=bindings.filter(b=>b?.name==="ELDORIA_RELEASE_SHA");
+    if(release.length!==1 || release[0].type!=="plain_text" || release[0].text!==sha)
+      throw Error("SHA anterior divergente");
+    if(getCriticalBindingIds(bindings).roomId!==roomId)throw Error("namespace anterior divergente");
+  });
+  if(requireCriticalBindings && depOk)await run("Deployment permaneceu estavel durante a leitura",async()=>{
+    const after=await readDeployment();
+    if(after.id!==deployment.id || after.versionId!==deployment.versionId || after.ts!==deployment.ts)
+      throw Error("deployment mudou durante a coleta");
+  });
+  return{proven:checks.every(c=>c.ok||!c.required),checks,activeVersionId,releaseSha,maintenance,cron,exposureClosed, ...(requireCriticalBindings ? {criticalBindings} : {})};
 }
 export function buildFrozenDeployVars({operation,targetSha,baseVars}){
   if(typeof targetSha!=="string"||!SHA_RE.test(targetSha))throw Error("target SHA invalido.");
@@ -126,4 +175,30 @@ export function assertQuiescentEvidence({confirmQuiescent,proof}){
 }
 export function assertNoConcurrentDeployment({beforeUuid,afterUuid}){
   if(typeof beforeUuid!=="string"||typeof afterUuid!=="string"||!UUID_RE.test(beforeUuid)||!UUID_RE.test(afterUuid)||beforeUuid!==afterUuid)throw Error("deployment mudou entre auditoria e instalacao.");return true;
+}
+
+
+// This attests only the observed closed installation. It does not open a route,
+// prove absence of external writers, or replace the separate runtime health gate.
+export async function verifyClosedFrozenInstallation({
+  fetchImpl=fetch, accountId, token, expectedTargetSha, expectedVersionId,
+  previousVersionId, expectedPreviousSha, expectedRoomId,
+}={}) {
+  if(typeof expectedVersionId!=="string" || !UUID_RE.test(expectedVersionId) ||
+    typeof previousVersionId!=="string" || !UUID_RE.test(previousVersionId) ||
+    previousVersionId.toLowerCase()===expectedVersionId.toLowerCase() ||
+    typeof expectedPreviousSha!=="string" || !SHA_RE.test(expectedPreviousSha) ||
+    expectedTargetSha===expectedPreviousSha ||
+    typeof expectedRoomId!=="string" || !/^[a-f0-9]{32}$/.test(expectedRoomId))
+    throw Error("versoes e namespace anteriores nao comprovados");
+  const observed=await verifyClosedRouteBaseline({fetchImpl,accountId,token,
+    expectedPreviousSha:expectedTargetSha,requireCriticalBindings:true,
+    previousIdentity:{versionId:previousVersionId,sha:expectedPreviousSha,roomId:expectedRoomId}});
+  if(!observed.proven || !observed.exposureClosed || observed.maintenance!=="true" ||
+    !Array.isArray(observed.cron) || observed.cron.length!==0 ||
+    observed.activeVersionId.toLowerCase()!==expectedVersionId.toLowerCase() ||
+    observed.criticalBindings.roomId!==expectedRoomId)
+    throw Error("instalacao fechada congelada nao comprovada");
+  return {proven:true, activeVersionId:observed.activeVersionId, releaseSha:observed.releaseSha,
+    criticalBindings:observed.criticalBindings};
 }

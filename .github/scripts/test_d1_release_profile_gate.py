@@ -98,11 +98,13 @@ class ProfileGate(unittest.TestCase):
             "Provar integridade referencial, preservacao e recuperacao dos registros",
             "Verificar limpeza e isolamento final do D1 descartavel",
         ]
-        run = {"status": "completed", "conclusion": "success", "head_sha": sha, "head_branch": "main",
+        run = {"id": 71, "status": "completed", "conclusion": "success", "head_sha": sha, "head_branch": "main",
                "head_repository": {"full_name": repo}, "event": "workflow_dispatch",
                "path": ".github/workflows/d1-release-profile-proof.yml@refs/heads/main", "run_attempt": 2}
-        job = {"name": "prove-d1-profile", "conclusion": "success",
-               "steps": [{"name": step, "conclusion": "success"} for step in expected]}
+        job = {"name": "prove-d1-profile", "conclusion": "success", "run_id": 71,
+               "head_sha": sha, "status": "completed",
+               "steps": [{"name": step, "conclusion": "success", "status": "completed", "number": number}
+                         for number, step in enumerate(expected, 1)]}
 
         def verify(run_data, jobs):
             def api(path):
@@ -123,6 +125,21 @@ class ProfileGate(unittest.TestCase):
                 verify(run, [{**job, "steps": steps}])
         with self.assertRaises(AssertionError):
             verify(run, [{**job, "steps": job["steps"][1:]}])
+        for override in ({"id": 72}, {"run_attempt": -1}, {"run_attempt": "2"}):
+            with self.subTest(run_override=override), self.assertRaises(AssertionError):
+                verify({**run, **override}, [job])
+        for override in ({"run_id": 72}, {"head_sha": "b"*40}, {"status": "in_progress"}):
+            with self.subTest(job_override=override), self.assertRaises(AssertionError):
+                verify(run, [{**job, **override}])
+        for steps in (
+            [{**job["steps"][0], "conclusion": "failure"}, *job["steps"]],
+            [{**job["steps"][0], "status": "in_progress"}, *job["steps"][1:]],
+            [{**job["steps"][0], "number": 2}, *job["steps"][1:]],
+            [{**job["steps"][0], "number": 8}, *job["steps"][1:]],
+            [{**job["steps"][0], "number": True}, *job["steps"][1:]],
+        ):
+            with self.subTest(steps=steps), self.assertRaises(AssertionError):
+                verify(run, [{**job, "steps": steps}])
 
 
 if __name__ == "__main__":
