@@ -8,7 +8,7 @@ const cases = [
   ["eldoria-4x-code-only-promotion.yml", "promotion-required", "promote", [
     ["Exigir publicacao efetiva", ["RELEASE_DEPLOY"]],
     ["Exigir verificacao da troca congelada", ["RELEASE_FROZEN"]],
-    ["Exigir verificacao da retomada", ["RELEASE_RESUME", "RELEASE_SMOKE"]],
+    ["Exigir verificacao da retomada", ["RELEASE_RESUME", "RELEASE_PUBLIC_SHELL", "RELEASE_SMOKE"]],
   ]],
   ["publicar-apk-android.yml", "release-required", "publicar", [
     ["Bloquear publicacao sem assinatura e verificacoes obrigatorias", ["RELEASE_SIGNED","RELEASE_VERIFIED","RELEASE_HEALTH","RELEASE_POLICY","RELEASE_SMOKE"]],
