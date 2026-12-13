@@ -73,28 +73,35 @@ test("P8: health reports maintenance without weakening existing checks", () => {
   assert.match(workerSource,/\}\},ready\?200:503\)/);
 });
 
-test("P8 realtime: existing socket can pong but paused room cannot mutate ticket storage", async()=>{
+test("P8 realtime: maintenance closes existing sockets, disables automatic pong and blocks ticket storage", async()=>{
   const {EldoriaRoom}=await import("../realtime-room.js");
   const writes=[];
-  const messages=[];
-  const socket={send:value=>messages.push(JSON.parse(value)),close(){}};
+  const messages=[], closes=[], autoResponses=[];
+  let listCalls=0;
+  const socket={send:value=>messages.push(JSON.parse(value)),close:(...args)=>closes.push(args)};
   const storage={
-    list:async()=>new Map([["expired",{expiresAt:1}]]),
+    list:async()=>{listCalls++;return new Map([["expired",{expiresAt:1}]]);},
     delete:async key=>writes.push(["delete",key]),
     setAlarm:async at=>writes.push(["setAlarm",at]),
     put:async()=>assert.fail("unexpected ticket write"),
     transaction:async()=>assert.fail("unexpected ticket consume")
   };
   const env={...preview};
-  const room=new EldoriaRoom({storage,getWebSockets:()=>[socket]},env);
+  const room=new EldoriaRoom({storage,getWebSockets:()=>[socket],setWebSocketAutoResponse:(...args)=>autoResponses.push(args)},env);
   await room.alarm();
   await room.alarm();
   const blocked=await room.fetch(new Request(origin+"/ticket",{method:"POST",headers:{"X-COI-Player-Id":"izzy_"+"a".repeat(32)}}));
   assert.equal(blocked.status,503);
-  await room.webSocketMessage(socket,'{"type":"ping"}');
-  assert.equal(messages.at(-1).type,"pong");
+  await room.webSocketMessage(socket,'{"type":"ping","nonce":1}');
+  assert.deepEqual(messages,[],"a paused room must never acknowledge application liveness");
+  assert.ok(closes.length>0,"existing sockets receive maintenance close");
+  assert.ok(closes.every(([code])=>code===1012),"maintenance uses 1012, not a transient internal error");
+  assert.ok(autoResponses.length>0);
+  assert.ok(autoResponses.every(args=>args.length===0),"hibernation auto-pong must be disabled");
+  assert.equal(listCalls,0,"maintenance must not scan ticket storage");
   assert.deepEqual(writes,[]);
   env.PREVIEW_DEPLOYMENT_MAINTENANCE_MODE="false";
   await room.alarm();
+  assert.equal(listCalls,1);
   assert.deepEqual(writes,[["delete","expired"]]);
 });

@@ -19,10 +19,12 @@ test("CI keeps running main validations while cancelling superseded PR revisions
   // Never allow wildcard branches; this workflow performs local validation only.
   const audited = new Set(["main", "goat23/avancar-tudo", "goat23/qa-quatro-melhorias", "release/integracao-oficial-20261128",
     "feat/eldoria-expedition-overflow-20261129", "feat/eldoria-production-promotion-draft-20261130", "perf/eldoria-mobile-light-profile-20261129", "fix/eldoria-free-apk-release-20261201", "fix/eldoria-reconcile-official-distribution-20261130",
-    "qa/capacity-evidence-guard-886", "ret/qa-integracao-artes-1211"]);
+    "qa/capacity-evidence-guard-886", "ret/qa-integracao-artes-1211", "qa/release-fail-closed-ff36ca7"]);
   assert.ok(pushBranches.every(branch => audited.has(branch)),
     "only explicitly audited branches may trigger push CI");
   assert.ok(pushBranches.includes("release/integracao-oficial-20261128"));
+  assert.ok(pushBranches.includes("qa/release-fail-closed-ff36ca7"), "the exact isolated release candidate must run full CI");
+  assert.ok(pushBranches.every(branch => !/[?*\[\]!]/.test(branch)), "no wildcard CI branches");
   assert.match(source, /Forensic diagnostic of production account endpoint \(read-only\)\n\s+if: github\.event_name == 'pull_request'/);
   assert.match(source, /Read-only production smoke test \(informational\)\n\s+if: github\.event_name == 'pull_request'/);
   assert.doesNotMatch(source, /\bd1 migrations apply[^\n]*--remote/);
