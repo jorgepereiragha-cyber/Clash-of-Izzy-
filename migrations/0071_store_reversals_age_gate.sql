@@ -49,6 +49,15 @@ SELECT id,player_id,kingdom_id,product_kind,product_id,product_name,price_brl,cu
    mp_checkout_url,mp_payment_status,mp_checkout_lock,mp_checkout_lock_expires_at,
    price_snapshot
 FROM purchase_requests;
+-- Transferir o maior ID historico antes do DROP, na mesma transacao.
+-- A tabela nova pode estar vazia; nao depender de MAX(id) dos sobreviventes.
+INSERT INTO sqlite_sequence(name,seq)
+SELECT 'purchase_requests_new', seq FROM sqlite_sequence
+WHERE name='purchase_requests'
+  AND NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='purchase_requests_new');
+UPDATE sqlite_sequence
+SET seq=MAX(seq, COALESCE((SELECT seq FROM sqlite_sequence WHERE name='purchase_requests'),0))
+WHERE name='purchase_requests_new';
 DROP TABLE purchase_requests;
 ALTER TABLE purchase_requests_new RENAME TO purchase_requests;
 CREATE INDEX IF NOT EXISTS idx_purchase_requests_status_created
@@ -100,6 +109,15 @@ SELECT id,player_id,tier,amount_cents,request_key,external_reference,idempotency
    mp_order_id,mp_checkout_url,mp_payment_status,lock_token,lock_expires_at,
    status,created_at,confirmed_at
 FROM support_orders;
+-- Transferir o maior ID historico antes do DROP, na mesma transacao.
+-- A tabela nova pode estar vazia; nao depender de MAX(id) dos sobreviventes.
+INSERT INTO sqlite_sequence(name,seq)
+SELECT 'support_orders_new', seq FROM sqlite_sequence
+WHERE name='support_orders'
+  AND NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='support_orders_new');
+UPDATE sqlite_sequence
+SET seq=MAX(seq, COALESCE((SELECT seq FROM sqlite_sequence WHERE name='support_orders'),0))
+WHERE name='support_orders_new';
 DROP TABLE support_orders;
 ALTER TABLE support_orders_new RENAME TO support_orders;
 CREATE INDEX IF NOT EXISTS idx_support_orders_paid ON support_orders(status,confirmed_at);
