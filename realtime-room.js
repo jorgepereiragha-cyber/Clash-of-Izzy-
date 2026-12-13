@@ -157,7 +157,12 @@ export class EldoriaRoom {
       return;
     }
     if (packet?.type === "ping") {
-      socket.send(JSON.stringify({ type: "pong", at: Date.now() }));
+      if (packet.nonce !== undefined && (!Number.isSafeInteger(packet.nonce) || packet.nonce <= 0)) {
+        socket.send(JSON.stringify({ type: "error", code: "invalid_nonce" }));
+        return;
+      }
+      // Preserve the legacy heartbeat; only a handled application ping echoes its nonce.
+      socket.send(JSON.stringify({ type: "pong", at: Date.now(), ...(packet.nonce === undefined ? {} : { nonce: packet.nonce }) }));
       return;
     }
     socket.send(JSON.stringify({ type: "error", code: "unsupported_message" }));

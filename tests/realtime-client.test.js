@@ -249,7 +249,7 @@ test("heartbeat pong keeps connection alive; missing pong reconnects and refresh
   await flushMicrotasks();const socket=env.sockets[0];socket.readyState=1;socket.listeners.get("open")();assert.equal(refresh,1);
   timers.fire(ms => ms >= 27000 && ms <= 33000);
   assert.equal(timers.has(10000),true);
-  socket.listeners.get("message")({data:'{"type":"pong"}'});
+  socket.listeners.get("message")({data:'{"type":"pong","nonce":1}'});
   assert.equal(timers.has(10000),false);
   timers.fire(ms => ms >= 27000 && ms <= 33000);
   assert.equal(socket.closed,false);
@@ -311,4 +311,31 @@ test("ticket backpressure survives background and online events without early re
   time+=61000;timers.fire(ms=>ms>=59500&&ms<=60000);await flushMicrotasks();
   assert.equal(calls,2);assert.equal(env.sockets.length,1);
  }finally{env.stop();assert.equal(timers.size(),0);}
+});
+
+test("automatic or stale pong cannot mask a zombie connection", async () => {
+  const timers=manualTimers();
+  const env=mockPresenceEnvironment(async()=>validTicketResponse(),undefined,{timers});
+  try {
+    await flushMicrotasks();
+    const socket=env.sockets[0], sent=[];
+    socket.send=value=>sent.push(JSON.parse(value));
+    socket.readyState=1;
+    socket.listeners.get("open")();
+    timers.fire(ms=>ms>=27000&&ms<=33000);
+    assert.deepEqual(sent,[{type:"ping",nonce:1}]);
+    socket.listeners.get("message")({data:'{"type":"pong"}'});
+    socket.listeners.get("message")({data:'{"type":"pong","nonce":2}'});
+    assert.equal(timers.has(10000),true);
+    socket.listeners.get("message")({data:'{"type":"pong","nonce":1}'});
+    assert.equal(timers.has(10000),false);
+    timers.fire(ms=>ms>=27000&&ms<=33000);
+    assert.deepEqual(sent[1],{type:"ping",nonce:2});
+    socket.listeners.get("message")({data:'{"type":"pong","nonce":1}'});
+    socket.listeners.get("message")({data:'{"type":"pong"}'});
+    assert.equal(timers.has(10000),true);
+    timers.fire(10000);
+    assert.equal(socket.closed,true);
+    assert.match(env.status.textContent,/sem resposta/);
+  } finally { env.stop(); assert.equal(timers.size(),0); }
 });

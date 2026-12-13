@@ -273,3 +273,20 @@ test("maintenance beginning during ticket consumption blocks the handshake", asy
   assert.equal((await response.json()).code, "GAME_MAINTENANCE");
   assert.equal(fake.entries.has("realtime-ticket:" + ticket), false);
 });
+
+test("application heartbeat echoes only a valid nonce and is rejected in maintenance", async () => {
+  const sent=[], closed=[];
+  const socket={send:value=>sent.push(JSON.parse(value)),close:(...args)=>closed.push(args)};
+  const fake=roomContext([socket]);
+  const env={ENVIRONMENT:"production",PRODUCTION_MAINTENANCE_MODE:"false"};
+  const room=new EldoriaRoom(fake.ctx,env);
+  await room.webSocketMessage(socket,JSON.stringify({type:"ping",nonce:7}));
+  assert.equal(sent[0].type,"pong");
+  assert.equal(sent[0].nonce,7);
+  await room.webSocketMessage(socket,JSON.stringify({type:"ping",nonce:-1}));
+  assert.deepEqual(sent[1],{type:"error",code:"invalid_nonce"});
+  env.PRODUCTION_MAINTENANCE_MODE="true";
+  await room.webSocketMessage(socket,JSON.stringify({type:"ping",nonce:8}));
+  assert.equal(sent.length,2);
+  assert.deepEqual(closed,[[1012,"Game maintenance"]]);
+});

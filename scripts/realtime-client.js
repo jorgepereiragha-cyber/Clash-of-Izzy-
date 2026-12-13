@@ -39,7 +39,7 @@ export function readRealtimePacket(raw) {
       return { type: "presence", online: packet.online };
     }
     if (packet?.type === "connected") return { type: "connected" };
-    if (packet?.type === "pong") return { type: "pong" };
+    if (packet?.type === "pong") return { type: "pong", nonce: Number.isSafeInteger(packet.nonce) && packet.nonce > 0 ? packet.nonce : null };
     if (packet?.type === "world_changed") return { type: "world_changed" };
   } catch {}
   return null;
@@ -202,6 +202,9 @@ export function startRealtimePresence({
         (room === null ? "" : "?room=" + room);
       const client = new WebSocketImpl(address, ["coi-eldoria", "coi-ticket." + ticket]);
       socket = client;
+      // Per-connection sequence: only a matching application-handler reply proves liveness.
+      let heartbeatSequence = 0;
+      let expectedPong = null;
       deadlineTimer = timers.setTimeout(() => {
         if (socket === client) connectionFailed("Tempo real: conexão expirou; reconectando.");
       }, 15000);
@@ -221,7 +224,9 @@ export function startRealtimePresence({
           pongTimer = timers.setTimeout(() => {
             if (socket === client) connectionFailed("Tempo real sem resposta; reconectando.");
           }, PONG_TIMEOUT_MS);
-          try { client.send(JSON.stringify({ type: "ping" })); }
+          expectedPong = ++heartbeatSequence;
+          // A nonce-bearing ping cannot match the exact hibernation auto-response.
+          try { client.send(JSON.stringify({ type: "ping", nonce: expectedPong })); }
           catch { connectionFailed("Falha no sinal de atividade; reconectando."); }
         }, realtimeHeartbeatDelay());
         // Invalidations may have been missed during the disconnect.
@@ -231,7 +236,10 @@ export function startRealtimePresence({
         if (socket !== client) return;
         const packet = readRealtimePacket(event.data);
         if (packet?.type === "pong") {
-          if (pongTimer !== null) { clearPongDeadline(); attempts = 0; }
+          if (pongTimer !== null && expectedPong !== null && packet.nonce === expectedPong) {
+            expectedPong = null;
+            clearPongDeadline(); attempts = 0;
+          }
           return;
         }
         if (packet?.type === "world_changed") { onWorldChanged(); return; }
