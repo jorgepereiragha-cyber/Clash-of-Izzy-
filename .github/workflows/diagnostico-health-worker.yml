@@ -23,7 +23,23 @@ jobs:
         run: |
           set -euo pipefail
           url="https://clash-of-izzy.jorgepereiragha.workers.dev/api/health"
-          status="$(curl --silent --show-error --max-time 20 --max-redirs 0 -H 'Cache-Control: no-cache' -H 'Accept: application/json' -o "$RUNNER_TEMP/coi-health.json" -w '%{http_code}' "$url")"
+          if ! status="$(curl --silent --show-error --max-time 20 --max-redirs 0 -H 'Cache-Control: no-cache' -H 'Accept: application/json' -o "$RUNNER_TEMP/coi-health.json" -w '%{http_code}' "$url")"; then
+            echo 'PUBLIC_HEALTH_STATUS=000'
+            echo 'PUBLIC_HEALTH_READY=false'
+            echo '::warning::Nao foi possivel consultar o health publico.'
+            exit 1
+          fi
+          if [[ ! "$status" =~ ^[1-5][0-9]{2}$ ]]; then
+            echo 'PUBLIC_HEALTH_READY=false'
+            exit 1
+          fi
+          echo "PUBLIC_HEALTH_STATUS=$status"
+          if [[ "$status" != "200" ]]; then
+            echo 'PUBLIC_HEALTH_READY=false'
+            echo '::warning::Resposta HTTP nao comprova prontidao; o corpo nao sera exibido.'
+            [[ "$status" == "404" ]] && exit 0
+            exit 1
+          fi
           HTTP_STATUS="$status" python3 - <<'PY'
           import json, os, re, pathlib
           path = os.path.join(os.environ["RUNNER_TEMP"], "coi-health.json")
@@ -33,6 +49,7 @@ jobs:
               if not isinstance(data, dict):
                   raise ValueError("not a JSON object")
           except (ValueError, OSError):
+              print("PUBLIC_HEALTH_READY=false")
               raise SystemExit("Worker nao retornou objeto JSON; nenhum dado privado exibido.")
           checks = data.get("checks") if isinstance(data.get("checks"), dict) else {}
           safe_checks = {key: checks.get(key) is True for key in ("database", "session", "schema")}
@@ -77,11 +94,19 @@ jobs:
               and all(safe_checks.values()) and missing_count == 0
               and ("missingTriggers" not in data or missing_trigger_count == 0)
           )
+          android_ready = (
+              ready and data.get("maintenance") is False
+              and all(v=="true" for v in gameplay_states.values())
+              and all(v=="true" for v in schema_states.values())
+              and all(v=="true" for v in commercial_states.values())
+              and valid_sha and sha == os.environ.get("GITHUB_SHA")
+          )
+          print("PUBLIC_HEALTH_READY=" + ("true" if android_ready else "false"))
           print(json.dumps({
               "httpStatus": os.environ["HTTP_STATUS"],
               "ok": data.get("ok") is True,
               "baseReadyForAndroid": ready,
-              "readyForAndroid": ready and all(v=="true" for v in gameplay_states.values()) and all(v=="true" for v in schema_states.values()) and valid_sha and sha == os.environ.get("GITHUB_SHA"),
+              "readyForAndroid": android_ready,
               "gameplayReadinessContainer": "object" if isinstance(gameplay,dict) else state(data,"gameplayReadiness"),
               "gameplayReadinessStates": gameplay_states,
               "gameplaySchemaStates": schema_states,
@@ -99,13 +124,13 @@ jobs:
               "missingTriggersCount": missing_trigger_count,
               "checkedOutSha": os.environ.get("GITHUB_SHA", "")
           }, sort_keys=True))
-          if not ready or not all(v=="true" for v in gameplay_states.values()) or not all(v=="true" for v in schema_states.values()) or not valid_sha or sha != os.environ.get("GITHUB_SHA"):
+          if not android_ready:
               print("::warning::Backend ainda nao atende aos requisitos do APK oficial. Nenhuma migracao/deploy executado. Candidatos do catalogo nao comprovam historico D1 nem SHA publicado.")
           PY
       - name: Inventariar deployments e versões do Worker sem alterações
-        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+        if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
         env:
-          RAW_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RAW_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_READ_TOKEN }}
           ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         shell: bash
         run: |
@@ -122,12 +147,39 @@ jobs:
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self,*args,**kwargs): raise RuntimeError("Redirect recusado")
           opener=urllib.request.build_opener(NoRedirect())
-          base="https://api.cloudflare.com/client/v4/accounts/"+account+"/workers/scripts/clash-of-izzy"
-          def get(path):
-              req=urllib.request.Request(base+path,method="GET",headers={"Authorization":"Bearer "+token,"Accept":"application/json"})
+          account_base="https://api.cloudflare.com/client/v4/accounts/"+account+"/workers"
+          base=account_base+"/scripts/clash-of-izzy"
+          def get_url(url):
+              req=urllib.request.Request(url,method="GET",headers={"Authorization":"Bearer "+token,"Accept":"application/json"})
               with opener.open(req,timeout=20) as response: payload=json.load(response)
               if payload.get("success") is not True: raise RuntimeError("Cloudflare nao confirmou consulta")
               return payload["result"]
+          def get(path):
+              return get_url(base+path)
+          # A 404 from the public host does not establish that the route is disabled.
+          # Query account and script metadata independently; do not print arbitrary
+          # responses, account identifiers, token material or infer absence from 403.
+          def route_probe(label, url, summarize):
+              try:
+                  result=get_url(url)
+                  if not isinstance(result,dict): raise ValueError("unexpected result")
+                  report=summarize(result)
+              except urllib.error.HTTPError as exc:
+                  report={"state":"unverified","httpStatus":exc.code}
+              except (urllib.error.URLError,TimeoutError,ValueError,RuntimeError,KeyError,TypeError):
+                  report={"state":"unverified"}
+              print(label+"="+json.dumps(report,sort_keys=True))
+          def account_route(result):
+              value=result.get("subdomain")
+              if not isinstance(value,str) or not re.fullmatch(r"[a-z0-9-]{1,63}",value): return {"state":"unverified"}
+              return {"state":"verified","matchesExpected":value=="jorgepereiragha"}
+          def script_route(result):
+              enabled=result.get("enabled")
+              previews=result.get("previews_enabled")
+              if type(enabled) is not bool: return {"state":"unverified"}
+              return {"state":"verified","enabled":enabled,"previewsEnabled":previews if type(previews) is bool else None}
+          route_probe("WORKERS_ACCOUNT_SUBDOMAIN",account_base+"/subdomain",account_route)
+          route_probe("WORKER_SCRIPT_SUBDOMAIN",base+"/subdomain",script_route)
           def uuid(value): return value if isinstance(value,str) and re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}",value) else None
           def timestamp(value): return value if isinstance(value,str) and re.fullmatch(r"[0-9TZ:.+\-]{10,40}",value) else None
           rows=get("/deployments").get("deployments",[])
@@ -150,7 +202,7 @@ jobs:
           if len(newest)!=1: raise SystemExit("Deployment mais recente ambiguo")
           active=newest[0]
           print("LATEST_WORKER_DEPLOYMENT="+json.dumps(active,sort_keys=True))
-          allowed=set("GAME_4X_SYSTEMS_ENABLED CITY_SPECIAL_BUILDINGS_ENABLED PRODUCTION_CANONICAL_WORLD_ENABLED PRODUCTION_WORLD_COORDINATES_VERIFIED PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED PRODUCTION_MONSTER_HUNTS_ENABLED PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED PRODUCTION_GATHERING_5M_ENABLED PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED WORLD_REALTIME_INVALIDATION_ENABLED COMMERCIAL_SALES_ENABLED MP_PAYMENTS_ENABLED LEVEL_PACKS_ENABLED LEVEL_PACKS_PUBLIC_ENABLED NUBANK_PIX_ENABLED ELDORIA_RELEASE_SHA".split())
+          allowed=set("GAME_4X_SYSTEMS_ENABLED CITY_SPECIAL_BUILDINGS_ENABLED PRODUCTION_CANONICAL_WORLD_ENABLED PRODUCTION_WORLD_COORDINATES_VERIFIED PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED PRODUCTION_MONSTER_HUNTS_ENABLED PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED PRODUCTION_GATHERING_5M_ENABLED PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED WORLD_REALTIME_INVALIDATION_ENABLED COMMERCIAL_SALES_ENABLED MP_PAYMENTS_ENABLED LEVEL_PACKS_ENABLED LEVEL_PACKS_PUBLIC_ENABLED NUBANK_PIX_ENABLED PRODUCTION_MAINTENANCE_MODE ELDORIA_RELEASE_SHA".split())
           for version in active["versions"]:
               vid=version["versionId"]
               if not vid: continue

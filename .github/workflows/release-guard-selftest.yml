@@ -1,0 +1,48 @@
+name: Release guard selftest (offline)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  guard-selftest:
+    name: guard-selftest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "22"
+      - name: Test offline D1 profile comparator
+        run: python3 -B -m unittest discover -s .github/scripts -p test_audit_d1_profile.py -v
+      - name: Test the isolated D1 preflight (offline only)
+        run: python3 -B -m unittest discover -s .github/scripts -p test_d1_disposable_preflight.py -v
+      - name: Exercise actual release guards and exact APK/server identity
+        run: |
+          set -euo pipefail
+          node --test tests/release-fail-closed.test.mjs tests/android-release-readiness.test.js tests/android-qa-apk-digest.test.mjs tests/production-smoke-network-diagnostics.test.js tests/realtime-room.test.js tests/realtime-client.test.js tests/service-worker-cache.test.js tests/sw-release-cutover.test.mjs tests/world-map-visual-quality.test.js tests/containment-evidence-seal.test.mjs tests/containment-authority.test.mjs tests/auditoria-falhas-idiotas.test.js tests/ci-main-concurrency.test.js tests/deployment-maintenance.test.js tests/candidate-native-compile.test.mjs tests/android-official-history-gate.test.mjs
+      - name: Prove synthetic HTTP 404 is rejected
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { runProductionSmokeTests } from './scripts/production-smoke.js';
+          let requests = 0;
+          await assert.rejects(runProductionSmokeTests({
+            baseUrl: 'https://example.invalid',
+            fetchImpl: async (url) => {
+              requests++;
+              assert.equal(new URL(url).hostname, 'example.invalid');
+              assert.equal(new URL(url).pathname, '/api/health');
+              return new Response('fixture only', { status: 404 });
+            },
+          }), /API de saúde respondeu HTTP 404/);
+          assert.equal(requests, 1);
+          console.log('PASS: simulated HTTP 404 was rejected; no live service contacted.');
+          JS

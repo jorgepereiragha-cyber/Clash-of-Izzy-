@@ -63,6 +63,8 @@ jobs:
       EXPECTED_ELDORIA_SHA: ${{ github.sha }}
       QA_APPROVED_SOURCE_SHA: ${{ inputs.approved_source_sha }}
       QA_APPROVED_APK_SHA256: ${{ inputs.approved_apk_sha256 }}
+      OFFICIAL_200_CERT_SHA256: ${{ vars.ANDROID_OFFICIAL_200_CERT_SHA256 }}
+      OFFICIAL_200_APK_SHA256: ${{ vars.ANDROID_OFFICIAL_200_APK_SHA256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -114,7 +116,10 @@ jobs:
           done
           cert="$(printf "%s" "$ANDROID_RELEASE_CERT_SHA256" | tr -d ":" | tr "[:upper:]" "[:lower:]")"
           [[ "$cert" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Configure a variavel ANDROID_RELEASE_CERT_SHA256 (fingerprint SHA-256 do certificado)."; exit 1; }
-          echo "Credenciais presentes; o certificado ainda sera validado no APK assinado."
+          historical_cert="$(printf '%s' "$OFFICIAL_200_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$historical_cert" =~ ^[0-9a-f]{64}$ && "$OFFICIAL_200_APK_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Referencia historica oficial 2.0.0 ausente ou invalida; nao usar certificado debug."; exit 1; }
+          [[ "$cert" == "$historical_cert" ]] || { echo "::error::Pin atual diverge do certificado oficial 2.0.0."; exit 1; }
+          echo "Credenciais presentes; referencia historica e pin conferidos; certificado ainda sera validado na chave e no APK."
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -166,6 +171,7 @@ jobs:
           STORE_PASS: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
           SIGNING_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          CERT_PIN: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
           test -n "$KEYSTORE_B64" && test -n "$STORE_PASS" && test -n "$SIGNING_ALIAS" && test -n "$KEY_PASS" || {
@@ -184,8 +190,14 @@ jobs:
           fi
           unset encoded
           chmod 600 "$RUNNER_TEMP/clash-izzy-release.jks"
+          keytool -certreq -alias "$SIGNING_ALIAS" -keystore "$RUNNER_TEMP/clash-izzy-release.jks" -storepass "$STORE_PASS" -keypass "$KEY_PASS" -file "$RUNNER_TEMP/clash-izzy-release.csr" >/dev/null
+          rm -f "$RUNNER_TEMP/clash-izzy-release.csr"
+          key_cert="$(keytool -exportcert -alias "$SIGNING_ALIAS" -keystore "$RUNNER_TEMP/clash-izzy-release.jks" -storepass "$STORE_PASS" | sha256sum | cut -d' ' -f1)"
+          expected="$(printf '%s' "$CERT_PIN" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$key_cert" == "$expected" ]] || { echo "::error::Certificado da chave diverge da referencia oficial; nao compilar."; exit 1; }
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/clash-izzy-release.jks" >> "$GITHUB_ENV"
       - name: Compilar release assinada
+        id: release_signed
         working-directory: android-sideload
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
@@ -193,6 +205,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: gradle --no-daemon assembleRelease
       - name: Verificar assinatura, tamanho e SHA-256
+        id: release_verified
         shell: bash
         env:
           CERT_PIN: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
@@ -220,10 +233,34 @@ jobs:
           (cd "$RUNNER_TEMP" && sha256sum -c clash-of-izzy-android.apk.sha256)
           echo "APK SHA-256: $(cut -d' ' -f1 "$RUNNER_TEMP/clash-of-izzy-android.apk.sha256")" >> "$GITHUB_STEP_SUMMARY"
       - name: Revalidar backend imediatamente antes de disponibilizar APK
+        id: release_health
         run: node scripts/check-android-release-server.mjs
       - name: Revalidar politica de distribuicao imediatamente antes de liberar APK
+        id: release_policy
         run: node scripts/check-commercial-store.mjs "$RELEASE_MODE"
+      - name: Executar smoke de producao obrigatorio
+        id: release_smoke
+        timeout-minutes: 5
+        env:
+          WORKER_BASE_URL: https://clash-of-izzy.jorgepereiragha.workers.dev
+        run: node scripts/production-smoke.js
+      - name: Bloquear publicacao sem assinatura e verificacoes obrigatorias
+        shell: bash
+        env:
+          RELEASE_SIGNED: ${{ steps.release_signed.outcome }}
+          RELEASE_VERIFIED: ${{ steps.release_verified.outcome }}
+          RELEASE_HEALTH: ${{ steps.release_health.outcome }}
+          RELEASE_POLICY: ${{ steps.release_policy.outcome }}
+          RELEASE_SMOKE: ${{ steps.release_smoke.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SIGNED" == "success" ]] || { echo "::error::Etapa obrigatoria release_signed nao concluida."; exit 1; }
+          [[ "$RELEASE_VERIFIED" == "success" ]] || { echo "::error::Etapa obrigatoria release_verified nao concluida."; exit 1; }
+          [[ "$RELEASE_HEALTH" == "success" ]] || { echo "::error::Etapa obrigatoria release_health nao concluida."; exit 1; }
+          [[ "$RELEASE_POLICY" == "success" ]] || { echo "::error::Etapa obrigatoria release_policy nao concluida."; exit 1; }
+          [[ "$RELEASE_SMOKE" == "success" ]] || { echo "::error::Smoke obrigatorio nao concluido."; exit 1; }
       - name: Publicar release oficial com APK e checksum
+        id: release_published
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -255,3 +292,38 @@ jobs:
       - name: Remover chave privada do runner
         if: always()
         run: rm -f "$RUNNER_TEMP/clash-izzy-release.jks"
+      - name: Confirmar etapas obrigatorias da release
+        if: ${{ always() }}
+        shell: bash
+        env:
+          RELEASE_SIGNED: ${{ steps.release_signed.outcome }}
+          RELEASE_VERIFIED: ${{ steps.release_verified.outcome }}
+          RELEASE_HEALTH: ${{ steps.release_health.outcome }}
+          RELEASE_POLICY: ${{ steps.release_policy.outcome }}
+          RELEASE_SMOKE: ${{ steps.release_smoke.outcome }}
+          RELEASE_PUBLISHED: ${{ steps.release_published.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SIGNED" == "success" ]] || { echo "::error::Etapa obrigatoria release_signed nao concluida."; exit 1; }
+          [[ "$RELEASE_VERIFIED" == "success" ]] || { echo "::error::Etapa obrigatoria release_verified nao concluida."; exit 1; }
+          [[ "$RELEASE_HEALTH" == "success" ]] || { echo "::error::Etapa obrigatoria release_health nao concluida."; exit 1; }
+          [[ "$RELEASE_POLICY" == "success" ]] || { echo "::error::Etapa obrigatoria release_policy nao concluida."; exit 1; }
+          [[ "$RELEASE_SMOKE" == "success" ]] || { echo "::error::Smoke obrigatorio nao concluido."; exit 1; }
+          [[ "$RELEASE_PUBLISHED" == "success" ]] || { echo "::error::Etapa obrigatoria release_published nao concluida."; exit 1; }
+
+  release-required:
+    name: Exigir conclusao efetiva do fluxo public
+    needs: publicar
+    if: ${{ always() }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Reprovar job obrigatorio ignorado ou malsucedido
+        shell: bash
+        env:
+          RELEASE_JOB_RESULT: ${{ needs.publicar.result }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == 'refs/heads/main' ]] || { echo '::error::Fluxo de release requer main.'; exit 1; }
+          [[ "$RELEASE_JOB_RESULT" == 'success' ]] || { echo "::error::Job obrigatorio nao concluido: $RELEASE_JOB_RESULT"; exit 1; }

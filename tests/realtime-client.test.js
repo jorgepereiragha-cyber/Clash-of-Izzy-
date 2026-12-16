@@ -43,7 +43,7 @@ test("ticket request uses same-origin POST and Bearer, and rejects malformed tic
     token: "valid", fetchImpl: async () => new Response('{"error":"missing"}', { status: 503 })
   }));
   assert.deepEqual(await requestRealtimeTicket({ token: "valid", fetchImpl: async () =>
-    new Response(JSON.stringify({ ticket: expectedTicket, room: 7 }), { status: 201 })
+    new Response(JSON.stringify({ ticket: expectedTicket, room: 7 }), { status: 201, headers: {"Content-Type":"application/json"} })
   }), { ticket: expectedTicket, room: 7 });
   await assert.rejects(requestRealtimeTicket({ token: "valid", fetchImpl: async () =>
     new Response(JSON.stringify({ ticket: expectedTicket, room: 8 }), { status: 201 })
@@ -209,8 +209,9 @@ test("socket error closes the faulty connection and ignores late errors from old
   const first=client.sockets[0];
   assert.ok(first);
   first.listeners.get("error")();
-  assert.equal(first.closed,true);
-  assert.match(client.status.textContent,/tentando reconectar/);
+  assert.equal(first.closed,false);
+  assert.match(client.status.textContent,/aguardando encerramento/);
+  first.listeners.get("close")({code:1006});
   client.documentRef.hidden=true;
   client.documentRef.emit("visibilitychange");
   client.documentRef.hidden=false;
@@ -221,7 +222,7 @@ test("socket error closes the faulty connection and ignores late errors from old
   second.listeners.get("open")();
   const status=client.status.textContent;
   first.listeners.get("error")();
-  first.listeners.get("close")();
+  first.listeners.get("close")({code:4002});
   assert.equal(client.status.textContent,status);
   assert.equal(second.closed,false);
  }finally{client.stop();}
@@ -249,7 +250,7 @@ test("heartbeat pong keeps connection alive; missing pong reconnects and refresh
   await flushMicrotasks();const socket=env.sockets[0];socket.readyState=1;socket.listeners.get("open")();assert.equal(refresh,1);
   timers.fire(ms => ms >= 27000 && ms <= 33000);
   assert.equal(timers.has(10000),true);
-  socket.listeners.get("message")({data:'{"type":"pong"}'});
+  socket.listeners.get("message")({data:'{"type":"pong","nonce":1}'});
   assert.equal(timers.has(10000),false);
   timers.fire(ms => ms >= 27000 && ms <= 33000);
   assert.equal(socket.closed,false);
@@ -276,10 +277,14 @@ test("prolonged transient outage retries after staggered cooldown without reload
   assert.equal(calls,7);assert.equal(env.sockets.length,1);
  }finally{env.stop();assert.equal(timers.size(),0);}
 });
-test("rejected session stops automatic retries until explicit resume",async()=>{
+test("rejected session stops automatic retries until credential changes",async()=>{
  const timers=manualTimers();let calls=0;
  const env=mockPresenceEnvironment(async()=>{calls++;return new Response("denied",{status:401});},undefined,{timers});
- try{await flushMicrotasks();assert.equal(calls,1);assert.equal(timers.size(),0);assert.match(env.status.textContent,/Sessão não autorizada/);}
+ try{
+  await flushMicrotasks();assert.equal(calls,1);assert.equal(timers.size(),0);assert.match(env.status.textContent,/Sessão não autorizada/);
+  env.windowRef.emit("online"); env.documentRef.emit("visibilitychange"); await flushMicrotasks();assert.equal(calls,1);
+  env.windowRef.localStorage={getItem:()=>"new-session"};env.windowRef.emit("online");await flushMicrotasks();assert.equal(calls,2);
+ }
  finally{env.stop();}
 });
 
@@ -311,4 +316,94 @@ test("ticket backpressure survives background and online events without early re
   time+=61000;timers.fire(ms=>ms>=59500&&ms<=60000);await flushMicrotasks();
   assert.equal(calls,2);assert.equal(env.sockets.length,1);
  }finally{env.stop();assert.equal(timers.size(),0);}
+});
+
+test("automatic or stale pong cannot mask a zombie connection", async () => {
+  const timers=manualTimers();
+  const env=mockPresenceEnvironment(async()=>validTicketResponse(),undefined,{timers});
+  try {
+    await flushMicrotasks();
+    const socket=env.sockets[0], sent=[];
+    socket.send=value=>sent.push(JSON.parse(value));
+    socket.readyState=1;
+    socket.listeners.get("open")();
+    timers.fire(ms=>ms>=27000&&ms<=33000);
+    assert.deepEqual(sent,[{type:"ping",nonce:1}]);
+    socket.listeners.get("message")({data:'{"type":"pong"}'});
+    socket.listeners.get("message")({data:'{"type":"pong","nonce":2}'});
+    assert.equal(timers.has(10000),true);
+    socket.listeners.get("message")({data:'{"type":"pong","nonce":1}'});
+    assert.equal(timers.has(10000),false);
+    timers.fire(ms=>ms>=27000&&ms<=33000);
+    assert.deepEqual(sent[1],{type:"ping",nonce:2});
+    socket.listeners.get("message")({data:'{"type":"pong","nonce":1}'});
+    socket.listeners.get("message")({data:'{"type":"pong"}'});
+    assert.equal(timers.has(10000),true);
+    timers.fire(10000);
+    assert.equal(socket.closed,true);
+    assert.match(env.status.textContent,/sem resposta/);
+  } finally { env.stop(); assert.equal(timers.size(),0); }
+});
+
+test("ticket HTTP responses distinguish incompatible clients, Access HTML and transient failures", async () => {
+  const request = (status, body, headers={}) => requestRealtimeTicket({
+    token:"test-token",fetchImpl:async()=>new Response(body,{status,headers})
+  });
+  await assert.rejects(request(403,'{"code":"CLIENT_INCOMPATIBLE"}',{"Content-Type":"application/json"}),/client-incompatible/);
+  await assert.rejects(request(403,'<html>Access</html>',{"Content-Type":"text/html"}),/access-denied/);
+  await assert.rejects(request(403,'{"code":"CLIENT_INCOMPATIBLE"}',{"Content-Type":"text/html"}),/access-denied/);
+  await assert.rejects(request(403,'{',{"Content-Type":"application/json"}),/access-denied/);
+  await assert.rejects(request(403,'{}',{"Content-Type":"application/json"}),/access-denied/);
+  await assert.rejects(request(401,'denied'),/session-rejected/);
+  await assert.rejects(request(404,'not found'),/protocol-rejected/);
+  await assert.rejects(request(201,'<html>Login</html>',{"Content-Type":"text/html"}),/protocol-rejected/);
+  await assert.rejects(request(502,'unavailable',{"Retry-After":"5"}),e=>e.message==="ticket-unavailable"&&e.retryAfter==="5");
+});
+
+test("terminal close codes persist across network and WebView resume", async () => {
+  for (const [code,message] of [[1008,/negado/],[4002,/Atualize/],[4003,/negado/],[4999,/incompatível/],[1000,/encerrado/]]) {
+    const timers=manualTimers();let calls=0;
+    const env=mockPresenceEnvironment(async()=>{calls++;return validTicketResponse();},undefined,{timers});
+    try {
+      await flushMicrotasks();const socket=env.sockets[0];
+      socket.listeners.get("error")();
+      socket.listeners.get("close")({code});
+      assert.match(env.status.textContent,message);
+      env.windowRef.emit("online");env.documentRef.hidden=true;env.documentRef.emit("visibilitychange");
+      env.documentRef.hidden=false;env.documentRef.emit("visibilitychange");env.windowRef.emit("pageshow",{persisted:true});
+      await flushMicrotasks();assert.equal(calls,1);assert.equal(timers.size(),0);
+    } finally {env.stop();}
+  }
+});
+
+test("expired WebSocket session requires a different credential", async () => {
+  const timers=manualTimers();let calls=0;
+  const env=mockPresenceEnvironment(async()=>{calls++;return validTicketResponse();},undefined,{timers});
+  try {
+    await flushMicrotasks();env.sockets[0].listeners.get("close")({code:4001});
+    env.windowRef.emit("online");await flushMicrotasks();assert.equal(calls,1);assert.equal(timers.size(),0);
+    env.windowRef.localStorage={getItem:()=>"renewed-session"};env.windowRef.emit("online");await flushMicrotasks();
+    assert.equal(calls,2);assert.equal(env.sockets.length,2);
+  } finally {env.stop();}
+});
+
+test("maintenance close delays reconnect even after visibility and online events", async () => {
+  const timers=manualTimers();let calls=0;let time=1000;
+  const env=mockPresenceEnvironment(async()=>{calls++;return validTicketResponse();},undefined,{timers,now:()=>time});
+  try {
+    await flushMicrotasks();env.sockets[0].listeners.get("close")({code:1012});
+    assert.match(env.status.textContent,/manutenção/);
+    env.documentRef.hidden=true;env.documentRef.emit("visibilitychange");env.documentRef.hidden=false;env.documentRef.emit("visibilitychange");env.windowRef.emit("online");
+    assert.equal(calls,1);
+    time+=62000;timers.fire(ms=>ms>=60500&&ms<=61000);await flushMicrotasks();assert.equal(calls,2);
+  } finally {env.stop();}
+});
+
+test("socket error without close falls back to bounded recovery", async () => {
+  const timers=manualTimers();const env=mockPresenceEnvironment(async()=>validTicketResponse(),undefined,{timers});
+  try {
+    await flushMicrotasks();const socket=env.sockets[0];socket.listeners.get("error")();
+    assert.equal(socket.closed,false);timers.fire(1000);assert.equal(socket.closed,true);
+    assert.match(env.status.textContent,/tentando reconectar/);
+  } finally {env.stop();}
 });

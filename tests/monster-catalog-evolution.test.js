@@ -182,7 +182,6 @@ test("12 canônicas com retrato próprio por espécie — disponivel, nenhuma em
     (await readdir(new URL("../assets/art/monsters/", import.meta.url))).sort(),
     [
       "README.md",
-      "ash-wolf.webp",
       "izzy-fera-juizo-chefe.webp",
       "izzy-lobo-cinzas-anciao.webp",
       "izzy-lobo-cinzas-retrato.webp",

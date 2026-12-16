@@ -47,7 +47,7 @@ export function checkBetaIsolation(beta, production, { requireProvisioned = fals
 
   expect(production?.name === "clash-of-izzy" && prod?.database_name === "clash-of-izzy-db",
     "A referencia de producao mudou; interrompa a operacao");
-  expect(preview?.database_name === "izzy-preview-17112026", "A referencia de Preview mudou");
+  expect(preview?.database_name === "izzy-preview-16122026", "A referencia de Preview mudou");
   expect(prodId && previewId && prodId !== previewId, "IDs de producao/Preview invalidos");
   expect(beta?.name === "clash-of-izzy-beta" && beta?.main === "worker.js",
     "Worker beta ou entrypoint incorreto");

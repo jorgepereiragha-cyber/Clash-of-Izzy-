@@ -49,8 +49,68 @@ SELECT id,player_id,kingdom_id,product_kind,product_id,product_name,price_brl,cu
    mp_checkout_url,mp_payment_status,mp_checkout_lock,mp_checkout_lock_expires_at,
    price_snapshot
 FROM purchase_requests;
+-- Transferir o maior ID historico antes do DROP, na mesma transacao.
+-- A tabela nova pode estar vazia; nao depender de MAX(id) dos sobreviventes.
+INSERT INTO sqlite_sequence(name,seq)
+SELECT 'purchase_requests_new', seq FROM sqlite_sequence
+WHERE name='purchase_requests'
+  AND NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='purchase_requests_new');
+UPDATE sqlite_sequence
+SET seq=MAX(seq, COALESCE((SELECT seq FROM sqlite_sequence WHERE name='purchase_requests'),0))
+WHERE name='purchase_requests_new';
+CREATE TABLE _migration_0071_mercadopago_orders AS SELECT source."order_id", source."request_id", source."external_reference", source."amount_cents", source."currency", source."status", source."status_detail", source."payment_ids_json", source."created_at", source."fulfilled_at" FROM mercadopago_orders AS source;
+DROP TABLE mercadopago_orders;
+CREATE TABLE _migration_0071_master_bonus_claims AS SELECT source."request_id", source."kingdom_id", source."granted_at" FROM master_bonus_claims AS source;
+DROP TABLE master_bonus_claims;
+-- O Preview gratuito nunca executou a 0042. Materialize somente a tabela
+-- canonica vazia quando ela nao existir, sem aplicar a migracao comercial
+-- inteira ou alterar seu historico. Se existir, copie seus registros antes
+-- de recriar o vinculo com a nova purchase_requests.
+CREATE TABLE IF NOT EXISTS level_pack_claims (
+  request_id INTEGER PRIMARY KEY REFERENCES purchase_requests(id) ON DELETE RESTRICT,
+  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE RESTRICT,
+  pack_level INTEGER NOT NULL CHECK(pack_level IN (10,20,30,40,50,60,70,80)),
+  granted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (kingdom_id,pack_level)
+);
+CREATE TABLE _migration_0071_level_pack_claims AS SELECT source."request_id", source."kingdom_id", source."pack_level", source."granted_at" FROM level_pack_claims AS source;
+DROP TABLE level_pack_claims;
 DROP TABLE purchase_requests;
 ALTER TABLE purchase_requests_new RENAME TO purchase_requests;
+CREATE TABLE mercadopago_orders (
+  order_id TEXT PRIMARY KEY,
+  request_id INTEGER NOT NULL UNIQUE REFERENCES purchase_requests(id) ON DELETE RESTRICT,
+  external_reference TEXT NOT NULL UNIQUE,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  currency TEXT NOT NULL CHECK (currency = 'BRL'),
+  status TEXT NOT NULL,
+  status_detail TEXT,
+  payment_ids_json TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  fulfilled_at TEXT
+);
+INSERT INTO mercadopago_orders ("order_id", "request_id", "external_reference", "amount_cents", "currency", "status", "status_detail", "payment_ids_json", "created_at", "fulfilled_at") SELECT "order_id", "request_id", "external_reference", "amount_cents", "currency", "status", "status_detail", "payment_ids_json", "created_at", "fulfilled_at" FROM _migration_0071_mercadopago_orders;
+CREATE INDEX idx_mercadopago_orders_request
+  ON mercadopago_orders(request_id, created_at DESC);
+DROP TABLE _migration_0071_mercadopago_orders;
+CREATE TABLE master_bonus_claims(
+ request_id INTEGER NOT NULL UNIQUE REFERENCES purchase_requests(id),
+ kingdom_id INTEGER NOT NULL UNIQUE REFERENCES kingdoms(id) ON DELETE CASCADE,
+ granted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+INSERT INTO master_bonus_claims ("request_id", "kingdom_id", "granted_at") SELECT "request_id", "kingdom_id", "granted_at" FROM _migration_0071_master_bonus_claims;
+
+DROP TABLE _migration_0071_master_bonus_claims;
+CREATE TABLE level_pack_claims (
+  request_id INTEGER PRIMARY KEY REFERENCES purchase_requests(id) ON DELETE RESTRICT,
+  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE RESTRICT,
+  pack_level INTEGER NOT NULL CHECK(pack_level IN (10,20,30,40,50,60,70,80)),
+  granted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (kingdom_id,pack_level)
+);
+INSERT INTO level_pack_claims ("request_id", "kingdom_id", "pack_level", "granted_at") SELECT "request_id", "kingdom_id", "pack_level", "granted_at" FROM _migration_0071_level_pack_claims;
+CREATE INDEX idx_level_pack_claims_kingdom ON level_pack_claims(kingdom_id,pack_level);
+DROP TABLE _migration_0071_level_pack_claims;
 CREATE INDEX IF NOT EXISTS idx_purchase_requests_status_created
   ON purchase_requests(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_purchase_requests_player_created
@@ -100,6 +160,15 @@ SELECT id,player_id,tier,amount_cents,request_key,external_reference,idempotency
    mp_order_id,mp_checkout_url,mp_payment_status,lock_token,lock_expires_at,
    status,created_at,confirmed_at
 FROM support_orders;
+-- Transferir o maior ID historico antes do DROP, na mesma transacao.
+-- A tabela nova pode estar vazia; nao depender de MAX(id) dos sobreviventes.
+INSERT INTO sqlite_sequence(name,seq)
+SELECT 'support_orders_new', seq FROM sqlite_sequence
+WHERE name='support_orders'
+  AND NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='support_orders_new');
+UPDATE sqlite_sequence
+SET seq=MAX(seq, COALESCE((SELECT seq FROM sqlite_sequence WHERE name='support_orders'),0))
+WHERE name='support_orders_new';
 DROP TABLE support_orders;
 ALTER TABLE support_orders_new RENAME TO support_orders;
 CREATE INDEX IF NOT EXISTS idx_support_orders_paid ON support_orders(status,confirmed_at);

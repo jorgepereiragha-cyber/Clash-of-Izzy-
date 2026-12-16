@@ -28,12 +28,23 @@ test("portal isolado redireciona a raiz para a propaganda, sem abrir o jogo", as
 
 test("portal isolado só publica os arquivos essenciais de marketing",async()=>{
   const env=mockEnv();
-  const allow=["/portal","/portal.html","/apoie","/apoie.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/royal-king.webp","/assets/art/izzy-banner-site-oficial.webp","/assets/art/izzy-banner-site-oficial-leve.webp","/assets/art/izzy-banner-site-por-do-sol.webp","/assets/art/izzy-banner-site-por-do-sol-leve.webp","/assets/art/heroes/izzy-arthelion-aurendal.webp","/assets/art/heroes/izzy-meridran-astrolume.webp","/assets/art/heroes/izzy-kharzun-ventobravo.webp"];
+  const allow=["/portal","/portal.html","/favicon.svg","/styles/coi-theme.css","/assets/brand/royal-king.webp","/assets/art/izzy-banner-site-oficial.webp","/assets/art/izzy-banner-site-oficial-leve.webp","/assets/art/izzy-banner-site-por-do-sol.webp","/assets/art/izzy-banner-site-por-do-sol-leve.webp","/assets/art/heroes/izzy-arthelion-aurendal.webp","/assets/art/heroes/izzy-meridran-astrolume.webp","/assets/art/heroes/izzy-kharzun-ventobravo.webp"];
   for(const path of allow){
     const response=await portalWorker.fetch(req(path),env);
     assert.equal(response.status,200,path);
   }
   assert.deepEqual(env.served,allow);
+});
+
+test("links antigos de apoio redirecionam ao portal sem propagar pedido", async()=>{
+  const env=mockEnv();
+  for(const path of ["/apoie", "/apoie.html"]){
+    const response=await portalWorker.fetch(req(path+"?pacote=antigo&utm_source=old"),env);
+    assert.equal(response.status,302);
+    assert.equal(response.headers.get("location"),"https://promocao.example/portal.html");
+    assert.equal(response.headers.get("cache-control"),"no-store");
+  }
+  assert.deepEqual(env.served,[]);
 });
 
 test("links diretos de jogo, API, loja e PWA não são entregues pelo portal público",async()=>{
@@ -111,7 +122,7 @@ test("identidade oficial usa banner pintado responsivo sem ativar download inexi
   assert.doesNotMatch(publicHtml,/shot-placeholder|feature-card|gallery-grid/);
   assert.doesNotMatch(publicHtml,/<details|share-row|id="share-portal"|href="\/apoie\.html"/);
   assert.doesNotMatch(publicHtml,/id="checksum-link"|id="download-retry"|id="release-status-link"/);
-  // Único link da página: contato por WhatsApp para compras diretas.
+  // Único link da página: contato oficial por WhatsApp.
   assert.deepEqual([...publicHtml.matchAll(/<a[^>]*href="([^"]+)"/g)].map(m=>m[1].split("?")[0]),
     ["https://wa.me/5547996531437"]);
   assert.ok(publicHtml.indexOf("<h1>") < publicHtml.indexOf('id="download-apk"'));

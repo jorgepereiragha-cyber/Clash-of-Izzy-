@@ -42,7 +42,7 @@ test("a entrada pública não carrega a navegação interna do jogo", async () =
   assert.doesNotMatch(index, /navigation\.(?:js|css)/);
   assert.match(index, /<h1>Clash of Izzy Oficial<\/h1>/);
   // Raiz e portal compartilham o corpo: jogo apenas no APK, site só para
-  // download do APK e contato por WhatsApp para compras diretas.
+  // download do APK e contato oficial por WhatsApp.
   const rootBody = index.split("<body>")[1];
   assert.equal(rootBody, (await read("portal.html")).split("<body>")[1]);
 });
@@ -122,9 +122,9 @@ test("site de download: nome oficial, botão sem href falso e links oficiais", a
     assert.match(html, /<a class="download-btn" id="download-apk" aria-disabled="true" tabindex="-1">Baixar APK Android<\/a>/, page);
     assert.match(html, /O APK oficial ainda não está disponível\./, page);
     assert.doesNotMatch(html, /Jogar no navegador|kingdom\.html|chatgpt|inteligência artificial/i, page);
-    assert.match(html, /Jogo ativo apenas no APK Android/, page);
+    assert.doesNotMatch(html, /Jogo ativo apenas no APK Android|compras diretas/i, page);
     assert.match(html, /id="whatsapp-compras" href="https:\/\/wa\.me\/5547996531437\?text=[^"]+"/, page);
-    assert.match(html, /Nenhuma cobrança é feita nesta página\./, page);
+    assert.match(html, /Não há vendas nem cobranças nesta página\./, page);
     // Artes oficiais izzy-* (sem texto de marca antiga) e alt com nome oficial.
     assert.match(html, /assets\/art\/izzy-banner-site-oficial\.webp/, page);
     assert.match(html, /alt="Clash of Izzy Oficial: castelo dourado ao amanhecer, com heróis e um dragão sobre o reino\."/, page);

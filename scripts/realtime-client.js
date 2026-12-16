@@ -39,7 +39,7 @@ export function readRealtimePacket(raw) {
       return { type: "presence", online: packet.online };
     }
     if (packet?.type === "connected") return { type: "connected" };
-    if (packet?.type === "pong") return { type: "pong" };
+    if (packet?.type === "pong") return { type: "pong", nonce: Number.isSafeInteger(packet.nonce) && packet.nonce > 0 ? packet.nonce : null };
     if (packet?.type === "world_changed") return { type: "world_changed" };
   } catch {}
   return null;
@@ -52,6 +52,14 @@ export function realtimeRetryAfterMs(value, now = Date.now()) {
   const delay = /^\d+$/.test(raw) ? Number(raw) * 1000 :
     /^[A-Za-z]{3}, /.test(raw) ? Date.parse(raw) - now : NaN;
   return Number.isFinite(delay) && delay > 0 ? Math.min(delay, 86400000) : 0;
+}
+
+function ticketError(message, response) {
+  const error = new Error(message);
+  if (response && (response.status === 429 || response.status >= 500)) {
+    error.retryAfter = response.headers.get("Retry-After");
+  }
+  return error;
 }
 
 export async function requestRealtimeTicket({ token, fetchImpl = fetch, signal } = {}) {
@@ -68,15 +76,22 @@ export async function requestRealtimeTicket({ token, fetchImpl = fetch, signal }
     },
     signal
   });
-  if (response.status === 401 || response.status === 403) throw new Error("session-rejected");
-  if (response.status !== 201) {
-    const error = new Error("ticket-unavailable");
-    if (response.status === 429 || response.status === 503) {
-      error.retryAfter = response.headers.get("Retry-After");
+  const jsonType = /^application\/json(?:\s*;|$)/i.test(response.headers.get("Content-Type") || "");
+  if (response.status === 401) throw ticketError("session-rejected");
+  if (response.status === 403) {
+    let code;
+    if (jsonType) {
+      try { code = (await response.json())?.code; } catch {}
     }
-    throw error;
+    throw ticketError(code === "CLIENT_INCOMPATIBLE" ? "client-incompatible" : "access-denied");
   }
-  const data = await response.json();
+  if (response.status === 429 || (response.status >= 500 && response.status <= 599)) {
+    throw ticketError("ticket-unavailable", response);
+  }
+  if (response.status !== 201 || !jsonType || response.redirected) throw ticketError("protocol-rejected");
+  let data;
+  try { data = await response.json(); } catch { throw ticketError("protocol-rejected"); }
+  if (!data || typeof data !== "object") throw ticketError("protocol-rejected");
   if (!TICKET_PATTERN.test(String(data.ticket || ""))) throw new Error("invalid-ticket");
   const room = data.room === undefined ? null : data.room;
   if (room !== null && (!Number.isSafeInteger(room) || room < 0 || room >= 8)) {
@@ -105,6 +120,14 @@ export function startRealtimePresence({
   let deadlineTimer = null;
   let pongTimer = null;
   let retryNotBefore = 0;
+  let terminal = null;
+  const terminalMessages = {
+    "session-rejected": "Sessão não autorizada para o tempo real; entre na conta novamente.",
+    "client-incompatible": "Atualize o aplicativo para usar o tempo real.",
+    "access-denied": "Acesso ao tempo real negado.",
+    "protocol-rejected": "Tempo real indisponível: resposta incompatível.",
+    "normal-close": "Tempo real encerrado."
+  };
   const update = message => { status.textContent = message; };
 
   function clearTimers() {
@@ -145,8 +168,14 @@ export function startRealtimePresence({
     }
   }
 
+  function stopUntilAuthorized(kind, token) {
+    terminal = { kind, token: kind === "session-rejected" ? token : null };
+    disconnect();
+    update(terminalMessages[kind]);
+  }
+
   function retry() {
-    if (!active || documentRef.hidden || !windowRef.navigator.onLine) return;
+    if (terminal || !active || documentRef.hidden || !windowRef.navigator.onLine) return;
     if (reconnectTimer !== null) return;
     // A prolonged outage must not require a page reload; stagger recovery across clients.
     if (attempts >= MAX_RETRIES) {
@@ -184,6 +213,16 @@ export function startRealtimePresence({
         if (token) break;
       } catch {}
     }
+    if (terminal) {
+      // Resuming the WebView or changing network does not revoke a terminal denial.
+      // A rejected session may recover only after a real change of credential.
+      if (terminal.kind !== "session-rejected" || !token || token === terminal.token) {
+        update(terminalMessages[terminal.kind]);
+        return;
+      }
+      terminal = null;
+      attempts = 0;
+    }
     if (!token) {
       update("Entre na conta para usar o tempo real.");
       return;
@@ -202,11 +241,15 @@ export function startRealtimePresence({
         (room === null ? "" : "?room=" + room);
       const client = new WebSocketImpl(address, ["coi-eldoria", "coi-ticket." + ticket]);
       socket = client;
+      // Per-connection sequence: only a matching application-handler reply proves liveness.
+      let heartbeatSequence = 0;
+      let expectedPong = null;
+      let awaitingClose = false;
       deadlineTimer = timers.setTimeout(() => {
         if (socket === client) connectionFailed("Tempo real: conexão expirou; reconectando.");
       }, 15000);
       client.addEventListener("open", () => {
-        if (!active || socket !== client) return;
+        if (!active || socket !== client || awaitingClose) return;
         clearDeadline();
         clearPongDeadline();
         update("Tempo real conectado; aguardando presença.");
@@ -221,17 +264,22 @@ export function startRealtimePresence({
           pongTimer = timers.setTimeout(() => {
             if (socket === client) connectionFailed("Tempo real sem resposta; reconectando.");
           }, PONG_TIMEOUT_MS);
-          try { client.send(JSON.stringify({ type: "ping" })); }
+          expectedPong = ++heartbeatSequence;
+          // A nonce-bearing ping cannot match the exact hibernation auto-response.
+          try { client.send(JSON.stringify({ type: "ping", nonce: expectedPong })); }
           catch { connectionFailed("Falha no sinal de atividade; reconectando."); }
         }, realtimeHeartbeatDelay());
         // Invalidations may have been missed during the disconnect.
         onWorldChanged();
       });
       client.addEventListener("message", event => {
-        if (socket !== client) return;
+        if (socket !== client || awaitingClose) return;
         const packet = readRealtimePacket(event.data);
         if (packet?.type === "pong") {
-          if (pongTimer !== null) { clearPongDeadline(); attempts = 0; }
+          if (pongTimer !== null && expectedPong !== null && packet.nonce === expectedPong) {
+            expectedPong = null;
+            clearPongDeadline(); attempts = 0;
+          }
           return;
         }
         if (packet?.type === "world_changed") { onWorldChanged(); return; }
@@ -239,24 +287,42 @@ export function startRealtimePresence({
           update("Presença na sala: " + packet.online + " conexões");
         }
       });
-      client.addEventListener("close", () => {
+      client.addEventListener("close", event => {
         if (socket !== client) return;
         socket = null;
         clearTimers();
-        update("Tempo real desconectado.");
-        retry();
+        switch (event?.code) {
+          case 1008:
+          case 4003: stopUntilAuthorized("access-denied", token); return;
+          case 4001: stopUntilAuthorized("session-rejected", token); return;
+          case 4002: stopUntilAuthorized("client-incompatible", token); return;
+          case 1000: stopUntilAuthorized("normal-close", token); return;
+          case 1012:
+            retryNotBefore = Math.max(retryNotBefore, now() + RECOVERY_COOLDOWN_MS + realtimeRetryDelay(1));
+            update("Tempo real em manutenção; aguarde.");
+            retry(); return;
+          case 1006:
+          case 1011:
+          case 1013:
+            update("Tempo real desconectado.");
+            retry(); return;
+          default: stopUntilAuthorized("protocol-rejected", token); return;
+        }
       });
       client.addEventListener("error", () => {
-        // A delayed error from a replaced socket must not change the new session.
-        if (!active || socket !== client) return;
-        disconnect();
-        update("Falha na conexão em tempo real; tentando reconectar.");
-        retry();
+        if (!active || socket !== client || awaitingClose) return;
+        // Browsers may emit error before close. Preserve the terminal close code.
+        awaitingClose = true;
+        clearTimers();
+        update("Falha na conexão em tempo real; aguardando encerramento.");
+        deadlineTimer = timers.setTimeout(() => {
+          if (socket === client) connectionFailed("Falha na conexão em tempo real; tentando reconectar.");
+        }, 1000);
       });
     } catch (error) {
       if (pendingTicketController === controller && active && !controller.signal.aborted) {
-        if (error?.message === "session-rejected") {
-          update("Sessão não autorizada para o tempo real; entre na conta novamente.");
+        if (Object.prototype.hasOwnProperty.call(terminalMessages, error?.message)) {
+          stopUntilAuthorized(error.message, token);
         } else {
           const retryAfter = realtimeRetryAfterMs(error?.retryAfter, now());
           if (retryAfter > 0) {
@@ -280,7 +346,7 @@ export function startRealtimePresence({
     else { attempts = 0; connect(); }
   };
   const online = () => { attempts = 0; connect(); };
-  const offline = () => { attempts = 0; disconnect(); update("Tempo real offline."); };
+  const offline = () => { attempts = 0; disconnect(); update(terminal ? terminalMessages[terminal.kind] : "Tempo real offline."); };
   const pagehide = () => { active = false; disconnect(); };
   const pageshow = event => {
     // A bfcache restores the same JS realm after pagehide: resume explicitly.
