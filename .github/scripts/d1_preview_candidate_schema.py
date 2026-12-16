@@ -143,7 +143,24 @@ def strip_preview_baseline_extra(history):
     require_preview_baseline_extra(history)
     return [name for name in history if name not in PREVIEW_BASELINE_EXTRA]
 
-def stage_config(folder, db):
+EMPTY_PREVIEW_SQL = (
+    "SELECT COUNT(*) AS objects FROM sqlite_master WHERE NOT "
+    "(type='table' AND name='_cf_KV' COLLATE BINARY AND tbl_name='_cf_KV' COLLATE BINARY)"
+)
+pre.ALLOWED.add(EMPTY_PREVIEW_SQL)
+
+
+def require_empty_preview(db, query):
+    """Require a new database, not a partial migration or a previously used ledger."""
+    free.require((db.get("binding"), db.get("database_id"), db.get("database_name")) ==
+                 ("PREVIEW_DB", recovery.TARGETS["preview"][2], "izzy-preview-16122026"),
+                 "Unexpected Preview database")
+    result = query(EMPTY_PREVIEW_SQL)
+    free.require(result == [{"objects": 0}] and type(result[0]["objects"]) is int,
+                 "Preview bootstrap requires a pristine database")
+
+
+def stage_config(folder, db, *, baseline_only=False):
     """Stage exactly the reviewed Preview migration set — free baseline
     0001-0053, Preview extension 0057, candidate profile — into a fresh
     directory and generate a Wrangler config pointing at it. Production
@@ -154,7 +171,15 @@ def stage_config(folder, db):
     free.require(db["database_id"] == recovery.TARGETS["preview"][2] and db["binding"] == "PREVIEW_DB",
             "Only Preview binding authorized")
     profile = checkout_profile()
-    staged_files = [*pre.BASELINE, *recovery.FILES, *free.FILES, *PREVIEW_BASELINE_EXTRA, *profile]
+    staged_files = [*pre.BASELINE, *recovery.FILES, *free.FILES, *PREVIEW_BASELINE_EXTRA]
+    if baseline_only:
+        # An empty DB must receive 0057 directly after 0053. A single
+        # alphabetical apply would put 0054_hero_summon_pity in between.
+        free.require(len(staged_files) == 54 and staged_files == sorted(set(staged_files)),
+                     "Unexpected bootstrap migration order")
+        require_preview_baseline_extra(staged_files)
+    else:
+        staged_files.extend(profile)
     staged = folder / "migrations"
     staged.mkdir(parents=True)
     for name in staged_files:
