@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import d1_release_profile_gate as g
+import d1_disposable_preflight as blank_preflight
 
 ROW = {"type": "table", "name": "players", "tbl_name": "players",
        "sql": "CREATE TABLE players(id INTEGER PRIMARY KEY)"}
@@ -70,9 +71,13 @@ class ProfileGate(unittest.TestCase):
                         "manifest": TARGET}
             path.write_text(json.dumps(contents))
             self.assertEqual(g.load_target(path), TARGET)
-            path.write_text(json.dumps({**contents, "disposable_db_uuid": g.PRODUCTION_UUID}))
-            with self.assertRaises(ValueError):
-                g.load_target(path)
+            self.assertEqual(g.DISPOSABLE_NAME, "clash-of-izzy-ensaio")
+            self.assertNotEqual(g.DISPOSABLE_UUID, blank_preflight.UUID)
+            for invalid in (g.PRODUCTION_UUID, blank_preflight.UUID,
+                            "00000000-0000-4000-8000-000000000001"):
+                with self.subTest(uuid=invalid), self.assertRaises(ValueError):
+                    path.write_text(json.dumps({**contents, "disposable_db_uuid": invalid}))
+                    g.load_target(path)
 
     def test_reader_refuses_unknown_paths_and_sql_without_network(self):
         with patch.object(g.urllib.request, "build_opener") as opener:
