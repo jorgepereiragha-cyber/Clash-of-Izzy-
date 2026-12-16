@@ -109,6 +109,12 @@
           </select>
         </label>
       </div>
+      <p class="shop-currency-note">Use ouro e diamantes do reino para trocar por itens. Aqui não há cobrança em reais.</p>
+      <details class="shop-castles" id="shop-castles" hidden>
+        <summary>Prévia dos seis castelos</summary>
+        <p>Explore os visuais da coleção. As skins ainda não estão à venda.</p>
+        <div class="shop-gallery" id="shop-gallery"></div>
+      </details>
       <div id="official-products" class="market-grid compact-grid">
         <p class="empty-state">Carregando catálogo…</p>
       </div>
@@ -140,6 +146,24 @@
   </main>
   <script src="/scripts/pwa-runtime.js" defer></script>
   <script src="/market.js" type="module"></script>
+  <script type="module">
+    import { CASTLE_SKIN_PREVIEWS } from "/scripts/city-faction-styles.js";
+    const gallery = document.getElementById("shop-gallery");
+    const castles = CASTLE_SKIN_PREVIEWS.filter(skin => skin.kind === "paga");
+    for (const skin of castles) {
+      const card = document.createElement("figure");
+      const art = document.createElement("img");
+      art.loading = "lazy";
+      art.decoding = "async";
+      art.alt = skin.visual;
+      art.src = skin.art;
+      const label = document.createElement("figcaption");
+      label.textContent = skin.name;
+      card.append(art, label);
+      gallery.append(card);
+    }
+    document.getElementById("shop-castles").hidden = castles.length !== 6;
+  </script>
   <script type="module">
     // Vitrine VIP rica somente leitura: a view completa vem de
     // GET /api/vip-showcase (purchaseAvailable:false) e o renderizador

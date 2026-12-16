@@ -79,6 +79,7 @@ jobs:
           python3 -E -B .github/scripts/d1_free_production_0047_0053.py --self-test
           python3 -E -B .github/scripts/test_d1_preview_bootstrap.py
           python3 -E -B .github/scripts/test_d1_922_rehearsal.py
+          python3 -E -B .github/scripts/test_d1_game_profile.py
       - name: Validate service worker
         id: service_worker
         run: node --check sw.js

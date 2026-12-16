@@ -22,3 +22,11 @@ O plano all reproduz em memória as 20 migrações ausentes para verificar integ
 As migrações 0057, 0062 e 0073 transferem o maior ID histórico antes de descartar a tabela anterior. O ensaio verifica tabelas nunca usadas, uso normal, último ID removido e exclusão de todas as linhas. Também compara os campos anteriores nas duas contas sintéticas, os saldos, as tropas, o correio, a caça, os equipamentos, o livro de recursos e os pedidos. Verifica as chaves estrangeiras e a integridade a cada etapa e compara esquema, sequências e registros após restauração local.
 
 Não reaplicar arquivos em ambientes que já os registraram. Revisar a mudança dos três hashes e separar o D1 de ensaio preenchido do descartável vazio exigido pelo pré-voo. A existência de um marcador de recuperação não prova restauração remota. A promoção continua dependendo de revisão independente, autorização do ambiente, isolamento dos escritores e prova remota autenticada no SHA correto. Este ensaio não altera o fluxo de promoção.
+
+## Perfil proposto para revisão
+
+O arquivo `.github/release/d1-production-profile.json` descreve o alvo da proposta gratuita, com as 55 entradas observadas e as 15 alterações do ensaio local. Ele contém 263 definições explícitas. O teste compara os nomes ordenados e o SQL normalizado com o banco recriado em SQLite. A lista não deve ser gravada em d1_migrations. A migração 0061 exige a aprovação comercial prevista para esse arquivo mesmo com a promoção inativa.
+
+Execute `python3 -B .github/scripts/test_d1_game_profile.py` na raiz com Python 3.12 e Node 22.24 ou 24.24. O teste usa o Worker real, SQLite local e uma sala simulada. Ele verifica o contrato Android, a criação e a retomada de um reino, o mapa, uma troca de ouro por comida e o bloqueio dos pagamentos. Não cobre login Google, o serviço de tempo real, restauração D1 remota nem instalação física do APK.
+
+O banco de ensaio existente e o banco descartável de restauração têm identificadores distintos. A aprovação do perfil e o ensaio remoto protegido continuam pendentes. A presença do JSON, isoladamente, não habilita a publicação.

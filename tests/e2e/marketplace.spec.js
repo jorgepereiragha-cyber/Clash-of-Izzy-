@@ -192,3 +192,27 @@ test("mercado reconecta em primeiro plano sem repetir ação",async({page})=>{
  expect(reads).toBe(2);
  expect(writes).toBe(0);
 });
+
+test("atalho da loja abre as seis prévias sem iniciar cobrança", async ({page}) => {
+  const sales = [];
+  page.on("request", req => {
+    if (req.method() === "POST" && /\/api\/(store|support)\//.test(req.url())) sales.push(req.url());
+  });
+  await page.goto("/market.html");
+  const menu = page.locator(".coi-nav-toggle");
+  if (await menu.isVisible()) await menu.click();
+  await page.locator('.coi-nav-links a[href="/market.html#official-shop"]').click();
+  await expect(page).toHaveURL(/#official-shop$/);
+  await page.locator("#shop-castles summary").click();
+  const cards = page.locator("#shop-gallery figure");
+  await expect(cards).toHaveCount(6);
+  for (const card of await cards.all()) {
+    const image = card.locator("img");
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate(el => el.naturalWidth)).toBeGreaterThan(0);
+    await expect(card.locator("figcaption")).not.toBeEmpty();
+  }
+  await expect(page.locator("#shop-gallery").locator("button, a, form")).toHaveCount(0);
+  await expect(page.locator("#shop-castles")).not.toContainText("R$");
+  expect(sales).toEqual([]);
+});

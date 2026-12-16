@@ -1,0 +1,1660 @@
+{
+  "account_id": "ed443802b956d175409db190a0fe8d0e",
+  "environment": "production",
+  "production_db_uuid": "7e63af59-d9ff-4159-a9cf-b02e35b92605",
+  "disposable_db_uuid": "728288d0-1ea2-4d60-a465-199bf38b8086",
+  "manifest": {
+    "history": [
+      "0001_init.sql",
+      "0002_seed_catalog.sql",
+      "0002_world.sql",
+      "0003_game_core.sql",
+      "0004_alliance_social.sql",
+      "0004_castle_prestige.sql",
+      "0004_mage_unit.sql",
+      "0005_production_remainders_indexes.sql",
+      "0006_march_resolution_token.sql",
+      "0007_battle_token.sql",
+      "0008_kingdom_equipment.sql",
+      "0009_runtime_tables.sql",
+      "0010_api_rate_limits.sql",
+      "0011_purchase_requests.sql",
+      "0012_game_search.sql",
+      "0013_player_nicknames.sql",
+      "0014_search_quality_angel_death.sql",
+      "0015_search_rank_weights.sql",
+      "0016_strategy_queues_and_mage.sql",
+      "0012_mercadopago_payment_link.sql",
+      "0017_verified_transactional_email.sql",
+      "0018_feedback_analytics_beta.sql",
+      "0019_valhalla_mode.sql",
+      "0020_referral_tracking.sql",
+      "0021_advanced_warfare.sql",
+      "0022_pets_and_battle_replays.sql",
+      "0024_player_accounts_mercadopago_orders.sql",
+      "0025_kingdom_world_queues_defense_audit.sql",
+      "0026_single_shared_realm.sql",
+      "0027_castle_skin_equipment.sql",
+      "0028_skin_combat_attributes.sql",
+      "0029_skin_set_gallery.sql",
+      "0030_dragons_master_mailbox.sql",
+      "0031_entry_package_399.sql",
+      "0032_daily_packages.sql",
+      "0033_google_account_links.sql",
+      "0034_progressive_realms.sql",
+      "0035_throne_war.sql",
+      "0036_4x_read_indexes.sql",
+      "0037_daily_login_rewards.sql",
+      "0038_onboarding_bonus.sql",
+      "0039_support_orders.sql",
+      "0040_support_packages.sql",
+      "0041_4x_industries_defenses_progression.sql",
+      "0045_equipment_enhancement.sql",
+      "0046_individual_dragon_progression.sql",
+      "0047_special_city_buildings.sql",
+      "0048_world_monsters.sql",
+      "0049_monster_hunt_progress.sql",
+      "0050_monster_hunt_marches.sql",
+      "0051_resource_expeditions.sql",
+      "0052_resource_expedition_return_due_index.sql",
+      "0053_resource_expedition_overflow.sql",
+      "0054_civilizations.sql",
+      "0055_mailbox_hunt_loot.sql",
+      "0054_hero_summon_pity.sql",
+      "0057_hero_equipment_slots.sql",
+      "0059_monster_levels_30.sql",
+      "0060_new_player_founder.sql",
+      "0061_vip_promotion_50.sql",
+      "0064_founder_eligibility_start.sql",
+      "0065_march_scheduler_retry.sql",
+      "0066_monster_hunt_ladder_checks.sql",
+      "0067_map_exploration_claims.sql",
+      "0068_hero_occupancy.sql",
+      "0069_hero_summon_idempotency.sql",
+      "0070_march_hero_snapshot.sql",
+      "0071_store_reversals_age_gate.sql",
+      "0072_alliance_chat_reports.sql",
+      "0073_mail_gifts_activation_codes.sql"
+    ],
+    "schema": [
+      {
+        "type": "index",
+        "name": "idx_action_logs_kingdom_created",
+        "tbl_name": "action_logs",
+        "sql": "CREATE INDEX idx_action_logs_kingdom_created\n  ON action_logs(kingdom_id,created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_alliance_chat_recent",
+        "tbl_name": "alliance_chat",
+        "sql": "CREATE INDEX idx_alliance_chat_recent ON alliance_chat(alliance_id,id DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_alliance_chat_reports_alliance",
+        "tbl_name": "alliance_chat_reports",
+        "sql": "CREATE INDEX idx_alliance_chat_reports_alliance\n  ON alliance_chat_reports(alliance_id, status, id DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_alliance_invites_target",
+        "tbl_name": "alliance_invites",
+        "sql": "CREATE INDEX idx_alliance_invites_target ON alliance_invites(target_kingdom_id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_alliance_members_alliance_rank",
+        "tbl_name": "alliance_members",
+        "sql": "CREATE INDEX idx_alliance_members_alliance_rank\n  ON alliance_members(alliance_id, rank, contribution DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_alliance_wars_active",
+        "tbl_name": "alliance_wars",
+        "sql": "CREATE INDEX idx_alliance_wars_active ON alliance_wars(status,ends_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_analytics_event_created",
+        "tbl_name": "analytics_events",
+        "sql": "CREATE INDEX idx_analytics_event_created\n  ON analytics_events(event, created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_analytics_player_created",
+        "tbl_name": "analytics_events",
+        "sql": "CREATE INDEX idx_analytics_player_created\n  ON analytics_events(player_id, created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_api_rate_limits_expiry",
+        "tbl_name": "api_rate_limits",
+        "sql": "CREATE INDEX idx_api_rate_limits_expiry\n  ON api_rate_limits(expires_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_battle_reports_attacker_id",
+        "tbl_name": "battle_reports",
+        "sql": "CREATE INDEX idx_battle_reports_attacker_id\n  ON battle_reports(attacker_kingdom_id, id DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_battle_reports_defender_recent",
+        "tbl_name": "battle_reports",
+        "sql": "CREATE INDEX idx_battle_reports_defender_recent\n ON battle_reports(defender_kingdom_id,id DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_battle_reports_replay_expiry",
+        "tbl_name": "battle_reports",
+        "sql": "CREATE INDEX idx_battle_reports_replay_expiry\n  ON battle_reports(replay_expires_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_battles_attacker",
+        "tbl_name": "battle_reports",
+        "sql": "CREATE INDEX idx_battles_attacker ON battle_reports(attacker_kingdom_id, created_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_beta_signups_created",
+        "tbl_name": "beta_signups",
+        "sql": "CREATE INDEX idx_beta_signups_created\n  ON beta_signups(created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_buildings_kingdom",
+        "tbl_name": "kingdom_buildings",
+        "sql": "CREATE INDEX idx_buildings_kingdom ON kingdom_buildings(kingdom_id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_city_defenses_grid",
+        "tbl_name": "city_defenses",
+        "sql": "CREATE INDEX idx_city_defenses_grid ON city_defenses(kingdom_id,grid_x,grid_z)"
+      },
+      {
+        "type": "index",
+        "name": "idx_city_defenses_kind",
+        "tbl_name": "city_defenses",
+        "sql": "CREATE INDEX idx_city_defenses_kind ON city_defenses(kingdom_id,defense_type)"
+      },
+      {
+        "type": "index",
+        "name": "idx_civilization_progress_kingdom",
+        "tbl_name": "civilization_progress",
+        "sql": "CREATE INDEX idx_civilization_progress_kingdom ON civilization_progress(kingdom_id, hero_key)"
+      },
+      {
+        "type": "index",
+        "name": "idx_daily_reward_claims_latest",
+        "tbl_name": "daily_reward_claims",
+        "sql": "CREATE INDEX idx_daily_reward_claims_latest ON daily_reward_claims(player_id, claim_date DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_email_history_player",
+        "tbl_name": "email_history",
+        "sql": "CREATE INDEX idx_email_history_player\n  ON email_history(player_id, sent_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_email_queue_due",
+        "tbl_name": "email_queue",
+        "sql": "CREATE INDEX idx_email_queue_due\n  ON email_queue(status, scheduled_at, id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_events_kingdom",
+        "tbl_name": "kingdom_events",
+        "sql": "CREATE INDEX idx_events_kingdom ON kingdom_events(kingdom_id, created_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_expedition_overflow_kingdom",
+        "tbl_name": "resource_expedition_overflow",
+        "sql": "CREATE INDEX idx_expedition_overflow_kingdom ON resource_expedition_overflow(kingdom_id,expedition_id) WHERE remaining>0"
+      },
+      {
+        "type": "index",
+        "name": "idx_expedition_return_due",
+        "tbl_name": "resource_expeditions",
+        "sql": "CREATE INDEX idx_expedition_return_due\n ON resource_expeditions(kingdom_id,phase_due_at,id)\n WHERE phase='returning'"
+      },
+      {
+        "type": "index",
+        "name": "idx_feedback_player_created",
+        "tbl_name": "feedback",
+        "sql": "CREATE INDEX idx_feedback_player_created\n  ON feedback(player_id, created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_feedback_status_created",
+        "tbl_name": "feedback",
+        "sql": "CREATE INDEX idx_feedback_status_created\n  ON feedback(status, created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_founder_grants_expiry",
+        "tbl_name": "founder_skin_grants",
+        "sql": "CREATE INDEX idx_founder_grants_expiry ON founder_skin_grants(expires_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_founder_grants_serial",
+        "tbl_name": "founder_skin_grants",
+        "sql": "CREATE INDEX idx_founder_grants_serial ON founder_skin_grants(serial)"
+      },
+      {
+        "type": "index",
+        "name": "idx_game_search_documents_type",
+        "tbl_name": "game_search_documents",
+        "sql": "CREATE INDEX idx_game_search_documents_type ON game_search_documents(entity_type,title)"
+      },
+      {
+        "type": "index",
+        "name": "idx_google_auth_challenges_expiry",
+        "tbl_name": "google_auth_challenges",
+        "sql": "CREATE INDEX idx_google_auth_challenges_expiry ON google_auth_challenges(expires_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_hero_summon_history_kingdom",
+        "tbl_name": "hero_summon_history",
+        "sql": "CREATE INDEX idx_hero_summon_history_kingdom ON hero_summon_history (kingdom_id, id DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_heroes_cargo_slot_unique",
+        "tbl_name": "heroes",
+        "sql": "CREATE UNIQUE INDEX idx_heroes_cargo_slot_unique\n  ON heroes(kingdom_id, assigned_to) WHERE assigned_to IN ('industry:mill','defense:tower')"
+      },
+      {
+        "type": "index",
+        "name": "idx_heroes_kingdom",
+        "tbl_name": "heroes",
+        "sql": "CREATE INDEX idx_heroes_kingdom ON heroes(kingdom_id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_kingdom_cosmetics_equipped_slot",
+        "tbl_name": "kingdom_cosmetics",
+        "sql": "CREATE UNIQUE INDEX idx_kingdom_cosmetics_equipped_slot\n  ON kingdom_cosmetics (kingdom_id, equipped_slot)\n  WHERE equipped_slot IS NOT NULL"
+      },
+      {
+        "type": "index",
+        "name": "idx_kingdom_equipment_kingdom",
+        "tbl_name": "kingdom_equipment",
+        "sql": "CREATE INDEX idx_kingdom_equipment_kingdom ON kingdom_equipment(kingdom_id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_kingdom_events_kingdom_id",
+        "tbl_name": "kingdom_events",
+        "sql": "CREATE INDEX idx_kingdom_events_kingdom_id\n  ON kingdom_events(kingdom_id, id DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_kingdom_pets_active",
+        "tbl_name": "kingdom_pets",
+        "sql": "CREATE INDEX idx_kingdom_pets_active\n  ON kingdom_pets(kingdom_id,is_active)"
+      },
+      {
+        "type": "index",
+        "name": "idx_kingdom_pets_one_active",
+        "tbl_name": "kingdom_pets",
+        "sql": "CREATE UNIQUE INDEX idx_kingdom_pets_one_active\n  ON kingdom_pets(kingdom_id) WHERE is_active=1"
+      },
+      {
+        "type": "index",
+        "name": "idx_kingdom_queues_active_lane_slot",
+        "tbl_name": "kingdom_queues",
+        "sql": "CREATE UNIQUE INDEX idx_kingdom_queues_active_lane_slot\n  ON kingdom_queues(kingdom_id, queue_type, queue_slot)\n  WHERE status='running'"
+      },
+      {
+        "type": "index",
+        "name": "idx_kingdom_queues_due",
+        "tbl_name": "kingdom_queues",
+        "sql": "CREATE INDEX idx_kingdom_queues_due\n  ON kingdom_queues(status,completes_at,id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_kingdom_queues_history",
+        "tbl_name": "kingdom_queues",
+        "sql": "CREATE INDEX idx_kingdom_queues_history\n  ON kingdom_queues(kingdom_id,id DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_kingdoms_equipped_skin",
+        "tbl_name": "kingdoms",
+        "sql": "CREATE INDEX idx_kingdoms_equipped_skin ON kingdoms(equipped_skin_id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_kingdoms_map_position",
+        "tbl_name": "kingdoms",
+        "sql": "CREATE UNIQUE INDEX idx_kingdoms_map_position\n  ON kingdoms(map_region, map_x, map_z)"
+      },
+      {
+        "type": "index",
+        "name": "idx_kingdoms_region_slot",
+        "tbl_name": "kingdoms",
+        "sql": "CREATE UNIQUE INDEX idx_kingdoms_region_slot ON kingdoms(map_region,map_slot)"
+      },
+      {
+        "type": "index",
+        "name": "idx_ledger_kingdom",
+        "tbl_name": "resource_ledger",
+        "sql": "CREATE INDEX idx_ledger_kingdom ON resource_ledger(kingdom_id, created_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_level_pack_claims_kingdom",
+        "tbl_name": "level_pack_claims",
+        "sql": "CREATE INDEX idx_level_pack_claims_kingdom ON level_pack_claims(kingdom_id,pack_level)"
+      },
+      {
+        "type": "index",
+        "name": "idx_mailbox_kingdom_created",
+        "tbl_name": "kingdom_mailbox",
+        "sql": "CREATE INDEX idx_mailbox_kingdom_created ON kingdom_mailbox(kingdom_id,created_at DESC,id DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_marches_arrival",
+        "tbl_name": "marches",
+        "sql": "CREATE INDEX idx_marches_arrival ON marches(status, arrives_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_marches_hero_occupancy",
+        "tbl_name": "marches",
+        "sql": "CREATE UNIQUE INDEX idx_marches_hero_occupancy\n  ON marches(kingdom_id, hero_key) WHERE status='marching' AND hero_key IS NOT NULL"
+      },
+      {
+        "type": "index",
+        "name": "idx_marches_kingdom_status_arrival",
+        "tbl_name": "marches",
+        "sql": "CREATE INDEX idx_marches_kingdom_status_arrival\n  ON marches(kingdom_id, status, arrives_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_marches_resolution_token",
+        "tbl_name": "marches",
+        "sql": "CREATE UNIQUE INDEX idx_marches_resolution_token\n  ON marches(resolution_token)\n  WHERE resolution_token IS NOT NULL"
+      },
+      {
+        "type": "index",
+        "name": "idx_marches_target_status",
+        "tbl_name": "marches",
+        "sql": "CREATE INDEX idx_marches_target_status\n  ON marches(target_territory_id, status)"
+      },
+      {
+        "type": "index",
+        "name": "idx_master_one_per_player",
+        "tbl_name": "purchase_requests",
+        "sql": "CREATE UNIQUE INDEX idx_master_one_per_player\n  ON purchase_requests(player_id,product_kind,product_name)\n  WHERE product_kind='vip_package' AND product_name='Pacote Master de Eldoria'\n    AND status IN ('pending','approved')"
+      },
+      {
+        "type": "index",
+        "name": "idx_mercadopago_orders_request",
+        "tbl_name": "mercadopago_orders",
+        "sql": "CREATE INDEX idx_mercadopago_orders_request\n  ON mercadopago_orders(request_id, created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_merchant_stock_cycle",
+        "tbl_name": "merchant_stock",
+        "sql": "CREATE INDEX idx_merchant_stock_cycle ON merchant_stock (cycle_id, kingdom_id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_payment_reversals_request",
+        "tbl_name": "payment_reversals",
+        "sql": "CREATE INDEX idx_payment_reversals_request\n  ON payment_reversals(request_id, created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_payment_reversals_support",
+        "tbl_name": "payment_reversals",
+        "sql": "CREATE INDEX idx_payment_reversals_support\n  ON payment_reversals(support_order_id, created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_pet_feed_history",
+        "tbl_name": "kingdom_pet_feed_requests",
+        "sql": "CREATE INDEX idx_pet_feed_history\n  ON kingdom_pet_feed_requests(kingdom_id,id DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_player_accounts_email_key",
+        "tbl_name": "player_accounts",
+        "sql": "CREATE UNIQUE INDEX idx_player_accounts_email_key\n  ON player_accounts(email_key) WHERE email_key IS NOT NULL"
+      },
+      {
+        "type": "index",
+        "name": "idx_player_email_verified",
+        "tbl_name": "player_email_contacts",
+        "sql": "CREATE INDEX idx_player_email_verified\n  ON player_email_contacts(email_verified_at, player_id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_player_nicknames_lookup",
+        "tbl_name": "player_nicknames",
+        "sql": "CREATE INDEX idx_player_nicknames_lookup ON player_nicknames(nickname_key)"
+      },
+      {
+        "type": "index",
+        "name": "idx_progression_xp_ledger_recent",
+        "tbl_name": "progression_xp_ledger",
+        "sql": "CREATE INDEX idx_progression_xp_ledger_recent ON progression_xp_ledger(kingdom_id,id DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_purchase_requests_mp_external_reference",
+        "tbl_name": "purchase_requests",
+        "sql": "CREATE UNIQUE INDEX idx_purchase_requests_mp_external_reference\n  ON purchase_requests(mp_external_reference) WHERE mp_external_reference IS NOT NULL"
+      },
+      {
+        "type": "index",
+        "name": "idx_purchase_requests_mp_order_id",
+        "tbl_name": "purchase_requests",
+        "sql": "CREATE UNIQUE INDEX idx_purchase_requests_mp_order_id\n  ON purchase_requests(mp_order_id) WHERE mp_order_id IS NOT NULL"
+      },
+      {
+        "type": "index",
+        "name": "idx_purchase_requests_one_pending_product",
+        "tbl_name": "purchase_requests",
+        "sql": "CREATE UNIQUE INDEX idx_purchase_requests_one_pending_product\n  ON purchase_requests(player_id, product_kind, product_id) WHERE status='pending'"
+      },
+      {
+        "type": "index",
+        "name": "idx_purchase_requests_player_created",
+        "tbl_name": "purchase_requests",
+        "sql": "CREATE INDEX idx_purchase_requests_player_created\n  ON purchase_requests(player_id, created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_purchase_requests_status_created",
+        "tbl_name": "purchase_requests",
+        "sql": "CREATE INDEX idx_purchase_requests_status_created\n  ON purchase_requests(status, created_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_rallies_alliance_status",
+        "tbl_name": "rallies",
+        "sql": "CREATE INDEX idx_rallies_alliance_status ON rallies(alliance_id,status,created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_rallies_status_departure",
+        "tbl_name": "rallies",
+        "sql": "CREATE INDEX idx_rallies_status_departure ON rallies(status,departure_time,arrival_time)"
+      },
+      {
+        "type": "index",
+        "name": "idx_rally_reinforcements_rally",
+        "tbl_name": "rally_reinforcements",
+        "sql": "CREATE INDEX idx_rally_reinforcements_rally ON rally_reinforcements(rally_id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_referral_tracking_created",
+        "tbl_name": "referral_tracking",
+        "sql": "CREATE INDEX idx_referral_tracking_created\n  ON referral_tracking(created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_referral_tracking_referrer",
+        "tbl_name": "referral_tracking",
+        "sql": "CREATE INDEX idx_referral_tracking_referrer\n  ON referral_tracking(referrer_player_id, created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_resource_expeditions_active_node",
+        "tbl_name": "resource_expeditions",
+        "sql": "CREATE UNIQUE INDEX idx_resource_expeditions_active_node ON resource_expeditions(node_id)\n  WHERE phase IN ('outbound','gathering')"
+      },
+      {
+        "type": "index",
+        "name": "idx_resource_expeditions_due",
+        "tbl_name": "resource_expeditions",
+        "sql": "CREATE INDEX idx_resource_expeditions_due ON resource_expeditions(phase,phase_due_at,id)\n  WHERE phase IN ('outbound','returning')"
+      },
+      {
+        "type": "index",
+        "name": "idx_resource_expeditions_kingdom",
+        "tbl_name": "resource_expeditions",
+        "sql": "CREATE INDEX idx_resource_expeditions_kingdom ON resource_expeditions(kingdom_id,phase)"
+      },
+      {
+        "type": "index",
+        "name": "idx_resource_nodes_available",
+        "tbl_name": "resource_nodes",
+        "sql": "CREATE INDEX idx_resource_nodes_available ON resource_nodes(occupied_by,reserved_by_rally)"
+      },
+      {
+        "type": "index",
+        "name": "idx_resource_nodes_coords",
+        "tbl_name": "resource_nodes",
+        "sql": "CREATE INDEX idx_resource_nodes_coords ON resource_nodes(map_x,map_y)"
+      },
+      {
+        "type": "index",
+        "name": "idx_resource_nodes_owner",
+        "tbl_name": "resource_nodes",
+        "sql": "CREATE INDEX idx_resource_nodes_owner ON resource_nodes(occupied_by)"
+      },
+      {
+        "type": "index",
+        "name": "idx_support_orders_paid",
+        "tbl_name": "support_orders",
+        "sql": "CREATE INDEX idx_support_orders_paid ON support_orders(status,confirmed_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_territories_owner",
+        "tbl_name": "world_territories",
+        "sql": "CREATE INDEX idx_territories_owner ON world_territories(owner_kingdom_id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_throne_assaults_kingdom_time",
+        "tbl_name": "throne_assaults",
+        "sql": "CREATE INDEX idx_throne_assaults_kingdom_time\n  ON throne_assaults(kingdom_id,created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_throne_assaults_realm_cycle_time",
+        "tbl_name": "throne_assaults",
+        "sql": "CREATE INDEX idx_throne_assaults_realm_cycle_time\n  ON throne_assaults(realm_id,cycle,created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_units_kingdom",
+        "tbl_name": "army_units",
+        "sql": "CREATE INDEX idx_units_kingdom ON army_units(kingdom_id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_valhalla_buffs_active",
+        "tbl_name": "valhalla_buffs",
+        "sql": "CREATE INDEX idx_valhalla_buffs_active\n  ON valhalla_buffs(kingdom_id, expires_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_valhalla_hunt_attacks_hunt",
+        "tbl_name": "valhalla_wild_hunt_attacks",
+        "sql": "CREATE INDEX idx_valhalla_hunt_attacks_hunt\n  ON valhalla_wild_hunt_attacks(hunt_id, attacked_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_valhalla_hunt_attacks_kingdom",
+        "tbl_name": "valhalla_wild_hunt_attacks",
+        "sql": "CREATE INDEX idx_valhalla_hunt_attacks_kingdom\n  ON valhalla_wild_hunt_attacks(kingdom_id, attacked_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_valhalla_purchases_catalog",
+        "tbl_name": "valhalla_purchases",
+        "sql": "CREATE INDEX idx_valhalla_purchases_catalog\n  ON valhalla_purchases(catalog_id, purchased_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_valhalla_purchases_kingdom",
+        "tbl_name": "valhalla_purchases",
+        "sql": "CREATE INDEX idx_valhalla_purchases_kingdom\n  ON valhalla_purchases(kingdom_id, purchased_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_valhalla_rune_ledger_kingdom",
+        "tbl_name": "valhalla_rune_ledger",
+        "sql": "CREATE INDEX idx_valhalla_rune_ledger_kingdom\n  ON valhalla_rune_ledger(kingdom_id, created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_valhalla_rune_ledger_reason",
+        "tbl_name": "valhalla_rune_ledger",
+        "sql": "CREATE INDEX idx_valhalla_rune_ledger_reason\n  ON valhalla_rune_ledger(reason, entry_type, created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_valhalla_troops_type",
+        "tbl_name": "valhalla_troops",
+        "sql": "CREATE INDEX idx_valhalla_troops_type\n  ON valhalla_troops(unit_type, quantity DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_valhalla_wild_hunt_status",
+        "tbl_name": "valhalla_wild_hunt",
+        "sql": "CREATE INDEX idx_valhalla_wild_hunt_status\n  ON valhalla_wild_hunt(status, spawn_at, despawn_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_welcome_claims_kingdom",
+        "tbl_name": "welcome_package_claims",
+        "sql": "CREATE INDEX idx_welcome_claims_kingdom ON welcome_package_claims(kingdom_id, stage)"
+      },
+      {
+        "type": "index",
+        "name": "idx_world_event_attacks_player",
+        "tbl_name": "world_event_attacks",
+        "sql": "CREATE INDEX idx_world_event_attacks_player ON world_event_attacks(event_id,kingdom_id,created_at DESC)"
+      },
+      {
+        "type": "index",
+        "name": "idx_world_event_participants_rank",
+        "tbl_name": "world_event_participants",
+        "sql": "CREATE INDEX idx_world_event_participants_rank ON world_event_participants(event_id,score DESC,damage DESC,last_attack_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_world_events_schedule",
+        "tbl_name": "world_events",
+        "sql": "CREATE INDEX idx_world_events_schedule ON world_events(event_key,status,starts_at,ends_at)"
+      },
+      {
+        "type": "index",
+        "name": "idx_world_territories_coords",
+        "tbl_name": "world_territories",
+        "sql": "CREATE INDEX idx_world_territories_coords\n  ON world_territories(x,z)"
+      },
+      {
+        "type": "index",
+        "name": "idx_world_territories_kind_owner",
+        "tbl_name": "world_territories",
+        "sql": "CREATE INDEX idx_world_territories_kind_owner\n  ON world_territories(territory_kind,owner_kingdom_id)"
+      },
+      {
+        "type": "index",
+        "name": "idx_world_territories_region_kind_coords",
+        "tbl_name": "world_territories",
+        "sql": "CREATE INDEX idx_world_territories_region_kind_coords\n ON world_territories(map_region,territory_kind,x,z)"
+      },
+      {
+        "type": "index",
+        "name": "idx_world_territories_region_owner",
+        "tbl_name": "world_territories",
+        "sql": "CREATE INDEX idx_world_territories_region_owner\n ON world_territories(map_region,owner_kingdom_id,territory_kind)"
+      },
+      {
+        "type": "table",
+        "name": "action_logs",
+        "tbl_name": "action_logs",
+        "sql": "CREATE TABLE action_logs (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  player_id INTEGER REFERENCES players(id) ON DELETE SET NULL,\n  action_type TEXT NOT NULL,\n  details_json TEXT NOT NULL DEFAULT '{}',\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "alliance_chat",
+        "tbl_name": "alliance_chat",
+        "sql": "CREATE TABLE alliance_chat (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  alliance_id INTEGER NOT NULL REFERENCES alliances(id) ON DELETE CASCADE,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  message TEXT NOT NULL,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "alliance_chat_reports",
+        "tbl_name": "alliance_chat_reports",
+        "sql": "CREATE TABLE alliance_chat_reports (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  alliance_id INTEGER NOT NULL REFERENCES alliances(id) ON DELETE CASCADE,\n  message_id INTEGER NOT NULL,\n  reporter_kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  reason TEXT NOT NULL DEFAULT 'conteúdo inadequado' CHECK (length(reason) <= 120),\n  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','reviewed','closed')),\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  UNIQUE (message_id, reporter_kingdom_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "alliance_invites",
+        "tbl_name": "alliance_invites",
+        "sql": "CREATE TABLE alliance_invites (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  alliance_id INTEGER NOT NULL REFERENCES alliances(id) ON DELETE CASCADE,\n  target_kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  invited_by_kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id),\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  UNIQUE(alliance_id,target_kingdom_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "alliance_members",
+        "tbl_name": "alliance_members",
+        "sql": "CREATE TABLE alliance_members (\n  alliance_id INTEGER NOT NULL REFERENCES alliances(id) ON DELETE CASCADE,\n  kingdom_id INTEGER NOT NULL UNIQUE REFERENCES kingdoms(id) ON DELETE CASCADE,\n  role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('leader','officer','member')),\n  joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, rank TEXT NOT NULL DEFAULT 'membro' CHECK (rank IN ('lider','co_lider','oficial','membro')), contribution INTEGER NOT NULL DEFAULT 0, help_count INTEGER NOT NULL DEFAULT 0, help_reset_at TEXT,\n  PRIMARY KEY (alliance_id, kingdom_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "alliance_war_battles",
+        "tbl_name": "alliance_war_battles",
+        "sql": "CREATE TABLE alliance_war_battles (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  war_id INTEGER NOT NULL REFERENCES alliance_wars(id) ON DELETE CASCADE,\n  attacker_kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id),\n  defender_kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id),\n  winner_kingdom_id INTEGER REFERENCES kingdoms(id),\n  power_destroyed INTEGER NOT NULL DEFAULT 0,\n  points INTEGER NOT NULL DEFAULT 0,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "alliance_wars",
+        "tbl_name": "alliance_wars",
+        "sql": "CREATE TABLE alliance_wars (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  alliance_a_id INTEGER NOT NULL REFERENCES alliances(id),\n  alliance_b_id INTEGER NOT NULL REFERENCES alliances(id),\n  starts_at TEXT NOT NULL,\n  ends_at TEXT NOT NULL,\n  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','finished')),\n  score_a INTEGER NOT NULL DEFAULT 0,\n  score_b INTEGER NOT NULL DEFAULT 0,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  CHECK(alliance_a_id <> alliance_b_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "alliances",
+        "tbl_name": "alliances",
+        "sql": "CREATE TABLE alliances (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  name TEXT NOT NULL UNIQUE,\n  tag TEXT NOT NULL UNIQUE,\n  leader_kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id),\n  description TEXT NOT NULL DEFAULT '',\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n, level INTEGER NOT NULL DEFAULT 1, xp INTEGER NOT NULL DEFAULT 0, shared_food INTEGER NOT NULL DEFAULT 0, shared_wood INTEGER NOT NULL DEFAULT 0, shared_stone INTEGER NOT NULL DEFAULT 0, shared_iron INTEGER NOT NULL DEFAULT 0, shared_gold INTEGER NOT NULL DEFAULT 0, territory_count INTEGER NOT NULL DEFAULT 0, max_members INTEGER NOT NULL DEFAULT 50)"
+      },
+      {
+        "type": "table",
+        "name": "analytics_events",
+        "tbl_name": "analytics_events",
+        "sql": "CREATE TABLE analytics_events (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,\n  event TEXT NOT NULL CHECK (length(event) BETWEEN 2 AND 80),\n  session_id TEXT CHECK (session_id IS NULL OR length(session_id) <= 80),\n  data_json TEXT CHECK (data_json IS NULL OR length(data_json) <= 4096),\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "api_rate_limits",
+        "tbl_name": "api_rate_limits",
+        "sql": "CREATE TABLE api_rate_limits (\n  rate_key TEXT PRIMARY KEY,\n  window_started_at INTEGER NOT NULL,\n  request_count INTEGER NOT NULL CHECK (request_count >= 1),\n  expires_at INTEGER NOT NULL\n)"
+      },
+      {
+        "type": "table",
+        "name": "army_units",
+        "tbl_name": "army_units",
+        "sql": "CREATE TABLE \"army_units\" (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  unit_type TEXT NOT NULL CHECK (unit_type IN ('militia','swordsman','spearman','archer','cavalry','knight','crossbowman','mage','catapult','ram','trebuchet')),\n  tier INTEGER NOT NULL DEFAULT 1 CHECK (tier BETWEEN 1 AND 19),\n  quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),\n  wounded INTEGER NOT NULL DEFAULT 0 CHECK (wounded >= 0),\n  UNIQUE (kingdom_id, unit_type, tier)\n)"
+      },
+      {
+        "type": "table",
+        "name": "battle_reports",
+        "tbl_name": "battle_reports",
+        "sql": "CREATE TABLE battle_reports (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  attacker_kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id),\n  defender_kingdom_id INTEGER REFERENCES kingdoms(id),\n  territory_id INTEGER REFERENCES world_territories(id),\n  winner_kingdom_id INTEGER REFERENCES kingdoms(id),\n  battle_type TEXT NOT NULL DEFAULT 'pve',\n  attacker_power INTEGER NOT NULL DEFAULT 0,\n  defender_power INTEGER NOT NULL DEFAULT 0,\n  losses_json TEXT NOT NULL DEFAULT '{}',\n  rewards_json TEXT NOT NULL DEFAULT '{}',\n  battle_log TEXT NOT NULL DEFAULT '[]',\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n, replay_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(replay_json)), replay_expires_at INTEGER NOT NULL DEFAULT 0)"
+      },
+      {
+        "type": "table",
+        "name": "beta_signups",
+        "tbl_name": "beta_signups",
+        "sql": "CREATE TABLE beta_signups (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  email TEXT NOT NULL COLLATE NOCASE UNIQUE\n    CHECK (length(email) BETWEEN 6 AND 254),\n  consent_at TEXT NOT NULL,\n  consent_version TEXT NOT NULL DEFAULT 'beta-2026-11',\n  invited INTEGER NOT NULL DEFAULT 0 CHECK (invited IN (0,1)),\n  beta_code TEXT,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "city_defenses",
+        "tbl_name": "city_defenses",
+        "sql": "CREATE TABLE city_defenses (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  defense_type TEXT NOT NULL CHECK(defense_type IN ('tower','trap','gate')),\n  grid_x INTEGER NOT NULL CHECK(grid_x BETWEEN -25 AND 24),\n  grid_z INTEGER NOT NULL CHECK(grid_z BETWEEN -25 AND 24),\n  width INTEGER NOT NULL CHECK(width BETWEEN 1 AND 5),\n  height INTEGER NOT NULL CHECK(height BETWEEN 1 AND 5),\n  level INTEGER NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 30),\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  CHECK(grid_x+width<=25 AND grid_z+height<=25)\n)"
+      },
+      {
+        "type": "table",
+        "name": "city_special_buildings",
+        "tbl_name": "city_special_buildings",
+        "sql": "CREATE TABLE city_special_buildings(\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n building_type TEXT NOT NULL CHECK(building_type IN ('dragon_nest','summon_altar')),\n grid_x INTEGER NOT NULL CHECK(typeof(grid_x)='integer' AND grid_x BETWEEN -25 AND 22),\n grid_z INTEGER NOT NULL CHECK(typeof(grid_z)='integer' AND grid_z BETWEEN -25 AND 22),\n width INTEGER NOT NULL DEFAULT 3 CHECK(width=3),\n height INTEGER NOT NULL DEFAULT 3 CHECK(height=3),\n PRIMARY KEY(kingdom_id,building_type)\n)"
+      },
+      {
+        "type": "table",
+        "name": "civilization_progress",
+        "tbl_name": "civilization_progress",
+        "sql": "CREATE TABLE civilization_progress (\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  hero_key TEXT NOT NULL,\n  level INTEGER NOT NULL DEFAULT 1 CHECK (level BETWEEN 1 AND 100),\n  PRIMARY KEY (kingdom_id, hero_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "daily_reward_claims",
+        "tbl_name": "daily_reward_claims",
+        "sql": "CREATE TABLE daily_reward_claims (\n  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,\n  claim_date TEXT NOT NULL,\n  cycle_day INTEGER NOT NULL CHECK (cycle_day BETWEEN 1 AND 7),\n  claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY(player_id, claim_date)\n)"
+      },
+      {
+        "type": "table",
+        "name": "dragons",
+        "tbl_name": "dragons",
+        "sql": "CREATE TABLE dragons (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL UNIQUE REFERENCES kingdoms(id) ON DELETE CASCADE,\n  dragon_key TEXT NOT NULL DEFAULT 'ember_wyrm',\n  dragon_name TEXT NOT NULL DEFAULT 'Brasa',\n  level INTEGER NOT NULL DEFAULT 1 CHECK (level BETWEEN 1 AND 100),\n  experience INTEGER NOT NULL DEFAULT 0,\n  bond INTEGER NOT NULL DEFAULT 1,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "email_history",
+        "tbl_name": "email_history",
+        "sql": "CREATE TABLE email_history (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,\n  template_id TEXT NOT NULL,\n  recipient_email TEXT NOT NULL,\n  subject TEXT NOT NULL,\n  status TEXT NOT NULL CHECK (status IN ('sent','failed')),\n  provider_message_id TEXT,\n  sent_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))\n)"
+      },
+      {
+        "type": "table",
+        "name": "email_queue",
+        "tbl_name": "email_queue",
+        "sql": "CREATE TABLE email_queue (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,\n  recipient_email TEXT NOT NULL,\n  template_id TEXT NOT NULL REFERENCES email_templates(id),\n  category TEXT NOT NULL CHECK (category IN ('transactional','events','attack_alerts','marketing')),\n  variables_json TEXT NOT NULL DEFAULT '{}',\n  idempotency_key TEXT NOT NULL UNIQUE,\n  status TEXT NOT NULL DEFAULT 'pending'\n    CHECK (status IN ('pending','sending','sent','failed')),\n  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 3),\n  scheduled_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),\n  locked_at INTEGER,\n  sent_at INTEGER,\n  last_error TEXT,\n  created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))\n)"
+      },
+      {
+        "type": "table",
+        "name": "email_templates",
+        "tbl_name": "email_templates",
+        "sql": "CREATE TABLE email_templates (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  subject TEXT NOT NULL,\n  html_template TEXT NOT NULL,\n  text_template TEXT NOT NULL,\n  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),\n  created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))\n)"
+      },
+      {
+        "type": "table",
+        "name": "equipment_fragments",
+        "tbl_name": "equipment_fragments",
+        "sql": "CREATE TABLE equipment_fragments (\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n rarity TEXT NOT NULL CHECK(rarity IN ('comum','raro','epico','lendario')),\n quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity>=0 AND typeof(quantity)='integer'),\n PRIMARY KEY(kingdom_id,rarity)\n)"
+      },
+      {
+        "type": "table",
+        "name": "feedback",
+        "tbl_name": "feedback",
+        "sql": "CREATE TABLE feedback (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,\n  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),\n  text TEXT CHECK (text IS NULL OR length(text) <= 2000),\n  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','reviewed','closed')),\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "founder_counter",
+        "tbl_name": "founder_counter",
+        "sql": "CREATE TABLE founder_counter (\n  id INTEGER PRIMARY KEY CHECK (id = 1),\n  granted INTEGER NOT NULL DEFAULT 0 CHECK (granted BETWEEN 0 AND 300)\n)"
+      },
+      {
+        "type": "table",
+        "name": "founder_eligibility",
+        "tbl_name": "founder_eligibility",
+        "sql": "CREATE TABLE founder_eligibility (\n  id INTEGER PRIMARY KEY,\n  eligible_from TEXT NOT NULL\n)"
+      },
+      {
+        "type": "table",
+        "name": "founder_skin_grants",
+        "tbl_name": "founder_skin_grants",
+        "sql": "CREATE TABLE founder_skin_grants (\n  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  serial INTEGER NOT NULL UNIQUE CHECK (serial BETWEEN 1 AND 300),\n  granted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  expires_at TEXT NOT NULL,\n  PRIMARY KEY (player_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "game_config",
+        "tbl_name": "game_config",
+        "sql": "CREATE TABLE game_config (\n  key TEXT PRIMARY KEY,\n  value TEXT NOT NULL,\n  updated_at INTEGER NOT NULL DEFAULT (unixepoch())\n)"
+      },
+      {
+        "type": "table",
+        "name": "game_player_search_fts",
+        "tbl_name": "game_player_search_fts",
+        "sql": "CREATE VIRTUAL TABLE game_player_search_fts USING fts5(\n  nickname,\n  content='player_nicknames',\n  content_rowid='player_id',\n  tokenize='unicode61 remove_diacritics 2',\n  prefix='2 3 4'\n)"
+      },
+      {
+        "type": "table",
+        "name": "game_player_search_fts_config",
+        "tbl_name": "game_player_search_fts_config",
+        "sql": "CREATE TABLE 'game_player_search_fts_config'(k PRIMARY KEY, v) WITHOUT ROWID"
+      },
+      {
+        "type": "table",
+        "name": "game_player_search_fts_data",
+        "tbl_name": "game_player_search_fts_data",
+        "sql": "CREATE TABLE 'game_player_search_fts_data'(id INTEGER PRIMARY KEY, block BLOB)"
+      },
+      {
+        "type": "table",
+        "name": "game_player_search_fts_docsize",
+        "tbl_name": "game_player_search_fts_docsize",
+        "sql": "CREATE TABLE 'game_player_search_fts_docsize'(id INTEGER PRIMARY KEY, sz BLOB)"
+      },
+      {
+        "type": "table",
+        "name": "game_player_search_fts_idx",
+        "tbl_name": "game_player_search_fts_idx",
+        "sql": "CREATE TABLE 'game_player_search_fts_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID"
+      },
+      {
+        "type": "table",
+        "name": "game_player_substring_fts",
+        "tbl_name": "game_player_substring_fts",
+        "sql": "CREATE VIRTUAL TABLE game_player_substring_fts USING fts5(\n  nickname,\n  content='player_nicknames',\n  content_rowid='player_id',\n  tokenize='trigram remove_diacritics 1'\n)"
+      },
+      {
+        "type": "table",
+        "name": "game_player_substring_fts_config",
+        "tbl_name": "game_player_substring_fts_config",
+        "sql": "CREATE TABLE 'game_player_substring_fts_config'(k PRIMARY KEY, v) WITHOUT ROWID"
+      },
+      {
+        "type": "table",
+        "name": "game_player_substring_fts_data",
+        "tbl_name": "game_player_substring_fts_data",
+        "sql": "CREATE TABLE 'game_player_substring_fts_data'(id INTEGER PRIMARY KEY, block BLOB)"
+      },
+      {
+        "type": "table",
+        "name": "game_player_substring_fts_docsize",
+        "tbl_name": "game_player_substring_fts_docsize",
+        "sql": "CREATE TABLE 'game_player_substring_fts_docsize'(id INTEGER PRIMARY KEY, sz BLOB)"
+      },
+      {
+        "type": "table",
+        "name": "game_player_substring_fts_idx",
+        "tbl_name": "game_player_substring_fts_idx",
+        "sql": "CREATE TABLE 'game_player_substring_fts_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID"
+      },
+      {
+        "type": "table",
+        "name": "game_search_documents",
+        "tbl_name": "game_search_documents",
+        "sql": "CREATE TABLE game_search_documents (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  entity_type TEXT NOT NULL CHECK (entity_type IN ('kingdom','alliance','territory','skin')),\n  entity_key TEXT NOT NULL,\n  title TEXT NOT NULL,\n  subtitle TEXT NOT NULL DEFAULT '',\n  UNIQUE(entity_type, entity_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "game_search_fts",
+        "tbl_name": "game_search_fts",
+        "sql": "CREATE VIRTUAL TABLE game_search_fts USING fts5(\n  title,\n  subtitle,\n  content='game_search_documents',\n  content_rowid='id',\n  tokenize='unicode61 remove_diacritics 2',\n  prefix='2 3 4'\n)"
+      },
+      {
+        "type": "table",
+        "name": "game_search_fts_config",
+        "tbl_name": "game_search_fts_config",
+        "sql": "CREATE TABLE 'game_search_fts_config'(k PRIMARY KEY, v) WITHOUT ROWID"
+      },
+      {
+        "type": "table",
+        "name": "game_search_fts_data",
+        "tbl_name": "game_search_fts_data",
+        "sql": "CREATE TABLE 'game_search_fts_data'(id INTEGER PRIMARY KEY, block BLOB)"
+      },
+      {
+        "type": "table",
+        "name": "game_search_fts_docsize",
+        "tbl_name": "game_search_fts_docsize",
+        "sql": "CREATE TABLE 'game_search_fts_docsize'(id INTEGER PRIMARY KEY, sz BLOB)"
+      },
+      {
+        "type": "table",
+        "name": "game_search_fts_idx",
+        "tbl_name": "game_search_fts_idx",
+        "sql": "CREATE TABLE 'game_search_fts_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID"
+      },
+      {
+        "type": "table",
+        "name": "game_search_substring_fts",
+        "tbl_name": "game_search_substring_fts",
+        "sql": "CREATE VIRTUAL TABLE game_search_substring_fts USING fts5(\n  title, subtitle,\n  content='game_search_documents',\n  content_rowid='id',\n  tokenize='trigram remove_diacritics 1'\n)"
+      },
+      {
+        "type": "table",
+        "name": "game_search_substring_fts_config",
+        "tbl_name": "game_search_substring_fts_config",
+        "sql": "CREATE TABLE 'game_search_substring_fts_config'(k PRIMARY KEY, v) WITHOUT ROWID"
+      },
+      {
+        "type": "table",
+        "name": "game_search_substring_fts_data",
+        "tbl_name": "game_search_substring_fts_data",
+        "sql": "CREATE TABLE 'game_search_substring_fts_data'(id INTEGER PRIMARY KEY, block BLOB)"
+      },
+      {
+        "type": "table",
+        "name": "game_search_substring_fts_docsize",
+        "tbl_name": "game_search_substring_fts_docsize",
+        "sql": "CREATE TABLE 'game_search_substring_fts_docsize'(id INTEGER PRIMARY KEY, sz BLOB)"
+      },
+      {
+        "type": "table",
+        "name": "game_search_substring_fts_idx",
+        "tbl_name": "game_search_substring_fts_idx",
+        "sql": "CREATE TABLE 'game_search_substring_fts_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID"
+      },
+      {
+        "type": "table",
+        "name": "gift_code_redemptions",
+        "tbl_name": "gift_code_redemptions",
+        "sql": "CREATE TABLE gift_code_redemptions(\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n code_key TEXT NOT NULL CHECK(length(code_key) BETWEEN 4 AND 24),\n redeemed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n PRIMARY KEY(kingdom_id,code_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "google_account_links",
+        "tbl_name": "google_account_links",
+        "sql": "CREATE TABLE google_account_links (\n  player_id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,\n  google_sub TEXT NOT NULL UNIQUE CHECK(length(google_sub) BETWEEN 6 AND 64),\n  session_version INTEGER NOT NULL DEFAULT 1 CHECK(session_version >= 1),\n  linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "google_auth_challenges",
+        "tbl_name": "google_auth_challenges",
+        "sql": "CREATE TABLE google_auth_challenges (\n  nonce TEXT PRIMARY KEY,\n  purpose TEXT NOT NULL CHECK(purpose IN ('link','login')),\n  player_id INTEGER REFERENCES players(id) ON DELETE CASCADE,\n  expires_at INTEGER NOT NULL,\n  consumed_at INTEGER,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  CHECK ((purpose='link' AND player_id IS NOT NULL) OR (purpose='login' AND player_id IS NULL))\n)"
+      },
+      {
+        "type": "table",
+        "name": "hero_equipment",
+        "tbl_name": "hero_equipment",
+        "sql": "CREATE TABLE \"hero_equipment\" (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  hero_id INTEGER NOT NULL REFERENCES heroes(id) ON DELETE CASCADE,\n  slot TEXT NOT NULL CHECK (slot IN ('weapon','helmet','armor','boots','accessory','leggings','amulet','insignia')),\n  item_key TEXT NOT NULL,\n  level INTEGER NOT NULL DEFAULT 1,\n  UNIQUE (hero_id, slot)\n)"
+      },
+      {
+        "type": "table",
+        "name": "hero_inventory",
+        "tbl_name": "hero_inventory",
+        "sql": "CREATE TABLE hero_inventory (\n  kingdom_id INTEGER NOT NULL,\n  hero_key TEXT NOT NULL,\n  rarity TEXT NOT NULL,\n  level INTEGER NOT NULL DEFAULT 1,\n  experience INTEGER NOT NULL DEFAULT 0,\n  stars INTEGER NOT NULL DEFAULT 1,\n  skill_level INTEGER NOT NULL DEFAULT 1,\n  fragments INTEGER NOT NULL DEFAULT 0,\n  acquired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (kingdom_id, hero_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "hero_summon_history",
+        "tbl_name": "hero_summon_history",
+        "sql": "CREATE TABLE hero_summon_history (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL,\n  hero_key TEXT NOT NULL,\n  rarity TEXT NOT NULL,\n  result_type TEXT NOT NULL,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "hero_summon_pity",
+        "tbl_name": "hero_summon_pity",
+        "sql": "CREATE TABLE hero_summon_pity (\n kingdom_id INTEGER PRIMARY KEY REFERENCES kingdoms(id) ON DELETE CASCADE,\n since_gold INTEGER NOT NULL DEFAULT 0 CHECK(since_gold>=0 AND since_gold<=89),\n updated_at INTEGER NOT NULL CHECK(updated_at>0)\n)"
+      },
+      {
+        "type": "table",
+        "name": "hero_summon_requests",
+        "tbl_name": "hero_summon_requests",
+        "sql": "CREATE TABLE hero_summon_requests (\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n request_id TEXT NOT NULL,\n quantity INTEGER NOT NULL CHECK(quantity IN (1,10)),\n cost INTEGER NOT NULL CHECK(cost>0),\n result_json TEXT NOT NULL,\n created_at INTEGER NOT NULL DEFAULT (unixepoch()),\n PRIMARY KEY (kingdom_id, request_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "heroes",
+        "tbl_name": "heroes",
+        "sql": "CREATE TABLE heroes (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  hero_key TEXT NOT NULL,\n  hero_name TEXT NOT NULL,\n  level INTEGER NOT NULL DEFAULT 1 CHECK (level BETWEEN 1 AND 100),\n  experience INTEGER NOT NULL DEFAULT 0,\n  rarity TEXT NOT NULL DEFAULT 'common' CHECK (rarity IN ('common','rare','epic','legendary','mythic')),\n  assigned_to TEXT,\n  UNIQUE (kingdom_id, hero_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "intermediate_resources",
+        "tbl_name": "intermediate_resources",
+        "sql": "CREATE TABLE intermediate_resources (\n  kingdom_id INTEGER PRIMARY KEY REFERENCES kingdoms(id) ON DELETE CASCADE,\n  wheat INTEGER NOT NULL DEFAULT 0 CHECK(wheat BETWEEN 0 AND 100000),\n  flour INTEGER NOT NULL DEFAULT 0 CHECK(flour BETWEEN 0 AND 100000),\n  mill_level INTEGER NOT NULL DEFAULT 1 CHECK(mill_level BETWEEN 1 AND 30),\n  bakery_level INTEGER NOT NULL DEFAULT 1 CHECK(bakery_level BETWEEN 1 AND 30),\n  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "inventory_items",
+        "tbl_name": "inventory_items",
+        "sql": "CREATE TABLE inventory_items (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  item_key TEXT NOT NULL,\n  quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),\n  UNIQUE (kingdom_id, item_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_buildings",
+        "tbl_name": "kingdom_buildings",
+        "sql": "CREATE TABLE kingdom_buildings (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  building_type TEXT NOT NULL CHECK (building_type IN ('castle','barracks','farm','quarry','lumber_mill','iron_mine','market','academy','wall','hospital','watchtower','stable','archery_range','siege_workshop','embassy','warehouse')),\n  level INTEGER NOT NULL DEFAULT 1 CHECK (level BETWEEN 1 AND 30),\n  position_x REAL NOT NULL DEFAULT 0,\n  position_z REAL NOT NULL DEFAULT 0,\n  upgraded_at TEXT,\n  UNIQUE (kingdom_id, building_type)\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_civilization",
+        "tbl_name": "kingdom_civilization",
+        "sql": "CREATE TABLE kingdom_civilization (\n  kingdom_id INTEGER PRIMARY KEY NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  civilization TEXT NOT NULL CHECK (civilization IN ('egipcios','sumerios','anunnakis')),\n  chosen_at INTEGER NOT NULL,\n  starter_hero_key TEXT NOT NULL\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_collection_claims",
+        "tbl_name": "kingdom_collection_claims",
+        "sql": "CREATE TABLE kingdom_collection_claims (\n  kingdom_id INTEGER NOT NULL,\n  collection_id TEXT NOT NULL,\n  claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (kingdom_id, collection_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_cosmetic_wallet",
+        "tbl_name": "kingdom_cosmetic_wallet",
+        "sql": "CREATE TABLE kingdom_cosmetic_wallet (\n  kingdom_id INTEGER PRIMARY KEY,\n  shards INTEGER NOT NULL DEFAULT 150\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_cosmetics",
+        "tbl_name": "kingdom_cosmetics",
+        "sql": "CREATE TABLE kingdom_cosmetics (\n  kingdom_id INTEGER NOT NULL,\n  item_id TEXT NOT NULL,\n  kind TEXT NOT NULL,\n  acquired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, equipped_slot TEXT\n  CHECK (equipped_slot IS NULL OR equipped_slot IN ('head','body','weapon','relic','aura')),\n  PRIMARY KEY (kingdom_id, item_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_dragons",
+        "tbl_name": "kingdom_dragons",
+        "sql": "CREATE TABLE kingdom_dragons(\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n dragon_key TEXT NOT NULL,\n source TEXT NOT NULL DEFAULT 'game' CHECK(source IN ('starter','game','master')),\n acquired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, level INTEGER NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 100 AND typeof(level)='integer'), experience INTEGER NOT NULL DEFAULT 0 CHECK(experience>=0 AND typeof(experience)='integer'), bond INTEGER NOT NULL DEFAULT 1 CHECK(bond BETWEEN 1 AND 100 AND typeof(bond)='integer'),\n PRIMARY KEY(kingdom_id,dragon_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_equipment",
+        "tbl_name": "kingdom_equipment",
+        "sql": "CREATE TABLE kingdom_equipment (\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  item_key TEXT NOT NULL,\n  level INTEGER NOT NULL DEFAULT 1 CHECK (level BETWEEN 1 AND 30),\n  is_locked INTEGER NOT NULL DEFAULT 0 CHECK (is_locked IN (0,1)),\n  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, enhancement INTEGER NOT NULL DEFAULT 0 CHECK(enhancement BETWEEN 0 AND 10 AND typeof(enhancement)='integer'),\n  PRIMARY KEY (kingdom_id, item_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_events",
+        "tbl_name": "kingdom_events",
+        "sql": "CREATE TABLE kingdom_events (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  event_type TEXT NOT NULL,\n  payload_json TEXT NOT NULL DEFAULT '{}',\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_mailbox",
+        "tbl_name": "kingdom_mailbox",
+        "sql": "CREATE TABLE kingdom_mailbox(\n id INTEGER PRIMARY KEY AUTOINCREMENT,\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n source_key TEXT NOT NULL,\n title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 120),\n body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 1000),\n reward_key TEXT NOT NULL DEFAULT '' CHECK(reward_key IN ('','welcome_v1','hunt_loot','gift_package')),\n created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n read_at TEXT,\n claimed_at TEXT,\n UNIQUE(kingdom_id,source_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_monster_materials",
+        "tbl_name": "kingdom_monster_materials",
+        "sql": "CREATE TABLE kingdom_monster_materials (\n  kingdom_id INTEGER PRIMARY KEY REFERENCES kingdoms(id) ON DELETE CASCADE,\n  essence INTEGER NOT NULL DEFAULT 0 CHECK (essence >= 0),\n  hero_fragments INTEGER NOT NULL DEFAULT 0 CHECK (hero_fragments >= 0)\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_pet_feed_requests",
+        "tbl_name": "kingdom_pet_feed_requests",
+        "sql": "CREATE TABLE kingdom_pet_feed_requests (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  request_key TEXT NOT NULL,\n  pet_id TEXT NOT NULL,\n  food_amount INTEGER NOT NULL CHECK (food_amount BETWEEN 1 AND 1000),\n  gold_spent INTEGER NOT NULL CHECK (gold_spent >= 0),\n  exp_gained INTEGER NOT NULL CHECK (exp_gained >= 0),\n  level_after INTEGER NOT NULL CHECK (level_after BETWEEN 1 AND 50),\n  experience_after INTEGER NOT NULL CHECK (experience_after >= 0),\n  created_at INTEGER NOT NULL DEFAULT (unixepoch()),\n  UNIQUE (kingdom_id,request_key),\n  FOREIGN KEY (kingdom_id,pet_id) REFERENCES kingdom_pets(kingdom_id,pet_id) ON DELETE CASCADE\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_pets",
+        "tbl_name": "kingdom_pets",
+        "sql": "CREATE TABLE kingdom_pets (\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  pet_id TEXT NOT NULL REFERENCES pet_catalog(id),\n  level INTEGER NOT NULL DEFAULT 1 CHECK (level BETWEEN 1 AND 50),\n  experience INTEGER NOT NULL DEFAULT 0 CHECK (experience >= 0),\n  is_active INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0,1)),\n  acquired_at INTEGER NOT NULL DEFAULT (unixepoch()),\n  updated_at INTEGER NOT NULL DEFAULT (unixepoch()),\n  PRIMARY KEY (kingdom_id,pet_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_progression",
+        "tbl_name": "kingdom_progression",
+        "sql": "CREATE TABLE kingdom_progression (\n  kingdom_id INTEGER PRIMARY KEY REFERENCES kingdoms(id) ON DELETE CASCADE,\n  xp INTEGER NOT NULL DEFAULT 0 CHECK(xp BETWEEN 0 AND 100000000),\n  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_queues",
+        "tbl_name": "kingdom_queues",
+        "sql": "CREATE TABLE kingdom_queues (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  queue_type TEXT NOT NULL CHECK (queue_type IN ('construction','training','research')),\n  target_key TEXT NOT NULL,\n  quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity BETWEEN 1 AND 100),\n  from_level INTEGER NOT NULL DEFAULT 0 CHECK (from_level >= 0),\n  to_level INTEGER NOT NULL DEFAULT 0 CHECK (to_level >= 0),\n  reward_item TEXT NOT NULL DEFAULT '',\n  status TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running','completed','cancelled')),\n  started_at TEXT NOT NULL,\n  completes_at TEXT NOT NULL,\n  completed_at TEXT,\n  completion_token TEXT UNIQUE,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, queue_slot INTEGER NOT NULL DEFAULT 1 CHECK (queue_slot BETWEEN 1 AND 2),\n  CHECK (completes_at > started_at)\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_tech",
+        "tbl_name": "kingdom_tech",
+        "sql": "CREATE TABLE kingdom_tech (\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  tech_id TEXT NOT NULL REFERENCES tech_catalog(id),\n  level INTEGER NOT NULL DEFAULT 0 CHECK (level BETWEEN 0 AND 10),\n  research_end_time INTEGER NOT NULL DEFAULT 0,\n  updated_at INTEGER NOT NULL DEFAULT (unixepoch()),\n  PRIMARY KEY (kingdom_id,tech_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "kingdom_teleports",
+        "tbl_name": "kingdom_teleports",
+        "sql": "CREATE TABLE kingdom_teleports (kingdom_id INTEGER PRIMARY KEY, last_teleport_at INTEGER NOT NULL, teleport_count INTEGER NOT NULL DEFAULT 0)"
+      },
+      {
+        "type": "table",
+        "name": "kingdoms",
+        "tbl_name": "kingdoms",
+        "sql": "CREATE TABLE kingdoms (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  player_id INTEGER NOT NULL UNIQUE REFERENCES players(id) ON DELETE CASCADE,\n  kingdom_name TEXT NOT NULL DEFAULT 'Novo Reino',\n  castle_level INTEGER NOT NULL DEFAULT 1 CHECK (castle_level BETWEEN 1 AND 30),\n  food INTEGER NOT NULL DEFAULT 5000 CHECK (food >= 0),\n  wood INTEGER NOT NULL DEFAULT 5000 CHECK (wood >= 0),\n  stone INTEGER NOT NULL DEFAULT 3000 CHECK (stone >= 0),\n  iron INTEGER NOT NULL DEFAULT 1000 CHECK (iron >= 0),\n  gold INTEGER NOT NULL DEFAULT 1000 CHECK (gold >= 0),\n  power INTEGER NOT NULL DEFAULT 0 CHECK (power >= 0),\n  protection_until TEXT,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n, last_production_at TEXT, prestige INTEGER NOT NULL DEFAULT 0 CHECK (prestige BETWEEN 0 AND 7), production_remainders TEXT NOT NULL DEFAULT '{}', battle_token TEXT, valhalla_rank INTEGER NOT NULL DEFAULT 0\n  CHECK (valhalla_rank BETWEEN 0 AND 10), destiny_runes INTEGER NOT NULL DEFAULT 0\n  CHECK (destiny_runes >= 0), valhalla_title TEXT, map_x INTEGER NOT NULL DEFAULT 0, map_z INTEGER NOT NULL DEFAULT 0, map_region INTEGER NOT NULL DEFAULT 1 CHECK (map_region >= 1), food_capacity INTEGER NOT NULL DEFAULT 50000 CHECK (food_capacity >= 0), wood_capacity INTEGER NOT NULL DEFAULT 50000 CHECK (wood_capacity >= 0), stone_capacity INTEGER NOT NULL DEFAULT 30000 CHECK (stone_capacity >= 0), iron_capacity INTEGER NOT NULL DEFAULT 25000 CHECK (iron_capacity >= 0), gold_capacity INTEGER NOT NULL DEFAULT 20000 CHECK (gold_capacity >= 0), wall_hp INTEGER NOT NULL DEFAULT 10000 CHECK (wall_hp >= 0), wall_max_hp INTEGER NOT NULL DEFAULT 10000 CHECK (wall_max_hp >= 1), defense_power INTEGER NOT NULL DEFAULT 100 CHECK (defense_power >= 0), equipped_skin_id INTEGER REFERENCES skins(id) ON DELETE SET NULL, map_slot INTEGER)"
+      },
+      {
+        "type": "table",
+        "name": "level_pack_claims",
+        "tbl_name": "level_pack_claims",
+        "sql": "CREATE TABLE level_pack_claims (\n  request_id INTEGER PRIMARY KEY REFERENCES purchase_requests(id) ON DELETE RESTRICT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE RESTRICT,\n  pack_level INTEGER NOT NULL CHECK(pack_level IN (10,20,30,40,50,60,70,80)),\n  granted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  UNIQUE (kingdom_id,pack_level)\n)"
+      },
+      {
+        "type": "table",
+        "name": "map_exploration_claims",
+        "tbl_name": "map_exploration_claims",
+        "sql": "CREATE TABLE map_exploration_claims (\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  tier INTEGER NOT NULL CHECK (tier BETWEEN 1 AND 5),\n  claimed_at INTEGER NOT NULL,\n  PRIMARY KEY (kingdom_id, tier)\n)"
+      },
+      {
+        "type": "table",
+        "name": "march_scheduler_retry",
+        "tbl_name": "march_scheduler_retry",
+        "sql": "CREATE TABLE march_scheduler_retry (\n  kingdom_id INTEGER PRIMARY KEY REFERENCES kingdoms(id) ON DELETE CASCADE,\n  retry_after_ms INTEGER NOT NULL CHECK(retry_after_ms >= 0)\n)"
+      },
+      {
+        "type": "table",
+        "name": "marches",
+        "tbl_name": "marches",
+        "sql": "CREATE TABLE marches (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  target_territory_id INTEGER REFERENCES world_territories(id),\n  march_type TEXT NOT NULL CHECK (march_type IN ('gather','reinforce','scout','attack','return')),\n  units_json TEXT NOT NULL DEFAULT '{}',\n  status TEXT NOT NULL DEFAULT 'marching' CHECK (status IN ('marching','arrived','returning','completed','cancelled')),\n  started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  arrives_at TEXT NOT NULL,\n  resolved_at TEXT\n, resolution_token TEXT, hero_key TEXT, hero_snapshot_json TEXT)"
+      },
+      {
+        "type": "table",
+        "name": "master_bonus_claims",
+        "tbl_name": "master_bonus_claims",
+        "sql": "CREATE TABLE master_bonus_claims(\n request_id INTEGER NOT NULL UNIQUE REFERENCES purchase_requests(id),\n kingdom_id INTEGER NOT NULL UNIQUE REFERENCES kingdoms(id) ON DELETE CASCADE,\n granted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "mercadopago_orders",
+        "tbl_name": "mercadopago_orders",
+        "sql": "CREATE TABLE mercadopago_orders (\n  order_id TEXT PRIMARY KEY,\n  request_id INTEGER NOT NULL UNIQUE REFERENCES purchase_requests(id) ON DELETE RESTRICT,\n  external_reference TEXT NOT NULL UNIQUE,\n  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),\n  currency TEXT NOT NULL CHECK (currency = 'BRL'),\n  status TEXT NOT NULL,\n  status_detail TEXT,\n  payment_ids_json TEXT NOT NULL DEFAULT '[]',\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  fulfilled_at TEXT\n, refunded_at TEXT, refund_status TEXT)"
+      },
+      {
+        "type": "table",
+        "name": "merchant_stock",
+        "tbl_name": "merchant_stock",
+        "sql": "CREATE TABLE merchant_stock (\n  kingdom_id INTEGER NOT NULL,\n  cycle_id INTEGER NOT NULL,\n  item_id TEXT NOT NULL,\n  stock INTEGER NOT NULL,\n  PRIMARY KEY (kingdom_id, cycle_id, item_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "monster_hunt_daily",
+        "tbl_name": "monster_hunt_daily",
+        "sql": "CREATE TABLE monster_hunt_daily (\n  kingdom_id INTEGER NOT NULL,\n  day TEXT NOT NULL,\n  elder_kills INTEGER NOT NULL DEFAULT 0 CHECK (elder_kills >= 0),\n  PRIMARY KEY (kingdom_id, day)\n)"
+      },
+      {
+        "type": "table",
+        "name": "monster_hunt_marches",
+        "tbl_name": "monster_hunt_marches",
+        "sql": "CREATE TABLE monster_hunt_marches (\n  march_id INTEGER PRIMARY KEY REFERENCES marches(id) ON DELETE CASCADE,\n  dispatch_key TEXT NOT NULL UNIQUE,\n  monster_id INTEGER NOT NULL REFERENCES world_monsters(id),\n  generation INTEGER NOT NULL CHECK (generation > 0),\n  level INTEGER NOT NULL CHECK (level IN (1, 3, 5, 8, 12, 18, 20, 22, 24, 26, 28, 30)),\n  damage INTEGER NOT NULL CHECK (damage > 0),\n  energy_cost INTEGER NOT NULL CHECK (energy_cost > 0),\n  outcome TEXT CHECK (outcome IN ('victory', 'wounded', 'unavailable')),\n  damage_dealt INTEGER NOT NULL DEFAULT 0 CHECK (damage_dealt >= 0 AND damage_dealt <= damage)\n)"
+      },
+      {
+        "type": "table",
+        "name": "monster_hunt_progress",
+        "tbl_name": "monster_hunt_progress",
+        "sql": "CREATE TABLE monster_hunt_progress (\n kingdom_id INTEGER PRIMARY KEY REFERENCES kingdoms(id) ON DELETE CASCADE,\n energy INTEGER NOT NULL DEFAULT 120 CHECK(energy BETWEEN 0 AND 120),\n updated_at INTEGER NOT NULL CHECK(updated_at>0),\n cleared_level INTEGER NOT NULL DEFAULT 0 CHECK(cleared_level IN (0,1,3,5,8,12,18,20,22,24,26,28,30)),\n revision INTEGER NOT NULL DEFAULT 0 CHECK(revision>=0)\n)"
+      },
+      {
+        "type": "table",
+        "name": "onboarding_bonus_claims",
+        "tbl_name": "onboarding_bonus_claims",
+        "sql": "CREATE TABLE onboarding_bonus_claims(\n  player_id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,\n  claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "payment_reversals",
+        "tbl_name": "payment_reversals",
+        "sql": "CREATE TABLE payment_reversals (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  provider TEXT NOT NULL DEFAULT 'mercadopago',\n  provider_order_id TEXT NOT NULL,\n  request_id INTEGER REFERENCES purchase_requests(id) ON DELETE RESTRICT,\n  support_order_id INTEGER REFERENCES support_orders(id) ON DELETE RESTRICT,\n  kind TEXT NOT NULL CHECK (kind IN ('refunded','charged_back','cancelled')),\n  amount_cents INTEGER NOT NULL DEFAULT 0 CHECK (amount_cents >= 0),\n  gems_debited INTEGER NOT NULL DEFAULT 0 CHECK (gems_debited >= 0),\n  gems_shortfall INTEGER NOT NULL DEFAULT 0 CHECK (gems_shortfall >= 0),\n  status_detail TEXT,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  revoked_at TEXT,\n  UNIQUE (provider, provider_order_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "pet_catalog",
+        "tbl_name": "pet_catalog",
+        "sql": "CREATE TABLE pet_catalog (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  description TEXT NOT NULL,\n  rarity TEXT NOT NULL CHECK (rarity IN ('common','rare','epic','legendary','mythic')),\n  base_skill_json TEXT NOT NULL CHECK (json_valid(base_skill_json)),\n  icon TEXT NOT NULL DEFAULT '🐾',\n  unlock_cost_gold INTEGER NOT NULL DEFAULT 0 CHECK (unlock_cost_gold >= 0),\n  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1))\n)"
+      },
+      {
+        "type": "table",
+        "name": "player_accounts",
+        "tbl_name": "player_accounts",
+        "sql": "CREATE TABLE player_accounts (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  player_id INTEGER NOT NULL UNIQUE REFERENCES players(id) ON DELETE CASCADE,\n  username TEXT NOT NULL,\n  username_key TEXT NOT NULL UNIQUE,\n  email TEXT,\n  email_key TEXT,\n  password_salt TEXT NOT NULL,\n  password_hash TEXT NOT NULL,\n  password_iterations INTEGER NOT NULL DEFAULT 310000 CHECK (password_iterations BETWEEN 100000 AND 1000000),\n  session_version INTEGER NOT NULL DEFAULT 1 CHECK (session_version >= 1),\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "player_email_contacts",
+        "tbl_name": "player_email_contacts",
+        "sql": "CREATE TABLE player_email_contacts (\n  player_id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,\n  email TEXT NOT NULL COLLATE NOCASE UNIQUE,\n  email_verified_at INTEGER,\n  verification_token_hash TEXT,\n  verification_expires_at INTEGER,\n  marketing_opt_in INTEGER NOT NULL DEFAULT 0 CHECK (marketing_opt_in IN (0,1)),\n  event_alerts_opt_in INTEGER NOT NULL DEFAULT 0 CHECK (event_alerts_opt_in IN (0,1)),\n  attack_alerts_opt_in INTEGER NOT NULL DEFAULT 0 CHECK (attack_alerts_opt_in IN (0,1)),\n  created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),\n  updated_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),\n  CHECK (\n    (verification_token_hash IS NULL AND verification_expires_at IS NULL)\n    OR\n    (verification_token_hash IS NOT NULL AND verification_expires_at IS NOT NULL)\n  )\n)"
+      },
+      {
+        "type": "table",
+        "name": "player_nicknames",
+        "tbl_name": "player_nicknames",
+        "sql": "CREATE TABLE player_nicknames (\n  player_id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,\n  nickname TEXT NOT NULL,\n  nickname_key TEXT NOT NULL UNIQUE,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  CHECK (length(nickname) BETWEEN 3 AND 20)\n)"
+      },
+      {
+        "type": "table",
+        "name": "player_skins",
+        "tbl_name": "player_skins",
+        "sql": "CREATE TABLE player_skins (\n  player_id INTEGER NOT NULL REFERENCES players(id),\n  skin_id INTEGER NOT NULL REFERENCES skins(id),\n  unlocked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (player_id, skin_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "players",
+        "tbl_name": "players",
+        "sql": "CREATE TABLE players (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  player_id TEXT NOT NULL UNIQUE,\n  name TEXT NOT NULL DEFAULT 'Jogador',\n  gems INTEGER NOT NULL DEFAULT 0,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "progression_xp_ledger",
+        "tbl_name": "progression_xp_ledger",
+        "sql": "CREATE TABLE progression_xp_ledger (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  source_key TEXT NOT NULL,\n  xp INTEGER NOT NULL CHECK(xp BETWEEN 1 AND 10000),\n  reason TEXT NOT NULL,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  UNIQUE(kingdom_id,source_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "purchase_requests",
+        "tbl_name": "purchase_requests",
+        "sql": "CREATE TABLE \"purchase_requests\" (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  product_kind TEXT NOT NULL CHECK (product_kind IN ('vip_package','skin')),\n  product_id INTEGER NOT NULL CHECK (product_id > 0),\n  product_name TEXT NOT NULL,\n  price_brl REAL NOT NULL CHECK (price_brl > 0),\n  currency TEXT NOT NULL DEFAULT 'BRL' CHECK (currency = 'BRL'),\n  gems_amount INTEGER NOT NULL DEFAULT 0 CHECK (gems_amount >= 0),\n  payment_method TEXT NOT NULL DEFAULT 'mercadopago_link'\n    CHECK (payment_method IN ('mercadopago_link','pix','bank_transfer','manual')),\n  payment_reference TEXT CHECK (payment_reference IS NULL OR length(payment_reference) <= 120),\n  request_key TEXT NOT NULL CHECK (length(request_key) BETWEEN 12 AND 64),\n  status TEXT NOT NULL DEFAULT 'pending'\n    CHECK (status IN ('pending','approved','rejected','refunded','charged_back','cancelled')),\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  reviewed_at TEXT,\n  reviewed_by TEXT,\n  mp_external_reference TEXT,\n  mp_idempotency_key TEXT,\n  mp_order_id TEXT,\n  mp_checkout_url TEXT,\n  mp_payment_status TEXT,\n  mp_checkout_lock TEXT,\n  mp_checkout_lock_expires_at INTEGER,\n  price_snapshot TEXT,\n  age_confirmed_at TEXT,\n  terms_version TEXT,\n  refunded_at TEXT,\n  refund_reason TEXT,\n  UNIQUE (player_id, request_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "rallies",
+        "tbl_name": "rallies",
+        "sql": "CREATE TABLE rallies (\n  id TEXT PRIMARY KEY,\n  leader_kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  alliance_id INTEGER NOT NULL REFERENCES alliances(id) ON DELETE CASCADE,\n  target_type TEXT NOT NULL DEFAULT 'resource_node' CHECK (target_type='resource_node'),\n  target_id TEXT NOT NULL REFERENCES resource_nodes(id),\n  status TEXT NOT NULL DEFAULT 'gathering' CHECK (status IN ('gathering','marching','completed','cancelled')),\n  total_power INTEGER NOT NULL DEFAULT 0 CHECK (total_power >= 0),\n  rally_duration INTEGER NOT NULL DEFAULT 300 CHECK (rally_duration BETWEEN 60 AND 900),\n  departure_time INTEGER NOT NULL,\n  arrival_time INTEGER NOT NULL,\n  created_at INTEGER NOT NULL DEFAULT (unixepoch())\n)"
+      },
+      {
+        "type": "table",
+        "name": "rally_reinforcements",
+        "tbl_name": "rally_reinforcements",
+        "sql": "CREATE TABLE rally_reinforcements (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  rally_id TEXT NOT NULL REFERENCES rallies(id) ON DELETE CASCADE,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  troop_data TEXT NOT NULL CHECK (json_valid(troop_data)),\n  hero_id INTEGER REFERENCES heroes(id) ON DELETE SET NULL,\n  power INTEGER NOT NULL CHECK (power >= 0),\n  joined_at INTEGER NOT NULL DEFAULT (unixepoch()),\n  UNIQUE (rally_id,kingdom_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "realm_openings",
+        "tbl_name": "realm_openings",
+        "sql": "CREATE TABLE realm_openings(\n realm_id INTEGER PRIMARY KEY CHECK(realm_id BETWEEN 1 AND 3),\n unlocked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "realm_thrones",
+        "tbl_name": "realm_thrones",
+        "sql": "CREATE TABLE realm_thrones(\n  realm_id INTEGER PRIMARY KEY REFERENCES realm_openings(realm_id),\n  territory_id INTEGER NOT NULL UNIQUE REFERENCES world_territories(id),\n  shield_until TEXT NOT NULL,\n  occupying_alliance_id INTEGER REFERENCES alliances(id) ON DELETE SET NULL,\n  occupying_kingdom_id INTEGER REFERENCES kingdoms(id) ON DELETE SET NULL,\n  occupied_since TEXT,\n  occupation_cycle INTEGER,\n  occupying_power INTEGER NOT NULL DEFAULT 0,\n  crowned_alliance_id INTEGER REFERENCES alliances(id) ON DELETE SET NULL,\n  crowned_kingdom_id INTEGER REFERENCES kingdoms(id) ON DELETE SET NULL,\n  crowned_cycle INTEGER,\n  crowned_at TEXT,\n  revision INTEGER NOT NULL DEFAULT 0 CHECK(revision>=0)\n)"
+      },
+      {
+        "type": "table",
+        "name": "referral_tracking",
+        "tbl_name": "referral_tracking",
+        "sql": "CREATE TABLE referral_tracking (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  referrer_player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,\n  referred_player_id INTEGER NOT NULL UNIQUE REFERENCES players(id) ON DELETE CASCADE,\n  created_at INTEGER NOT NULL DEFAULT (unixepoch()),\n  CHECK (referrer_player_id <> referred_player_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "research",
+        "tbl_name": "research",
+        "sql": "CREATE TABLE research (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  research_key TEXT NOT NULL,\n  level INTEGER NOT NULL DEFAULT 0 CHECK (level BETWEEN 0 AND 30),\n  completed_at TEXT,\n  UNIQUE (kingdom_id, research_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "resource_expedition_overflow",
+        "tbl_name": "resource_expedition_overflow",
+        "sql": "CREATE TABLE resource_expedition_overflow (\n expedition_id TEXT PRIMARY KEY NOT NULL REFERENCES resource_expeditions(id) ON DELETE CASCADE,\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n resource TEXT NOT NULL CHECK(resource IN ('food','wood','stone','iron')),\n original_amount INTEGER NOT NULL CHECK(typeof(original_amount)='integer' AND original_amount BETWEEN 1 AND 9007199254740991),\n remaining INTEGER NOT NULL CHECK(typeof(remaining)='integer' AND remaining BETWEEN 0 AND original_amount)\n)"
+      },
+      {
+        "type": "table",
+        "name": "resource_expedition_overflow_claims",
+        "tbl_name": "resource_expedition_overflow_claims",
+        "sql": "CREATE TABLE resource_expedition_overflow_claims (\n kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n request_id TEXT NOT NULL,\n expedition_id TEXT NOT NULL REFERENCES resource_expedition_overflow(expedition_id) ON DELETE CASCADE,\n amount INTEGER NOT NULL CHECK(typeof(amount)='integer' AND amount BETWEEN 1 AND 9007199254740991),\n PRIMARY KEY(kingdom_id,request_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "resource_expeditions",
+        "tbl_name": "resource_expeditions",
+        "sql": "CREATE TABLE resource_expeditions (\n  id TEXT PRIMARY KEY NOT NULL,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  node_id TEXT NOT NULL REFERENCES resource_nodes(id),\n  request_id TEXT NOT NULL,\n  units_json TEXT NOT NULL CHECK (json_valid(units_json) AND json_type(units_json)='object'),\n  origin_x INTEGER NOT NULL,\n  origin_z INTEGER NOT NULL,\n  target_x INTEGER NOT NULL,\n  target_z INTEGER NOT NULL,\n  phase TEXT NOT NULL CHECK (phase IN ('outbound','gathering','returning','completed','cancelled')),\n  phase_started_at INTEGER NOT NULL CHECK (phase_started_at>=0),\n  phase_due_at INTEGER,\n  cargo_resource TEXT CHECK (cargo_resource IN ('food','wood','stone','iron')),\n  cargo_amount INTEGER NOT NULL DEFAULT 0 CHECK (cargo_amount>=0),\n  revision INTEGER NOT NULL DEFAULT 0 CHECK (revision>=0),\n  UNIQUE (kingdom_id,request_id),\n  CHECK ((phase IN ('outbound','returning') AND phase_due_at IS NOT NULL AND phase_due_at>phase_started_at)\n    OR (phase IN ('gathering','completed','cancelled') AND phase_due_at IS NULL)),\n  CHECK ((cargo_amount=0 AND cargo_resource IS NULL) OR\n    (cargo_amount>0 AND cargo_resource IS NOT NULL AND phase IN ('returning','completed')))\n)"
+      },
+      {
+        "type": "table",
+        "name": "resource_ledger",
+        "tbl_name": "resource_ledger",
+        "sql": "CREATE TABLE resource_ledger (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  resource TEXT NOT NULL CHECK (resource IN ('food','wood','stone','iron','gold','gems')),\n  amount INTEGER NOT NULL,\n  reason TEXT NOT NULL,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "resource_nodes",
+        "tbl_name": "resource_nodes",
+        "sql": "CREATE TABLE resource_nodes (\n  id TEXT PRIMARY KEY,\n  node_type TEXT NOT NULL CHECK (node_type IN ('mine','forest','farm','quarry')),\n  map_x INTEGER NOT NULL,\n  map_y INTEGER NOT NULL,\n  level INTEGER NOT NULL DEFAULT 1 CHECK (level BETWEEN 1 AND 5),\n  current_resources INTEGER NOT NULL CHECK (current_resources >= 0),\n  max_resources INTEGER NOT NULL CHECK (max_resources > 0),\n  regen_rate INTEGER NOT NULL CHECK (regen_rate >= 0),\n  occupied_by INTEGER REFERENCES kingdoms(id) ON DELETE SET NULL,\n  occupation_start INTEGER,\n  garrison_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(garrison_json)),\n  reserved_by_rally TEXT,\n  last_regen INTEGER NOT NULL DEFAULT (unixepoch()),\n  created_at INTEGER NOT NULL DEFAULT (unixepoch()),\n  UNIQUE (map_x,map_y)\n)"
+      },
+      {
+        "type": "table",
+        "name": "shop_inventory",
+        "tbl_name": "shop_inventory",
+        "sql": "CREATE TABLE shop_inventory (\n  kingdom_id INTEGER NOT NULL,\n  item_id TEXT NOT NULL,\n  quantity INTEGER NOT NULL DEFAULT 0,\n  PRIMARY KEY (kingdom_id, item_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "skins",
+        "tbl_name": "skins",
+        "sql": "CREATE TABLE skins (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  name TEXT NOT NULL UNIQUE,\n  price_brl REAL NOT NULL,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n, attack_bonus_percent REAL NOT NULL DEFAULT 0\n  CHECK (attack_bonus_percent >= 0 AND attack_bonus_percent <= 2.5), defense_bonus_percent REAL NOT NULL DEFAULT 0\n  CHECK (defense_bonus_percent >= 0 AND defense_bonus_percent <= 2.5))"
+      },
+      {
+        "type": "table",
+        "name": "support_orders",
+        "tbl_name": "support_orders",
+        "sql": "CREATE TABLE \"support_orders\" (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,\n  tier TEXT NOT NULL CHECK(tier IN ('escudeiro','cavaleiro','senhor')),\n  amount_cents INTEGER NOT NULL CHECK(amount_cents IN (1000,5000,20000)),\n  request_key TEXT NOT NULL CHECK(length(request_key) BETWEEN 12 AND 80),\n  external_reference TEXT NOT NULL UNIQUE,\n  idempotency_key TEXT NOT NULL UNIQUE,\n  mp_order_id TEXT UNIQUE,\n  mp_checkout_url TEXT,\n  mp_payment_status TEXT,\n  lock_token TEXT,\n  lock_expires_at INTEGER,\n  status TEXT NOT NULL DEFAULT 'pending'\n    CHECK(status IN ('pending','approved','cancelled','refunded','charged_back')),\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  confirmed_at TEXT,\n  age_confirmed_at TEXT,\n  terms_version TEXT,\n  refunded_at TEXT,\n  refund_reason TEXT,\n  UNIQUE(player_id, request_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "tech_catalog",
+        "tbl_name": "tech_catalog",
+        "sql": "CREATE TABLE tech_catalog (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  description TEXT NOT NULL,\n  category TEXT NOT NULL CHECK (category IN ('military','defense','economy')),\n  max_level INTEGER NOT NULL DEFAULT 10 CHECK (max_level BETWEEN 1 AND 10),\n  base_cost_gold INTEGER NOT NULL CHECK (base_cost_gold >= 0),\n  base_research_time INTEGER NOT NULL CHECK (base_research_time > 0),\n  prerequisite_tech TEXT REFERENCES tech_catalog(id),\n  effect_json TEXT NOT NULL CHECK (json_valid(effect_json))\n)"
+      },
+      {
+        "type": "table",
+        "name": "throne_assaults",
+        "tbl_name": "throne_assaults",
+        "sql": "CREATE TABLE throne_assaults(\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  realm_id INTEGER NOT NULL REFERENCES realm_openings(realm_id),\n  cycle INTEGER NOT NULL CHECK(cycle>=0),\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  alliance_id INTEGER NOT NULL REFERENCES alliances(id) ON DELETE CASCADE,\n  request_id TEXT NOT NULL,\n  units_json TEXT NOT NULL,\n  casualties_json TEXT NOT NULL,\n  attacker_power INTEGER NOT NULL CHECK(attacker_power>0),\n  defender_power INTEGER NOT NULL CHECK(defender_power>0),\n  won INTEGER NOT NULL CHECK(won IN (0,1)),\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  UNIQUE(kingdom_id,request_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "valhalla_buffs",
+        "tbl_name": "valhalla_buffs",
+        "sql": "CREATE TABLE valhalla_buffs (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  buff_key TEXT NOT NULL,\n  multiplier REAL NOT NULL CHECK (multiplier > 0),\n  starts_at INTEGER NOT NULL,\n  expires_at INTEGER NOT NULL CHECK (expires_at > starts_at),\n  purchase_id INTEGER REFERENCES valhalla_purchases(id) ON DELETE SET NULL,\n  created_at INTEGER NOT NULL DEFAULT (unixepoch())\n)"
+      },
+      {
+        "type": "table",
+        "name": "valhalla_catalog",
+        "tbl_name": "valhalla_catalog",
+        "sql": "CREATE TABLE valhalla_catalog (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  description TEXT NOT NULL,\n  category TEXT NOT NULL CHECK (category IN ('troop_pack','buff','hero','cosmetic','title')),\n  cost_runes INTEGER NOT NULL CHECK (cost_runes > 0),\n  reward_json TEXT NOT NULL CHECK (json_valid(reward_json)),\n  stock_limit INTEGER NOT NULL DEFAULT -1 CHECK (stock_limit = -1 OR stock_limit > 0),\n  available_from INTEGER NOT NULL DEFAULT 0,\n  available_until INTEGER NOT NULL DEFAULT 0,\n  is_featured INTEGER NOT NULL DEFAULT 0 CHECK (is_featured IN (0,1)),\n  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),\n  created_at INTEGER NOT NULL DEFAULT (unixepoch()),\n  CHECK (available_until = 0 OR available_from = 0 OR available_until > available_from)\n)"
+      },
+      {
+        "type": "table",
+        "name": "valhalla_daily_rewards",
+        "tbl_name": "valhalla_daily_rewards",
+        "sql": "CREATE TABLE valhalla_daily_rewards (\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  reward_date TEXT NOT NULL,\n  rune_amount INTEGER NOT NULL CHECK (rune_amount > 0),\n  granted_at INTEGER NOT NULL DEFAULT (unixepoch()),\n  PRIMARY KEY (kingdom_id, reward_date)\n)"
+      },
+      {
+        "type": "table",
+        "name": "valhalla_hero_catalog",
+        "tbl_name": "valhalla_hero_catalog",
+        "sql": "CREATE TABLE valhalla_hero_catalog (\n  hero_key TEXT PRIMARY KEY,\n  hero_name TEXT NOT NULL,\n  rarity TEXT NOT NULL CHECK (rarity IN ('legendary','mythic')),\n  description TEXT NOT NULL DEFAULT '',\n  stats_json TEXT NOT NULL CHECK (json_valid(stats_json)),\n  base_level INTEGER NOT NULL DEFAULT 1 CHECK (base_level BETWEEN 1 AND 100),\n  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),\n  created_at INTEGER NOT NULL DEFAULT (unixepoch())\n)"
+      },
+      {
+        "type": "table",
+        "name": "valhalla_leaderboard",
+        "tbl_name": "valhalla_leaderboard",
+        "sql": "CREATE TABLE valhalla_leaderboard (\n  kingdom_id INTEGER PRIMARY KEY REFERENCES kingdoms(id) ON DELETE CASCADE,\n  total_damage INTEGER NOT NULL DEFAULT 0 CHECK (total_damage >= 0),\n  total_runes_earned INTEGER NOT NULL DEFAULT 0 CHECK (total_runes_earned >= 0),\n  bosses_defeated INTEGER NOT NULL DEFAULT 0 CHECK (bosses_defeated >= 0),\n  updated_at INTEGER NOT NULL DEFAULT (unixepoch())\n)"
+      },
+      {
+        "type": "table",
+        "name": "valhalla_purchases",
+        "tbl_name": "valhalla_purchases",
+        "sql": "CREATE TABLE valhalla_purchases (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  catalog_id TEXT NOT NULL REFERENCES valhalla_catalog(id),\n  cost_runes INTEGER NOT NULL CHECK (cost_runes > 0),\n  reward_json TEXT NOT NULL CHECK (json_valid(reward_json)),\n  request_key TEXT NOT NULL UNIQUE,\n  purchased_at INTEGER NOT NULL DEFAULT (unixepoch())\n)"
+      },
+      {
+        "type": "table",
+        "name": "valhalla_rewards_claimed",
+        "tbl_name": "valhalla_rewards_claimed",
+        "sql": "CREATE TABLE valhalla_rewards_claimed (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  reward_type TEXT NOT NULL,\n  reward_json TEXT NOT NULL CHECK (json_valid(reward_json)),\n  claimed_at INTEGER NOT NULL DEFAULT (unixepoch()),\n  UNIQUE (kingdom_id, reward_type)\n)"
+      },
+      {
+        "type": "table",
+        "name": "valhalla_rune_ledger",
+        "tbl_name": "valhalla_rune_ledger",
+        "sql": "CREATE TABLE valhalla_rune_ledger (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  entry_type TEXT NOT NULL CHECK (entry_type IN ('credit','debit')),\n  reason TEXT NOT NULL CHECK (reason IN ('daily_reward','shop_purchase','wild_hunt','season_reward','admin_adjustment')),\n  amount INTEGER NOT NULL CHECK (amount > 0),\n  idempotency_key TEXT NOT NULL UNIQUE,\n  metadata_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(metadata_json)),\n  created_at INTEGER NOT NULL DEFAULT (unixepoch())\n)"
+      },
+      {
+        "type": "table",
+        "name": "valhalla_troop_catalog",
+        "tbl_name": "valhalla_troop_catalog",
+        "sql": "CREATE TABLE valhalla_troop_catalog (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  category TEXT NOT NULL CHECK (category IN ('infantry','cavalry','archer','siege')),\n  attack INTEGER NOT NULL CHECK (attack >= 0),\n  defense INTEGER NOT NULL CHECK (defense >= 0),\n  hp INTEGER NOT NULL CHECK (hp > 0),\n  speed REAL NOT NULL CHECK (speed > 0),\n  cost_food INTEGER NOT NULL DEFAULT 0 CHECK (cost_food >= 0),\n  cost_wood INTEGER NOT NULL DEFAULT 0 CHECK (cost_wood >= 0),\n  cost_gold INTEGER NOT NULL DEFAULT 0 CHECK (cost_gold >= 0),\n  training_seconds INTEGER NOT NULL DEFAULT 1 CHECK (training_seconds > 0),\n  strong_against TEXT,\n  weak_against TEXT,\n  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),\n  created_at INTEGER NOT NULL DEFAULT (unixepoch())\n)"
+      },
+      {
+        "type": "table",
+        "name": "valhalla_troops",
+        "tbl_name": "valhalla_troops",
+        "sql": "CREATE TABLE valhalla_troops (\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  unit_type TEXT NOT NULL REFERENCES valhalla_troop_catalog(id),\n  quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),\n  wounded INTEGER NOT NULL DEFAULT 0 CHECK (wounded >= 0 AND wounded <= quantity),\n  updated_at INTEGER NOT NULL DEFAULT (unixepoch()),\n  PRIMARY KEY (kingdom_id, unit_type)\n)"
+      },
+      {
+        "type": "table",
+        "name": "valhalla_wild_hunt",
+        "tbl_name": "valhalla_wild_hunt",
+        "sql": "CREATE TABLE valhalla_wild_hunt (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  boss_key TEXT NOT NULL,\n  boss_name TEXT NOT NULL,\n  boss_hp_max INTEGER NOT NULL CHECK (boss_hp_max > 0),\n  boss_hp_current INTEGER NOT NULL CHECK (boss_hp_current >= 0 AND boss_hp_current <= boss_hp_max),\n  map_x REAL NOT NULL,\n  map_z REAL NOT NULL,\n  spawn_at INTEGER NOT NULL,\n  despawn_at INTEGER NOT NULL CHECK (despawn_at > spawn_at),\n  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','defeated','escaped')),\n  killer_kingdom_id INTEGER REFERENCES kingdoms(id) ON DELETE SET NULL,\n  created_at INTEGER NOT NULL DEFAULT (unixepoch())\n)"
+      },
+      {
+        "type": "table",
+        "name": "valhalla_wild_hunt_attacks",
+        "tbl_name": "valhalla_wild_hunt_attacks",
+        "sql": "CREATE TABLE valhalla_wild_hunt_attacks (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  hunt_id INTEGER NOT NULL REFERENCES valhalla_wild_hunt(id) ON DELETE CASCADE,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  request_key TEXT NOT NULL UNIQUE,\n  damage_dealt INTEGER NOT NULL CHECK (damage_dealt > 0),\n  runes_earned INTEGER NOT NULL DEFAULT 0 CHECK (runes_earned >= 0),\n  attacked_at INTEGER NOT NULL DEFAULT (unixepoch())\n)"
+      },
+      {
+        "type": "table",
+        "name": "vip_packages",
+        "tbl_name": "vip_packages",
+        "sql": "CREATE TABLE vip_packages (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  name TEXT NOT NULL UNIQUE,\n  price_brl REAL NOT NULL,\n  gems INTEGER NOT NULL DEFAULT 0,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)"
+      },
+      {
+        "type": "table",
+        "name": "vip_promo_items",
+        "tbl_name": "vip_promo_items",
+        "sql": "CREATE TABLE vip_promo_items (\n  promo_id TEXT NOT NULL REFERENCES vip_promotions(id),\n  item_key TEXT NOT NULL,\n  category TEXT NOT NULL, -- heroi | dragao | skin | castelo | equipamento | pacote_brl\n  currency TEXT NOT NULL CHECK (currency IN ('gems', 'ouro', 'brl')),\n  base_price REAL NOT NULL CHECK (base_price > 0),\n  promo_price REAL NOT NULL CHECK (promo_price > 0 AND promo_price < base_price),\n  promo_cap INTEGER, -- teto por jogador durante a promoção; NULL = sem teto extra\n  PRIMARY KEY (promo_id, item_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "vip_promo_purchases",
+        "tbl_name": "vip_promo_purchases",
+        "sql": "CREATE TABLE vip_promo_purchases (\n  promo_id TEXT NOT NULL,\n  player_id TEXT NOT NULL,\n  item_key TEXT NOT NULL,\n  qty INTEGER NOT NULL DEFAULT 0 CHECK (qty >= 0),\n  PRIMARY KEY (promo_id, player_id, item_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "vip_promotions",
+        "tbl_name": "vip_promotions",
+        "sql": "CREATE TABLE vip_promotions (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  discount_pct INTEGER NOT NULL CHECK (discount_pct > 0 AND discount_pct < 100),\n  starts_at TEXT NOT NULL, -- ISO 8601 UTC\n  ends_at TEXT NOT NULL,   -- ISO 8601 UTC, inclusivo\n  status TEXT NOT NULL DEFAULT 'proposta' CHECK (status IN ('proposta', 'ativa', 'encerrada', 'cancelada')),\n  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),\n  CHECK (ends_at > starts_at)\n)"
+      },
+      {
+        "type": "table",
+        "name": "welcome_package_claims",
+        "tbl_name": "welcome_package_claims",
+        "sql": "CREATE TABLE welcome_package_claims (\n  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  stage INTEGER NOT NULL CHECK (stage IN (1, 2, 3)),\n  claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (player_id, stage)\n)"
+      },
+      {
+        "type": "table",
+        "name": "world_event_attacks",
+        "tbl_name": "world_event_attacks",
+        "sql": "CREATE TABLE world_event_attacks (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  event_id INTEGER NOT NULL REFERENCES world_events(id) ON DELETE CASCADE,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  request_id TEXT NOT NULL,\n  damage INTEGER NOT NULL CHECK(damage >= 0),\n  score INTEGER NOT NULL CHECK(score >= 0),\n  troop_losses_json TEXT NOT NULL DEFAULT '{}',\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  UNIQUE(event_id,kingdom_id,request_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "world_event_participants",
+        "tbl_name": "world_event_participants",
+        "sql": "CREATE TABLE world_event_participants (\n  event_id INTEGER NOT NULL REFERENCES world_events(id) ON DELETE CASCADE,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  score INTEGER NOT NULL DEFAULT 0 CHECK(score >= 0),\n  damage INTEGER NOT NULL DEFAULT 0 CHECK(damage >= 0),\n  attacks INTEGER NOT NULL DEFAULT 0 CHECK(attacks >= 0),\n  troops_lost INTEGER NOT NULL DEFAULT 0 CHECK(troops_lost >= 0),\n  first_attack_at TEXT,\n  last_attack_at TEXT,\n  PRIMARY KEY(event_id,kingdom_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "world_event_rewards",
+        "tbl_name": "world_event_rewards",
+        "sql": "CREATE TABLE world_event_rewards (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  event_id INTEGER NOT NULL REFERENCES world_events(id) ON DELETE CASCADE,\n  kingdom_id INTEGER NOT NULL REFERENCES kingdoms(id) ON DELETE CASCADE,\n  rank INTEGER NOT NULL CHECK(rank > 0),\n  score INTEGER NOT NULL CHECK(score > 0),\n  reward_json TEXT NOT NULL,\n  paid_at TEXT,\n  UNIQUE(event_id,kingdom_id)\n)"
+      },
+      {
+        "type": "table",
+        "name": "world_events",
+        "tbl_name": "world_events",
+        "sql": "CREATE TABLE world_events (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  event_key TEXT NOT NULL,\n  starts_at TEXT NOT NULL,\n  ends_at TEXT NOT NULL,\n  status TEXT NOT NULL DEFAULT 'scheduled' CHECK(status IN ('scheduled','active','completed')),\n  boss_hp_total INTEGER NOT NULL CHECK(boss_hp_total > 0),\n  boss_hp_remaining INTEGER NOT NULL CHECK(boss_hp_remaining >= 0),\n  boss_defeated_at TEXT,\n  rewards_distributed_at TEXT,\n  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  UNIQUE(event_key,starts_at),\n  CHECK(ends_at > starts_at)\n)"
+      },
+      {
+        "type": "table",
+        "name": "world_monsters",
+        "tbl_name": "world_monsters",
+        "sql": "CREATE TABLE world_monsters (\n id INTEGER PRIMARY KEY,\n map_region INTEGER NOT NULL CHECK(map_region BETWEEN 1 AND 3),\n spawn_key TEXT NOT NULL,\n monster_key TEXT NOT NULL,\n name TEXT NOT NULL,\n level INTEGER NOT NULL CHECK(level BETWEEN 1 AND 30),\n x INTEGER NOT NULL CHECK(x BETWEEN -50 AND 50),\n z INTEGER NOT NULL CHECK(z BETWEEN -45 AND 45),\n max_hp INTEGER NOT NULL CHECK(max_hp>0),\n hp INTEGER NOT NULL CHECK(hp>=0 AND hp<=max_hp),\n respawn_at INTEGER NOT NULL DEFAULT 0 CHECK(respawn_at>=0),\n generation INTEGER NOT NULL DEFAULT 1 CHECK(generation>=1),\n UNIQUE(map_region,spawn_key)\n)"
+      },
+      {
+        "type": "table",
+        "name": "world_territories",
+        "tbl_name": "world_territories",
+        "sql": "CREATE TABLE world_territories (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  territory_key TEXT NOT NULL UNIQUE,\n  name TEXT NOT NULL,\n  terrain TEXT NOT NULL DEFAULT 'plains',\n  x REAL NOT NULL,\n  z REAL NOT NULL,\n  owner_kingdom_id INTEGER REFERENCES kingdoms(id) ON DELETE SET NULL,\n  level INTEGER NOT NULL DEFAULT 1,\n  resource_type TEXT,\n  resource_rate INTEGER NOT NULL DEFAULT 0,\n  shield_until TEXT\n, alliance_id INTEGER REFERENCES alliances(id) ON DELETE SET NULL, territory_kind TEXT NOT NULL DEFAULT 'resource'\n  CHECK (territory_kind IN ('resource','castle')), map_region INTEGER NOT NULL DEFAULT 1\n CHECK(map_region BETWEEN 1 AND 3))"
+      },
+      {
+        "type": "trigger",
+        "name": "game_player_search_ad",
+        "tbl_name": "player_nicknames",
+        "sql": "CREATE TRIGGER game_player_search_ad AFTER DELETE ON player_nicknames BEGIN\n  INSERT INTO game_player_search_fts(game_player_search_fts,rowid,nickname) VALUES('delete',old.player_id,old.nickname);\n  INSERT INTO game_player_substring_fts(game_player_substring_fts,rowid,nickname) VALUES('delete',old.player_id,old.nickname);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_player_search_ai",
+        "tbl_name": "player_nicknames",
+        "sql": "CREATE TRIGGER game_player_search_ai AFTER INSERT ON player_nicknames BEGIN\n  INSERT INTO game_player_search_fts(rowid,nickname) VALUES(new.player_id,new.nickname);\n  INSERT INTO game_player_substring_fts(rowid,nickname) VALUES(new.player_id,new.nickname);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_player_search_au",
+        "tbl_name": "player_nicknames",
+        "sql": "CREATE TRIGGER game_player_search_au AFTER UPDATE OF nickname ON player_nicknames BEGIN\n  INSERT INTO game_player_search_fts(game_player_search_fts,rowid,nickname) VALUES('delete',old.player_id,old.nickname);\n  INSERT INTO game_player_search_fts(rowid,nickname) VALUES(new.player_id,new.nickname);\n  INSERT INTO game_player_substring_fts(game_player_substring_fts,rowid,nickname) VALUES('delete',old.player_id,old.nickname);\n  INSERT INTO game_player_substring_fts(rowid,nickname) VALUES(new.player_id,new.nickname);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_alliance_ad",
+        "tbl_name": "alliances",
+        "sql": "CREATE TRIGGER game_search_alliance_ad AFTER DELETE ON alliances BEGIN\n  DELETE FROM game_search_documents WHERE entity_type='alliance' AND entity_key=CAST(old.id AS TEXT);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_alliance_ai",
+        "tbl_name": "alliances",
+        "sql": "CREATE TRIGGER game_search_alliance_ai AFTER INSERT ON alliances BEGIN\n  INSERT INTO game_search_documents(entity_type,entity_key,title,subtitle)\n  VALUES('alliance',CAST(new.id AS TEXT),new.name,new.tag||' '||substr(new.description,1,120))\n  ON CONFLICT(entity_type,entity_key) DO UPDATE SET title=excluded.title,subtitle=excluded.subtitle;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_alliance_au",
+        "tbl_name": "alliances",
+        "sql": "CREATE TRIGGER game_search_alliance_au AFTER UPDATE OF name,tag,description,level ON alliances BEGIN\n  INSERT INTO game_search_documents(entity_type,entity_key,title,subtitle)\n  VALUES('alliance',CAST(new.id AS TEXT),new.name,new.tag||' '||substr(new.description,1,120))\n  ON CONFLICT(entity_type,entity_key) DO UPDATE SET title=excluded.title,subtitle=excluded.subtitle;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_documents_ad",
+        "tbl_name": "game_search_documents",
+        "sql": "CREATE TRIGGER game_search_documents_ad AFTER DELETE ON game_search_documents BEGIN\n  INSERT INTO game_search_fts(game_search_fts,rowid,title,subtitle) VALUES('delete',old.id,old.title,old.subtitle);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_documents_ai",
+        "tbl_name": "game_search_documents",
+        "sql": "CREATE TRIGGER game_search_documents_ai AFTER INSERT ON game_search_documents BEGIN\n  INSERT INTO game_search_fts(rowid,title,subtitle) VALUES(new.id,new.title,new.subtitle);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_documents_au",
+        "tbl_name": "game_search_documents",
+        "sql": "CREATE TRIGGER game_search_documents_au AFTER UPDATE ON game_search_documents BEGIN\n  INSERT INTO game_search_fts(game_search_fts,rowid,title,subtitle) VALUES('delete',old.id,old.title,old.subtitle);\n  INSERT INTO game_search_fts(rowid,title,subtitle) VALUES(new.id,new.title,new.subtitle);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_kingdom_ad",
+        "tbl_name": "kingdoms",
+        "sql": "CREATE TRIGGER game_search_kingdom_ad AFTER DELETE ON kingdoms BEGIN\n  DELETE FROM game_search_documents WHERE entity_type='kingdom' AND entity_key=CAST(old.id AS TEXT);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_kingdom_ai",
+        "tbl_name": "kingdoms",
+        "sql": "CREATE TRIGGER game_search_kingdom_ai AFTER INSERT ON kingdoms BEGIN\n  INSERT INTO game_search_documents(entity_type,entity_key,title,subtitle)\n  VALUES('kingdom',CAST(new.id AS TEXT),new.kingdom_name,'Poder '||new.power)\n  ON CONFLICT(entity_type,entity_key) DO UPDATE SET title=excluded.title,subtitle=excluded.subtitle;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_kingdom_au",
+        "tbl_name": "kingdoms",
+        "sql": "CREATE TRIGGER game_search_kingdom_au AFTER UPDATE OF kingdom_name,power ON kingdoms BEGIN\n  INSERT INTO game_search_documents(entity_type,entity_key,title,subtitle)\n  VALUES('kingdom',CAST(new.id AS TEXT),new.kingdom_name,'Poder '||new.power)\n  ON CONFLICT(entity_type,entity_key) DO UPDATE SET title=excluded.title,subtitle=excluded.subtitle;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_skin_ad",
+        "tbl_name": "skins",
+        "sql": "CREATE TRIGGER game_search_skin_ad AFTER DELETE ON skins BEGIN\n  DELETE FROM game_search_documents WHERE entity_type='skin' AND entity_key=CAST(old.id AS TEXT);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_skin_ai",
+        "tbl_name": "skins",
+        "sql": "CREATE TRIGGER game_search_skin_ai AFTER INSERT ON skins BEGIN\n  INSERT INTO game_search_documents(entity_type,entity_key,title,subtitle)\n  VALUES('skin',CAST(new.id AS TEXT),new.name,'Skin cosmética')\n  ON CONFLICT(entity_type,entity_key) DO UPDATE SET title=excluded.title,subtitle=excluded.subtitle;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_skin_au",
+        "tbl_name": "skins",
+        "sql": "CREATE TRIGGER game_search_skin_au AFTER UPDATE OF name ON skins BEGIN\n  INSERT INTO game_search_documents(entity_type,entity_key,title,subtitle)\n  VALUES('skin',CAST(new.id AS TEXT),new.name,'Skin cosmética')\n  ON CONFLICT(entity_type,entity_key) DO UPDATE SET title=excluded.title,subtitle=excluded.subtitle;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_substring_ad",
+        "tbl_name": "game_search_documents",
+        "sql": "CREATE TRIGGER game_search_substring_ad AFTER DELETE ON game_search_documents BEGIN\n  INSERT INTO game_search_substring_fts(game_search_substring_fts,rowid,title,subtitle) VALUES('delete',old.id,old.title,old.subtitle);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_substring_ai",
+        "tbl_name": "game_search_documents",
+        "sql": "CREATE TRIGGER game_search_substring_ai AFTER INSERT ON game_search_documents BEGIN\n  INSERT INTO game_search_substring_fts(rowid,title,subtitle) VALUES(new.id,new.title,new.subtitle);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_substring_au",
+        "tbl_name": "game_search_documents",
+        "sql": "CREATE TRIGGER game_search_substring_au AFTER UPDATE ON game_search_documents BEGIN\n  INSERT INTO game_search_substring_fts(game_search_substring_fts,rowid,title,subtitle) VALUES('delete',old.id,old.title,old.subtitle);\n  INSERT INTO game_search_substring_fts(rowid,title,subtitle) VALUES(new.id,new.title,new.subtitle);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_territory_ad",
+        "tbl_name": "world_territories",
+        "sql": "CREATE TRIGGER game_search_territory_ad AFTER DELETE ON world_territories BEGIN\n  DELETE FROM game_search_documents WHERE entity_type='territory' AND entity_key=CAST(old.id AS TEXT);\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_territory_ai",
+        "tbl_name": "world_territories",
+        "sql": "CREATE TRIGGER game_search_territory_ai AFTER INSERT ON world_territories BEGIN\n  INSERT INTO game_search_documents(entity_type,entity_key,title,subtitle)\n  VALUES('territory',CAST(new.id AS TEXT),new.name,new.terrain||' '||coalesce(new.resource_type,'')||' nível '||new.level)\n  ON CONFLICT(entity_type,entity_key) DO UPDATE SET title=excluded.title,subtitle=excluded.subtitle;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "game_search_territory_au",
+        "tbl_name": "world_territories",
+        "sql": "CREATE TRIGGER game_search_territory_au AFTER UPDATE OF name,terrain,resource_type,level ON world_territories BEGIN\n  INSERT INTO game_search_documents(entity_type,entity_key,title,subtitle)\n  VALUES('territory',CAST(new.id AS TEXT),new.name,new.terrain||' '||coalesce(new.resource_type,'')||' nível '||new.level)\n  ON CONFLICT(entity_type,entity_key) DO UPDATE SET title=excluded.title,subtitle=excluded.subtitle;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "trg_battle_reports_replay_expiry",
+        "tbl_name": "battle_reports",
+        "sql": "CREATE TRIGGER trg_battle_reports_replay_expiry\nAFTER INSERT ON battle_reports\nWHEN NEW.replay_expires_at=0\nBEGIN\n  UPDATE battle_reports\n  SET replay_expires_at=unixepoch()+604800\n  WHERE id=NEW.id AND replay_expires_at=0;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "trg_kingdom_food_capacity",
+        "tbl_name": "kingdoms",
+        "sql": "CREATE TRIGGER trg_kingdom_food_capacity\nAFTER UPDATE OF food ON kingdoms\nWHEN NEW.food > NEW.food_capacity\nBEGIN\n  UPDATE kingdoms SET food=NEW.food_capacity WHERE id=NEW.id;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "trg_kingdom_gold_capacity",
+        "tbl_name": "kingdoms",
+        "sql": "CREATE TRIGGER trg_kingdom_gold_capacity\nAFTER UPDATE OF gold ON kingdoms\nWHEN NEW.gold > NEW.gold_capacity\nBEGIN\n  UPDATE kingdoms SET gold=NEW.gold_capacity WHERE id=NEW.id;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "trg_kingdom_iron_capacity",
+        "tbl_name": "kingdoms",
+        "sql": "CREATE TRIGGER trg_kingdom_iron_capacity\nAFTER UPDATE OF iron ON kingdoms\nWHEN NEW.iron > NEW.iron_capacity\nBEGIN\n  UPDATE kingdoms SET iron=NEW.iron_capacity WHERE id=NEW.id;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "trg_kingdom_stone_capacity",
+        "tbl_name": "kingdoms",
+        "sql": "CREATE TRIGGER trg_kingdom_stone_capacity\nAFTER UPDATE OF stone ON kingdoms\nWHEN NEW.stone > NEW.stone_capacity\nBEGIN\n  UPDATE kingdoms SET stone=NEW.stone_capacity WHERE id=NEW.id;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "trg_kingdom_wood_capacity",
+        "tbl_name": "kingdoms",
+        "sql": "CREATE TRIGGER trg_kingdom_wood_capacity\nAFTER UPDATE OF wood ON kingdoms\nWHEN NEW.wood > NEW.wood_capacity\nBEGIN\n  UPDATE kingdoms SET wood=NEW.wood_capacity WHERE id=NEW.id;\nEND"
+      },
+      {
+        "type": "trigger",
+        "name": "trg_skins_combat_attributes_after_insert",
+        "tbl_name": "skins",
+        "sql": "CREATE TRIGGER trg_skins_combat_attributes_after_insert\nAFTER INSERT ON skins\nWHEN NEW.attack_bonus_percent = 0 OR NEW.defense_bonus_percent = 0\nBEGIN\n  UPDATE skins\n  SET attack_bonus_percent = CASE\n        WHEN NEW.attack_bonus_percent = 0 THEN ROUND(0.35 + ((NEW.id * 37) % 200) / 100.0, 2)\n        ELSE NEW.attack_bonus_percent\n      END,\n      defense_bonus_percent = CASE\n        WHEN NEW.defense_bonus_percent = 0 THEN ROUND(0.35 + ((NEW.id * 73 + 19) % 200) / 100.0, 2)\n        ELSE NEW.defense_bonus_percent\n      END\n  WHERE id = NEW.id;\nEND"
+      }
+    ]
+  }
+}
