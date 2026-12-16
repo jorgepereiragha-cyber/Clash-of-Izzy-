@@ -6,10 +6,14 @@ import urllib.request
 from pathlib import Path
 
 from audit_d1_profile import HISTORY_SQL, SCHEMA_SQL, parse
-from d1_disposable_preflight import ACCOUNT, UUID as DISPOSABLE_UUID
+from d1_disposable_preflight import ACCOUNT
 
 PRODUCTION_UUID = "7e63af59-d9ff-4159-a9cf-b02e35b92605"
 PRODUCTION_NAME = "clash-of-izzy-db"
+# Release rehearsal uses the already provisioned baseline clone. Keep the older,
+# empty restoration candidate pinned independently in d1_disposable_preflight.py.
+DISPOSABLE_UUID = "2bd6c499-0d2b-4d57-8e1a-3d841249944d"
+DISPOSABLE_NAME = "clash-of-izzy-ensaio"
 PROFILE_PATH = Path(".github/release/d1-production-profile.json")
 PROOF_WORKFLOW = Path(".github/workflows/d1-release-profile-proof.yml")
 FK_SQL = "PRAGMA foreign_key_check"
