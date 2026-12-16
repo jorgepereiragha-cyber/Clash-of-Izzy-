@@ -40,8 +40,8 @@ test("Eldoria realtime Preview binds isolated D1 and Durable Object", async () =
   assert.ok(productionDb?.database_id, "production D1 remains configured");
   assert.ok(previewDb?.database_id, "Preview D1 must be configured");
   assert.notEqual(previewDb.database_id, productionDb.database_id, "Preview must never bind production D1");
-  assert.equal(previewDb.database_id, "6674c0ac-3636-4e57-bff8-23cf60ab9637");
-  assert.equal(previewDb.database_name, "izzy-preview-17112026");
+  assert.equal(previewDb.database_id, "a5eaa13e-a50e-41bb-ac12-a581026ccc2f");
+  assert.equal(previewDb.database_name, "izzy-preview-16122026");
   assert.equal(config.previews.vars.ENVIRONMENT, "preview");
   assert.equal(previewRoom?.class_name, "EldoriaRoom");
   assert.ok(config.durable_objects.bindings.some(binding => binding.name === "ELDORIA_ROOM"));
