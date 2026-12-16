@@ -75,8 +75,8 @@ IDs configurados no repositório:
 | Recurso | Binding | Banco | UUID |
 |---|---|---|---|
 | Produção | `DB` | `clash-of-izzy-db` | `7e63af59-d9ff-4159-a9cf-b02e35b92605` |
-| Preview | `DB` | `izzy-preview-17112026` | `6674c0ac-3636-4e57-bff8-23cf60ab9637` |
-| Migrações de Preview | `PREVIEW_DB` | `izzy-preview-17112026` | `6674c0ac-3636-4e57-bff8-23cf60ab9637` |
+| Preview | `DB` | `izzy-preview-16122026` | `a5eaa13e-a50e-41bb-ac12-a581026ccc2f` |
+| Migrações de Preview | `PREVIEW_DB` | `izzy-preview-16122026` | `a5eaa13e-a50e-41bb-ac12-a581026ccc2f` |
 
 A configuração do Worker Preview está no bloco `previews` de `wrangler.jsonc`. O arquivo `wrangler.preview-migrations.jsonc` aponta para o mesmo UUID usando o binding `PREVIEW_DB`.
 
@@ -84,7 +84,7 @@ Segundo a documentação atual da Cloudflare, Worker Previews não herdam a conf
 
 Procedimento necessário antes de qualquer teste remoto:
 
-1. Confirmar na conta Cloudflare que o D1 Preview com UUID `6674c0ac-3636-4e57-bff8-23cf60ab9637` existe e é descartável.
+1. Confirmar na conta Cloudflare que o D1 Preview com UUID `a5eaa13e-a50e-41bb-ac12-a581026ccc2f` existe e é descartável.
 2. Confirmar que ele é diferente do UUID de produção.
 3. Conferir as migrações remotas pendentes usando `wrangler.preview-migrations.jsonc`.
 4. Configurar secrets exclusivos de QA no Previews Base ou no Preview específico, quando necessários: `SESSION_SECRET`, `ADMIN_EMAIL` e `ADMIN_PASSWORD`. Não reutilizar secrets de produção.

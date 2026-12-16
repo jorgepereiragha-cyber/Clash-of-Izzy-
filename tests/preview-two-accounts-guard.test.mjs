@@ -5,7 +5,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {spawnSync} from "node:child_process";
 
-const db={binding:"DB",database_id:"6674c0ac-3636-4e57-bff8-23cf60ab9637"};
+const db={binding:"DB",database_id:"a5eaa13e-a50e-41bb-ac12-a581026ccc2f"};
 const closed={ENVIRONMENT:"preview",GAME_4X_SYSTEMS_ENABLED:"true",COMMERCIAL_SALES_ENABLED:"false",MP_PAYMENTS_ENABLED:"false",NUBANK_PIX_ENABLED:"false",PAYMENTS_LIVE_ENABLED:"false"};
 const config={name:"clash-of-izzy-4x-api-smoke",workers_dev:false,triggers:{crons:[]},vars:closed,d1_databases:[db]};
 const networkGuard="data:text/javascript,"+encodeURIComponent("globalThis.fetch=()=>{console.error('UNEXPECTED_NETWORK');process.exit(98)}");

@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 
 TARGETS = {
-    "preview": "6674c0ac-3636-4e57-bff8-23cf60ab9637",
+    "preview": "a5eaa13e-a50e-41bb-ac12-a581026ccc2f",
     "production": "7e63af59-d9ff-4159-a9cf-b02e35b92605",
 }
 SCHEMA = "SELECT name FROM pragma_table_info('marches') WHERE name='hero_snapshot_json'"

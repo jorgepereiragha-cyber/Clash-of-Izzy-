@@ -78,7 +78,7 @@ jobs:
           python3 - <<'PY'
           import json,os,re,urllib.request,pathlib,shutil
           prod="7e63af59-d9ff-4159-a9cf-b02e35b92605"
-          preview="6674c0ac-3636-4e57-bff8-23cf60ab9637"
+          preview="a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
           root=pathlib.Path.cwd()
           cfg=json.loads((root/"wrangler.jsonc").read_text())
           binding=next(item for item in cfg["d1_databases"] if item["binding"]=="DB")

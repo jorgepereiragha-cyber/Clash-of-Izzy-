@@ -17,8 +17,8 @@ Documentação oficial:
 |---|---|---|
 | Worker | `clash-of-izzy` | Preview da branch |
 | D1 binding | `DB` | `DB` |
-| D1 name | `clash-of-izzy-db` | `izzy-preview-17112026` |
-| D1 ID | `7e63af59-d9ff-4159-a9cf-b02e35b92605` | `6674c0ac-3636-4e57-bff8-23cf60ab9637` |
+| D1 name | `clash-of-izzy-db` | `izzy-preview-16122026` |
+| D1 ID | `7e63af59-d9ff-4159-a9cf-b02e35b92605` | `a5eaa13e-a50e-41bb-ac12-a581026ccc2f` |
 | Environment | `production` | `preview` |
 
 Os IDs são valores declarados no repositório. A existência, acessibilidade e estado atual do D1 de Preview ainda devem ser confirmados na conta Cloudflare antes de qualquer migração remota. Nunca substitua o ID de produção pelo ID de Preview, nem o contrário.
@@ -63,10 +63,10 @@ Não reutilize secrets de produção. Não copie variáveis globais de outro pro
 2. Consulte o D1 candidato e confira o UUID retornado:
 
    ```sh
-   npx wrangler d1 info izzy-preview-17112026 --json
+   npx wrangler d1 info izzy-preview-16122026 --json
    ```
 
-3. Confirme que o UUID é exatamente `6674c0ac-3636-4e57-bff8-23cf60ab9637`, distinto do D1 de produção `7e63af59-d9ff-4159-a9cf-b02e35b92605`. Se o recurso não existir, o ID não coincidir ou houver dúvida sobre o conteúdo, pare. Não crie outro banco nem edite o binding por tentativa.
+3. Confirme que o UUID é exatamente `a5eaa13e-a50e-41bb-ac12-a581026ccc2f`, distinto do D1 de produção `7e63af59-d9ff-4159-a9cf-b02e35b92605`. Se o recurso não existir, o ID não coincidir ou houver dúvida sobre o conteúdo, pare. Não crie outro banco nem edite o binding por tentativa.
 
 4. Confira as migrations pendentes com o arquivo de configuração dedicado:
 

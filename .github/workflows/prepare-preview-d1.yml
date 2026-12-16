@@ -16,7 +16,7 @@ on:
       confirm_preview_id:
         description: "Digite exatamente o UUID do D1 Preview"
         required: true
-        default: 6674c0ac-3636-4e57-bff8-23cf60ab9637
+        default: a5eaa13e-a50e-41bb-ac12-a581026ccc2f
         type: string
       confirm_preview_is_disposable:
         description: "Confirma que o D1 Preview é descartável e não contém dados reais"
@@ -49,7 +49,7 @@ jobs:
           CONFIRM_APPLY: ${{ inputs.confirm_apply_preview_migrations }}
         run: |
           set -euo pipefail
-          EXPECTED_ID="6674c0ac-3636-4e57-bff8-23cf60ab9637"
+          EXPECTED_ID="a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
           if [[ "$CONFIRM_PREVIEW_ID" != "$EXPECTED_ID" ]]; then
             echo "::error::UUID digitado não corresponde ao D1 Preview configurado."
             exit 1
@@ -159,7 +159,7 @@ jobs:
           import os
           from pathlib import Path
           raw = Path(os.environ["RUNNER_TEMP"], "preview-d1-info.json").read_text()
-          expected = "6674c0ac-3636-4e57-bff8-23cf60ab9637"
+          expected = "a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
           production = "7e63af59-d9ff-4159-a9cf-b02e35b92605"
           if expected not in raw:
               raise SystemExit("O D1 Preview não corresponde ao UUID configurado. Nenhuma migration aplicada.")

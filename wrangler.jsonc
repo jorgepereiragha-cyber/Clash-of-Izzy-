@@ -84,8 +84,8 @@
     "d1_databases": [
       {
         "binding": "DB",
-        "database_name": "izzy-preview-17112026",
-        "database_id": "6674c0ac-3636-4e57-bff8-23cf60ab9637"
+        "database_name": "izzy-preview-16122026",
+        "database_id": "a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
       }
     ],
     "durable_objects": {

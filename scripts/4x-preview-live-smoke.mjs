@@ -5,7 +5,7 @@ import {readFile} from "node:fs/promises";
 import {randomUUID} from "node:crypto";
 import {assertBothPreviewExpeditions} from "./preview-expedition-evidence.mjs";
 const config=JSON.parse(await readFile(process.env.STAGING_CONFIG_PATH||"wrangler.4x-smoke.generated.jsonc","utf8"));
-const PREVIEW_ID="6674c0ac-3636-4e57-bff8-23cf60ab9637";
+const PREVIEW_ID="a5eaa13e-a50e-41bb-ac12-a581026ccc2f";
 const PROD_ID="7e63af59-d9ff-4159-a9cf-b02e35b92605";
 assert.equal(config.d1_databases?.length,1,"Exactly one isolated D1 binding is required");
 assert.equal(config.d1_databases?.[0]?.binding,"DB");

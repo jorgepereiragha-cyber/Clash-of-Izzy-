@@ -441,7 +441,7 @@ def self_test():
         config = stage_config(folder, {
             "database_id": recovery.TARGETS["preview"][2],
             "binding": "PREVIEW_DB",
-            "database_name": "izzy-preview-17112026",
+            "database_name": "izzy-preview-16122026",
         })
         staged = sorted(p.name for p in (folder / "migrations").iterdir())
         expected = sorted([*pre.BASELINE, *recovery.FILES, *free.FILES,
