@@ -27,7 +27,7 @@ def mock_urlopen(request, timeout=30):
     if method == "GET":
         rows = [
             {"uuid": os.environ["MOCK_PROD"], "name": "clash-of-izzy-db"},
-            {"uuid": os.environ["MOCK_PREVIEW"], "name": "izzy-preview-17112026"}
+            {"uuid": os.environ["MOCK_PREVIEW"], "name": "izzy-preview-16122026"}
         ]
         if os.environ["MOCK_BETA"] != "none":
             rows.append({"uuid": os.environ["MOCK_BETA"], "name": "clash-of-izzy-beta-db"})

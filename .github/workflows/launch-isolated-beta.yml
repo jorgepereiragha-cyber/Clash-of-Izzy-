@@ -79,7 +79,7 @@ jobs:
           const p=JSON.parse(readFileSync("trusted-main/wrangler.jsonc","utf8"));
           const db=b.d1_databases?.[0];
           if(p.name!=="clash-of-izzy"||p.d1_databases?.[0]?.database_name!=="clash-of-izzy-db"||
-            p.previews?.d1_databases?.[0]?.database_name!=="izzy-preview-17112026"||
+            p.previews?.d1_databases?.[0]?.database_name!=="izzy-preview-16122026"||
             !validUuid.test(p.d1_databases?.[0]?.database_id||"")||
             !validUuid.test(p.previews?.d1_databases?.[0]?.database_id||"")||
             p.d1_databases[0].database_id===p.previews.d1_databases[0].database_id)throw Error("Referencia original mudou");

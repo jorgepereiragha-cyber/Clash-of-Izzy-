@@ -43,7 +43,7 @@ test("preview UUID is different from production and excluded from public assets"
   assert.ok(previewDb?.database_id);
   assert.ok(prodDb?.database_id);
   assert.notEqual(previewDb.database_id,prodDb.database_id);
-  assert.equal(previewDb.database_name,"izzy-preview-17112026");
+  assert.equal(previewDb.database_name,"izzy-preview-16122026");
   const ignored=(await read(".assetsignore")).split(/\r?\n/);
   assert.ok(ignored.includes("wrangler.preview-migrations.jsonc"));
   assert.ok(ignored.includes("package-lock.json"));

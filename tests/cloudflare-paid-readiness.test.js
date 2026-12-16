@@ -28,7 +28,7 @@ test("paid readiness configuration keeps D1 production and Preview UUIDs distinc
   const preview = config.previews?.d1_databases?.find(binding => binding.binding === "DB");
   const previewMigrations = previewMigrationConfig.d1_databases.find(binding => binding.binding === "PREVIEW_DB");
   assert.equal(production?.database_id, "7e63af59-d9ff-4159-a9cf-b02e35b92605");
-  assert.equal(preview?.database_id, "6674c0ac-3636-4e57-bff8-23cf60ab9637");
+  assert.equal(preview?.database_id, "a5eaa13e-a50e-41bb-ac12-a581026ccc2f");
   assert.equal(preview?.database_id, previewMigrations?.database_id);
   assert.notEqual(production?.database_id, preview?.database_id);
 });

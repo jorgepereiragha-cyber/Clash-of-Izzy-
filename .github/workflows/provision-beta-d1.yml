@@ -91,7 +91,7 @@ jobs:
           name = "clash-of-izzy-beta-db"
           if pd["database_name"] != "clash-of-izzy-db" or prod["name"] != "clash-of-izzy":
               fail("configuracao de producao mudou: abortando")
-          if preview["database_name"] != "izzy-preview-17112026":
+          if preview["database_name"] != "izzy-preview-16122026":
               fail("configuracao Preview mudou: abortando")
           if prod_uuid == preview_uuid or not all(re.fullmatch(r"[0-9a-fA-F-]{36}", x) for x in (prod_uuid, preview_uuid)):
               fail("IDs existentes nao atendem ao contrato de isolamento")
