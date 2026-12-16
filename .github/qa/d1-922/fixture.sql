@@ -1,0 +1,13 @@
+INSERT INTO players(id,player_id,gems) VALUES(98765,'test-a',782),(98766,'test-b',33);
+INSERT INTO player_accounts(player_id,username,username_key,password_salt,password_hash) VALUES (98765,'A','test-a','dummy','dummy'),(98766,'B','test-b','dummy','dummy');
+INSERT INTO kingdoms(id,player_id,castle_level,food,wood,map_x,map_z) VALUES(98765,98765,27,1000000,50023,1,2),(98766,98766,15,186000,17233,2,3);
+INSERT INTO army_units(id,kingdom_id,unit_type,tier,quantity,wounded) VALUES (101,98765,'archer',19,46000,7),(102,98766,'cavalry',3,2000,2);
+INSERT INTO heroes(id,kingdom_id,hero_key,hero_name) VALUES(98765,98765,'test','QA');
+INSERT INTO hero_equipment(id,hero_id,slot,item_key) VALUES(301,98765,'helmet','test');
+INSERT INTO resource_ledger(kingdom_id,resource,amount,reason) VALUES(98765,'food',100,'qa'),(98766,'wood',-100,'qa');
+INSERT INTO monster_hunt_progress(kingdom_id,energy,updated_at,cleared_level,revision) VALUES(98765,62,1800000000,18,3);
+INSERT INTO kingdom_mailbox(id,kingdom_id,source_key,title,body,reward_key) VALUES(801,98765,'test-qa-001','test','test','hunt_loot');
+INSERT INTO purchase_requests(id,player_id,kingdom_id,product_kind,product_id,product_name,price_brl,request_key) VALUES(98765,98765,98765,'skin',1,'QA',50,'qa-linked-orders');
+INSERT INTO mercadopago_orders(order_id,request_id,external_reference,amount_cents,currency,status) VALUES('qa-order',98765,'qa-external',5000,'BRL','approved');
+INSERT INTO master_bonus_claims(request_id,kingdom_id) VALUES(98765,98765);
+INSERT INTO support_orders(id,player_id,tier,amount_cents,request_key,external_reference,idempotency_key,status) VALUES(234,98766,'escudeiro',1000,'test-reference-001','qa-external2','test-idempotency-001','approved');

@@ -35,6 +35,14 @@ CREATE TABLE kingdom_mailbox(
 INSERT INTO kingdom_mailbox(id,kingdom_id,source_key,title,body,reward_key,created_at,read_at,claimed_at)
 SELECT id,kingdom_id,source_key,title,body,reward_key,created_at,read_at,claimed_at FROM kingdom_mailbox_old;
 
+-- Preserve the previous AUTOINCREMENT high-water mark, even after deletion.
+INSERT INTO sqlite_sequence(name,seq)
+SELECT 'kingdom_mailbox',seq FROM sqlite_sequence
+WHERE name='kingdom_mailbox_old' AND NOT EXISTS
+  (SELECT 1 FROM sqlite_sequence WHERE name='kingdom_mailbox');
+UPDATE sqlite_sequence
+SET seq=MAX(seq,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='kingdom_mailbox_old'),0))
+WHERE name='kingdom_mailbox';
 DROP TABLE kingdom_mailbox_old;
 
 CREATE INDEX idx_mailbox_kingdom_created ON kingdom_mailbox(kingdom_id,created_at DESC,id DESC);
