@@ -124,7 +124,7 @@ jobs:
           prod = Path(os.environ["RUNNER_TEMP"], "coi-prod-d1.json").read_text()
           preview = Path(os.environ["RUNNER_TEMP"], "coi-preview-d1.json").read_text()
           prod_id = "7e63af59-d9ff-4159-a9cf-b02e35b92605"
-          preview_id = "6674c0ac-3636-4e57-bff8-23cf60ab9637"
+          preview_id = "a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
           if prod_id not in prod:
               raise SystemExit("O D1 de produção consultado não corresponde ao UUID declarado no projeto.")
           if preview_id not in preview:

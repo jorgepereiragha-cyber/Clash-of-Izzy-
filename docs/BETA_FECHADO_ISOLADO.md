@@ -7,7 +7,7 @@ Este pacote é um **esqueleto de implantação**. Nenhuma base remota foi criada
 | Ambiente | Worker | D1 | Android |
 | --- | --- | --- | --- |
 | Produção | `clash-of-izzy` | `clash-of-izzy-db` | `com.clashofizzy.android` |
-| Preview descartável | isolamento previsto no `wrangler.jsonc` | `izzy-preview-17112026` | nenhum APK comercial |
+| Preview descartável | isolamento previsto no `wrangler.jsonc` | `izzy-preview-16122026` | nenhum APK comercial |
 | Beta fechado | `clash-of-izzy-beta` | **NOVO** `clash-of-izzy-beta-db` | `com.clashofizzy.android.beta` |
 
 O `wrangler.beta.jsonc` contém `REPLACE_WITH_NEW_BETA_D1_UUID` propositalmente e **não deve ser publicado** até que um banco novo tenha sido criado e o UUID comprovado. Nunca copiar UUIDs de produção ou Preview.

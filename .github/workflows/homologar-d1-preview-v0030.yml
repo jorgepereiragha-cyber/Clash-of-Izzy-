@@ -38,7 +38,7 @@ jobs:
           import json,os,urllib.request,urllib.error
           with open("wrangler.preview-migrations.jsonc",encoding="utf-8") as f: config=json.load(f)
           db=config["d1_databases"][0]
-          preview="6674c0ac-3636-4e57-bff8-23cf60ab9637"
+          preview="a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
           prod="7e63af59-d9ff-4159-a9cf-b02e35b92605"
           if db["database_id"]!=preview or db["database_id"]==prod or db["binding"]!="PREVIEW_DB":
             raise SystemExit("Configuracao Preview mudou; migracao nao executada.")
@@ -117,7 +117,7 @@ jobs:
           import json,os,urllib.request,urllib.error
           token=os.environ["CLOUDFLARE_API_TOKEN"]
           account=os.environ["CLOUDFLARE_ACCOUNT_ID"]
-          db="6674c0ac-3636-4e57-bff8-23cf60ab9637"
+          db="a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
           url="https://api.cloudflare.com/client/v4/accounts/"+account+"/d1/database/"+db+"/time_travel/bookmark"
           req=urllib.request.Request(url,headers={"Authorization":"Bearer "+token})
           try:
@@ -128,7 +128,7 @@ jobs:
             print("::warning::D1 Preview vazio sem bookmark (HTTP "+str(e.code)+").")
             bookmark=None
           with open(os.path.join(os.environ["RUNNER_TEMP"],"preview-restore-metadata.json"),"w") as f:
-            json.dump({"database":"izzy-preview-17112026","database_id":db,"bookmark":bookmark,
+            json.dump({"database":"izzy-preview-16122026","database_id":db,"bookmark":bookmark,
               "reason":"D1 Preview auditado, sem jogadores/ordens antes de migrations 0031-0035; nao e backup de producao."},f)
           print("Metadados de recuperacao do Preview gravados.")
           PY
@@ -148,7 +148,7 @@ jobs:
           import json,os,urllib.request
           token=os.environ["CLOUDFLARE_API_TOKEN"]
           account=os.environ["ACCOUNT_ID"]
-          db="6674c0ac-3636-4e57-bff8-23cf60ab9637"
+          db="a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
           url="https://api.cloudflare.com/client/v4/accounts/"+account+"/d1/database/"+db+"/query"
           sql="SELECT name FROM sqlite_master WHERE type='table' AND name IN ('players','kingdoms','player_accounts','purchase_requests','mercadopago_orders','kingdom_dragons','kingdom_mailbox','master_bonus_claims','google_account_links','google_auth_challenges','realm_openings','realm_thrones','throne_assaults','d1_migrations')"
           req=urllib.request.Request(url,data=json.dumps({"sql":sql}).encode(),method="POST",headers={

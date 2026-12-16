@@ -52,7 +52,7 @@ jobs:
       inputs.maintenance_cron_preview_only != true &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/4x-industries-defenses-p1-p8') &&
       inputs.confirm_preview_disposable == true &&
-      inputs.confirm_preview_uuid == '6674c0ac-3636-4e57-bff8-23cf60ab9637'
+      inputs.confirm_preview_uuid == 'a5eaa13e-a50e-41bb-ac12-a581026ccc2f'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -64,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$CONFIRM_DISPOSABLE" = "true"
-          test "$CONFIRM_UUID" = "6674c0ac-3636-4e57-bff8-23cf60ab9637"
+          test "$CONFIRM_UUID" = "a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
           echo "Uso remoto autorizado apenas no D1 Preview isolado, nunca em producao."
       - uses: actions/checkout@v4
         with:
@@ -113,7 +113,7 @@ jobs:
           with open("wrangler.jsonc") as f: config=json.load(f)
           with open("wrangler.preview-migrations.jsonc") as f:preview=json.load(f)["d1_databases"][0]
           assert preview["binding"]=="PREVIEW_DB"
-          assert preview["database_id"]=="6674c0ac-3636-4e57-bff8-23cf60ab9637"
+          assert preview["database_id"]=="a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
           assert config["d1_databases"][0]["database_id"]=="7e63af59-d9ff-4159-a9cf-b02e35b92605"
           config["name"]="clash-of-izzy-4x-api-smoke"
           config["main"]="worker.js"

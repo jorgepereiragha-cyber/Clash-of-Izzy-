@@ -19,7 +19,7 @@ O workflow `.github/workflows/publicar-apk-android.yml` **mantém os dois gates 
 O arquivo Gradle real é `android-sideload/app/build.gradle`; os nomes de ambiente de build são `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`, injetados pelo workflow após validar secrets de release. Sem assinatura válida, a publicação deve **falhar**. Não adicionar fallback para `debug.keystore`, senhas `android` ou `androiddebugkey` em `buildTypes.release`.
 
 ## D1 Preview e Sandbox
-`npx wrangler dev --remote` sem configuração isolada não seleciona magicamente o banco Preview: `wrangler.jsonc` inclui binding `DB` do banco de **produção**. Antes de testar remotamente, confirmar uma configuração dedicada cujo **único** binding D1 aponta para `izzy-preview-17112026` (`6674c0ac-3636-4e57-bff8-23cf60ab9637`), sem DO/segredos produtivos, e obter autorização explícita para dados sintéticos.
+`npx wrangler dev --remote` sem configuração isolada não seleciona magicamente o banco Preview: `wrangler.jsonc` inclui binding `DB` do banco de **produção**. Antes de testar remotamente, confirmar uma configuração dedicada cujo **único** binding D1 aponta para `izzy-preview-16122026` (`a5eaa13e-a50e-41bb-ac12-a581026ccc2f`), sem DO/segredos produtivos, e obter autorização explícita para dados sintéticos.
 
 Para validar um pedido P1, utilizar a consulta **por jogador e Order específica** em `docs/4X_SANDBOX_CHECK_SQL.md`. Uma linha SQL, por si só, não comprova idempotência: comparar saldos antes/depois, confirmar status pela API Sandbox do Mercado Pago e repetir webhook autenticado sem novos créditos.
 

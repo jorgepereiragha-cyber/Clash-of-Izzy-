@@ -7,7 +7,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
-export const PREVIEW_DATABASE_ID = "6674c0ac-3636-4e57-bff8-23cf60ab9637";
+export const PREVIEW_DATABASE_ID = "a5eaa13e-a50e-41bb-ac12-a581026ccc2f";
 export const PRODUCTION_DATABASE_ID = "7e63af59-d9ff-4159-a9cf-b02e35b92605";
 export const CONFIRM_PHRASE = "RESTAURAR SOMENTE PREVIEW DESCARTAVEL";
 

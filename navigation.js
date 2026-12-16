@@ -6,6 +6,7 @@
 
   const links = [
     {label:"Meu reino",href:"/kingdom.html",icon:"🏰",keywords:"cidade castelo construções recursos edifícios reino"},
+    {label:"Loja do Reino",href:"/market.html#official-shop",icon:"🛍️",keywords:"loja castelos recursos itens aceleradores suprimentos"},
     {label:"Mercador & Heróis",href:"/market.html",icon:"⚖️",keywords:"mercador loja trocas aceleradores fragmentos heróis recursos estoque"},
     {label:"Minha conta",href:"/account.html",icon:"👤",keywords:"login cadastro senha acesso persistente conta comandante"} ,
     {label:"Mapa mundial",href:"/world.html",icon:"🌍",keywords:"territórios exploração marchas mapa mundo"},

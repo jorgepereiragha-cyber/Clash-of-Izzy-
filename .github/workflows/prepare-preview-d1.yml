@@ -16,10 +16,15 @@ on:
       confirm_preview_id:
         description: "Digite exatamente o UUID do D1 Preview"
         required: true
-        default: 6674c0ac-3636-4e57-bff8-23cf60ab9637
+        default: a5eaa13e-a50e-41bb-ac12-a581026ccc2f
         type: string
       confirm_preview_is_disposable:
         description: "Confirma que o D1 Preview é descartável e não contém dados reais"
+        required: true
+        default: false
+        type: boolean
+      initialize_empty_preview:
+        description: "Inicializar o novo Preview vazio antes da candidata (somente main aprovada)"
         required: true
         default: false
         type: boolean
@@ -49,7 +54,7 @@ jobs:
           CONFIRM_APPLY: ${{ inputs.confirm_apply_preview_migrations }}
         run: |
           set -euo pipefail
-          EXPECTED_ID="6674c0ac-3636-4e57-bff8-23cf60ab9637"
+          EXPECTED_ID="a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
           if [[ "$CONFIRM_PREVIEW_ID" != "$EXPECTED_ID" ]]; then
             echo "::error::UUID digitado não corresponde ao D1 Preview configurado."
             exit 1
@@ -83,9 +88,17 @@ jobs:
         shell: bash
         env:
           APPROVED_SHA: ${{ inputs.approved_candidate_sha }}
+          BOOTSTRAP: ${{ inputs.initialize_empty_preview }}
           SELECTED_BRANCH: ${{ inputs.target_branch }}
         run: |
           set -euo pipefail
+          if [[ "$BOOTSTRAP" == "true" ]]; then
+            test "$GITHUB_REF" = refs/heads/main
+            test "$GITHUB_SHA" = "$APPROVED_SHA"
+            test "$SELECTED_BRANCH" = main
+            test -f migrations/0054_hero_summon_pity.sql
+            python3 -B .github/scripts/test_d1_preview_bootstrap.py
+          fi
           if test -f migrations/0054_hero_summon_pity.sql; then
             test "$SELECTED_BRANCH" = "main"
             [[ "$APPROVED_SHA" =~ ^[a-f0-9]{40}$ ]]
@@ -159,7 +172,7 @@ jobs:
           import os
           from pathlib import Path
           raw = Path(os.environ["RUNNER_TEMP"], "preview-d1-info.json").read_text()
-          expected = "6674c0ac-3636-4e57-bff8-23cf60ab9637"
+          expected = "a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
           production = "7e63af59-d9ff-4159-a9cf-b02e35b92605"
           if expected not in raw:
               raise SystemExit("O D1 Preview não corresponde ao UUID configurado. Nenhuma migration aplicada.")
@@ -171,19 +184,23 @@ jobs:
       - name: Refuse occupied or unrecognized candidate Preview before any migration
         shell: bash
         env:
+          BOOTSTRAP: ${{ inputs.initialize_empty_preview }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           if ! test -f migrations/0054_hero_summon_pity.sql; then exit 0; fi
           python3 - <<'PYTHON'
-          import sys
+          import os, sys
           sys.path.insert(0, ".github/scripts")
           import d1_preview_candidate_schema as candidate
           import d1_selective_recovery_0045_0046 as recovery
           token, account = recovery.credentials()
-          _, _, query = recovery.remote_binding("preview", token, account)
-          proof = candidate.inspect_before_prepare(query)
-          print("PREVIEW_PREPARE_PREFLIGHT=" + proof["profile"])
+          db, _, query = recovery.remote_binding("preview", token, account)
+          if os.environ["BOOTSTRAP"] == "true":
+              candidate.require_empty_preview(db, query)
+          else:
+              proof = candidate.inspect_before_prepare(query)
+              print("PREVIEW_PREPARE_PREFLIGHT=" + proof["profile"])
           PYTHON
 
       - name: Capture Preview D1 Time Travel bookmark
@@ -203,6 +220,37 @@ jobs:
             ${{ runner.temp }}/preview-d1-time-travel.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Initialize only the explicitly authorized pristine Preview baseline
+        if: inputs.initialize_empty_preview == true
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          import d1_preview_candidate_schema as candidate
+          import d1_selective_recovery_0045_0046 as recovery
+          token, account = recovery.credentials()
+          db, _, query = recovery.remote_binding("preview", token, account)
+          candidate.require_empty_preview(db, query)
+          candidate.stage_config(Path(os.environ["RUNNER_TEMP"]) / "new-preview", db, baseline_only=True)
+          PYTHON
+          npx wrangler --config "$RUNNER_TEMP/new-preview/wrangler.preview-staged.json" d1 migrations apply PREVIEW_DB --remote
+          python3 - <<'PYTHON'
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          import d1_preview_candidate_schema as candidate
+          import d1_selective_recovery_0045_0046 as recovery
+          token, account = recovery.credentials()
+          _, _, query = recovery.remote_binding("preview", token, account)
+          proof = candidate.inspect_before_prepare(query)
+          if proof["profile"] != "baseline-0053" or len(proof["history"]) != 54:
+              raise SystemExit("Unexpected initial Preview profile")
+          PYTHON
 
       - name: Stage exact Preview migration profile
         shell: bash

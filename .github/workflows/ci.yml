@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, goat23/avancar-tudo, goat23/qa-quatro-melhorias, release/integracao-oficial-20261128, feat/eldoria-expedition-overflow-20261129, feat/eldoria-production-promotion-draft-20261130, perf/eldoria-mobile-light-profile-20261129, fix/eldoria-free-apk-release-20261201, fix/eldoria-reconcile-official-distribution-20261130, qa/capacity-evidence-guard-886, ret/qa-integracao-artes-1211, qa/release-fail-closed-ff36ca7]
   pull_request:
-    branches: [main, goat23/aplicacao-total, goat23/capacidade-marchas-diagnostico, release/one-shared-realm-early-access, release/integracao-oficial-20261128, fix/eldoria-reconcile-main-580-20261129, feat/eldoria-expedition-overflow-20261129, fix/eldoria-reconcile-official-distribution-20261130, ret/qa-integracao-artes-1211]
+    branches: [main, qa/candidata-release-reconciliada, goat23/aplicacao-total, goat23/capacidade-marchas-diagnostico, release/one-shared-realm-early-access, release/integracao-oficial-20261128, fix/eldoria-reconcile-main-580-20261129, feat/eldoria-expedition-overflow-20261129, fix/eldoria-reconcile-official-distribution-20261130, ret/qa-integracao-artes-1211]
 
 concurrency:
   group: clash-of-izzy-ci-${{ github.ref }}
@@ -75,6 +75,11 @@ jobs:
               raise SystemExit("D1 Preview profile differs from the complete reviewed candidate.")
           candidate.self_test()
           PREVIEW_PY
+          python3 -E -B .github/scripts/d1_free_preview_0047_0053.py --self-test
+          python3 -E -B .github/scripts/d1_free_production_0047_0053.py --self-test
+          python3 -E -B .github/scripts/test_d1_preview_bootstrap.py
+          python3 -E -B .github/scripts/test_d1_922_rehearsal.py
+          python3 -E -B .github/scripts/test_d1_game_profile.py
       - name: Validate service worker
         id: service_worker
         run: node --check sw.js
@@ -108,14 +113,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Forensic diagnostic of production account endpoint (read-only)
-        if: github.event_name == 'pull_request' && github.head_ref != 'fix/validator-edge-cases-v5' && github.head_ref != 'qa/candidata-release-reconciliada'
+        if: github.event_name == 'pull_request' && github.head_ref != 'fix/validator-edge-cases-v5' && github.head_ref != 'qa/candidata-release-reconciliada' && github.base_ref != 'qa/candidata-release-reconciliada'
         continue-on-error: true
         timeout-minutes: 1
         env:
           PRODUCTION_DIAGNOSTIC_URL: https://clash-of-izzy.jorgepereiragha.workers.dev/api/account/status
         run: node scripts/diagnose-production-endpoint.js
       - name: Read-only production smoke test (informational)
-        if: github.event_name == 'pull_request' && github.head_ref != 'fix/validator-edge-cases-v5' && github.head_ref != 'qa/candidata-release-reconciliada'
+        if: github.event_name == 'pull_request' && github.head_ref != 'fix/validator-edge-cases-v5' && github.head_ref != 'qa/candidata-release-reconciliada' && github.base_ref != 'qa/candidata-release-reconciliada'
         continue-on-error: true
         timeout-minutes: 2
         env:
@@ -152,7 +157,7 @@ jobs:
 
   closed-route-baseline-v5:
     if: >-
-      (github.event_name == 'pull_request' && github.base_ref == 'main') ||
+      (github.event_name == 'pull_request' && (github.base_ref == 'main' || github.base_ref == 'qa/candidata-release-reconciliada')) ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:

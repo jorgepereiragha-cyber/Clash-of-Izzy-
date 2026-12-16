@@ -27,9 +27,9 @@ test("remote 4X preview smoke requires explicit disposable-DB and UUID opt-in", 
   assert.match(yaml,/confirm_preview_disposable:[\s\S]*?default: false[\s\S]*?type: boolean/);
   assert.match(yaml,/confirm_preview_uuid:[\s\S]*?default: ""[\s\S]*?type: string/);
   assert.match(yaml,/inputs\.confirm_preview_disposable == true/);
-  assert.match(yaml,/inputs\.confirm_preview_uuid == '6674c0ac-3636-4e57-bff8-23cf60ab9637'/);
+  assert.match(yaml,/inputs\.confirm_preview_uuid == 'a5eaa13e-a50e-41bb-ac12-a581026ccc2f'/);
   assert.match(yaml,/test "\$CONFIRM_DISPOSABLE" = "true"/);
-  assert.match(yaml,/test "\$CONFIRM_UUID" = "6674c0ac-3636-4e57-bff8-23cf60ab9637"/);
+  assert.match(yaml,/test "\$CONFIRM_UUID" = "a5eaa13e-a50e-41bb-ac12-a581026ccc2f"/);
   assert.match(yaml,/wrangler\.4x-smoke\.generated\.jsonc dev --remote/);
   assert.doesNotMatch(yaml,/wrangler --config wrangler\.jsonc dev --remote/);
 });

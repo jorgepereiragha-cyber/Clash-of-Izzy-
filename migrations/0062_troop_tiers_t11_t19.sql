@@ -30,6 +30,14 @@ CREATE TABLE army_units_v3 (
 INSERT INTO army_units_v3(id,kingdom_id,unit_type,tier,quantity,wounded)
 SELECT id,kingdom_id,unit_type,tier,quantity,wounded FROM army_units;
 
+-- Preserve the previous AUTOINCREMENT high-water mark, even after deletion.
+INSERT INTO sqlite_sequence(name,seq)
+SELECT 'army_units_v3',seq FROM sqlite_sequence
+WHERE name='army_units' AND NOT EXISTS
+  (SELECT 1 FROM sqlite_sequence WHERE name='army_units_v3');
+UPDATE sqlite_sequence
+SET seq=MAX(seq,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='army_units'),0))
+WHERE name='army_units_v3';
 DROP TABLE army_units;
 ALTER TABLE army_units_v3 RENAME TO army_units;
 CREATE INDEX idx_units_kingdom ON army_units(kingdom_id);

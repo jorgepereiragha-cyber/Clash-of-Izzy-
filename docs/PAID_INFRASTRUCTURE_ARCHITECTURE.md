@@ -124,7 +124,7 @@ Critério de partida sugerido para staging, não garantia de serviço:
 
 ## 6. Preview e proteção de produção
 
-- Worker Preview tem binding D1 separado de produção: Preview `6674c0ac-3636-4e57-bff8-23cf60ab9637`; produção `7e63af59-d9ff-4159-a9cf-b02e35b92605`.
+- Worker Preview tem binding D1 separado de produção: Preview `a5eaa13e-a50e-41bb-ac12-a581026ccc2f`; produção `7e63af59-d9ff-4159-a9cf-b02e35b92605`.
 - A existência e conteúdo do D1 de Preview ainda precisam ser confirmados na conta Cloudflare antes de aplicar migrations remotas.
 - Previews usando mesmo `database_id` compartilham dados.
 - Durable Objects declarados por binding `env` precisam de binding correspondente no bloco `previews`; a própria namespace/storage de uma classe declarada localmente pode ser isolada automaticamente por Preview conforme o padrão de acesso usado.

@@ -66,7 +66,7 @@ jobs:
           targets = [("production", next(d for d in production["d1_databases"] if d["binding"] == "DB")),
                      ("preview", next(d for d in preview["d1_databases"] if d["binding"] == "PREVIEW_DB"))]
           expected = {"production": ("7e63af59-d9ff-4159-a9cf-b02e35b92605", "clash-of-izzy-db"),
-                      "preview": ("6674c0ac-3636-4e57-bff8-23cf60ab9637", "izzy-preview-17112026")}
+                      "preview": ("a5eaa13e-a50e-41bb-ac12-a581026ccc2f", "izzy-preview-16122026")}
           for label, db in targets:
               if (db["database_id"], db["database_name"]) != expected[label]:
                   raise SystemExit("Configured D1 identity mismatch")

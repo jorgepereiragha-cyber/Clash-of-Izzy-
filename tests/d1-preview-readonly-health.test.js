@@ -18,7 +18,7 @@ const mock = (opts = {}) => {
   const queries = [];
   const rows = sqlResponses(opts);
   const fetchImpl = async (url, request) => {
-    assert.match(url, /\/d1\/database\/6674c0ac-3636-4e57-bff8-23cf60ab9637\/query$/);
+    assert.match(url, /\/d1\/database\/a5eaa13e-a50e-41bb-ac12-a581026ccc2f\/query$/);
     assert.equal(request.method, "POST");
     const {sql} = JSON.parse(request.body);
     assert.ok(Object.hasOwn(rows,sql), "Unexpected SQL: " + sql);

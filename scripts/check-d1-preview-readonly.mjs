@@ -4,7 +4,7 @@ import { readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
-const PREVIEW_ID = "6674c0ac-3636-4e57-bff8-23cf60ab9637";
+const PREVIEW_ID = "a5eaa13e-a50e-41bb-ac12-a581026ccc2f";
 const PROD_ID = "7e63af59-d9ff-4159-a9cf-b02e35b92605";
 const SQL = Object.freeze({
   history: "SELECT name FROM d1_migrations ORDER BY id",

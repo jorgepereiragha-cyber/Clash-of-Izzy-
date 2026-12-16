@@ -13,7 +13,7 @@ test("Preview D1 migration workflow is manual and requires two owner confirmatio
   assert.ok(workflow.includes("confirm_apply_preview_migrations"));
   assert.ok(workflow.includes("CONFIRM_PREVIEW_IS_DISPOSABLE"));
   assert.ok(workflow.includes("CONFIRM_APPLY"));
-  assert.ok(workflow.includes("6674c0ac-3636-4e57-bff8-23cf60ab9637"));
+  assert.ok(workflow.includes("a5eaa13e-a50e-41bb-ac12-a581026ccc2f"));
 });
 
 test("Preview D1 migration workflow cannot migrate or deploy production", async () => {

@@ -13,7 +13,7 @@ import d1_equipment_0045 as pre
 
 ROOT = pre.ROOT
 TARGETS = {
-    "preview": ("wrangler.preview-migrations.jsonc", "PREVIEW_DB", "6674c0ac-3636-4e57-bff8-23cf60ab9637"),
+    "preview": ("wrangler.preview-migrations.jsonc", "PREVIEW_DB", "a5eaa13e-a50e-41bb-ac12-a581026ccc2f"),
     "production": ("wrangler.jsonc", "DB", "7e63af59-d9ff-4159-a9cf-b02e35b92605"),
 }
 FILES = (pre.MIG, pre.DRAGON_MIG)

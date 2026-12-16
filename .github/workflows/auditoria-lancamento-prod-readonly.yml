@@ -38,7 +38,7 @@ jobs:
               raise SystemExit("Credenciais Cloudflare invalidas ou indisponiveis.")
           print("::add-mask::"+token)
           production="7e63af59-d9ff-4159-a9cf-b02e35b92605"
-          preview="6674c0ac-3636-4e57-bff8-23cf60ab9637"
+          preview="a5eaa13e-a50e-41bb-ac12-a581026ccc2f"
           if production==preview:raise SystemExit("Erro de isolamento: D1 producao coincide com Preview.")
           url="https://api.cloudflare.com/client/v4/accounts/"+account+"/d1/database/"+production+"/query"
           def query(sql):
