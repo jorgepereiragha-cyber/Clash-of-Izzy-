@@ -1,0 +1,831 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Izzy</title><style>*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0b0906;font-family:system-ui,sans-serif;color:#f3e6c8;user-select:none}
+.hud{position:fixed;z-index:5}
+.bar i{display:block;height:100%;transition:width .2s}
+#hp i{background:linear-gradient(90deg,#a3271f,#e0483e)}
+#mp i{background:linear-gradient(90deg,#1d4a80,#4fb3ff)}
+#xp i{background:linear-gradient(90deg,#7a5514,#e8b64c)}
+#chatLog{display:flex;flex-direction:column;gap:2px}
+#chatLog b{color:#4fb3ff}
+#chatLog .sys{color:#e8b64c}
+.btn{background:linear-gradient(180deg,#33271a,#241a10);border:1px solid #4a3a24;color:#f3e6c8;border-radius:10px;font-weight:800;cursor:pointer;padding:8px 10px}
+.btn:active{transform:scale(.94)}
+#skill{background:radial-gradient(circle at 35% 30%,#5cb9ff,#1d4a80);color:#fff}
+#panel.show{display:block}
+#panel h3{color:#e8b64c;margin-bottom:8px;font-size:16px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px dashed #3a2d1c;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:8px}
+.slot{background:#1c140c;border:1px solid #4a3a24;border-radius:9px;padding:8px 4px;text-align:center;font-size:11px;cursor:pointer;min-height:58px}
+.slot b{display:block;font-size:19px}
+.slot.eq{border-color:#e8b64c;color:#e8b64c}
+#select.show{display:block}
+#cards{display:flex;align-items:flex-start;gap:10px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x mandatory}
+.card:active{border-color:#e8b64c}
+.card h3{color:#e8b64c;margin:8px 0 4px}
+.card small{color:#d9c9a8;line-height:1.45;display:block}
+@media(max-width:560px){#chat{bottom:150px}
+#who small{display:none}}
+#cv{position:fixed;inset:0;touch-action:none;width:100%;height:100%;display:block}
+#who b{font-size:12.5px;color:#e8b64c;white-space:nowrap;text-shadow:0 1px 3px #000}
+#who small{display:block;color:#b9a37e;font-size:10px}
+.bars{flex:1;min-width:72px;max-width:190px}
+.bar span{position:absolute;inset:0;font-size:9.5px;font-weight:800;text-align:center;line-height:11px;text-shadow:0 1px 2px #000}
+#xp{height:5px}
+#gold{background:rgba(20,14,8,.8);border:1px solid #4a3a24;border-radius:9px;padding:5px 7px;font-weight:800;color:#e8b64c;font-size:11.5px;white-space:nowrap;flex:0 0 auto}
+#menu.open{display:grid}
+#chatLog div:nth-last-child(n+4){display:none}
+#actions{right:10px;bottom:calc(16px + env(safe-area-inset-bottom));display:grid;grid-template-columns:52px 52px;gap:8px}
+#atk{background:radial-gradient(circle at 35% 30%,#ef5a4e,#8a2a20);border-color:#e0483e;color:#fff;font-size:11.5px}
+#target{top:252px;left:50%;transform:translateX(-50%);width:min(220px,62vw);display:none;z-index:6}
+#toast{top:auto;left:50%;transform:translateX(-50%);background:rgba(28,20,13,.94);border:1px solid #c9932f;border-radius:10px;padding:7px 12px;font-weight:800;display:none;z-index:30;text-align:center;max-width:92vw;bottom:252px;font-size:13px}
+#select{position:fixed;inset:0;z-index:20;background:radial-gradient(120% 70% at 50% 0%,#4a2410,#160d06 55%,#0b0704);display:none;overflow:auto;padding:12px 10px;text-align:center;-webkit-overflow-scrolling:touch}
+#select h1{color:#e8b64c;font-size:34px;letter-spacing:.14em;text-shadow:0 3px 14px rgba(255,120,30,.45)}
+#select p{color:#b9a37e;margin:4px 0 10px;font-size:13px}
+.card{flex:0 0 168px;scroll-snap-align:center;background:linear-gradient(170deg,#2c2114,#17100a);border:1px solid #4a3a24;border-radius:14px;padding:8px;cursor:pointer;text-align:left;flex-basis:150px}
+.card img{width:100%;height:150px;object-fit:cover;object-position:top;border-radius:10px}
+@media(max-width:560px){#chat{bottom:126px}
+#who small{display:block}}
+#who{min-width:0;max-width:38vw;overflow:hidden}
+#who b,#who small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shareMenuBtn{grid-column:span 2;background:linear-gradient(180deg,#f2c65e,#c9932f);color:#2a1c08;border-color:#ffe9a8;font-size:11.5px}
+#achShare{left:50%;transform:translateX(-50%);bottom:calc(236px + env(safe-area-inset-bottom));z-index:12;display:none;background:linear-gradient(180deg,#f2c65e,#c9932f);color:#2a1c08;border:1px solid #ffe9a8;border-radius:12px;padding:10px 16px;font-weight:900;box-shadow:0 6px 18px rgba(0,0,0,.6)}
+.shareGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.shareGrid .btn{padding:11px 6px;font-size:13px}
+#inviteLink{width:100%;background:#120d08;border:1px solid #4a3a24;border-radius:9px;color:#e8b64c;padding:9px;font-size:12px}
+#evoImg{width:min(280px,80vw);border-radius:14px;border:1px solid #c9932f;display:block;margin:8px auto}
+#panelClose{position:sticky;float:right;top:0;z-index:2;background:linear-gradient(180deg,#f2c65e,#c9932f);color:#2a1c08;border:1px solid #ffe9a8;border-radius:9px;width:42px;height:42px;font-weight:900;font-size:18px}
+button[data-add]{min-width:42px;min-height:42px}
+#top{top:0;left:0;right:0;display:flex;gap:7px;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;background:linear-gradient(180deg,rgba(10,7,4,.92),rgba(10,7,4,.45) 78%,transparent)}
+#crest{width:44px;height:44px;overflow:hidden;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a8,#c9932f 60%,#7a5514);display:grid;place-items:center;font-size:22px;color:#2a1c08;font-weight:900;border:2px solid #e8b64c;flex:0 0 auto;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 4px 14px rgba(0,0,0,.65);border-color:#f2c65e}
+.bar{height:11px;background:rgba(0,0,0,.65);border:1px solid #4a3a24;border-radius:6px;overflow:hidden;margin:2px 0;position:relative;border-color:rgba(232,182,76,.55);box-shadow:inset 0 1px 3px rgba(0,0,0,.8)}
+#menuToggle{top:calc(58px + env(safe-area-inset-top));right:6px;width:46px;padding:0;font-size:20px;z-index:11;height:46px;border-radius:50%;line-height:1;background:radial-gradient(circle at 35% 30%,#4a3823,#211710);border:1.5px solid #c9932f;box-shadow:0 4px 14px rgba(0,0,0,.6)}
+#menu{right:6px;top:calc(112px + env(safe-area-inset-top));display:none;flex-direction:column;gap:5px;grid-template-columns:repeat(3,54px);z-index:11;background:rgba(14,10,6,.94);padding:7px;border-radius:16px;border:1px solid rgba(201,147,47,.5);box-shadow:0 12px 32px rgba(0,0,0,.7)}
+#menu .btn{padding:6px 1px;font-size:11px;white-space:nowrap;line-height:1.15;border-radius:12px;background:linear-gradient(180deg,#2e2114,#1a120a);border-color:rgba(201,147,47,.5);min-height:46px}
+#shareFab{left:8px;top:calc(188px + env(safe-area-inset-top));width:80px;padding:6px 2px;font-size:10.5px;z-index:8;background:linear-gradient(180deg,#f2c65e,#c9932f);color:#2a1c08;border:1px solid #ffe9a8;border-radius:999px;font-weight:900;opacity:.94;box-shadow:0 4px 14px rgba(0,0,0,.55)}
+#mini{left:8px;top:calc(88px + env(safe-area-inset-top));width:92px;height:92px;border:2px solid rgba(242,198,94,.85);border-radius:16px;background:rgba(14,20,12,.82);box-shadow:0 6px 18px rgba(0,0,0,.65),inset 0 0 0 2px rgba(0,0,0,.5)}
+#zone{top:calc(58px + env(safe-area-inset-top));left:8px;transform:none;background:rgba(12,8,5,.82);border:1px solid #4a3a24;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;color:#e8b64c;max-width:calc(100vw - 172px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-color:rgba(201,147,47,.65)}
+#chat{left:8px;bottom:calc(166px + env(safe-area-inset-bottom));width:158px;font-size:10.5px;pointer-events:none}
+#chatLog div{background:rgba(8,5,2,.58);border-radius:5px;padding:2px 6px;border-left:2px solid rgba(201,147,47,.55)}
+#chatLog div:nth-last-child(n+3){display:none}
+#chatRow{display:flex;gap:5px;margin-top:4px;pointer-events:auto}
+#chatIn{flex:1;background:rgba(16,11,6,.8);border:1px solid #4a3a24;border-radius:999px;color:#f3e6c8;padding:6px 8px;font-size:11.5px;min-width:0;min-height:32px}
+#chatSend{padding:5px 9px;font-size:10.5px;border-radius:999px}
+#chatToggle{background:rgba(12,8,5,.75);border:1px solid rgba(201,147,47,.6);color:#e8b64c;border-radius:999px;padding:3px 10px;font-size:10px;font-weight:800;margin-bottom:4px;pointer-events:auto;cursor:pointer}
+#chat.closed #chatLog,#chat.closed #chatRow{display:none}
+#joy{left:14px;bottom:calc(18px + env(safe-area-inset-bottom));width:88px;height:88px;border-radius:50%;background:radial-gradient(circle,rgba(20,14,8,.28),rgba(20,14,8,.5));border:1.5px solid rgba(242,198,94,.5);touch-action:none;border-color:rgba(232,182,76,.45);box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#stick{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8a6a3e,#3a2a18);border:1px solid #e8b64c;border-color:#f2c65e}
+.abtn{width:52px;height:52px;border-radius:50%;font-size:9.5px;padding:2px;line-height:1.15;box-shadow:0 6px 16px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.35);overflow:hidden;word-break:break-word;border:1.5px solid rgba(242,198,94,.65)}
+#panel{inset:auto 8px calc(142px + env(safe-area-inset-bottom)) 8px;max-height:52vh;overflow:auto;background:linear-gradient(165deg,rgba(44,33,21,.97),rgba(22,15,9,.97));border:1px solid #c9932f;border-radius:18px;padding:14px;display:none;z-index:9;box-shadow:0 10px 30px rgba(0,0,0,.65);border-color:rgba(242,198,94,.75)}#atk{white-space:nowrap;font-size:13px!important}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div class="hud" id="top"><div id="crest"><img id="crestImg" style="width:100%;height:100%;object-fit:cover;object-position:top"></div><div id="who"><b id="pname">Guerreiro</b><small id="plvl">Nível 1</small></div>
+<div class="bars"><div class="bar" id="hp"><i></i><span></span></div><div class="bar" id="mp"><i></i><span></span></div><div class="bar" id="xp"><i></i></div></div>
+<div id="gold">0 ouro</div></div>
+<canvas class="hud" id="mini" width="184" height="184"></canvas><div class="hud" id="zone">Cidade de Aurora</div>
+<div class="hud" id="target"><div class="bar" id="thp"><i style="background:linear-gradient(90deg,#a3271f,#e0483e)"></i><span></span></div></div>
+<div class="hud" id="toast"></div><button class="hud" id="achShare">Compartilhar conquista</button>
+<button class="hud btn" id="menuToggle" aria-label="Menu">≡</button><button class="hud" id="shareFab">Compartilhar</button><div class="hud" id="menu"><button class="btn" id="classBtn">Classes</button><button class="btn" data-p="stats">Status</button><button class="btn" data-p="bag">Bolsa</button><button class="btn" data-p="map">Mapa</button><button class="btn" data-p="city">Cidade</button><button class="btn" data-p="social">Social</button><button class="btn" data-p="store" style="color:#e8b64c">Loja</button><button class="btn" id="shareMenuBtn" data-p="share">Compartilhar</button><button class="btn" id="soundBtn">Som: não</button><button class="btn" data-p="help">Ajuda</button><a class="btn" href="/izzy.apk" download style="text-decoration:none;text-align:center">APK</a></div>
+<div class="hud" id="chat"><button id="chatToggle">Chat ▾</button><div id="chatLog"></div><div id="chatRow"><input id="chatIn" placeholder="Chat local..." maxlength="80"><button class="btn" id="chatSend">Enviar</button></div></div>
+<div class="hud" id="joy"><div id="stick"></div></div>
+<div class="hud" id="actions"><button class="btn abtn" id="potH">Poção<br>Vida</button><button class="btn abtn" id="potM">Poção<br>Mana</button>
+<button class="btn abtn" id="skill">Golpe</button><button class="btn abtn" id="atk">ATACAR</button></div>
+<div class="hud" id="panel"></div><div id="loading" style="position:fixed;inset:0;z-index:99;background:#0b0503;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px"><b style="color:#f2c65e;font-size:34px;letter-spacing:.2em">IZZY</b><div style="width:min(280px,70vw);height:8px;background:#2a1c08;border-radius:99px;overflow:hidden"><div id="loadBar" style="height:100%;width:35%;background:linear-gradient(90deg,#c9932f,#ffe9a8);transition:width .4s"></div></div><small style="color:#d9c9a8">Carregando o mundo…</small></div><div id="select"><h1>IZZY</h1><p>Escolha sua classe para entrar no mundo · arraste os cartões para ver todas</p><div id="cards"></div></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
+let vw,vh,dpr;function resize(){dpr=Math.min(1.5,devicePixelRatio||1);vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr}addEventListener('resize',resize);resize();
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),rnd=(a,b)=>a+Math.random()*(b-a);
+/* Mundo: cidade ao sul, campo de caça ao norte. Coordenadas em unidades do mundo. */
+const WORLD={w:2400,h:2400,cityY:1650};
+const ITEMS={
+ espada1:{n:'Espada de Bronze',ic:'◆',slot:'arma',atk:4},espada2:{n:'Espada de Ferro',ic:'◆',slot:'arma',atk:9},
+ espada3:{n:'Lâmina Flamejante',ic:'◆',slot:'arma',atk:17},arm1:{n:'Armadura de Couro',ic:'◆',slot:'armadura',def:3},
+ arm2:{n:'Armadura de Malha',ic:'◆',slot:'armadura',def:7},arm3:{n:'Armadura Dourada',ic:'◆',slot:'armadura',def:13},
+ elmo1:{n:'Elmo de Ferro',ic:'◆',slot:'elmo',def:2},botas1:{n:'Botas Velozes',ic:'◆',slot:'botas',def:1,spd:18},
+ anel1:{n:'Anel da Força',ic:'◆',slot:'anel',atk:3},asa1:{n:'Asas do Amanhecer',ic:'◆',slot:'asas',atk:6,def:4},
+ espadaLonga:{n:'Espada Longa',ic:'◆',img:'espada-longa',slot:'arma',atk:13,price:420},
+ armaduraAco:{n:'Armadura de Aço',ic:'◆',img:'armadura-aco',slot:'armadura',def:10,price:520},
+ asasAnjo:{n:'Asas de Anjo',ic:'◆',img:'asas-anjo',slot:'asas',atk:10,def:8,price:1500},
+ cetroRa:{n:'Cetro de Rá',ic:'◆',img:'arma-cetro-ra',slot:'arma',atk:45,cls:'ra',lendaria:true},
+ foiceAnubis:{n:'Foice de Anúbis',ic:'◆',img:'arma-foice-anubis',slot:'arma',atk:55,cls:'anubis',lendaria:true},
+ tridenteEnki:{n:'Tridente de Enki',ic:'◆',img:'arma-tridente-enki',slot:'arma',atk:65,cls:'enki',lendaria:true},
+ lancaInanna:{n:'Lança de Inanna',ic:'◆',img:'arma-lanca-inanna',slot:'arma',atk:75,cls:'inanna',lendaria:true},
+ espadaAnu:{n:'Espada de Anu',ic:'◆',img:'arma-espada-anu',slot:'arma',atk:95,cls:'anu',lendaria:true},
+ arcoHator:{n:'Arco de Hator',ic:'◆',img:'arma-arco-hator',slot:'arma',atk:50,cls:'arqueira',lendaria:true},
+ laminasNergal:{n:'Lâminas de Nergal',ic:'◆',img:'arma-laminas-nergal',slot:'arma',atk:60,cls:'gladiador',lendaria:true},
+ cajadoEnlil:{n:'Cajado de Enlil',ic:'◆',img:'arma-cajado-enlil',slot:'arma',atk:70,cls:'mago',lendaria:true}};
+const ART={'arma-cajado-enlil':'/art/cae8380dbbbce839.webp','arma-laminas-nergal':'/art/7672f342d8c457b1.webp','arma-arco-hator':'/art/b81c37a0774a0a3a.webp','arma-espada-anu':'/art/2c0cca0ec4a11029.webp','arma-lanca-inanna':'/art/45f484b51edf7c28.webp','arma-tridente-enki':'/art/6fe8dade3f95a718.webp','arma-foice-anubis':'/art/6b3dab64e8e0bceb.webp','arma-cetro-ra':'/art/e15e9d68e8e14e7c.webp','classe-anu':'/art/58f03da8cd512c59.webp','classe-inanna':'/art/33c9f9be250740db.webp','classe-enki':'/art/9d055d7701653b8e.webp','classe-ra':'/art/ef5ea3c1f874b964.webp','classe-anubis':'/art/579b2e3fa0dcd7cd.webp','skin-leao':'/art/8eeb9fc8624752f5.webp',"classe-guerreiro": "/art/256a01ac1de799a1.webp", "classe-mago": "/art/c9becb360ee0330f.webp", "classe-arqueira": "/art/7f7c76aed48c230b.webp", "classe-gladiador": "/art/ae34930f30c1aa59.webp", "classe-invocadora": "/art/0b8de7682a19c3b2.webp", "monstro-lobo": "/art/026ff788b62930d2.webp", "monstro-goblin": "/art/531cd33e8fa55e31.webp", "monstro-esqueleto": "/art/4192d9e82c030edc.webp", "monstro-aranha": "/art/e73b5305ccd46cee.webp", "monstro-orc": "/art/af267f16a246e8fb.webp", "monstro-golem": "/art/16700de6b4dbe908.webp", "monstro-demonio": "/art/2010754242206a13.webp", "monstro-dragao": "/art/3d58879d25d303fe.webp", "ferreiro": "/art/773cf77e25ae8c3a.webp", "pocoes": "/art/dee8712324ba2e35.webp", "guardiao": "/art/ad421628e602af90.webp", "pocao-vida": "/art/0e82f4f37bf2fd20.webp", "pocao-mana": "/art/f9a15d6260dca3ad.webp", "joia-alma": "/art/afcbed9aa42cb983.webp", "joia-bencao": "/art/c721625dca34d938.webp", "espada-longa": "/art/50174d13b34bfc57.webp", "armadura-aco": "/art/862b5e2532ca593a.webp", "asas-anjo": "/art/2c23216b2e934d39.webp", "loja-inicial": "/art/a958d858a6d656a8.webp", "loja-aventureiro": "/art/a5630afd319117a9.webp", "loja-cavaleiro": "/art/49b6bcec9d740ae9.webp", "loja-vip-bronze": "/art/05641499d9a3af8c.webp", "loja-vip-prata": "/art/5e744f11d33b9354.webp", "loja-vip-ouro": "/art/97057c48df15646a.webp", "loja-vip-lendario": "/art/465f606b23c5afb6.webp", "loja-asas-anjo-loja": "/art/40f4a245f5916e4d.webp", "loja-asas-sombrias": "/art/a1ec141381a55225.webp", "loja-asas-douradas": "/art/fa80842b2e06ee7b.webp", "loja-pacote-joias": "/art/2e07efa7d0625827.webp", "loja-pedra-reset": "/art/f0ef24ee59d54b8d.webp", "loja-mascote-dragao": "/art/04cb41366244d02f.webp", "loja-skins-classe": "/art/a0bfbc98e1c79f9f.webp", "loja-bau-chefe": "/art/3159aa0033cf7568.webp", "pet-jovem": "/art/ed16a102d2b8f0bc.webp", "pet-anciao": "/art/882da15a6a16a07b.webp", "pet-besta": "/art/aaaa2188a07fd852.webp", "pet-abissal": "/art/cc1c3f522a388682.webp", "izzy-cover": "/art/796c62cc814d5a7c.webp", "pet-apocalipse": "/art/4b851e88eacf8e91.webp"};
+const CLASSES={
+ guerreiro:{n:'Guerreiro',img:'classe-guerreiro',desc:'Espada e escudo. Vida e defesa altas, combate corpo a corpo.',str:16,agi:8,vit:16,ene:5,range:150,skill:'Golpe Giratório',color:'#2e6fb0'},
+ mago:{n:'Mago',img:'classe-mago',desc:'Magia azul de longe. Dano alto, pouca vida.',str:6,agi:9,vit:9,ene:20,range:330,skill:'Explosão Arcana',color:'#3a7fc0'},
+ arqueira:{n:'Arqueira',img:'classe-arqueira',desc:'Arco rápido e crítico. Atira de muito longe.',str:11,agi:19,vit:11,ene:9,range:380,skill:'Chuva de Flechas',color:'#5d8a3a'},
+ gladiador:{n:'Gladiador',img:'classe-gladiador',desc:'Duas lâminas em chamas. Maior dano corpo a corpo.',str:20,agi:13,vit:13,ene:6,range:150,skill:'Fúria Flamejante',color:'#c0392b'},
+ invocadora:{n:'Invocadora Sombria',img:'classe-invocadora',desc:'Magia roxa e servo sombrio que ataca junto.',str:7,agi:10,vit:10,ene:19,range:320,skill:'Nova Sombria',color:'#7d3ac0'},
+ anubis:{n:'Anúbis',img:'classe-anubis',desc:'Classe avançada. Guardião dos mortos, foice e magia sombria.',str:24,agi:16,vit:22,ene:18,range:190,skill:'Julgamento dos Mortos',color:'#20303f',req:30},
+ ra:{n:'Rá',img:'classe-ra',desc:'Classe avançada. Deus do sol, luz que queima de longe.',str:14,agi:18,vit:18,ene:30,range:350,skill:'Chama Solar',color:'#d9a441',req:50},
+ enki:{n:'Enki',img:'classe-enki',desc:'Classe avançada. Senhor das águas, tridente e maré.',str:18,agi:16,vit:22,ene:28,range:330,skill:'Maré Ancestral',color:'#2a7fa0',req:70},
+ inanna:{n:'Inanna',img:'classe-inanna',desc:'Classe avançada. Deusa da guerra, lança e escudo alados.',str:28,agi:24,vit:24,ene:16,range:210,skill:'Fúria da Estrela',color:'#b08a3a',req:90},
+ anu:{n:'Anu',img:'classe-anu',desc:'Classe avançada suprema. Rei dos céus, poder cósmico.',str:26,agi:20,vit:28,ene:34,range:360,skill:'Decreto Celestial',color:'#5a4a9a',req:110}};
+function lazyImg(map){const c={};return new Proxy(c,{get:(t,k)=>{if(!(k in t)&&map[k]){const i=new Image();i.src=map[k];t[k]=i}return t[k]}})}
+const IMG=lazyImg(ART);
+const SPR={'classe-guerreiro':'/art/68df4d91cd990817.webp','classe-mago':'/art/cfca44cd92c9a333.webp','classe-arqueira':'/art/feb723c4c9f2ab7f.webp','classe-gladiador':'/art/b95edf6ffb77fbcf.webp','classe-invocadora':'/art/ff6a6e46079e1350.webp','classe-anubis':'/art/60a32feede006b54.webp','classe-ra':'/art/7fdab99a4b37a725.webp','classe-enki':'/art/c8ef0eb8da72057e.webp','classe-inanna':'/art/8dffb3fb2ecd8f9c.webp','classe-anu':'/art/a702bce5fcfc7651.webp','skin-leao':'/art/aa648e44c6069072.webp','monstro-lobo':'/art/d1fc96a008686a24.webp','monstro-goblin':'/art/d1df65d821a8bf04.webp','monstro-esqueleto':'/art/54fbe146ad5336c5.webp','monstro-aranha':'/art/8a783103a2d34e78.webp','monstro-orc':'/art/a6fdb8a1bc2f7e0d.webp','monstro-golem':'/art/108c52c7ce51e6f3.webp','monstro-demonio':'/art/87d35c9ba7e11b5d.webp','monstro-dragao':'/art/ecdf7867ef6a2c69.webp','ferreiro':'/art/b3c9d35adea138b9.webp','pocoes':'/art/28733076c8f2b422.webp','guardiao':'/art/d5d917a1c1bd3a78.webp','pet-jovem':'/art/7eeb5b0fe75b0a70.webp','pet-anciao':'/art/bce519efb9e7fd75.webp','pet-besta':'/art/2a2e1c7927330d0e.webp','pet-abissal':'/art/ec48209b428cf33f.webp','pet-apocalipse':'/art/e1340cac5de09cec.webp'};
+const SIMG=lazyImg(SPR);
+const CITY={"casa": "/art/a342bea6d433a158.webp", "forja": "/art/26d0162154e092da.webp", "pocoes-loja": "/art/4da436ffcd9577de.webp", "taverna": "/art/3307a1f1730842dd.webp", "guarda": "/art/bd04366b6da64684.webp", "guilda": "/art/ce2b2f90b0eb78ca.webp", "padaria": "/art/716a8677ec611ef9.webp", "torre": "/art/dc506087e1834e92.webp", "carvalho": "/art/c656a49e181316ad.webp", "pinheiro": "/art/b5c708699ea5e535.webp", "fonte": "/art/69b005f4489b93a3.webp", "portao": "/art/dcedc3b294b5c4d7.webp", "mercado": "/art/ed7a7341098bb5c5.webp", "lampiao": "/art/bddb3b7ef38168f1.webp", "tex-grama": "/art/a87e888207f61c1a.webp", "tex-pedra": "/art/f165102723f505b5.webp", "tex-terra": "/art/99a657a93c1f6199.webp"};
+const CIMG=lazyImg(CITY);
+
+
+const ZONES=[
+ {id:'aurora',n:'Cidade de Aurora',lv:1,range:'Nv 1-20',theme:'cidade inicial verde',c:'#2c4a2c',mult:1,city:true},
+ {id:'campo',n:'Campo Verde',lv:1,range:'Nv 1-20',theme:'campo de caça inicial',c:'#2c4a2c',mult:1},
+ {id:'brumal',n:'Neves de Brumal',lv:20,range:'Nv 20-50',theme:'cidade de neve',c:'#b9c9d4',mult:2.2},
+ {id:'lume',n:'Floresta de Lume',lv:35,range:'Nv 35-70',theme:'floresta élfica',c:'#1e4a34',mult:3},
+ {id:'masmorra',n:'Masmorra de Pedra',lv:50,range:'Nv 50-90',theme:'masmorra vulcânica',c:'#4a2c22',mult:4},
+ {id:'abismo',n:'Abismo Azul',lv:70,range:'Nv 70-110',theme:'ruínas no fundo do mar',c:'#144a5e',mult:5.5},
+ {id:'torre',n:'Torre Perdida',lv:90,range:'Nv 90-140',theme:'torre sombria',c:'#2c2c3a',mult:7},
+ {id:'cinzas',n:'Deserto de Cinzas',lv:110,range:'Nv 110-160',theme:'deserto com ossos gigantes',c:'#8a6b42',mult:9},
+ {id:'ceu',n:'Ilhas do Céu',lv:140,range:'Nv 140-190',theme:'ilhas flutuantes',c:'#5e7a9a',mult:12},
+ {id:'rubra',n:'Fortaleza Rubra',lv:160,range:'Evento Nv 160+',theme:'fortaleza de evento',c:'#5e1e1e',mult:14},
+ {id:'auren',n:'Ruínas de Auren',lv:190,range:'Nv 190-240',theme:'ruínas antigas',c:'#4a4234',mult:17},
+ {id:'guerra',n:'Fortaleza da Guerra',lv:220,range:'Nv 220+',theme:'fortaleza de guerra de guildas',c:'#3a2c22',mult:21}];
+const vipMult=()=>Date.now()<S.vipUntil?[1,1.5,2,2.5,2.5][S.vip]||1:1;
+const STORE=[
+ {id:'inicial',n:'Pacote Inicial',price:'R$ 3,99',img:'loja-inicial',desc:'500 ouro, 10 poções de vida, 5 de mana e Espada Longa'},
+ {id:'aventureiro',n:'Aventureiro',price:'R$ 9,90',img:'loja-aventureiro',desc:'3 Joias da Alma + 3 Joias da Bênção'},
+ {id:'cavaleiro',n:'Cavaleiro',price:'R$ 19,90',img:'loja-cavaleiro',desc:'Conjunto de aço: Espada Longa + Armadura de Aço'},
+ {id:'bronze',n:'VIP Bronze 30 dias',price:'R$ 29,90',img:'loja-vip-bronze',desc:'+50% EXP e +50% ouro por 30 dias'},
+ {id:'prata',n:'VIP Prata 30 dias',price:'R$ 49,90',img:'loja-vip-prata',desc:'+100% EXP e teleporte grátis por 30 dias'},
+ {id:'ouro',n:'VIP Ouro 30 dias',price:'R$ 99,90',img:'loja-vip-ouro',desc:'+150% EXP e eventos grátis por 30 dias'},
+ {id:'lendario',n:'VIP Lendário 30 dias',price:'R$ 199,90',img:'loja-vip-lendario',desc:'Tudo do Ouro + título dourado'},
+ {id:'asasAnjo',n:'Asas de Anjo',price:'R$ 49,90',img:'loja-asas-anjo-loja',desc:'Asas equipáveis'},
+ {id:'asasSombrias',n:'Asas Sombrias',price:'R$ 79,90',img:'loja-asas-sombrias',desc:'Asas sombrias equipáveis'},
+ {id:'asasDouradas',n:'Asas Douradas',price:'R$ 149,90',img:'loja-asas-douradas',desc:'Asas douradas equipáveis'},
+ {id:'joias',n:'Pacote de Joias',price:'R$ 14,90',img:'loja-pacote-joias',desc:'5 Joias da Alma + 5 da Bênção'},
+ {id:'reset',n:'Pedra de Reset',price:'R$ 24,90',img:'loja-pedra-reset',desc:'Reset sem perder pontos'},
+ {id:'petJovem',n:'Mascote Dragão Jovem',price:'R$ 39,90',img:'pet-jovem',desc:'Acompanha e ataca junto · +5% ataque / +5% defesa'},
+ {id:'petAnciao',n:'Mascote Dragão Ancião Ígneo',price:'R$ 79,90',img:'pet-anciao',desc:'Acompanha e ataca junto · +10% ataque / +10% defesa'},
+ {id:'petBesta',n:'Mascote Besta do Apocalipse',price:'R$ 119,90',img:'pet-besta',desc:'Acompanha e ataca junto · +15% ataque / +15% defesa'},
+ {id:'petAbissal',n:'Mascote Besta Abissal',price:'R$ 149,90',img:'pet-abissal',desc:'Acompanha e ataca junto · +20% ataque / +20% defesa'},
+ {id:'petApocalipse',n:'Mascote Dragão do Apocalipse',price:'R$ 199,90',img:'pet-apocalipse',desc:'Acompanha e ataca junto · +25% ataque / +25% defesa'},
+ {id:'skin',n:'Skin de Classe',price:'R$ 24,90 a R$ 89,90',img:'loja-skins-classe',desc:'Visual dourado da sua classe'},
+ {id:'skinLeao',n:'Skin VIP Leão Dourado',price:'R$ 149,90',desc:'Visual dourado do personagem na cidade, no mapa e no PvP. +20% de ataque e +20% de defesa.',img:'skin-leao'},
+{id:'bau',n:'Baú do Chefe',price:'R$ 19,90',img:'loja-bau-chefe',desc:'Baú com joias, ouro e chance de asas'}];
+const zoneOf=()=>ZONES.find(z=>z.id===S.zone)||ZONES[0];
+const NPCS_CITY=[{n:'Ferreiro',img:'ferreiro',x:958,y:1996,role:'forja e reparo'},
+ {n:'Vendedora de Poções',img:'pocoes',x:1446,y:1996,role:'poções e joias'},
+ {n:'Guardião da Cidade',img:'guardiao',x:1200,y:1760,role:'missões e duelos'}];
+const MONS=[{n:'Lobo Selvagem',img:'monstro-lobo',hp:60,atk:6,xp:26,gold:[4,12],c:'#8d887d',lv:1,drop:.18},
+ {n:'Goblin Saqueador',img:'monstro-goblin',hp:95,atk:9,xp:42,gold:[8,20],c:'#5d8a3a',lv:3,drop:.22},
+ {n:'Esqueleto Guerreiro',img:'monstro-esqueleto',hp:160,atk:14,xp:75,gold:[14,34],c:'#d9d2c0',lv:6,drop:.26},
+ {n:'Aranha da Caverna',img:'monstro-aranha',hp:230,atk:18,xp:110,gold:[20,48],c:'#5a4630',lv:8,drop:.30},
+ {n:'Orc Bruto',img:'monstro-orc',hp:340,atk:24,xp:165,gold:[32,76],c:'#5d8a3a',lv:11,drop:.34},
+ {n:'Golem de Pedra',img:'monstro-golem',hp:520,atk:30,xp:250,gold:[55,120],c:'#8d887d',lv:14,drop:.40},
+ {n:'Demônio Menor',img:'monstro-demonio',hp:760,atk:40,xp:390,gold:[90,190],c:'#c0392b',lv:18,drop:.48},
+ {n:'Chefe Dragão Jovem',img:'monstro-dragao',hp:1500,atk:55,xp:900,gold:[300,600],c:'#a3271f',lv:25,drop:1,boss:true}];
+let S;
+function fresh(){return{x:1200,y:1950,lv:1,maxLv:1,xp:0,pts:5,str:12,agi:8,vit:12,ene:6,hp:120,mp:50,gold:80,
+ potH:5,potM:3,bag:['espada1','arm1'],eq:{arma:'espada1',armadura:'arm1'},kills:0,cls:null,zone:'aurora',jewels:{alma:1,bencao:1},up:{},dur:100,resets:0,guild:null,quest:0,wingLv:0,sound:false,tutorial:false,vip:0,vipUntil:0,orders:[],pet:false,skin:false,title:false,petId:null,petLv:0,skinLeao:false,skinOn:false,masterResets:0,buffUntil:0,party:false,account:null,adv:false,pk:false,code:null,invitedBy:null,welcome:false,invites:0,rewarded:[],questsDone:[],cdArena:0,cdDuel:0,cdGwar:0,invulnUntil:0}}
+try{S=Object.assign(fresh(),JSON.parse(localStorage.getItem('lendas_izzy_v1')||'{}'));
+ S.bag=(S.bag||[]).filter(id=>ITEMS[id]);Object.keys(S.eq||{}).forEach(k=>{if(!ITEMS[S.eq[k]])delete S.eq[k]});
+ S.jewels={alma:+(S.jewels&&S.jewels.alma)||0,bencao:+(S.jewels&&S.jewels.bencao)||0};
+ ['gold','lv','xp','pts','hp','mp','kills','resets'].forEach(k=>{if(!isFinite(S[k]))S[k]=fresh()[k]});
+ S.orders=(S.orders||[]).slice(-20);S.rewarded=(S.rewarded||[]).slice(-50)}catch(e){S=fresh()}
+const maxHp=()=>80+S.vit*8+(S.lv-1)*14,maxMp=()=>30+S.ene*5+(S.lv-1)*6,xpNext=()=>Math.floor(80*Math.pow(S.lv,1.55));
+const eqAtk=()=>Object.values(S.eq).reduce((s,id)=>s+(ITEMS[id].atk||0),0);
+const eqDef=()=>Object.values(S.eq).reduce((s,id)=>s+(ITEMS[id].def||0),0);
+const cls=()=>CLASSES[S.cls]||CLASSES.guerreiro;
+const PETS={petJovem:{img:'pet-jovem',bonus:.05},petAnciao:{img:'pet-anciao',bonus:.10},petBesta:{img:'pet-besta',bonus:.15},petAbissal:{img:'pet-abissal',bonus:.20},petApocalipse:{img:'pet-apocalipse',bonus:.25}};
+const petMult=()=>1+(S.petId&&PETS[S.petId]?PETS[S.petId].bonus+S.petLv*.01:0);
+const setBonus=()=>S.eq.arma==='espadaLonga'&&S.eq.armadura==='armaduraAco'&&S.eq.asas==='asasAnjo'?1.1:1;
+const skinMult=()=>S.skinOn?1.20:1;
+const atkPow=()=>(8+(['mago','invocadora','ra','enki','anu'].includes(S.cls)?S.ene*1.7:S.str*1.6)+eqAtk()+(S.cls==='gladiador'?6:0)+(S.up.arma||0)*3+S.wingLv*4 )*setBonus()*petMult()*skinMult()*(S.dur<=0?.6:1)*(Date.now()<S.buffUntil?1.2:1)*(S.adv?1.1:1),
+defPow=()=>(S.agi*.25+eqDef()+(S.cls==='guerreiro'?5:0)+(S.up.armadura||0)*2+S.wingLv*3 )*setBonus()*petMult()*skinMult()*(S.dur<=0?.6:1);
+function save(){try{const c=Object.assign({},S);delete c._atk;delete c._pet;delete c._px;delete c._py;localStorage.setItem('lendas_izzy_v1',JSON.stringify(c))}catch(e){}}
+addEventListener('pagehide',save);if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+/* ===== Compartilhar, convite, recompensa e cartão de evolução =====
+   Sem servidor autoritativo: convite e recompensa funcionam pelo link e
+   ficam salvos neste aparelho. Nada de multiplayer real inventado. */
+function ensureCode(){if(!S.code){const ch='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<6;i++)c+=ch[Math.floor(Math.random()*ch.length)];S.code=c;save()}return S.code}
+ensureCode();
+const BASE_URL=(typeof location!=='undefined'&&location.origin&&location.origin!=='null'&&/^https?:$/.test(location.protocol))?location.origin+location.pathname:'https://clash-of-izzy.jorgepereiragha.workers.dev/';
+const inviteLink=extra=>BASE_URL+'?convite='+ensureCode()+(extra||'');
+const guildLink=()=>inviteLink('&guilda='+encodeURIComponent(S.guild||'Guardiões de Aurora'));
+const partyLink=()=>inviteLink('&party=1');
+const returnLink=()=>BASE_URL+'?recompensa='+(S.invitedBy||'')+'&de='+ensureCode();
+const petName=()=>S.petId?({petJovem:'Dragão Jovem',petAnciao:'Dragão Ancião Ígneo',petBesta:'Besta do Apocalipse',petAbissal:'Besta Abissal',petApocalipse:'Dragão do Apocalipse'}[S.petId]||'Mascote'):'nenhum';
+const powerOf=()=>Math.round(atkPow()*10+defPow()*8+S.lv*25+S.resets*500+S.masterResets*3000+S.kills*2);
+const evoText=()=>'Minha evolução no Izzy: '+cls().n+' nível '+S.lv+', poder '+powerOf()+', guilda '+(S.guild||'nenhuma')+', mascote '+petName()+', '+S.resets+' reset(s), '+S.kills+' monstros derrotados. Vem jogar comigo e ganha bônus de boas-vindas pelo meu convite:';
+function rankingText(){const r=[['Lyra',42],['Bodvar',35],['Mira',28],['Kael',22],['Você',S.lv+S.resets*10+S.kills/20]].sort((a,b)=>b[1]-a[1]);
+ return 'Ranking de poder do Izzy (local): '+r.map((x,i)=>(i+1)+'º '+x[0]+' '+Math.floor(x[1]*37)).join(' · ')+'. Meu poder: '+powerOf()+'. Entra pelo meu convite e ganha bônus:'}
+function shareText(title,text,url){url=url||inviteLink();
+ if(typeof navigator!=='undefined'&&navigator.share){navigator.share({title:title,text:text,url:url}).catch(()=>{copyText(text+' '+url)});return}
+ copyText(text+' '+url);toast('Texto e link copiados para compartilhar')}
+function whatsShare(text,url){const u='https://wa.me/?text='+encodeURIComponent(text+' '+(url||inviteLink()));
+ if(typeof window!=='undefined'&&window.open)window.open(u,'_blank');else copyText(text+' '+(url||inviteLink()))}
+function copyText(t){if(typeof navigator!=='undefined'&&navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>toast('Link copiado')).catch(()=>toast('Copie o link do painel'));return}
+ try{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);toast('Link copiado')}catch(e){toast('Copie o link do painel')}}
+let lastAch='';
+function offerAch(txt){lastAch=txt;const b=$('achShare');if(!b)return;b.textContent='Compartilhar conquista';b.style.display='block';
+ clearTimeout(b._t);b._t=setTimeout(()=>b.style.display='none',14000)}
+function drawEvoCard(){const c=document.createElement('canvas');c.width=900;c.height=1125;const x=c.getContext('2d');
+ const gr=x.createLinearGradient(0,0,0,1125);gr.addColorStop(0,'#4a2410');gr.addColorStop(.55,'#1c140d');gr.addColorStop(1,'#0b0704');
+ x.fillStyle=gr;x.fillRect(0,0,900,1125);x.strokeStyle='#c9932f';x.lineWidth=10;x.strokeRect(24,24,852,1077);
+ x.textAlign='center';x.fillStyle='#e8b64c';x.font='900 96px system-ui';x.fillText('IZZY',450,140);
+ x.font='700 34px system-ui';x.fillStyle='#f3e6c8';x.fillText('Cartão de evolução',450,192);
+ const im=IMG[cls().img];
+ if(im&&im.complete&&im.naturalWidth){const sc=Math.min(520/im.naturalWidth,460/im.naturalHeight),w=im.naturalWidth*sc,h=im.naturalHeight*sc;x.drawImage(im,450-w/2,220+(460-h)/2,w,h)}
+ else{x.fillStyle=cls().color;x.beginPath();x.arc(450,440,190,0,7);x.fill()}
+ const rows=[['Classe',cls().n],['Nível',String(S.lv)],['Poder',String(powerOf())],['Guilda',String(S.guild||'nenhuma').slice(0,18)],['Mascote',petName()],['Resets',String(S.resets)],['Monstros derrotados',String(S.kills)]];
+ x.font='700 36px system-ui';let yy=724;
+ rows.forEach(r=>{x.textAlign='left';x.fillStyle='#b9a37e';x.fillText(r[0],110,yy);x.textAlign='right';x.fillStyle='#f3e6c8';x.fillText(r[1],790,yy);yy+=44});
+ x.textAlign='center';x.fillStyle='#e8b64c';x.font='800 30px system-ui';
+ x.fillText('Convite com bônus: '+ensureCode(),450,yy+6);
+ x.font='600 24px system-ui';x.fillStyle='#b9a37e';x.fillText(BASE_URL.replace('https://',''),450,yy+46);
+ return c}
+function shareEvoImage(){try{const c=drawEvoCard();
+ if(c.toBlob){c.toBlob(b=>{if(!b){toast('Não consegui gerar a imagem');return}
+   const f=(typeof File!=='undefined')?new File([b],'izzy-evolucao.png',{type:'image/png'}):null;
+   if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({title:'Minha evolução no Izzy',text:evoText(),files:[f]}).catch(()=>{})}
+   else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='izzy-evolucao.png';a.click();toast('Imagem de evolução baixada')}},'image/png')}
+ else if(c.toDataURL){const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='izzy-evolucao.png';a.click();toast('Imagem de evolução baixada')}
+ }catch(e){toast('Não consegui gerar a imagem neste aparelho')}}
+
+function grantItem(id){const vipDays=30*864e5;
+ if(id==='inicial'){S.gold+=500;S.potH+=10;S.potM+=5;if(!S.bag.includes('espadaLonga'))S.bag.push('espadaLonga')}
+ else if(id==='aventureiro'){S.jewels.alma+=3;S.jewels.bencao+=3}
+ else if(id==='cavaleiro'){['espadaLonga','armaduraAco'].forEach(x=>{if(!S.bag.includes(x))S.bag.push(x)})}
+ else if(id==='bronze'){S.vip=1;S.vipUntil=Date.now()+vipDays}
+ else if(id==='prata'){S.vip=2;S.vipUntil=Date.now()+vipDays}
+ else if(id==='ouro'){S.vip=3;S.vipUntil=Date.now()+vipDays}
+ else if(id==='lendario'){S.vip=4;S.vipUntil=Date.now()+vipDays;S.title=true}
+ else if(id==='asasAnjo'){if(!S.bag.includes('asasAnjo'))S.bag.push('asasAnjo')}
+ else if(id==='asasSombrias'||id==='asasDouradas'){S.wingLv=Math.max(S.wingLv,3);if(!S.bag.includes('asasAnjo'))S.bag.push('asasAnjo')}
+ else if(id==='joias'){S.jewels.alma+=5;S.jewels.bencao+=5}
+ else if(id==='reset'){S.resets++;S.pts+=20}
+ else if(id.startsWith('pet')){S.petId=id;S.pet=true}
+ else if(id==='skin'){S.skin=true}
+ else if(id==='skinLeao'){S.skinLeao=true;S.skinOn=true}
+ else if(id==='bau'){S.gold+=800;S.jewels.alma+=2;S.jewels.bencao+=2}
+ save()}
+function processInvite(){try{
+ const q=new URLSearchParams((typeof location!=='undefined'&&location.search)||'');
+ const clean=v=>String(v||'').replace(/[^A-Za-z0-9À-ÿ _-]/g,'').slice(0,32);
+ const conv=clean(q.get('convite')).toUpperCase(),rec=clean(q.get('recompensa')).toUpperCase(),de=clean(q.get('de')).toUpperCase();
+ const guilda=clean(q.get('guilda')),party=q.get('party');
+ let msgs=[];
+ if(conv&&conv!==S.code&&!S.welcome){S.welcome=true;S.invitedBy=conv;S.gold+=300;S.potH+=5;S.potM+=3;S.jewels.alma++;
+  msgs.push('Bônus de boas-vindas do convite: +300 ouro, +5 poções de vida, +3 de mana e 1 Joia da Alma');
+  chat('','Você entrou pelo convite '+conv+' e ganhou o bônus de boas-vindas. No painel Compartilhar, envie a recompensa para quem te convidou.',true)}
+ if(rec&&de&&rec===S.code&&de!==S.code&&!(S.rewarded||[]).includes(de)){S.rewarded=(S.rewarded||[]).concat(de);S.invites=(S.invites||0)+1;
+  S.gold+=500;S.jewels.bencao+=2;msgs.push('Recompensa de convite: um amigo entrou pelo seu link. +500 ouro e 2 Joias da Bênção');
+  chat('','Recompensa de convite recebida neste aparelho: +500 ouro e 2 Joias da Bênção.',true)}
+ if(guilda&&!S.guild){S.guild=guilda;msgs.push('Você entrou na guilda '+guilda+' pelo convite')}
+ if(party==='1'&&!S.party){S.party=true;msgs.push('Você entrou na party pelo convite: +10% XP')}
+ if(msgs.length){save();setTimeout(()=>toast(msgs[0]),700)}
+ if((conv||rec||guilda||party)&&typeof history!=='undefined'&&history.replaceState)history.replaceState(null,'',location.pathname)
+}catch(e){}}
+
+let mons=[],parts=[],floats=[],drops=[],rings=[],slashes=[],target=null,moveTo=null,joyVec={x:0,y:0},atkCd=0,skillCd=0,dead=false,zone='';
+function spawnMons(){mons=[];for(let i=0;i<46;i++){const y=rnd(220,WORLD.cityY-160),x=rnd(140,WORLD.w-140);
+ const tier=y>1150?Math.floor(Math.random()*2):y>760?1+Math.floor(Math.random()*3):3+Math.floor(Math.random()*4);
+ const t=MONS[Math.min(6,tier)];
+ const zm=zoneOf().mult;mons.push({x,y,hx:x,hy:y,t,hp:Math.round(t.hp*zm),max:Math.round(t.hp*zm),state:'idle',wt:rnd(0,3),atkCd:0,flash:0})}
+ const b=MONS[7],zm=zoneOf().mult;mons.push({x:1200,y:260,hx:1200,hy:260,t:b,hp:Math.round(b.hp*zm),max:Math.round(b.hp*zm),state:'idle',wt:0,atkCd:0,flash:0})}
+spawnMons();
+const decor=[];for(let i=0;i<130;i++)decor.push({x:rnd(40,WORLD.w-40),y:rnd(40,WORLD.h-40),k:Math.random()});
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
+let _lastChat='';function chat(who,txt,sys){const key=who+'|'+txt;if(key===_lastChat)return;_lastChat=key;const d=document.createElement('div');if(sys)d.className='sys';
+ d.innerHTML=sys?'':'<b></b> ';if(!sys)d.querySelector('b').textContent=who+':';d.append(document.createTextNode(txt));
+ const log=$('chatLog');log.appendChild(d);while(log.children.length>5)log.removeChild(log.firstChild)}
+const NPCS=[['Lyra','Alguém para caçar ogros comigo?'],['Bodvar','Vendi uma lâmina flamejante ontem!'],['Mira','A cidade está segura, o campo nem tanto.'],['Kael','Nível 10 e asas novas, bora!']];
+let _npcI=0;setInterval(()=>{const n=NPCS[_npcI++%NPCS.length];chat(n[0],n[1])},45000);
+chat('','Bem-vindo a Izzy. Saia da cidade pelo norte para caçar.',true);
+function ftext(x,y,t,c){floats.push({x,y,t,c,life:1.1})}
+function burst(x,y,c,n){for(let i=0;i<n;i++)parts.push({x,y,vx:rnd(-90,90),vy:rnd(-120,20),life:rnd(.35,.8),c})}
+function gainXp(n){S.xp+=n;S.maxLv=Math.max(S.maxLv||1,S.lv);ftext(S.x,S.y-70,'+'+n+' XP','#e8b64c');
+ while(S.xp>=xpNext()){S.xp-=xpNext();S.lv++;S.pts+=5;S.hp=maxHp();S.mp=maxMp();
+  burst(S.x,S.y-40,'#e8b64c',36);toast('Nível '+S.lv+'! +5 pontos de atributo');S.maxLv=Math.max(S.maxLv||1,S.lv);chat('','Você subiu para o nível '+S.lv,true);offerAch('Acabei de subir para o nível '+S.lv+' no Izzy com meu '+cls().n+'! Poder '+powerOf()+'. Vem jogar comigo e ganha bônus pelo meu convite:')}}
+function killMon(m){S.kills++;gainXp(Math.round(m.t.xp*zoneOf().mult*vipMult()*(S.party?1.1:1)));const gold=Math.floor(rnd(m.t.gold[0],m.t.gold[1])*zoneOf().mult*(S.vip>=1&&Date.now()<S.vipUntil?1.5:1));S.gold+=gold;
+ ftext(m.x,m.y-60,'+'+gold+' ouro','#ffd75e');burst(m.x,m.y-30,m.t.c,22);
+ if(Math.random()<m.t.drop){let pool=Object.keys(ITEMS).filter(id=>!ITEMS[id].lendaria&&!S.bag.includes(id)&&!Object.values(S.eq).includes(id));if(m.t.boss)pool=['cetroRa','foiceAnubis','tridenteEnki','lancaInanna','espadaAnu','arcoHator','laminasNergal','cajadoEnlil','asa1','espada3','arm3'].filter(id=>pool.includes(id)).concat(pool);
+  if(pool.length){const id=pool[Math.floor(Math.random()*pool.length)];drops.push({x:m.x+rnd(-24,24),y:m.y+rnd(-10,20),id})}}
+ if(Math.random()<.16){const j=Math.random()<.5?'alma':'bencao';S.jewels[j]++;ftext(m.x,m.y-100,'Joia da '+(j==='alma'?'Alma':'Bênção'),j==='alma'?'#b06cff':'#ffd75e')}
+ if(Math.random()<.4){S.potH++;ftext(m.x,m.y-86,'+1 poção de vida','#7ed957')}
+ m.dead=true;m.deadT=.7;save();m.respawn=m.t.boss?120:14;if(m.t.boss){chat('','O Chefe Dragão Jovem caiu! Renasce em 2 minutos.',true);offerAch('Derrotei o Chefe Dragão Jovem no Izzy com meu '+cls().n+' nível '+S.lv+'! Vem jogar comigo e ganha bônus pelo meu convite:')}if(target===m)target=null}
+function playerHit(m,mult){const crit=Math.random()<(S.cls==='arqueira'?.28:.12);let dmg=Math.max(1,Math.round(atkPow()*mult*rnd(.85,1.2)*(crit?1.8:1)-m.t.lv));
+ m.hp-=dmg;m.flash=.15;slashes.push({x:m.x,y:m.y-44,face:S.x<=m.x?1:-1,life:.22,c:crit?'#ffb020':'#ffffff'});beep(crit?990:520);ftext(m.x,m.y-72,(crit?'CRÍTICO ':'')+dmg,crit?'#ffb020':'#fff');burst(m.x,m.y-34,'#e0483e',7);
+ m.state='chase';if(m.hp<=0)killMon(m)}
+function doAttack(){if(dead||atkCd>0)return;atkCd=.55;S._atk=performance.now();
+ if(!target||target.dead||dist(S,target)>cls().range){let best=null,bd=1e9;mons.forEach(m=>{if(!m.dead){const d=dist(S,m);if(d<bd){bd=d;best=m}}});
+  if(best){target=best;moveTo={x:best.x,y:best.y+54};if(bd>cls().range)toast('Indo ate '+best.t.n)}else{toast('Nenhum monstro por perto');return}}
+ if(dist(S,target)<=cls().range){burst(target.x,target.y-40,cls().color,10);playerHit(target,1)}}
+function doSkill(){if(dead||skillCd>0)return;if(S.mp<14){toast('Mana insuficiente');return}
+ S.mp-=14;skillCd=4;S._atk=performance.now();rings.push({x:S.x,y:S.y,r:20,life:.55,c:cls().color});burst(S.x,S.y-36,'#4fb3ff',30);let hit=0;
+ mons.forEach(m=>{if(!m.dead&&dist(S,m)<(cls().range>200?300:190)){playerHit(m,1.5);hit++}});
+ toast(hit?cls().skill+' acertou '+hit+' monstro(s)':cls().skill+' no vazio')}
+$('atk').onclick=doAttack;$('skill').onclick=doSkill;
+$('potH').onclick=()=>{if(dead)return toast('Você caiu, aguarde renascer');if(S.potH>0&&S.hp<maxHp()){S.potH--;S.hp=Math.min(maxHp(),S.hp+70);ftext(S.x,S.y-80,'+70','#7ed957')}else toast(S.potH?'Vida cheia':'Sem poções de vida')};
+$('potM').onclick=()=>{if(dead)return toast('Você caiu, aguarde renascer');if(S.potM>0&&S.mp<maxMp()){S.potM--;S.mp=Math.min(maxMp(),S.mp+45);ftext(S.x,S.y-80,'+45 mana','#4fb3ff')}else toast(S.potM?'Mana cheia':'Sem poções de mana')};
+function sendChat(){const v=$('chatIn').value.trim();if(!v)return;$('chatIn').value='';chat('Você',v);
+ setTimeout(()=>{const n=NPCS[Math.floor(Math.random()*NPCS.length)];chat(n[0],['Boa!','Bora caçar!','Entendido, guerreiro.','Nos vemos no campo!'][Math.floor(Math.random()*4)])},rnd(900,2200))}
+$('chatToggle').onclick=()=>{const c=$('chat');c.classList.toggle('closed');$('chatToggle').textContent=c.classList.contains('closed')?'Chat ▸':'Chat ▾'};$('chatSend').onclick=sendChat;$('chatIn').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
+/* joystick + toque para andar/atacar */
+const joy=$('joy'),stick=$('stick');let joyId=null;
+function joyMove(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ let dx=e.clientX-cx,dy=e.clientY-cy;const d=Math.hypot(dx,dy),max=42;if(d>max){dx*=max/d;dy*=max/d}
+ stick.style.transform='translate('+dx+'px,'+dy+'px)';joyVec={x:dx/max,y:dy/max};moveTo=null}
+joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);joyMove(e)});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
+const joyEnd=()=>{joyId=null;joyVec={x:0,y:0};stick.style.transform=''};
+joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
+cv.addEventListener('pointerdown',e=>{const w=screenToWorld(e.clientX,e.clientY);
+ let best=null,bd=1e9;mons.forEach(m=>{if(!m.dead){const d=Math.hypot(m.x-w.x,m.y-30-w.y);if(d<bd){bd=d;best=m}}});
+ if(best&&bd<90){target=best;moveTo={x:best.x,y:best.y+54};if(dist(S,best)<=cls().range)doAttack()}
+ else moveTo=w});
+function screenToWorld(sx,sy){return{x:S.x+(sx-vw/2)/.82,y:S.y+(sy-vh/2)/.82}}
+/* painéis */
+let panel='';
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{panel=panel===b.dataset.p?'':b.dataset.p;$('menu').classList.remove('open');renderPanel()});
+function renderPanel(){const p=$('panel');if(!panel){p.className='hud';return}p.className='hud show';setTimeout(()=>{if(panel&&!$('panelClose')){const b=document.createElement('button');b.id='panelClose';b.textContent='×';b.onclick=()=>{panel='';renderPanel()};p.insertBefore(b,p.firstChild)}},0);
+ if(panel==='stats'){const rows=[['str','Força','dano'],['agi','Agilidade','defesa'],['vit','Vitalidade','vida'],['ene','Energia','mana']];
+  p.innerHTML='<h3>'+cls().n+' · Nível '+S.lv+'</h3><div class="row"><span>Pontos livres</span><b style="color:#e8b64c">'+S.pts+'</b></div>'+
+  rows.map(r=>'<div class="row"><span>'+r[1]+' <small style="color:#b9a37e">('+r[2]+')</small></span><span><b>'+S[r[0]]+'</b> '+(S.pts?'<button class="btn" data-add="'+r[0]+'">+</button>':'')+'</span></div>').join('')+
+  '<div class="row"><span>Ataque / Defesa</span><b>'+Math.round(atkPow())+' / '+Math.round(defPow())+'</b></div>'+
+  '<div class="row"><span>Monstros derrotados</span><b>'+S.kills+'</b></div>';
+  p.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{if(S.pts>0){S.pts--;S[b.dataset.add]++;if(b.dataset.add==='vit')S.hp+=8;renderPanel();save()}})}
+ else if(panel==='bag'){const all=[...new Set([...S.bag,...Object.values(S.eq)])];
+  p.innerHTML='<h3>Mochila e equipamento</h3><div class="row"><span>Poções</span><b>Vida '+S.potH+' · Mana '+S.potM+'</b></div><div class="grid">'+
+  all.map(id=>{const it=ITEMS[id],eq=Object.values(S.eq).includes(id);
+   return '<div class="slot'+(eq?' eq':'')+'" data-item="'+id+'">'+(it.img?'<img loading="lazy" src="'+ART[it.img]+'" style="width:100%;height:64px;object-fit:cover;border-radius:7px">':'<b>◆</b>')+it.n+(eq?'<br>equipado':'<br>toque p/ equipar')+'</div>'}).join('')+'</div>';
+  p.querySelectorAll('[data-item]').forEach(el=>el.onclick=()=>{const id=el.dataset.item;if(ITEMS[id].cls&&ITEMS[id].cls!==S.cls)return toast(ITEMS[id].n+' é de outra classe');S.eq[ITEMS[id].slot]=id;toast(ITEMS[id].n+' equipado');renderPanel();save()})}
+ else if(panel==='map'){p.innerHTML='<h3>Mapa do continente</h3>'+ZONES.map(z=>{const ok=Math.max(S.lv,S.maxLv||1)>=z.lv;
+   return '<div class="row"><span><b style="color:'+(S.zone===z.id?'#e8b64c':'#f3e6c8')+'">'+z.n+'</b><br><small style="color:#b9a37e">'+z.theme+' · '+z.range+'</small></span>'+
+   (S.zone===z.id?'<b>aqui</b>':'<button class="btn" data-zone="'+z.id+'" '+(ok?'':'disabled style="opacity:.45"')+'>'+(ok?'Teleportar':'Nv '+z.lv)+'</button>')+'</div>'}).join('')+
+   '<p style="color:#b9a37e;font-size:12px;margin-top:8px">Teleporte grátis no protótipo. Zonas altas têm monstros mais fortes, mais XP e mais ouro.</p>';
+  p.querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>{const z=ZONES.find(x=>x.id===b.dataset.zone);
+   if(Math.max(S.lv,S.maxLv||1)<z.lv)return toast('Exige nível '+z.lv);S.zone=z.id;S.invulnUntil=Date.now()+5000;S.x=1200;S.y=z.city?1950:1250;target=null;moveTo=null;spawnMons();
+   burst(S.x,S.y-40,'#4fb3ff',30);toast('Teleportado: '+z.n);chat('','Você chegou a '+z.n,true);panel='';renderPanel();save()})}
+ else if(panel==='city'){const shop=[['pocao-vida','Poção de Vida',30,'potH'],['pocao-mana','Poção de Mana',25,'potM'],
+   ['joia-alma','Joia da Alma',300,'alma'],['joia-bencao','Joia da Bênção',300,'bencao'],
+   ['espada-longa','Espada Longa',420,'espadaLonga'],['armadura-aco','Armadura de Aço',520,'armaduraAco'],['asas-anjo','Asas de Anjo',1500,'asasAnjo']];
+  p.innerHTML='<h3>Cidade de Aurora</h3><div style="display:flex;gap:8px;overflow-x:auto">'+NPCS_CITY.map(n=>
+   '<div style="flex:0 0 104px;text-align:center"><img loading="lazy" src="'+ART[n.img]+'" style="width:104px;height:124px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid #4a3a24"><b style="font-size:12px;color:#e8b64c">'+n.n+'</b><br><small style="color:#b9a37e">'+n.role+'</small></div>').join('')+'</div>'+
+   '<div class="row"><span>Seu ouro</span><b style="color:#e8b64c">'+S.gold+'</b></div>'+
+   shop.map(i=>'<div class="row"><span><img loading="lazy" src="'+ART[i[0]]+'" style="width:34px;height:34px;object-fit:cover;border-radius:7px;vertical-align:middle"> '+i[1]+'</span><button class="btn" data-buy="'+i[3]+'" data-price="'+i[2]+'">Comprar '+i[2]+'</button></div>').join('')+
+   '<div class="row"><span>Skin Leão Dourado: '+(S.skinLeao?(S.skinOn?'equipada (+20% ataque/defesa)':'na mochila'):'não comprada')+'</span>'+(S.skinLeao?'<button class="btn" id="skinBtn">'+(S.skinOn?'Tirar':'Equipar')+'</button>':'')+'</div>'+'<div class="row"><span>Durabilidade do equipamento</span><b>'+Math.round(S.dur)+'%</b></div>'+
+   '<div class="row"><button class="btn" id="repair">Reparar tudo (40 ouro)</button><button class="btn" id="sellJunk">Vender itens repetidos</button></div>'+
+   '<h3 style="margin-top:14px">Forja de combinação</h3><p style="font-size:13px;color:#d9c9a8">Joias: Alma ×'+S.jewels.alma+' · Bênção ×'+S.jewels.bencao+'. Reforçar arma/armadura equipada consome 1 joia, com risco de falhar. Asas evoluem com 2 Almas + 1 Bênção.</p>'+
+   '<div class="row"><button class="btn" data-forge="arma">Reforçar arma +'+(S.up.arma||0)+'</button><button class="btn" data-forge="armadura">Reforçar armadura +'+(S.up.armadura||0)+'</button><button class="btn" id="wingUp">Evoluir asas Nv '+S.wingLv+'</button></div>';
+  p.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const price=+b.dataset.price,id=b.dataset.buy;
+   if(['espadaLonga','armaduraAco','asasAnjo'].includes(id)&&(S.bag.includes(id)||Object.values(S.eq).includes(id)))return toast('Você já tem esse item');if(S.gold<price)return toast('Ouro insuficiente');S.gold-=price;
+   if(id==='potH')S.potH++;else if(id==='potM')S.potM++;else if(id==='alma'||id==='bencao')S.jewels[id]++;
+   else if(!S.bag.includes(id))S.bag.push(id);toast('Comprado');renderPanel();save()});
+  const _sk=$('skinBtn');if(_sk)_sk.onclick=()=>{S.skinOn=!S.skinOn;save();renderPanel();toast(S.skinOn?'Skin Leão Dourado equipada: +20% ataque/defesa':'Skin retirada')};$('repair').onclick=()=>{if(S.dur>=100)return toast('Equipamento já está perfeito');if(S.gold<40)return toast('Ouro insuficiente');S.gold-=40;S.dur=100;toast('Equipamento reparado');renderPanel();save()};
+  $('sellJunk').onclick=()=>{const sellable=S.bag.filter(id=>!Object.values(S.eq).includes(id)&&!ITEMS[id].lendaria&&ITEMS[id].slot!=='asas');if(!sellable.length)return toast('Nada para vender');if(typeof confirm!=='undefined'&&!confirm('Vender '+sellable.length+' item(ns) por '+(sellable.length*60)+' ouro?'))return;let got=0;S.bag=S.bag.filter(id=>{if(!sellable.includes(id))return true;got+=60;return false});
+   S.gold+=got;toast(got?'Vendido por '+got+' ouro':'Nada para vender');renderPanel();save()};
+  p.querySelectorAll('[data-forge]').forEach(b=>b.onclick=()=>{const slot=b.dataset.forge;
+   const lv=S.up[slot]||0;if(lv>=15)return toast('Equipamento já está +15');if(S.jewels.bencao<1&&S.jewels.alma<1)return toast('Sem joias');if(S.jewels.bencao>0)S.jewels.bencao--;else S.jewels.alma--;const ch=Math.max(.25,.88-lv*.045);
+   if(Math.random()<ch){S.up[slot]=lv+1;toast(slot+' reforçada para +'+(lv+1))}else{if(lv>=7)S.up[slot]=lv-1;toast('A forja falhou. Joia perdida.')}
+   renderPanel();save()});
+  $('wingUp').onclick=()=>{if(!S.eq.asas)return toast('Equipe asas primeiro');
+   if(S.jewels.alma<2||S.jewels.bencao<1)return toast('Exige 2 Joias da Alma + 1 da Bênção');
+   S.jewels.alma-=2;S.jewels.bencao--;
+   if(Math.random()<.65){S.wingLv++;toast('Asas evoluíram para o nível '+S.wingLv)}else toast('Combinação das asas falhou');
+   renderPanel();save()}}
+ else if(panel==='social'){const rivals=[['Lyra',42],['Bodvar',35],['Mira',28],['Kael',22],['Você',S.lv+S.resets*10+S.kills/20]].sort((a,b)=>b[1]-a[1]);
+  const quests=[['Derrote 10 monstros',Math.min(10,S.kills),10,200],['Chegue ao nível 5',Math.min(5,S.lv),5,300],['Derrote 50 monstros',Math.min(50,S.kills),50,800]];
+  p.innerHTML='<h3>Guilda, duelo, leilão e eventos</h3>'+
+   '<div class="row"><span>Guilda</span>'+(S.guild?'<b>'+S.guild+' · 18 membros</b>':'<button class="btn" id="guildBtn">Entrar: Guardiões de Aurora</button>')+'</div>'+
+   '<div class="row"><span>Duelo PvP (simulado)</span><button class="btn" id="duelBtn">Duelar</button></div>'+
+   '<div class="row"><span>Evento Fortaleza Rubra</span><button class="btn" id="fortBtn">Iniciar invasão</button></div>'+
+   '<div class="row"><span>Reset (Nv 10+): volta ao Nv 1, +20 pontos</span><button class="btn" id="resetBtn">Reset '+S.resets+'</button></div>'+
+   '<div class="row"><span>Master Reset (5 resets): +50 pontos e título</span><button class="btn" id="masterBtn">Master '+S.masterResets+'</button></div>'+
+   '<div class="row"><span>Party com Lyra e Bodvar (simulado, +XP)</span><button class="btn" id="partyBtn">'+(S.party?'Sair da party':'Formar party')+'</button></div>'+
+   '<div class="row"><span>Buff de batalha +20% ataque por 5 min (100 ouro)</span><button class="btn" id="buffBtn">Ativar buff</button></div>'+
+   '<div class="row"><span>Mascote '+(S.petId?'+'+Math.round((PETS[S.petId].bonus+S.petLv*.01)*100)+'% ataque/defesa, evolução Nv '+S.petLv:'nenhum equipado')+'</span><button class="btn" id="petUp">Evoluir mascote</button></div>'+
+   '<div class="row"><span>Conta local: '+String(S.account||'não criada').replace(/[<>&"']/g,'')+'</span><button class="btn" id="accBtn">Criar/salvar conta</button></div>'+
+   '<div class="row"><span>Zona PvP: Fortaleza da Guerra (Nv 220)</span><b>mapa</b></div>'+
+   '<div class="row"><span>Classe avançada (Nv 20): forma evoluída +10% dano</span><button class="btn" id="advBtn">'+(S.adv?'ativa':'Desbloquear')+'</button></div>'+
+   '<div class="row"><span>Rota de up: Campo 1-20, Brumal 20-50, Lume 35-70, Masmorra 50-90, Abismo 70-110, Torre 90-140, Cinzas 110-160, Céu 140-190, Auren 190-240, Guerra 220+</span></div>'+
+   '<div class="row"><span>Calendário: invasão a cada 4 min, Fortaleza Rubra, Arena do Caos e Guerra de Guildas</span></div>'+
+   '<div class="row"><span>Arena do Caos (ondas, recompensa)</span><button class="btn" id="arenaBtn">Entrar</button></div>'+
+   '<div class="row"><span>Guerra de Guildas (simulada)</span><button class="btn" id="gwarBtn">Guerrear</button></div>'+
+   '<div class="row"><span>Modo PK / duelo aberto</span><button class="btn" id="pkBtn">'+(S.pk?'PK ligado':'Ligar PK')+'</button></div>'+
+   '<div class="row"><span>Redistribuir atributos (200 ouro)</span><button class="btn" id="respecBtn">Redistribuir</button></div>'+
+   '<h3 style="margin-top:12px">Missões</h3>'+quests.map((q,i)=>'<div class="row"><span>'+q[0]+' ('+Math.floor(q[1])+'/'+q[2]+')</span>'+
+    (((S.questsDone||[]).includes(i)||S.quest>i)?'<b>feita</b>':q[1]>=q[2]?'<button class="btn" data-quest="'+i+'">Receber '+q[3]+'</button>':'<small>em curso</small>')+'</div>').join('')+
+   '<h3 style="margin-top:12px">Leilão (simulado)</h3>'+
+   [['Espada Longa',380,'espadaLonga'],['Armadura de Aço',460,'armaduraAco'],['Asas de Anjo',1300,'asasAnjo']].map(a=>
+    '<div class="row"><span>'+a[0]+' · vendedor Lyra</span><button class="btn" data-auc="'+a[2]+'" data-price="'+a[1]+'">Comprar '+a[1]+'</button></div>').join('')+
+   '<h3 style="margin-top:12px">Ranking de poder</h3>'+rivals.map((r,i)=>'<div class="row"><span>'+(i+1)+'º '+r[0]+'</span><b>'+Math.floor(r[1]*37)+'</b></div>').join('')+
+   '<div class="row"><span>Ranking local</span><button class="btn" id="rankShareBtn">Compartilhar ranking</button></div>'+
+   '<p style="color:#b9a37e;font-size:12px;margin-top:8px">Guilda, duelo, leilão e ranking são simulados neste protótipo. Tempo real exige servidor dedicado.</p>';
+  $('rankShareBtn').onclick=()=>shareText('Ranking do Izzy',rankingText(),inviteLink());
+  $('masterBtn').onclick=()=>{if(S.resets<5)return toast('Master Reset exige 5 resets');S.resets-=5;S.masterResets++;S.pts+=50;S.title=true;toast('Master Reset feito: +50 pontos');offerAch('Fiz Master Reset no Izzy! '+cls().n+', poder '+powerOf()+'. Vem jogar comigo e ganha bônus pelo meu convite:');renderPanel();save()};
+  $('partyBtn').onclick=()=>{S.party=!S.party;toast(S.party?'Party formada: +10% XP simulado':'Você saiu da party');renderPanel();save()};
+  $('buffBtn').onclick=()=>{if(Date.now()<S.buffUntil)return toast('Buff já está ativo');if(S.gold<100)return toast('Ouro insuficiente');S.gold-=100;S.buffUntil=Date.now()+300000;toast('Buff de batalha ativo por 5 minutos');save()};
+  $('petUp').onclick=()=>{if(!S.petId)return toast('Compre um mascote na Loja VIP');if(S.petLv>=5)return toast('Mascote no nível máximo');
+   if(S.jewels.alma<1)return toast('Exige 1 Joia da Alma');S.jewels.alma--;S.petLv++;toast('Mascote evoluiu: bônus +1%');renderPanel();save()};
+  $('accBtn').onclick=()=>{const n=prompt('Nome da conta local');if(n){S.account=n.slice(0,24);toast('Conta local salva neste aparelho');renderPanel();save()}};
+  $('advBtn').onclick=()=>{if(S.lv<20)return toast('Classe avançada exige nível 20');S.adv=true;toast('Forma avançada desbloqueada: +10% dano');renderPanel();save()};
+  $('arenaBtn').onclick=()=>{if(Date.now()<(S.cdArena||0))return toast('Arena em espera: volte em alguns minutos');S.cdArena=Date.now()+300000;startInvasion(true);S.gold+=150;toast('Arena do Caos: sobreviva às ondas. +150 ouro de entrada');panel='';renderPanel();save()};
+  $('gwarBtn').onclick=()=>{if(!S.guild)return toast('Entre numa guilda primeiro');if(Date.now()<(S.cdGwar||0))return toast('Guerra de Guildas em espera: volte em alguns minutos');S.cdGwar=Date.now()+300000;const win=Math.random()<.55;
+   if(win){S.gold+=400;gainXp(200);toast('Sua guilda venceu a guerra! +400 ouro')}else toast('Sua guilda perdeu a guerra');save()};
+  $('pkBtn').onclick=()=>{S.pk=!S.pk;toast(S.pk?'Modo PK ligado: duelos abertos':'Modo PK desligado');renderPanel();save()};
+  $('respecBtn').onclick=()=>{if(S.gold<200)return toast('Ouro insuficiente');S.gold-=200;const c=cls();
+   S.pts+=Math.max(0,S.str-c.str)+Math.max(0,S.agi-c.agi)+Math.max(0,S.vit-c.vit)+Math.max(0,S.ene-c.ene);
+   S.str=c.str;S.agi=c.agi;S.vit=c.vit;S.ene=c.ene;toast('Atributos redistribuídos');panel='stats';renderPanel();save()};
+  const gb=$('guildBtn');if(gb)gb.onclick=()=>{S.guild='Guardiões de Aurora';toast('Você entrou na guilda');chat('','Bem-vindo aos Guardiões de Aurora',true);renderPanel();save()};
+  $('duelBtn').onclick=()=>{if(Date.now()<(S.cdDuel||0))return toast('Duelo em espera: volte em 1 minuto');S.cdDuel=Date.now()+60000;const mine=atkPow()*rnd(.85,1.2),foe=(30+S.lv*7)*rnd(.8,1.2);
+   if(mine>=foe){S.gold+=120;gainXp(60);toast('Vitória no duelo! +120 ouro')}else toast('Derrota no duelo');save()};
+  $('fortBtn').onclick=()=>{startInvasion(true);panel='';renderPanel()};
+  $('resetBtn').onclick=()=>{if(S.lv<10)return toast('Reset exige nível 10 no protótipo');
+   S.lv=1;S.xp=0;S.resets++;S.pts+=20;S.hp=maxHp();S.mp=maxMp();toast('Reset feito: +20 pontos');offerAch('Fiz meu reset nº '+S.resets+' no Izzy com meu '+cls().n+'! Vem jogar comigo e ganha bônus pelo meu convite:');renderPanel();save()};
+  p.querySelectorAll('[data-quest]').forEach(b=>b.onclick=()=>{const qi=+b.dataset.quest;if((S.questsDone||[]).includes(qi))return;S.questsDone=(S.questsDone||[]).concat(qi);S.gold+=[200,300,800][qi];toast('Recompensa recebida');renderPanel();save()});
+  p.querySelectorAll('[data-auc]').forEach(b=>b.onclick=()=>{if(S.gold<+b.dataset.price)return toast('Ouro insuficiente');
+   S.gold-=+b.dataset.price;if(!S.bag.includes(b.dataset.auc))S.bag.push(b.dataset.auc);toast('Compra do leilão entregue');renderPanel();save()})}
+ else if(panel==='share'){const link=inviteLink();
+  p.innerHTML='<h3>Compartilhar e convidar jogadores</h3>'+
+  '<p style="font-size:13px;color:#d9c9a8">Seu código de convite: <b style="color:#e8b64c">'+ensureCode()+'</b> · amigos recompensados neste aparelho: '+(S.invites||0)+'<br>Quem entra pelo seu link ganha +300 ouro, poções e 1 Joia da Alma. Depois ele te manda o link de retorno e você ganha +500 ouro e 2 Joias da Bênção ao abrir.</p>'+
+  '<input id="inviteLink" readonly value="'+link+'">'+
+  '<div class="shareGrid"><button class="btn" data-share="native">Compartilhar</button><button class="btn" data-share="whats">WhatsApp</button>'+
+  '<button class="btn" data-share="copy">Copiar link</button><button class="btn" data-share="guild">Convidar p/ guilda</button>'+
+  '<button class="btn" data-share="party">Convidar p/ party</button><button class="btn" data-share="ranking">Compartilhar ranking</button></div>'+
+  (S.invitedBy?'<div class="row"><span>Você entrou pelo convite '+S.invitedBy+'</span><button class="btn" data-share="return">Enviar recompensa</button></div>':'')+
+  '<h3 style="margin-top:10px">Minha evolução</h3><div class="row"><span>'+cls().n+' · Nível '+S.lv+' · Poder '+powerOf()+'</span></div>'+
+  '<div class="row"><span>Guilda: '+(S.guild||'nenhuma')+' · Mascote: '+petName()+'</span></div>'+
+  '<img id="evoImg" alt="Cartão de evolução"><div class="shareGrid"><button class="btn" data-share="evoText">Compartilhar evolução</button>'+
+  '<button class="btn" data-share="evoImg">Compartilhar imagem</button></div>'+
+  '<p style="color:#b9a37e;font-size:12px">Convite, recompensa e ranking funcionam pelo link e neste aparelho. Jogadores em tempo real exigem servidor dedicado.</p>';
+  try{const c=drawEvoCard();if(c.toDataURL)$('evoImg').src=c.toDataURL('image/png')}catch(e){}
+  p.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>{const k=b.dataset.share;
+   if(k==='native')shareText('Jogue Izzy comigo','Vem jogar Izzy comigo! Entra pelo meu convite e ganha bônus de boas-vindas:',link);
+   else if(k==='whats')whatsShare('Vem jogar Izzy comigo! Entra pelo meu convite e ganha bônus de boas-vindas:',link);
+   else if(k==='copy')copyText(link);
+   else if(k==='guild'){if(!S.guild){toast('Entre numa guilda primeiro (Social)');return}shareText('Convite de guilda no Izzy','Entra na minha guilda '+(S.guild||'Guardiões de Aurora')+' no Izzy e ganha bônus de boas-vindas:',guildLink());
+   }else if(k==='party')shareText('Convite de party no Izzy','Entra na minha party no Izzy, caça comigo e ganha bônus de boas-vindas:',partyLink());
+   else if(k==='ranking')shareText('Ranking do Izzy',rankingText(),link);
+   else if(k==='return')shareText('Recompensa do convite Izzy','Entrei no Izzy pelo seu convite! Abre este link para receber sua recompensa:',returnLink());
+   else if(k==='evoText')shareText('Minha evolução no Izzy',evoText(),link);
+   else if(k==='evoImg')shareEvoImage()})}
+ else if(panel==='store'){p.innerHTML='<h3>Loja VIP · Mercado do Reino</h3>'+
+  '<p style="font-size:13px;color:#d9c9a8">Compra via Pix Mercado Pago. Ao pedir, a chave Pix aparece no seu pedido. A entrega é única e manual, só depois que o Jorge conferir o crédito. Sem confirmação, nada é entregue.</p>'+
+  (S.vip&&Date.now()<S.vipUntil?'<div class="row"><span>VIP ativo</span><b style="color:#e8b64c">nível '+S.vip+' até '+new Date(S.vipUntil).toLocaleDateString('pt-BR')+'</b></div>':'')+
+  '<div id="orderBox"></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:9px;margin-top:10px">'+
+  STORE.map(i=>'<div style="background:#1c140c;border:1px solid #4a3a24;border-radius:12px;padding:8px;text-align:center">'+
+   '<img loading="lazy" src="'+ART[i.img]+'" style="width:100%;height:118px;object-fit:cover;object-position:top;border-radius:9px">'+
+   '<b style="color:#e8b64c;font-size:13px">'+i.n+'</b><br><small style="color:#b9a37e">'+i.desc+'</small><br>'+
+   '<b>'+i.price+'</b><br><button class="btn" data-order="'+i.id+'" style="margin-top:6px">Pedir no WhatsApp</button></div>').join('')+'</div>'+
+  (S.orders.length?'<h3 style="margin-top:12px">Meus pedidos</h3>'+S.orders.slice(-5).map(o=>'<div class="row"><span>'+o.item+' · '+o.price+'<br><small style="color:#b9a37e">Pedido '+o.code+'</small></span>'+(o.status==='entregue'?'<b>entregue</b>':'<button class="btn" data-activate="'+o.code+'">Ativar entrega</button>')+'</div>').join(''):'');
+  p.querySelectorAll('[data-order]').forEach(b=>b.onclick=async()=>{const i=STORE.find(x=>x.id===b.dataset.order);
+   if(b.disabled)return;b.disabled=true;let code=null,pix=null;
+   try{const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({itemId:i.id,item:i.n,price:i.price,player:(S.cls||'jogador')+' Nv '+S.lv})});
+    if(r.ok){const j=await r.json();code=j.code;pix=j.pixKey}}catch(e){}
+   b.disabled=false;
+   if(!code){toast('Sem conexão com o servidor de pedidos. Tente de novo.');return}
+   S.orders.push({code,item:i.n,itemId:i.id,price:i.price,status:'aguardando pagamento'});save();
+   const box=$('orderBox');
+   if(box){box.innerHTML='<div style="background:#120d08;border:1px solid #c9932f;border-radius:12px;padding:12px;margin:10px 0"><b style="color:#e8b64c">Pedido '+code+' · '+i.n+' · '+i.price+'</b><br>'+
+    (pix?'<span style="font-size:13px">Pague via Pix para o recebedor <b>Mercado Pago</b> usando a chave:</span><br><input id="pixKey" readonly value="'+pix+'" style="width:100%;margin:8px 0;background:#000;border:1px solid #4a3a24;border-radius:8px;color:#ffe9a8;padding:9px;font-size:13px"><button class="btn" id="copyPix">Copiar chave Pix</button> <button class="btn" id="waOrder">Avisar no WhatsApp</button><br><small style="color:#b9a37e">Pedido registrado no servidor. Entrega manual e única, só depois que o Jorge conferir o crédito.</small>'
+        :'<span style="font-size:13px">Chave Pix ainda não configurada no servidor. Fale com o Jorge no WhatsApp para concluir.</span> <button class="btn" id="waOrder">Avisar no WhatsApp</button>')+'</div>';
+    const cp=$('copyPix');if(cp)cp.onclick=()=>copyText(pix);
+    const waBtn=$('waOrder');if(waBtn)waBtn.onclick=()=>{const msg=encodeURIComponent('Olá Jorge, fiz o pedido '+code+' no Izzy: '+i.n+' ('+i.price+'). Vou pagar via Pix Mercado Pago, confere o crédito por favor.');window.open('https://wa.me/5547996531437?text='+msg,'_blank')}}
+   if(box)box.scrollIntoView({behavior:'smooth',block:'start'});toast('Pedido '+code+' criado');chat('','Pedido '+code+': '+i.n+' aguardando pagamento Pix Mercado Pago',true)})
+  p.querySelectorAll('[data-activate]').forEach(b=>b.onclick=async()=>{const o=S.orders.find(x=>x.code===b.dataset.activate);if(!o||o.status==='entregue')return;
+   const c=prompt('Código de ativação que o Jorge te passou após conferir o Pix');if(!c)return;
+   try{const r=await fetch('/api/order/redeem',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:o.code,activation:c.trim().toUpperCase()})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok){toast(j.error||'Código de ativação inválido');return}
+    o.status='entregue';grantItem(j.itemId||o.itemId);toast('Entrega ativada: '+o.item);chat('','Entrega ativada: '+o.item,true);renderPanel();save();
+   }catch(e){toast('Sem conexão para ativar. Tente de novo.')}})}
+ else p.innerHTML='<h3>Como jogar</h3><p style="line-height:1.7;font-size:14px">Joystick ou toque no chão para andar. Toque num monstro ou aperte ATACAR para lutar. '+cls().skill+' gasta mana e acerta em volta. Suba de nível, distribua pontos em Status, pegue drops andando por cima e equipe na Bolsa. A cidade ao sul é segura; o campo ao norte é de caça. Progresso salvo neste aparelho.</p><p style="font-size:13px;color:#b9a37e">Versão '+BUILD+' · Guarde um código do seu progresso para trocar de celular:</p><button class="btn" id="expSave">Exportar progresso</button> <button class="btn" id="impSave">Importar progresso</button>';
+  const ex=$('expSave'),im=$('impSave');
+  if(ex)ex.onclick=()=>{save();const code=btoa(unescape(encodeURIComponent(localStorage.getItem('lendas_izzy_v1')||'{}')));copyText(code);prompt('Seu código de progresso (copiado):',code)};
+  if(im)im.onclick=()=>{const code=prompt('Cole o código de progresso');if(!code)return;try{const data=decodeURIComponent(escape(atob(code.trim())));JSON.parse(data);localStorage.setItem('lendas_izzy_v1',data);toast('Progresso importado. Recarregando…');setTimeout(()=>location.reload(),600)}catch(e){toast('Código de progresso inválido')}}}
+/* desenho isométrico simples, arte original por código */
+function iso(x,y){return{x:(x-S.x)*.82+vw/2,y:(y-S.y)*.82+vh/2}}
+function drawChar(x,y,c,scale,weapon,flash){const p=iso(x,y),s=scale;
+ g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(p.x,p.y,20*s,8*s,0,0,7);g.fill();
+ g.fillStyle=flash>0?'#fff':c;g.beginPath();g.ellipse(p.x,p.y-26*s,15*s,22*s,0,0,7);g.fill();
+ g.fillStyle='#e8c39a';g.beginPath();g.arc(p.x,p.y-54*s,10*s,0,7);g.fill();
+ g.fillStyle='#3a2c1c';g.beginPath();g.arc(p.x,p.y-58*s,10*s,Math.PI,0);g.fill();
+ if(weapon){g.strokeStyle='#d9d2c0';g.lineWidth=4*s;g.beginPath();g.moveTo(p.x+14*s,p.y-34*s);g.lineTo(p.x+30*s,p.y-58*s);g.stroke();
+  g.strokeStyle='#c9932f';g.beginPath();g.moveTo(p.x+10*s,p.y-28*s);g.lineTo(p.x+18*s,p.y-38*s);g.stroke()}
+ if(S.eq.asas&&c==='#2e6fb0'){g.fillStyle='rgba(232,182,76,.75)';
+  g.beginPath();g.ellipse(p.x-24*s,p.y-42*s,20*s,9*s,-.6,0,7);g.fill();
+  g.beginPath();g.ellipse(p.x+24*s,p.y-42*s,20*s,9*s,.6,0,7);g.fill()}}
+/* ===== Mundo pintado: chao texturizado, caminho, rio, cidade, arvores ===== */
+function hash2(a,b){let h=Math.sin(a*127.1+b*311.7)*43758.5453;return h-Math.floor(h)}
+/* sprites recortados da arte de Jorge (fundo removido, corpo inteiro) */
+const NATFACE={'monstro-lobo':-1,'monstro-dragao':-1,'pet-anciao':-1,'pet-besta':-1,'pet-abissal':-1,'pet-apocalipse':-1};
+const MONH={'monstro-lobo':64,'monstro-goblin':74,'monstro-esqueleto':90,'monstro-aranha':62,'monstro-orc':98,'monstro-golem':110,'monstro-demonio':106,'monstro-dragao':134};
+function drawEnt(im,px,py,h,o){o=o||{};if(!im||!im.complete||!im.naturalWidth)return false;
+ const w=h*im.naturalWidth/im.naturalHeight,face=o.face||1;
+ g.save();g.globalAlpha=o.alpha==null?1:Math.max(0,o.alpha);
+ g.filter=o.flash>0?'brightness(2.1) saturate(.35)':'contrast(1.14) saturate(1.18) brightness(1.03)';
+ g.translate(px+(o.lunge||0)+(o.shake||0),py+(o.sink||0));
+ if(o.rot)g.rotate(o.rot);
+ const sq=o.squash||0;
+ g.scale(face*(o.nat||1)*(1-sq*.55),1+sq);
+ if(o.tilt)g.rotate(o.tilt*face);
+ g.drawImage(im,-w/2,-h+(o.bob||0),w,h);g.restore();return true}
+function animState(e,x,y,now){const dx=x-(e._px==null?x:e._px),dy=y-(e._py==null?y:e._py);
+ const d=Math.hypot(dx,dy);e._px=x;e._py=y;
+ if(d>.6){e._ph=(e._ph||0)+d*.085;if(Math.abs(dx)>.4)e._face=Math.sign(dx);e._mv=now}
+ return{moving:now-(e._mv||0)<140,phase:e._ph||0,face:e._face||1}}
+function bodyAnim(st,now,seed,atkT,face){let bob,tilt=0,squash,lunge=0;
+ if(st.moving){bob=-Math.abs(Math.sin(st.phase))*4.2;tilt=Math.sin(st.phase)*.065;squash=Math.sin(st.phase*2)*.022}
+ else{const br=Math.sin(now/520+seed);bob=br*.9;squash=br*.016;tilt=Math.sin(now/900+seed)*.012}
+ const age=now-(atkT||0);
+ if(age>=0&&age<320){const k=Math.sin(age/320*Math.PI);lunge=face*k*15;tilt+=k*.20;squash-=k*.03;bob-=k*2}
+ return{bob,tilt,squash,lunge}}
+function nameplate(px,py,text,color){g.font='700 10.5px system-ui';g.textAlign='center';
+ const _mw=g.measureText?g.measureText(text):null;const w=((_mw&&_mw.width)||text.length*6)+12;g.fillStyle='rgba(10,7,4,.62)';
+ g.beginPath();if(g.roundRect)g.roundRect(px-w/2,py-11,w,15,7);else g.rect(px-w/2,py-11,w,15);g.fill();
+ g.fillStyle=color;g.fillText(text,px,py)}
+function hpBar(px,py,frac,w){g.fillStyle='rgba(0,0,0,.72)';g.fillRect(px-w/2-1,py-1,w+2,6);
+ g.fillStyle='#5c1611';g.fillRect(px-w/2,py,w,4);g.fillStyle='#e0483e';g.fillRect(px-w/2,py,w*Math.max(0,frac),4)}
+function drawTree(p,k){const s=.8+k*.55;
+ g.fillStyle='rgba(0,0,0,.32)';g.beginPath();g.ellipse(p.x+8*s,p.y+3,26*s,8*s,0,0,7);g.fill();
+ g.fillStyle='#4c3520';g.fillRect(p.x-3.5*s,p.y-30*s,7*s,30*s);
+ g.fillStyle='#5d4326';g.fillRect(p.x-3.5*s,p.y-30*s,3*s,30*s);
+ const blobs=[[0,-52,27],[-19,-40,19],[19,-42,20],[-8,-66,18],[11,-64,16]];
+ blobs.forEach((b,i)=>{g.fillStyle=['#1e4426','#275631','#2f6638','#356f3d','#2a5c33'][i];
+  g.beginPath();g.arc(p.x+b[0]*s,p.y+b[1]*s,b[2]*s,0,7);g.fill()});
+ g.fillStyle='rgba(140,200,110,.35)';g.beginPath();g.arc(p.x-10*s,p.y-64*s,11*s,0,7);g.fill()}
+function drawHouse(p,w,h,roof){g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(p.x+10,p.y+4,w*.62,13,0,0,7);g.fill();
+}
+function drawHouse(p,w,h,roof,wall){g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(p.x+12,p.y+5,w*.66,14,0,0,7);g.fill();
+ g.fillStyle=wall||'#d8c49c';g.fillRect(p.x-w/2,p.y-h,w,h);
+ g.fillStyle='rgba(0,0,0,.18)';g.fillRect(p.x+w/2-14,p.y-h,14,h);
+ g.fillStyle='#6b4c2e';[-w/2,0,w/2-5].forEach(dx=>g.fillRect(p.x+dx,p.y-h,5,h));
+ g.fillStyle=roof;g.beginPath();g.moveTo(p.x-w/2-14,p.y-h);g.lineTo(p.x,p.y-h-44);g.lineTo(p.x+w/2+14,p.y-h);g.closePath();g.fill();
+ g.fillStyle='rgba(255,255,255,.14)';g.beginPath();g.moveTo(p.x-w/2-14,p.y-h);g.lineTo(p.x,p.y-h-44);g.lineTo(p.x,p.y-h);g.closePath();g.fill();
+ g.fillStyle='#3a2a18';g.fillRect(p.x-11,p.y-36,22,36);
+ g.fillStyle='#ffca5e';g.fillRect(p.x-w/2+13,p.y-h+16,15,17);g.fillRect(p.x+w/2-28,p.y-h+16,15,17);
+ g.strokeStyle='#6b4c2e';g.lineWidth=2;g.strokeRect(p.x-w/2+13,p.y-h+16,15,17);g.strokeRect(p.x+w/2-28,p.y-h+16,15,17)}
+
+/* ===== Arte pintada: texturas, construcoes, arvores, fonte, portao ===== */
+function tileTex(img,tileWorld){if(!img||!img.complete||!img.naturalWidth)return false;
+ const ts=tileWorld*.82;let ox=(-S.x*.82)%ts;if(ox>0)ox-=ts;let oy=(-S.y*.82)%ts;if(oy>0)oy-=ts;
+ for(let x=ox;x<vw;x+=ts)for(let y=oy;y<vh;y+=ts)g.drawImage(img,x,y,ts+1,ts+1);return true}
+function drawBuilding(img,wx,wy,w,flip,label){const p=iso(wx,wy);if(!img||!img.complete||!img.naturalWidth)return;
+ const h=w*img.naturalHeight/img.naturalWidth;if(p.x<-w||p.x>vw+w||p.y<-h-40||p.y>vh+80)return;
+ g.fillStyle='rgba(0,0,0,.42)';g.beginPath();g.ellipse(p.x+8,p.y-4,w*.42,w*.085,0,0,7);g.fill();
+ g.save();g.filter='contrast(1.06) saturate(1.1)';g.translate(p.x,p.y);if(flip)g.scale(-1,1);
+ g.drawImage(img,-w/2,-h,w,h);g.restore();
+ if(label)nameplate(p.x,p.y-h-8,label,'#ffd75e')}
+function drawTreeImg(p,k,seed){const img=CIMG[seed>.5?'pinheiro':'carvalho'];if(!img||!img.complete||!img.naturalWidth){drawTree(p,k);return}
+ const w=118+k*86,h=w*img.naturalHeight/img.naturalWidth;
+ g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.ellipse(p.x+6,p.y-2,w*.3,w*.06,0,0,7);g.fill();
+ g.save();g.filter='contrast(1.05) saturate(1.12)';g.drawImage(img,p.x-w/2,p.y-h,w,h);g.restore()}
+function draw(){
+ g.setTransform(dpr,0,0,dpr,0,0);
+ const now=performance.now(),zc=zoneOf().c;
+ /* chao pintado: grama texturizada em todo o mundo */
+ const zc2=zoneOf().c;
+ if(!tileTex(CIMG['tex-grama'],430)){g.fillStyle='#2f4f2b';g.fillRect(0,0,vw,vh)}
+ if(S.zone!=='aurora'&&S.zone!=='campo'){g.globalAlpha=.38;g.fillStyle=zc2;g.fillRect(0,0,vw,vh);g.globalAlpha=1}
+ /* cidade: calcamento de pedra pintado */
+ const cityTop=iso(S.x,WORLD.cityY);
+ if(cityTop.y<vh){g.save();g.beginPath();g.rect(0,Math.max(0,cityTop.y),vw,vh);g.clip();
+  tileTex(CIMG['tex-pedra'],350);
+  g.fillStyle='rgba(70,52,30,.18)';g.fillRect(0,Math.max(0,cityTop.y),vw,vh);g.restore();
+  const eg=g.createLinearGradient(0,cityTop.y-26,0,cityTop.y+34);
+  eg.addColorStop(0,'rgba(0,0,0,0)');eg.addColorStop(.5,'rgba(60,44,24,.45)');eg.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=eg;g.fillRect(0,cityTop.y-26,vw,60)}
+ /* caminho de terra pintado da cidade ao campo */
+ const pathTop=iso(1200,-200),pathBot=iso(1200,WORLD.h);
+ g.save();g.beginPath();g.moveTo(pathTop.x-38,pathTop.y);g.lineTo(pathTop.x+38,pathTop.y);
+ g.lineTo(pathBot.x+54,pathBot.y);g.lineTo(pathBot.x-54,pathBot.y);g.closePath();g.clip();
+ tileTex(CIMG['tex-terra'],370);g.restore();
+ g.strokeStyle='rgba(90,66,36,.55)';g.lineWidth=3;
+ g.beginPath();g.moveTo(pathTop.x-38,pathTop.y);g.lineTo(pathBot.x-54,pathBot.y);
+ g.moveTo(pathTop.x+38,pathTop.y);g.lineTo(pathBot.x+54,pathBot.y);g.stroke();
+ /* praca de pedra com anel dourado */
+ const plaza=iso(1200,2100);
+ if(plaza.y>-340&&plaza.y<vh+340){g.save();g.beginPath();g.ellipse(plaza.x,plaza.y,286,136,0,0,7);g.clip();
+  tileTex(CIMG['tex-pedra'],330);g.fillStyle='rgba(255,214,140,.10)';g.fillRect(0,0,vw,vh);g.restore();
+  g.strokeStyle='rgba(232,182,76,.65)';g.lineWidth=3;g.beginPath();g.ellipse(plaza.x,plaza.y,286,136,0,0,7);g.stroke();
+  g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=6;g.beginPath();g.ellipse(plaza.x,plaza.y,296,142,0,0,7);g.stroke()}
+ /* rio com margens de terra e ponte de madeira detalhada */
+ const riverY=1420,rp=iso(S.x,riverY);
+ if(rp.y>-110&&rp.y<vh+110){
+  g.save();g.beginPath();g.rect(0,rp.y-58,vw,20);g.clip();tileTex(CIMG['tex-terra'],520);g.restore();
+  g.save();g.beginPath();g.rect(0,rp.y+38,vw,20);g.clip();tileTex(CIMG['tex-terra'],520);g.restore();
+  const rg=g.createLinearGradient(0,rp.y-42,0,rp.y+42);
+  rg.addColorStop(0,'#1d5a8c');rg.addColorStop(.45,'#3f96cc');rg.addColorStop(.55,'#5db3e2');rg.addColorStop(1,'#1a4f7c');
+  g.fillStyle=rg;g.fillRect(0,rp.y-40,vw,80);
+  g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=2;g.lineCap='round';
+  for(let i=0;i<8;i++){const yy=rp.y-30+i*9,off=(now/24+i*149)%260;
+   g.beginPath();g.moveTo(off-130,yy);g.quadraticCurveTo(off-95,yy-3,off-55,yy);
+   g.moveTo(off+130,yy);g.quadraticCurveTo(off+165,yy-3,off+205,yy);g.stroke()}
+  const bp=iso(1200,riverY);
+  g.fillStyle='rgba(0,0,0,.35)';g.fillRect(bp.x-52,bp.y-46,104,100);
+  for(let i=0;i<7;i++){const yy=bp.y-54+i*16;g.fillStyle=i%2?'#8a683f':'#7a5a34';g.fillRect(bp.x-48,yy,96,14);
+   g.strokeStyle='rgba(50,32,14,.6)';g.lineWidth=1;g.strokeRect(bp.x-48,yy,96,14);
+   g.fillStyle='rgba(255,230,180,.16)';g.fillRect(bp.x-48,yy,96,3)}
+  g.fillStyle='#5d4326';g.fillRect(bp.x-54,bp.y-58,8,116);g.fillRect(bp.x+46,bp.y-58,8,116);
+  g.fillStyle='#6e5130';g.fillRect(bp.x-54,bp.y-58,116,6);g.fillRect(bp.x-54,bp.y+46,116,6)}
+ /* muralha de pedra pintada + portao da arte */
+ const gate=iso(1200,WORLD.cityY);
+ if(gate.y>-280&&gate.y<vh+160){
+  g.save();g.beginPath();g.rect(0,gate.y-64,vw,64);g.clip();
+  tileTex(CIMG['tex-pedra'],430);g.fillStyle='rgba(38,34,40,.42)';g.fillRect(0,gate.y-64,vw,64);g.restore();
+  g.fillStyle='#6e675c';for(let x=-((S.x*.82)%46);x<vw;x+=46){g.fillRect(x,gate.y-80,28,18);
+   g.fillStyle='rgba(255,255,255,.18)';g.fillRect(x,gate.y-80,28,4);g.fillStyle='#6e675c'}
+  g.fillStyle='rgba(0,0,0,.4)';g.fillRect(0,gate.y-6,vw,8);
+  drawBuilding(CIMG['portao'],1200,WORLD.cityY+8,368,false,'CIDADE DE AURORA')}
+ /* entidades ordenadas por profundidade: casas, arvores, npcs, pet, monstros, jogador */
+ const moving=Math.hypot(S.x-(draw._px||S.x),S.y-(draw._py||S.y))>.4;
+ draw._px=S.x;draw._py=S.y;
+ const bobP=moving?Math.abs(Math.sin(now/95))*-4:Math.sin(now/600)*1.2;
+ const atkAge=now-(S._atk||0),lunge=atkAge<260?Math.sin(atkAge/260*Math.PI)*13:0;
+ const face=(target&&!target.dead)?Math.sign(target.x-S.x)||1:(joyVec.x?Math.sign(joyVec.x):1);
+ const ents=[];
+ [['forja',918,1952,262,0,'Forja'],['pocoes-loja',1486,1952,262,0,'Poções e Joias'],
+  ['casa',668,2120,238,0,''],['taverna',1740,2120,252,0,'Taverna'],['guilda',1200,2346,318,0,'Guilda'],
+  ['padaria',742,2330,244,0,'Padaria'],['torre',1672,2330,232,0,'Torre do Alquimista'],
+  ['guarda',952,1818,222,0,'Guarda'],['mercado',1452,1846,228,0,'Mercado'],
+  ['casa',600,1918,208,1,''],['taverna',1820,1928,214,1,'']]
+  .forEach(h=>ents.push({y:h[2],build:h}));
+ ents.push({y:2148,build:['fonte',1200,2148,252,0,'']});
+ [[1010,1906],[1390,1906],[1010,2186],[1390,2186]].forEach(l=>ents.push({y:l[1],build:['lampiao',l[0],l[1],56,0,'']}));
+ decor.forEach(d=>{if(Math.abs(d.x-1200)<95)return;if(d.y>WORLD.cityY&&hash2(d.x,d.y)>.3)return;ents.push({y:d.y,decor:d})});
+ NPCS_CITY.forEach(n=>ents.push({y:n.y,npc:n}));
+ if(S.petId&&PETS[S.petId])ents.push({y:S.y+26,pet:true});
+ mons.filter(m=>!m.dead||(m.deadT||0)>0).forEach(m=>ents.push({y:m.y,m}));
+ ents.push({y:S.y,player:true});
+ ents.sort((a,b)=>a.y-b.y).forEach(e=>{
+  if(e.build){drawBuilding(CIMG[e.build[0]],e.build[1],e.build[2],e.build[3],e.build[4],e.build[5]);return}
+  if(e.decor){const p=iso(e.decor.x,e.decor.y);if(p.x<-80||p.x>vw+80||p.y<-110||p.y>vh+80)return;
+   if(e.decor.k<.68)drawTreeImg(p,e.decor.k,hash2(e.decor.x,e.decor.y));
+   else if(e.decor.k<.86){g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(p.x+5,p.y+2,22,7,0,0,7);g.fill();
+    g.fillStyle='#6f6a60';g.beginPath();g.ellipse(p.x,p.y-9,21,14,0,0,7);g.fill();
+    g.fillStyle='#8a857a';g.beginPath();g.ellipse(p.x-6,p.y-15,12,8,0,0,7);g.fill()}
+   else{g.fillStyle='#2a5c33';g.beginPath();g.arc(p.x,p.y-12,17,0,7);g.arc(p.x+15,p.y-8,12,0,7);g.fill();
+    g.fillStyle='#e8b64c';[[ -8,-18],[4,-24],[14,-14]].forEach(f=>{g.beginPath();g.arc(p.x+f[0],p.y+f[1],2.6,0,7);g.fill()})}
+   return}
+  if(e.npc){const n=e.npc,p=iso(n.x,n.y);if(p.x<-90||p.x>vw+90||p.y<-150||p.y>vh+90)return;
+   g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(p.x,p.y,19,7,0,0,7);g.fill();
+   const br=Math.sin(now/560+n.x);
+   drawEnt(SIMG[n.img],p.x,p.y,94,{bob:br*.9,squash:br*.015,tilt:Math.sin(now/950+n.x)*.012,face:S.x<n.x?-1:1,nat:1});
+   nameplate(p.x,p.y-104,n.n,'#ffd75e');return}
+  if(e.pet){const pp=iso(S.x-64,S.y+26),pk=PETS[S.petId].img;
+   g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(pp.x,pp.y,16,6,0,0,7);g.fill();
+   const pst=animState(draw._petA=draw._petA||{},S.x-64,S.y+26,now);
+   const pa=bodyAnim(pst,now,2,0,pst.face);
+   drawEnt(SIMG[pk],pp.x,pp.y,pk==='pet-jovem'?54:62,{bob:pa.bob*1.3,squash:pa.squash,tilt:pa.tilt,face:pst.face,nat:NATFACE[pk]||1});return}
+  if(e.player){const pp=iso(S.x,S.y);
+   g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.ellipse(pp.x,pp.y,20,7.5,0,0,7);g.fill();
+   g.strokeStyle='rgba(232,182,76,.75)';g.lineWidth=2;g.beginPath();g.ellipse(pp.x,pp.y,24,9,0,0,7);g.stroke();
+   const pst2=animState(draw._plA=draw._plA||{},S.x,S.y,now);
+   const pface=(target&&!target.dead)?face:pst2.face;
+   const pa2=bodyAnim(pst2,now,0,S._atk,pface);
+   if(!drawEnt(SIMG[S.skinOn?'skin-leao':cls().img],pp.x,pp.y,106,{alpha:dead?.45:1,bob:pa2.bob,tilt:pa2.tilt,squash:pa2.squash,lunge:pa2.lunge,face:pface,nat:1}))
+    drawChar(S.x,S.y,cls().color,1,true,0);
+   nameplate(pp.x,pp.y-118,cls().n+' Nv '+S.lv,'#ffffff');
+   hpBar(pp.x,pp.y-112,S.hp/maxHp(),46);return}
+  const m=e.m,p=iso(m.x,m.y);if(p.x<-130||p.x>vw+130||p.y<-190||p.y>vh+110)return;
+  const mh=MONH[m.t.img]||88;
+  const dying=m.dead,alpha=dying?Math.max(0,(m.deadT||0)/.7):1;
+  const mst=animState(m,m.x,m.y,now);
+  const mface=(m.state==='chase'&&!dying)?(Math.sign(S.x-m.x)||mst.face):mst.face;
+  g.fillStyle='rgba(0,0,0,.38)';g.beginPath();g.ellipse(p.x,p.y,mh*.26,mh*.09,0,0,7);g.fill();
+  if(target===m&&!dying){g.strokeStyle='#ffb020';g.lineWidth=2.5;
+   g.beginPath();g.ellipse(p.x,p.y,mh*.32,mh*.115,0,0,7);g.stroke()}
+  const ma=dying?{bob:0,tilt:0,squash:0,lunge:0}:bodyAnim(mst,now,m.hx*.01,m._atk,mface);
+  if(!drawEnt(SIMG[m.t.img],p.x,p.y,mh,{alpha,flash:m.flash,bob:ma.bob,tilt:ma.tilt,squash:ma.squash,lunge:ma.lunge,
+    shake:m.flash>0?(Math.random()-.5)*6:0,face:mface,nat:NATFACE[m.t.img]||1,
+    rot:dying?mface*(1-alpha)*1.3:0,sink:dying?(1-alpha)*10:0}))
+   drawChar(m.x,m.y,m.t.c,.9+m.t.lv*.03,false,m.flash);
+  if(!dying){nameplate(p.x,p.y-mh-12,m.t.n+' Nv '+m.t.lv,target===m?'#ffb020':'#f3e6c8');
+   hpBar(p.x,p.y-mh-6,m.hp/m.max,m.t.boss?62:44)}});
+ /* cortes e garras */
+ slashes.forEach(sl=>{const p=iso(sl.x,sl.y),k=1-sl.life/.22;
+  g.save();g.globalAlpha=Math.max(0,sl.life/.22);g.strokeStyle=sl.c;g.lineCap='round';
+  for(let i=0;i<3;i++){g.lineWidth=3.4-i*.8;g.beginPath();
+   const a0=-2.2+k*1.9+i*.34,a1=a0+.85;
+   g.arc(p.x,p.y,30-i*6,sl.face>0?a0:Math.PI-a1,sl.face>0?a1:Math.PI-a0,sl.face<0);g.stroke()}
+  g.restore()});
+ /* drops */
+ drops.forEach(d=>{const p=iso(d.x,d.y);if(p.x<-60||p.x>vw+60||p.y<-90||p.y>vh+60)return;
+  const dim=ITEMS[d.id].img?IMG[ITEMS[d.id].img]:null,fl=Math.sin(now/300)*3;
+  g.fillStyle='rgba(255,200,80,.25)';g.beginPath();g.ellipse(p.x,p.y,20,8,0,0,7);g.fill();
+  if(dim&&dim.complete&&dim.naturalWidth)g.drawImage(dim,p.x-17,p.y-42+fl,34,34);
+  else{g.fillStyle='#e8b64c';g.beginPath();g.moveTo(p.x,p.y-30+fl);g.lineTo(p.x+11,p.y-14+fl);g.lineTo(p.x,p.y+1+fl);g.lineTo(p.x-11,p.y-14+fl);g.closePath();g.fill()}
+  nameplate(p.x,p.y+13,ITEMS[d.id].n,'#ffd75e')});
+ /* aneis de habilidade */
+ rings.forEach(r=>{const p=iso(r.x,r.y);g.save();g.globalAlpha=Math.max(0,r.life*1.5);
+  g.strokeStyle=r.c;g.lineWidth=4;g.beginPath();g.ellipse(p.x,p.y-14,r.r,r.r*.42,0,0,7);g.stroke();
+  g.strokeStyle='#ffffff';g.lineWidth=1.6;g.beginPath();g.ellipse(p.x,p.y-14,r.r*.78,r.r*.33,0,0,7);g.stroke();g.restore()});
+ parts.forEach(pt=>{const p=iso(pt.x,pt.y);g.globalAlpha=Math.max(0,pt.life*1.6);g.fillStyle=pt.c;
+  g.beginPath();g.arc(p.x,p.y,3.2,0,7);g.fill()});g.globalAlpha=1;
+ floats.forEach(f=>{const p=iso(f.x,f.y);g.globalAlpha=Math.min(1,f.life);
+  g.font='900 15px system-ui';g.textAlign='center';g.lineWidth=3.5;g.strokeStyle='rgba(0,0,0,.85)';
+  g.strokeText(f.t,p.x,p.y);g.fillStyle=f.c;g.fillText(f.t,p.x,p.y)});g.globalAlpha=1;
+ const sun=g.createLinearGradient(0,0,0,vh);sun.addColorStop(0,'rgba(255,214,140,.10)');sun.addColorStop(.6,'rgba(255,190,110,.03)');sun.addColorStop(1,'rgba(20,10,40,.12)');
+ g.fillStyle=sun;g.fillRect(0,0,vw,vh);
+ const glow=g.createRadialGradient(vw/2,vh/2,10,vw/2,vh/2,240);
+ glow.addColorStop(0,'rgba(255,220,150,.13)');glow.addColorStop(1,'rgba(255,220,150,0)');
+ g.fillStyle=glow;g.fillRect(0,0,vw,vh);
+ const vg=g.createRadialGradient(vw/2,vh/2,vh*.42,vw/2,vh/2,vh*.9);
+ vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.34)');
+ g.fillStyle=vg;g.fillRect(0,0,vw,vh);
+ drawMini()}
+function drawMini(){const mm=$('mini');if(!mm||!mm.getContext)return;const x=mm.getContext('2d');
+ x.setTransform(2,0,0,2,0,0);
+ const gr=x.createLinearGradient(0,0,0,92);gr.addColorStop(0,'#2c5228');gr.addColorStop(1,'#1e3a1c');
+ x.fillStyle=gr;x.fillRect(0,0,92,92);
+ x.fillStyle='rgba(120,95,60,.85)';x.fillRect(0,WORLD.cityY/WORLD.h*92,92,92-WORLD.cityY/WORLD.h*92);
+ x.strokeStyle='rgba(220,190,130,.8)';x.lineWidth=3;x.beginPath();
+ x.moveTo(1200/WORLD.w*92,0);x.lineTo(1200/WORLD.w*92,92);x.stroke();
+ x.strokeStyle='#4fa3d8';x.lineWidth=3.4;x.beginPath();
+ x.moveTo(0,1420/WORLD.h*92);x.quadraticCurveTo(46,1420/WORLD.h*92-3,92,1420/WORLD.h*92);x.stroke();
+ x.fillStyle='rgba(232,182,76,.9)';
+ [[858,1952],[1546,1952],[1200,2346],[1200,2026]].forEach(b=>x.fillRect(b[0]/WORLD.w*92-2,b[1]/WORLD.h*92-2,4,4));
+ mons.forEach(m=>{if(m.dead)return;const d=Math.hypot(m.x-S.x,m.y-S.y);if(d>760&&!m.t.boss)return;
+  x.fillStyle=m.t.boss?'#ffb020':'rgba(224,72,62,.75)';
+  x.beginPath();x.arc(m.x/WORLD.w*92,m.y/WORLD.h*92,m.t.boss?3.2:1.7,0,7);x.fill()});
+ NPCS_CITY.forEach(n=>{x.fillStyle='#ffd75e';x.beginPath();x.arc(n.x/WORLD.w*92,n.y/WORLD.h*92,2.1,0,7);x.fill()});
+ const px=S.x/WORLD.w*92,py=S.y/WORLD.h*92;
+ x.fillStyle='rgba(255,255,255,.25)';x.beginPath();x.arc(px,py,7,0,7);x.fill();
+ x.fillStyle='#ffffff';x.strokeStyle='#e8b64c';x.lineWidth=1.8;
+ x.beginPath();x.arc(px,py,3.6,0,7);x.fill();x.stroke();
+ x.fillStyle='rgba(10,7,4,.55)';x.fillRect(24,79,44,11);
+ x.fillStyle='#ffd75e';x.font='700 8px system-ui';x.textAlign='center';x.fillText('AURORA',46,87)}
+let last=performance.now(),saveT=0;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ atkCd-=dt;skillCd-=dt;
+ if(!dead){const spd=235+(S.eq.botas?18:0);let vx=joyVec.x,vy=joyVec.y;
+  if(moveTo){const dx=moveTo.x-S.x,dy=moveTo.y-S.y,d=Math.hypot(dx,dy);
+   if(d<14)moveTo=null;else{vx=dx/d;vy=dy/d}
+   if(target&&!target.dead&&dist(S,target)<=cls().range){moveTo=null;doAttack()}}
+  const m=Math.hypot(vx,vy);if(m>.12){S.x=clamp(S.x+vx/m*Math.min(1,m)*spd*dt,60,WORLD.w-60);
+   S.y=clamp(S.y+vy/m*Math.min(1,m)*spd*dt,60,WORLD.h-60)}
+  S.hp=Math.min(maxHp(),S.hp+dt*(S.y>WORLD.cityY?8:1.5));S.mp=Math.min(maxMp(),S.mp+dt*2.2)}
+ mons.forEach(mn=>{mn.flash-=dt;
+  if(mn.dead){mn.deadT=(mn.deadT||0)-dt;if(mn.temp)return;mn.respawn-=dt;if(mn.respawn<=0){mn.dead=false;mn.hp=mn.max;mn.x=mn.hx;mn.y=mn.hy}return}
+  const d=dist(S,mn),inCity=S.y>WORLD.cityY;
+  if(!dead&&!inCity&&d<230)mn.state='chase';else if(d>520)mn.state='idle';
+  if(mn.state==='chase'&&!inCity&&!dead&&Date.now()>=(S.invulnUntil||0)&&!panel&&!$('select').classList.contains('show')){if(d>86){mn.x+=(S.x-mn.x)/d*105*dt;mn.y+=(S.y-mn.y)/d*105*dt}
+   else{mn.atkCd-=dt;if(mn.atkCd<=0){mn.atkCd=1.15;mn._atk=performance.now();slashes.push({x:S.x,y:S.y-46,face:mn.x<=S.x?1:-1,life:.22,c:'#ff6a5e'});const dmg=Math.max(1,Math.round(mn.t.atk*zoneOf().mult*rnd(.8,1.2)-defPow()));S.dur=Math.max(0,S.dur-.4);
+    S.hp-=dmg;ftext(S.x,S.y-88,'-'+dmg,'#e0483e');burst(S.x,S.y-36,'#e0483e',5);
+    if(S.hp<=0){dead=true;S.hp=0;toast('Você caiu! Renascendo na cidade...');
+     setTimeout(()=>{S.x=1200;S.y=1950;S.hp=maxHp();S.mp=maxMp();dead=false;target=null;moveTo=null;save()},2200)}}}}
+  else{mn.wt-=dt;if(mn.wt<=0){mn.wt=rnd(1.5,4);mn.tx=mn.hx+rnd(-130,130);mn.ty=mn.hy+rnd(-90,90)}
+   if(mn.tx){const dd=Math.hypot(mn.tx-mn.x,mn.ty-mn.y);if(dd>8){mn.x+=(mn.tx-mn.x)/dd*42*dt;mn.y+=(mn.ty-mn.y)/dd*42*dt}}}});
+ if(!dead&&S.y<=WORLD.cityY&&(S.cls==='invocadora'||S.petId)&&target&&!target.dead&&dist(S,target)<460){S._pet=(S._pet||0)-dt;if(S._pet<=0){S._pet=1.6;ftext(target.x,target.y-96,S.petId?petName():'servo sombrio','#b06cff');playerHit(target,.45)}}
+ drops=drops.filter(d=>{if(dist(S,d)<56){if(!S.bag.includes(d.id))S.bag.push(d.id);
+  toast('Pegou: '+ITEMS[d.id].n+' (Mochila)');chat('','Drop: '+ITEMS[d.id].n,true);save();return false}return true});
+ parts=parts.filter(p=>{p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=260*dt;return p.life>0});
+ floats=floats.filter(f=>{f.life-=dt;f.y-=42*dt;return f.life>0});rings=rings.filter(r=>{r.life-=dt;r.r+=340*dt;return r.life>0});slashes=slashes.filter(sl=>{sl.life-=dt;return sl.life>0});
+ const z=S.y>WORLD.cityY?'Cidade de Aurora (segura)':zoneOf().n+' · '+zoneOf().range;
+ if(z!==zone){zone=z;$('zone').textContent=z}
+ const hudK=S.lv+'|'+S.cls+'|'+S.gold+'|'+S.title+'|'+S.pk;if(loop._hud!==hudK){loop._hud=hudK;$('plvl').textContent='Nível '+S.lv+(S.title?' · Lendário':'')+(S.pk?' · PK':'');$('pname').textContent=cls().n;$('gold').textContent=S.gold+' ouro'}
+ if($('crestImg')._k!==(S.skinOn?'skin':S.cls)){$('crestImg')._k=S.skinOn?'skin':S.cls;$('crestImg').src=S.skinOn?ART['skin-leao']:ART[cls().img]}
+ const setBar=(id,v,mx,label)=>{const e=$(id);e.querySelector('i').style.width=clamp(v/mx*100,0,100)+'%';
+  if(label)e.querySelector('span').textContent=Math.ceil(v)+' / '+mx};
+ setBar('hp',S.hp,maxHp(),1);setBar('mp',S.mp,maxMp(),1);setBar('xp',S.xp,xpNext(),0);
+ const _pk=S.potH+'/'+S.potM;if($('potH')._k!==_pk){$('potH')._k=_pk;$('potH').innerHTML='Poção<br>Vida ×'+S.potH;$('potM').innerHTML='Poção<br>Mana ×'+S.potM}
+ const _skS={'Golpe Giratório':'Golpe','Explosão Arcana':'Explosão','Chuva de Flechas':'Chuva','Fúria Flamejante':'Fúria','Nova Sombria':'Nova','Julgamento dos Mortos':'Juízo','Chama Solar':'Chama','Maré Ancestral':'Maré','Fúria da Estrela':'Fúria','Decreto Celestial':'Decreto'}[cls().skill]||cls().skill.split(' ')[0];const _sk2=_skS+(skillCd>0?Math.ceil(skillCd):'');if($('skill')._k!==_sk2){$('skill')._k=_sk2;$('skill').title=cls().skill;$('skill').innerHTML=skillCd>0?_skS+'<br>'+Math.ceil(skillCd)+'s':_skS}
+ const tg=$('target');
+ if(target&&!target.dead){tg.style.display='block';setBar('thp',target.hp,target.max,0);
+  $('thp').querySelector('span').textContent=target.t.n+' Nv '+target.t.lv}else tg.style.display='none';
+ saveT+=dt;if(saveT>4){saveT=0;save()}
+ draw();requestAnimationFrame(loop)}
+let AC=null;function beep(f){if(!S.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+ const o=AC.createOscillator(),gn=AC.createGain();o.frequency.value=f;gn.gain.value=.06;o.connect(gn);gn.connect(AC.destination);o.start();o.stop(AC.currentTime+.12)}catch(e){}}
+$('soundBtn').textContent='Som: '+(S.sound?'sim':'não');$('soundBtn').onclick=()=>{S.sound=!S.sound;$('soundBtn').textContent='Som: '+(S.sound?'sim':'não');beep(660);save()};
+function startInvasion(fort){const n=fort?10:6;for(let i=0;i<n;i++){const t=MONS[Math.min(6,2+Math.floor(Math.random()*5))];
+ const x=clamp(S.x+rnd(-420,420),100,WORLD.w-100),y=clamp(Math.min(S.y,WORLD.cityY-220)+rnd(-260,260),120,WORLD.cityY-120);
+ if(mons.length<90)mons.push({x,y,hx:x,hy:y,t,hp:Math.round(t.hp*zoneOf().mult*1.3),max:Math.round(t.hp*zoneOf().mult*1.3),state:'chase',wt:0,atkCd:0,flash:0,temp:true})}
+ toast(fort?'Evento Fortaleza Rubra: invasão começou!':'Invasão de monstros!');chat('','Evento automático: invasão de monstros',true);beep(220)}
+setInterval(()=>{if(S.cls&&!dead)startInvasion(false)},240000);
+function showSelect(){if(!$('heroImg')){const h=document.createElement('div');
+  h.innerHTML='<img id="heroImg" src="'+ART['izzy-cover']+'" style="width:min(260px,72vw);height:216px;object-fit:cover;object-position:center 18%;background:#160d06;border-radius:16px;border:1px solid #c9932f;box-shadow:0 10px 28px rgba(0,0,0,.55)"><div style="margin:12px 0;display:flex;gap:9px;justify-content:center;flex-wrap:wrap"><button class="btn" id="playBtn" style="background:linear-gradient(180deg,#f2c65e,#c9932f);color:#2a1c08;padding:13px 26px;font-size:16px">JOGAR</button><button class="btn" id="storeBtn2" style="padding:13px 20px;font-size:15px">Loja VIP</button><button class="btn" id="shareBtn2" style="padding:13px 20px;font-size:15px">Compartilhar</button><a class="btn" href="/izzy.apk" download style="padding:13px 20px;font-size:15px;text-decoration:none">Baixar APK</a></div>';
+  $('select').insertBefore(h,$('cards'));
+  $('playBtn').textContent=S.cls?'JOGAR':'ESCOLHA A CLASSE';$('playBtn').onclick=()=>{if(S.cls)$('select').classList.remove('show');else{toast('Escolha sua classe para jogar');$('cards').scrollIntoView({behavior:'smooth',block:'start'})}};
+  $('storeBtn2').onclick=()=>{if(!S.cls){toast('Escolha uma classe primeiro');return}$('select').classList.remove('show');panel='store';renderPanel()};$('shareBtn2').onclick=()=>shareText('Jogue Izzy comigo','Vem jogar Izzy comigo! Entra pelo meu convite e ganha bônus de boas-vindas:',inviteLink())}
+ $('cards').innerHTML=Object.keys(CLASSES).map(k=>{const c=CLASSES[k];
+ const locked=c.req&&Math.max(S.maxLv||1,S.lv)<c.req&&S.cls!==k;return '<div class="card" data-cls="'+k+'" style="'+(locked?'opacity:.55':'')+'"><img loading="lazy" src="'+ART[c.img]+'"><h3>'+(locked?'[Bloqueado] ':'')+c.n+'</h3><small>'+c.desc+'<br>For '+c.str+' · Agi '+c.agi+' · Vit '+c.vit+' · Ene '+c.ene+'<br>Habilidade: '+c.skill+(c.req?'<br>Desbloqueia com outro personagem nível '+c.req:'')+'</small></div>'}).join('');
+ $('select').classList.add('show');
+ document.querySelectorAll('[data-cls]').forEach(el=>el.onclick=()=>{const c=CLASSES[el.dataset.cls];if(c.req&&Math.max(S.maxLv||1,S.lv)<c.req&&S.cls!==el.dataset.cls){toast(c.n+' bloqueado: alcance nível '+c.req+' com outro personagem');return}
+  if(S.cls&&el.dataset.cls===S.cls){$('select').classList.remove('show');return}
+  if(S.cls&&S.y<=WORLD.cityY){toast('Troca de classe só na cidade de Aurora');return}
+  if(S.cls){const oc=cls();S.pts+=Math.max(0,(S.str+S.agi+S.vit+S.ene)-(oc.str+oc.agi+oc.vit+oc.ene))}
+  S.cls=el.dataset.cls;S.str=c.str;S.agi=c.agi;S.vit=c.vit;S.ene=c.ene;S.hp=Math.min(S.hp||maxHp(),maxHp());S.mp=Math.min(S.mp||maxMp(),maxMp());
+  $('select').classList.remove('show');toast(c.n+' entrou no mundo');beep(880);if(!S.tutorial){S.tutorial=true;setTimeout(()=>toast('Tutorial: saia pelo norte, toque num monstro e aperte ATACAR'),600)}chat('','Classe escolhida: '+c.n,true);save()})}
+$('classBtn').onclick=showSelect;
+$('menuToggle').onclick=()=>$('menu').classList.toggle('open');
+$('shareFab').onclick=()=>{panel=panel==='share'?'':'share';renderPanel()};
+$('achShare').onclick=()=>{shareText('Conquista no Izzy',lastAch||evoText(),inviteLink());$('achShare').style.display='none'};
+processInvite();
+if(!S.cls)showSelect();
+requestAnimationFrame(loop);
+
+const BUILD='1.1.0-faseA';
+(window.addEventListener||function(){})('error',e=>{try{navigator.sendBeacon&&navigator.sendBeacon('/api/err',JSON.stringify({msg:String(e.message||'erro').slice(0,200),build:BUILD}))}catch(_){}});
+(function(){const l=document.getElementById('loading'),b=document.getElementById('loadBar');if(b)b.style.width='100%';setTimeout(()=>{if(l)l.style.display='none'},450)})();
+</script></body></html>

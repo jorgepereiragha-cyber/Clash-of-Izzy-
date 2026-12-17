@@ -1,0 +1,19 @@
+{
+  "url": "https://clash-of-izzy.jorgepereiragha.workers.dev/jogar",
+  "viewport": {
+    "width": 390,
+    "height": 780
+  },
+  "chromium": "/home/hatch/.cache/izzy-browsers/chrome-headless-shell/linux-159.0.8154.112/chrome-headless-shell-linux64/chrome-headless-shell",
+  "quando_utc": "2026-12-17T21:48:28.604230+00:00",
+  "status_http": 200,
+  "erros_console": [],
+  "erros_pagina": [],
+  "arquivos": [
+    "01-selecao.png",
+    "02-mundo.png"
+  ],
+  "proxy": "http://hatch-egress-proxy:3128",
+  "rede_direta_erro": "Page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at https://clash-of-izzy.jorgepereiragha.workers.dev/jogar",
+  "rede": "fallback: busca ao vivo via curl (proxy do ambiente), render no Chromium"
+}
