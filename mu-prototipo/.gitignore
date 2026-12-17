@@ -1,0 +1,22 @@
+# Segredos — nunca versionar
+*.keystore
+*.jks
+SENHA*
+*senha*
+.activation-secret
+*secret*
+.env
+.env.*
+*token*
+*.pem
+*.key
+
+# Arte bruta grande (ver MANIFESTO-ARTES.txt com nome, tamanho e SHA-256)
+art-files/
+
+# Ambiente local / teste visual
+.venv/
+__pycache__/
+teste-visual/.venv/
+node_modules/
+.DS_Store
