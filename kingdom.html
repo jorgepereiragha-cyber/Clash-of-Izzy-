@@ -1658,11 +1658,12 @@ async function refreshQueueState(manual=false){
   return;
  }
  refreshingCity=true;
+ let revision;
  collect.disabled=true;
  try{
   // GET /game/state settles automatic production. Never credit resources here.
   const pending=request("/game/state");
-  const revision=stateRevision;
+  revision=stateRevision;
   const fresh=await pending;
   if(revision!==stateRevision||busy)return;
   if(!fresh?.state?.kingdom||fresh.state.kingdom.id!==state?.kingdom?.id)
@@ -1673,7 +1674,7 @@ async function refreshQueueState(manual=false){
    showActionNotice("Produção automática sincronizada. Confira os estoques.");
    window.dispatchEvent(new Event("coi:order-confirmed"));
   }
- }catch(error){setStatus(error.message,true);}
+ }catch(error){if(revision===stateRevision&&!busy)setStatus(error.message,true);}
  finally{refreshingCity=false;collect.disabled=false;}
 }
 document.getElementById("collectAll").addEventListener("click",()=>void refreshQueueState(true));

@@ -60,11 +60,11 @@ function installCityLens(frame, city, controls) {
     controls.querySelector('[data-lens="out"]').disabled = scale <= 1;
     controls.querySelector('[data-lens="in"]').disabled = scale >= 2.5;
   }
-  function resetLens() {
+  function resetLens(event) {
     pointers.clear();
     start = null;
     paint(1, 0, 0);
-    controls.hidden = city.classList.contains("has-3d");
+    controls.hidden = event?.type === "coi:kingdom-3d-ready" || city.classList.contains("has-3d");
   }
   function zoomAt(next, px, py) {
     const ratio = clamp(next, 1, 2.5) / scale;

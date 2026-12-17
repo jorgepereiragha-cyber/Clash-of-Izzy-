@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#142b44"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>Clash of Izzy Oficial</title>
 <style>
@@ -32,6 +32,17 @@ button:disabled{opacity:.5;cursor:wait}
 <header><div class="brand">⚔ Clash of Izzy <div class="small">Conta persistente do comandante</div></div><a href="/kingdom.html">← Voltar ao reino</a></header>
 <main>
 <h1>Proteja seu reino e acesse de outros dispositivos</h1>
+<section class="panel" id="resetPanel" hidden>
+ <h2>Redefinir senha</h2>
+ <form id="resetForm">
+  <label for="resetPassword">Nova senha de 12 a 128 caracteres</label>
+  <input id="resetPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+  <label for="resetConfirm">Confirme a nova senha</label>
+  <input id="resetConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+  <button type="submit">Redefinir senha e encerrar as sessões anteriores</button>
+ </form>
+ <p role="status" id="resetStatus"></p>
+</section>
 <section class="panel">
 <h2>🔐 Entrar na minha conta</h2>
 <p>Use seu nome de usuário ou e-mail e a senha cadastrada. Seu reino existente será carregado sem criar outro.</p>
@@ -42,6 +53,15 @@ button:disabled{opacity:.5;cursor:wait}
 <input id="loginPassword" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
 <button id="loginButton" type="submit">ENTRAR NO MEU REINO</button>
 </form>
+<details id="recoveryHelp" hidden>
+ <summary>Recuperar senha por e-mail</summary>
+ <form id="recoveryForm">
+  <label for="recoveryEmail">E-mail já confirmado para esta conta</label>
+  <input id="recoveryEmail" type="email" autocomplete="email" maxlength="254" required>
+  <button type="submit">Solicitar link de recuperação</button>
+ </form>
+ <p role="status" id="recoveryStatus"></p>
+</details>
 <p class="small">Esqueceu a senha? Se já vinculou o Google, <a href="#googlePanel">entre com a mesma conta Google</a> para acessar o reino.</p>
 </section>
 <section class="panel">
@@ -71,7 +91,11 @@ button:disabled{opacity:.5;cursor:wait}
 <button id="changePasswordButton" type="submit">Alterar senha e sair</button>
 <div id="changePasswordMessage" role="status"></div>
 </form>
-<p class="small">A senha é derivada com PBKDF2-SHA-256 e salt aleatório no servidor. O e-mail ainda não ativa recuperação automática de senha.</p>
+<div id="verifyContact" hidden>
+ <p class="small">Confirme o e-mail cadastrado para poder recuperar a senha. Isso não ativa mensagens promocionais.</p>
+ <button class="secondary" id="verifyAccountEmail" type="button">Confirmar e-mail da conta</button>
+ <p role="status" id="verifyStatus"></p>
+</div>
 </section>
 <section class="panel" id="googlePanel">
 <h2>Conta Google · vincular e recuperar</h2>
@@ -100,7 +124,57 @@ button:disabled{opacity:.5;cursor:wait}
   if(!value)try{value=sessionStorage.getItem("coi_game_token")||"";}catch{}
   return value;
  }
+ let resetToken=new URLSearchParams(location.hash.slice(1)).get("redefinir");
+ if(resetToken){
+  history.replaceState(null,"",location.pathname+location.search);
+  $("resetPanel").hidden=false;
+  $("registerForm").hidden=true;
+  $("registerIntro").textContent="Use o formulário de redefinição para continuar com o mesmo reino.";
+ }
  let token=readAccountToken();
+ let recoveryEnabled=false,accountEmail=false;
+ function recoveryUI(){
+  $("recoveryHelp").hidden=!recoveryEnabled;
+  $("verifyContact").hidden=!(linkedAccount&&accountEmail&&recoveryEnabled);
+ }
+ async function requestRecovery(event){
+  event.preventDefault();
+  const button=event.currentTarget.querySelector("button");
+  if(button.disabled)return;
+  button.disabled=true;
+  try{
+   await api("/account/recovery/request",{method:"POST",body:{email:$("recoveryEmail").value.trim()}});
+   $("recoveryStatus").textContent="Se o e-mail estiver confirmado nesta conta, enviaremos um link válido por 15 minutos. Confira também o spam.";
+  }catch(error){$("recoveryStatus").textContent=error.message;}
+  finally{button.disabled=false;}
+ }
+ $("recoveryForm").addEventListener("submit",requestRecovery);
+ $("verifyAccountEmail").addEventListener("click",async()=>{
+  const button=$("verifyAccountEmail");
+  button.disabled=true;
+  try{
+   const result=await api("/account/recovery/verify",{method:"POST",body:{}});
+   $("verifyStatus").textContent=result.alreadyVerified?"E-mail já confirmado.":"Confira sua caixa de entrada e abra o link de confirmação em até 30 minutos.";
+  }catch(error){$("verifyStatus").textContent=error.message;}
+  finally{button.disabled=false;}
+ });
+ $("resetForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,button=form.querySelector("button");
+  if(button.disabled||!resetToken)return;
+  const newPassword=$("resetPassword").value;
+  if(newPassword!==$("resetConfirm").value){$("resetStatus").textContent="As senhas não coincidem.";return;}
+  button.disabled=true;
+  try{
+   const reply=await api("/account/recovery/complete",{method:"POST",body:{resetToken,newPassword}});
+   if(reply.success!==true)throw new Error("Redefinição não confirmada.");
+   resetToken=null;
+   form.reset();form.hidden=true;
+   $("resetStatus").textContent="Senha redefinida. Entre com a nova senha para acessar o reino.";
+   $("loginPassword").focus();
+  }catch(error){$("resetStatus").textContent=error.message;}
+  finally{button.disabled=false;}
+ });
  let linkedAccount = false;
  let googleConfig = null, googlePending = null, googleBusy = false;
  const isNativeAndroid = navigator.userAgent.includes("ClashOfIzzyAndroid/");
@@ -220,6 +294,8 @@ button:disabled{opacity:.5;cursor:wait}
   try{
    const data=await api("/account/status");
    linkedAccount=Boolean(data.hasAccount);
+   accountEmail=Boolean(data.account?.emailMasked);
+   recoveryUI();
    $("googleLinkButton").hidden=Boolean(data.googleLinked);
    if(linkedAccount){
     $("registerForm").hidden=true;
@@ -249,9 +325,10 @@ button:disabled{opacity:.5;cursor:wait}
   }catch(error){setStatus(error.message,"error");}
   finally{button.disabled=false;}
  });
+ let pendingRealm=false;
  $("registerForm").addEventListener("submit",async event=>{
   event.preventDefault();const button=$("registerButton");
-  if(button.disabled||linkedAccount)return;
+  if(button.disabled||pendingRealm||linkedAccount||$("registerForm").hidden)return;
   const password=$("registerPassword").value;
   if(password!==$("registerPasswordConfirm").value){setStatus("A confirmação da senha não corresponde.","error");return;}
   button.disabled=true;setStatus(token?"Vinculando uma conta ao reino atual…":"Fundando seu reino e criando a conta persistente…");
@@ -259,8 +336,10 @@ button:disabled{opacity:.5;cursor:wait}
    // Para novos jogadores, a fundação usa a mesma rota oficial e o mesmo modelo de reino.
    if(!token){
     if(!canPersistAccountSession())throw new Error("O navegador bloqueou o armazenamento da sessão. Autorize os dados deste site antes de criar um novo reino.");
+    pendingRealm=true;
     const started=await api("/game/start",{method:"POST",body:{}});
     saveToken(started.token);
+    pendingRealm=false;
    }
    const data=await api("/account/register",{method:"POST",body:{
     username:$("registerUsername").value.trim(),email:$("registerEmail").value.trim(),password
@@ -269,8 +348,10 @@ button:disabled{opacity:.5;cursor:wait}
    $("registerPassword").value="";$("registerPasswordConfirm").value="";
    setStatus("Conta "+data.account.username+" criada e vinculada. Seu reino e seu progresso foram preservados.","success");
    location.href="/kingdom.html";
-  }catch(error){setStatus(error.message,"error");}
-  finally{button.disabled=false;}
+  }catch(error){
+   if(token || (error.status>=400 && error.status<500))pendingRealm=false;
+   setStatus(pendingRealm?"A criação do reino não foi confirmada. Para evitar duplicação, confira o acesso à conta antes de criar outro reino.":error.message,"error");
+  }finally{button.disabled=pendingRealm;}
  });
  $("changePasswordForm").addEventListener("submit",async event=>{
   event.preventDefault();
@@ -286,7 +367,7 @@ button:disabled{opacity:.5;cursor:wait}
    const result=await api("/account/change-password",{method:"POST",body:{currentPassword,newPassword}});
    if(result.success!==true)throw new Error("O servidor não confirmou a troca.");
    clearAccountToken();
-   linkedAccount=false;
+   linkedAccount=false;recoveryUI();
    $("loginIdentifier").value=$("changeUsername").value;
    $("loginPassword").value="";
    form.reset();form.hidden=true;
@@ -306,7 +387,7 @@ button:disabled{opacity:.5;cursor:wait}
   try{await api("/account/logout",{method:"POST"});remoteRevoked=true;}
   catch(error){console.warn("logout_remote_revocation_unconfirmed",error?.message||error);}
   // Always remove local credentials, even offline; never claim server revocation on API failure.
-  const locallyCleared=clearAccountToken();linkedAccount=false;
+  const locallyCleared=clearAccountToken();linkedAccount=false;recoveryUI();
   $("changePasswordForm").reset();$("changePasswordForm").hidden=true;
   $("registerForm").hidden=false;$("logoutButton").hidden=true;
   const logoutMessage=remoteRevoked
@@ -316,7 +397,8 @@ button:disabled{opacity:.5;cursor:wait}
     remoteRevoked&&locallyCleared?"success":"error");
  });
  void loadGoogleConfig();
- void inspectSession();
+ void api("/account/recovery/config").then(data=>{recoveryEnabled=data.enabled===true;recoveryUI();}).catch(()=>{});
+ if(!resetToken)void inspectSession();
  if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 })();
 </script>

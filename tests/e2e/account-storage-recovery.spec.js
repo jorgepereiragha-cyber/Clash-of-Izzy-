@@ -114,3 +114,36 @@ test("password change requires confirmation, removes local sessions and leaves a
   expect(attempts).toEqual(["Bearer test-account"]);
   expect(await page.evaluate(()=>[localStorage,sessionStorage].map(s=>s.getItem("coi_game_token")))).toEqual([null,null]);
 });
+
+test("a recovery link is stripped from the address, requires confirmation and never starts a kingdom",async({page})=>{
+  const actions=[];
+  await page.route("**/api/**",route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(route.request().method()==="POST")actions.push([path,route.request().postDataJSON().resetToken]);
+    return route.fulfill({json:{success:true,enabled:false}});
+  });
+  await page.goto("/account.html#redefinir=local-test-grant");
+  await expect(page.locator("#resetPanel")).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+  await expect(page.locator("#registerForm")).toBeHidden();
+  await page.locator("#resetPassword").fill("test-only-secret");
+  await page.locator("#resetConfirm").fill("test-only-secret");
+  expect(actions).toEqual([]);
+  await page.locator("#resetForm button").click();
+  await expect(page.locator("#resetStatus")).toContainText("Senha redefinida");
+  expect(actions).toEqual([["/api/account/recovery/complete","local-test-grant"]]);
+});
+
+test("a lost new-realm response cannot silently create another realm during sign-up",async({page})=>{
+  let attempts=0;
+  await page.route("**/api/game/start",route=>{attempts++;return route.abort()});
+  await page.goto("/account.html");
+  await page.locator("#registerUsername").fill("FirstTest");
+  await page.locator("#registerPassword").fill("new-fixture-pass");
+  await page.locator("#registerPasswordConfirm").fill("new-fixture-pass");
+  await page.locator("#registerButton").click();
+  await expect(page.locator("#accountStatus")).toContainText("não foi confirmada");
+  await expect(page.locator("#registerButton")).toBeDisabled();
+  await page.locator("#registerForm").evaluate(form=>form.requestSubmit());
+  expect(attempts).toBe(1);
+});

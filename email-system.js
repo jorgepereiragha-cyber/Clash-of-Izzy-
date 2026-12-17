@@ -86,6 +86,27 @@ async function sendResend(env, message) {
   return { id: typeof payload.id === "string" ? payload.id.slice(0, 200) : null };
 }
 
+export function recoveryEmailReady(env,request) {
+  const frontend=getFrontendUrl(env);
+  return Boolean(frontend && frontend.origin===new URL(request.url).origin && env.RESEND_API_KEY && env.EMAIL_FROM &&
+    (env.ENVIRONMENT==="production" || env.ENVIRONMENT==="development" ||
+     (env.ENVIRONMENT==="beta" && env.BETA_EMAIL_DELIVERY_APPROVED==="true")));
+}
+
+export async function sendRecoveryEmail(env,address,token) {
+  const target=new URL("/account.html",getFrontendUrl(env));
+  // Keep the reset credential out of HTTP URLs, referrers and access logs.
+  target.hash="redefinir="+token;
+  await sendResend(env,{
+    to:address,
+    subject:"Redefina a senha do Clash of Izzy",
+    text:"Redefina a senha em até 15 minutos. Se não fez o pedido, ignore esta mensagem. "+target.href,
+    html:'<p>Recebemos um pedido para alterar sua senha.</p><p><a href="'+escapeHtml(target.href)+'">Redefinir senha do Clash of Izzy</a></p>'+
+      '<p>O link expira em 15 minutos. Se não fez o pedido, ignore esta mensagem.</p>',
+    idempotencyKey:"reset-"+crypto.randomUUID()
+  });
+}
+
 export async function requestEmailVerification(env, externalPlayerId, rawEmail) {
   const email = String(rawEmail ?? "").trim().toLowerCase();
   if (email.length > 254 || !EMAIL_REGEX.test(email)) {

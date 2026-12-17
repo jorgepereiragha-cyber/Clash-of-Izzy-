@@ -1,3 +1,4 @@
+import { recoveryEmailReady, requestEmailVerification, sendRecoveryEmail } from "./email-system.js";
 import { isGoogleWebClientId, verifyGoogleIdToken } from "./google-identity.js";
 const DEFAULT_ITERATIONS = 310000;
 const MIN_PASSWORD_LENGTH = 12;
@@ -101,10 +102,82 @@ async function limited(ctx, env, scope, identity, limit, windowSeconds) {
   return ctx.rateLimitDecision(env, scope, identity, limit, windowSeconds);
 }
 
+// A notification address alone never grants access to a kingdom. The account
+// email and the verified contact must still match at the instant of the update.
+const verifiedAccount = " FROM player_accounts a JOIN player_email_contacts c " +
+  "ON c.player_id=a.player_id AND c.email=a.email_key WHERE c.email_verified_at IS NOT NULL ";
+async function deliverRecovery(env, address) {
+  const row=await env.DB.prepare("SELECT a.id,a.session_version,c.email_verified_at"+verifiedAccount+
+    "AND a.email_key=?").bind(address).first();
+  if (!row) return;
+  const token=await signPayload({scope:"password-reset",account:row.id,av:row.session_version,
+    verified:row.email_verified_at,nonce:crypto.randomUUID(),exp:Math.floor(Date.now()/1000)+900},
+    env.SESSION_SECRET+":password-reset");
+  await sendRecoveryEmail(env,address,token);
+}
+
+async function handleRecovery(request,env,ctx,path) {
+  const enabled=recoveryEmailReady(env,request);
+  if(path==="config" && request.method==="GET")return ctx.json({enabled});
+  if(request.method!=="POST" || !["verify","request","complete"].includes(path))return ctx.json({error:"Rota inválida."},404);
+  if(!enabled)return ctx.json({error:"Recuperação por e-mail indisponível neste ambiente."},503);
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+  const network=await limited(ctx,env,"account-recovery-"+path+"-ip",ip,12,900);
+  if(network)return network;
+  if(path==="verify"){
+    const player=await ctx.gameIdentity(request,env);
+    if(!player)return ctx.json({error:"Entre na conta para confirmar seu e-mail."},401);
+    const limit=await limited(ctx,env,"account-recovery-verify-player",player,3,3600);
+    if(limit)return limit;
+    const row=await env.DB.prepare("SELECT a.email_key,c.email AS contact FROM player_accounts a "+
+      "JOIN players p ON p.id=a.player_id LEFT JOIN player_email_contacts c ON c.player_id=p.id WHERE p.player_id=?")
+      .bind(player).first();
+    if(!row?.email_key || (row.contact && row.contact.toLowerCase()!==row.email_key)){
+      return ctx.json({error:"Confira se a conta e as notificações usam o mesmo e-mail."},409);
+    }
+    return requestEmailVerification(env,player,row.email_key);
+  }
+  const body=await ctx.readBody(request,8192);
+  if(path==="request"){
+    const email=typeof body.email==="string"?normalizeEmail(body.email):null;
+    if(!email?.key)return ctx.json({error:"Confira o endereço de e-mail."},400);
+    const limit=await limited(ctx,env,"account-recovery-email",email.key,3,3600);
+    // A uniform reply, including for unregistered, unverified and throttled addresses.
+    if(!limit){
+      const delivery=deliverRecovery(env,email.key).catch(()=>console.error("account_recovery_delivery_failed"));
+      if(ctx.execution?.waitUntil)ctx.execution.waitUntil(delivery);
+      else await delivery;
+    }
+    return ctx.json({accepted:true},202);
+  }
+  const invalid=()=>ctx.json({error:"Link inválido, usado ou expirado. Solicite outro."},400);
+  const grant=await ctx.verify(body.resetToken,env.SESSION_SECRET+":password-reset");
+  if(grant?.scope!=="password-reset" || !Number.isSafeInteger(grant.account) || !Number.isSafeInteger(grant.av) ||
+     !Number.isSafeInteger(grant.verified))return invalid();
+  if(typeof body.newPassword!=="string"||body.newPassword.length<MIN_PASSWORD_LENGTH||body.newPassword.length>MAX_PASSWORD_LENGTH){
+    return ctx.json({error:"Escolha uma senha de 12 a 128 caracteres."},400);
+  }
+  const row=await env.DB.prepare("SELECT a.password_iterations"+verifiedAccount+
+    "AND a.id=? AND a.session_version=? AND c.email_verified_at=?").bind(grant.account,grant.av,grant.verified).first();
+  if(!row)return invalid();
+  const record=await createPasswordRecord(body.newPassword,Math.max(DEFAULT_ITERATIONS,Number(row.password_iterations)));
+  const changed=await env.DB.prepare(
+    "UPDATE player_accounts SET password_hash=?,password_salt=?,password_iterations=?,session_version=session_version+1,"+
+    "updated_at=CURRENT_TIMESTAMP WHERE id=? AND session_version=? AND ?>unixepoch() AND EXISTS ("+
+    "SELECT 1 FROM player_email_contacts c WHERE c.player_id=player_accounts.player_id "+
+    "AND c.email=player_accounts.email_key AND c.email_verified_at=?) RETURNING id"
+  ).bind(record.hash,record.salt,record.iterations,grant.account,grant.av,grant.exp,grant.verified).first();
+  return changed?ctx.json({success:true}):invalid();
+}
+
 export async function handlePlayerAccountRoute(request, env, ctx) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/account/")) return null;
   if (!env.DB || !env.SESSION_SECRET) return ctx.json({ error: "Contas indisponíveis no momento." }, 503);
+
+  if (url.pathname.startsWith("/api/account/recovery/")) {
+    return handleRecovery(request,env,ctx,url.pathname.slice("/api/account/recovery/".length));
+  }
 
   if (url.pathname === "/api/account/google/config" && request.method === "GET") {
     const clientId = isGoogleWebClientId(env.GOOGLE_WEB_CLIENT_ID) ? env.GOOGLE_WEB_CLIENT_ID : null;

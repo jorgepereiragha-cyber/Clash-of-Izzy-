@@ -2662,7 +2662,7 @@ export default {
     catch(error){console.error("scheduled_email_queue_failed",String(error?.message||error));}
   }
  },
- async fetch(request,env){
+ async fetch(request,env,execution){
   // A manutenção fecha o despacho antes de qualquer escrita ou medição: o
   // portão vive também aqui (e não só em handleFetch) para o despacho real
   // continuar testável sem executar o código do jogo.
@@ -2672,7 +2672,7 @@ export default {
   const url=new URL(request.url);
   const routeKey=`${request.method} ${url.pathname}`;
   try{
-   const response=await handleFetch(request,env);
+   const response=await handleFetch(request,env,execution);
    recordRouteLatency(routeKey,Date.now()-startedAt);
    return response;
   }catch(error){
@@ -2681,7 +2681,7 @@ export default {
   }
  }
 };
-async function handleFetch(request,env){
+async function handleFetch(request,env,execution){
   const maintenanceResponse=betaMaintenanceResponse(request,env)||deploymentMaintenanceResponse(request,env);
   if(maintenanceResponse)return maintenanceResponse;
   if(request.method==="OPTIONS")return new Response(null,{status:204});
@@ -2857,7 +2857,7 @@ async function handleFetch(request,env){
     return json({...vipShowcase(),vipSvip:getVipSvipState(),purchaseAvailable:false});
   }
   if(!env.DB)return json({error:"Banco D1 não vinculado ao Worker."},503);
-  if(url.pathname.startsWith("/api/account/"))return await handlePlayerAccountRoute(request,env,{json,readBody,gameIdentity,rateLimitDecision});
+  if(url.pathname.startsWith("/api/account/"))return await handlePlayerAccountRoute(request,env,{json,readBody,gameIdentity,rateLimitDecision,execution,verify});
   // Fail closed for NEW sales; existing signed provider webhooks still reconcile.
   if(env.COMMERCIAL_SALES_ENABLED!=="true"){
     if(url.pathname==="/api/store/payment-methods"&&request.method==="GET")

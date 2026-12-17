@@ -21,6 +21,7 @@ async function fixture(t) {
   `);
   const migration = readFileSync(new URL("../migrations/0024_player_accounts_mercadopago_orders.sql",import.meta.url),"utf8");
   sql.exec(migration.split("ALTER TABLE purchase_requests")[0]);
+  sql.exec(readFileSync(new URL("../migrations/0017_verified_transactional_email.sql",import.meta.url),"utf8").split("CREATE TABLE IF NOT EXISTS email_queue")[0]);
   for(let i=1;i<=23;i++) {
     sql.prepare("INSERT INTO players VALUES(?,?,?)").run(i,"qa-id-"+i,"Private "+i);
     sql.prepare("INSERT INTO kingdoms VALUES(?,?,?,?)").run(i,i,2,i===23?8000:500);
@@ -33,6 +34,7 @@ async function fixture(t) {
     const statement=sql.prepare(query);
     return {bind(...args){return {
       first:async()=>statement.get(...args)??null,
+      run:async()=>({meta:statement.run(...args)}),
       all:async()=>({results:statement.all(...args)}),
     }}};
   }}};
@@ -172,4 +174,43 @@ test("chat keeps 100 submissions and pages by message id as new posts arrive",as
   assert.equal(roomDb.prepare("SELECT COUNT(*) AS n FROM messages").get().n,100);
   assert.equal(roomDb.prepare("SELECT COUNT(*) AS n FROM reports").get().n,0);
   assert.equal((await api(route+"?before=-5",token)).status,400);
+});
+
+test("recovery uses only the matching verified contact, consumes the grant once and rejects session tokens",async t=>{
+  const {api,token,login,sql,env}=await fixture(t);
+  const outbox=[];
+  t.mock.method(globalThis,"fetch",async(url,options)=>{
+    assert.equal(url,"https://api.resend.com/emails");
+    outbox.push(JSON.parse(options.body));
+    return Response.json({id:"mock-only"});
+  });
+  const email="account@example.test",base="account/recovery/";
+  sql.prepare("UPDATE player_accounts SET email=?,email_key=? WHERE player_id=1").run(email,email);
+  assert.equal((await api(base+"config")).data.enabled,false);
+  assert.equal((await api(base+"request",null,{email})).status,503);
+  Object.assign(env,{ENVIRONMENT:"development",FRONTEND_URL:"https://qa.test/",RESEND_API_KEY:"mock",EMAIL_FROM:"no-reply@example.test"});
+  assert.equal((await api(base+"config")).data.enabled,true);
+  const unknown=await api(base+"request",null,{email:"unregistered@example.test"});
+  assert.deepEqual(unknown,await api(base+"request",null,{email}));
+  assert.equal(outbox.length,0);
+  assert.equal((await api(base+"verify",null,{})).status,401);
+  assert.equal((await api(base+"verify",token,{})).status,202);
+  const verification=outbox[0].text.match(/https:\/\/qa\.test\/api\/email\/verify\?token=[A-Za-z0-9_-]+/)[0];
+  assert.equal((await worker.fetch(new Request(verification),env)).status,200);
+  assert.deepEqual(unknown,await api(base+"request",null,{email}));
+  assert.equal(outbox.length,2);
+  const resetToken=outbox[1].text.split("#redefinir=")[1];
+  assert.ok(resetToken);
+  const finish=grant=>api(base+"complete",null,{newPassword:replacement,resetToken:grant});
+  assert.equal((await finish(token)).status,400);
+  assert.equal((await finish("invalid"+resetToken)).status,400);
+  assert.equal((await api("account/status",resetToken)).status,401);
+  sql.exec("UPDATE player_email_contacts SET email='changed@example.test'");
+  assert.equal((await finish(resetToken)).status,400);
+  sql.prepare("UPDATE player_email_contacts SET email=?").run(email);
+  assert.deepEqual((await Promise.all([finish(resetToken),finish(resetToken)])).map(r=>r.status).sort(),[200,400]);
+  assert.equal((await finish(resetToken)).status,400);
+  assert.equal((await api("account/status",token)).status,401);
+  assert.equal((await login(original)).status,401);
+  assert.equal((await login(replacement)).status,200);
 });
