@@ -21,9 +21,10 @@ window.addEventListener("coi:world-map-2d-fallback", () => {
   useFallback("Mapa em 2D · falha da GPU; os controles continuam ativos. Recarregue para tentar o 3D novamente.");
 });
 
-if (force2D || choice === "2d" || !("WebGLRenderingContext" in window)) {
-  useFallback(force2D ? "Mapa em 2D · dispositivo de baixa memória"
-    : choice === "2d" ? "Mapa em 2D leve" : "Mapa em 2D · WebGL indisponível");
+if (force2D || choice === "2d" || choice === "auto" || !("WebGLRenderingContext" in window)) {
+  useFallback(force2D ? "Mapa pintado · dispositivo de baixa memória"
+    : choice === "auto" ? "Mapa pintado do reino"
+    : choice === "2d" ? "Mapa pintado leve" : "Mapa pintado · WebGL indisponível");
 } else {
   let loading = false;
   let loaded = false;

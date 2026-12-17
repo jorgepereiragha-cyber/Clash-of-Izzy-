@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#142b44"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<title>Clash of Izzy Oficial</title>
+<title>Conta do Comandante · Clash of Izzy</title>
 <style>
 :root{color-scheme:dark;--gold:#e7bd68;--panel:#14243a;--line:#80643b;--muted:#b9c5d4}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#395779,#101a2b 60%,#080e18);color:#f5edda;font:15px system-ui,Arial,sans-serif;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
@@ -56,7 +56,23 @@ button:disabled{opacity:.5;cursor:wait}
 <input id="registerPasswordConfirm" name="passwordConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
 <button id="registerButton" type="submit">CRIAR CONTA E PROTEGER REINO</button>
 </form>
-<p class="small">A senha é derivada com PBKDF2-SHA-256 e salt aleatório no servidor. O e-mail ainda não ativa recuperação automática de senha.</p>
+<p class="small">A senha é derivada com PBKDF2-SHA-256 e salt aleatório no servidor. Com e-mail cadastrado, você pode recuperar o acesso pelo painel abaixo.</p>
+</section>
+<section class="panel" id="resetPanel">
+<h2>Recuperar senha</h2>
+<p>Esqueceu a senha? Informe o e-mail cadastrado e enviamos um link para criar uma nova. O link expira em 30 minutos e só pode ser usado uma vez.</p>
+<form id="resetForm">
+<label for="resetEmail">E-mail cadastrado</label>
+<input id="resetEmail" name="email" type="email" autocomplete="email" maxlength="254" required>
+<button id="resetButton" type="submit">ENVIAR LINK DE RECUPERAÇÃO</button>
+</form>
+<form id="resetConfirmForm" hidden>
+<label for="resetNewPassword">Nova senha (12–128 caracteres)</label>
+<input id="resetNewPassword" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+<label for="resetNewPasswordConfirm">Confirmar nova senha</label>
+<input id="resetNewPasswordConfirm" name="passwordConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+<button id="resetConfirmButton" type="submit">DEFINIR NOVA SENHA</button>
+</form>
 </section>
 <section class="panel" id="googlePanel">
 <h2>Conta Google · vincular e recuperar</h2>
@@ -267,6 +283,30 @@ button:disabled{opacity:.5;cursor:wait}
     :"Saída local concluída, mas não foi possível confirmar a revogação no servidor. Entre novamente para encerrar outras sessões.";
    setStatus(logoutMessage+(locallyCleared?"":" Atenção: um armazenamento local não pôde ser limpo. Remova os dados deste site no navegador."),
     remoteRevoked&&locallyCleared?"success":"error");
+ });
+ const resetToken=new URLSearchParams(location.search).get("reset")||"";
+ if(resetToken){$("resetForm").hidden=true;$("resetConfirmForm").hidden=false;
+  setStatus("Link de recuperação recebido. Defina sua nova senha abaixo.");}
+ $("resetForm").addEventListener("submit",async event=>{
+  event.preventDefault();const button=$("resetButton");button.disabled=true;
+  try{
+   const data=await api("/account/password-reset",{method:"POST",body:{email:$("resetEmail").value.trim()}});
+   setStatus(data.message||"Se houver uma conta com esse e-mail, o link foi enviado.","success");
+  }catch(error){setStatus(error.message,"error");}
+  finally{button.disabled=false;}
+ });
+ $("resetConfirmForm").addEventListener("submit",async event=>{
+  event.preventDefault();const button=$("resetConfirmButton");
+  const password=$("resetNewPassword").value;
+  if(password!==$("resetNewPasswordConfirm").value){setStatus("A confirmação da senha não corresponde.","error");return;}
+  button.disabled=true;
+  try{
+   const data=await api("/account/password-reset/confirm",{method:"POST",body:{token:resetToken,password}});
+   $("resetNewPassword").value="";$("resetNewPasswordConfirm").value="";
+   history.replaceState(null,"","/account.html");
+   setStatus(data.message||"Senha redefinida. Entre com a nova senha.","success");
+  }catch(error){setStatus(error.message,"error");}
+  finally{button.disabled=false;}
  });
  void loadGoogleConfig();
  void inspectSession();

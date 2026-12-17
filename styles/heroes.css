@@ -6,7 +6,6 @@
 .hero-roster-card{display:grid;grid-template-columns:82px minmax(0,1fr);gap:12px;min-width:0;padding:10px;border:1px solid #52677d;border-radius:11px;background:linear-gradient(150deg,#263d54,#142438)}
 .hero-roster-card.is-selected{border-color:#e7c16f;box-shadow:inset 0 0 0 1px #e7c16f55}
 .hero-roster-portrait{display:block;width:82px;aspect-ratio:2/3;overflow:hidden;border-radius:8px;background:#0b1726;border:1px solid #b58b4c}
-img.hero-roster-portrait{object-fit:cover}
 .hero-roster-portrait svg{display:block;width:100%;height:100%}
 .hero-roster-copy{min-width:0;display:flex;flex-direction:column;gap:4px}
 .hero-roster-name{margin:0;color:#fff0c8;font-size:15px;line-height:1.2;overflow-wrap:anywhere}
@@ -55,7 +54,7 @@ img.hero-roster-portrait{object-fit:cover}
 @keyframes coi-egypt-aura{from{opacity:.94;transform:translateY(0)}to{opacity:1;transform:translateY(-1px)}}
 @media(prefers-reduced-motion:reduce){.hero-roster-card[data-hero-theme="egypt"] .hero-roster-portrait{animation:none}}
 
-/* Auras exclusivas da identidade Eldoria, implementadas apenas em CSS. */
+/* Auras exclusivas da identidade Clash of Izzy, implementadas apenas em CSS. */
 .hero-roster-faction{margin:0;color:#dacba5;font-size:10px;font-weight:700}
 .hero-roster-aura{margin:0;color:#f4d48e;font-size:10px}
 .hero-roster-story{margin:5px 0 0;border-top:1px solid #526177;padding-top:5px;font-size:11px;color:#dce5ee}
@@ -101,119 +100,4 @@ img.hero-roster-portrait{object-fit:cover}
 }
 .hero-roster-card.is-selected{outline:2px solid #ffe5a3;outline-offset:2px}
 
-/* Individual visual signatures: rarity remains on the frame, aura on the glow.
-   Static CSS only; no new animation, network asset or combat effect. */
-.hero-roster-card[data-hero-aura="aura-eldoria-01"]{--hero-aura-hue:218}
-.hero-roster-card[data-hero-aura="aura-eldoria-02"]{--hero-aura-hue:337}
-.hero-roster-card[data-hero-aura="aura-eldoria-03"]{--hero-aura-hue:48}
-.hero-roster-card[data-hero-aura="aura-eldoria-04"]{--hero-aura-hue:142}
-.hero-roster-card[data-hero-aura="aura-eldoria-05"]{--hero-aura-hue:198}
-.hero-roster-card[data-hero-aura="aura-eldoria-06"]{--hero-aura-hue:39}
-.hero-roster-card[data-hero-aura="aura-eldoria-07"]{--hero-aura-hue:267}
-.hero-roster-card[data-hero-aura="aura-eldoria-08"]{--hero-aura-hue:31}
-.hero-roster-card[data-hero-aura="aura-eldoria-09"]{--hero-aura-hue:53}
-.hero-roster-card[data-hero-aura="aura-eldoria-10"]{--hero-aura-hue:104}
-.hero-roster-card[data-hero-aura="aura-eldoria-11"]{--hero-aura-hue:318}
-.hero-roster-card[data-hero-aura="aura-eldoria-12"]{--hero-aura-hue:196}
-.hero-roster-card[data-hero-aura="aura-eldoria-13"]{--hero-aura-hue:43}
-.hero-roster-card[data-hero-aura="aura-eldoria-14"]{--hero-aura-hue:173}
-.hero-roster-card[data-hero-aura="aura-eldoria-15"]{--hero-aura-hue:210}
-.hero-roster-card[data-hero-aura="aura-eldoria-16"]{--hero-aura-hue:188}
-.hero-roster-card[data-hero-aura="aura-eldoria-17"]{--hero-aura-hue:24}
-.hero-roster-card[data-hero-aura="aura-eldoria-18"]{--hero-aura-hue:15}
-.hero-roster-card[data-hero-aura="aura-eldoria-19"]{--hero-aura-hue:6}
-.hero-roster-card[data-hero-aura="aura-eldoria-20"]{--hero-aura-hue:205}
-.hero-roster-card[data-hero-aura="aura-eldoria-21"]{--hero-aura-hue:352}
-.hero-roster-card[data-hero-aura="aura-eldoria-22"]{--hero-aura-hue:284}
-.hero-roster-card[data-hero-aura="aura-eldoria-23"]{--hero-aura-hue:272}
-.hero-roster-card[data-hero-aura="aura-eldoria-24"]{--hero-aura-hue:226}
-.hero-roster-card[data-hero-aura="aura-eldoria-25"]{--hero-aura-hue:213}
-.hero-roster-card[data-hero-aura="aura-eldoria-26"]{--hero-aura-hue:255}
-.hero-roster-card[data-hero-aura="aura-eldoria-27"]{--hero-aura-hue:293}
-.hero-roster-card[data-hero-aura="aura-eldoria-28"]{--hero-aura-hue:181}
-.hero-roster-card[data-hero-aura="aura-eldoria-29"]{--hero-aura-hue:242}
-.hero-roster-card[data-hero-aura="aura-eldoria-30"]{--hero-aura-hue:28}
-.hero-roster-card[data-hero-aura="aura-eldoria-31"]{--hero-aura-hue:8}
-.hero-roster-card[data-hero-aura="aura-eldoria-32"]{--hero-aura-hue:164}
-.hero-roster-card[data-hero-aura="aura-eldoria-33"]{--hero-aura-hue:46}
-.hero-roster-card[data-hero-aura="aura-eldoria-34"]{--hero-aura-hue:199}
-.hero-roster-card[data-hero-aura="aura-eldoria-35"]{--hero-aura-hue:260}
-.hero-roster-card[data-hero-aura="aura-eldoria-36"]{--hero-aura-hue:155}
-.hero-roster-card[data-hero-aura="aura-eldoria-37"]{--hero-aura-hue:45}
-.hero-roster-card[data-hero-aura="aura-eldoria-38"]{--hero-aura-hue:52}
-.hero-roster-card[data-hero-aura="aura-eldoria-39"]{--hero-aura-hue:281}
-.hero-roster-card[data-hero-aura="aura-eldoria-40"]{--hero-aura-hue:12}
-.hero-roster-card[data-hero-aura="aura-eldoria-41"]{--hero-aura-hue:235}
-.hero-roster-card[data-hero-aura="aura-eldoria-42"]{--hero-aura-hue:305}
-.hero-roster-card[data-hero-aura="aura-eldoria-43"]{--hero-aura-hue:125}
-.hero-roster-card[data-hero-aura="aura-eldoria-44"]{--hero-aura-hue:190}
-.hero-roster-card[data-hero-aura="aura-eldoria-45"]{--hero-aura-hue:330}
-.hero-roster-card[data-hero-aura="aura-eldoria-46"]{--hero-aura-hue:68}
-.hero-roster-card[data-hero-aura="aura-eldoria-47"]{--hero-aura-hue:162}
-.hero-roster-card[data-hero-aura^="aura-eldoria-"] .hero-roster-portrait{
-  box-shadow:0 0 0 1px var(--hero-rarity-color,#b58b4c),0 0 12px hsl(var(--hero-aura-hue,42),72%,65%);
-}
-
-/* #839 — apresentação dos heróis: retrato em destaque e moldura própria.
-   Mantém o DOM, raridades, seleção, atributos e contratos existentes. */
-.hero-roster-section{
-  border-color:#9c7944;
-  background:linear-gradient(160deg,#202733,#111822 55%,#10131b);
-}
-.hero-roster-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
-.hero-roster-card{
-  grid-template-columns:minmax(96px,34%) minmax(0,1fr);
-  align-items:start;
-  gap:12px;
-  padding:12px;
-  border-radius:6px;
-  background:linear-gradient(150deg,#262c35,#161b25 65%,#111722);
-}
-.hero-roster-portrait{
-  width:100%;
-  min-width:0;
-  aspect-ratio:2/3;
-  border:2px solid var(--hero-rarity-color,#b58b4c);
-  border-radius:4px;
-  background:radial-gradient(ellipse at 50% 35%,#39404a,#111722 75%);
-}
-img.hero-roster-portrait{object-fit:cover;object-position:center 25%}
-.hero-roster-name{font-size:16px;line-height:1.25}
-.hero-roster-meta{gap:5px 7px;font-size:12px}
-.hero-roster-stars{color:var(--hero-rarity-color,#ffd879)}
-.hero-roster-stats{font-size:12px;overflow-wrap:anywhere}
-.hero-roster-select{
-  background:linear-gradient(180deg,#725533,#42301e);
-  border-color:#d2aa63;
-  border-radius:5px;
-}
-.hero-roster-select:focus-visible{outline:2px solid #fff0c9;outline-offset:3px}
-@media(max-width:420px){
-  .hero-roster-grid{grid-template-columns:minmax(0,1fr);gap:10px}
-  .hero-roster-card{grid-template-columns:minmax(88px,34%) minmax(0,1fr);padding:9px;gap:9px}
-  .hero-roster-portrait{width:100%}
-  .hero-roster-stats{grid-template-columns:minmax(0,1fr)}
-}
-/* Palco do herói: retrato pintado oficial full-bleed, moldura e brilho
-   por raridade, poder e bônus % em dourado. Sem retrato pintado, a
-   silhueta gravada do próprio herói em placa escura com selo honesto
-   "Retrato em produção" — nunca emoji nem arte de outro herói. */
-.hero-roster-grid{grid-template-columns:repeat(auto-fit,minmax(252px,1fr));gap:14px}
-.hero-roster-card{display:flex;flex-direction:column;padding:0;overflow:hidden;border-width:2px;box-shadow:0 0 0 1px var(--hero-rarity-glow,#52677d55),0 12px 30px #00000066}
-.hero-roster-card[data-hero-rarity="gold"]{box-shadow:0 0 0 1px #f4cb6988,0 0 22px #f4cb6944,0 14px 34px #00000077}
-.hero-roster-card[data-hero-rarity="purple"]{box-shadow:0 0 0 1px #ba85ff66,0 0 18px #ba85ff33,0 12px 30px #00000066}
-.hero-roster-stage{position:relative;height:248px;overflow:hidden;background:radial-gradient(ellipse at 50% 32%,#2c4258,#0b1420 78%)}
-.hero-roster-stage .hero-roster-portrait{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0}
-.hero-roster-stage img.hero-painted-art{object-fit:cover;object-position:center 22%}
-.hero-roster-stage.is-production .hero-roster-portrait{filter:saturate(.72) brightness(.82)}
-.hero-roster-stage-shade{position:absolute;inset:0;background:linear-gradient(180deg,#0b142055 0%,transparent 34%,transparent 52%,#0b1420f2 100%);pointer-events:none}
-.hero-roster-stage-copy{position:absolute;left:0;right:0;bottom:0;padding:12px 14px 11px}
-.hero-roster-stage-copy .hero-roster-name{font-size:20px;font-weight:900;letter-spacing:.01em;text-shadow:0 2px 10px #000}
-.hero-roster-stage-copy .hero-roster-title{color:#e8d9b8;font-size:12px;text-shadow:0 1px 6px #000}
-.hero-roster-stage-copy .hero-roster-meta{margin-top:5px;font-size:12px}
-.hero-roster-power{position:absolute;top:10px;right:10px;padding:5px 10px;border:1px solid #e7be67;border-radius:999px;background:linear-gradient(145deg,#3a2c12,#171106);color:#f3d27a;font-size:13px;font-weight:900;letter-spacing:.02em;box-shadow:0 4px 14px #000a}
-.hero-roster-production{position:absolute;top:10px;left:10px;padding:5px 9px;border:1px solid #8b6b39;border-radius:999px;background:#0b1420cc;color:#e8d9b8;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
-.hero-roster-copy{padding:12px 14px 4px}
-.hero-roster-combat{color:#f3d27a;font-size:12.5px;font-weight:900;line-height:1.5}
-.hero-roster-select{margin:8px 14px 14px}
-@media(max-width:420px){.hero-roster-grid{grid-template-columns:1fr}.hero-roster-stage{height:228px}}
+img.hero-roster-portrait{object-fit:cover}

@@ -1,0 +1,1746 @@
+{
+ "/account.html": {
+  "hash": "cd167272d96d085810969b471a0227e1",
+  "size": 18526
+ },
+ "/admin.html": {
+  "hash": "8c2a967ad157e81752898073517e6b43",
+  "size": 18253
+ },
+ "/alliance.html": {
+  "hash": "6499df249b1f24fca5daeddff080c389",
+  "size": 16979
+ },
+ "/apoie.html": {
+  "hash": "9cc4a38b16758b617632a4f062bd240c",
+  "size": 25605
+ },
+ "/arena.html": {
+  "hash": "601dd1c0837ef59a3ca6574a2392e56a",
+  "size": 106654
+ },
+ "/assets/3d/kaykit/adventurers/mage.glb": {
+  "hash": "9b006c83bda06100d8b8d0a9e474f52b",
+  "size": 199176
+ },
+ "/assets/3d/kaykit/adventurers/militia.glb": {
+  "hash": "a1cec2baf9376b37cad687cb39361ca0",
+  "size": 208748
+ },
+ "/assets/3d/kaykit/medieval-blue/barracks.glb": {
+  "hash": "79b5f51d9db1657fb6f6fe3a69e2b157",
+  "size": 231048
+ },
+ "/assets/3d/kaykit/medieval-blue/hexagons_medieval.png": {
+  "hash": "1da915b246b7e9e9e74c08cc0af6f55d",
+  "size": 15783
+ },
+ "/assets/3d/kaykit/medieval-blue/iron_mine.glb": {
+  "hash": "fc1e83119b628ce9563154e78fddc618",
+  "size": 67400
+ },
+ "/assets/3d/kaykit/medieval-blue/market.glb": {
+  "hash": "165b77e364af2415f02e1279bf5f90eb",
+  "size": 153544
+ },
+ "/assets/3d/kenney/castle-kit/Models/GLB format/Textures/colormap.png": {
+  "hash": "0d72bed6ac71fcd499036106ce8ba2dd",
+  "size": 7529
+ },
+ "/assets/3d/kenney/castle-kit/Models/GLB format/siege-catapult.glb": {
+  "hash": "7b2e897b32d54e1402819cb5f13cf0ba",
+  "size": 86164
+ },
+ "/assets/3d/kenney/castle-kit/Models/GLB format/siege-ram.glb": {
+  "hash": "4adfbc36a70903ed84b211dca049b94a",
+  "size": 103620
+ },
+ "/assets/3d/kenney/castle-kit/Models/GLB format/siege-trebuchet.glb": {
+  "hash": "5a71e1c23bc208b515e6397bff5ee9e7",
+  "size": 139848
+ },
+ "/assets/3d/kenney/castle-kit/Models/GLB format/tower-square.glb": {
+  "hash": "df2966e33800ae6d7e47b5fdcd77dabf",
+  "size": 16564
+ },
+ "/assets/3d/kenney/castle-kit/Models/GLB format/wall.glb": {
+  "hash": "6587a9ac33aceccb49eace949bc9d531",
+  "size": 16552
+ },
+ "/assets/3d/kenney/mini-forest/Models/GLB format/Textures/colormap.png": {
+  "hash": "6bc82bc37f31f3a7a020c89258e921c8",
+  "size": 10659
+ },
+ "/assets/3d/kenney/mini-forest/Models/GLB format/character-archer.glb": {
+  "hash": "38a8d79a29ccb3b75b5a1770dd4240b8",
+  "size": 239124
+ },
+ "/assets/3d/kenney/mini-forest/Models/GLB format/tree-high.glb": {
+  "hash": "3224a09b2e27707c7784a25a056190d1",
+  "size": 31176
+ },
+ "/assets/3d/manifest.json": {
+  "hash": "ba9480612653b63ddb053095df971948",
+  "size": 60799
+ },
+ "/assets/3d/materials/stone-color.jpg": {
+  "hash": "eee03503f5e19acda49a776e20174a4d",
+  "size": 727003
+ },
+ "/assets/3d/materials/stone-normal.jpg": {
+  "hash": "f695c94eb1636dbc2dc9fb15c75e6989",
+  "size": 830327
+ },
+ "/assets/3d/materials/wood-color.jpg": {
+  "hash": "ff56ab0e172dfe283c725ee55ed7703d",
+  "size": 226049
+ },
+ "/assets/3d/materials/wood-normal.jpg": {
+  "hash": "5deefeff4a2cf4fb97b8b69b2998246f",
+  "size": 223250
+ },
+ "/assets/3d/quaternius/academy.glb": {
+  "hash": "37259435b78896e3cafbdef290cf1c3c",
+  "size": 26700
+ },
+ "/assets/3d/quaternius/archery_range.glb": {
+  "hash": "ae576a42318405047c7c7243fb43de11",
+  "size": 251348
+ },
+ "/assets/3d/quaternius/castle-gate.glb": {
+  "hash": "9c97e5650b4cf3c892b89548c3758bdc",
+  "size": 147652
+ },
+ "/assets/3d/quaternius/dragon-evolved.glb": {
+  "hash": "7cbc2201d4121d17a386863cd680ec45",
+  "size": 86432
+ },
+ "/assets/3d/quaternius/embassy.glb": {
+  "hash": "9b57e36efb7eaf94a13efdba272ee397",
+  "size": 175228
+ },
+ "/assets/3d/quaternius/farm.glb": {
+  "hash": "180b30a375cb0ea78ae3dc7a1ce35fed",
+  "size": 274124
+ },
+ "/assets/3d/quaternius/lumber_mill.glb": {
+  "hash": "9467236105f2935d0b8dc7440055f90d",
+  "size": 309568
+ },
+ "/assets/3d/quaternius/siege_workshop.glb": {
+  "hash": "3da722f212a30aa3de52505de1477954",
+  "size": 463796
+ },
+ "/assets/3d/quaternius/stable.glb": {
+  "hash": "fe8d822bd9e7b4dcc2eb765bc15b57f1",
+  "size": 444596
+ },
+ "/assets/3d/quaternius/swordsman.glb": {
+  "hash": "1c7164262e086af472e7728571f9da26",
+  "size": 393060
+ },
+ "/assets/3d/quaternius/warehouse.glb": {
+  "hash": "43f8e507fcc9d5d44b1669da91466f02",
+  "size": 200212
+ },
+ "/assets/art/buildings/icons.svg": {
+  "hash": "1a3cf619d69cd0eb3d1b2ec798888740",
+  "size": 38100
+ },
+ "/assets/art/buildings/industry-defense.svg": {
+  "hash": "ed5843dac800f600d55e879b3efec884",
+  "size": 3992
+ },
+ "/assets/art/eldoria/hud.svg": {
+  "hash": "b49bb148c5356e9e66f1f87ba71eb452",
+  "size": 50852
+ },
+ "/assets/art/eldoria/monsters.svg": {
+  "hash": "253235872b618237af0692ffd424754e",
+  "size": 2920
+ },
+ "/assets/art/events/angel-of-death.svg": {
+  "hash": "80fd5a6c4ff32d10ebe2ba519151e5e4",
+  "size": 2052
+ },
+ "/assets/art/events/champions-tournament.svg": {
+  "hash": "a608cae77cf358a28c5c1c372eba0431",
+  "size": 1652
+ },
+ "/assets/art/events/khali.svg": {
+  "hash": "d6adadbda8d4800ca9e8266afb1dc522",
+  "size": 1792
+ },
+ "/assets/art/events/shiva.svg": {
+  "hash": "7febb52932421ad43657d9c0b6b1a6ed",
+  "size": 1805
+ },
+ "/assets/art/events/siege-of-eldoria.svg": {
+  "hash": "049a8682fba3b9a2ffa3bde2df23b652",
+  "size": 1623
+ },
+ "/assets/art/events/valhalla.svg": {
+  "hash": "fdf2464a52846d24590f1a04b2a8df24",
+  "size": 1711
+ },
+ "/assets/art/events/wild-hunt.svg": {
+  "hash": "162a1404a88199561f63bcd50a8114db",
+  "size": 1722
+ },
+ "/assets/art/heroes/portraits.svg": {
+  "hash": "4839d7336275f3544be5b34dc54f24ae",
+  "size": 85742
+ },
+ "/assets/art/landing-kingdom.svg": {
+  "hash": "1c91ad7ca6bcc9c5b760dfe6a9d2ed35",
+  "size": 7719
+ },
+ "/assets/art/pintado/castelos/castelo-1-classico.webp": {
+  "hash": "472c1f786ba978b2843f58f4eacdfc55",
+  "size": 245802
+ },
+ "/assets/art/pintado/castelos/castelo-12-cidadela-sombria.webp": {
+  "hash": "07a35653ae65ac14f4f45a2cb1f0ed6c",
+  "size": 131430
+ },
+ "/assets/art/pintado/castelos/castelo-2-vigia-azul.webp": {
+  "hash": "e06a0a203e75da5306d80f3a814f76ad",
+  "size": 159684
+ },
+ "/assets/art/pintado/castelos/castelo-3-pedra-bruta.webp": {
+  "hash": "4f65f0c5b1528300527ca5fb26c81a2f",
+  "size": 232662
+ },
+ "/assets/art/pintado/castelos/castelo-4-cupulas-violeta.webp": {
+  "hash": "100f2fff873aa77260bf4e900a0ffd6e",
+  "size": 218004
+ },
+ "/assets/art/pintado/castelos/castelo-5-costeiro.webp": {
+  "hash": "a47bb38a1ba349edac9a556fd2f3d0ed",
+  "size": 147542
+ },
+ "/assets/art/pintado/castelos/castelo-6-deserto.webp": {
+  "hash": "ee454409097a322ed6e8d694a281add2",
+  "size": 149720
+ },
+ "/assets/art/pintado/castelos/castelo-7-gelo.webp": {
+  "hash": "717ee330167e64340f7765a2e8fc9522",
+  "size": 160112
+ },
+ "/assets/art/pintado/castelos/castelo-8-aurora.webp": {
+  "hash": "af1f0865e5e75bf7cd573d96ed410cb2",
+  "size": 139428
+ },
+ "/assets/art/pintado/castelos/castelo-9-bosque.webp": {
+  "hash": "d42ef05d88c4f689ec17253e49432803",
+  "size": 196758
+ },
+ "/assets/art/pintado/herois/amon-ra.webp": {
+  "hash": "9fbd0c377c4f774de731dff81a566021",
+  "size": 281454
+ },
+ "/assets/art/pintado/herois/anu.webp": {
+  "hash": "c1d9086e194c4411131b1b6434961b69",
+  "size": 237820
+ },
+ "/assets/art/pintado/herois/gilgamesh.webp": {
+  "hash": "c83ac87063cbe3b10ecf0e0696eef273",
+  "size": 147642
+ },
+ "/assets/art/pintado/herois/merit-neith.webp": {
+  "hash": "0ec09210f5431490f41be4745fb3f47e",
+  "size": 152340
+ },
+ "/assets/art/pintado/mapa-mundial-goat23.webp": {
+  "hash": "b0e1e86a8db7ad393ad237d6311bccda",
+  "size": 297270
+ },
+ "/assets/art/pintado/trono-goat23.webp": {
+  "hash": "c3eecee456209cd9fbdc43855a5c6b96",
+  "size": 209050
+ },
+ "/assets/art/science/icons.svg": {
+  "hash": "338471ba0b1ddc7fc232ba8d4e9939b4",
+  "size": 8122
+ },
+ "/assets/art/skins/CREDITS.md": {
+  "hash": "e4cce885ca31b40a76deda6a0b12c1e3",
+  "size": 862
+ },
+ "/assets/art/skins/castle-previews.svg": {
+  "hash": "d64b442e599b81900c38b45ecee042a9",
+  "size": 7250
+ },
+ "/assets/art/skins/common.svg": {
+  "hash": "7ba78251ff3c0bf31a93c66af444789d",
+  "size": 13976
+ },
+ "/assets/art/skins/legendary-fusion.svg": {
+  "hash": "9ccbdbb6a379b6162ae06854975c914b",
+  "size": 15783
+ },
+ "/assets/art/skins/norse.svg": {
+  "hash": "97cff6d696ea1c45d28391e770497d32",
+  "size": 7256
+ },
+ "/assets/art/skins/pantheon-relics.svg": {
+  "hash": "f40c4044278aedd5feabfdb1fafd74e3",
+  "size": 11729
+ },
+ "/assets/art/skins/rare-epic.svg": {
+  "hash": "ba2b258cefafd7921d13fafc360ccf47",
+  "size": 10030
+ },
+ "/assets/art/skins/seasonal.svg": {
+  "hash": "e491bdfe086c3657012205245f3c8448",
+  "size": 13049
+ },
+ "/assets/brand/eldoria-keep.webp": {
+  "hash": "16f2887e26bd2c8dc60d0f125a1a17a1",
+  "size": 195260
+ },
+ "/assets/brand/hero-emblem.svg": {
+  "hash": "1a95d02363b1c35eb09da53827c517d8",
+  "size": 3175
+ },
+ "/assets/brand/royal-king.webp": {
+  "hash": "7303a67e3337caeebd544a8efb916960",
+  "size": 8068
+ },
+ "/assets/capa-clash-of-izzy.jpg": {
+  "hash": "74ebf4894ec2f98fbd25f237bdb92bb2",
+  "size": 143692
+ },
+ "/assets/city.webp": {
+  "hash": "b9bd46f74dc8ee4455338b6034da9308",
+  "size": 992472
+ },
+ "/assets/hero.webp": {
+  "hash": "0d1e1e07de0d8c951815c02d0c88f026",
+  "size": 730412
+ },
+ "/assets/king.webp": {
+  "hash": "0b9ca8112dc3ccae9a750f05115e5346",
+  "size": 704912
+ },
+ "/assets/worldmap.webp": {
+  "hash": "c9f9db8f17c6f54d346925c69e09dc02",
+  "size": 819818
+ },
+ "/castle-pvp-policy.js": {
+  "hash": "215254c08f52a10e5fc737d91b103a19",
+  "size": 4394
+ },
+ "/engine/asset-loader.js": {
+  "hash": "26f2b626e95f6bdddc8daaac38679c66",
+  "size": 5933
+ },
+ "/engine/resource-disposal.js": {
+  "hash": "230ade001eebc1f05af844ea71bfbae8",
+  "size": 2653
+ },
+ "/engine/texture-manager.js": {
+  "hash": "6f9051cd59182bfafcd418c27408c7dc",
+  "size": 3716
+ },
+ "/entry.html": {
+  "hash": "36bd1e263b9658ad4641f9c2e80032cb",
+  "size": 9202
+ },
+ "/equipment-styles.css": {
+  "hash": "c40518f0f80f637ad8da9b61cc8ed5cb",
+  "size": 8627
+ },
+ "/equipment-system.js": {
+  "hash": "186ad75259e6ef8f8475551f372f828e",
+  "size": 46257
+ },
+ "/equipment-ui.html": {
+  "hash": "b685e735f0019329b3d7b97b7b8611a7",
+  "size": 9708
+ },
+ "/event-catalog.js": {
+  "hash": "29233e07d4568d0c55bc35c8ab89025d",
+  "size": 8374
+ },
+ "/events.html": {
+  "hash": "517183945985a924cddaf949bdfeaa9a",
+  "size": 13373
+ },
+ "/events.js": {
+  "hash": "1bda17c5b5ab750baa7a7245861f2f14",
+  "size": 12879
+ },
+ "/favicon.svg": {
+  "hash": "715407514697ce67c364f2d5839d459f",
+  "size": 949
+ },
+ "/goat23-android.apk": {
+  "hash": "d2d0681c4f1dc0173f363c8513d69ec4",
+  "size": 1754077
+ },
+ "/goat23-android.apk.sha256": {
+  "hash": "9b9bc4b5b83a64be408c13fd3b851f1c",
+  "size": 85
+ },
+ "/hero-expansion.js": {
+  "hash": "2982d45571f22a08e9bfdf995ed15652",
+  "size": 31972
+ },
+ "/hero-identities.js": {
+  "hash": "b607034795891dd73c75ca2fcade5356",
+  "size": 5592
+ },
+ "/icon-192.svg": {
+  "hash": "fa7cdf5c7d823252949ed5a7e3a60d59",
+  "size": 1125
+ },
+ "/icon-512.svg": {
+  "hash": "80b6c92248c00653e4293c96d189dafc",
+  "size": 1125
+ },
+ "/index.html": {
+  "hash": "1e9bf91aeb554ab699c6267db15f3755",
+  "size": 45621
+ },
+ "/kingdom.html": {
+  "hash": "e2fdbc09ca51ea113c4c8c2366a58eb9",
+  "size": 126188
+ },
+ "/landing.js": {
+  "hash": "c411fd251c44ea0b19ef736a034101d3",
+  "size": 10561
+ },
+ "/logo.svg": {
+  "hash": "be16c9596823644eef148464897089b9",
+  "size": 1926
+ },
+ "/manifest.json": {
+  "hash": "1b2f2704678d41c57928369c70620a97",
+  "size": 966
+ },
+ "/market.css": {
+  "hash": "51a4733cfd27456322d5357c8f90271a",
+  "size": 7143
+ },
+ "/market.html": {
+  "hash": "a3ae4d44788d5b13b0de1c8659a7fb7d",
+  "size": 5766
+ },
+ "/market.js": {
+  "hash": "6a74fb2855f2d30a86249183ff95991a",
+  "size": 24810
+ },
+ "/navigation.js": {
+  "hash": "267f4d31d9e154e40e91ca643e6179c6",
+  "size": 9870
+ },
+ "/offline.html": {
+  "hash": "b7877affe57325231beb9a0ff2c0c943",
+  "size": 959
+ },
+ "/player-engagement.js": {
+  "hash": "2253b6f8347140ce75cb613aba616234",
+  "size": 6238
+ },
+ "/portal.html": {
+  "hash": "677c582b84d784a7bd17949d08194216",
+  "size": 10075
+ },
+ "/rally-ui.js": {
+  "hash": "54c6110fcbd3c68992f77cb17d2397f3",
+  "size": 27083
+ },
+ "/scripts/advanced-shaders.js": {
+  "hash": "494b9081e2a9e71c05903c241d3b54a9",
+  "size": 3336
+ },
+ "/scripts/ambient-particles.js": {
+  "hash": "406c8db6eacd638ad58b9adf581739a9",
+  "size": 5155
+ },
+ "/scripts/arena-march-policy.js": {
+  "hash": "bd9cea831e1ff6e924cd4bc6aa8b6af3",
+  "size": 718
+ },
+ "/scripts/art-license-policy.js": {
+  "hash": "8bd19c455fbcd3cbe4191d3ece2c7141",
+  "size": 1413
+ },
+ "/scripts/beta-progression-preview.js": {
+  "hash": "07af6664cdc65a936bc6148f8d0251a3",
+  "size": 585
+ },
+ "/scripts/castle-skin-visuals.js": {
+  "hash": "f4cdef824ec378460fef36f6e937ecca",
+  "size": 917
+ },
+ "/scripts/castle-visual-upgrades.js": {
+  "hash": "81d0c0419db8ca36b0023af6d1c6e144",
+  "size": 3445
+ },
+ "/scripts/cinematic/capture-system.js": {
+  "hash": "af39f070bbfdab88eebbe866e1032aba",
+  "size": 17456
+ },
+ "/scripts/cinematic/media-recorder-support.js": {
+  "hash": "3d8b51dc1795fb6f69c55bc91e730a17",
+  "size": 1427
+ },
+ "/scripts/cinematic/recorder-ui.js": {
+  "hash": "b6384cee3077aa2705f56835a256a503",
+  "size": 12443
+ },
+ "/scripts/cinematic/trailer-script.js": {
+  "hash": "9c486a635ff908de1d51d7e6d2890619",
+  "size": 5810
+ },
+ "/scripts/city-art-layout.js": {
+  "hash": "45ed2ae42d58b4e8ac434ed7aa75baa2",
+  "size": 3118
+ },
+ "/scripts/city-layout-editor.js": {
+  "hash": "43dbb0337b4a8882c2a94a017fced98f",
+  "size": 10187
+ },
+ "/scripts/city-scanned-materials.js": {
+  "hash": "34d097d801671d6708294acb284bc919",
+  "size": 980
+ },
+ "/scripts/eldoria-realtime-client.js": {
+  "hash": "e3e2ff4b368ee2b9f625271143cadc72",
+  "size": 11424
+ },
+ "/scripts/expedition-overflow-panel.js": {
+  "hash": "3ef108853b190161beb61726b3b9756e",
+  "size": 8979
+ },
+ "/scripts/kingdom-2d-art-atlas.js": {
+  "hash": "8a2bae81c11a852e73de8ab89df9dfff",
+  "size": 7808
+ },
+ "/scripts/kingdom-3d.js": {
+  "hash": "fe280bac93a606d664f5828b62f4ec3d",
+  "size": 105687
+ },
+ "/scripts/kingdom-4x-systems.js": {
+  "hash": "b6921c75143c6e40be1d7b3f4ac88c40",
+  "size": 10839
+ },
+ "/scripts/kingdom-army-visual.js": {
+  "hash": "9bd9a394e0ab6d130416b1c2822fe11e",
+  "size": 4972
+ },
+ "/scripts/kingdom-command-hud.js": {
+  "hash": "2f81a4dfe65d16dca6a2970c6f273952",
+  "size": 4090
+ },
+ "/scripts/kingdom-command-state.js": {
+  "hash": "4ea3eae95c8e3169cdfc60378f218d23",
+  "size": 2463
+ },
+ "/scripts/kingdom-dragon-visual.js": {
+  "hash": "7c08cebbd821cad888cf85e2e3c24c9a",
+  "size": 5195
+ },
+ "/scripts/kingdom-entity-art-boot.js": {
+  "hash": "7cffb3f5a8141a3b20b7f4b0e33f9010",
+  "size": 6204
+ },
+ "/scripts/kingdom-materials.js": {
+  "hash": "c376bf499cf2ca476f9df8829263e115",
+  "size": 3772
+ },
+ "/scripts/kingdom-quality.js": {
+  "hash": "292ba0256608a4dfdec9dd13471c01c0",
+  "size": 8301
+ },
+ "/scripts/kingdom-special-landmarks.js": {
+  "hash": "3da3810e335f061dc9fe534392d0078e",
+  "size": 672
+ },
+ "/scripts/kingdom-visual-boot.js": {
+  "hash": "b2819671b96d0010eb239070970dbe9e",
+  "size": 3204
+ },
+ "/scripts/kingdom-visual-preferences.js": {
+  "hash": "b8fb8e0ab5d8410021ba7609d6dce8e5",
+  "size": 1231
+ },
+ "/scripts/march-visual-path.js": {
+  "hash": "8d99d0037d7ba6d662322dda01fff621",
+  "size": 4601
+ },
+ "/scripts/pwa-runtime.js": {
+  "hash": "5bd3f123b4d7ca01510331d32efc3d7c",
+  "size": 2045
+ },
+ "/scripts/resource-expedition-visuals.js": {
+  "hash": "d295f373ddda7e54c02097c4ccdea563",
+  "size": 2468
+ },
+ "/scripts/royal-journey-state.js": {
+  "hash": "f31886f7a3dbc4e642ba2e892a9da967",
+  "size": 3393
+ },
+ "/scripts/royal-journey.js": {
+  "hash": "be6c7d087e4a6e043598bf901d30c488",
+  "size": 1033
+ },
+ "/scripts/siege-lab-sim.js": {
+  "hash": "91430cf1d2d823c98d5cb92d7c401d8f",
+  "size": 2309
+ },
+ "/scripts/siege-lab.js": {
+  "hash": "8b8a5d46207b67b81c9608cbce1d5b87",
+  "size": 7275
+ },
+ "/scripts/skin-art.js": {
+  "hash": "8e1996b87eb6c12b2aa4b607e4463d2f",
+  "size": 4935
+ },
+ "/scripts/world-map-terrain.js": {
+  "hash": "a89e17af5654e11313779b6841d18afc",
+  "size": 3600
+ },
+ "/scripts/world-map-visual-boot.js": {
+  "hash": "91cbbc3b8fc1ae7e9e633fa1b62a0582",
+  "size": 2914
+ },
+ "/scripts/world-map-visual-state.js": {
+  "hash": "35be8e9e7aab12048e256b1a6d9cb9aa",
+  "size": 2541
+ },
+ "/scripts/world-monster-models.js": {
+  "hash": "9d97ebe8f419ffb15cd736638f1c329d",
+  "size": 5975
+ },
+ "/scripts/world-monster-preview.js": {
+  "hash": "a6d6bfb46abba3adaa16ccb0d615e82e",
+  "size": 13796
+ },
+ "/scripts/world-state-refresh.js": {
+  "hash": "ec34dea2f0cf5274b05a3f2fa13e7c54",
+  "size": 1862
+ },
+ "/siege-lab.html": {
+  "hash": "7eba7b9d09436be5756a350bf2d26079",
+  "size": 4698
+ },
+ "/styles/android-experience.css": {
+  "hash": "4fbe875e5ca5dd419ea8dcb4960ac10d",
+  "size": 2712
+ },
+ "/styles/city-layout.css": {
+  "hash": "a8d8e542fd416958652ae1343b52e1f5",
+  "size": 3452
+ },
+ "/styles/coi-theme.css": {
+  "hash": "d0a7c4343525352470f55f2e3de4f183",
+  "size": 1052
+ },
+ "/styles/events-hub.css": {
+  "hash": "2953560a704ab5992e8f5f8b74293913",
+  "size": 3484
+ },
+ "/styles/heroes.css": {
+  "hash": "a39bc58c5244ef1b03acda8f091044e5",
+  "size": 10182
+ },
+ "/styles/kingdom-4x-command.css": {
+  "hash": "9f1f92817022fed5804e21d8827d2e8e",
+  "size": 17215
+ },
+ "/styles/kingdom-4x-systems.css": {
+  "hash": "8d8ee7f8e872ec8c27d7434fba3f20b2",
+  "size": 3640
+ },
+ "/styles/landing.css": {
+  "hash": "e56a6ebf6ce5e2a5e78a4d79c11cb694",
+  "size": 8940
+ },
+ "/styles/navigation.css": {
+  "hash": "068c333ab5a3ea5aadb42abe85d9d039",
+  "size": 3263
+ },
+ "/styles/premium-ui.css": {
+  "hash": "57eace74e1e204d01ee39e8706f97d01",
+  "size": 3704
+ },
+ "/styles/rally.css": {
+  "hash": "cdc6d0f7b4ae223336972a68ac0b3850",
+  "size": 4762
+ },
+ "/styles/royal-journey.css": {
+  "hash": "451be12fb7ffaa534e9391ecacb2c71c",
+  "size": 1372
+ },
+ "/styles/skin-art.css": {
+  "hash": "f6f028b7ac7e45986be1d6a3e01e7fa8",
+  "size": 598
+ },
+ "/styles/valhalla-admin.css": {
+  "hash": "884c69106a2425fac1a49ccf02654e67",
+  "size": 3224
+ },
+ "/styles/valhalla-shop.css": {
+  "hash": "56cb80e95f058c55086aac0b730ab4b7",
+  "size": 6725
+ },
+ "/styles/visual-polish.css": {
+  "hash": "aed3105da4b87dbbdeae594734f1f9ec",
+  "size": 8442
+ },
+ "/sw.js": {
+  "hash": "ff0d08c58876f7e2790b801aa8bef40c",
+  "size": 9669
+ },
+ "/valhalla-admin-ui.js": {
+  "hash": "9e0202258b512d202411051e87adacf0",
+  "size": 9953
+ },
+ "/valhalla-shop-ui.js": {
+  "hash": "6837f484fae2dbd2cb41ce7bfa3a5802",
+  "size": 15012
+ },
+ "/world-map-3d.js": {
+  "hash": "13e9d0ae95e9f2fcbf5fa2a5473f4235",
+  "size": 50604
+ },
+ "/world-map-viewport.js": {
+  "hash": "c4b2e3d6f4a74c647fbff835ef1151e8",
+  "size": 5878
+ },
+ "/world-map.js": {
+  "hash": "f264e07d6949d3ad3b258d6fd8947b53",
+  "size": 58931
+ },
+ "/world.html": {
+  "hash": "9e78498f3b14416ac235c8e5ac6fa489",
+  "size": 27788
+ },
+ "/assets/art/pintado/herois/anubis.webp": {
+  "hash": "4f06541e078a1f92b9c383ff9bbe1fa7",
+  "size": 24154
+ },
+ "/assets/art/pintado/herois/enki.webp": {
+  "hash": "7787c3e57619880317a336729bcd003a",
+  "size": 21116
+ },
+ "/assets/art/pintado/herois/enkidu.webp": {
+  "hash": "bfc50d3dad3db87594429f6517ba909a",
+  "size": 21924
+ },
+ "/assets/art/pintado/herois/enlil.webp": {
+  "hash": "a55f043292ee55f6965b39baf20a6db7",
+  "size": 20314
+ },
+ "/assets/art/pintado/herois/ereshkigal.webp": {
+  "hash": "0275859772a9e4d9721db495d60d3f75",
+  "size": 18978
+ },
+ "/assets/art/pintado/herois/horus.webp": {
+  "hash": "09b603c39e414f7981e36495f344f8d0",
+  "size": 28120
+ },
+ "/assets/art/pintado/herois/inanna.webp": {
+  "hash": "3610b6b5260797b637b7284a7949a94d",
+  "size": 22440
+ },
+ "/assets/art/pintado/herois/isis.webp": {
+  "hash": "cc29c08f196b9ea653471fad3616e5b3",
+  "size": 26602
+ },
+ "/assets/art/pintado/herois/marduk.webp": {
+  "hash": "10f5d69cabfc6aa2827577eab7f6b7a6",
+  "size": 20694
+ },
+ "/assets/art/pintado/herois/nabu.webp": {
+  "hash": "8ef7ed9a04d7ec3e31b042c22776a097",
+  "size": 19406
+ },
+ "/assets/art/pintado/herois/ninhursag.webp": {
+  "hash": "cf1b2720198d263135ad3c5b51d39b9f",
+  "size": 19368
+ },
+ "/assets/art/pintado/herois/sekhmet.webp": {
+  "hash": "bfb48f5fba87d6b6c19f7622d83a69f4",
+  "size": 26754
+ },
+ "/assets/art/pintado/herois/tiamat.webp": {
+  "hash": "1bc4d997c68b8da41d893f18b754b30a",
+  "size": 19840
+ },
+ "/assets/art/pintado/herois/utu.webp": {
+  "hash": "3f1d4479ab5ac43ab5a445056b32c945",
+  "size": 20572
+ },
+ "/assets/art/pintado/skins/common.webp": {
+  "hash": "bdc222be818dee2aa64f79c926084dee",
+  "size": 41534
+ },
+ "/assets/art/pintado/skins/rare-epic.webp": {
+  "hash": "39bc6f82e2ea0530e525411a2a8e7cdd",
+  "size": 46588
+ },
+ "/assets/art/pintado/skins/legendary-fusion.webp": {
+  "hash": "14de3f8b57725313f45ccda7ebc8a9d7",
+  "size": 47796
+ },
+ "/assets/art/pintado/skins/norse.webp": {
+  "hash": "5d20329fb8111b67a01f865f4832b796",
+  "size": 50016
+ },
+ "/assets/art/pintado/skins/seasonal.webp": {
+  "hash": "71ef9405a44e77f8d7cc0c61878a965e",
+  "size": 57832
+ },
+ "/assets/art/pintado/skins/pantheon-relics.webp": {
+  "hash": "a95f57e2c0909937f5f8c9fa74e53ed7",
+  "size": 44598
+ },
+ "/assets/art/pintado/castelo-cidade.webp": {
+  "hash": "8ad3aa44270dac2815e3741bdc8ad466",
+  "size": 451718
+ },
+ "/assets/art/pintado/castelos/castelo-10.webp": {
+  "hash": "583132a003d6c6866503303170af8542",
+  "size": 152782
+ },
+ "/assets/art/pintado/castelos/castelo-11.webp": {
+  "hash": "c2ab20aba11ebcea05e16359153c938b",
+  "size": 152038
+ },
+ "/assets/art/pintado/herois-expansao/alexandre.webp": {
+  "hash": "037577c398bdf68c8bf9de5115c907cb",
+  "size": 7022
+ },
+ "/assets/art/pintado/herois-expansao/joana-d-arc.webp": {
+  "hash": "7f10e31ddd085fb725f7700ee656392d",
+  "size": 6952
+ },
+ "/assets/art/pintado/herois-expansao/ramses-ii.webp": {
+  "hash": "803a99ea157c28ba5cd4796df720c9e7",
+  "size": 7340
+ },
+ "/assets/art/pintado/herois-expansao/saladino.webp": {
+  "hash": "31e16e59fcb97c8c5a8de40341fc3885",
+  "size": 6804
+ },
+ "/assets/art/pintado/herois-expansao/leonidas.webp": {
+  "hash": "d2200bf95e4539426e60a31f9d70714b",
+  "size": 6670
+ },
+ "/assets/art/pintado/herois-expansao/julio-cesar.webp": {
+  "hash": "05c5ff482e1f324c7d92d44d54fd527a",
+  "size": 6464
+ },
+ "/assets/art/pintado/herois-expansao/cleopatra.webp": {
+  "hash": "0146f0603125651abbf70936c567ca94",
+  "size": 6616
+ },
+ "/assets/art/pintado/herois-expansao/guilherme.webp": {
+  "hash": "38dfd987e0877746e483ca3385a04678",
+  "size": 6324
+ },
+ "/assets/art/pintado/herois-expansao/attila.webp": {
+  "hash": "62364815d979865e3274a0fa3d7ed45d",
+  "size": 6864
+ },
+ "/assets/art/pintado/herois-expansao/genghis-khan.webp": {
+  "hash": "a883771326fbe7b7e6ea0521b4ee71de",
+  "size": 6706
+ },
+ "/assets/art/pintado/herois-expansao/oda-nobunaga.webp": {
+  "hash": "47192c31b9dee59247532edfe1622eb5",
+  "size": 7142
+ },
+ "/assets/art/pintado/herois-expansao/sun-tzu.webp": {
+  "hash": "bade46311255d95aa90938061fa623e7",
+  "size": 6768
+ },
+ "/assets/art/pintado/herois-expansao/budica.webp": {
+  "hash": "5634a18e705e702b56c3b1af3a2077f3",
+  "size": 6774
+ },
+ "/assets/art/pintado/herois-expansao/charlemagne.webp": {
+  "hash": "c35397cb15642f653851631a03e9793d",
+  "size": 6816
+ },
+ "/assets/art/pintado/herois-expansao/cid.webp": {
+  "hash": "d23b2564207334af6481286653409f33",
+  "size": 6498
+ },
+ "/assets/art/pintado/herois-expansao/ragnar.webp": {
+  "hash": "1ba1a046652e04d3a321cfd57b486d99",
+  "size": 6310
+ },
+ "/assets/art/pintado/herois-expansao/livia.webp": {
+  "hash": "b56835f0136f6c7a71aa3822c5d3f0d2",
+  "size": 6520
+ },
+ "/assets/art/pintado/herois-expansao/arthur.webp": {
+  "hash": "2f830fab33476de29da3f698777922d4",
+  "size": 6970
+ },
+ "/assets/art/pintado/herois-expansao/lancelot.webp": {
+  "hash": "9f22d2983428ce1d294a47444ca9301a",
+  "size": 6620
+ },
+ "/assets/art/pintado/herois-expansao/merlin.webp": {
+  "hash": "38b5eeb19fddfbe971412ce01c6538a1",
+  "size": 6434
+ },
+ "/assets/art/pintado/herois-expansao/mushashi.webp": {
+  "hash": "8323e345545db931d860e81f38133548",
+  "size": 6924
+ },
+ "/assets/art/pintado/herois-expansao/mughal.webp": {
+  "hash": "a32d7b21a0d119c286e0e7fbb5acf9b5",
+  "size": 7100
+ },
+ "/assets/art/pintado/herois-expansao/cyrus.webp": {
+  "hash": "c45e182e2cf9a3c898a71a619b9f374a",
+  "size": 7202
+ },
+ "/assets/art/pintado/herois-expansao/xerxes.webp": {
+  "hash": "1059a878b2eb4792af32ede41f3f2eec",
+  "size": 6902
+ },
+ "/assets/art/pintado/herois-expansao/hannibal.webp": {
+  "hash": "d4fa87912e40ab7de61d962229e65e9e",
+  "size": 7090
+ },
+ "/assets/art/pintado/herois-expansao/scipio.webp": {
+  "hash": "3dc5410d887de9c3f81392dc6bb7c8f0",
+  "size": 7384
+ },
+ "/assets/art/pintado/herois-expansao/marco-polo.webp": {
+  "hash": "5950cceaccc6ac1874f9b930fec8b5da",
+  "size": 6456
+ },
+ "/assets/art/pintado/herois-expansao/ibn-battuta.webp": {
+  "hash": "df0f6b6d51d9a0b7fdc57da82234dcb5",
+  "size": 6576
+ },
+ "/assets/art/pintado/herois-expansao/zhuge-liang.webp": {
+  "hash": "60a645e56233f7e289b6a0b94b2bfa3e",
+  "size": 7016
+ },
+ "/assets/art/pintado/herois-expansao/motoyasu.webp": {
+  "hash": "37611ed8e56878aa9ae66102a9af32b0",
+  "size": 6812
+ },
+ "/assets/art/pintado/herois-expansao/sigurd.webp": {
+  "hash": "1ab474b065ae1b23be91c4f544684182",
+  "size": 6796
+ },
+ "/assets/art/pintado/herois-expansao/beowulf.webp": {
+  "hash": "400c54dda4461cfaff4cda48e2389c98",
+  "size": 6432
+ },
+ "/assets/art/pintado/herois-expansao/roland.webp": {
+  "hash": "08e027bc304481b63c59e4d3fc73ffe6",
+  "size": 7220
+ },
+ "/assets/art/pintado/herois-expansao/boadicea.webp": {
+  "hash": "774d6e8637fb8cf64fb8075f2bfeae58",
+  "size": 6710
+ },
+ "/assets/art/pintado/herois-expansao/zenodia.webp": {
+  "hash": "2b0739915d8600bf0b0155bffe4f73a2",
+  "size": 6962
+ },
+ "/assets/art/pintado/herois-expansao/tomoe-gozen.webp": {
+  "hash": "c063e43d4cff2a488316ebe6476f4121",
+  "size": 7518
+ },
+ "/assets/art/pintado/herois-expansao/harald.webp": {
+  "hash": "527a47b5b00a4761d5d1849ab5fb0025",
+  "size": 6468
+ },
+ "/assets/art/pintado/herois-expansao/balduino-iv.webp": {
+  "hash": "d6228b5bd82660800ee72c4db020447d",
+  "size": 6352
+ },
+ "/assets/art/pintado/herois-expansao/richard-i.webp": {
+  "hash": "4508b90396dc5aa99766735f7ca7d235",
+  "size": 6958
+ },
+ "/assets/art/pintado/herois-expansao/vlad-dracula.webp": {
+  "hash": "7cdfc5594b19d4c71b5dfb6e42c90172",
+  "size": 6064
+ },
+ "/assets/art/pintado/herois-expansao/ivan.webp": {
+  "hash": "c90b1028fdff55b26cc14cf6b1109ccf",
+  "size": 6932
+ },
+ "/assets/art/pintado/herois-expansao/joao-de-arco.webp": {
+  "hash": "db361a3e556d453ec08c14543962c4e8",
+  "size": 7420
+ },
+ "/assets/art/pintado/herois-expansao/alfred.webp": {
+  "hash": "0d415fd000cea0eb0604d8613afe4ad0",
+  "size": 6580
+ },
+ "/assets/art/pintado/herois-expansao/wu-zetian.webp": {
+  "hash": "993f6e9c53108a832bfaa0c0615aaa27",
+  "size": 7904
+ },
+ "/assets/art/pintado/herois-expansao/hattori-hanzo.webp": {
+  "hash": "4214831554f6ba0965efa9298c5512dc",
+  "size": 6452
+ },
+ "/assets/art/pintado/herois-expansao/montezuma.webp": {
+  "hash": "73e2dd7e843d9a42efe59a22ae1b2909",
+  "size": 8120
+ },
+ "/assets/art/pintado/herois-expansao/pachacuti.webp": {
+  "hash": "f7043220412012b9d3b91f0f6d47353c",
+  "size": 7676
+ },
+ "/assets/art/pintado/herois-expansao/natal.webp": {
+  "hash": "44c11aa3baa37d19ffbe84310ce40278",
+  "size": 8744
+ },
+ "/assets/art/pintado/herois-expansao/halloween.webp": {
+  "hash": "cf67216621205be3ce8261061377eac5",
+  "size": 7990
+ },
+ "/assets/art/pintado/herois-expansao/carnaval.webp": {
+  "hash": "d3ac60f3d3ea00a659c944c953d750df",
+  "size": 8926
+ },
+ "/assets/art/pintado/herois-expansao/pascoa.webp": {
+  "hash": "118780a612c9ef8abfc0c1fef3343cb7",
+  "size": 8536
+ },
+ "/assets/art/pintado/herois-expansao/sao-joao.webp": {
+  "hash": "c17db3ddc54f7d266750427585826cf8",
+  "size": 8522
+ },
+ "/styles/reino-visual.css": {
+  "hash": "741c4373014503fc4e8e7be9d3e955a3",
+  "size": 8875
+ },
+ "/scripts/reino-visual.js": {
+  "hash": "6a7a3896f16f7745ef5a924e2450c42c",
+  "size": 2928
+ },
+ "/assets/art/pintado/mapa-mundial-jorge.webp": {
+  "hash": "08467a65207cbd70e49e0e2245bc63a6",
+  "size": 367704
+ },
+ "/scripts/evolucao-reino.js": {
+  "hash": "e1bb1eb1f07791072da069405b5952f5",
+  "size": 10799
+ },
+ "/assets/art/materiais/fragmento-ferro.webp": {
+  "hash": "7df97e254e2d4a52ade6d4a5cc2180e8",
+  "size": 14876
+ },
+ "/assets/art/materiais/cristal-azul.webp": {
+  "hash": "91568b59574d11c716909feb4c6c22f1",
+  "size": 12654
+ },
+ "/assets/art/materiais/cristal-roxo.webp": {
+  "hash": "009792c205d8037581c48767fbe2b526",
+  "size": 14294
+ },
+ "/assets/art/materiais/essencia-dourada.webp": {
+  "hash": "e124f58a15e6b0b7aabae5e1a0f3016f",
+  "size": 14088
+ },
+ "/assets/art/materiais/pedra-reforco.webp": {
+  "hash": "eb53cc5e0f6d53346cd29f3eb8a18209",
+  "size": 15584
+ },
+ "/assets/art/materiais/pergaminho-aceleracao.webp": {
+  "hash": "1d5d4568e22166deee3053329a711338",
+  "size": 14140
+ },
+ "/assets/art/materiais/bau-materiais.webp": {
+  "hash": "8a22f89e53871ce448f05ddffbd73b76",
+  "size": 18046
+ },
+ "/assets/art/materiais/chave-bau.webp": {
+  "hash": "7218ae21d60e082142d146bff5e01461",
+  "size": 13156
+ },
+ "/equipment.html": {
+  "hash": "fe0446a48a425131ebdf79242e55da8f",
+  "size": 520
+ },
+ "/assets/art/pintado/equipamentos/pecas/aegis_asgard.webp": {
+  "hash": "8e34604d486bd2fbbf0b5afd14ce9f4f",
+  "size": 58426
+ },
+ "/assets/art/pintado/equipamentos/pecas/anel_poder.webp": {
+  "hash": "6afa9c25d5ce905b02c3670c57ebaffd",
+  "size": 27880
+ },
+ "/assets/art/pintado/equipamentos/pecas/asgardian_greaves.webp": {
+  "hash": "1285ec23cac15f17cc721e72f0ae29a4",
+  "size": 31806
+ },
+ "/assets/art/pintado/equipamentos/pecas/copper_ring.webp": {
+  "hash": "fb36c8c1b156abc055d89cbcb8fde95a",
+  "size": 12210
+ },
+ "/assets/art/pintado/equipamentos/pecas/coroa_izzy.webp": {
+  "hash": "facaccc9cef14c3f0be793eeed5a6c0c",
+  "size": 43358
+ },
+ "/assets/art/pintado/equipamentos/pecas/espada_guerreiro.webp": {
+  "hash": "40e6e2aec73e9294adc6a18e788dee31",
+  "size": 12094
+ },
+ "/assets/art/pintado/equipamentos/pecas/frost_ring.webp": {
+  "hash": "03c998d585e64c5d32e596c84eac63b5",
+  "size": 24968
+ },
+ "/assets/art/pintado/equipamentos/pecas/iron_helm.webp": {
+  "hash": "a7ea0b3e8d695202bbfbe3d4d4578786",
+  "size": 27208
+ },
+ "/assets/art/pintado/equipamentos/pecas/iron_sword.webp": {
+  "hash": "bf9bdd2d9b02b7970569e1af67127e0b",
+  "size": 12568
+ },
+ "/assets/art/pintado/equipamentos/pecas/leather_armor.webp": {
+  "hash": "19764f6c256300b7ea9a2c3658ea625e",
+  "size": 33130
+ },
+ "/assets/art/pintado/equipamentos/pecas/manto_real.webp": {
+  "hash": "8f08542d504eefef5dc8acd22dec2b02",
+  "size": 58002
+ },
+ "/assets/art/pintado/equipamentos/pecas/mjolnir_fragment.webp": {
+  "hash": "9b2fda564e4a1883716414877d1733cb",
+  "size": 38984
+ },
+ "/assets/art/pintado/equipamentos/pecas/moon_charm.webp": {
+  "hash": "d85e2dfb91c24571c7ee54272ccb09c2",
+  "size": 22050
+ },
+ "/assets/art/pintado/equipamentos/pecas/raven_helm.webp": {
+  "hash": "f3894203b1de114e98cb1755335ee069",
+  "size": 29768
+ },
+ "/assets/art/pintado/equipamentos/pecas/rune_spear.webp": {
+  "hash": "5ba1e612015c438ddf0425c3606c9c14",
+  "size": 21418
+ },
+ "/assets/art/pintado/equipamentos/pecas/runic_helm.webp": {
+  "hash": "e467da029e1a6d3ea1db29f28e4ad4ea",
+  "size": 35910
+ },
+ "/assets/art/pintado/equipamentos/pecas/scout_boots.webp": {
+  "hash": "50bc30a1b4c8c12cca93b7f69406e42c",
+  "size": 30458
+ },
+ "/assets/art/pintado/equipamentos/pecas/storm_boots.webp": {
+  "hash": "5b40769f3a0607811b967fe328b50ba4",
+  "size": 34694
+ },
+ "/assets/art/pintado/equipamentos/pecas/valkyrie_charm.webp": {
+  "hash": "5fe90c27ed1a363a9007ab46dbc20ebb",
+  "size": 34384
+ },
+ "/assets/art/pintado/equipamentos/pecas/warden_plate.webp": {
+  "hash": "d5fada89ae3be34d656d16007f3f8b72",
+  "size": 41788
+ },
+ "/assets/art/pintado/equipamentos/pecas/wolf_boots.webp": {
+  "hash": "05fee5927ed16cd98e623c1be89df7ae",
+  "size": 36166
+ },
+ "/scripts/artes-jorge.js": {
+  "hash": "8977ee988eaefd680f5873c8272dce19",
+  "size": 6531
+ },
+ "/assets/art/pintado/edificios/academy.webp": {
+  "hash": "07cb2f3757d7b67c19915c69ef7c3a42",
+  "size": 19204
+ },
+ "/assets/art/pintado/edificios/archery_range.webp": {
+  "hash": "cfd4fb006fb6b59e5c0f673fad1c8688",
+  "size": 17198
+ },
+ "/assets/art/pintado/edificios/barracks.webp": {
+  "hash": "2b4a17f0823814c26a248dabd5f798ad",
+  "size": 16864
+ },
+ "/assets/art/pintado/edificios/dragon_nest.webp": {
+  "hash": "51b81bd05d0b1b3a461c3e3e03b95738",
+  "size": 17562
+ },
+ "/assets/art/pintado/edificios/embassy.webp": {
+  "hash": "6eb9d6e4419da490a4549281b1e56da7",
+  "size": 19330
+ },
+ "/assets/art/pintado/edificios/farm.webp": {
+  "hash": "5999557340ac2782e6dfd78624638b63",
+  "size": 17870
+ },
+ "/assets/art/pintado/edificios/hospital.webp": {
+  "hash": "339330a837ab1162a0ba384a40e83c2c",
+  "size": 17992
+ },
+ "/assets/art/pintado/edificios/iron_mine.webp": {
+  "hash": "8b45a0a5598b92faf811accb56fec914",
+  "size": 17812
+ },
+ "/assets/art/pintado/edificios/lumber_mill.webp": {
+  "hash": "e2446f4830b6c6e2525f4440ffc826b5",
+  "size": 17612
+ },
+ "/assets/art/pintado/edificios/market.webp": {
+  "hash": "03fa9aae2565f140b983e3ba6f7c7fc8",
+  "size": 20710
+ },
+ "/assets/art/pintado/edificios/quarry.webp": {
+  "hash": "d4df287af7807e43404e7410730ab09e",
+  "size": 17850
+ },
+ "/assets/art/pintado/edificios/siege_workshop.webp": {
+  "hash": "fd6c1bfcb333d042f194eba4d7d45fa2",
+  "size": 18710
+ },
+ "/assets/art/pintado/edificios/stable.webp": {
+  "hash": "21e2b4cd932b18cb8fff39dd3b03c6d8",
+  "size": 17968
+ },
+ "/assets/art/pintado/edificios/summon_altar.webp": {
+  "hash": "96287db36a925fd360ed8007e07705e7",
+  "size": 16224
+ },
+ "/assets/art/pintado/edificios/wall.webp": {
+  "hash": "2d200b0a881c3f5d0a0eacf26ae6b02b",
+  "size": 16504
+ },
+ "/assets/art/pintado/edificios/warehouse.webp": {
+  "hash": "7efa3116bb6e009e5425e609a69f7d30",
+  "size": 17138
+ },
+ "/assets/art/pintado/equipamentos/accessory-comum.webp": {
+  "hash": "45aa1fbe497619422dd3ee6096b9fedc",
+  "size": 7854
+ },
+ "/assets/art/pintado/equipamentos/accessory-epico.webp": {
+  "hash": "6513e7186cf5a12dff30551de2111cef",
+  "size": 9008
+ },
+ "/assets/art/pintado/equipamentos/accessory-raro.webp": {
+  "hash": "e07e45e2be1c5cddae3e2c2d6c2c61d3",
+  "size": 8974
+ },
+ "/assets/art/pintado/equipamentos/anel-do-poder.webp": {
+  "hash": "ada296a7fab1d25d860fb15dc29ef70a",
+  "size": 10982
+ },
+ "/assets/art/pintado/equipamentos/armor-comum.webp": {
+  "hash": "7c60fba3444bd35e689c55d8f674147a",
+  "size": 10430
+ },
+ "/assets/art/pintado/equipamentos/armor-epico.webp": {
+  "hash": "255a33009fde7df96fcc8fdb4f5764b1",
+  "size": 13162
+ },
+ "/assets/art/pintado/equipamentos/armor-lendario.webp": {
+  "hash": "f992fba6609e710ec491b97179bade43",
+  "size": 14792
+ },
+ "/assets/art/pintado/equipamentos/armor-raro.webp": {
+  "hash": "397b14f8563d29405740724bb449bdbf",
+  "size": 12364
+ },
+ "/assets/art/pintado/equipamentos/boots-comum.webp": {
+  "hash": "a951e6478ff3eaf08f1d1146b4029151",
+  "size": 8406
+ },
+ "/assets/art/pintado/equipamentos/boots-epico.webp": {
+  "hash": "17bce828e7ea52b890e3712a26bce444",
+  "size": 9276
+ },
+ "/assets/art/pintado/equipamentos/boots-lendario.webp": {
+  "hash": "21ed62e8e85cc057a7440616f0c1c0cc",
+  "size": 11644
+ },
+ "/assets/art/pintado/equipamentos/boots-raro.webp": {
+  "hash": "453fdb3425d4d8279047052a15524405",
+  "size": 9164
+ },
+ "/assets/art/pintado/equipamentos/helmet-comum.webp": {
+  "hash": "37ec129639d454a3b6804d60acf86efe",
+  "size": 8482
+ },
+ "/assets/art/pintado/equipamentos/helmet-epico.webp": {
+  "hash": "b45d4556b21c98f8475a00a7dfde120c",
+  "size": 10648
+ },
+ "/assets/art/pintado/equipamentos/helmet-incomum.webp": {
+  "hash": "4166dbbfb23ba0bdb08c6bf680ec1065",
+  "size": 9536
+ },
+ "/assets/art/pintado/equipamentos/helmet-lendario.webp": {
+  "hash": "df73eb236d170f7739abd1302f308013",
+  "size": 11812
+ },
+ "/assets/art/pintado/equipamentos/helmet-raro.webp": {
+  "hash": "5c1d34fc17c27464caf825de7a2af7b2",
+  "size": 9712
+ },
+ "/scripts/prestige-arte.js": {
+  "hash": "fbb54dc2fd5bf09b38ee02e72e99b1b2",
+  "size": 14303
+ },
+ "/assets/art/pintado/prestige/castelo-30.webp": {
+  "hash": "e48aa2ef5f92ddc310f01f677f2d3462",
+  "size": 26894
+ },
+ "/assets/art/pintado/prestige/prestige-p1.webp": {
+  "hash": "94eba93a200b766adbce2c02c6daa0f4",
+  "size": 29604
+ },
+ "/assets/art/pintado/prestige/prestige-p2.webp": {
+  "hash": "0127f76c4f46bc063aeff47de4000119",
+  "size": 32200
+ },
+ "/assets/art/pintado/prestige/prestige-p3.webp": {
+  "hash": "97dbbc2cbdee86f2704affdd00902e62",
+  "size": 31382
+ },
+ "/assets/art/pintado/prestige/prestige-p4.webp": {
+  "hash": "6f2f5f8fb8510e7822c8e3b5a8609aba",
+  "size": 30780
+ },
+ "/assets/art/pintado/prestige/prestige-p5.webp": {
+  "hash": "93977a2697ca1f110cde2a190620f934",
+  "size": 32058
+ },
+ "/assets/art/pintado/prestige/prestige-p6.webp": {
+  "hash": "2704666d4aa6c99fe1b87443609cd061",
+  "size": 36498
+ },
+ "/assets/art/pintado/prestige/prestige-p7.webp": {
+  "hash": "29c12875801edff21cd5c251d0e45465",
+  "size": 40044
+ },
+ "/assets/art/pintado/dragoes/dragao-fogo.webp": {
+  "hash": "16685b96f946b286ebca381b8be012ff",
+  "size": 27460
+ },
+ "/assets/art/pintado/dragoes/dragao-gelo.webp": {
+  "hash": "79c31d3527b691846ec9a7c487fb6ab7",
+  "size": 31004
+ },
+ "/assets/art/pintado/dragoes/dragao-floresta.webp": {
+  "hash": "e079b139974a84959ed2ed2b3f96f7af",
+  "size": 29596
+ },
+ "/assets/art/pintado/dragoes/dragao-tempestade.webp": {
+  "hash": "a01f18970ce2fb695c61bdcee6df2612",
+  "size": 30064
+ },
+ "/assets/art/pintado/dragoes/dragao-pedra.webp": {
+  "hash": "e15ea8d83722356c13b0dc0a8a77afbf",
+  "size": 27706
+ },
+ "/assets/art/pintado/dragoes/dragao-sombras.webp": {
+  "hash": "e3d5df7212f0196b74332849c8524aa5",
+  "size": 21652
+ },
+ "/assets/art/pintado/dragoes/dragao-dourado-imperial.webp": {
+  "hash": "22f994151aace01567f11a44d1fbb4df",
+  "size": 28374
+ },
+ "/assets/art/pintado/dragoes/dragao-dourado-guardiao.webp": {
+  "hash": "7a6679bc78e7592d2689ff70b9257770",
+  "size": 29438
+ },
+ "/assets/art/pintado/dragoes/dragao-dourado-celestial.webp": {
+  "hash": "6c165ad1d98e9e53ab1592c9a595e278",
+  "size": 29430
+ },
+ "/scripts/tropas-arte.js": {
+  "hash": "80f1fc29628fad27abf4881033c7073c",
+  "size": 7145
+ },
+ "/assets/art/pintado/tropas/militia.webp": {
+  "hash": "5fe61792ffbacc904fa44c646371c70e",
+  "size": 12622
+ },
+ "/assets/art/pintado/tropas/swordsman.webp": {
+  "hash": "8d9cdcaf4088a79bbd60bd430b67f529",
+  "size": 14004
+ },
+ "/assets/art/pintado/tropas/spearman.webp": {
+  "hash": "f5244eff31c1d2e0787a69c882e8916b",
+  "size": 14284
+ },
+ "/assets/art/pintado/tropas/archer.webp": {
+  "hash": "9a51a2da3ba26646f5856bd7964b8c5b",
+  "size": 13792
+ },
+ "/assets/art/pintado/tropas/crossbowman.webp": {
+  "hash": "88b3b826cf2de622db4f74ad7b8b5a4e",
+  "size": 12652
+ },
+ "/assets/art/pintado/tropas/cavalry.webp": {
+  "hash": "0d889fb7c52a744068451daec35c67ac",
+  "size": 16744
+ },
+ "/assets/art/pintado/tropas/knight.webp": {
+  "hash": "fc76252ac26da2eab86b40ac6c50851c",
+  "size": 21070
+ },
+ "/assets/art/pintado/tropas/mage.webp": {
+  "hash": "1258e10fa588ef9e305107a86b79375d",
+  "size": 15126
+ },
+ "/assets/art/pintado/tropas/catapult.webp": {
+  "hash": "4953ac76970964c05bd98725f20a2645",
+  "size": 17870
+ },
+ "/assets/art/pintado/tropas/ram.webp": {
+  "hash": "736e962dcab9b25643d2bd9bbbf9b870",
+  "size": 21884
+ },
+ "/assets/art/pintado/tropas/trebuchet.webp": {
+  "hash": "634618e8612e0bb912feda17eaa34da8",
+  "size": 19582
+ },
+ "/assets/art/itens/medalha-svip.svg": {
+  "hash": "8568a5d138e4cede9347318900319e97",
+  "size": 567
+ },
+ "/assets/art/itens/ovo-dragao-azul.svg": {
+  "hash": "16b1b0b4c3d10bab12898d6daab04167",
+  "size": 816
+ },
+ "/assets/art/itens/ovo-dragao-dourado.svg": {
+  "hash": "26e0f26f136c54568e3a376922269ef5",
+  "size": 816
+ },
+ "/assets/art/itens/ovo-dragao-roxo.svg": {
+  "hash": "a9680030a2d5718ac89b9ebacce6731f",
+  "size": 816
+ },
+ "/assets/art/itens/pergaminho-teletransporte.svg": {
+  "hash": "f3881cee08a2023d9690eec92ce5a7a8",
+  "size": 567
+ },
+ "/assets/art/folha-final/torre-de-vigia.webp": {
+  "hash": "818d9299f0956eacfeaa2645e48b6fb5",
+  "size": 36284
+ },
+ "/assets/art/folha-final/draco-das-brasas.webp": {
+  "hash": "6b98925e170816cc3db0377aab4ea938",
+  "size": 53644
+ },
+ "/assets/art/folha-final/bau-vip.webp": {
+  "hash": "1f6df31f253dd1c95b96103ee2b7bca2",
+  "size": 46114
+ },
+ "/assets/art/folha-final/pacote-de-gemas.webp": {
+  "hash": "f7dd70d4f655e40bac0958615b0ffe91",
+  "size": 39610
+ },
+ "/assets/art/pintado/herois/odin.webp": {
+  "hash": "730cd9ea60620b4d80c4f881d42c9661",
+  "size": 27358
+ },
+ "/assets/art/pintado/herois/thor.webp": {
+  "hash": "07c09c5152c025992bd84fbed3bc1eea",
+  "size": 27970
+ },
+ "/assets/art/pintado/herois/freya.webp": {
+  "hash": "ad8a4786b0eda0f1407344a13f794c9d",
+  "size": 26816
+ },
+ "/assets/art/pintado/herois/loki.webp": {
+  "hash": "e8ef8f7c57acfa22bc3baec10435dbd1",
+  "size": 23384
+ },
+ "/assets/art/pintado/herois/rei-de-valhalla.webp": {
+  "hash": "abda43ac948da7cff50b7285c21a7be3",
+  "size": 26324
+ },
+ "/scripts/trono-eventos-arte.js": {
+  "hash": "85e3f42b276becfe5c7ae6d174ec6498",
+  "size": 6602
+ },
+ "/assets/art/pintado/trono-eventos/bandeira-alianca.webp": {
+  "hash": "581fce265a2dffe610f7e2ebb248e240",
+  "size": 20890
+ },
+ "/assets/art/pintado/trono-eventos/coroa-rei.webp": {
+  "hash": "10dda1078950a4cdeab0702c994b56a0",
+  "size": 26422
+ },
+ "/assets/art/pintado/trono-eventos/escudo-protecao.webp": {
+  "hash": "dbf5d8b4e2674cc98fcd02cf7ab41379",
+  "size": 33814
+ },
+ "/assets/art/pintado/trono-eventos/medalha-evento.webp": {
+  "hash": "c452f7c56d40cb7a9f40a46b765bd612",
+  "size": 21040
+ },
+ "/assets/art/pintado/trono-eventos/teletransporte.webp": {
+  "hash": "cd5762ee55e0b8fd19d47413a2fbb798",
+  "size": 26422
+ },
+ "/assets/art/pintado/trono-eventos/trono-monumental.webp": {
+  "hash": "ead8081326af0fd4d2573bfbfd84729f",
+  "size": 30352
+ },
+ "/scripts/pvp-marchas.js": {
+  "hash": "d9a97efe3f3607ae88260cb64a3780b2",
+  "size": 8315
+ },
+ "/assets/art/monstros/lobo-das-cinzas-nv1.webp": {
+  "hash": "8c2f65c4374e17cfdc5b96aaeec6eaf0",
+  "size": 221722
+ },
+ "/assets/art/monstros/javali-de-ferro-nv3.webp": {
+  "hash": "72b62d32c2b38ca58ea5bf2094e0a1ba",
+  "size": 234112
+ },
+ "/assets/art/monstros/urso-da-geada-nv5.webp": {
+  "hash": "dfefabd9b4d5be429298860de2c6d102",
+  "size": 226368
+ },
+ "/assets/art/monstros/serpe-do-pantano-nv8.webp": {
+  "hash": "d489347c7a4af7f52fd1594682ebba90",
+  "size": 269658
+ },
+ "/assets/art/monstros/guardiao-de-pedra-nv12.webp": {
+  "hash": "cc556d5c9940437a8e52415c6b8995ad",
+  "size": 240542
+ },
+ "/scripts/inventario-artes.js": {
+  "hash": "3a4ca023fce8b6ec781ff83d32ff6a94",
+  "size": 9865
+ },
+ "/assets/art/events/angel-of-death-cinematic.webp": {
+  "hash": "4feda72d382e45221ed66717bcd362ba",
+  "size": 71986
+ },
+ "/assets/art/events/castelo-das-luzes.webp": {
+  "hash": "f598178e9c12d9c6e74fa845ba8544be",
+  "size": 760422
+ },
+ "/assets/art/events/festa-luzes-inverno-card.webp": {
+  "hash": "24d6c61edc83abea616bd4a0d5c6f394",
+  "size": 83212
+ },
+ "/assets/art/events/izzy-fera-cacada-selvagem.webp": {
+  "hash": "2d3205acc805535a75cee792db3fe9e7",
+  "size": 91418
+ },
+ "/assets/art/events/izzy-lobo-cinzas-evento.webp": {
+  "hash": "ecafe29d583cb16542ac6f664ea72195",
+  "size": 110162
+ },
+ "/assets/art/events/senhor-da-nevasca.webp": {
+  "hash": "9e5917602511b7da763feb30322c4fe9",
+  "size": 641300
+ },
+ "/assets/art/pets/izzy-corvo-odin.webp": {
+  "hash": "d851934b6036c4249f3c02421e24d2c6",
+  "size": 85342
+ },
+ "/assets/art/pets/izzy-lobo-fenrir.webp": {
+  "hash": "2d2ef1572d5d7484a13467a7cb135fc5",
+  "size": 104958
+ },
+ "/assets/art/skins/izzy-conjunto-aurora-anunnaki.webp": {
+  "hash": "7b6f90c955fd0e396ea1c9e85bd42ace",
+  "size": 132008
+ },
+ "/assets/art/skins/izzy-conjunto-corte-solar.webp": {
+  "hash": "518164fa450e532164e25be756385565",
+  "size": 119796
+ },
+ "/assets/art/skins/izzy-conjunto-mare-abissal.webp": {
+  "hash": "a59d07ac13ad3205c3d3740955603d4c",
+  "size": 130198
+ },
+ "/assets/art/skins/izzy-conjunto-portoes-ishtar.webp": {
+  "hash": "24f11446e8b33781d3ea36e8dbc4c69a",
+  "size": 125834
+ },
+ "/scripts/eventos-trono-alianca.js": {
+  "hash": "b5e9193caea5039fd8347c5430503004",
+  "size": 8922
+ },
+ "/assets/art/items/izzy-aceleracao-12h.webp": {
+  "hash": "c1d953ee5791a141af90d8a2879bb788",
+  "size": 37344
+ },
+ "/assets/art/items/izzy-aceleracao-24h.webp": {
+  "hash": "4196edd541a7d55538dffdd2f144e667",
+  "size": 32684
+ },
+ "/assets/art/items/izzy-aceleracao-3d.webp": {
+  "hash": "a235f5c699e35bb686eb3bfbdfffbabf",
+  "size": 45260
+ },
+ "/assets/art/items/izzy-aceleracao-8h.webp": {
+  "hash": "aa39b97169e64a3690f52f58054c81c9",
+  "size": 37912
+ },
+ "/assets/art/items/izzy-acelerador-marcha-1.webp": {
+  "hash": "8af4d53f3dc7eb3e3701cdbe0aea234d",
+  "size": 29544
+ },
+ "/assets/art/items/izzy-acelerador-marcha-2.webp": {
+  "hash": "c9de4d96f187111ed60ea0af939ef78e",
+  "size": 31474
+ },
+ "/assets/art/items/izzy-acelerador-marcha-3.webp": {
+  "hash": "74af0d55453a789ecac80ff0204a7578",
+  "size": 37548
+ },
+ "/assets/art/items/izzy-acelerador-marcha-supremo.webp": {
+  "hash": "c7db3baa1710a072ed11b090e8b8e661",
+  "size": 37908
+ },
+ "/assets/art/items/izzy-alianca-brasao-guerra.webp": {
+  "hash": "194725e278867b9040be44890edbdb60",
+  "size": 37328
+ },
+ "/assets/art/items/izzy-alianca-forte.webp": {
+  "hash": "302948fdb0cea8ffd1c02cf0a233d7c3",
+  "size": 28646
+ },
+ "/assets/art/items/izzy-bau-diamantes.webp": {
+  "hash": "1d73116ff0163097adff1411f2ba4381",
+  "size": 38838
+ },
+ "/assets/art/items/izzy-bau-ouro.webp": {
+  "hash": "0b36babe9b472d8385aba2b58df0f264",
+  "size": 41298
+ },
+ "/assets/art/items/izzy-item-acel-cura.webp": {
+  "hash": "6afee09a4d588a1915b4c3a030bd6c19",
+  "size": 22710
+ },
+ "/assets/art/items/izzy-item-acel-pesquisa.webp": {
+  "hash": "1189a36886d56ad77a836712903abf4f",
+  "size": 30426
+ },
+ "/assets/art/items/izzy-item-acel-treino.webp": {
+  "hash": "8b9d8c9b4f73802e26da46b4016c304d",
+  "size": 23312
+ },
+ "/assets/art/items/izzy-item-ataque.webp": {
+  "hash": "271b246fad988ac2a7226438a8986fa7",
+  "size": 38716
+ },
+ "/assets/art/items/izzy-item-construtor.webp": {
+  "hash": "3f0fe467f579d1ce035ce3814347dc1c",
+  "size": 30592
+ },
+ "/assets/art/items/izzy-item-cristal-guerra.webp": {
+  "hash": "412691a4fbe3744e10afc9556e70306f",
+  "size": 21898
+ },
+ "/assets/art/items/izzy-item-defesa.webp": {
+  "hash": "5bc559d744c3b9b69305cb4a783a8314",
+  "size": 34638
+ },
+ "/assets/art/items/izzy-item-estandarte-promocao.webp": {
+  "hash": "6daa59c6fe6cf0b05b136f1e07b53d4b",
+  "size": 21020
+ },
+ "/assets/art/items/izzy-item-exp-heroi.webp": {
+  "hash": "048b62970d4d143ff2ce8d35b2c45c24",
+  "size": 27792
+ },
+ "/assets/art/items/izzy-item-expansao.webp": {
+  "hash": "a82d8bd047ad3752454e68f5c827a225",
+  "size": 32434
+ },
+ "/assets/art/items/izzy-item-insignia-elite.webp": {
+  "hash": "c88bc83750d06d4faa8060d8370e8548",
+  "size": 35646
+ },
+ "/assets/art/items/izzy-item-moedas-ouro.webp": {
+  "hash": "ff69e4a21b5ec2741431dd350636c0c8",
+  "size": 30408
+ },
+ "/assets/art/items/izzy-item-pergaminho-evolucao.webp": {
+  "hash": "23cb15c08a9fa1a4c11b0049d8cbb136",
+  "size": 22678
+ },
+ "/assets/art/items/izzy-item-reconhecimento.webp": {
+  "hash": "d334adc387a877ebb8e0eb5f2e70ab9e",
+  "size": 29530
+ },
+ "/assets/art/items/izzy-item-recursos.webp": {
+  "hash": "08f894b6244d09fbd8fadcfa6f61f37c",
+  "size": 30282
+ },
+ "/assets/art/items/izzy-item-vip.webp": {
+  "hash": "94d66bc65ac6617ea7804c0cd3d1cd0c",
+  "size": 39246
+ },
+ "/assets/art/items/izzy-natal-arvore-real.webp": {
+  "hash": "dcf5c019005410403d0541c1ae045f4f",
+  "size": 29044
+ },
+ "/assets/art/items/izzy-natal-castelo-nevado.webp": {
+  "hash": "85d6d39df176d9edf1fdee7ee06c350d",
+  "size": 31318
+ },
+ "/assets/art/items/izzy-natal-presente-real.webp": {
+  "hash": "8af8a76672d802c756503a1bef7bb52b",
+  "size": 32486
+ },
+ "/assets/art/items/izzy-natal-rena-guerra.webp": {
+  "hash": "836885f4af5e1ae1da133d8bce3482ee",
+  "size": 26384
+ },
+ "/assets/art/items/izzy-premio-monstro-bau.webp": {
+  "hash": "86fd0b5e3776bf6d1b11f8f800c7ecac",
+  "size": 32872
+ },
+ "/assets/art/items/izzy-premio-monstro-escama.webp": {
+  "hash": "ee8d23272bcf918042ad11de3676c65d",
+  "size": 24510
+ },
+ "/assets/art/items/izzy-premio-monstro-presa.webp": {
+  "hash": "ff7efd08df9030029766ef45684ea8bd",
+  "size": 23904
+ },
+ "/assets/art/items/izzy-premio-monstro-trofeu.webp": {
+  "hash": "5d69d826a6065cd2e13895fed94bd9cf",
+  "size": 34606
+ },
+ "/scripts/skin-infernal-666.js": {
+  "hash": "110f253496cb000683779d845742a625",
+  "size": 8839
+ },
+ "/assets/art/pintado/castelos/apocalipse.webp": {
+  "hash": "273e11bcfe33646074037569cf3e76e9",
+  "size": 77868
+ },
+ "/assets/art/pintado/castelos/hidra-sete-coroas.webp": {
+  "hash": "abf04b8449ad525741a12de113af787d",
+  "size": 330892
+ },
+ "/scripts/castelo-dentro.js": {
+  "hash": "776db4ac9e844c297783e5e5188919cd",
+  "size": 20770
+ },
+ "/scripts/cena-jogo.js": {
+  "hash": "a211b35272731f5f30cc784d50b4d111",
+  "size": 39273
+ },
+ "/styles/castelo-dentro.css": {
+  "hash": "7c52f8d8387843084114ba6ea0600d9e",
+  "size": 13170
+ }
+}

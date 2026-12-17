@@ -1,6 +1,5 @@
 import {createEntityArtElement} from "./kingdom-2d-art-atlas.js";
-import {monsterPresentation} from "./monster-dragon-visual.js";
-import {focusMapMarker,tacticalHome,worldOverlayPoint,projectTacticalPoint,pointInMapSector} from "../world-map.js";
+import {focusMapMarker,tacticalHome,projectTacticalPoint,pointInMapSector} from "../world-map.js";
 // A seleção do bestiário usa o mesmo painel de formação das demais marchas.
 const root=document.getElementById("worldMonsterPreview");
 const list=document.getElementById("worldMonsterList");
@@ -10,28 +9,13 @@ const levelFilter=document.getElementById("worldMonsterLevel");
 const locate=document.getElementById("worldMonsterLocate");
 const readinessFilter=document.getElementById("worldMonsterReadiness");
 const MONSTER_KEYS=Object.freeze(["ash_wolf","iron_boar","frost_bear","marsh_wyrm","stone_golem","ember_drake"]);
-function monsterArt(monster){
- const key=typeof monster==="string"?monster:monster?.monster_key;
+const MONSTER_ART=Object.freeze({ash_wolf:["/assets/art/monstros/lobo-das-cinzas-nv1.webp","Lobo das Cinzas"],iron_boar:["/assets/art/monstros/javali-de-ferro-nv3.webp","Javali de Ferro"],frost_bear:["/assets/art/monstros/urso-da-geada-nv5.webp","Urso da Geada"],marsh_wyrm:["/assets/art/monstros/serpe-do-pantano-nv8.webp","Serpe do Pântano"],stone_golem:["/assets/art/monstros/guardiao-de-pedra-nv12.webp","Guardião de Pedra"],ember_drake:["/assets/art/folha-final/draco-das-brasas.webp","Draco das Brasas"]});
+function monsterArt(key){
+ const arte=MONSTER_ART[key];
+ if(arte){const img=document.createElement("img");img.src=arte[0];img.alt=arte[1];img.loading="lazy";img.className="monster-portrait";img.style.objectFit="cover";img.style.objectPosition="center 30%";img.style.borderRadius="8px";img.addEventListener("error",()=>{const svg=createEntityArtElement({kind:"symbol",src:"/assets/art/eldoria/monsters.svg#"+key,viewBox:"0 0 64 64"},document);svg.classList.add("monster-portrait");img.replaceWith(svg);},{once:true});return img;}
  if(!MONSTER_KEYS.includes(key))return element("span","◆");
- const fallback=()=>{
-  const svg=createEntityArtElement({kind:"symbol",src:"/assets/art/eldoria/monsters.svg#"+key,viewBox:"0 0 64 64"},document);
-  svg.classList.add("monster-portrait");
-  return svg;
- };
- // Pino e ficha usam o mesmo retrato pintado da apresentação (Lobo das
- // Cinzas próprio; demais famílias pelo retrato pintado da faixa/chefe,
- // rotulado na ficha). O símbolo SVG é só reserva se a imagem falhar.
- const art=monsterPresentation(typeof monster==="object"&&monster?monster:{monster_key:key,level:1}).art;
- if(!art)return fallback();
- const portrait=document.createElement("img");
- portrait.alt=""; // The marker and list already render name and level.
- portrait.className="monster-portrait";
- portrait.style.objectFit="contain";
- portrait.decoding="async";
- portrait.loading="lazy";
- portrait.addEventListener("error",()=>portrait.replaceWith(fallback()),{once:true});
- portrait.src=art;
- return portrait;
+ const svg=createEntityArtElement({kind:"symbol",src:"/assets/art/eldoria/monsters.svg#"+key,viewBox:"0 0 64 64"},document);
+ svg.classList.add("monster-portrait");return svg;
 }
 function token(){
  for(const key of ["localStorage","sessionStorage"]){
@@ -58,9 +42,7 @@ function visibleMonsters(){
   (levelFilter.value==="all"||levelFilter.value===String(monster.level))&&
   (!readinessFilter||readinessFilter.value==="all"||readinessFilter.value===monsterReadiness(monster,progress,combatEnabled)));
 }
-function syncMonsterModels(){window.__coiWorldMap3D?.setMonsters?.(visibleMonsters().flatMap(row=>{
- const at=worldOverlayPoint(row.x,row.z);return at?[{...row,...at}]:[];
-}));}
+function syncMonsterModels(){window.__coiWorldMap3D?.setMonsters?.(visibleMonsters());}
 function applyLevelFilter(){
  const visible=visibleMonsters();
  const ids=new Set(visible.map(monster=>String(monster.id)));
@@ -88,9 +70,7 @@ function applyLevelFilter(){
 }
 function projectPins(){
  for(const {button,monster} of pins.values()){
-  const at=worldOverlayPoint(monster.x,monster.z);
-  if(!at)continue;
-  const {x,z}=at;
+  const x=Number(monster.x),z=Number(monster.z);
   button.toggleAttribute("data-outside-sector",!pointInMapSector(x,z));
   const point=!mapHost?.classList.contains("map-3d-fallback")?window.__coiWorldMap3D?.projectPoint?.(x,z):null;
   const tactical=point?null:projectTacticalPoint(x,z);
@@ -109,15 +89,11 @@ function selectMonster(id,openFormation=false,emit=true){
 }
 function addPin(monster,id,hp){
  if(!map||!Number.isFinite(Number(monster.x))||!Number.isFinite(Number(monster.z)))return;
- const view=monsterPresentation(monster);
- const button=element("button");button.type="button";button.className="world-monster-pin "+view.rarityClass+(hp===0?" defeated":"");
+ const button=element("button");button.type="button";button.className="world-monster-pin"+(hp===0?" defeated":"");
  button.dataset.monsterId=id;
  const badge=element("small");badge.className="monster-readiness";
- const level=element("small","Nv. "+monster.level);level.className="monster-pin-level";
- const hpTrack=element("span");hpTrack.className="monster-pin-hp";hpTrack.setAttribute("aria-hidden","true");
- const hpFill=element("i");hpFill.style.width=view.hpPercent+"%";hpTrack.append(hpFill);
- button.append(monsterArt(monster),level,hpTrack,badge);
- button.title=view.name+" · Nv. "+monster.level+" · Vida "+view.hpPercentLabel+" · "+view.coordsLabel;
+ button.append(monsterArt(monster.monster_key),element("small","Nv. "+monster.level),badge);
+ button.title=monster.name+" · Nv. "+monster.level+" · "+hp+" PV";
  button.setAttribute("aria-label",button.title);button.setAttribute("aria-pressed","false");
  button.addEventListener("pointerdown",event=>event.stopPropagation());
  button.addEventListener("click",()=>selectMonster(id,true));
@@ -136,8 +112,7 @@ function monsterSearchRank(monster,progress,combatEnabled){
 locate.addEventListener("click",()=>{
  const available=visibleMonsters();
  const home=tacticalHome();
- const distance=row=>{const at=worldOverlayPoint(row.x,row.z);return at&&home?Math.hypot(at.x-home.x,at.z-home.z):Infinity;};
- const [monster]=available.sort((a,b)=>monsterSearchRank(a,progress,combatEnabled)-monsterSearchRank(b,progress,combatEnabled)||distance(a)-distance(b));
+ const [monster]=available.sort((a,b)=>monsterSearchRank(a,progress,combatEnabled)-monsterSearchRank(b,progress,combatEnabled)||Math.hypot(a.x-home.x,a.z-home.z)-Math.hypot(b.x-home.x,b.z-home.z));
  if(!monster)return;
  const id=String(monster.id);
  selectMonster(id);
@@ -199,52 +174,24 @@ async function refresh(){
   clearPins();list.replaceChildren();
   for(const monster of rows){
    const id=String(monster.id);
-   const view=monsterPresentation(monster);
-   const item=element("article");item.className="stat monster-record "+view.rarityClass;
-   const max=view.maxHp;
-   const hp=Math.max(0,Math.min(max,view.hp));
-   const stage=element("div");stage.className="monster-stage "+view.stageClass;
-   if(view.seal){const seal=element("span",view.seal);seal.className="monster-seal";stage.append(seal);}
-   const levelBadge=element("span","Nv. "+view.level);levelBadge.className="monster-level-badge";stage.append(levelBadge);
-   if(view.art){const img=element("img");img.className="monster-boss-art";img.src=view.art;img.alt=view.name;img.loading="lazy";img.decoding="async";img.addEventListener("error",()=>img.replaceWith(monsterArt(monster)),{once:true});stage.append(img);}else stage.append(monsterArt(monster));
-   const caption=element("div");caption.className="monster-stage-caption";
-   caption.append(element("strong",view.name),element("small",view.rarity+(view.element?" · "+view.element:"")));
-   stage.append(caption);item.append(stage);
-   const body=element("div");body.className="monster-body";
-   const readiness=element("span");readiness.className="monster-card-readiness";body.append(readiness);
-   const hpBox=element("div");hpBox.className="monster-hp";
-   const hpLabel=element("div");hpLabel.className="monster-hp-label";
-   hpLabel.append(element("span","Vida "+view.hpPercentLabel),element("span",hp.toLocaleString("pt-BR")+" / "+max.toLocaleString("pt-BR")+" PV"));
-   const hpTrack=element("div");hpTrack.className="monster-hp-track";hpTrack.setAttribute("role","progressbar");
-   hpTrack.setAttribute("aria-label","Vida de "+view.name);hpTrack.setAttribute("aria-valuemin","0");hpTrack.setAttribute("aria-valuemax","100");
-   hpTrack.setAttribute("aria-valuenow",String(Math.round(view.hpPercent)));
-   const hpFill=element("div");hpFill.className="monster-hp-fill";hpFill.style.width=view.hpPercent+"%";hpTrack.append(hpFill);
-   hpBox.append(hpLabel,hpTrack);body.append(hpBox);
-   const meta=element("span",(view.habitat?view.habitat+" · ":"")+view.coordsLabel+" · "+view.artNote);meta.className="monster-meta";body.append(meta);
-   if(view.rewardLines.length){
-    const rewards=element("div");rewards.className="monster-rewards";
-    for(const line of view.rewardLines){const chip=element("span",line.text);chip.className="monster-reward";rewards.append(chip);}
-    body.append(rewards);
-    const note=element("span",view.rewardNote);note.className="monster-reward-note";body.append(note);
-   }
-   if(view.prize){
-    const prize=element("div");prize.className="monster-prize";
-    const prizeArt=element("img");prizeArt.src=view.prize.art;prizeArt.alt=view.prize.name;prizeArt.loading="lazy";prizeArt.decoding="async";
-    const prizeText=element("span");
-    prizeText.append(element("strong",view.prize.name),element("small",view.prize.note));
-    prize.append(prizeArt,prizeText);body.append(prize);
-   }
-   body.append(element("span",hp>0?"Criatura ativa":"Reaparece às "+new Date(monster.respawn_at*1000).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})));
+   const item=element("article");item.className="stat";
+   const max=Math.max(1,Number(monster.max_hp)||1);
+   const hp=Math.max(0,Math.min(max,Number(monster.hp)||0));
+   const heading=element("b");heading.className="monster-heading";heading.append(monsterArt(monster.monster_key),element("span",monster.name+" · Nv. "+monster.level));item.append(heading);
+   const readiness=element("span");readiness.className="monster-card-readiness";item.append(readiness);
+   const meter=element("progress");meter.max=max;meter.value=hp;meter.setAttribute("aria-label","Vida de "+monster.name);
+   item.append(meter,element("span",hp+" / "+max+" PV · X "+monster.x+" / Z "+monster.z));
+   item.append(element("span",hp>0?"Criatura ativa":"Reaparece às "+new Date(monster.respawn_at*1000).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})));
    if(progress){
     const cost=progress.energyCosts?.[monster.level];
     const locked=Number(monster.level)>Number(progress.unlockedLevel);
     const costLabel=Number.isFinite(cost)?"Custo previsto: "+cost+" energia":"Custo indisponível";
-    body.append(element("span",locked?"Nível bloqueado · derrote o anterior":costLabel+(hp>0&&Number.isFinite(cost)&&progress.energy<cost?" · Energia insuficiente":"")));
+    item.append(element("span",locked?"Nível bloqueado · derrote o anterior":costLabel+(hp>0&&Number.isFinite(cost)&&progress.energy<cost?" · Energia insuficiente":"")));
    }
    const button=element("button","Ver expedição");button.type="button";button.className="secondary";
    button.dataset.monsterId=id;
    button.addEventListener("click",()=>selectMonster(id,true));
-   body.append(button);item.append(body);list.append(item);cards.set(id,item);addPin(monster,id,hp);
+   item.append(button);list.append(item);cards.set(id,item);addPin(monster,id,hp);
   }
   const previousLevel=levelFilter.value;
   const levels=[...new Set(rows.map(monster=>monster.level))].sort((a,b)=>a-b);
@@ -286,4 +233,4 @@ window.addEventListener("storage",event=>{
 });
 void refresh();
 
-window.addEventListener("coi:tactical-bounds-changed",()=>{projectPins();syncMonsterModels();});
+window.addEventListener("coi:tactical-bounds-changed",projectPins);

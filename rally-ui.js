@@ -1,8 +1,7 @@
 import {worldResourceArt} from "./scripts/kingdom-2d-art-atlas.js";
 import {createServerClock} from "./scripts/march-visual-path.js";
-import {worldPollInterval} from "./scripts/world-state-refresh.js";
 import {visibleResourceMarkerIds} from "./world-map-viewport.js";
-import {clearMarchFormation, focusMapMarker, focusMarchFormation, getMarchFormation, setResourceExpedition, tacticalHome, worldOverlayPoint, projectTacticalPoint, pointInMapSector} from "./world-map.js";
+import {clearMarchFormation, focusMapMarker, focusMarchFormation, getMarchFormation, setResourceExpedition, tacticalHome, projectTacticalPoint, pointInMapSector} from "./world-map.js";
 const $=id=>document.getElementById(id);
 function readRallySession() {
  let readable=false;
@@ -21,7 +20,7 @@ const NODE_TYPES={
  quarry:{icon:"🪨",name:"Pedreira",resource:"Pedra"}
 };
 let nodes=[],rallies=[],inAlliance=false,collectReturnEnabled=false,selectedNodeId=null,busy=false,refreshing=null,lastMapNodes="";
-let rallySnapshotFresh=false,individualExpeditions=false,expeditionDispatchEnabled=false,legacyGatherClosed=false;
+let rallySnapshotFresh=false,individualExpeditions=false,expeditionDispatchEnabled=false;
 let pendingExpedition=null;
 function make(tag,className,text){
  const el=document.createElement(tag);
@@ -208,7 +207,7 @@ function renderNodeList(){
   if(node.is_mine){
    const amount=collectableNodeAmount(node);
    card.append(make("p","resource-node-yield",amount>0?"Coleta estimada: "+fmt(amount)+" "+type.resource.toLowerCase():nodeReadyLabel(node)));
-   if(!legacyGatherClosed)addAction(actions,"Coletar",()=>runNodeAction("collect",node),busy||!rallySnapshotFresh||amount<1);
+   addAction(actions,"Coletar",()=>runNodeAction("collect",node),busy||!rallySnapshotFresh||amount<1);
    if(collectReturnEnabled)addAction(actions,"Coletar e retornar",()=>runNodeAction("collect-return",node),busy||!rallySnapshotFresh||amount<1||Boolean(node.reserved_by_rally));
    addAction(actions,"Recolher tropas",()=>runNodeAction("recall",node),busy||!rallySnapshotFresh||Boolean(node.reserved_by_rally));
   }else if(node.occupied_by){
@@ -316,9 +315,7 @@ function projectResourceNodes(){
  const map=$("mapContent"),host=$("worldMap");
  if(!map)return;
  for(const button of map.querySelectorAll(".resource-node-pin")){
-  const at=worldOverlayPoint(button.dataset.mapX,button.dataset.mapZ);
-  if(!at)continue;
-  const {x,z}=at;
+  const x=Number(button.dataset.mapX),z=Number(button.dataset.mapZ);
   button.toggleAttribute("data-outside-sector",!pointInMapSector(x,z));
   const point=!host?.classList.contains("map-3d-fallback")?window.__coiWorldMap3D?.projectPoint?.(x,z):null;
   const tactical=point?null:projectTacticalPoint(x,z);
@@ -383,8 +380,7 @@ function rankResourceNode(node){
 }
 function compareResourceNodes(a,b){
  const home=tacticalHome();
- const distance=node=>{const at=worldOverlayPoint(node.map_x,node.map_y);return at&&home?Math.hypot(at.x-home.x,at.z-home.z):Infinity;};
- return rankResourceNode(a)-rankResourceNode(b)||distance(a)-distance(b);
+ return rankResourceNode(a)-rankResourceNode(b)||Math.hypot(a.map_x-home.x,a.map_y-home.z)-Math.hypot(b.map_x-home.x,b.map_y-home.z);
 }
 $("resourceMapLocate")?.addEventListener("click",()=>{
  const candidates=filteredNodes().sort(compareResourceNodes);
@@ -460,7 +456,6 @@ async function loadRallyState(successMessage){
   collectReturnEnabled=data.collect_return_enabled===true;
   individualExpeditions=data.individual_expeditions===true;
   expeditionDispatchEnabled=data.expedition_dispatch_enabled===true;
-  legacyGatherClosed=data.legacy_gather_closed===true;
   rallySnapshotFresh=true;
   if(selectedNodeId&&!filteredNodes().some(node=>node.id===selectedNodeId))selectNode(null);
   renderMapNodes();renderNodeList();renderRallies();
@@ -471,7 +466,7 @@ async function loadRallyState(successMessage){
   if(readRallySession().token!==token)return;
   rallySnapshotFresh=false;
   if(error.status===401||error.status===403){
-   nodes=[];rallies=[];inAlliance=false;collectReturnEnabled=false;individualExpeditions=false;expeditionDispatchEnabled=false;legacyGatherClosed=false;pendingExpedition=null;
+   nodes=[];rallies=[];inAlliance=false;collectReturnEnabled=false;individualExpeditions=false;expeditionDispatchEnabled=false;pendingExpedition=null;
    updateResourceLevels();
    if(selectedNodeId)selectNode(null);
    renderMapNodes();
@@ -486,7 +481,7 @@ function init(){
   :"Entre no seu reino para acessar a guerra.",true);return;}
  $("rallyFormation")?.addEventListener("click",focusMarchFormation);
  refresh();
- window.setInterval(()=>{if(!document.hidden&&!busy&&navigator.onLine!==false)refresh();},worldPollInterval(12000,3000));
+ window.setInterval(()=>{if(!document.hidden&&!busy)refresh();},12000);
  window.setInterval(()=>{if(!document.hidden)updateRallyTimers();},1000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!busy)refresh();});
  window.addEventListener("coi:refresh-resource-nodes",()=>{if(!document.hidden&&!busy)refresh();});

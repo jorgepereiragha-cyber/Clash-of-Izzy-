@@ -5,7 +5,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Guarda de Corvos",
     "motto": "Defender primeiro",
     "aura": "aura-eldoria-01",
-    "name": "Brann Corvapedra",
+    "name": "Alexandre",
     "type": "infantaria",
     "rarity": "white",
     "portrait": "eldoria-white-01"
@@ -15,7 +15,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Campos Rosados",
     "motto": "Avançar com honra",
     "aura": "aura-eldoria-02",
-    "name": "Ina Rosaforte",
+    "name": "Joana d'Arc",
     "type": "cavalaria",
     "rarity": "white",
     "portrait": "eldoria-white-02"
@@ -25,7 +25,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Mata do Ouro",
     "motto": "Cada folha é sinal",
     "aura": "aura-eldoria-03",
-    "name": "Taren Bosquedouro",
+    "name": "Ramsés II",
     "type": "arqueiro",
     "rarity": "white",
     "portrait": "eldoria-white-03"
@@ -35,7 +35,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Vale do Cedro",
     "motto": "A vida persiste",
     "aura": "aura-eldoria-04",
-    "name": "Milla Valtim",
+    "name": "Saladino",
     "type": "suporte",
     "rarity": "white",
     "portrait": "eldoria-white-04"
@@ -45,7 +45,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Círculo de Gelo",
     "motto": "A muralha resiste",
     "aura": "aura-eldoria-05",
-    "name": "Orin Pedrafria",
+    "name": "Leônidas",
     "type": "infantaria",
     "rarity": "white",
     "portrait": "eldoria-white-05"
@@ -55,7 +55,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Planícies Claras",
     "motto": "O caminho é nosso",
     "aura": "aura-eldoria-06",
-    "name": "Sela Campolume",
+    "name": "Júlio César",
     "type": "cavalaria",
     "rarity": "white",
     "portrait": "eldoria-white-06"
@@ -65,7 +65,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Torres do Poente",
     "motto": "A flecha se lembra",
     "aura": "aura-eldoria-07",
-    "name": "Fenric Arcoledo",
+    "name": "Cleópatra",
     "type": "arqueiro",
     "rarity": "white",
     "portrait": "eldoria-white-07"
@@ -75,7 +75,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Círculo Âmbar",
     "motto": "Curar é resistir",
     "aura": "aura-eldoria-08",
-    "name": "Nara Ambravia",
+    "name": "Guilherme",
     "type": "suporte",
     "rarity": "white",
     "portrait": "eldoria-white-08"
@@ -85,7 +85,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Ponte da Aurora",
     "motto": "Passagem segura",
     "aura": "aura-eldoria-09",
-    "name": "Alden Ponteluz",
+    "name": "Attila",
     "type": "infantaria",
     "rarity": "white",
     "portrait": "eldoria-white-09"
@@ -95,7 +95,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Forte do Trigo",
     "motto": "Uma vida por vez",
     "aura": "aura-eldoria-10",
-    "name": "Tessa Grangarda",
+    "name": "Genghis Khan",
     "type": "cavalaria",
     "rarity": "white",
     "portrait": "eldoria-white-10"
@@ -105,7 +105,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Montes Vinhedos",
     "motto": "Toda casa é reino",
     "aura": "aura-eldoria-11",
-    "name": "Rurik Vinhamar",
+    "name": "Oda Nobunaga",
     "type": "infantaria",
     "rarity": "white",
     "portrait": "eldoria-white-11"
@@ -115,7 +115,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Bosque dos Corvos",
     "motto": "O sol ainda brilha",
     "aura": "aura-eldoria-12",
-    "name": "Elin Corvassol",
+    "name": "Sun Tzu",
     "type": "arqueiro",
     "rarity": "white",
     "portrait": "eldoria-white-12"
@@ -125,7 +125,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Campos da Colheita",
     "motto": "Nenhuma vila cai",
     "aura": "aura-eldoria-13",
-    "name": "Ciro Palhaforte",
+    "name": "Budica",
     "type": "infantaria",
     "rarity": "white",
     "portrait": "eldoria-white-13"
@@ -135,7 +135,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Fontes do Cristal",
     "motto": "A paz se protege",
     "aura": "aura-eldoria-14",
-    "name": "Vina Cristalina",
+    "name": "Charlemagne",
     "type": "suporte",
     "rarity": "white",
     "portrait": "eldoria-white-14"
@@ -145,7 +145,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Muralha Boreal",
     "motto": "Ao norte não cedemos",
     "aura": "aura-eldoria-15",
-    "name": "Ivar Ferronévoa",
+    "name": "Cid",
     "type": "infantaria",
     "rarity": "blue",
     "portrait": "eldoria-blue-15"
@@ -155,7 +155,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Torre do Vento",
     "motto": "O céu informa",
     "aura": "aura-eldoria-16",
-    "name": "Lyss Tecevento",
+    "name": "Ragnar",
     "type": "arqueiro",
     "rarity": "blue",
     "portrait": "eldoria-blue-16"
@@ -165,7 +165,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Faróis Altos",
     "motto": "Eu vejo a passagem",
     "aura": "aura-eldoria-17",
-    "name": "Corvin Lumealto",
+    "name": "Livia",
     "type": "cavalaria",
     "rarity": "blue",
     "portrait": "eldoria-blue-17"
@@ -175,7 +175,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Forjas de Arven",
     "motto": "Meu aço não falha",
     "aura": "aura-eldoria-18",
-    "name": "Adria Talhapedra",
+    "name": "Arthur",
     "type": "infantaria",
     "rarity": "blue",
     "portrait": "eldoria-blue-18"
@@ -185,7 +185,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Cordilheira Vhal",
     "motto": "Fogo com disciplina",
     "aura": "aura-eldoria-19",
-    "name": "Beren Escamaluz",
+    "name": "Lancelot",
     "type": "cavalaria",
     "rarity": "blue",
     "portrait": "eldoria-blue-19"
@@ -195,7 +195,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Costa das Âncoras",
     "motto": "A maré avisa",
     "aura": "aura-eldoria-20",
-    "name": "Veyla Marebrava",
+    "name": "Merlin",
     "type": "arqueiro",
     "rarity": "blue",
     "portrait": "eldoria-blue-20"
@@ -205,7 +205,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Estradas Rubras",
     "motto": "Nenhum viajante só",
     "aura": "aura-eldoria-21",
-    "name": "Garric Ventroura",
+    "name": "Mushashi",
     "type": "infantaria",
     "rarity": "blue",
     "portrait": "eldoria-blue-21"
@@ -215,7 +215,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Prado Estelar",
     "motto": "Magia para todos",
     "aura": "aura-eldoria-22",
-    "name": "Isen Roscaelo",
+    "name": "Mughal",
     "type": "suporte",
     "rarity": "blue",
     "portrait": "eldoria-blue-22"
@@ -225,7 +225,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Jardins Cinzentos",
     "motto": "Luz após a cinza",
     "aura": "aura-eldoria-23",
-    "name": "Selene Cinderval",
+    "name": "Cyrus",
     "type": "suporte",
     "rarity": "blue",
     "portrait": "eldoria-blue-23"
@@ -235,7 +235,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Mar da Bruma",
     "motto": "Luto pelo futuro",
     "aura": "aura-eldoria-24",
-    "name": "Tork Brumamar",
+    "name": "Xerxes",
     "type": "cavalaria",
     "rarity": "blue",
     "portrait": "eldoria-blue-24"
@@ -245,7 +245,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Rio das Safiras",
     "motto": "A corrente ensina",
     "aura": "aura-eldoria-25",
-    "name": "Naia Cristalflo",
+    "name": "Hannibal",
     "type": "arqueiro",
     "rarity": "blue",
     "portrait": "eldoria-blue-25"
@@ -255,7 +255,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Mirante das Runas",
     "motto": "Cada marca é aviso",
     "aura": "aura-eldoria-26",
-    "name": "Aeron Falcorruna",
+    "name": "Scipio",
     "type": "arqueiro",
     "rarity": "blue",
     "portrait": "eldoria-blue-26"
@@ -265,7 +265,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Santuário Vesper",
     "motto": "A noite é caminho",
     "aura": "aura-eldoria-27",
-    "name": "Livra Vesper",
+    "name": "Marco Polo",
     "type": "suporte",
     "rarity": "blue",
     "portrait": "eldoria-blue-27"
@@ -275,7 +275,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Fortaleza Alada",
     "motto": "A distância obedece",
     "aura": "aura-eldoria-28",
-    "name": "Eldrin Setearcos",
+    "name": "Ibn Battuta",
     "type": "arqueiro",
     "rarity": "purple",
     "portrait": "eldoria-purple-28"
@@ -285,7 +285,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Vale Celeste",
     "motto": "Que o céu responda",
     "aura": "aura-eldoria-29",
-    "name": "Aelira Valnox",
+    "name": "Zhuge Liang",
     "type": "suporte",
     "rarity": "purple",
     "portrait": "eldoria-purple-29"
@@ -295,7 +295,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Coração da Montanha",
     "motto": "Forjamos o amanhã",
     "aura": "aura-eldoria-30",
-    "name": "Vardek Solferro",
+    "name": "Motoyasu",
     "type": "infantaria",
     "rarity": "purple",
     "portrait": "eldoria-purple-30"
@@ -305,7 +305,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Escarpas dos Dragões",
     "motto": "Voamos em união",
     "aura": "aura-eldoria-31",
-    "name": "Sylena Dragonave",
+    "name": "Sigurd",
     "type": "cavalaria",
     "rarity": "purple",
     "portrait": "eldoria-purple-31"
@@ -315,7 +315,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Trono do Estuário",
     "motto": "A água sustenta",
     "aura": "aura-eldoria-32",
-    "name": "Draven Corsal",
+    "name": "Beowulf",
     "type": "infantaria",
     "rarity": "purple",
     "portrait": "eldoria-purple-32"
@@ -325,7 +325,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Biblioteca da Aurora",
     "motto": "Conhecer é defender",
     "aura": "aura-eldoria-33",
-    "name": "Miren Aureliar",
+    "name": "Roland",
     "type": "suporte",
     "rarity": "purple",
     "portrait": "eldoria-purple-33"
@@ -335,7 +335,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Patrulha Celeste",
     "motto": "Vejo antes da aurora",
     "aura": "aura-eldoria-34",
-    "name": "Keldra Pratocéu",
+    "name": "Boadicea",
     "type": "arqueiro",
     "rarity": "purple",
     "portrait": "eldoria-purple-34"
@@ -345,7 +345,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Portões Rúnicos",
     "motto": "A ordem protege",
     "aura": "aura-eldoria-35",
-    "name": "Eryon Coraçãoruna",
+    "name": "Zenodia",
     "type": "infantaria",
     "rarity": "purple",
     "portrait": "eldoria-purple-35"
@@ -355,17 +355,17 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Fonte da Montanha",
     "motto": "A memória cura",
     "aura": "aura-eldoria-36",
-    "name": "Thalia Neromanto",
+    "name": "Tomoe Gozen",
     "type": "suporte",
     "rarity": "purple",
     "portrait": "eldoria-purple-36"
   },
   {
     "key": "eldoria_gold_37",
-    "faction": "Coroa Real",
+    "faction": "Coroa de Clash of Izzy",
     "motto": "A luz nos une",
     "aura": "aura-eldoria-37",
-    "name": "Aurelion Auriforte",
+    "name": "Harald",
     "type": "infantaria",
     "rarity": "gold",
     "portrait": "eldoria-gold-37"
@@ -375,7 +375,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Templo Radiante",
     "motto": "O sol pertence a todos",
     "aura": "aura-eldoria-38",
-    "name": "Zerya Coroasolar",
+    "name": "Balduíno IV",
     "type": "suporte",
     "rarity": "gold",
     "portrait": "eldoria-gold-38"
@@ -385,7 +385,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Trono Astral",
     "motto": "Meu aço é promessa",
     "aura": "aura-eldoria-39",
-    "name": "Vhaldrin Espadaestelar",
+    "name": "Richard I",
     "type": "infantaria",
     "rarity": "gold",
     "portrait": "eldoria-gold-39"
@@ -395,7 +395,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Jardim Celeste",
     "motto": "Todo horizonte chama",
     "aura": "aura-eldoria-40",
-    "name": "Iskaria Alvorada",
+    "name": "Vlad Dracula",
     "type": "arqueiro",
     "rarity": "gold",
     "portrait": "eldoria-gold-40"
@@ -405,7 +405,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Estepes Reais",
     "motto": "A honra guia",
     "aura": "aura-eldoria-41",
-    "name": "Tyren Valcar",
+    "name": "Ivan",
     "type": "cavalaria",
     "rarity": "gold",
     "portrait": "eldoria-gold-41"
@@ -415,7 +415,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Ninho das Chamas",
     "motto": "Renascer é vencer",
     "aura": "aura-eldoria-42",
-    "name": "Maeritha Fênixmar",
+    "name": "João de Arco",
     "type": "suporte",
     "rarity": "gold",
     "portrait": "eldoria-gold-42"
@@ -425,7 +425,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Salões Radiantes",
     "motto": "Vigio o infinito",
     "aura": "aura-eldoria-43",
-    "name": "Caldor Lendaurora",
+    "name": "Alfred",
     "type": "infantaria",
     "rarity": "gold",
     "portrait": "eldoria-gold-43"
@@ -435,7 +435,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Observatório Solar",
     "motto": "A visão é eterna",
     "aura": "aura-eldoria-44",
-    "name": "Lysandra Coronalume",
+    "name": "Wu Zetian",
     "type": "arqueiro",
     "rarity": "gold",
     "portrait": "eldoria-gold-44"
@@ -445,7 +445,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Céu das Torres",
     "motto": "O trovão é justiça",
     "aura": "aura-eldoria-45",
-    "name": "Fenrion Tormenta",
+    "name": "Hattori Hanzo",
     "type": "cavalaria",
     "rarity": "gold",
     "portrait": "eldoria-gold-45"
@@ -455,7 +455,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Palácio dos Ventos",
     "motto": "Nenhuma estrela cai",
     "aura": "aura-eldoria-46",
-    "name": "Orarya Tronoalto",
+    "name": "Montezuma",
     "type": "suporte",
     "rarity": "gold",
     "portrait": "eldoria-gold-46"
@@ -465,7 +465,7 @@ const EXPANSION_DATA = Object.freeze([
     "faction": "Jardins Eternos",
     "motto": "Florescemos em guerra",
     "aura": "aura-eldoria-47",
-    "name": "Saryndra Infinitaflor",
+    "name": "Pachacuti",
     "type": "suporte",
     "rarity": "gold",
     "portrait": "eldoria-gold-47"
@@ -474,12 +474,11 @@ const EXPANSION_DATA = Object.freeze([
 const HERO_METADATA=Object.freeze([
   {
     "key": "eldoria_white_01",
-    "name": "Brann Corvapedra",
+    "name": "Alexandre",
     "title": "Escudo de Vento",
     "rarity": "white",
     "type": "infantaria",
     "portrait": "eldoria-white-01",
-    "portrait_webp": "/assets/art/heroes/izzy-brann-corvapedra.webp",
     "stats": {
       "hp": 775,
       "attack": 127,
@@ -487,17 +486,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 37
     },
     "skill": "Dom de Guarda de Corvos",
-    "skillDesc": "Dom de Guarda de Corvos: Brann Corvapedra firma a linha de frente em Guarda de Corvos. A infantaria aliada ganha +3.7% de defesa enquanto Brann Corvapedra estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Guarda de Corvos",
     "skillPower": 1.42
   },
   {
     "key": "eldoria_white_02",
-    "name": "Ina Rosaforte",
+    "name": "Joana d'Arc",
     "title": "Lança da Colina",
     "rarity": "white",
     "type": "cavalaria",
     "portrait": "eldoria-white-02",
-    "portrait_webp": "/assets/art/heroes/izzy-ina-rosaforte.webp",
     "stats": {
       "hp": 780,
       "attack": 179,
@@ -505,17 +503,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 58
     },
     "skill": "Dom de Campos Rosados",
-    "skillDesc": "Ina Rosaforte invoca Dom de Campos Rosados: A cavalaria aliada ganha +2.8% de ataque nas marchas lideradas por Ina Rosaforte.",
+    "skillDesc": "Comando de cavalaria na defesa de Campos Rosados",
     "skillPower": 1.54
   },
   {
     "key": "eldoria_white_03",
-    "name": "Taren Bosquedouro",
+    "name": "Ramsés II",
     "title": "Vigia da Fronteira",
     "rarity": "white",
     "type": "arqueiro",
     "portrait": "eldoria-white-03",
-    "portrait_webp": "/assets/art/heroes/izzy-taren-bosquedouro.webp",
     "stats": {
       "hp": 705,
       "attack": 221,
@@ -523,17 +520,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 51
     },
     "skill": "Dom de Mata do Ouro",
-    "skillDesc": "O dom de Mata do Ouro pertence a Taren Bosquedouro. Os arqueiros aliados ganham +4.8% de chance crítica sob o comando de Taren Bosquedouro.",
+    "skillDesc": "Comando de arqueiro na defesa de Mata do Ouro",
     "skillPower": 1.66
   },
   {
     "key": "eldoria_white_04",
-    "name": "Milla Valtim",
+    "name": "Saladino",
     "title": "Tecelã de Curativos",
     "rarity": "white",
     "type": "suporte",
     "portrait": "eldoria-white-04",
-    "portrait_webp": "/assets/art/heroes/izzy-milla-valtim.webp",
     "stats": {
       "hp": 890,
       "attack": 133,
@@ -541,17 +537,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 45
     },
     "skill": "Dom de Vale do Cedro",
-    "skillDesc": "Milla Valtim sustenta os aliados em Vale do Cedro: Milla Valtim restaura 4.1% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Vale do Cedro",
     "skillPower": 1.78
   },
   {
     "key": "eldoria_white_05",
-    "name": "Orin Pedrafria",
+    "name": "Leônidas",
     "title": "Escudeiro das Rochas",
     "rarity": "white",
     "type": "infantaria",
     "portrait": "eldoria-white-05",
-    "portrait_webp": "/assets/art/heroes/izzy-orin-pedrafria.webp",
     "stats": {
       "hp": 710,
       "attack": 175,
@@ -559,17 +554,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 41
     },
     "skill": "Dom de Círculo de Gelo",
-    "skillDesc": "Orin Pedrafria firma a linha de frente em Círculo de Gelo: A infantaria aliada ganha +4.5% de defesa enquanto Orin Pedrafria estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Círculo de Gelo",
     "skillPower": 1.9
   },
   {
     "key": "eldoria_white_06",
-    "name": "Sela Campolume",
+    "name": "Júlio César",
     "title": "Cavaleira das Campinas",
     "rarity": "white",
     "type": "cavalaria",
     "portrait": "eldoria-white-06",
-    "portrait_webp": "/assets/art/heroes/izzy-sela-campolume.webp",
     "stats": {
       "hp": 715,
       "attack": 227,
@@ -577,17 +571,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 56
     },
     "skill": "Dom de Planícies Claras",
-    "skillDesc": "Sela Campolume invoca Dom de Planícies Claras: A cavalaria aliada ganha +3.4% de ataque nas marchas lideradas por Sela Campolume.",
+    "skillDesc": "Comando de cavalaria na defesa de Planícies Claras",
     "skillPower": 1.3
   },
   {
     "key": "eldoria_white_07",
-    "name": "Fenric Arcoledo",
+    "name": "Cleópatra",
     "title": "Arco do Poente",
     "rarity": "white",
     "type": "arqueiro",
     "portrait": "eldoria-white-07",
-    "portrait_webp": "/assets/art/heroes/izzy-fenric-arcoledo.webp",
     "stats": {
       "hp": 640,
       "attack": 185,
@@ -595,17 +588,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 49
     },
     "skill": "Dom de Torres do Poente",
-    "skillDesc": "Em Torres do Poente, Fenric Arcoledo usa Dom de Torres do Poente — Os arqueiros aliados ganham +2.6% de chance crítica sob o comando de Fenric Arcoledo.",
+    "skillDesc": "Comando de arqueiro na defesa de Torres do Poente",
     "skillPower": 1.42
   },
   {
     "key": "eldoria_white_08",
-    "name": "Nara Ambravia",
+    "name": "Guilherme",
     "title": "Guardião do Bálsamo",
     "rarity": "white",
     "type": "suporte",
     "portrait": "eldoria-white-08",
-    "portrait_webp": "/assets/art/heroes/izzy-nara-ambravia.webp",
     "stats": {
       "hp": 825,
       "attack": 97,
@@ -613,17 +605,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 43
     },
     "skill": "Dom de Círculo Âmbar",
-    "skillDesc": "Sob Dom de Círculo Âmbar, Nara Ambravia sustenta os aliados — Nara Ambravia restaura 2.5% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Círculo Âmbar",
     "skillPower": 1.54
   },
   {
     "key": "eldoria_white_09",
-    "name": "Alden Ponteluz",
+    "name": "Attila",
     "title": "Defensor da Ponte",
     "rarity": "white",
     "type": "infantaria",
     "portrait": "eldoria-white-09",
-    "portrait_webp": "/assets/art/heroes/izzy-alden-ponteluz.webp",
     "stats": {
       "hp": 970,
       "attack": 139,
@@ -631,17 +622,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 39
     },
     "skill": "Dom de Ponte da Aurora",
-    "skillDesc": "Dom de Ponte da Aurora: Alden Ponteluz firma a linha de frente em Ponte da Aurora. A infantaria aliada ganha +3.9% de defesa enquanto Alden Ponteluz estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Ponte da Aurora",
     "skillPower": 1.66
   },
   {
     "key": "eldoria_white_10",
-    "name": "Tessa Grangarda",
+    "name": "Genghis Khan",
     "title": "Lança da Guarda",
     "rarity": "white",
     "type": "cavalaria",
     "portrait": "eldoria-white-10",
-    "portrait_webp": "/assets/art/heroes/izzy-tessa-grangarda.webp",
     "stats": {
       "hp": 650,
       "attack": 191,
@@ -649,17 +639,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 60
     },
     "skill": "Dom de Forte do Trigo",
-    "skillDesc": "Em Forte do Trigo, Tessa Grangarda usa Dom de Forte do Trigo — A cavalaria aliada ganha +3.8% de ataque nas marchas lideradas por Tessa Grangarda.",
+    "skillDesc": "Comando de cavalaria na defesa de Forte do Trigo",
     "skillPower": 1.78
   },
   {
     "key": "eldoria_white_11",
-    "name": "Rurik Vinhamar",
+    "name": "Oda Nobunaga",
     "title": "Sentinela do Vinhedo",
     "rarity": "white",
     "type": "infantaria",
     "portrait": "eldoria-white-11",
-    "portrait_webp": "/assets/art/heroes/izzy-rurik-vinhamar.webp",
     "stats": {
       "hp": 775,
       "attack": 163,
@@ -667,17 +656,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 41
     },
     "skill": "Dom de Montes Vinhedos",
-    "skillDesc": "Rurik Vinhamar invoca Dom de Montes Vinhedos: A infantaria aliada ganha +4.5% de defesa enquanto Rurik Vinhamar estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Montes Vinhedos",
     "skillPower": 1.9
   },
   {
     "key": "eldoria_white_12",
-    "name": "Elin Corvassol",
+    "name": "Sun Tzu",
     "title": "Arqueira do Sol Baixo",
     "rarity": "white",
     "type": "arqueiro",
     "portrait": "eldoria-white-12",
-    "portrait_webp": "/assets/art/heroes/izzy-elin-corvassol.webp",
     "stats": {
       "hp": 640,
       "attack": 245,
@@ -685,17 +673,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 48
     },
     "skill": "Dom de Bosque dos Corvos",
-    "skillDesc": "Em Bosque dos Corvos, Elin Corvassol usa Dom de Bosque dos Corvos — Os arqueiros aliados ganham +3.2% de chance crítica sob o comando de Elin Corvassol.",
+    "skillDesc": "Comando de arqueiro na defesa de Bosque dos Corvos",
     "skillPower": 1.3
   },
   {
     "key": "eldoria_white_13",
-    "name": "Ciro Palhaforte",
+    "name": "Budica",
     "title": "Escudo da Colheita",
     "rarity": "white",
     "type": "infantaria",
     "portrait": "eldoria-white-13",
-    "portrait_webp": "/assets/art/heroes/izzy-ciro-palhaforte.webp",
     "stats": {
       "hp": 905,
       "attack": 187,
@@ -703,17 +690,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 37
     },
     "skill": "Dom de Campos da Colheita",
-    "skillDesc": "O dom de Campos da Colheita pertence a Ciro Palhaforte. A infantaria aliada ganha +2.9% de defesa enquanto Ciro Palhaforte estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Campos da Colheita",
     "skillPower": 1.42
   },
   {
     "key": "eldoria_white_14",
-    "name": "Vina Cristalina",
+    "name": "Charlemagne",
     "title": "Voz das Fontes",
     "rarity": "white",
     "type": "suporte",
     "portrait": "eldoria-white-14",
-    "portrait_webp": "/assets/art/heroes/izzy-vina-cristalina.webp",
     "stats": {
       "hp": 890,
       "attack": 85,
@@ -721,17 +707,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 43
     },
     "skill": "Dom de Fontes do Cristal",
-    "skillDesc": "Vina Cristalina sustenta os aliados em Fontes do Cristal: Vina Cristalina restaura 2.5% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Fontes do Cristal",
     "skillPower": 1.54
   },
   {
     "key": "eldoria_blue_15",
-    "name": "Ivar Ferronévoa",
+    "name": "Cid",
     "title": "Capitão do Norte",
     "rarity": "blue",
     "type": "infantaria",
     "portrait": "eldoria-blue-15",
-    "portrait_webp": "/assets/art/heroes/izzy-ivar-ferronevoa.webp",
     "stats": {
       "hp": 1720,
       "attack": 267,
@@ -739,17 +724,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 48
     },
     "skill": "Dom de Muralha Boreal",
-    "skillDesc": "Dom de Muralha Boreal: Ivar Ferronévoa firma a linha de frente em Muralha Boreal. A infantaria aliada ganha +6.4% de defesa enquanto Ivar Ferronévoa estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Muralha Boreal",
     "skillPower": 2.66
   },
   {
     "key": "eldoria_blue_16",
-    "name": "Lyss Tecevento",
+    "name": "Ragnar",
     "title": "Mestra das Brisas",
     "rarity": "blue",
     "type": "arqueiro",
     "portrait": "eldoria-blue-16",
-    "portrait_webp": "/assets/art/heroes/izzy-lyss-tecevento.webp",
     "stats": {
       "hp": 1585,
       "attack": 349,
@@ -757,17 +741,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 61
     },
     "skill": "Dom de Torre do Vento",
-    "skillDesc": "Lyss Tecevento crava flechas certeiras em Torre do Vento: Os arqueiros aliados ganham +4.8% de chance crítica sob o comando de Lyss Tecevento.",
+    "skillDesc": "Comando de arqueiro na defesa de Torre do Vento",
     "skillPower": 2.78
   },
   {
     "key": "eldoria_blue_17",
-    "name": "Corvin Lumealto",
+    "name": "Livia",
     "title": "Cavaleiro da Baliza",
     "rarity": "blue",
     "type": "cavalaria",
     "portrait": "eldoria-blue-17",
-    "portrait_webp": "/assets/art/heroes/izzy-corvin-lumealto.webp",
     "stats": {
       "hp": 1790,
       "attack": 331,
@@ -775,17 +758,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 70
     },
     "skill": "Dom de Faróis Altos",
-    "skillDesc": "Dom de Faróis Altos: Corvin Lumealto lidera a carga em Faróis Altos. A cavalaria aliada ganha +5.7% de ataque nas marchas lideradas por Corvin Lumealto.",
+    "skillDesc": "Comando de cavalaria na defesa de Faróis Altos",
     "skillPower": 2.9
   },
   {
     "key": "eldoria_blue_18",
-    "name": "Adria Talhapedra",
+    "name": "Arthur",
     "title": "Forjadora de Escudos",
     "rarity": "blue",
     "type": "infantaria",
     "portrait": "eldoria-blue-18",
-    "portrait_webp": "/assets/art/heroes/izzy-adria-talhapedra.webp",
     "stats": {
       "hp": 1915,
       "attack": 303,
@@ -793,17 +775,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 45
     },
     "skill": "Dom de Forjas de Arven",
-    "skillDesc": "O dom de Forjas de Arven pertence a Adria Talhapedra. A infantaria aliada ganha +5.7% de defesa enquanto Adria Talhapedra estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Forjas de Arven",
     "skillPower": 2.3
   },
   {
     "key": "eldoria_blue_19",
-    "name": "Beren Escamaluz",
+    "name": "Lancelot",
     "title": "Lança da Montanha",
     "rarity": "blue",
     "type": "cavalaria",
     "portrait": "eldoria-blue-19",
-    "portrait_webp": "/assets/art/heroes/izzy-beren-escamaluz.webp",
     "stats": {
       "hp": 1920,
       "attack": 355,
@@ -811,17 +792,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 66
     },
     "skill": "Dom de Cordilheira Vhal",
-    "skillDesc": "O dom de Cordilheira Vhal pertence a Beren Escamaluz. A cavalaria aliada ganha +6.1% de ataque nas marchas lideradas por Beren Escamaluz.",
+    "skillDesc": "Comando de cavalaria na defesa de Cordilheira Vhal",
     "skillPower": 2.42
   },
   {
     "key": "eldoria_blue_20",
-    "name": "Veyla Marebrava",
+    "name": "Merlin",
     "title": "Vigia das Ondas",
     "rarity": "blue",
     "type": "arqueiro",
     "portrait": "eldoria-blue-20",
-    "portrait_webp": "/assets/art/heroes/izzy-veyla-marebrava.webp",
     "stats": {
       "hp": 1520,
       "attack": 397,
@@ -829,17 +809,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 59
     },
     "skill": "Dom de Costa das Âncoras",
-    "skillDesc": "Dom de Costa das Âncoras: Veyla Marebrava crava flechas certeiras em Costa das Âncoras. Os arqueiros aliados ganham +6.2% de chance crítica sob o comando de Veyla Marebrava.",
+    "skillDesc": "Comando de arqueiro na defesa de Costa das Âncoras",
     "skillPower": 2.54
   },
   {
     "key": "eldoria_blue_21",
-    "name": "Garric Ventroura",
+    "name": "Mushashi",
     "title": "Guarda da Rota",
     "rarity": "blue",
     "type": "infantaria",
     "portrait": "eldoria-blue-21",
-    "portrait_webp": "/assets/art/heroes/izzy-garric-ventroura.webp",
     "stats": {
       "hp": 1785,
       "attack": 255,
@@ -847,17 +826,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 48
     },
     "skill": "Dom de Estradas Rubras",
-    "skillDesc": "Dom de Estradas Rubras: Garric Ventroura firma a linha de frente em Estradas Rubras. A infantaria aliada ganha +6.9% de defesa enquanto Garric Ventroura estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Estradas Rubras",
     "skillPower": 2.66
   },
   {
     "key": "eldoria_blue_22",
-    "name": "Isen Roscaelo",
+    "name": "Mughal",
     "title": "Maga das Estepes",
     "rarity": "blue",
     "type": "suporte",
     "portrait": "eldoria-blue-22",
-    "portrait_webp": "/assets/art/heroes/izzy-isen-roscaelo.webp",
     "stats": {
       "hp": 1770,
       "attack": 237,
@@ -865,17 +843,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 54
     },
     "skill": "Dom de Prado Estelar",
-    "skillDesc": "Sob Dom de Prado Estelar, Isen Roscaelo sustenta os aliados — Isen Roscaelo restaura 5.9% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Prado Estelar",
     "skillPower": 2.78
   },
   {
     "key": "eldoria_blue_23",
-    "name": "Selene Cinderval",
+    "name": "Cyrus",
     "title": "Curandeira do Vento",
     "rarity": "blue",
     "type": "suporte",
     "portrait": "eldoria-blue-23",
-    "portrait_webp": "/assets/art/heroes/izzy-selene-cinderval.webp",
     "stats": {
       "hp": 1835,
       "attack": 249,
@@ -883,17 +860,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 55
     },
     "skill": "Dom de Jardins Cinzentos",
-    "skillDesc": "Dom de Jardins Cinzentos: Selene Cinderval sustenta os aliados em Jardins Cinzentos. Selene Cinderval restaura 4.9% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Jardins Cinzentos",
     "skillPower": 2.9
   },
   {
     "key": "eldoria_blue_24",
-    "name": "Tork Brumamar",
+    "name": "Xerxes",
     "title": "Saqueador Convertido",
     "rarity": "blue",
     "type": "cavalaria",
     "portrait": "eldoria-blue-24",
-    "portrait_webp": "/assets/art/heroes/izzy-tork-brumamar.webp",
     "stats": {
       "hp": 1920,
       "attack": 331,
@@ -901,17 +877,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 65
     },
     "skill": "Dom de Mar da Bruma",
-    "skillDesc": "Tork Brumamar invoca Dom de Mar da Bruma: A cavalaria aliada ganha +5.4% de ataque nas marchas lideradas por Tork Brumamar.",
+    "skillDesc": "Comando de cavalaria na defesa de Mar da Bruma",
     "skillPower": 2.3
   },
   {
     "key": "eldoria_blue_25",
-    "name": "Naia Cristalflo",
+    "name": "Hannibal",
     "title": "Arqueira das Águas",
     "rarity": "blue",
     "type": "arqueiro",
     "portrait": "eldoria-blue-25",
-    "portrait_webp": "/assets/art/heroes/izzy-naia-cristalflo.webp",
     "stats": {
       "hp": 1520,
       "attack": 373,
@@ -919,17 +894,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 58
     },
     "skill": "Dom de Rio das Safiras",
-    "skillDesc": "Em Rio das Safiras, Naia Cristalflo usa Dom de Rio das Safiras — Os arqueiros aliados ganham +4% de chance crítica sob o comando de Naia Cristalflo.",
+    "skillDesc": "Comando de arqueiro na defesa de Rio das Safiras",
     "skillPower": 2.42
   },
   {
     "key": "eldoria_blue_26",
-    "name": "Aeron Falcorruna",
+    "name": "Scipio",
     "title": "Vigia dos Glifos",
     "rarity": "blue",
     "type": "arqueiro",
     "portrait": "eldoria-blue-26",
-    "portrait_webp": "/assets/art/heroes/izzy-aeron-falcorruna.webp",
     "stats": {
       "hp": 1585,
       "attack": 385,
@@ -937,17 +911,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 59
     },
     "skill": "Dom de Mirante das Runas",
-    "skillDesc": "Sob Dom de Mirante das Runas, Aeron Falcorruna crava flechas certeiras — Os arqueiros aliados ganham +4.6% de chance crítica sob o comando de Aeron Falcorruna.",
+    "skillDesc": "Comando de arqueiro na defesa de Mirante das Runas",
     "skillPower": 2.54
   },
   {
     "key": "eldoria_blue_27",
-    "name": "Livra Vesper",
+    "name": "Marco Polo",
     "title": "Sacerdotisa do Eclipse",
     "rarity": "blue",
     "type": "suporte",
     "portrait": "eldoria-blue-27",
-    "portrait_webp": "/assets/art/heroes/izzy-livra-vesper.webp",
     "stats": {
       "hp": 1770,
       "attack": 297,
@@ -955,17 +928,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 53
     },
     "skill": "Dom de Santuário Vesper",
-    "skillDesc": "Dom de Santuário Vesper: Livra Vesper sustenta os aliados em Santuário Vesper. Livra Vesper restaura 5% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Santuário Vesper",
     "skillPower": 2.66
   },
   {
     "key": "eldoria_purple_28",
-    "name": "Eldrin Setearcos",
+    "name": "Ibn Battuta",
     "title": "Comandante dos Sete Arcos",
     "rarity": "purple",
     "type": "arqueiro",
     "portrait": "eldoria-purple-28",
-    "portrait_webp": "/assets/art/heroes/izzy-eldrin-setearcos.webp",
     "stats": {
       "hp": 4355,
       "attack": 785,
@@ -973,17 +945,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 71
     },
     "skill": "Dom de Fortaleza Alada",
-    "skillDesc": "O dom de Fortaleza Alada pertence a Eldrin Setearcos. Os arqueiros aliados ganham +8% de chance crítica sob o comando de Eldrin Setearcos.",
+    "skillDesc": "Comando de arqueiro na defesa de Fortaleza Alada",
     "skillPower": 4.98
   },
   {
     "key": "eldoria_purple_29",
-    "name": "Aelira Valnox",
+    "name": "Zhuge Liang",
     "title": "Sentinela das Estrelas",
     "rarity": "purple",
     "type": "suporte",
     "portrait": "eldoria-purple-29",
-    "portrait_webp": "/assets/art/heroes/izzy-aelira-valnox.webp",
     "stats": {
       "hp": 4540,
       "attack": 697,
@@ -991,17 +962,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 65
     },
     "skill": "Dom de Vale Celeste",
-    "skillDesc": "Dom de Vale Celeste: Aelira Valnox sustenta os aliados em Vale Celeste. Aelira Valnox restaura 9.9% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Vale Celeste",
     "skillPower": 5.1
   },
   {
     "key": "eldoria_purple_30",
-    "name": "Vardek Solferro",
+    "name": "Motoyasu",
     "title": "Senhor das Forjas",
     "rarity": "purple",
     "type": "infantaria",
     "portrait": "eldoria-purple-30",
-    "portrait_webp": "/assets/art/heroes/izzy-vardek-solferro.webp",
     "stats": {
       "hp": 4360,
       "attack": 739,
@@ -1009,17 +979,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 55
     },
     "skill": "Dom de Coração da Montanha",
-    "skillDesc": "Vardek Solferro firma a linha de frente em Coração da Montanha: A infantaria aliada ganha +11.1% de defesa enquanto Vardek Solferro estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Coração da Montanha",
     "skillPower": 4.5
   },
   {
     "key": "eldoria_purple_31",
-    "name": "Sylena Dragonave",
+    "name": "Sigurd",
     "title": "Dama das Asas",
     "rarity": "purple",
     "type": "cavalaria",
     "portrait": "eldoria-purple-31",
-    "portrait_webp": "/assets/art/heroes/izzy-sylena-dragonave.webp",
     "stats": {
       "hp": 4365,
       "attack": 791,
@@ -1027,17 +996,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 76
     },
     "skill": "Dom de Escarpas dos Dragões",
-    "skillDesc": "Sylena Dragonave lidera a carga em Escarpas dos Dragões: A cavalaria aliada ganha +8.7% de ataque nas marchas lideradas por Sylena Dragonave.",
+    "skillDesc": "Comando de cavalaria na defesa de Escarpas dos Dragões",
     "skillPower": 4.62
   },
   {
     "key": "eldoria_purple_32",
-    "name": "Draven Corsal",
+    "name": "Beowulf",
     "title": "Guardião das Marés",
     "rarity": "purple",
     "type": "infantaria",
     "portrait": "eldoria-purple-32",
-    "portrait_webp": "/assets/art/heroes/izzy-draven-corsal.webp",
     "stats": {
       "hp": 4490,
       "attack": 763,
@@ -1045,17 +1013,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 57
     },
     "skill": "Dom de Trono do Estuário",
-    "skillDesc": "Sob Dom de Trono do Estuário, Draven Corsal firma a linha de frente — A infantaria aliada ganha +9.5% de defesa enquanto Draven Corsal estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Trono do Estuário",
     "skillPower": 4.74
   },
   {
     "key": "eldoria_purple_33",
-    "name": "Miren Aureliar",
+    "name": "Roland",
     "title": "Voz das Runas",
     "rarity": "purple",
     "type": "suporte",
     "portrait": "eldoria-purple-33",
-    "portrait_webp": "/assets/art/heroes/izzy-miren-aureliar.webp",
     "stats": {
       "hp": 4475,
       "attack": 745,
@@ -1063,17 +1030,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 63
     },
     "skill": "Dom de Biblioteca da Aurora",
-    "skillDesc": "Em Biblioteca da Aurora, Miren Aureliar usa Dom de Biblioteca da Aurora — Miren Aureliar restaura 13.1% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Biblioteca da Aurora",
     "skillPower": 4.86
   },
   {
     "key": "eldoria_purple_34",
-    "name": "Keldra Pratocéu",
+    "name": "Boadicea",
     "title": "Arqueira do Firmamento",
     "rarity": "purple",
     "type": "arqueiro",
     "portrait": "eldoria-purple-34",
-    "portrait_webp": "/assets/art/heroes/izzy-keldra-pratoceu.webp",
     "stats": {
       "hp": 4420,
       "attack": 857,
@@ -1081,17 +1047,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 71
     },
     "skill": "Dom de Patrulha Celeste",
-    "skillDesc": "Dom de Patrulha Celeste: Keldra Pratocéu crava flechas certeiras em Patrulha Celeste. Os arqueiros aliados ganham +11.9% de chance crítica sob o comando de Keldra Pratocéu.",
+    "skillDesc": "Comando de arqueiro na defesa de Patrulha Celeste",
     "skillPower": 4.98
   },
   {
     "key": "eldoria_purple_35",
-    "name": "Eryon Coraçãoruna",
+    "name": "Zenodia",
     "title": "Custódio do Selo",
     "rarity": "purple",
     "type": "infantaria",
     "portrait": "eldoria-purple-35",
-    "portrait_webp": "/assets/art/heroes/izzy-eryon-coracaoruna.webp",
     "stats": {
       "hp": 4360,
       "attack": 715,
@@ -1099,17 +1064,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 60
     },
     "skill": "Dom de Portões Rúnicos",
-    "skillDesc": "Sob Dom de Portões Rúnicos, Eryon Coraçãoruna firma a linha de frente — A infantaria aliada ganha +13.1% de defesa enquanto Eryon Coraçãoruna estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Portões Rúnicos",
     "skillPower": 5.1
   },
   {
     "key": "eldoria_purple_36",
-    "name": "Thalia Neromanto",
+    "name": "Tomoe Gozen",
     "title": "Guardião das Fontes",
     "rarity": "purple",
     "type": "suporte",
     "portrait": "eldoria-purple-36",
-    "portrait_webp": "/assets/art/heroes/izzy-thalia-neromanto.webp",
     "stats": {
       "hp": 4345,
       "attack": 697,
@@ -1117,35 +1081,33 @@ const HERO_METADATA=Object.freeze([
       "speed": 60
     },
     "skill": "Dom de Fonte da Montanha",
-    "skillDesc": "Thalia Neromanto sustenta os aliados em Fonte da Montanha: Thalia Neromanto restaura 12.9% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Fonte da Montanha",
     "skillPower": 4.5
   },
   {
     "key": "eldoria_gold_37",
-    "name": "Aurelion Auriforte",
+    "name": "Harald",
     "title": "Rei da Primeira Aurora",
     "rarity": "gold",
     "type": "infantaria",
     "portrait": "eldoria-gold-37",
-    "portrait_webp": "/assets/art/heroes/izzy-aurelion-auriforte.webp",
     "stats": {
       "hp": 7490,
       "attack": 1199,
       "defense": 1043,
       "speed": 71
     },
-    "skill": "Dom da Coroa Real",
-    "skillDesc": "O dom de Coroa Real pertence a Aurelion Auriforte. A infantaria aliada ganha +9.9% de defesa enquanto Aurelion Auriforte estiver em campo.",
+    "skill": "Dom de Coroa de Clash of Izzy",
+    "skillDesc": "Comando de infantaria na defesa de Coroa de Clash of Izzy",
     "skillPower": 6.12
   },
   {
     "key": "eldoria_gold_38",
-    "name": "Zerya Coroasolar",
+    "name": "Balduíno IV",
     "title": "Imperatriz da Alvorada",
     "rarity": "gold",
     "type": "suporte",
     "portrait": "eldoria-gold-38",
-    "portrait_webp": "/assets/art/heroes/izzy-zerya-coroasolar.webp",
     "stats": {
       "hp": 7475,
       "attack": 1181,
@@ -1153,17 +1115,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 77
     },
     "skill": "Dom de Templo Radiante",
-    "skillDesc": "O dom de Templo Radiante pertence a Zerya Coroasolar. Zerya Coroasolar restaura 18.1% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Templo Radiante",
     "skillPower": 6.24
   },
   {
     "key": "eldoria_gold_39",
-    "name": "Vhaldrin Espadaestelar",
+    "name": "Richard I",
     "title": "General das Estrelas",
     "rarity": "gold",
     "type": "infantaria",
     "portrait": "eldoria-gold-39",
-    "portrait_webp": "/assets/art/heroes/izzy-vhaldrin.webp",
     "stats": {
       "hp": 7620,
       "attack": 1223,
@@ -1171,17 +1132,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 73
     },
     "skill": "Dom de Trono Astral",
-    "skillDesc": "Sob Dom de Trono Astral, Vhaldrin Espadaestelar firma a linha de frente — A infantaria aliada ganha +10.4% de defesa enquanto Vhaldrin Espadaestelar estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Trono Astral",
     "skillPower": 6.36
   },
   {
     "key": "eldoria_gold_40",
-    "name": "Iskaria Alvorada",
+    "name": "Vlad Dracula",
     "title": "Senhora dos Mil Ventos",
     "rarity": "gold",
     "type": "arqueiro",
     "portrait": "eldoria-gold-40",
-    "portrait_webp": "/assets/art/heroes/izzy-iskaria-alvorada.webp",
     "stats": {
       "hp": 7160,
       "attack": 1305,
@@ -1189,17 +1149,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 86
     },
     "skill": "Dom de Jardim Celeste",
-    "skillDesc": "Iskaria Alvorada crava flechas certeiras em Jardim Celeste: Os arqueiros aliados ganham +15.1% de chance crítica sob o comando de Iskaria Alvorada.",
+    "skillDesc": "Comando de arqueiro na defesa de Jardim Celeste",
     "skillPower": 6.48
   },
   {
     "key": "eldoria_gold_41",
-    "name": "Tyren Valcar",
+    "name": "Ivan",
     "title": "Cavaleiro da Coroa",
     "rarity": "gold",
     "type": "cavalaria",
     "portrait": "eldoria-gold-41",
-    "portrait_webp": "/assets/art/heroes/izzy-tyren.webp",
     "stats": {
       "hp": 7365,
       "attack": 1287,
@@ -1207,17 +1166,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 95
     },
     "skill": "Dom de Estepes Reais",
-    "skillDesc": "O dom de Estepes Reais pertence a Tyren Valcar. A cavalaria aliada ganha +14.4% de ataque nas marchas lideradas por Tyren Valcar.",
+    "skillDesc": "Comando de cavalaria na defesa de Estepes Reais",
     "skillPower": 6.6
   },
   {
     "key": "eldoria_gold_42",
-    "name": "Maeritha Fênixmar",
+    "name": "João de Arco",
     "title": "Guardião da Fênix",
     "rarity": "gold",
     "type": "suporte",
     "portrait": "eldoria-gold-42",
-    "portrait_webp": "/assets/art/heroes/izzy-maeritha-fenixmar.webp",
     "stats": {
       "hp": 7410,
       "attack": 1145,
@@ -1225,17 +1183,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 75
     },
     "skill": "Dom de Ninho das Chamas",
-    "skillDesc": "Maeritha Fênixmar invoca Dom de Ninho das Chamas: Maeritha Fênixmar restaura 15.1% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Ninho das Chamas",
     "skillPower": 6
   },
   {
     "key": "eldoria_gold_43",
-    "name": "Caldor Lendaurora",
+    "name": "Alfred",
     "title": "Mestre das Lâminas",
     "rarity": "gold",
     "type": "infantaria",
     "portrait": "eldoria-gold-43",
-    "portrait_webp": "/assets/art/heroes/izzy-caldor-lendaurora.webp",
     "stats": {
       "hp": 7555,
       "attack": 1187,
@@ -1243,17 +1200,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 71
     },
     "skill": "Dom de Salões Radiantes",
-    "skillDesc": "Caldor Lendaurora firma a linha de frente em Salões Radiantes: A infantaria aliada ganha +15.6% de defesa enquanto Caldor Lendaurora estiver em campo.",
+    "skillDesc": "Comando de infantaria na defesa de Salões Radiantes",
     "skillPower": 6.12
   },
   {
     "key": "eldoria_gold_44",
-    "name": "Lysandra Coronalume",
+    "name": "Wu Zetian",
     "title": "Vigia do Sol Duplo",
     "rarity": "gold",
     "type": "arqueiro",
     "portrait": "eldoria-gold-44",
-    "portrait_webp": "/assets/art/heroes/izzy-lysandra-coronalume.webp",
     "stats": {
       "hp": 7420,
       "attack": 1269,
@@ -1261,17 +1217,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 84
     },
     "skill": "Dom de Observatório Solar",
-    "skillDesc": "Em Observatório Solar, Lysandra Coronalume usa Dom de Observatório Solar — Os arqueiros aliados ganham +14.3% de chance crítica sob o comando de Lysandra Coronalume.",
+    "skillDesc": "Comando de arqueiro na defesa de Observatório Solar",
     "skillPower": 6.24
   },
   {
     "key": "eldoria_gold_45",
-    "name": "Fenrion Tormenta",
+    "name": "Hattori Hanzo",
     "title": "Lança da Tempestade",
     "rarity": "gold",
     "type": "cavalaria",
     "portrait": "eldoria-gold-45",
-    "portrait_webp": "/assets/art/heroes/izzy-fenrion.webp",
     "stats": {
       "hp": 7300,
       "attack": 1251,
@@ -1279,17 +1234,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 93
     },
     "skill": "Dom de Céu das Torres",
-    "skillDesc": "Fenrion Tormenta invoca Dom de Céu das Torres: A cavalaria aliada ganha +11.4% de ataque nas marchas lideradas por Fenrion Tormenta.",
+    "skillDesc": "Comando de cavalaria na defesa de Céu das Torres",
     "skillPower": 6.36
   },
   {
     "key": "eldoria_gold_46",
-    "name": "Orarya Tronoalto",
+    "name": "Montezuma",
     "title": "Protetora do Firmamento",
     "rarity": "gold",
     "type": "suporte",
     "portrait": "eldoria-gold-46",
-    "portrait_webp": "/assets/art/heroes/izzy-orarya-tronoalto.webp",
     "stats": {
       "hp": 7345,
       "attack": 1193,
@@ -1297,17 +1251,16 @@ const HERO_METADATA=Object.freeze([
       "speed": 79
     },
     "skill": "Dom de Palácio dos Ventos",
-    "skillDesc": "O dom de Palácio dos Ventos pertence a Orarya Tronoalto. Orarya Tronoalto restaura 12.1% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Palácio dos Ventos",
     "skillPower": 6.48
   },
   {
     "key": "eldoria_gold_47",
-    "name": "Saryndra Infinitaflor",
+    "name": "Pachacuti",
     "title": "Dama da Rosa Dourada",
     "rarity": "gold",
     "type": "suporte",
     "portrait": "eldoria-gold-47",
-    "portrait_webp": "/assets/art/heroes/izzy-saryndra.webp",
     "stats": {
       "hp": 7410,
       "attack": 1205,
@@ -1315,7 +1268,7 @@ const HERO_METADATA=Object.freeze([
       "speed": 80
     },
     "skill": "Dom de Jardins Eternos",
-    "skillDesc": "Dom de Jardins Eternos: Saryndra Infinitaflor sustenta os aliados em Jardins Eternos. Saryndra Infinitaflor restaura 13.2% da vida máxima dos aliados no início de cada batalha.",
+    "skillDesc": "Comando de suporte na defesa de Jardins Eternos",
     "skillPower": 6.6
   }
 ]);
@@ -1324,7 +1277,7 @@ export const EXPANSION_HERO_IDENTITIES=Object.freeze(Object.fromEntries(EXPANSIO
  faction:hero.faction,
  aura:hero.aura,
  aura_label:"Insígnia de "+hero.name,
- lore:hero.name+" protege "+hero.faction+" e conduz os "+({infantaria:"defensores",arqueiro:"batedores",cavalaria:"cavaleiros",suporte:"aliados"}[hero.type])+" do reino do Clash of Izzy.",
+ lore:hero.name+" protege "+hero.faction+" e conduz os "+({infantaria:"defensores",arqueiro:"batedores",cavalaria:"cavaleiros",suporte:"aliados"}[hero.type])+" do reino de Clash of Izzy.",
  motto:hero.motto
 })])));
 export const EXPANSION_HERO_PORTRAITS=Object.freeze(EXPANSION_DATA.map(hero=>hero.portrait));

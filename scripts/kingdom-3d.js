@@ -1,4 +1,4 @@
-import { castleSkinPalettes, castleSkinSilhouette } from "./castle-skin-visuals.js";
+import { castleSkinPalettes } from "./castle-skin-visuals.js";
 /* Progressive Three.js kingdom renderer. Canvas art remains as offline/WebGL fallback. */
 import * as THREE from "three";
 import { loadEntityManifest } from "./kingdom-2d-art-atlas.js";
@@ -9,7 +9,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { selectKingdomQualityProfile, calculateKingdomPixelRatio, createFrameTimingSampler, createFrameSessionSampler, createAdaptivePixelScaleController } from "./kingdom-quality.js";
 import { readGraphicsChoice, getGraphicsStorage } from "./kingdom-visual-preferences.js";
-import { planArmyFigures, createProceduralUnit, createTroopRankMarker, troopAnimationPhase } from "./kingdom-army-visual.js";
+import { planArmyFigures, createProceduralUnit, troopAnimationPhase } from "./kingdom-army-visual.js";
 import { readCityFootprint, cityModelAnchor, cityModelFit, CITY_TILE_WORLD, planCityStreetCells } from "./city-art-layout.js";
 import { projectDragonVisual, makeDragonFigure, makeImportedDragonFigure, disposeImportedDragonFigure, poseDragon } from "./kingdom-dragon-visual.js";
 import { derivePbrTextureData, forEachPeriodicSurfaceCell, cityContactShadowSize, CITY_DAYLIGHT } from "./kingdom-materials.js";
@@ -17,7 +17,7 @@ import { AdvancedShaders } from "./advanced-shaders.js";
 import { applyCastleVisualUpgrades, disposeCastleVisualUpgrades } from "./castle-visual-upgrades.js";
 import { planSpecialCityLandmarks } from "./kingdom-special-landmarks.js";
 import { approvedManifestEntry } from "./art-license-policy.js";
-import { CITY_SCANNED_MATERIALS, scannedMaterialResolution, neutralizeScanColor, scannedRoughnessResolution, estimateScannedRoughness } from "./city-scanned-materials.js";
+import { CITY_SCANNED_MATERIALS, scannedMaterialResolution, neutralizeScanColor } from "./city-scanned-materials.js";
 
 const host = document.getElementById("city");
 if (host && "WebGLRenderingContext" in window) {
@@ -393,8 +393,8 @@ if (host && "WebGLRenderingContext" in window) {
   function applyScannedSurface(mat,kind,base,disposePrevious=false){
     const maps=scannedSurfaceMaps.get(kind);if(!maps)return;
     if(disposePrevious)for(const name of ["map","normalMap","roughnessMap"])if(mat[name]&&!Object.values(maps).includes(mat[name]))mat[name].dispose();
-    mat.map=maps.map;mat.normalMap=maps.normalMap;mat.roughnessMap=maps.roughnessMap||null;
-    mat.color.set(base);mat.roughness=maps.roughnessMap?1:.9;mat.normalScale.set(.72,.72);mat.needsUpdate=true;
+    mat.map=maps.map;mat.normalMap=maps.normalMap;mat.roughnessMap=null;
+    mat.color.set(base);mat.roughness=.9;mat.normalScale.set(.72,.72);mat.needsUpdate=true;
   }
   async function loadScannedCityMaterials(){
     const resolution=scannedMaterialResolution(qualityProfile);
@@ -416,28 +416,10 @@ if (host && "WebGLRenderingContext" in window) {
         map.anisotropy=Math.min(qualityProfile.anisotropy,renderer.capabilities.getMaxAnisotropy());
         return map;
       };
-      let map,normalMap,roughnessMap;
+      let map,normalMap;
       try{map=createMap(color,true);normalMap=createMap(normal,false);}
       catch(error){map?.dispose();normalMap?.dispose();throw error;}
-      // Optional shared map: at most 2 * 256 * 256 RGBA pixels plus mipmaps.
-      // If generation fails, retain the existing scanned albedo + normal.
-      const roughnessResolution=scannedRoughnessResolution(qualityProfile);
-      if(roughnessResolution)try{
-        const canvas=document.createElement("canvas");
-        canvas.width=canvas.height=roughnessResolution;
-        const ctx=canvas.getContext("2d");
-        if(!ctx)throw Error("Canvas indisponível");
-        ctx.drawImage(color,0,0,canvas.width,canvas.height);
-        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
-        pixels.data.set(estimateScannedRoughness(pixels.data,kind));
-        ctx.putImageData(pixels,0,0);
-        roughnessMap=new THREE.CanvasTexture(canvas);
-        roughnessMap.colorSpace=THREE.NoColorSpace;
-        roughnessMap.wrapS=roughnessMap.wrapT=THREE.RepeatWrapping;
-        roughnessMap.repeat.set(1.5,1.5);
-        roughnessMap.anisotropy=map.anisotropy;
-      }catch{roughnessMap?.dispose();roughnessMap=undefined;}
-      scannedSurfaceMaps.set(kind,roughnessMap?{map,normalMap,roughnessMap}:{map,normalMap});
+      scannedSurfaceMaps.set(kind,{map,normalMap});
       if(kind==="stone"){
         applyScannedSurface(mats.stone,kind,"#9c9b8b",true);
         applyScannedSurface(mats.darkStone,kind,"#555d5c",true);
@@ -498,8 +480,7 @@ if (host && "WebGLRenderingContext" in window) {
     siege_workshop:[1.48,.96,1.12,.55],embassy:[1.40,1.16,1.03,.54],
     warehouse:[1.46,.9,1.1,.52]
   });
-  function addEldoriaCastle(group,level,skin,wall,roof,stone,accent,skinId=0){
-    const silhouette=castleSkinSilhouette(skinId);
+  function addEldoriaCastle(group,level,skin,wall,roof,stone,accent){
     const tier=level>=30?4:level>=20?3:level>=10?2:1;
     const low=qualityProfile?.tier==="low";
     const keepHeight=1.92+(tier-1)*.27;
@@ -511,9 +492,8 @@ if (host && "WebGLRenderingContext" in window) {
     // The central inhabited keep remains visible even in balanced mode.
     box(group,.94,keepHeight, .85,wall,0,.25+keepHeight/2,-.12);
     box(group,1.04,.14,.95,stone,0,.25+keepHeight,-.12);
-    const mainRoofHeight=(.68+(tier-1)*.07)*silhouette.roofHeight;
-    const mainRoof=new THREE.Mesh(new THREE.ConeGeometry(.73,mainRoofHeight,silhouette.roofSides),roof);
-    mainRoof.rotation.y=Math.PI/4;mainRoof.position.set(0,.32+keepHeight+mainRoofHeight/2,-.12);group.add(mainRoof);
+    const mainRoof=new THREE.Mesh(new THREE.ConeGeometry(.73,.68+(tier-1)*.07,4),roof);
+    mainRoof.rotation.y=Math.PI/4;mainRoof.position.set(0,.32+keepHeight+(.68+(tier-1)*.07)/2,-.12);group.add(mainRoof);
     // Layered royal citadel silhouette: raised stone courses, a tall central
     // lantern and arched windows on both camera-facing sides. Remains in plot.
     const archShape=(w,h)=>{
@@ -544,7 +524,7 @@ if (host && "WebGLRenderingContext" in window) {
         for(const x of [-.26,0,.26])archWindow(x,y,.311,0,.145,.28);
         for(const z of [-.36,-.10,.16])archWindow(.479,y,z,Math.PI/2,.145,.28);
       }
-      const lanternY=.32+keepHeight+mainRoofHeight*.68;
+      const lanternY=.32+keepHeight+(.68+(tier-1)*.07)*.68;
       addCylinder(group,.145,.19,.34,stone,0,lanternY,-.12,8);
       addCylinder(group,0,.19,.36,roof,0,lanternY+.32,-.12,8);
       addCylinder(group,.018,.025,.16,accent,0,lanternY+.55,-.12,6);
@@ -594,7 +574,7 @@ if (host && "WebGLRenderingContext" in window) {
       // Distinct late-game skyline: rear royal towers rise above the front defenses.
       const royalRearTower=z<0&&tier>=3;
       const cornerHeight=towerHeight+(royalRearTower?(tier===4?.46:.25):0);
-      const spireHeight=(.47+(tier-1)*.035+(royalRearTower&&tier===4?.16:0))*silhouette.spireHeight;
+      const spireHeight=.47+(tier-1)*.035+(royalRearTower&&tier===4?.16:0);
       addCylinder(group,.22,.26,cornerHeight,stone,x,.25+cornerHeight/2,z,low?6:10);
       const capHeight=.13;
       const capCenter=.25+cornerHeight;
@@ -611,7 +591,7 @@ if (host && "WebGLRenderingContext" in window) {
           merlon.rotation.y=-a;
         }
       }else{
-        addCylinder(group,0,.30,spireHeight,roof,x,roofBase+spireHeight/2,z,Math.min(low?6:12,silhouette.spireSides??(low?6:10)));
+        addCylinder(group,0,.30,spireHeight,roof,x,roofBase+spireHeight/2,z,low?6:10);
       }
       if(royalRearTower&&tier===4){
         addCylinder(group,.025,.035,.16,accent,x,roofPeak+.08,z,6);
@@ -812,7 +792,7 @@ if (host && "WebGLRenderingContext" in window) {
     const castleAccent=castleSkin?material(castleSkin.accent,.52):mats.gold;
     const safeLevel=Math.min(30,Math.max(1,Math.floor(Number(level)||1)));
     if(type==="castle"){
-      addEldoriaCastle(group,safeLevel,castleSkin,wall,roof,castleStone,castleAccent,castleSkinId);
+      addEldoriaCastle(group,safeLevel,castleSkin,wall,roof,castleStone,castleAccent);
       return group;
     }
     if(ruralTypes.has(type)){
@@ -1686,7 +1666,6 @@ if (host && "WebGLRenderingContext" in window) {
       instance.mixer?.uncacheRoot(instance.root);
       scene.remove(instance.root);
       if (instance.procedural) disposeDetachedObject3D(instance.root);
-      else if (instance.rankMarker) disposeDetachedObject3D(instance.rankMarker);
     }
     activeTroops = [];
     armyMixers = [];
@@ -1700,9 +1679,6 @@ if (host && "WebGLRenderingContext" in window) {
       root.position.set(entry.x, 0, entry.z);
       root.rotation.y = Math.PI;
       root.userData.coIUnitType = entry.type;
-      root.userData.coIMilitaryTier = entry.militaryTier;
-      const rankMarker = createTroopRankMarker(THREE,entry.militaryTier);
-      if (rankMarker) root.add(rankMarker);
       scene.add(root);
       let mixer = null;
       if (!procedural) {
@@ -1718,7 +1694,7 @@ if (host && "WebGLRenderingContext" in window) {
           armyMixers.push(mixer);
         }
       }
-      activeTroops.push({ root, mixer, procedural, rankMarker });
+      activeTroops.push({ root, mixer, procedural });
     }
     startArmyAnimationLoop();
     if (!animationFrame) renderer?.render(scene, camera);
@@ -1903,7 +1879,7 @@ if (host && "WebGLRenderingContext" in window) {
         castleGateAsset:activeModels.find(model=>model.userData.coIType==="castle")?.userData.coICastleGateAsset||null,
         importedBuildings:activeModels.filter(model=>model.userData.coIAssetId).map(model=>({type:model.userData.coIType,assetId:model.userData.coIAssetId})),
         specialLandmarks:activeModels.filter(model=>model.userData.coISpecial).map(model=>({type:model.userData.coIType,x:model.position.x,z:model.position.z})),
-        troopFigures: activeTroops.map(entry => ({type:entry.root.userData.coIUnitType, militaryTier:entry.root.userData.coIMilitaryTier, procedural:entry.procedural})),
+        troopFigures: activeTroops.map(entry => ({type:entry.root.userData.coIUnitType, procedural:entry.procedural})),
         dragonVisual: activeDragon ? {key:activeDragon.key,level:activeDragon.level,animated:canAnimateDragon(),imported:Boolean(activeDragon.figure.imported),scale:activeDragon.figure.root.scale.toArray()} : null,
         animationLoop: { active: Boolean(animationFrame), ...animationFrameTiming.snapshot(), session: animationSessionTiming.snapshot() }
       };

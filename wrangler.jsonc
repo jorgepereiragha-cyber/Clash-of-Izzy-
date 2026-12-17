@@ -2,11 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "clash-of-izzy",
   "main": "worker.js",
-  "build": {
-    "command": "node scripts/check-workers-build-branch.mjs && npm run vendor:three"
-  },
   "workers_dev": true,
   "compatibility_date": "2026-11-12",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
@@ -23,80 +23,6 @@
       "migrations_dir": "migrations"
     }
   ],
-  "compatibility_flags": [
-    "nodejs_compat"
-  ],
-  "triggers": {
-    "crons": [
-      "* * * * *"
-    ]
-  },
-  "observability": {
-    "enabled": true
-  },
-  "vars": {
-    "ENVIRONMENT": "production",
-    "COMMERCIAL_SALES_ENABLED": "false",
-    "MP_PAYMENTS_ENABLED": "false",
-    "GAME_4X_SYSTEMS_ENABLED": "true",
-    "GOOGLE_WEB_CLIENT_ID": "259674487220-hhu4jrjbanqdu28kfd68lmmqcjg150fe.apps.googleusercontent.com",
-    "CITY_SPECIAL_BUILDINGS_ENABLED": "true",
-    "CIVILIZATION_ENABLED": "true",
-    "PRODUCTION_CANONICAL_WORLD_ENABLED": "true",
-    "PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED": "true",
-    "PRODUCTION_MONSTER_HUNTS_ENABLED": "true",
-    "PRODUCTION_WORLD_COORDINATES_VERIFIED": "true",
-    "PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED": "true",
-    "PRODUCTION_GATHERING_5M_ENABLED": "true",
-    "PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED": "true",
-    "PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED": "true",
-    "PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED": "true",
-    "WORLD_REALTIME_INVALIDATION_ENABLED": "true",
-    "LEVEL_PACKS_ENABLED": "false",
-    "LEVEL_PACKS_PUBLIC_ENABLED": "false",
-    "LEVEL_PACKS_PROPOSED_PRICES_APPROVED": "false",
-    "NUBANK_PIX_ENABLED": "false",
-    "NUBANK_PIX_RECEIVER_VERIFIED": "false",
-    "PRODUCTION_MAINTENANCE_MODE": "false",
-    "CHRISTMAS_EVENT_ENABLED": "false",
-    "DAILY_EVENTS_ENABLED": "false",
-    "TROOP_EVOLUTION_T11_19_ENABLED": "false"
-  },
-  "previews": {
-    "vars": {
-      "ENVIRONMENT": "preview",
-      "COMMERCIAL_SALES_ENABLED": "false",
-      "DAILY_EVENTS_PREVIEW_ENABLED": "true",
-      "MP_PAYMENTS_ENABLED": "false",
-      "GAME_4X_SYSTEMS_ENABLED": "false",
-      "PREVIEW_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED": "false",
-      "PREVIEW_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED": "false",
-      "PREVIEW_GATHERING_5M_ENABLED": "false",
-      "PREVIEW_CANONICAL_WORLD_ENABLED": "false",
-      "PREVIEW_CITY_SPECIAL_BUILDINGS_ENABLED": "false",
-      "PREVIEW_WORLD_REALTIME_INVALIDATION_ENABLED": "false",
-      "PREVIEW_DEPLOYMENT_MAINTENANCE_MODE": "false",
-      "NUBANK_PIX_ENABLED": "false",
-      "NUBANK_PIX_RECEIVER_VERIFIED": "true",
-      "CHRISTMAS_EVENT_ENABLED": "false",
-      "TROOP_EVOLUTION_T11_19_ENABLED": "false"
-    },
-    "d1_databases": [
-      {
-        "binding": "DB",
-        "database_name": "izzy-preview-17112026",
-        "database_id": "6674c0ac-3636-4e57-bff8-23cf60ab9637"
-      }
-    ],
-    "durable_objects": {
-      "bindings": [
-        {
-          "name": "ELDORIA_ROOM",
-          "class_name": "EldoriaRoom"
-        }
-      ]
-    }
-  },
   "durable_objects": {
     "bindings": [
       {
@@ -112,5 +38,45 @@
         "EldoriaRoom"
       ]
     }
-  ]
+  ],
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "CITY_SPECIAL_BUILDINGS_ENABLED": "true",
+    "CIVILIZATION_ENABLED": "true",
+    "COMMERCIAL_SALES_ENABLED": "true",
+    "ELDORIA_RELEASE_SHA": "5111b3439be34b7bdd2de7451f9250d3a3e0d38d",
+    "ENVIRONMENT": "production",
+    "GAME_4X_SYSTEMS_ENABLED": "true",
+    "GOOGLE_WEB_CLIENT_ID": "259674487220-hhu4jrjbanqdu28kfd68lmmqcjg150fe.apps.googleusercontent.com",
+    "LEVEL_PACKS_ENABLED": "false",
+    "LEVEL_PACKS_PROPOSED_PRICES_APPROVED": "false",
+    "LEVEL_PACKS_PUBLIC_ENABLED": "false",
+    "MP_PAYMENTS_ENABLED": "false",
+    "NUBANK_PIX_ENABLED": "true",
+    "NUBANK_PIX_RECEIVER_VERIFIED": "true",
+    "PRODUCTION_CANONICAL_WORLD_ENABLED": "true",
+    "PRODUCTION_EXPEDITION_OVERFLOW_ACCESS_ENABLED": "true",
+    "PRODUCTION_EXPEDITION_OVERFLOW_SETTLEMENT_ENABLED": "true",
+    "PRODUCTION_GATHERING_5M_ENABLED": "true",
+    "PRODUCTION_MONSTER_HUNTS_ENABLED": "true",
+    "PRODUCTION_MONSTER_HUNT_ACCOUNTING_ENABLED": "true",
+    "PRODUCTION_RESOURCE_EXPEDITIONS_ACCOUNTING_ENABLED": "true",
+    "PRODUCTION_RESOURCE_EXPEDITIONS_DISPATCH_ENABLED": "true",
+    "PRODUCTION_WORLD_COORDINATES_VERIFIED": "true",
+    "WORLD_REALTIME_INVALIDATION_ENABLED": "true"
+  },
+  "_segredos_nomes_apenas": [
+    "ADMIN_EMAIL",
+    "ADMIN_PASSWORD",
+    "NUBANK_PIX_KEY",
+    "SESSION_SECRET"
+  ],
+  "_nota": "Vars copiadas dos bindings efetivos do Worker ao vivo em 17/12/2026. Segredos: so nomes, valores ficam no painel da Cloudflare. ELDORIA_RELEASE_SHA e rotulo antigo, nao prova a versao do bundle."
 }

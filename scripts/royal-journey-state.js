@@ -44,7 +44,7 @@ export function projectRoyalJourney(detail = {}) {
       "Acompanhe os territórios e coordene novas operações com seus aliados.",
       "Abrir mapa", "/world.html", "strategy");
     return directive("Organize sua aliança",
-      "Você já iniciou a exploração do Clash of Izzy. Coordene seus próximos objetivos com outros comandantes.",
+      "Você já iniciou a exploração de Clash of Izzy. Coordene seus próximos objetivos com outros comandantes.",
       "Ver alianças", "/alliance.html", "alliance");
   }
   if (army < 30) {
@@ -55,7 +55,7 @@ export function projectRoyalJourney(detail = {}) {
       "Organize um exército antes de avançar pelo mapa. Verifique capacidade, recursos e tempo.",
       "Treinar tropas", "#trainingForm", "army");
   }
-  return directive("Explore o mapa mundial",
+  return directive("Explore o mapa de Clash of Izzy",
     "Localize territórios, confira suas defesas e planeje marchas pelo mapa estratégico.",
     "Abrir mapa", "/world.html", "world");
 }

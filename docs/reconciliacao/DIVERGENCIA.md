@@ -1,0 +1,332 @@
+# Divergência main × Worker ao vivo — 17/12/2026
+
+- main: `2730ca6fc5a5cb2915d846f29604abfc0ffb7369` (12/12/2026)
+- Bundle ao vivo: 857043 bytes, SHA-256 `c5a9ad2940a67e105d4d109692d0440750b08d9edfee82c19091dcb2c4630662`
+- Assets servidos: 436 arquivos, todos baixados e conferidos por tamanho
+- Iguais na main: 136 · Diferentes: 63 · Ausentes na main: 237
+
+## Flags: main diz desligado, ao vivo está ligado
+- `COMMERCIAL_SALES_ENABLED`: main `false` → ao vivo `true`
+- `NUBANK_PIX_ENABLED`: main `false` → ao vivo `true`
+- `NUBANK_PIX_RECEIVER_VERIFIED`: main `false` → ao vivo `true`
+- `MP_PAYMENTS_ENABLED`: `false` nos dois (Mercado Pago de lado, decisão do Jorge)
+- Level packs: `false` nos dois
+- `DAILY_EVENTS_ENABLED`, `TROOP_EVOLUTION_T11_19_ENABLED`, `CHRISTMAS_EVENT_ENABLED`,
+  `PRODUCTION_MAINTENANCE_MODE`: existem na main, **não são bindings no Worker ao vivo**
+  (o bundle ao vivo não lê essas flags; eventos diários e T11–T19 rodam pelo código)
+
+## Comentários/docs da main que ficaram falsos (corrigir, não apagar histórico)
+- `teleport-rules.cjs`: diz "teletransporte NÃO existe no repo hoje / PROPOSTA".
+  Ao vivo: teletransporte existe, comprável, cooldown 24h, skin acompanha.
+- `daily-event-calendar.js`: diz "desligado em produção até os gates".
+  Ao vivo: 7 eventos diários no ciclo das 21h de Brasília, pontos, ranking e loja.
+- `troop-catalog.js`: `TROOP_T11_19_HOMOLOGATION.status = "pendente"` e obtenção
+  travada por flag. Ao vivo: T1–T19 treinam com trava por edifício e marcham,
+  caçam, coletam, vão ao hospital e contam poder no tier certo.
+- `integration/troop-worker-block.txt`: teto de combate T10. Ao vivo: T19.
+- Propostas que continuam propostas de verdade: bônus e herói inicial das
+  civilizações aguardam decisão do Jorge (efetivo 0). Não mexer.
+
+## Ausentes na main (237) — artes e telas só no Worker
+- `/assets/art/pintado/castelos/castelo-1-classico.webp`
+- `/assets/art/pintado/castelos/castelo-12-cidadela-sombria.webp`
+- `/assets/art/pintado/castelos/castelo-2-vigia-azul.webp`
+- `/assets/art/pintado/castelos/castelo-3-pedra-bruta.webp`
+- `/assets/art/pintado/castelos/castelo-4-cupulas-violeta.webp`
+- `/assets/art/pintado/castelos/castelo-5-costeiro.webp`
+- `/assets/art/pintado/castelos/castelo-6-deserto.webp`
+- `/assets/art/pintado/castelos/castelo-7-gelo.webp`
+- `/assets/art/pintado/castelos/castelo-8-aurora.webp`
+- `/assets/art/pintado/castelos/castelo-9-bosque.webp`
+- `/assets/art/pintado/herois/amon-ra.webp`
+- `/assets/art/pintado/herois/anu.webp`
+- `/assets/art/pintado/herois/gilgamesh.webp`
+- `/assets/art/pintado/herois/merit-neith.webp`
+- `/assets/art/pintado/mapa-mundial-goat23.webp`
+- `/assets/art/pintado/trono-goat23.webp`
+- `/assets/brand/eldoria-keep.webp`
+- `/assets/capa-clash-of-izzy.jpg`
+- `/assets/city.webp`
+- `/assets/hero.webp`
+- `/assets/king.webp`
+- `/assets/worldmap.webp`
+- `/entry.html`
+- `/goat23-android.apk`
+- `/goat23-android.apk.sha256`
+- `/scripts/eldoria-realtime-client.js`
+- `/scripts/siege-lab-sim.js`
+- `/scripts/siege-lab.js`
+- `/siege-lab.html`
+- `/assets/art/pintado/herois/anubis.webp`
+- `/assets/art/pintado/herois/enki.webp`
+- `/assets/art/pintado/herois/enkidu.webp`
+- `/assets/art/pintado/herois/enlil.webp`
+- `/assets/art/pintado/herois/ereshkigal.webp`
+- `/assets/art/pintado/herois/horus.webp`
+- `/assets/art/pintado/herois/inanna.webp`
+- `/assets/art/pintado/herois/isis.webp`
+- `/assets/art/pintado/herois/marduk.webp`
+- `/assets/art/pintado/herois/nabu.webp`
+- `/assets/art/pintado/herois/ninhursag.webp`
+- `/assets/art/pintado/herois/sekhmet.webp`
+- `/assets/art/pintado/herois/tiamat.webp`
+- `/assets/art/pintado/herois/utu.webp`
+- `/assets/art/pintado/skins/common.webp`
+- `/assets/art/pintado/skins/rare-epic.webp`
+- `/assets/art/pintado/skins/legendary-fusion.webp`
+- `/assets/art/pintado/skins/norse.webp`
+- `/assets/art/pintado/skins/seasonal.webp`
+- `/assets/art/pintado/skins/pantheon-relics.webp`
+- `/assets/art/pintado/castelo-cidade.webp`
+- `/assets/art/pintado/castelos/castelo-10.webp`
+- `/assets/art/pintado/castelos/castelo-11.webp`
+- `/assets/art/pintado/herois-expansao/alexandre.webp`
+- `/assets/art/pintado/herois-expansao/joana-d-arc.webp`
+- `/assets/art/pintado/herois-expansao/ramses-ii.webp`
+- `/assets/art/pintado/herois-expansao/saladino.webp`
+- `/assets/art/pintado/herois-expansao/leonidas.webp`
+- `/assets/art/pintado/herois-expansao/julio-cesar.webp`
+- `/assets/art/pintado/herois-expansao/cleopatra.webp`
+- `/assets/art/pintado/herois-expansao/guilherme.webp`
+- `/assets/art/pintado/herois-expansao/attila.webp`
+- `/assets/art/pintado/herois-expansao/genghis-khan.webp`
+- `/assets/art/pintado/herois-expansao/oda-nobunaga.webp`
+- `/assets/art/pintado/herois-expansao/sun-tzu.webp`
+- `/assets/art/pintado/herois-expansao/budica.webp`
+- `/assets/art/pintado/herois-expansao/charlemagne.webp`
+- `/assets/art/pintado/herois-expansao/cid.webp`
+- `/assets/art/pintado/herois-expansao/ragnar.webp`
+- `/assets/art/pintado/herois-expansao/livia.webp`
+- `/assets/art/pintado/herois-expansao/arthur.webp`
+- `/assets/art/pintado/herois-expansao/lancelot.webp`
+- `/assets/art/pintado/herois-expansao/merlin.webp`
+- `/assets/art/pintado/herois-expansao/mushashi.webp`
+- `/assets/art/pintado/herois-expansao/mughal.webp`
+- `/assets/art/pintado/herois-expansao/cyrus.webp`
+- `/assets/art/pintado/herois-expansao/xerxes.webp`
+- `/assets/art/pintado/herois-expansao/hannibal.webp`
+- `/assets/art/pintado/herois-expansao/scipio.webp`
+- `/assets/art/pintado/herois-expansao/marco-polo.webp`
+- `/assets/art/pintado/herois-expansao/ibn-battuta.webp`
+- `/assets/art/pintado/herois-expansao/zhuge-liang.webp`
+- `/assets/art/pintado/herois-expansao/motoyasu.webp`
+- `/assets/art/pintado/herois-expansao/sigurd.webp`
+- `/assets/art/pintado/herois-expansao/beowulf.webp`
+- `/assets/art/pintado/herois-expansao/roland.webp`
+- `/assets/art/pintado/herois-expansao/boadicea.webp`
+- `/assets/art/pintado/herois-expansao/zenodia.webp`
+- `/assets/art/pintado/herois-expansao/tomoe-gozen.webp`
+- `/assets/art/pintado/herois-expansao/harald.webp`
+- `/assets/art/pintado/herois-expansao/balduino-iv.webp`
+- `/assets/art/pintado/herois-expansao/richard-i.webp`
+- `/assets/art/pintado/herois-expansao/vlad-dracula.webp`
+- `/assets/art/pintado/herois-expansao/ivan.webp`
+- `/assets/art/pintado/herois-expansao/joao-de-arco.webp`
+- `/assets/art/pintado/herois-expansao/alfred.webp`
+- `/assets/art/pintado/herois-expansao/wu-zetian.webp`
+- `/assets/art/pintado/herois-expansao/hattori-hanzo.webp`
+- `/assets/art/pintado/herois-expansao/montezuma.webp`
+- `/assets/art/pintado/herois-expansao/pachacuti.webp`
+- `/assets/art/pintado/herois-expansao/natal.webp`
+- `/assets/art/pintado/herois-expansao/halloween.webp`
+- `/assets/art/pintado/herois-expansao/carnaval.webp`
+- `/assets/art/pintado/herois-expansao/pascoa.webp`
+- `/assets/art/pintado/herois-expansao/sao-joao.webp`
+- `/styles/reino-visual.css`
+- `/scripts/reino-visual.js`
+- `/assets/art/pintado/mapa-mundial-jorge.webp`
+- `/scripts/evolucao-reino.js`
+- `/assets/art/materiais/fragmento-ferro.webp`
+- `/assets/art/materiais/cristal-azul.webp`
+- `/assets/art/materiais/cristal-roxo.webp`
+- `/assets/art/materiais/essencia-dourada.webp`
+- `/assets/art/materiais/pedra-reforco.webp`
+- `/assets/art/materiais/pergaminho-aceleracao.webp`
+- `/assets/art/materiais/bau-materiais.webp`
+- `/assets/art/materiais/chave-bau.webp`
+- `/equipment.html`
+- `/assets/art/pintado/equipamentos/pecas/aegis_asgard.webp`
+- `/assets/art/pintado/equipamentos/pecas/anel_poder.webp`
+- `/assets/art/pintado/equipamentos/pecas/asgardian_greaves.webp`
+- `/assets/art/pintado/equipamentos/pecas/copper_ring.webp`
+- `/assets/art/pintado/equipamentos/pecas/coroa_izzy.webp`
+- `/assets/art/pintado/equipamentos/pecas/espada_guerreiro.webp`
+- `/assets/art/pintado/equipamentos/pecas/frost_ring.webp`
+- `/assets/art/pintado/equipamentos/pecas/iron_helm.webp`
+- `/assets/art/pintado/equipamentos/pecas/iron_sword.webp`
+- `/assets/art/pintado/equipamentos/pecas/leather_armor.webp`
+- `/assets/art/pintado/equipamentos/pecas/manto_real.webp`
+- `/assets/art/pintado/equipamentos/pecas/mjolnir_fragment.webp`
+- `/assets/art/pintado/equipamentos/pecas/moon_charm.webp`
+- `/assets/art/pintado/equipamentos/pecas/raven_helm.webp`
+- `/assets/art/pintado/equipamentos/pecas/rune_spear.webp`
+- `/assets/art/pintado/equipamentos/pecas/runic_helm.webp`
+- `/assets/art/pintado/equipamentos/pecas/scout_boots.webp`
+- `/assets/art/pintado/equipamentos/pecas/storm_boots.webp`
+- `/assets/art/pintado/equipamentos/pecas/valkyrie_charm.webp`
+- `/assets/art/pintado/equipamentos/pecas/warden_plate.webp`
+- `/assets/art/pintado/equipamentos/pecas/wolf_boots.webp`
+- `/scripts/artes-jorge.js`
+- `/assets/art/pintado/edificios/academy.webp`
+- `/assets/art/pintado/edificios/archery_range.webp`
+- `/assets/art/pintado/edificios/barracks.webp`
+- `/assets/art/pintado/edificios/dragon_nest.webp`
+- `/assets/art/pintado/edificios/embassy.webp`
+- `/assets/art/pintado/edificios/farm.webp`
+- `/assets/art/pintado/edificios/hospital.webp`
+- `/assets/art/pintado/edificios/iron_mine.webp`
+- `/assets/art/pintado/edificios/lumber_mill.webp`
+- `/assets/art/pintado/edificios/market.webp`
+- `/assets/art/pintado/edificios/quarry.webp`
+- `/assets/art/pintado/edificios/siege_workshop.webp`
+- `/assets/art/pintado/edificios/stable.webp`
+- `/assets/art/pintado/edificios/summon_altar.webp`
+- `/assets/art/pintado/edificios/wall.webp`
+- `/assets/art/pintado/edificios/warehouse.webp`
+- `/assets/art/pintado/equipamentos/accessory-comum.webp`
+- `/assets/art/pintado/equipamentos/accessory-epico.webp`
+- `/assets/art/pintado/equipamentos/accessory-raro.webp`
+- `/assets/art/pintado/equipamentos/anel-do-poder.webp`
+- `/assets/art/pintado/equipamentos/armor-comum.webp`
+- `/assets/art/pintado/equipamentos/armor-epico.webp`
+- `/assets/art/pintado/equipamentos/armor-lendario.webp`
+- `/assets/art/pintado/equipamentos/armor-raro.webp`
+- `/assets/art/pintado/equipamentos/boots-comum.webp`
+- `/assets/art/pintado/equipamentos/boots-epico.webp`
+- `/assets/art/pintado/equipamentos/boots-lendario.webp`
+- `/assets/art/pintado/equipamentos/boots-raro.webp`
+- `/assets/art/pintado/equipamentos/helmet-comum.webp`
+- `/assets/art/pintado/equipamentos/helmet-epico.webp`
+- `/assets/art/pintado/equipamentos/helmet-incomum.webp`
+- `/assets/art/pintado/equipamentos/helmet-lendario.webp`
+- `/assets/art/pintado/equipamentos/helmet-raro.webp`
+- `/scripts/prestige-arte.js`
+- `/assets/art/pintado/prestige/castelo-30.webp`
+- `/assets/art/pintado/prestige/prestige-p1.webp`
+- `/assets/art/pintado/prestige/prestige-p2.webp`
+- `/assets/art/pintado/prestige/prestige-p3.webp`
+- `/assets/art/pintado/prestige/prestige-p4.webp`
+- `/assets/art/pintado/prestige/prestige-p5.webp`
+- `/assets/art/pintado/prestige/prestige-p6.webp`
+- `/assets/art/pintado/prestige/prestige-p7.webp`
+- `/assets/art/pintado/dragoes/dragao-fogo.webp`
+- `/assets/art/pintado/dragoes/dragao-gelo.webp`
+- `/assets/art/pintado/dragoes/dragao-floresta.webp`
+- `/assets/art/pintado/dragoes/dragao-tempestade.webp`
+- `/assets/art/pintado/dragoes/dragao-pedra.webp`
+- `/assets/art/pintado/dragoes/dragao-sombras.webp`
+- `/assets/art/pintado/dragoes/dragao-dourado-imperial.webp`
+- `/assets/art/pintado/dragoes/dragao-dourado-guardiao.webp`
+- `/assets/art/pintado/dragoes/dragao-dourado-celestial.webp`
+- `/scripts/tropas-arte.js`
+- `/assets/art/pintado/tropas/militia.webp`
+- `/assets/art/pintado/tropas/swordsman.webp`
+- `/assets/art/pintado/tropas/spearman.webp`
+- `/assets/art/pintado/tropas/archer.webp`
+- `/assets/art/pintado/tropas/crossbowman.webp`
+- `/assets/art/pintado/tropas/cavalry.webp`
+- `/assets/art/pintado/tropas/knight.webp`
+- `/assets/art/pintado/tropas/mage.webp`
+- `/assets/art/pintado/tropas/catapult.webp`
+- `/assets/art/pintado/tropas/ram.webp`
+- `/assets/art/pintado/tropas/trebuchet.webp`
+- `/assets/art/itens/medalha-svip.svg`
+- `/assets/art/itens/ovo-dragao-azul.svg`
+- `/assets/art/itens/ovo-dragao-dourado.svg`
+- `/assets/art/itens/ovo-dragao-roxo.svg`
+- `/assets/art/itens/pergaminho-teletransporte.svg`
+- `/assets/art/folha-final/torre-de-vigia.webp`
+- `/assets/art/folha-final/draco-das-brasas.webp`
+- `/assets/art/folha-final/bau-vip.webp`
+- `/assets/art/folha-final/pacote-de-gemas.webp`
+- `/assets/art/pintado/herois/odin.webp`
+- `/assets/art/pintado/herois/thor.webp`
+- `/assets/art/pintado/herois/freya.webp`
+- `/assets/art/pintado/herois/loki.webp`
+- `/assets/art/pintado/herois/rei-de-valhalla.webp`
+- `/scripts/trono-eventos-arte.js`
+- `/assets/art/pintado/trono-eventos/bandeira-alianca.webp`
+- `/assets/art/pintado/trono-eventos/coroa-rei.webp`
+- `/assets/art/pintado/trono-eventos/escudo-protecao.webp`
+- `/assets/art/pintado/trono-eventos/medalha-evento.webp`
+- `/assets/art/pintado/trono-eventos/teletransporte.webp`
+- `/assets/art/pintado/trono-eventos/trono-monumental.webp`
+- `/scripts/pvp-marchas.js`
+- `/assets/art/monstros/lobo-das-cinzas-nv1.webp`
+- `/assets/art/monstros/javali-de-ferro-nv3.webp`
+- `/assets/art/monstros/urso-da-geada-nv5.webp`
+- `/assets/art/monstros/serpe-do-pantano-nv8.webp`
+- `/assets/art/monstros/guardiao-de-pedra-nv12.webp`
+- `/scripts/inventario-artes.js`
+- `/scripts/eventos-trono-alianca.js`
+- `/scripts/skin-infernal-666.js`
+- `/assets/art/pintado/castelos/apocalipse.webp`
+- `/assets/art/pintado/castelos/hidra-sete-coroas.webp`
+- `/scripts/castelo-dentro.js`
+- `/scripts/cena-jogo.js`
+- `/styles/castelo-dentro.css`
+
+## Diferentes na main (63)
+- `/account.html`
+- `/admin.html`
+- `/alliance.html`
+- `/apoie.html`
+- `/arena.html`
+- `/assets/3d/manifest.json`
+- `/assets/art/buildings/icons.svg`
+- `/assets/art/buildings/industry-defense.svg`
+- `/assets/art/eldoria/monsters.svg`
+- `/assets/art/events/siege-of-eldoria.svg`
+- `/assets/art/heroes/portraits.svg`
+- `/assets/art/landing-kingdom.svg`
+- `/assets/art/skins/castle-previews.svg`
+- `/equipment-styles.css`
+- `/equipment-system.js`
+- `/equipment-ui.html`
+- `/event-catalog.js`
+- `/events.html`
+- `/events.js`
+- `/hero-expansion.js`
+- `/hero-identities.js`
+- `/index.html`
+- `/kingdom.html`
+- `/logo.svg`
+- `/manifest.json`
+- `/market.css`
+- `/market.html`
+- `/market.js`
+- `/navigation.js`
+- `/offline.html`
+- `/player-engagement.js`
+- `/portal.html`
+- `/rally-ui.js`
+- `/scripts/ambient-particles.js`
+- `/scripts/castle-skin-visuals.js`
+- `/scripts/castle-visual-upgrades.js`
+- `/scripts/cinematic/trailer-script.js`
+- `/scripts/city-scanned-materials.js`
+- `/scripts/kingdom-2d-art-atlas.js`
+- `/scripts/kingdom-3d.js`
+- `/scripts/kingdom-4x-systems.js`
+- `/scripts/kingdom-army-visual.js`
+- `/scripts/kingdom-command-hud.js`
+- `/scripts/kingdom-command-state.js`
+- `/scripts/kingdom-entity-art-boot.js`
+- `/scripts/kingdom-visual-boot.js`
+- `/scripts/march-visual-path.js`
+- `/scripts/pwa-runtime.js`
+- `/scripts/royal-journey-state.js`
+- `/scripts/skin-art.js`
+- `/scripts/world-map-visual-boot.js`
+- `/scripts/world-map-visual-state.js`
+- `/scripts/world-monster-preview.js`
+- `/styles/city-layout.css`
+- `/styles/heroes.css`
+- `/styles/kingdom-4x-command.css`
+- `/styles/skin-art.css`
+- `/styles/visual-polish.css`
+- `/sw.js`
+- `/world-map-3d.js`
+- `/world-map-viewport.js`
+- `/world-map.js`
+- `/world.html`

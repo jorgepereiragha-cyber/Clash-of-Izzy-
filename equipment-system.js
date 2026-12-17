@@ -10,47 +10,7 @@
     }
     return "";
   }
-    const SUMMON_PENDING_KEY="coi_hero_summon_pending";
-    const SUMMON_UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    const summonPending=new Map();
-    function readSummonPending(){
-      try{
-        const raw=JSON.parse(window.sessionStorage.getItem(SUMMON_PENDING_KEY)||"null");
-        if(raw&&typeof raw==="object"){
-          // Preserve attempts created by an older build with a single slot.
-          const candidates=raw.requestId?{[raw.quantity]:raw.requestId}:raw;
-          return new Map([1,10].filter(q=>SUMMON_UUID_RE.test(candidates[q]||"")).map(q=>[q,candidates[q]]));
-        }
-        return new Map();
-      }catch{return new Map(summonPending);}
-    }
-    function saveSummonPending(pending){
-      summonPending.clear();
-      for(const [quantity,id] of pending)summonPending.set(quantity,id);
-      try{window.sessionStorage.setItem(SUMMON_PENDING_KEY,JSON.stringify(Object.fromEntries(pending)));}catch{}
-    }
-    function summonRequestId(quantity){
-      const pending=readSummonPending();
-      if(pending.has(quantity))return pending.get(quantity);
-      const id=crypto.randomUUID();
-      pending.set(quantity,id);
-      saveSummonPending(pending);
-      return id;
-    }
-    function clearSummonPending(action){
-      const pending=readSummonPending();
-      if(pending.get(action.quantity)!==action.requestId)return;
-      pending.delete(action.quantity);
-      saveSummonPending(pending);
-    }
-    function isAmbiguousSummonError(error){
-      if(error instanceof TypeError)return true;
-      if(error&&error.name==="AbortError")return true;
-      const status=Number(error&&error.status);
-      if(Number.isFinite(status))return status>=500;
-      return true;
-    }
-    const requestedSkinSearch=new URLSearchParams(location.search).get("search")||"";
+  const requestedSkinSearch=new URLSearchParams(location.search).get("search")||"";
   const normalizeSearch=value=>String(value||"").normalize("NFKD").replace(/[\p{M}]/gu,"").toLocaleLowerCase("pt-BR");
   const $=id=>document.getElementById(id);
   const fmt=value=>Number(value||0).toLocaleString("pt-BR");
@@ -62,39 +22,7 @@
     return number.toFixed(2).replace(/\.?0+$/,"")+"%";
   }
   const slotLabels={weapon:"Arma",helmet:"Capacete",armor:"Armadura",boots:"Botas",accessory:"Acessório"};
-  const legendaryArtIds=new Set(["mjolnir_fragment","coroa_izzy","aegis_asgard","asgardian_greaves","valkyrie_charm"]);
-  function legendaryArt(item){
-    if(!legendaryArtIds.has(item?.id)||item.rarity!=="lendario")return null;
-    const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),art=document.createElementNS(ns,"use");
-    svg.classList.add("legendary-gear-art");svg.setAttribute("viewBox","0 0 96 96");
-    svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
-    art.setAttribute("href","/assets/art/eldoria/legendary-forge.svg#"+item.id);svg.append(art);
-    return svg;
-  }
-
-  // Arte própria por peça: silhueta do slot na cor da raridade (lendárias usam a arte oficial).
-  function gearArt(item){
-    const legendary=legendaryArt(item);if(legendary)return legendary;
-    const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
-    svg.classList.add("legendary-gear-art","gear-art");svg.setAttribute("viewBox","0 0 96 96");
-    svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
-    const color=rarityColors[item?.rarity]||"#c8a56a";
-    const shapes={weapon:"M62 8 L76 22 L40 58 L28 50 Z M26 52 L44 70 L36 78 L18 60 Z",
-      helmet:"M22 62 C22 34 34 20 48 20 C62 20 74 34 74 62 L66 62 C66 44 58 34 48 34 C38 34 30 44 30 62 Z M20 66 L76 66 L76 74 L20 74 Z",
-      armor:"M34 16 L48 24 L62 16 L72 34 L64 42 L64 80 L32 80 L32 42 L24 34 Z",
-      boots:"M30 14 L46 14 L46 56 L70 66 L70 80 L30 80 Z M52 14 L64 14 L64 50 L80 60 L80 72 L64 72 L64 62 L52 56 Z",
-      accessory:"M48 14 L66 40 L48 82 L30 40 Z M30 40 L66 40 L48 54 Z"};
-    const path=document.createElementNS(ns,"path");
-    path.setAttribute("d",shapes[item?.slot]||shapes.accessory);
-    path.setAttribute("fill",color);path.setAttribute("fill-opacity","0.85");
-    path.setAttribute("stroke","#f5d58a");path.setAttribute("stroke-width","2");
-    svg.append(path);return svg;
-  }
-  function gearPercentLine(base){
-    return Object.entries(base||{}).map(([key,value])=>(labels[key]||key)+" +"+formatGearStat(key,value)).join(" · ");
-  }
-  const rarityLabels={comum:"Comum · Verde",raro:"Raro · Azul",epico:"Épico · Roxo",lendario:"Lendário · Dourado"};
-  const rarityColors={comum:"#3fae5a",raro:"#3f8cff",epico:"#9b4dff",lendario:"#f5b301"};
+  const rarityLabels={comum:"Comum",raro:"Raro",epico:"Épico",lendario:"Lendário"};
   const summonRarityLabels=Object.freeze({white:"Comum",blue:"Raro",purple:"Épico",gold:"Lendário dourado"});
   function setStatus(message,error=false){
     const node=$("equipment-status");
@@ -103,11 +31,7 @@
   async function request(path,options={}){
     const response=await fetch(API+path,{...options,headers:{...(options.headers||{}),...(token?{Authorization:"Bearer "+token}:{})}});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok){
-      const error=new Error(data.error||"Falha ao sincronizar equipamentos.");
-      error.status=response.status;
-      throw error;
-    }
+    if(!response.ok)throw new Error(data.error||"Falha ao sincronizar equipamentos.");
     return data;
   }
   function renderForge(){
@@ -145,8 +69,7 @@
           status.textContent=stage.owned?(stage.isLocked?"Possuída · bloqueada":"Adquirida · Nv. "+stage.level):stage.available?"Disponível para forjar":"Aguardando raridade anterior";
           const stats=document.createElement("p");
           const base=stage.base||{};
-          stats.textContent=gearPercentLine(base);
-          card.append(gearArt(stage));
+          stats.textContent="Ataque "+formatGearStat("attack",base.attack||0)+" · Defesa "+formatGearStat("defense",base.defense||0)+" · Vida "+formatGearStat("health",base.health||0);
           card.append(rarity,title,status,stats);
           if(!stage.owned&&stage.available&&stage.craft){
             const requirements=Object.entries(stage.requiredResearch||{});
@@ -198,7 +121,7 @@
         button.disabled=busy||missing.length>0||!enough||missingPredecessor;
         button.textContent=missingPredecessor?"FORJE A PEÇA ANTERIOR":!enough?"RECURSOS INSUFICIENTES":missing.length?"PESQUISE PRIMEIRO":"⚒️ FORJAR";
         button.addEventListener("click",()=>perform({type:"equipment_craft",itemId:item.id},"Equipamento "+item.name+" forjado."));
-        card.append(gearArt(item),title,rarity,description,stats,requirementText,cost,button);return card;
+        card.append(title,rarity,description,stats,requirementText,cost,button);return card;
       }):[(()=>{const empty=document.createElement("p");empty.textContent="Nenhum projeto alternativo disponível.";return empty;})()]));
     }
     const bonus=state?.equipmentBonuses||{};
@@ -209,7 +132,7 @@
     }
     if(skinSummary){
       skinSummary.textContent=skin?.id
-        ?"Skin equipada: "+skin.name+" · Ataque +"+Number(skin.attackPercent||0).toFixed(2)+"% · Defesa +"+Number(skin.defensePercent||0).toFixed(2)+"%. Aplicada apenas enquanto esta skin continuar equipada."
+        ?"Skin equipada: "+skin.name+" · Ataque +"+Number(skin.attackPercent||0).toFixed(2)+"% · Defesa +"+Number(skin.defensePercent||0).toFixed(2)+"%"+(skin.gatherPercent?" · Coleta +"+Number(skin.gatherPercent).toFixed(0)+"% na carga da expedição":"")+(skin.capExempt?" (bônus sem teto)":"")+". Aplicada apenas enquanto esta skin continuar equipada."
         :"Nenhuma skin paga equipada. Visuais cosméticos de coleção continuam sem bônus de combate.";
     }
   }
@@ -293,15 +216,6 @@
         count.textContent=equippedCount+"/"+totalPieces;
         header.append(emblem,heading,count);
 
-        if(typeof set.art==="string"&&set.art.startsWith("/assets/art/skins/")&&set.art.endsWith(".webp")){
-          const setArt=document.createElement("img");
-          setArt.className="pantheon-set-art";
-          setArt.src=set.art;
-          setArt.alt="Arte oficial do conjunto "+(set.name||"")+" do Clash of Izzy Oficial";
-          setArt.loading="lazy";setArt.decoding="async";
-          setArt.addEventListener("error",()=>setArt.remove(),{once:true});
-          card.append(setArt);
-        }
         const description=document.createElement("p");
         description.className="pantheon-set-description";
         description.textContent=set.description||"Cinco peças ancestrais formam este conjunto.";
@@ -390,24 +304,6 @@
         root.append(card);
       }
     }
-    const founder=cosmetics.founderSeal;
-    if(founder&&typeof founder.art==="string"&&founder.art.startsWith("/assets/art/skins/")){
-      const founderCard=document.createElement("article");
-      founderCard.className="pantheon-set-card founder-skin-card";
-      const founderArt=document.createElement("img");
-      founderArt.className="pantheon-set-art";
-      founderArt.src=founder.art;
-      founderArt.alt="Aurora dos Fundadores — arte oficial do Clash of Izzy Oficial";
-      founderArt.loading="lazy";founderArt.decoding="async";
-      founderArt.addEventListener("error",()=>founderArt.remove(),{once:true});
-      const founderTitle=document.createElement("h3");
-      founderTitle.textContent="🌅 "+(founder.name||"Aurora dos Fundadores")+" · Fundador nº "+fmt(founder.serial);
-      const founderNote=document.createElement("p");
-      founderNote.className="pantheon-set-description";
-      founderNote.textContent=founder.active?"Pele premium de fundador ativa. O selo é permanente.":"O período da pele premium terminou. O selo de fundador é permanente.";
-      founderCard.append(founderArt,founderTitle,founderNote);
-      root.prepend(founderCard);
-    }
     const summary=$("pantheon-set-bonus-summary");
     if(summary)summary.textContent="Bônus combinados em combate: "+describeSkinBonuses(cosmetics.skinSetBonuses||{});
   }
@@ -425,146 +321,6 @@
       setStatus("A skin pesquisada não foi encontrada no catálogo cosmético atual.");
     }
     searchFocusApplied=true;
-  }
-  function heroPortraitElement(hero,stage){
-    const alt=hero.portrait_alt||hero.name||"Retrato de herói";
-    const key=typeof hero.hero_key==="string"&&/^[a-z0-9_]+$/.test(hero.hero_key)?hero.hero_key:null;
-    // Stable gameplay IDs are not necessarily the filenames of the original Izzy artwork.
-    // Keep a strict key-to-local-path contract; never trust an arbitrary URL from state.
-    const renamedPortraits={
-      arqueiro_comum:"izzy-lyria-falcobruma",
-      rei_artur:"izzy-arthelion-aurendal",
-      merlin_arquimago:"izzy-meridran-astrolume",
-      genghis_khan:"izzy-kharzun-ventobravo",
-      eldoria_gold_39:"izzy-vhaldrin",
-      eldoria_gold_41:"izzy-tyren",
-      eldoria_gold_45:"izzy-fenrion",
-      eldoria_gold_47:"izzy-saryndra",
-      eldoria_gold_37:"izzy-aurelion-auriforte",
-      eldoria_gold_38:"izzy-zerya-coroasolar",
-      joana_darc:"izzy-serah-valen",
-      eldoria_blue_19:"izzy-beren-escamaluz",
-      eldoria_gold_43:"izzy-caldor-lendaurora",
-      eldoria_purple_31:"izzy-sylena-dragonave",
-      eldoria_purple_35:"izzy-eryon-coracaoruna",
-      eldoria_blue_15:"izzy-ivar-ferronevoa",
-      sekhmet_crimson_lioness:"izzy-sekhmet",
-      eldoria_purple_30:"izzy-vardek-solferro",
-      eldoria_purple_32:"izzy-draven-corsal",
-      eldoria_gold_44:"izzy-lysandra-coronalume",
-      capitao_espada:"izzy-rovan-brasaferro",
-      cavaleiro_dragao:"izzy-veyron-escamaforte",
-      eldoria_blue_17:"izzy-corvin-lumealto",
-      eldoria_purple_29:"izzy-aelira-valnox",
-      eldoria_purple_33:"izzy-miren-aureliar",
-      eldoria_purple_34:"izzy-keldra-pratoceu",
-      eldoria_gold_40:"izzy-iskaria-alvorada",
-      eldoria_gold_42:"izzy-maeritha-fenixmar",
-      eldoria_gold_46:"izzy-orarya-tronoalto",
-      amun_ra_solar:"izzy-amon-ra",
-      eldoria_purple_28:"izzy-eldrin-setearcos",
-      eldoria_purple_36:"izzy-thalia-neromanto",
-      kael_sunwarden:"izzy-kael",
-      sacerdotisa_luar:"izzy-maelis-pratalua",
-      mestre_arco:"izzy-serin-longavento",
-      eldoria_blue_16:"izzy-lyss-tecevento",
-      eldoria_blue_18:"izzy-adria-talhapedra",
-      eldoria_blue_20:"izzy-veyla-marebrava",
-      eldoria_blue_21:"izzy-garric-ventroura",
-      eldoria_blue_22:"izzy-isen-roscaelo",
-      eldoria_blue_23:"izzy-selene-cinderval",
-      eldoria_blue_24:"izzy-tork-brumamar",
-      eldoria_blue_25:"izzy-naia-cristalflo",
-      eldoria_blue_26:"izzy-aeron-falcorruna",
-      eldoria_blue_27:"izzy-livra-vesper",
-      soldado_basico:"izzy-darian-ferrovale",
-      cavaleiro_iniciante:"izzy-torven-galopardo",
-      curandeiro_aldeia:"izzy-elara-ervalume",
-      eldoria_white_01:"izzy-brann-corvapedra",
-      eldoria_white_02:"izzy-ina-rosaforte",
-      eldoria_white_03:"izzy-taren-bosquedouro",
-      eldoria_white_04:"izzy-milla-valtim",
-      eldoria_white_05:"izzy-orin-pedrafria",
-      eldoria_white_06:"izzy-sela-campolume",
-      eldoria_white_07:"izzy-fenric-arcoledo",
-      eldoria_white_08:"izzy-nara-ambravia",
-      eldoria_white_09:"izzy-alden-ponteluz",
-      eldoria_white_10:"izzy-tessa-grangarda",
-      eldoria_white_11:"izzy-rurik-vinhamar",
-      eldoria_white_12:"izzy-elin-corvassol",
-      eldoria_white_13:"izzy-ciro-palhaforte",
-      eldoria_white_14:"izzy-vina-cristalina"
-    };
-    // Only exact local catalog paths for original paintings present in this build.
-    // This never adds heroes to inventory or changes their availability.
-    const catalogArtPortraits={
-      anubis_duat:"izzy-anubis",
-      isis_eternal_wings:"izzy-isis",
-      horus_eternal_eye:"izzy-horus",
-      anu:"izzy-anu",
-      enlil:"izzy-enlil",
-      enki:"izzy-enki",
-      inanna:"izzy-inanna",
-      gilgamesh:"izzy-gilgamesh",
-      ra:"izzy-ra",
-      bastet:"izzy-bastet",
-      zeus:"izzy-zeus",
-      atena:"izzy-atena",
-      ares:"izzy-ares",
-      apolo:"izzy-apolo",
-      hades:"izzy-hades"
-    };
-    const usesCatalogArt=Boolean(key&&Object.hasOwn(catalogArtPortraits,key));
-    const filename=key&&(usesCatalogArt?catalogArtPortraits[key]:Object.hasOwn(renamedPortraits,key)?renamedPortraits[key]:key);
-    const webp=filename?"/assets/art/heroes/"+filename+".webp":null;
-    const svg=()=>{
-      const portrait=document.createElementNS("http://www.w3.org/2000/svg","svg");
-      portrait.setAttribute("class","hero-roster-portrait");
-      portrait.dataset.entityArtCategory="heroes";portrait.dataset.entityArtId=hero.hero_key;portrait.setAttribute("data-entity-art-existing","");
-      portrait.setAttribute("viewBox","0 0 320 480");
-      portrait.setAttribute("preserveAspectRatio","xMidYMid slice");
-      portrait.setAttribute("role","img");
-      portrait.setAttribute("aria-label",alt);
-      const use=document.createElementNS("http://www.w3.org/2000/svg","use");
-      use.setAttribute("href","/assets/art/heroes/portraits.svg#"+String(hero.portrait_symbol||"commander"));
-      use.setAttribute("width","320");
-      use.setAttribute("height","480");
-      portrait.append(use);
-      return portrait;
-    };
-    const suppliedPath=usesCatalogArt?hero.art:hero.portrait_webp;
-    // Sem retrato pintado oficial: silhueta gravada do herói em placa
-    // escura com selo honesto. Nunca emoji, nunca arte de outro herói.
-    const production=()=>{
-      if(stage){
-        stage.classList.add("is-production");
-        const seal=document.createElement("span");
-        seal.className="hero-roster-production";
-        seal.textContent="Retrato em produção";
-        stage.append(seal);
-      }
-      return svg();
-    };
-    if(!webp||suppliedPath!==webp)return production();
-    if(stage)stage.classList.add("is-painted");
-    if(key==="capitao_espada"){
-      const video=document.createElement("video");
-      video.className="hero-roster-portrait hero-painted-art hero-animated-art";
-      video.src="/assets/art/heroes/izzy-rovan-brasaferro-animado.mp4";
-      video.poster=webp;video.muted=true;video.loop=true;video.autoplay=true;video.playsInline=true;
-      video.setAttribute("aria-label",alt);
-      video.addEventListener("error",()=>{video.replaceWith(imgFallback());},{once:true});
-      const imgFallback=()=>{const i=document.createElement("img");i.className="hero-roster-portrait hero-painted-art";i.alt=alt;i.loading="lazy";i.src=webp;return i;};
-      return video;
-    }
-    const img=document.createElement("img");
-    img.className="hero-roster-portrait hero-painted-art";
-    img.alt=alt;
-    img.loading="lazy";
-    img.decoding="async";
-    img.addEventListener("error",()=>{stage?.classList.remove("is-painted");img.replaceWith(production());},{once:true});
-    img.src=webp;
-    return img;
   }
   function renderHeroGallery(){
     const root=$("hero-roster-grid"),count=$("hero-roster-count");
@@ -589,19 +345,32 @@
       if(hero.theme_key)card.dataset.heroTheme=String(hero.theme_key);
       if(hero.aura_key)card.dataset.heroAura=String(hero.aura_key);
       if(hero.rarity_key)card.dataset.heroRarity=String(hero.rarity_key);
-      const stage=document.createElement("div");
-      stage.className="hero-roster-stage";
-      const portrait=heroPortraitElement(hero,stage);
-      stage.append(portrait);
-      const shade=document.createElement("div");
-      shade.className="hero-roster-stage-shade";
-      shade.setAttribute("aria-hidden","true");
-      stage.append(shade);
-      const power=document.createElement("span");
-      power.className="hero-roster-power";
-      power.textContent="Poder \u00d7"+Number(hero.skill_power||1).toLocaleString("pt-BR",{maximumFractionDigits:1});
-      power.setAttribute("aria-label","Poder da habilidade "+(hero.skill||"do herói")+": "+power.textContent);
-      stage.append(power);
+      const PAINTED_HEROES={"odin":"herois/odin","thor":"herois/thor","freya":"herois/freya","loki":"herois/loki","valhalla-king":"herois/rei-de-valhalla","amun-ra":"herois/amon-ra","gilgamesh":"herois/gilgamesh","anu":"herois/anu","merit-neith":"herois/merit-neith","anubis":"herois/anubis","isis":"herois/isis","horus":"herois/horus","sekhmet":"herois/sekhmet","enkidu":"herois/enkidu","inanna":"herois/inanna","enki":"herois/enki","utu":"herois/utu","ereshkigal":"herois/ereshkigal","enlil":"herois/enlil","ninhursag":"herois/ninhursag","marduk":"herois/marduk","nabu":"herois/nabu","tiamat":"herois/tiamat","eldoria-white-01":"herois-expansao/alexandre","eldoria-white-02":"herois-expansao/joana-d-arc","eldoria-white-03":"herois-expansao/ramses-ii","eldoria-white-04":"herois-expansao/saladino","eldoria-white-05":"herois-expansao/leonidas","eldoria-white-06":"herois-expansao/julio-cesar","eldoria-white-07":"herois-expansao/cleopatra","eldoria-white-08":"herois-expansao/guilherme","eldoria-white-09":"herois-expansao/attila","eldoria-white-10":"herois-expansao/genghis-khan","eldoria-white-11":"herois-expansao/oda-nobunaga","eldoria-white-12":"herois-expansao/sun-tzu","eldoria-white-13":"herois-expansao/budica","eldoria-white-14":"herois-expansao/charlemagne","eldoria-blue-15":"herois-expansao/cid","eldoria-blue-16":"herois-expansao/ragnar","eldoria-blue-17":"herois-expansao/livia","eldoria-blue-18":"herois-expansao/arthur","eldoria-blue-19":"herois-expansao/lancelot","eldoria-blue-20":"herois-expansao/merlin","eldoria-blue-21":"herois-expansao/mushashi","eldoria-blue-22":"herois-expansao/mughal","eldoria-blue-23":"herois-expansao/cyrus","eldoria-blue-24":"herois-expansao/xerxes","eldoria-blue-25":"herois-expansao/hannibal","eldoria-blue-26":"herois-expansao/scipio","eldoria-blue-27":"herois-expansao/marco-polo","eldoria-purple-28":"herois-expansao/ibn-battuta","eldoria-purple-29":"herois-expansao/zhuge-liang","eldoria-purple-30":"herois-expansao/motoyasu","eldoria-purple-31":"herois-expansao/sigurd","eldoria-purple-32":"herois-expansao/beowulf","eldoria-purple-33":"herois-expansao/roland","eldoria-purple-34":"herois-expansao/boadicea","eldoria-purple-35":"herois-expansao/zenodia","eldoria-purple-36":"herois-expansao/tomoe-gozen","eldoria-gold-37":"herois-expansao/harald","eldoria-gold-38":"herois-expansao/balduino-iv","eldoria-gold-39":"herois-expansao/richard-i","eldoria-gold-40":"herois-expansao/vlad-dracula","eldoria-gold-41":"herois-expansao/ivan","eldoria-gold-42":"herois-expansao/joao-de-arco","eldoria-gold-43":"herois-expansao/alfred","eldoria-gold-44":"herois-expansao/wu-zetian","eldoria-gold-45":"herois-expansao/hattori-hanzo","eldoria-gold-46":"herois-expansao/montezuma","eldoria-gold-47":"herois-expansao/pachacuti"};
+      const paintedHero=PAINTED_HEROES[String(hero.portrait_symbol||"")];
+      let portrait;
+      if(paintedHero){
+        portrait=document.createElement("img");
+        portrait.setAttribute("class","hero-roster-portrait");
+        portrait.dataset.entityArtCategory="heroes";portrait.dataset.entityArtId=hero.hero_key;portrait.setAttribute("data-entity-art-existing","");
+        portrait.setAttribute("role","img");
+        portrait.setAttribute("alt",hero.portrait_alt||hero.name||"Retrato de herói");
+        portrait.loading="lazy";portrait.decoding="async";
+        portrait.src="/assets/art/pintado/"+paintedHero+".webp";
+        portrait.onerror=()=>{const fb=document.createElementNS("http://www.w3.org/2000/svg","svg");fb.setAttribute("class","hero-roster-portrait");fb.dataset.entityArtCategory="heroes";fb.dataset.entityArtId=hero.hero_key;fb.setAttribute("viewBox","0 0 320 480");fb.setAttribute("role","img");fb.setAttribute("aria-label",hero.portrait_alt||hero.name||"Retrato de herói");const u=document.createElementNS("http://www.w3.org/2000/svg","use");u.setAttribute("href","/assets/art/heroes/portraits.svg#"+String(hero.portrait_symbol||"commander"));u.setAttribute("width","320");u.setAttribute("height","480");fb.append(u);portrait.replaceWith(fb);};
+      } else {
+      const svgPortrait=document.createElementNS("http://www.w3.org/2000/svg","svg");
+      svgPortrait.setAttribute("class","hero-roster-portrait");
+      svgPortrait.dataset.entityArtCategory="heroes";svgPortrait.dataset.entityArtId=hero.hero_key;svgPortrait.setAttribute("data-entity-art-existing","");
+      svgPortrait.setAttribute("viewBox","0 0 320 480");
+      svgPortrait.setAttribute("role","img");
+      svgPortrait.setAttribute("aria-label",hero.portrait_alt||hero.name||"Retrato de herói");
+      const use=document.createElementNS("http://www.w3.org/2000/svg","use");
+      use.setAttribute("href","/assets/art/heroes/portraits.svg#"+String(hero.portrait_symbol||"commander"));
+      use.setAttribute("width","320");
+      use.setAttribute("height","480");
+      svgPortrait.append(use);
+      portrait=svgPortrait;
+      }
 
       const copy=document.createElement("div");
       copy.className="hero-roster-copy";
@@ -610,9 +379,9 @@
       name.textContent=hero.name||hero.hero_key||"Herói";
       const title=document.createElement("p");
       title.className="hero-roster-title";
-      title.textContent=hero.title||"Campeão do Clash of Izzy";
+      title.textContent=hero.title||"Campeão de Clash of Izzy";
       const origin=document.createElement("p");origin.className="hero-roster-faction";
-      origin.textContent=hero.identity_faction||"Reino do Clash of Izzy";
+      origin.textContent=hero.identity_faction||"Reino de Clash of Izzy";
       const aura=document.createElement("p");aura.className="hero-roster-aura";
       aura.textContent=hero.aura_label?"Aura: "+hero.aura_label:"";
       const meta=document.createElement("div");
@@ -626,10 +395,6 @@
       stars.textContent="★".repeat(Math.max(1,Number(hero.stars)||1))+"☆".repeat(Math.max(0,Number(hero.max_stars||1)-Number(hero.stars||1)));
       stars.setAttribute("aria-label",Number(hero.stars||1)+" de "+Number(hero.max_stars||1)+" estrelas");
       meta.append(level,rarity,stars);
-      const stageCopy=document.createElement("div");
-      stageCopy.className="hero-roster-stage-copy";
-      stageCopy.append(name,title,meta);
-      stage.append(stageCopy);
 
       const stats=document.createElement("div");
       stats.className="hero-roster-stats";
@@ -643,21 +408,21 @@
       const bonuses=hero.combat_bonuses||{};
       const combat=document.createElement("p");
       combat.className="hero-roster-combat";
-      combat.textContent="B\u00f4nus de batalha \u00b7 ATQ +"+Number(bonuses.attackPercent||0).toFixed(1)+
+      combat.textContent="Passivos de batalha: ATQ +"+Number(bonuses.attackPercent||0).toFixed(1)+
         "% · DEF +"+Number(bonuses.defensePercent||0).toFixed(1)+
         "% · Vida +"+Number(bonuses.healthPercent||0).toFixed(1)+
         "% · Crítico +"+Number(bonuses.criticalChancePercent||0).toFixed(1)+"%";
       const skill=document.createElement("p");
       skill.className="hero-roster-skill";
       const skillName=document.createElement("strong");
-      skillName.textContent=(hero.skill||"Talento")+(Number(hero.skill_power)>0?" · Poder ×"+Number(hero.skill_power).toFixed(1).replace(".",","):"")+" · ";
+      skillName.textContent=(hero.skill||"Talento")+" · ";
       const skillDesc=document.createTextNode(hero.skill_description||"Habilidade do herói");
       skill.append(skillName,skillDesc);
       const fragments=document.createElement("p");
       fragments.className="hero-roster-fragments";
       fragments.textContent="Fragmentos: "+Number(hero.fragments||0).toLocaleString("pt-BR")+
         (hero.fragments_to_next?" · Próxima estrela: "+hero.fragments_to_next:Number(hero.stars)>=Number(hero.max_stars)?" · Estrelas máximas":" · Evolução indisponível");
-      copy.append(origin,aura,stats,combat,skill,fragments);
+      copy.append(name,title,origin,aura,meta,stats,combat,skill,fragments);
       if(hero.talent){
         const talent=hero.talent,line=document.createElement("p");line.className="hero-roster-skill";
         const effects=[["Ataque",talent.attackPercent],["Defesa",talent.defensePercent],["Vida",talent.healthPercent],["Crítico",talent.criticalChancePercent]].filter(([,value])=>Number(value)>0).map(([label,value])=>label+" +"+Number(value).toFixed(2)+"%");
@@ -697,39 +462,7 @@
       });
       const details=document.createElement("div");
       details.append(copy,button);
-      const inspect=document.createElement("button");
-      inspect.type="button";inspect.className="hero-roster-inspect";
-      inspect.textContent="Ver ficha do herói";
-      inspect.addEventListener("click",()=>{
-        if(typeof HTMLDialogElement==="undefined"||!HTMLDialogElement.prototype.showModal)return;
-        const dialog=document.createElement("dialog");
-        dialog.className="hero-detail-dialog";
-        dialog.setAttribute("aria-label","Ficha: "+name.textContent);
-        if(card.dataset.heroRarity)dialog.dataset.heroRarity=card.dataset.heroRarity;
-        const close=document.createElement("button");
-        close.type="button";close.className="hero-detail-close";close.textContent="Fechar ficha";
-        const artwork=portrait.cloneNode(true);
-        const info=copy.cloneNode(true);
-        // Ficha somente leitura: nunca duplicar ações, IDs ou eventos da coleção.
-        info.querySelectorAll("button,input,select,textarea,a").forEach(node=>node.remove());
-        for(const element of [artwork,info,...artwork.querySelectorAll("[id]"),...info.querySelectorAll("[id]")])element.removeAttribute("id");
-        const heading=document.createElement("div");
-        heading.className="hero-detail-heading";
-        const headingName=document.createElement("h3");
-        headingName.className="hero-roster-name";
-        headingName.textContent=name.textContent;
-        const headingTitle=document.createElement("p");
-        headingTitle.className="hero-roster-title";
-        headingTitle.textContent=title.textContent;
-        heading.append(headingName,headingTitle);
-        dialog.append(close,artwork,heading,info);
-        close.addEventListener("click",()=>dialog.close());
-        dialog.addEventListener("close",()=>{dialog.remove();if(inspect.isConnected)inspect.focus();},{once:true});
-        document.body.append(dialog);
-        try{dialog.showModal();close.focus();}catch{dialog.remove();inspect.focus();}
-      });
-      if(typeof HTMLDialogElement!=="undefined"&&HTMLDialogElement.prototype.showModal)details.append(inspect);
-      card.append(stage,details);
+      card.append(portrait,details);
       root.append(card);
     }
     window.dispatchEvent(new Event("coi:entity-art-targets"));
@@ -808,11 +541,10 @@
       picker.replaceChildren(...equipment.map(entry=>{const option=document.createElement("option");option.value=entry.id;option.textContent=entry.name+" +"+(entry.enhancement||0)+" · Nv. "+entry.level;option.selected=entry.id===selected;return option;}));
     }
     const item=equipment.find(x=>x.id===selected)||equipment[0];
-    const artHost=$("item-legendary-art"),art=legendaryArt(item);
-    if(artHost){artHost.replaceChildren(...(art?[art]:[]));artHost.hidden=!art;}
-    selected=item?.id||null;
+    if(!item){setStatus("Nenhum equipamento disponível neste reino.",true);return;}
+    selected=item.id;
     if(!selectedHeroId||!heroes.some(hero=>Number(hero.id)===selectedHeroId)){
-      selectedHeroId=Number(item?.equippedHeroId)||Number(heroes[0]?.id)||null;
+      selectedHeroId=Number(item.equippedHeroId)||Number(heroes[0]?.id)||null;
     }
     const heroPicker=$("hero-select");
     heroPicker.replaceChildren();
@@ -832,15 +564,6 @@
     renderSummonOdds();
     renderSummonControls();
     renderSummonResults();
-    // Hero collection and summons are independent of equipment ownership.
-    if(!item){
-      for(const id of ["lock-btn","upgrade-btn","enhance-btn","fragment-forge-btn","equip-btn","unequip-btn"]){
-        const control=$(id);if(control)control.disabled=true;
-      }
-      setStatus("Nenhum equipamento disponível neste reino.",true);
-      return;
-    }
-    $("lock-btn").disabled=busy;
     $("item-name").textContent=item.name+" +"+(item.enhancement||0);
     $("current-level").textContent=item.level;
     $("next-level").textContent=item.level<item.maxLevel?item.level+1:"MÁX.";
@@ -863,9 +586,9 @@
     const validBalance=Number.isSafeInteger(fragment?.balance)&&fragment.balance>=0;
     $("enhancement-title").textContent=validEnhancement?"Reforço +"+enhancement+" / +10":"Reforço indisponível";
     $("enhancement-preview").textContent=item.nextEnhancementStats?Object.entries(item.nextEnhancementStats).map(([key,value])=>(labels[key]||key)+": "+formatGearStat(key,value)).join(" · "):enhancement===10?"Reforço máximo":"Sincronize os dados de reforço.";
-    $("fragment-balance").textContent="Fragmentos "+(rarityLabels[item.rarity]||item.rarity)+": "+fmt(fragment?.balance)+" · Próximo custo: "+(item.enhancementCost??"—");
+    $("fragment-balance").innerHTML=(fragment?.art?'<img src="'+fragment.art+'" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:6px">':"")+(fragment?.materialName||"Material")+": "+fmt(fragment?.balance)+" · Pedra de Reforço: "+fmt(fragment?.pedraBalance)+" · Próximo reforço: "+(item.enhancementCost??"—")+" + "+(fragment?.pedraCosts?.[enhancement]??"—")+" pedra(s)"+(fragment&&fragment.balance<item.enhancementCost?" · Falta material: cace monstros, abra o Baú de Materiais ou forje aqui.":"");
     $("fragment-recipe").textContent=fragment?"Forja: "+fmt(fragment.gold)+" ouro · "+fmt(fragment.iron)+" ferro · Castelo Nv. "+fragment.castle:"";
-    $("enhance-btn").disabled=busy||item.isLocked||!validEnhancement||enhancement>=10||!validCost||!validBalance||fragment.balance<item.enhancementCost;
+    $("enhance-btn").disabled=busy||item.isLocked||!validEnhancement||enhancement>=10||!validCost||!validBalance||fragment.balance<item.enhancementCost||Number(fragment.pedraBalance||0)<Number(fragment.pedraCosts?.[enhancement]||0);
     $("fragment-forge-btn").disabled=busy||!fragment||Number(state.kingdom?.castle_level)<fragment.castle||Number(state.kingdom?.gold)<fragment.gold||Number(state.kingdom?.iron)<fragment.iron;
     const equip=$("equip-btn");equip.disabled=busy||!selectedHeroId||Number(item.equippedHeroId)===selectedHeroId;
     equip.textContent=Number(item.equippedHeroId)===selectedHeroId?"EQUIPADO NESTE HERÓI":"EQUIPAR NESTE HERÓI";
@@ -889,26 +612,17 @@
       state=result.state;
       if(action.type==="hero_summon"){
         lastSummonResults=Array.isArray(result.battle?.summons)?result.battle.summons:[];
-        clearSummonPending(action);
         const status=$("hero-summon-status");
         if(status){
           const newCount=lastSummonResults.filter(item=>item.result_type==="new").length;
           const duplicateCount=lastSummonResults.length-newCount;
-          status.textContent=result.duplicate
-              ?"Convocação recuperada sem nova cobrança: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s)."
-            :"Convocação concluída: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s).";
+          status.textContent="Convocação concluída: "+newCount+" herói(s) novo(s) e "+duplicateCount+" duplicado(s).";
         }
       }else setStatus(success);
     }
     catch(error){
       if(action.type==="hero_summon"){
-        const status=$("hero-summon-status");
-        if(isAmbiguousSummonError(error)){
-          if(status)status.textContent="A convocação pode não ter retornado. Toque em CONVOCAR novamente para conferir — a mesma tentativa será reutilizada sem nova cobrança.";
-        }else{
-          clearSummonPending(action);
-          if(status)status.textContent=error.message;
-        }
+        const status=$("hero-summon-status");if(status)status.textContent=error.message;
       }else setStatus(error.message,true);
       try{await refresh()}catch{}
     }
@@ -929,13 +643,13 @@
     $("hero-select").addEventListener("change",event=>{selectedHeroId=Number(event.target.value)||null;render();});
     $("upgrade-btn").addEventListener("click",()=>window.upgradeEquipment());
     $("enhance-btn").addEventListener("click",()=>{const item=state?.equipment?.find(x=>x.id===selected);if(item)perform({type:"equipment_enhance",itemId:item.id,expectedEnhancement:item.enhancement},"Reforço aplicado e salvo.");});
-    $("fragment-forge-btn").addEventListener("click",()=>{const item=state?.equipment?.find(x=>x.id===selected);if(item)perform({type:"equipment_fragment_forge",rarity:item.rarity},"Fragmentos forjados.");});
+    $("fragment-forge-btn").addEventListener("click",()=>{const item=state?.equipment?.find(x=>x.id===selected);if(item)perform({type:"equipment_fragment_forge",rarity:item.rarity},"Materiais forjados e guardados na mochila.");});
     $("lock-btn").addEventListener("click",()=>window.toggleLock());
     $("equip-btn").addEventListener("click",()=>window.equipEquipment());
     $("unequip-btn").addEventListener("click",()=>window.unequipEquipment());
     $("claim-norse-collection").addEventListener("click",()=>window.claimNorseCollection());
-    $("hero-summon-one").addEventListener("click",()=>perform({type:"hero_summon",quantity:1,requestId:summonRequestId(1)},"Convocação realizada."));
-    $("hero-summon-ten").addEventListener("click",()=>perform({type:"hero_summon",quantity:10,requestId:summonRequestId(10)},"Convocação realizada."));
+    $("hero-summon-one").addEventListener("click",()=>perform({type:"hero_summon",quantity:1},"Convocação realizada."));
+    $("hero-summon-ten").addEventListener("click",()=>perform({type:"hero_summon",quantity:10},"Convocação realizada."));
     refresh().catch(error=>setStatus(error.message,true));
   });
 })();

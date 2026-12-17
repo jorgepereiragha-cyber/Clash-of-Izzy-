@@ -4,24 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1930">
-<meta name="description" content="Servidor, eventos e arte evoluem com recursos reais. O apoio é opcional e a compra dos pacotes concede apenas os benefícios especificados abaixo, após confirmação do pagamento.">
+<meta name="description" content="Apoie o desenvolvimento de Clash of Izzy com pacotes transparentes e pagamento seguro pelo Mercado Pago.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Apoie o Clash of Izzy Oficial — Desenvolvimento medieval">
+<meta property="og:title" content="Apoie o Clash of Izzy — Desenvolvimento medieval">
 <meta property="og:description" content="Ajude a expandir Clash of Izzy. Acompanhe metas verificadas e conheça os pacotes de apoio.">
 <meta property="og:image" content="https://clash-of-izzy-portal.jorgepereiragha.workers.dev/assets/brand/royal-king.webp">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<title>Clash of Izzy Oficial</title>
-<script>
-/* Keep the public address clean without reloading or changing account links. */
-{
-  const address = new URL(location.href);
-  const tracking = [...address.searchParams.keys()].filter(key => /^utm_/i.test(key));
-  if (tracking.length) {
-    for (const key of tracking) address.searchParams.delete(key);
-    history.replaceState(history.state, "", address.pathname + address.search + address.hash);
-  }
-}
-</script>
+<title>Apoie o desenvolvimento — Clash of Izzy</title>
 <style>
 :root{color-scheme:dark;--gold:#f0c472;--ink:#f8f1df;--muted:#c9d3e5;--night:#08162b}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
@@ -37,8 +26,8 @@ p{margin:10px 0;color:var(--muted)}
 section{margin:30px 0;padding:24px;border:1px solid #aa8853;background:linear-gradient(145deg,#142f51,#0b1a31);border-radius:16px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
 .package,.goal{padding:18px;border-radius:12px;background:#0b1b35;border:1px solid #697792}
-.package h3{color:var(--gold);font-size:21px;margin:0}
-.price{font-size:32px;font-weight:900;margin:10px 0}
+.package h3{color:var(--gold);font-size:21px;margin:0}.package img.arte-pacote{width:100%;height:150px;object-fit:cover;border-radius:10px;margin-bottom:10px;display:block}
+.price{font-size:32px;font-weight:900;margin:10px 0}.price s{font-size:18px;color:#c9d3e5;font-weight:600;margin-right:8px}.promo{display:inline-block;background:#b91c1c;color:#fff;font-weight:900;font-size:13px;padding:3px 10px;border-radius:999px;margin:4px 0}
 button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 18px;border-radius:10px;background:linear-gradient(#ffe1a6,#d6a151);color:#101827;border:1px solid #f4ca78;font:800 15px system-ui;text-decoration:none;cursor:pointer}
 button:disabled{opacity:.55;cursor:not-allowed}
 .button.secondary,button.secondary{background:#1b3556;color:var(--ink);border-color:#a58c5d}
@@ -59,21 +48,23 @@ footer{padding:15px 0 50px;color:#a4b8d2;font-size:13px;text-align:center}
 <body>
 <header><strong>Clash of Izzy</strong><a href="/portal.html" id="backLink">Voltar ao portal</a></header>
 <main>
-<div class="hero"><div class="eyebrow">Desenvolvimento independente</div><h1>Apoie a construção do Clash of Izzy</h1><p>Servidor, eventos e arte evoluem com recursos reais. O apoio é opcional e a compra dos pacotes concede apenas os benefícios especificados abaixo, após confirmação do pagamento.</p></div>
+<div class="hero"><div class="eyebrow">Desenvolvimento independente</div><h1>Apoie a construção de Clash of Izzy</h1><p>Servidor, eventos e arte evoluem com recursos reais. O apoio é opcional e a compra dos pacotes concede apenas os benefícios especificados abaixo, após confirmação do pagamento.</p></div>
 <section aria-labelledby="goals-title"><h2 id="goals-title">Metas verificáveis</h2><p>Contabilizamos apenas transações verificadas e aprovadas dos pacotes de apoio e das contribuições voluntárias. Cada real é alocado à próxima meta na ordem indicada.</p>
 <div class="grid">
 <article class="goal"><h3>Servidor e estabilidade</h3><strong id="goal0amount">Aguardando dados…</strong><div class="progress" role="progressbar" aria-label="Meta servidor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="goal0bar"></span></div><small>Meta: R$ 2.000</small></article>
 <article class="goal"><h3>Eventos do mundo</h3><strong id="goal1amount">Aguardando dados…</strong><div class="progress" role="progressbar" aria-label="Meta eventos" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="goal1bar"></span></div><small>Meta: R$ 500</small></article>
 <article class="goal"><h3>Arte 3D e texturas</h3><strong id="goal2amount">Aguardando dados…</strong><div class="progress" role="progressbar" aria-label="Meta arte" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="goal2bar"></span></div><small>Meta: R$ 3.000</small></article>
 </div><p id="statsStatus" role="status" aria-live="polite">Consultando contadores reais do banco do jogo…</p></section>
-<section id="pacotes" aria-labelledby="tier-title"><h2 id="tier-title">Pacotes de apoio</h2><p>O pagamento é uma compra de diamantes com valor definido, não uma doação sem contrapartida. Não há heróis, skins ou acesso VIP prometidos além do que o jogo efetivamente entrega.</p>
+<section id="pacotes" aria-labelledby="tier-title"><h2 id="tier-title">Pacotes de apoio</h2><p><span class="promo">-50% até 16/02/2027</span> Promoção de lançamento: todos os pacotes e skins pela metade do preço por 2 meses (exceto as skins premium Apocalipse, R$ 666,00, e Hidra das Sete Coroas, R$ 240,00, preços fixos).</p><p>O pagamento é uma compra de diamantes com valor definido, não uma doação sem contrapartida. Não há heróis, skins ou acesso VIP prometidos além do que o jogo efetivamente entrega.</p>
 <div class="grid">
-<article class="package"><h3>Escudeiro</h3><div class="price">R$ 10,00</div><p>500 diamantes confirmados no inventário após o pagamento.</p><div class="actions"><button type="button" data-support="Apoio Escudeiro">Adquirir</button></div></article>
-<article class="package"><h3>Cavaleiro</h3><div class="price">R$ 50,00</div><p>3.000 diamantes confirmados no inventário após o pagamento.</p><div class="actions"><button type="button" data-support="Apoio Cavaleiro">Adquirir</button></div></article>
-<article class="package"><h3>Senhor Feudal</h3><div class="price">R$ 200,00</div><p>15.000 diamantes confirmados no inventário após o pagamento.</p><div class="actions"><button type="button" data-support="Apoio Senhor Feudal">Adquirir</button></div></article>
+<article class="package"><img class="arte-pacote" src="/assets/art/folha-final/pacote-de-gemas.webp" alt="Pacote de Gemas" loading="lazy"><h3>Escudeiro</h3><div class="price"><s>R$ 19,80</s>R$ 9,90</div><span class="promo">-50% até 16/02/2027</span><p>350 diamantes confirmados no inventário após o pagamento.</p><div class="actions"><button type="button" data-support="Apoio Escudeiro">Adquirir</button></div></article>
+<article class="package"><img class="arte-pacote" src="/assets/art/folha-final/pacote-de-gemas.webp" alt="Pacote de Gemas" loading="lazy"><h3>Cavaleiro</h3><div class="price"><s>R$ 59,80</s>R$ 29,90</div><span class="promo">-50% até 16/02/2027</span><p>1.300 diamantes confirmados no inventário após o pagamento.</p><div class="actions"><button type="button" data-support="Apoio Cavaleiro">Adquirir</button></div></article>
+<article class="package"><img class="arte-pacote" src="/assets/art/folha-final/pacote-de-gemas.webp" alt="Pacote de Gemas" loading="lazy"><h3>Senhor Feudal</h3><div class="price"><s>R$ 159,80</s>R$ 79,90</div><span class="promo">-50% até 16/02/2027</span><p>4.200 diamantes confirmados no inventário após o pagamento.</p><div class="actions"><button type="button" data-support="Apoio Senhor Feudal">Adquirir</button></div></article>
+<article class="package"><img class="arte-pacote" src="/assets/art/materiais/bau-materiais.webp" alt="Baú de Materiais" loading="lazy"><h3>Materiais de Evolução</h3><div class="price"><s>R$ 29,80</s>R$ 14,90</div><span class="promo">-50% até 16/02/2027</span><p>200 diamantes + Fragmento de Ferro 200, Cristal Azul 100, Cristal Roxo 50, Essência Dourada 10, Pedra de Reforço 30, Baú de Materiais 2, Chave do Baú 2 e Pergaminho de Aceleração 3, entregues na mochila após a confirmação.</p><div class="actions"><button type="button" data-support="Pacote de Materiais de Evolução">Adquirir</button></div></article>
 </div>
+<h2 style="margin-top:22px">Pacotes de gemas e VIP</h2><p>Preços do catálogo oficial do jogo, com a promoção vigente aplicada pelo servidor.</p><div class="grid" id="catalogoPacotes"><p>Aguardando catálogo…</p></div>
+<h2 style="margin-top:22px">Skins de castelo</h2><p>Skins equipáveis: a arte aparece na cidade, no mapa e acompanha o teletransporte. Skins premium fora da promoção de -50%: <b>Apocalipse</b> R$ 666,00 fixos (ataque +35%, defesa +35% sem teto cortar, coleta +15%) e <b>Hidra das Sete Coroas</b> R$ 240,00 fixos (ataque +25%, defesa +25% sem teto cortar).</p><div class="grid" id="catalogoSkins"><p>Aguardando catálogo…</p></div>
 <div class="actions"><label for="supportMethod">Forma de pagamento</label><select id="supportMethod" style="background:#111e32;color:white;border:1px solid #aaa;padding:10px;border-radius:8px"><option value="mercadopago_link">Mercado Pago</option><option value="pix" disabled>Pix Nubank (sujeito a configuração)</option></select></div>
-<label style="display:flex;gap:8px;align-items:flex-start"><input id="ageTermsConfirm" type="checkbox"> <span>Sou maior de 18 anos e aceito os <a href="/termos.html">Termos de Compra</a>, a <a href="/reembolso.html">Política de Reembolso</a> e a <a href="/privacidade.html">Privacidade</a> do Clash of Izzy Oficial.</span></label>
 <p id="supportStatus" role="status" aria-live="polite">Para comprar, é necessário estar conectado à sua conta no Worker do jogo. O portal promocional nunca processa pagamentos.</p>
 <div id="pixInfo" hidden><p>Pedido Pix criado, mas ainda não pago. Confirme o recebedor no seu aplicativo bancário. A entrega só ocorrerá após conciliação do extrato pela administração.</p><label for="pixKey">Chave Pix fornecida pelo servidor após autenticação</label><input id="pixKey" readonly><button type="button" id="copyPix" class="secondary">Copiar chave Pix</button><p id="pixAmount"></p></div>
 </section>
@@ -156,9 +147,8 @@ async function paymentMethods(){
   if(methods.mercadoPago!==true&&methods.nubankPix!==true) status.textContent="Pagamentos indisponíveis até a configuração e aprovação das credenciais.";
  }catch{status.textContent="Não foi possível verificar os métodos de pagamento. Nenhuma cobrança foi iniciada.";}
 }
-async function purchase(name,button){
+async function purchase(name,button,kind){
  if(isPortal){location.href=mainOrigin+"/apoie.html?pacote="+encodeURIComponent(name);return;}
- if(!document.getElementById("ageTermsConfirm")?.checked){status.textContent="Confirme a maioridade e aceite os termos de compra para concluir.";return;}
  const auth=token();
  if(!auth){status.textContent="Faça login no aplicativo para vincular sua compra. Depois, volte a esta página.";return;}
  if(method.selectedOptions[0]?.disabled){status.textContent="O meio de pagamento selecionado ainda não está habilitado.";return;}
@@ -169,11 +159,11 @@ async function purchase(name,button){
   const response=await fetch("/api/store/catalog",{cache:"no-store"});
   if(!response.ok)throw Error("Catálogo temporariamente indisponível");
   const catalog=await response.json();
-  const product=(catalog.packages||[]).find(item=>item.name===name);
-  if(!product || !Number.isSafeInteger(Number(product.id)))throw Error("Pacote ainda não publicado no catálogo do jogo.");
+  const product=(kind==="skin"?(catalog.skins||[]):(catalog.packages||[])).find(item=>item.name===name);
+  if(!product || !Number.isSafeInteger(Number(product.id)))throw Error("Produto ainda não publicado no catálogo do jogo.");
   const key=crypto.randomUUID().replaceAll("-","");
   status.textContent="Criando pedido no servidor…";
-  const purchaseResult=await jsonPost("/api/store/purchase-request",{kind:"vip_package",itemId:Number(product.id),requestKey:key,paymentMethod:method.value,ageConfirmed:true,termsAccepted:true},auth);
+  const purchaseResult=await jsonPost("/api/store/purchase-request",{kind:kind==="skin"?"skin":"vip_package",itemId:Number(product.id),requestKey:key,paymentMethod:method.value},auth);
   const id=Number(purchaseResult.request?.id);
   if(!Number.isSafeInteger(id)||id<1)throw Error("Pedido sem identificação válida.");
   if(method.value==="pix"){
@@ -194,6 +184,7 @@ async function purchase(name,button){
  finally{button.disabled=false;}
 }
 document.querySelectorAll("[data-support]").forEach(button=>button.addEventListener("click",()=>purchase(button.dataset.support,button)));
+(async()=>{try{const r=await fetch("/api/store/catalog",{cache:"no-store"});if(!r.ok)throw new Error("catalogo");const cat=await r.json();const jaNaPagina=new Set(["Apoio Escudeiro","Apoio Cavaleiro","Apoio Senhor Feudal","Pacote de Materiais de Evolução"]);const grid=document.getElementById("catalogoPacotes");grid.replaceChildren();const brl=v=>"R$ "+Number(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});for(const p of (cat.packages||[]).filter(p=>!jaNaPagina.has(p.name))){const vip=/^VIP\b/.test(p.name);const card=document.createElement("article");card.className="package";const img=document.createElement("img");img.className="arte-pacote";img.loading="lazy";img.src=vip?"/assets/art/folha-final/bau-vip.webp":"/assets/art/folha-final/pacote-de-gemas.webp";img.alt=vip?"Baú VIP":"Pacote de Gemas";if(vip||/Inicial|Diário|Apoio|Premium/.test(p.name))card.append(img);const h=document.createElement("h3");h.textContent=p.name;card.append(h);const preco=document.createElement("div");preco.className="price";if(p.full_price_brl&&p.full_price_brl!==p.price_brl){const s=document.createElement("s");s.textContent=brl(p.full_price_brl);preco.append(s);}preco.append(document.createTextNode(brl(p.price_brl)));card.append(preco);if(p.promo_label){const selo=document.createElement("span");selo.className="promo";selo.textContent=p.promo_label;card.append(selo);}const desc=document.createElement("p");desc.textContent=(p.gems?Number(p.gems).toLocaleString("pt-BR")+" diamantes confirmados no inventário após o pagamento.":"")+(p.description?" "+p.description:"");card.append(desc);const actions=document.createElement("div");actions.className="actions";const btn=document.createElement("button");btn.type="button";btn.textContent="Adquirir";btn.addEventListener("click",()=>purchase(p.name,btn));actions.append(btn);card.append(actions);grid.append(card);}if(!grid.children.length)grid.append(Object.assign(document.createElement("p"),{textContent:"Catálogo indisponível no momento."}));const gridSkins=document.getElementById("catalogoSkins");gridSkins.replaceChildren();const arteSkin=s=>s.name==="Apocalipse"?"/assets/art/pintado/castelos/apocalipse.webp":s.name==="Hidra das Sete Coroas"?"/assets/art/pintado/castelos/hidra-sete-coroas.webp":"/assets/art/pintado/castelos/castelo-"+s.id+"-"+({1:"classico",2:"vigia-azul",3:"pedra-bruta",4:"cupulas-violeta",5:"costeiro",6:"deserto"}[s.id]||"classico")+".webp";for(const s of (cat.skins||[])){const premium=s.name==="Apocalipse"||s.name==="Hidra das Sete Coroas";const card=document.createElement("article");card.className="package";if(premium)card.style.cssText="border:2px solid #ff7a2f;box-shadow:0 0 24px rgba(255,84,20,.35)";const img=document.createElement("img");img.className="arte-pacote";img.loading="lazy";img.src=arteSkin(s);img.alt=s.name;img.style.cssText=premium?"width:100%;height:320px;object-fit:contain;background:radial-gradient(ellipse at 50% 40%,#3a1408,#12060a 78%);border-radius:10px":"width:100%;height:180px;object-fit:cover;border-radius:10px";card.append(img);const h=document.createElement("h3");h.textContent=(premium?"🔥 ":"")+s.name;card.append(h);const preco=document.createElement("div");preco.className="price";if(s.full_price_brl&&s.full_price_brl!==s.price_brl){const st=document.createElement("s");st.textContent=brl(s.full_price_brl);preco.append(st);}preco.append(document.createTextNode(brl(s.price_brl)));card.append(preco);if(s.promo_label){const selo=document.createElement("span");selo.className="promo";selo.textContent=s.promo_label;card.append(selo);}else if(premium){const selo=document.createElement("span");selo.className="promo";selo.style.background="#7c1d02";selo.textContent="PREMIUM · preço fixo, fora da promoção";card.append(selo);}const desc=document.createElement("p");desc.textContent="Ataque +"+Number(s.attack_bonus_percent||0).toFixed(2).replace(".",",")+"% · Defesa +"+Number(s.defense_bonus_percent||0).toFixed(2).replace(".",",")+"%"+(s.gather_bonus_percent?" · Coleta +"+Number(s.gather_bonus_percent).toFixed(0)+"% na carga da expedição":"")+" enquanto equipada"+(premium?", sem o teto de bônus cortar":"")+". "+(s.description||"Arte pintada na cidade e no mapa, acompanha o teletransporte.");card.append(desc);const actions=document.createElement("div");actions.className="actions";const btn=document.createElement("button");btn.type="button";btn.textContent="Adquirir";btn.addEventListener("click",()=>purchase(s.name,btn,"skin"));actions.append(btn);card.append(actions);gridSkins.append(card);}if(!gridSkins.children.length)gridSkins.append(Object.assign(document.createElement("p"),{textContent:"Catálogo indisponível no momento."}));}catch{const g=document.getElementById("catalogoPacotes");if(g)g.replaceChildren(Object.assign(document.createElement("p"),{textContent:"Catálogo indisponível no momento."}));}})();
 document.getElementById("copyPix").addEventListener("click",async()=>{
  try{await navigator.clipboard.writeText(document.getElementById("pixKey").value);status.textContent="Chave Pix copiada. Confira o destinatário antes de pagar."}
  catch{document.getElementById("pixKey").select();status.textContent="Selecione e copie a chave exibida."}
@@ -215,7 +206,6 @@ document.querySelectorAll("[data-voluntary]").forEach(button=>button.addEventLis
  if(isPortal){location.assign(mainOrigin+"/apoie.html#contribuicao");return;}
  const auth=token();
  if(!auth){voluntaryStatus.textContent="Entre na sua conta dentro do aplicativo para contribuir.";return;}
- if(!document.getElementById("ageTermsConfirm")?.checked){voluntaryStatus.textContent="Confirme a maioridade e aceite os termos de compra para concluir.";return;}
  if(voluntaryBusy)return;
  voluntaryBusy=true;
  for(const el of document.querySelectorAll("[data-voluntary]"))el.disabled=true;
@@ -224,7 +214,7 @@ document.querySelectorAll("[data-voluntary]").forEach(button=>button.addEventLis
  contributionKeys.set(tier,key);
  voluntaryStatus.textContent="Preparando contribuição pelo Mercado Pago…";
  try{
-  const data=await jsonPost("/api/support/checkout",{tier,requestKey:key,ageConfirmed:true,termsAccepted:true},auth);
+  const data=await jsonPost("/api/support/checkout",{tier,requestKey:key},auth);
   const url=new URL(String(data.checkoutUrl||""));
   const host=url.hostname.toLowerCase();
   if(url.protocol!=="https:"||!(host==="mercadopago.com.br"||host.endsWith(".mercadopago.com.br")||host==="mercadopago.com"||host.endsWith(".mercadopago.com")))throw Error("Destino de cobrança não autorizado.");
@@ -236,5 +226,5 @@ document.querySelectorAll("[data-voluntary]").forEach(button=>button.addEventLis
 void loadStats();
 })();
 </script>
-</body>
+<script src="/scripts/inventario-artes.js" defer></script></body>
 </html>

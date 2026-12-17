@@ -1,0 +1,123 @@
+/* Entrada dentro do castelo + mapa jogavel em tela cheia (padrao 4X).
+   Camada visual: nao muda regra, preco nem progresso. */
+html,body{height:100%}
+body.coi-dentro{overflow:hidden;background:#0b1626 url(/assets/art/pintado/castelo-cidade.webp) center/cover no-repeat fixed}
+body.coi-dentro .coi-global-nav{display:none!important}
+body.coi-dentro header{position:fixed;inset:0 0 auto 0;z-index:40;padding:6px 8px;background:linear-gradient(180deg,rgba(7,15,27,.94),rgba(7,15,27,.55) 78%,transparent);border:0;backdrop-filter:none}
+body.coi-dentro header .top{display:none!important}
+body.coi-dentro header .resources{max-width:none;margin:0;display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}
+body.coi-dentro header .resources::-webkit-scrollbar{display:none}
+body.coi-dentro header .resource{flex:1 0 auto;min-width:64px;padding:4px 6px;border-radius:999px;background:rgba(10,22,38,.82);font-size:10px}
+body.coi-dentro header .resource b{display:inline;font-size:12px;margin-right:3px}
+body.coi-dentro main{max-width:none;margin:0;padding:0;height:100dvh}
+body.coi-dentro #loading{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:35;background:rgba(9,20,34,.88);border:1px solid #c9a45f;border-radius:999px;padding:8px 16px}
+body.coi-dentro #game{height:100dvh}
+body.coi-dentro #game>.layout{display:block;height:100dvh}
+body.coi-dentro .coi-city-panel{position:fixed;inset:0;z-index:1;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+body.coi-dentro .coi-city-stage{height:100dvh}
+body.coi-dentro .city{height:100dvh!important;min-height:100dvh!important;border:0!important;border-radius:0!important;background-position:center 38%}
+body.coi-dentro .coi-city-panel .coi-military-sites,
+body.coi-dentro .coi-city-panel .coi-recruitment-sites,
+body.coi-dentro .coi-city-panel #coiCityLayout,
+body.coi-dentro .coi-city-panel #coiFourXPanel,
+body.coi-dentro .coi-city-panel .coi-graphics-controls,
+body.coi-dentro .coi-city-panel #summary,
+body.coi-dentro .coi-city-panel #castleSkins,
+body.coi-dentro .coi-city-panel .coi-castle-vip{display:none!important}
+body.coi-dentro .layout>.stack,body.coi-dentro #game>section,body.coi-dentro #game>details,
+body.coi-dentro main>section.panel{display:none!important}
+body.coi-dentro .coi-mobile-dock{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:42;display:flex;gap:4px;padding:5px;border:1px solid rgba(231,189,104,.7);border-radius:16px;background:rgba(8,18,31,.9);box-shadow:0 10px 28px #000a}
+body.coi-dentro .coi-mobile-dock a{display:grid;justify-items:center;gap:1px;min-width:58px;padding:6px 4px;border-radius:11px;color:#f5edda;text-decoration:none;font-size:11px;font-weight:800}
+body.coi-dentro .coi-mobile-dock a:active{background:#8c5c2b}
+body.coi-dentro .coi-mobile-dock img{width:30px;height:24px;object-fit:cover;border-radius:6px}
+.coi-sair-mapa{position:fixed;right:10px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:42;display:grid;justify-items:center;gap:2px;padding:8px;border:2px solid #ffe09a;border-radius:16px;background:rgba(8,18,31,.9);color:#ffe9b8;text-decoration:none;font-weight:900;font-size:12px;box-shadow:0 10px 28px #000a}
+.coi-sair-mapa img{width:64px;height:44px;object-fit:cover;border-radius:10px}
+.coi-poder-topo{position:fixed;left:10px;top:52px;z-index:41;padding:6px 12px;border:1px solid rgba(231,189,104,.75);border-radius:999px;background:rgba(8,18,31,.86);color:#ffe9b8;font-weight:900;font-size:12px}
+.coi-filas-topo{position:fixed;right:10px;top:52px;z-index:41;max-width:46vw;padding:6px 12px;border:1px solid rgba(231,189,104,.6);border-radius:999px;background:rgba(8,18,31,.82);color:#e8f0f8;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Janela do edificio sobre a cidade/mapa */
+.coi-janela-fundo{position:fixed;inset:0;z-index:60;background:rgba(4,9,17,.55)}
+.coi-janela{position:fixed;z-index:61;left:50%;bottom:0;transform:translateX(-50%);width:min(680px,100vw);max-height:88dvh;display:flex;flex-direction:column;border:1px solid #c9a45f;border-bottom:0;border-radius:20px 20px 0 0;background:linear-gradient(165deg,#1b3049,#0d1828);box-shadow:0 -18px 50px #000c;color:#f5edda}
+.coi-janela-cabeca{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid rgba(231,189,104,.4)}
+.coi-janela-cabeca img{width:76px;height:58px;object-fit:cover;border-radius:12px;border:1px solid #c9a45f}
+.coi-janela-cabeca h2{margin:0;font-size:19px;color:#ffe2a0}
+.coi-janela-cabeca small{color:#c6d5e5}
+.coi-janela-fechar{margin-left:auto;min-width:48px;min-height:48px;border-radius:50%;font-size:20px}
+.coi-janela-corpo{overflow-y:auto;padding:12px 14px calc(18px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.coi-janela-corpo .panel{display:block!important;margin:0}
+.coi-janela-corpo .panel>h2{font-size:16px}
+.coi-janela-acao{display:block;text-align:center;padding:14px;border-radius:12px;background:linear-gradient(#a8743a,#7a5326);color:#fff;font-weight:900;text-decoration:none;border:1px solid #ffe09a}
+/* ---------- Mapa mundial em tela cheia ---------- */
+body.coi-mapa{overflow:hidden;background:#20382c}
+body.coi-mapa .coi-global-nav{display:none!important}
+body.coi-mapa header{position:fixed;inset:0 0 auto 0;z-index:40;padding:6px 8px;background:linear-gradient(180deg,rgba(7,15,27,.94),rgba(7,15,27,.5) 80%,transparent);border:0}
+body.coi-mapa header .top{display:none!important}
+body.coi-mapa header .resources{display:flex;gap:5px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+body.coi-mapa header .resource{flex:none;border-radius:999px;background:rgba(10,22,38,.82)}
+body.coi-mapa main{max-width:none;margin:0;padding:0;height:100dvh}
+body.coi-mapa main .layout{display:block;height:100dvh}
+body.coi-mapa main .layout>section.panel{position:fixed;inset:0;z-index:1;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+body.coi-mapa main .layout>aside{display:none!important}
+body.coi-mapa h1,body.coi-mapa .map-hint,body.coi-mapa .legend,body.coi-mapa #worldMonsterPreview,body.coi-mapa section[aria-labelledby="realmHeading"]{display:none!important}
+body.coi-mapa .world-map{position:fixed!important;inset:0;height:100dvh!important;min-height:100dvh!important;aspect-ratio:auto;border:0;border-radius:0;background-size:cover}
+body.coi-mapa .map-controls{position:fixed;right:10px;top:56px;z-index:42;margin:0;padding:5px;border:1px solid rgba(231,189,104,.65);border-radius:14px;background:rgba(8,18,31,.88)}
+body.coi-mapa .map-controls a,body.coi-mapa #worldGraphicsStatus{display:none!important}
+body.coi-mapa .map-discovery{position:fixed;left:10px;top:56px;z-index:42;margin:0;padding:5px;border:1px solid rgba(231,189,104,.5);border-radius:14px;background:rgba(8,18,31,.85);max-width:62vw}
+body.coi-mapa .map-discovery output{display:none}
+body.coi-mapa #worldHuntSearch{top:118px}
+body.coi-mapa .map-sector{display:none!important}
+.coi-voltar-castelo{position:fixed;left:10px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:42;display:grid;justify-items:center;gap:2px;padding:8px;border:2px solid #ffe09a;border-radius:16px;background:rgba(8,18,31,.92);color:#ffe9b8;text-decoration:none;font-weight:900;font-size:12px;box-shadow:0 10px 28px #000a}
+.coi-voltar-castelo img{width:64px;height:44px;object-fit:cover;border-radius:10px}
+.coi-mapa-botoes{position:fixed;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:42;display:grid;gap:6px}
+.coi-mapa-botoes button{min-height:44px;border-radius:12px;background:rgba(8,18,31,.92);border:1px solid #c9a45f;color:#ffe9b8;font-weight:800;padding:8px 14px}
+/* Marcadores proporcionais: contra-escala do zoom, sem circulo gigante */
+body.coi-mapa .territory-pin,body.coi-mapa .resource-node-pin,body.coi-mapa .world-monster-pin{
+  transform:translate(-50%,-50%) scale(var(--coi-pin-scale,1))!important}
+body.coi-mapa .territory-pin.castle{min-width:44px;min-height:44px;width:52px;height:52px;border-radius:12px;background:transparent;border:0;box-shadow:none;padding:0}
+body.coi-mapa .territory-pin.castle .territory-castle-art{width:48px;height:44px;filter:drop-shadow(0 5px 5px rgba(0,0,0,.55))}
+body.coi-mapa .territory-pin.castle small{display:none}
+body.coi-mapa .territory-pin.castle.selected small,body.coi-mapa .territory-pin.castle.owned small{
+  display:block;position:absolute;top:50px;left:50%;transform:translateX(-50%);white-space:nowrap;
+  background:rgba(9,20,34,.9);border:1px solid #c9a45f;padding:2px 8px;border-radius:999px;font-size:11px}
+body.coi-mapa .territory-pin:not(.castle):not(.throne){width:34px;height:34px;min-width:34px;min-height:34px;border-radius:50%;background:rgba(13,26,42,.82);border:1px solid rgba(231,189,104,.8);padding:2px}
+body.coi-mapa .territory-pin:not(.castle):not(.throne) small{display:none}
+body.coi-mapa .territory-pin:not(.castle):not(.throne) .world-resource-art{width:24px;height:24px}
+body.coi-mapa .resource-node-pin{width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;background:rgba(13,26,42,.78);border:1px solid rgba(255,226,160,.75)}
+body.coi-mapa .resource-node-pin .world-resource-art{width:22px;height:22px}
+body.coi-mapa .world-monster-pin{min-width:52px;min-height:52px;border-radius:14px;background:rgba(24,14,18,.88);padding:2px}
+body.coi-mapa .world-monster-pin .monster-portrait{width:44px;height:44px;border-radius:10px;object-fit:cover}
+body.coi-mapa .world-monster-pin .monster-readiness{display:none}
+body.coi-mapa .territory-pin.throne{min-width:64px;min-height:64px;width:64px;height:64px;border-radius:16px}
+body.coi-mapa .territory-pin.throne small{top:64px}
+body.coi-mapa [data-coi-densidade="oculto"]{visibility:hidden!important;pointer-events:none!important}
+body.coi-mapa .coi-minimap{width:118px;height:88px;right:10px;bottom:calc(150px + env(safe-area-inset-bottom))}
+body.coi-mapa .coi-minimap i.enemy{display:none}
+@media(max-width:640px){
+  .city .building{width:76px;min-height:74px}
+  .city .building .building-art{width:60px;height:54px}
+  body.coi-dentro .coi-mobile-dock a{min-width:52px}
+  .coi-sair-mapa img,.coi-voltar-castelo img{width:54px;height:38px}
+  body.coi-mapa .map-discovery{max-width:56vw}
+  body.coi-mapa .map-discovery select{max-width:38vw}
+}
+/* Cena de jogo em canvas: a pagina antiga fica so como fonte de dados. */
+.coi-cena-canvas{position:fixed;inset:0;z-index:2;width:100vw;height:100dvh;display:block;touch-action:none;cursor:grab}
+.coi-cena-canvas:active{cursor:grabbing}
+body.coi-cena .coi-city-panel,body.coi-cena .world-map{opacity:0!important;pointer-events:none!important}
+body.coi-cena .coi-minimap,body.coi-cena .map-controls{display:none!important}
+.coi-cena-camera{position:fixed;right:10px;top:104px;z-index:42;display:grid;gap:6px}
+.coi-cena-camera button{min-width:52px;min-height:44px;border-radius:12px;background:rgba(8,18,31,.9);border:1px solid rgba(231,189,104,.75);color:#ffe9b8;font-weight:900;font-size:15px}
+.coi-cena-minimapa{position:fixed;right:10px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:42;width:118px;height:88px;border:2px solid #c9a45f;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.55);touch-action:none}
+@media(max-width:640px){.coi-cena-minimapa{width:104px;height:78px}.coi-cena-camera{top:98px}}
+
+.coi-cena-objetivo{position:fixed;left:10px;top:92px;z-index:41;max-width:min(72vw,430px);padding:6px 12px;border:1px solid rgba(231,189,104,.55);border-radius:999px;background:rgba(8,18,31,.78);color:#f5edda;font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.coi-cena-toast{position:fixed;left:50%;top:104px;transform:translateX(-50%);z-index:58;max-width:88vw;padding:9px 16px;border:1px solid #ffe09a;border-radius:999px;background:rgba(8,18,31,.94);color:#ffe9b8;font-weight:900;font-size:13px;text-align:center;box-shadow:0 10px 28px #000a}
+.coi-cena-cartao{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;width:min(430px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:10px;border:1px solid #c9a45f;border-radius:18px;background:linear-gradient(165deg,rgba(27,48,73,.96),rgba(13,24,40,.96));color:#f5edda;box-shadow:0 16px 40px #000b}
+.coi-cena-cartao[hidden]{display:none!important}
+.coi-cena-cartao img{width:64px;height:52px;object-fit:cover;border-radius:12px;border:1px solid #c9a45f}
+.coi-cena-cartao strong{display:block;color:#ffe2a0;font-size:16px}
+.coi-cena-cartao small{color:#c6d5e5}
+.coi-cena-cartao-acao{margin-left:auto;min-height:48px;padding:10px 18px;border-radius:12px;background:linear-gradient(#a8743a,#7a5326);border:1px solid #ffe09a;color:#fff;font-weight:900}
+.coi-cena-cartao-fechar{min-width:44px;min-height:44px;border-radius:50%;background:rgba(8,18,31,.8);border:1px solid rgba(231,189,104,.6);color:#ffe9b8;font-size:18px}
+body.coi-mapa .coi-cena-cartao{bottom:calc(112px + env(safe-area-inset-bottom))}
+@media(max-width:640px){.coi-cena-objetivo{top:88px;max-width:62vw}.coi-cena-toast{top:132px}}
+.coi-cena-particulas{position:fixed;inset:0;z-index:3;width:100vw;height:100dvh;pointer-events:none}

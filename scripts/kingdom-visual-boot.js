@@ -44,7 +44,10 @@ window.addEventListener("coi:kingdom-2d-fallback", () => {
   announceFallback("Modo 2D ativo: WebGL indisponível. Os controles do reino continuam funcionando.");
 });
 
-if (saved === "2d") {
+if (saved === "auto") {
+  window.__coiKingdomQuality = Object.freeze({ tier: "pintado", mode: "2d", dataSaver: true });
+  announce("Reino pintado ativo: cidade em arte pintada, leve no celular.");
+} else if (saved === "2d") {
   window.__coiKingdomQuality = Object.freeze({ tier: "2d", mode: "2d", dataSaver: true });
   announce("Modo 2D leve: sem renderização 3D; menor uso da GPU e da bateria.");
 } else if (!("WebGLRenderingContext" in window)) {

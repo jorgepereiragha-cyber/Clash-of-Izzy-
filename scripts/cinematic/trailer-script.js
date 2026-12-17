@@ -103,7 +103,7 @@ export const TRAILER_SCRIPT = Object.freeze({
         { time: 60, position: [0, 16, 18], lookAt: [0, 0.5, 0], zoom: 0.9, valhalla: false }
       ],
       text: {
-        content: "JOGUE CLASH OF IZZY\nCONSTRUA. FORTALEÇA. CONQUISTE.",
+        content: "JOGUE Clash of Izzy\nCONSTRUA. FORTALEÇA. CONQUISTE.",
         position: "center",
         startTime: 57,
         endTime: 60,

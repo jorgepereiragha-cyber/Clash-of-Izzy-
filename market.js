@@ -21,7 +21,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     training:["train_1h","train_8h"],
     research:["res_1h","res_8h"]
   };
-  let state = null, busy = false, outdated = false, clockOffset = null, retryAfter = 0, resumePending = false;
+  let state = null, busy = false, outdated = false, clockOffset = null, retryAfter = 0;
   function token(){
     let readable=false;
     // A falha de um armazenamento não pode ocultar uma sessão válida no outro.
@@ -35,51 +35,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     if(!readable)throw new Error("O navegador bloqueou o armazenamento da sessão. Autorize este site e tente novamente.");
     return "";
   }
-  const SUMMON_PENDING_KEY="coi_hero_summon_pending";
-  const SUMMON_UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  const summonPending=new Map();
-  function readSummonPending(){
-    try{
-      const raw=JSON.parse(window.sessionStorage.getItem(SUMMON_PENDING_KEY)||"null");
-      if(raw&&typeof raw==="object"){
-        // Preserve attempts created by an older build with a single slot.
-        const candidates=raw.requestId?{[raw.quantity]:raw.requestId}:raw;
-        return new Map([1,10].filter(q=>SUMMON_UUID_RE.test(candidates[q]||"")).map(q=>[q,candidates[q]]));
-      }
-      return new Map();
-    }catch{return new Map(summonPending);}
-  }
-  function saveSummonPending(pending){
-    summonPending.clear();
-    for(const [quantity,id] of pending)summonPending.set(quantity,id);
-    try{window.sessionStorage.setItem(SUMMON_PENDING_KEY,JSON.stringify(Object.fromEntries(pending)));}catch{}
-  }
-  function summonRequestId(quantity){
-    const pending=readSummonPending();
-    if(pending.has(quantity))return pending.get(quantity);
-    const id=crypto.randomUUID();
-    pending.set(quantity,id);
-    saveSummonPending(pending);
-    return id;
-  }
-  function clearSummonPending(action){
-    const pending=readSummonPending();
-    if(pending.get(action.quantity)!==action.requestId)return;
-    pending.delete(action.quantity);
-    saveSummonPending(pending);
-  }
-  function isAmbiguousSummonError(error){
-    // Sem resposta definitiva do servidor, a invocação pode ter sido
-    // aplicada: manter a tentativa pendente. Erros HTTP 4xx são definitivos
-    // (nada foi aplicado); 5xx e falhas de rede/timeout são ambíguos.
-    if(error instanceof TypeError)return true;
-    if(error&&error.name==="AbortError")return true;
-    const status=Number(error&&error.status);
-    if(Number.isFinite(status))return status>=500;
-    return true;
-  }
   async function request(path,options={}){
-    if(navigator.onLine===false)throw new Error("Sem conexão. O mercado será atualizado ao reconectar.");
     const auth=token();
     if(!auth)throw new Error("Entre no seu reino antes de usar o mercado.");
     const response=await fetch(path,{
@@ -90,11 +46,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
       signal:AbortSignal.timeout(15000)
     });
     const data=await response.json().catch(()=>({}));
-    if(!response.ok){
-      const error=new Error(data.error||"Não foi possível concluir a operação.");
-      error.status=response.status;
-      throw error;
-    }
+    if(!response.ok)throw new Error(data.error||"Não foi possível concluir a operação.");
     return data;
   }
   function node(tag,className,text){
@@ -103,27 +55,6 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     if(className==="market-icon")element.setAttribute("aria-hidden","true");
     if(text!==undefined)element.textContent=String(text);
     return element;
-  }
-  function itemIcon(id){
-    const box=node("div","market-icon market-item-icon");
-    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-    svg.setAttribute("viewBox","0 0 100 100");svg.setAttribute("aria-hidden","true");
-    const use=document.createElementNS("http://www.w3.org/2000/svg","use");
-    use.setAttribute("href","/assets/art/items/icons.svg#"+id);
-    svg.append(use);box.append(svg);return box;
-  }
-  // Reuse the canonical HUD art only for actual resource SKUs, never prices.
-  function marketItemArt(id,item){
-    const box=node("div","market-icon");
-    const match=/^(food|wood|stone|iron|gold)_(small|medium|large)$/.exec(String(id||""));
-    const resource=match?.[1];
-    const art=resource&&worldResourceArt(resource);
-    if(art){
-      box.classList.add("market-resource-icon");
-      box.dataset.resource=resource;
-      box.append(art);
-    }else return itemIcon("chest");
-    return box;
   }
   function button(text,action,data,disabled=false){
     const element=node("button","market-action",text);
@@ -184,7 +115,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     for(const offer of offers){
       const card=node("article","market-card");
       const reward=state.shop.items?.[offer.reward?.item];
-      card.append(marketItemArt(offer.reward?.item,reward),node("h3","",offer.name));
+      card.append(node("div","market-icon",reward?.icon||"⚡"),node("h3","",offer.name));
       card.append(node("p","market-reward",(reward?.name||offer.rewardName||offer.reward?.item)+" × "+fmt(offer.reward?.quantity||1)));
       card.append(costsLine(offer.costs));
       const unavailable=offerStatus(card,offer.stock,offer.costs);
@@ -198,7 +129,9 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     if(!offers.length){root.append(node("p","empty-state","Nenhuma oferta especial nesta rotação."));return;}
     for(const offer of offers){
       const card=node("article","market-card");
-      card.append(marketItemArt(offer.id,offer),node("h3","",offer.name),node("p","",offer.desc||"Oferta temporária do mercador."));
+      const arteFolha=(offer.gives&&Number(offer.gives.gems)>0)?"pacote-de-gemas":(offer.category==="packages"||offer.id==="gold_large"||/baú|bau/i.test(offer.name||""))?"bau-vip":null;
+      if(arteFolha){const img=document.createElement("img");img.src="/assets/art/folha-final/"+arteFolha+".webp";img.alt=arteFolha==="bau-vip"?"Baú VIP":"Pacote de Gemas";img.loading="lazy";img.style.cssText="width:100%;height:110px;object-fit:cover;border-radius:10px;display:block;margin-bottom:8px";card.append(img);}
+      card.append(node("div","market-icon",offer.icon||"🎁"),node("h3","",offer.name),node("p","",offer.desc||"Oferta temporária do mercador."));
       const costs={[offer.currency]:offer.price};
       const price=costsLine(costs);
       if(offer.originalPrice>offer.price){
@@ -222,26 +155,22 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     if(oddsText)odds.textContent="Chances por convocação · "+oddsText;
     for(const option of options){
       const card=node("article","market-card");
-      card.append(itemIcon("scroll"),node("h3","",option.quantity===1?"Convocação individual":"Convocação em lote"),
+      card.append(node("div","market-icon","📜"),node("h3","",option.quantity===1?"Convocação individual":"Convocação em lote"),
         node("p","","Heróis repetidos rendem fragmentos."),costsLine({gems:option.cost}));
       card.append(button(option.quantity===1?"CONVOCAR 1 HERÓI":"CONVOCAR 10 HERÓIS","hero-summon",{quantity:option.quantity},balance("gems")<option.cost));
       root.append(card);
     }
   }
-  function heroPortrait(hero){
-    // Retrato pintado oficial full-bleed quando o servidor informa o WebP
-    // canônico; sem ele, símbolo gravado — nunca emoji nem arte de outro herói.
-    const webp=hero?.portrait_webp;
-    if(typeof webp==="string"&&webp.startsWith("/assets/art/heroes/")&&webp.endsWith(".webp")){
-      const figure=node("figure","market-hero-art");
-      const img=document.createElement("img");
-      img.src=webp;img.alt=(hero.name||"Herói")+" · Clash of Izzy Oficial";
-      img.loading="lazy";img.decoding="async";
-      img.addEventListener("error",()=>figure.replaceWith(heroPortrait({...hero,portrait_webp:null})),{once:true});
-      figure.append(img);return figure;
+  function heroPortrait(symbol){
+    if(!/^[a-z0-9-]+$/.test(symbol||""))return node("div","market-icon","⚔️");
+    const paintedHero={"odin":"herois/odin","thor":"herois/thor","freya":"herois/freya","loki":"herois/loki","valhalla-king":"herois/rei-de-valhalla","amun-ra":"herois/amon-ra","gilgamesh":"herois/gilgamesh","anu":"herois/anu","merit-neith":"herois/merit-neith","anubis":"herois/anubis","isis":"herois/isis","horus":"herois/horus","sekhmet":"herois/sekhmet","enkidu":"herois/enkidu","inanna":"herois/inanna","enki":"herois/enki","utu":"herois/utu","ereshkigal":"herois/ereshkigal","enlil":"herois/enlil","ninhursag":"herois/ninhursag","marduk":"herois/marduk","nabu":"herois/nabu","tiamat":"herois/tiamat","eldoria-white-01":"herois-expansao/alexandre","eldoria-white-02":"herois-expansao/joana-d-arc","eldoria-white-03":"herois-expansao/ramses-ii","eldoria-white-04":"herois-expansao/saladino","eldoria-white-05":"herois-expansao/leonidas","eldoria-white-06":"herois-expansao/julio-cesar","eldoria-white-07":"herois-expansao/cleopatra","eldoria-white-08":"herois-expansao/guilherme","eldoria-white-09":"herois-expansao/attila","eldoria-white-10":"herois-expansao/genghis-khan","eldoria-white-11":"herois-expansao/oda-nobunaga","eldoria-white-12":"herois-expansao/sun-tzu","eldoria-white-13":"herois-expansao/budica","eldoria-white-14":"herois-expansao/charlemagne","eldoria-blue-15":"herois-expansao/cid","eldoria-blue-16":"herois-expansao/ragnar","eldoria-blue-17":"herois-expansao/livia","eldoria-blue-18":"herois-expansao/arthur","eldoria-blue-19":"herois-expansao/lancelot","eldoria-blue-20":"herois-expansao/merlin","eldoria-blue-21":"herois-expansao/mushashi","eldoria-blue-22":"herois-expansao/mughal","eldoria-blue-23":"herois-expansao/cyrus","eldoria-blue-24":"herois-expansao/xerxes","eldoria-blue-25":"herois-expansao/hannibal","eldoria-blue-26":"herois-expansao/scipio","eldoria-blue-27":"herois-expansao/marco-polo","eldoria-purple-28":"herois-expansao/ibn-battuta","eldoria-purple-29":"herois-expansao/zhuge-liang","eldoria-purple-30":"herois-expansao/motoyasu","eldoria-purple-31":"herois-expansao/sigurd","eldoria-purple-32":"herois-expansao/beowulf","eldoria-purple-33":"herois-expansao/roland","eldoria-purple-34":"herois-expansao/boadicea","eldoria-purple-35":"herois-expansao/zenodia","eldoria-purple-36":"herois-expansao/tomoe-gozen","eldoria-gold-37":"herois-expansao/harald","eldoria-gold-38":"herois-expansao/balduino-iv","eldoria-gold-39":"herois-expansao/richard-i","eldoria-gold-40":"herois-expansao/vlad-dracula","eldoria-gold-41":"herois-expansao/ivan","eldoria-gold-42":"herois-expansao/joao-de-arco","eldoria-gold-43":"herois-expansao/alfred","eldoria-gold-44":"herois-expansao/wu-zetian","eldoria-gold-45":"herois-expansao/hattori-hanzo","eldoria-gold-46":"herois-expansao/montezuma","eldoria-gold-47":"herois-expansao/pachacuti"}[String(symbol)];
+    if(paintedHero){
+      const portrait=createEntityArtElement({kind:"image",src:"/assets/art/pintado/"+paintedHero+".webp"});
+      portrait.classList.add("market-portrait");
+      portrait.style.width="82px";portrait.style.aspectRatio="2 / 3";portrait.style.objectFit="cover";portrait.style.borderRadius="8px";
+      portrait.onerror=()=>{const fb=createEntityArtElement({kind:"symbol",src:"/assets/art/heroes/portraits.svg#"+symbol,viewBox:"0 0 320 480"});fb.classList.add("market-portrait");portrait.replaceWith(fb);};
+      return portrait;
     }
-    const symbol=hero?.portrait_symbol;
-    if(!/^[a-z0-9-]+$/.test(symbol||""))return itemIcon("medal");
     const portrait=createEntityArtElement({kind:"symbol",src:"/assets/art/heroes/portraits.svg#"+symbol,viewBox:"0 0 320 480"});
     portrait.classList.add("market-portrait");
     return portrait;
@@ -251,18 +180,6 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     results.replaceChildren();
     for(const hero of summons){
       const entry=node("li","",hero.name);
-      // Retrato pintado quando o servidor informa um WebP canônico; sem
-      // ele, a entrada segue só com o nome (nunca quebra a lista).
-      if(typeof hero.portrait_webp==="string"&&hero.portrait_webp.startsWith("/assets/art/heroes/")&&hero.portrait_webp.endsWith(".webp")){
-        const img=document.createElement("img");
-        img.className="summon-portrait";
-        img.alt=hero.name||"Herói convocado";
-        img.loading="lazy";
-        img.decoding="async";
-        img.addEventListener("error",()=>img.remove(),{once:true});
-        img.src=hero.portrait_webp;
-        entry.prepend(img);
-      }
       entry.append(node("span","",hero.result_type==="duplicate"?"+"+fmt(hero.fragments)+" fragmentos":"Novo herói"));
       results.append(entry);
     }
@@ -277,7 +194,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
       const hero=state.heroInventory?.find(item=>item.hero_key===offer.heroKey);
       const rarity=rarityNames[offer.rarity]||"Raridade não informada";
       card.dataset.heroRarity=["white","blue","purple","gold"].includes(offer.rarity)?offer.rarity:"unknown";
-      card.append(heroPortrait(hero),node("h3","",offer.name),node("p","",rarity+" · "+fmt(offer.stars)+" estrela(s)"));
+      card.append(heroPortrait(hero?.portrait_symbol),node("h3","",offer.name),node("p","",rarity+" · "+fmt(offer.stars)+" estrela(s)"));
       card.append(node("p","market-reward","+"+fmt(offer.quantity)+" fragmentos · "+fmt(offer.fragments)+" no herói"));
       card.append(costsLine(offer.costs));
       const unavailable=offerStatus(card,offer.stock,offer.costs);
@@ -294,7 +211,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     for(const item of owned){
       const meta=state.shop.items?.[item.item_id];
       const card=node("div","accel-item");
-      card.append(itemIcon("speedup"),node("span","",meta?.name||item.item_id),node("strong","", "× "+fmt(item.quantity)));
+      card.append(node("span","",(meta?.icon||"⚡")+" "+(meta?.name||item.item_id)),node("strong","", "× "+fmt(item.quantity)));
       grid.append(card);
     }
     root.append(grid);
@@ -371,7 +288,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     const featured=category==="all"?items:items.filter(([,item])=>item.category===category);
     for(const [id,item] of featured){
       const card=node("article","market-card");
-      card.append(marketItemArt(id,item),node("h3","",item.name),node("p","",item.desc||"Item do catálogo do reino."));
+      card.append(node("div","market-icon",item.icon||"🎁"),node("h3","",item.name),node("p","",item.desc||"Item do catálogo do reino."));
       card.append(costsLine({[item.currency]:item.price}));
       const locked=requiresShieldAccess(id,item)&&!state.shop.castleShield?.available;
       if(locked)card.append(node("p","market-note","Proteção PvP do castelo indisponível."));
@@ -391,7 +308,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     if(next){
       const current=serverNow(),expired=next<=current;
       $("merchant-refresh").textContent=expired?"Nova rotação · sincronizando…":"Renova em "+durationText((next-current)/1000);
-      if(expired&&!document.hidden&&!busy&&navigator.onLine!==false&&performance.now()>=retryAfter){
+      if(expired&&!document.hidden&&!busy&&performance.now()>=retryAfter){
         retryAfter=performance.now()+15000;
         refresh("Nova rotação sincronizada.");
       }
@@ -428,12 +345,6 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
         Object.entries(previous.dataset).every(([key,value])=>control.dataset[key]===value));
       if(same&&document.activeElement===document.body)same.focus({preventScroll:true});
     }
-    if(resumePending){
-      resumePending=false;
-      if((outdated||!state)&&!document.hidden&&navigator.onLine!==false)queueMicrotask(()=>{
-        void refresh("Mercado sincronizado com o reino.");
-      });
-    }
   }
   async function refresh(message=""){
     if(busy)return;
@@ -457,18 +368,10 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
       if(rotating&&Number.isSafeInteger(state.shop?.cycle))action.cycle=state.shop.cycle;
       const result=await request("/api/game/action",{method:"POST",body:action});
       acceptState(result);
-      if(action.type==="hero_summon"){
-        renderSummons(result.battle?.summons||[]);
-        clearSummonPending(action);
-        if(result.duplicate)setStatus("Convocação recuperada sem nova cobrança. Os heróis e fragmentos são os da tentativa anterior.");
-        else setStatus(success);
-      }else setStatus(success);
+      if(action.type==="hero_summon")renderSummons(result.battle?.summons||[]);
+      setStatus(success);
     }catch(error){
-      if(action.type==="hero_summon"&&isAmbiguousSummonError(error))setStatus("A convocação pode não ter retornado. Toque em CONVOCAR novamente para conferir — a mesma tentativa será reutilizada sem nova cobrança.", "error");
-      else{
-        if(action.type==="hero_summon")clearSummonPending(action);
-        setStatus(error.message||"Operação não concluída.", "error");
-      }
+      setStatus(error.message||"Operação não concluída.", "error");
       try{acceptState(await request("/api/game/state"));}
       catch{outdated=true;retryAfter=performance.now()+15000;}
     }finally{unlock(previous);}
@@ -479,7 +382,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
     const action=target.dataset.action;
     if(action==="exchange")perform({type:"merchant_exchange",offerId:target.dataset.offerId},"Troca concluída. O acelerador foi enviado ao inventário.",true);
     else if(action==="hero-buy")perform({type:"hero_shop_buy",heroKey:target.dataset.heroKey},"Fragmentos comprados e creditados ao herói.",true);
-    else if(action==="hero-summon")perform({type:"hero_summon",quantity:Number(target.dataset.quantity),requestId:summonRequestId(Number(target.dataset.quantity))},"Convocação concluída. Novos heróis e fragmentos foram sincronizados.");
+    else if(action==="hero-summon")perform({type:"hero_summon",quantity:Number(target.dataset.quantity)},"Convocação concluída. Novos heróis e fragmentos foram sincronizados.");
     else if(action==="buy")perform({type:"shop_buy",item:target.dataset.item,source:target.dataset.source},"Compra concluída. Saldos e inventário atualizados.",target.dataset.source==="merchant");
     else if(action==="speedup")perform({type:"queue_speedup",queueId:Number(target.dataset.queueId),itemId:target.dataset.item,quantity:1},"Acelerador aplicado à fila. O tempo foi recalculado pelo servidor.");
     else if(action==="exp-book")perform({type:"hero_use_exp_book",heroKey:$("exp-hero").value},"Experiência aplicada ao herói.");
@@ -492,17 +395,7 @@ import {createEntityArtElement, worldResourceArt} from "./scripts/kingdom-2d-art
   $("merchant-affordable").addEventListener("change",()=>{if(state)renderExchange();});
   $("market-category").addEventListener("change",()=>{if(state)renderOfficialShop();});
   $("market-refresh").addEventListener("click",()=>refresh("Mercado e inventário atualizados."));
-  window.addEventListener("offline",()=>{
-    outdated=true;
-    document.querySelectorAll("button[data-action]").forEach(control=>{control.disabled=true;});
-    setStatus("Sem conexão. O mercado será atualizado ao reconectar.","error");
-  });
-  window.addEventListener("coi:app-resume",event=>{
-    const reason=event.detail?.reason;
-    if(reason==="initial"||document.hidden||navigator.onLine===false)return;
-    if(busy){if(reason==="online")resumePending=true;return;}
-    void refresh("Mercado sincronizado com o reino.");
-  });
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state)refresh();});
   setInterval(tick,1000);
   refresh("Mercado sincronizado com o reino.");
 })();

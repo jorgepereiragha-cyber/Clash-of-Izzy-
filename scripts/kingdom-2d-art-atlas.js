@@ -25,7 +25,7 @@ export function resolveEntity2DAsset(manifest,category,id,{tier=1,quality="balan
   if(!spec)return null;
   const selected=own(spec.quality,resolveQualityFolder(quality))||spec;
   const src=localPath(selected.src);
-  if(src&&/\.(webp|png|jpe?g|svg)$/i.test(src))return {kind:"image",src};
+  if(src&&/\.(webp|png|jpe?g|svg)$/i.test(src)){const atlas=localPath(selected.atlas);const fallback=atlas&&atlas.endsWith(".svg")&&/^[-a-zA-Z0-9_]+$/.test(selected.symbol||"")?{kind:"symbol",src:atlas+"#"+selected.symbol,viewBox:/^\d+(?: \d+){3}$/.test(selected.viewBox||"")?selected.viewBox:"0 0 100 100"}:null;return {kind:"image",src,fallback};}
   const atlas=localPath(selected.atlas);
   if(!atlas||!atlas.endsWith(".svg")||!/^[-a-zA-Z0-9_]+$/.test(selected.symbol||""))return null;
   return {kind:"symbol",src:atlas+"#"+selected.symbol,viewBox:/^\d+(?: \d+){3}$/.test(selected.viewBox||"")?selected.viewBox:"0 0 100 100"};
@@ -66,7 +66,7 @@ function loadSvgAtlas(path){
   return request;
 }
 export function loadEntityCanvasImage(asset){
-  if(asset?.kind==="image")return loadCachedImage(asset.src);
+  if(asset?.kind==="image")return loadCachedImage(asset.src).catch((e)=>{if(asset.fallback)return loadEntityCanvasImage(asset.fallback);throw e;});
   const parts=typeof asset?.src==="string"?asset.src.split("#"):[];
   const [path,symbol]=parts;
   if(asset?.kind!=="symbol"||parts.length!==2||!path?.startsWith("/assets/")||localPath(path)!==path||!path.endsWith(".svg")||!/^[-a-zA-Z0-9_]+$/.test(symbol||""))return Promise.reject(new Error("Símbolo inválido"));
@@ -95,7 +95,7 @@ export function peekEntityCanvasImage(asset){
 }
 export function createEntityArtElement(asset,doc=globalThis.document) {
   if(!asset||!doc)return null;
-  if(asset.kind==="image"){const img=doc.createElement("img");img.src=asset.src;img.alt="";img.decoding="async";img.loading="lazy";return img;}
+  if(asset.kind==="image"){const img=doc.createElement("img");img.alt="";img.decoding="async";img.loading="lazy";if(asset.src.includes("/art/pintado/herois/"))img.style.cssText="object-fit:cover;border-radius:8px";if(asset.src.includes("/art/pintado/dragoes/"))img.style.cssText="width:100%;max-width:340px;height:auto;aspect-ratio:356/223;object-fit:cover;border-radius:10px";if(asset.fallback)img.onerror=()=>{const fb=createEntityArtElement(asset.fallback,doc);if(fb){fb.className=img.className;if(img.dataset.artSource)fb.dataset.artSource=img.dataset.artSource;img.replaceWith(fb);}};img.src=asset.src;return img;}
   const ns="http://www.w3.org/2000/svg",svg=doc.createElementNS(ns,"svg"),use=doc.createElementNS(ns,"use");
   svg.setAttribute("viewBox",asset.viewBox);svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");use.setAttribute("href",asset.src);svg.append(use);return svg;
 }

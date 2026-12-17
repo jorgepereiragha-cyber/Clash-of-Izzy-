@@ -9,11 +9,7 @@
 <link rel="stylesheet" href="/styles/coi-theme.css">
 <link rel="stylesheet" href="/styles/valhalla-shop.css">
 <link rel="stylesheet" href="/styles/rally.css">
-<link rel="stylesheet" href="/styles/monster-dragon.css">
-<link rel="stylesheet" href="/styles/quickshare-art.css">
-<link rel="stylesheet" href="/styles/march-dragon.css">
-<link rel="stylesheet" href="/styles/march-presentation.css">
-<title>Clash of Izzy Oficial</title>
+<title>Mapa do Mundo — Clash of Izzy</title>
 <style>
 :root{color-scheme:dark;--gold:#e7bd68;--panel:#14243a;--line:#80643b;--muted:#b9c5d4}
 *{box-sizing:border-box}
@@ -45,21 +41,13 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .resources{display:flex;gap:7px;flex-wrap:wrap}.resource{background:#0d1a2b;border:1px solid #40556b;border-radius:8px;padding:6px 9px;font-size:11px}.resource b{margin-left:5px;color:#fff}
 .layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(290px,.8fr);gap:14px;align-items:start}
 .panel{background:linear-gradient(145deg,#1b3049,#101d30);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 8px 22px #0005}
-.world-map{position:relative;isolation:isolate;overflow:hidden;min-height:430px;aspect-ratio:1.2;border:1px solid #71865b;border-radius:12px;background:radial-gradient(ellipse at 50% 50%,#78945a,#476b4b 58%,#243f3b);background-image:linear-gradient(35deg,transparent 48%,#d7c28b20 49%,#d7c28b20 51%,transparent 52%),linear-gradient(-28deg,transparent 48%,#d7c28b18 49%,#d7c28b18 51%,transparent 52%),radial-gradient(ellipse at 50% 50%,#78945a,#476b4b 58%,#243f3b);touch-action:none;cursor:grab}
+.world-map{position:relative;isolation:isolate;overflow:hidden;min-height:430px;aspect-ratio:1.2;border:1px solid #71865b;border-radius:12px;background:radial-gradient(ellipse at 50% 50%,#78945a,#476b4b 58%,#243f3b);background-image:url(/assets/art/pintado/mapa-mundial-goat23.webp),linear-gradient(35deg,transparent 48%,#d7c28b20 49%,#d7c28b20 51%,transparent 52%),linear-gradient(-28deg,transparent 48%,#d7c28b18 49%,#d7c28b18 51%,transparent 52%),radial-gradient(ellipse at 50% 50%,#78945a,#476b4b 58%,#243f3b);background-size:cover;background-position:center;touch-action:none;cursor:grab}
 .world-map.is-dragging{cursor:grabbing}
 .map-content{position:absolute;inset:0;z-index:2;transform-origin:50% 50%;transition:transform .12s ease;will-change:transform;touch-action:none}
 #world3d{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:block;pointer-events:none}
 .map-content .territory-pin{z-index:3}
 .world-map.map-3d-fallback #world3d{display:none}
-/* Offsets apply only to fallback markers. The line indicates the true location. */
-.map-3d-fallback [data-tactical-offset]{translate:var(--pin-x,0px) var(--pin-y,0px)}
-.map-3d-fallback [data-tactical-offset]::after{
-  content:"";position:absolute;left:50%;top:50%;width:var(--pin-line,0px);height:2px;
-  background:repeating-linear-gradient(90deg,#ffe0a6bb 0 3px,transparent 3px 6px);pointer-events:none;
-  transform-origin:0 50%;transform:rotate(var(--pin-angle,0rad)) translateX(var(--pin-inset,0px));
-}
-
-.tactical-march{display:none;position:absolute;z-index:6;transform:translate(-50%,-50%);width:24px;height:24px;place-items:center;border:2px solid #fce9ae;border-radius:50%;background:#192944;color:#fff4cb;font-size:12px;pointer-events:none}
+.tactical-march{display:none;position:absolute;z-index:6;transform:translate(-50%,-50%);width:21px;height:21px;place-items:center;border:2px solid #fce9ae;border-radius:50%;background:#192944;color:#fff4cb;font-size:11px;pointer-events:none}
 .map-3d-fallback .tactical-march{display:grid}.tactical-march[data-type="gather"]{background:#274b33}.tactical-march[data-type="hunt"]{background:#763e25}
 .tactical-march[data-phase="gathering"],.tactical-march[data-phase="returning"][data-loaded="true"]{background:#6a4d1e;border-color:#ffe1a1}.tactical-march[data-phase="returning"][data-loaded="false"]{background:#28446a}
 .world-monster-pin{position:absolute;z-index:5;transform:translate(-50%,-50%);min-width:42px;min-height:42px;border:2px solid #dcad72;border-radius:12px;background:#39252bee;color:#fff3da;display:grid;place-items:center;padding:3px 6px;box-shadow:0 3px 8px #0009;touch-action:manipulation;line-height:1}
@@ -73,20 +61,6 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .world-monster-pin[data-readiness="unknown"]{border-style:dotted}
 .monster-card-readiness{font-weight:700;color:#ffe0a2}
 .world-monster-pin[data-readiness="respawning"] .monster-readiness{color:#f0c0ab}
-
-/* Tactical labels stay clear of the portrait; the bestiary carries the larger artwork and full state. */
-#worldMonsterList .monster-record {
-  min-width:0;border:1px solid #8a754e;border-radius:10px;
-  background:linear-gradient(155deg,#27382b,#13211b 70%);color:#fff0cd;
-}
-#worldMonsterList .monster-heading .monster-portrait {
-  width:50px;height:50px;flex-basis:50px;padding:3px;box-sizing:border-box;
-  background:radial-gradient(ellipse at 48% 37%,#544b34,#17241a 72%);
-  border:1px solid #a48b56;border-radius:50%;
-}
-#worldMonsterList .monster-record button{min-height:44px}
-.world-monster-pin{min-width:44px;min-height:44px;background:linear-gradient(#3e3a2a,#231f20)}
-.world-monster-pin[data-readiness="ready"]{background:linear-gradient(#384635,#232a23)}
 
 .world-map.is-dragging .map-content{transition:none}
 .map-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
@@ -106,17 +80,12 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .territory-castle-art{display:block;width:35px;height:32px;pointer-events:none}
 .world-resource-art{display:inline-block;width:24px;height:24px;flex:none;vertical-align:middle;pointer-events:none}.resource{display:inline-flex;align-items:center;gap:4px}.resource .world-resource-art{width:18px;height:18px}.territory-pin .world-resource-art,.territory-title .world-resource-art{width:30px;height:30px}
 .territory-pin.owned{border-color:#79d49a}.territory-pin.enemy{border-color:#ed8b80}
-.territory-pin.ally{border-color:#2fbf9b}
-.territory-pin.throne{border-color:#a8dcf5;background:radial-gradient(circle at 30% 12%,#3d6a8a,#12263d 85%);
+.territory-pin.throne{border-color:#f6d58a;background:radial-gradient(circle at 30% 12%,#8d7244,#1d293d 85%);
  box-shadow:0 0 0 3px #ecc77855,0 5px 19px #000b;min-width:60px;min-height:60px}
 .territory-pin.throne[data-throne-state="shielded"]{border-color:#83cafa}
 .territory-pin.throne[data-throne-state="contest"]{border-color:#ed8b80}
-.territory-throne-illustration{display:inline-grid;place-items:center;vertical-align:middle;pointer-events:none}
-.territory-throne-art{display:block;filter:drop-shadow(0 2px 2px #000b)}
-.territory-throne-art--gelo{width:48px;height:48px;object-fit:contain;pointer-events:none}
-.territory-title .territory-throne-art--gelo{width:72px;height:72px}
-.territory-pin.throne small{top:55px}
-.territory-pin.throne small{background:#0e2438f0;color:#cdeffd}
+.territory-pin.throne span{font-size:26px}
+.territory-pin.throne small{background:#2a1c10f0;color:#f5d794}
 #throneAssault{min-height:48px;border-color:#f8d78d;
  background:linear-gradient(180deg,#ba8747,#75502a);color:#fff4de;font-weight:800}
 #throneAssault:disabled{filter:grayscale(.55);opacity:.55}
@@ -140,15 +109,8 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .actions #hunt{grid-column:1/-1}.actions button[hidden]{display:none}
 .march-list{display:grid;gap:7px}.march{background:#0e1a2a;border:1px solid #40556b;border-radius:8px;padding:9px;font-size:12px}
 #empty{padding:14px;text-align:center;color:var(--muted)}
-/* A one-column grid must shrink below its children's intrinsic width.
-   Preserve the full panel and controls rather than hiding document overflow. */
-@media(max-width:820px){
- .layout,.stack{grid-template-columns:minmax(0,1fr)}
- .layout,.layout>.panel,.layout>.stack,.stack>.panel,.map-tactical-hud>div{min-width:0}
- .panel,.map-tactical-hud{overflow-wrap:anywhere}
- .world-map{min-width:0;max-width:100%;min-height:340px}
-}
-@media(max-width:420px){.layout,.layout>.panel,.layout>.stack{min-width:0}.world-map{width:100%;min-width:0;min-height:290px;aspect-ratio:auto;height:clamp(290px,76vw,380px)}.territory-pin{min-width:44px;min-height:44px;font-size:17px}.territory-pin small{font-size:10px}.actions{grid-template-columns:1fr}.top{align-items:flex-start}}
+@media(max-width:820px){.layout{grid-template-columns:1fr}.world-map{min-height:340px}}
+@media(max-width:420px){.layout,.layout>.panel,.layout>.stack{min-width:0}.world-map{width:100%;min-width:0;min-height:290px;aspect-ratio:auto;height:clamp(290px,76vw,380px)}.territory-pin{min-width:40px;min-height:40px;font-size:17px}.territory-pin small{font-size:8px}.actions{grid-template-columns:1fr}.top{align-items:flex-start}}
 .map-discovery{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
 .map-sector{margin:0 0 10px}
 .map-sector summary{cursor:pointer;color:#ffe4a9;min-height:44px;display:flex;align-items:center}
@@ -174,7 +136,6 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle small{position:static;transform:none;max-width:128px;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:1.25;padding:4px 7px;border:1px solid #e7bd68;background:#101a2bf2;color:#fff4dc}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle.owned small{border-color:#79d49a}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle.enemy small{border-color:#ed8b80}
-.world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle.ally small{border-color:#2fbf9b}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle:is(.selected,:focus-visible){outline:2px solid #fff2b5;box-shadow:0 0 0 3px #ffe09a44}
 /* The imperial sanctuary is already drawn in WebGL; keep its interactive phase plate. */
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.throne{min-width:44px;min-height:44px;width:max-content;max-width:136px;padding:0 4px;background:transparent;border:0;box-shadow:none;border-radius:8px;outline-offset:0}
@@ -184,37 +145,8 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.throne[data-throne-state="contest"] small{border-color:#ed8b80}
 .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.throne:is(.selected,:focus-visible){outline:2px solid #fff2b5;box-shadow:0 0 0 3px #ffe09a44}
 
-.territory-castle-level,.map-home-summary{display:none}
+.territory-castle-level{display:none}
 @media(max-width:600px){
-  .world-map.map-3d-fallback .map-center small{display:none}
-  .map-3d-fallback .map-label{left:auto;right:10px;transform:none}
-  /* A pin shows the creature and level; full readiness remains in its
-     accessible name and in the bestiary/target panel. */
-  .map-3d-fallback .world-monster-pin{width:44px;height:44px;padding:2px;gap:0}
-  .map-3d-fallback .world-monster-pin .monster-portrait{width:24px;height:24px}
-  .map-3d-fallback .world-monster-pin .monster-readiness{display:none}
-  .world-map.map-3d-fallback + .map-home-summary:not([hidden]){
-    display:block;margin:.45rem 0 0;color:#f5d797;font-size:.78rem;overflow-wrap:anywhere
-  }
-  /* Keep the server-supplied castle level legible on low-memory 2D phones.
-     Overlay within the existing tap target: no changes to world coordinates. */
-  .world-map.map-3d-fallback .territory-pin.castle .territory-castle-level{
-    position:absolute;right:1px;bottom:1px;display:grid;place-items:center;
-    min-width:18px;height:17px;padding-inline:2px;box-sizing:border-box;
-    border:1px solid #e7bd68;border-radius:4px;background:#101a2bf5;color:#fff4dc;
-    font-size:10px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;pointer-events:none
-  }
-  .world-map.map-3d-fallback .territory-pin.castle.owned .territory-castle-level{border-color:#79d49a}
-  .world-map.map-3d-fallback .territory-pin.castle.enemy .territory-castle-level{border-color:#ed8b80}
-  .world-map.map-3d-fallback .territory-pin.castle.ally .territory-castle-level{border-color:#2fbf9b}
-  .world-map.map-3d-fallback .territory-pin.castle .territory-castle-fire{
-    position:absolute;right:1px;top:1px;font-size:14px;line-height:1;pointer-events:none
-  }
-  .world-map.map-3d-fallback .territory-pin.castle.under-attack{border-color:#ff7a45;box-shadow:0 0 0 2px #ff7a4555,0 4px 12px #0008}
-  .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle .territory-castle-fire{
-    position:absolute;left:0;top:-9px;font-size:14px;line-height:1;pointer-events:none
-  }
-  .world-map.map-3d-ready:not(.map-3d-fallback) .territory-pin.castle.under-attack small{border-color:#ff7a45}
   .world-map .territory-pin{min-width:44px;min-height:44px}
   .world-map .territory-pin:not(.throne):not(.selected):not(:focus-visible) small{display:none}
   .world-map .territory-pin small{max-width:136px;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
@@ -239,25 +171,16 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
  #eldoriaPresence{font-size:11px}
  .world-map{scroll-margin-top:12px;height:clamp(320px,85vw,460px)}
 }
-/* Tactical HUD */
-.map-tactical-hud{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,160px);gap:10px;align-items:center;margin:8px 0;padding:10px;background:#101c2d;border:1px solid #80643b;border-radius:10px}
-.map-tactical-hud label{display:grid;gap:4px;color:#e9d4a7}
-.map-tactical-hud select{min-height:48px;max-width:100%;background:#142237;color:#fff;border:1px solid #71839a;border-radius:6px;padding:6px;font:inherit}
-.map-tactical-hud output{display:block;margin:6px 0;color:#f6e2b6;font-variant-numeric:tabular-nums}
-.map-tactical-hud canvas{display:block;width:100%;height:auto;border:1px solid #71839a;border-radius:6px;background:#192d2a}
-.map-tactical-hud small{display:block;color:#b9c5d4;margin-top:4px}
-.map-sector input,.map-sector button,.map-controls button{min-height:48px}
-@media(max-width:360px){.map-tactical-hud{grid-template-columns:minmax(0,1fr) 100px;gap:6px;padding:8px}}
 </style>
   <link rel="stylesheet" href="/styles/navigation.css">
   <link rel="stylesheet" href="/styles/android-experience.css">
-<link rel="stylesheet" href="/styles/goat23-game-art.css">
-<link rel="stylesheet" href="/styles/goat23-visual-padrao-cok.css">
+<link rel="stylesheet" href="/styles/reino-visual.css">
+<link rel="stylesheet" href="/styles/castelo-dentro.css">
 </head>
-<body class="goat23-game-art">
+<body>
 <header>
  <div class="top">
-  <div class="brand">⚔ Clash of Izzy Oficial <small>Territórios e expedições</small></div>
+  <div class="brand">⚔ Clash of Izzy <small>Territórios e expedições</small></div>
   
   <div id="status" role="status">Sincronizando mapa…</div>
   <div id="eldoriaPresence" class="map-hint" role="status">Tempo real: aguardando conexão.</div>
@@ -267,7 +190,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 <main>
  <div class="layout">
   <section class="panel">
-   <div class="goat23-scene goat23-scene--world"><span>Clash of Izzy Oficial · Mapa estratégico</span><h1>Mapa Mundial</h1></div>
+   <h1>Mapa de Clash of Izzy</h1>
    <div class="map-controls" role="group" aria-label="Controles do mapa">
     <button id="zoomOut" type="button" aria-label="Diminuir zoom" title="Diminuir zoom">−</button>
     <output id="mapScale" class="map-scale" aria-live="polite">100%</output>
@@ -304,7 +227,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
     <button id="worldMonsterLocate" class="secondary" type="button" disabled>Localizar criatura</button>
     <output id="worldMonsterSearchStatus" aria-live="polite"></output>
    </div>
-   <details id="mapSector" class="map-sector" open hidden>
+   <details id="mapSector" class="map-sector" hidden>
     <summary>Coordenadas do mapa</summary>
     <form id="mapSectorForm">
      <label>X <input id="mapSectorX" type="number" min="-1000000" max="1000000" step="1" required></label>
@@ -318,35 +241,23 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
      <button id="mapSectorNext" class="secondary" type="button" hidden>Próximos castelos</button>
     </div>
    </details>
-   <div class="map-tactical-hud" aria-label="Painel de navegação tática">
-    <div>
-     <label for="mapZoomPreset">Escala estratégica</label>
-     <select id="mapZoomPreset"><option value="1">Reino · 1×</option><option value="1.5">Região · 1,5×</option><option value="2">Setor · 2×</option><option value="3">Tático · 3×</option><option value="5">Detalhe · 5×</option><option value="" disabled>Zoom livre</option></select>
-     <output id="mapCoordinateReadout">Coordenadas indisponíveis</output>
-     <label for="mapMiniMapFilter">Filtro do minimapa</label><select id="mapMiniMapFilter"><option value="all">Todos os territórios</option><option value="castle">Castelos</option><option value="resource">Recursos</option><option value="throne">Trono</option></select>
-     <small id="mapMiniMapSummary">Aguardando sincronização</small>
-    </div>
-    <div><canvas id="mapMiniMap" width="240" height="160" aria-label="Minimapa tático dos territórios carregados" role="img" aria-describedby="mapMiniMapHelp"></canvas><small id="mapMiniMapHelp">Norte acima · toque para visitar um setor no mapa mundial; ou use os campos X e Z.</small></div>
-   </div>
-   <div id="worldMap" class="world-map goat23-world-bg" role="group" aria-label="Mapa estratégico 3D isométrico. Arraste para navegar, use os controles de zoom e toque em um território para selecioná-lo.">
+   <div id="worldMap" class="world-map" role="group" aria-label="Mapa estratégico 3D isométrico. Arraste para navegar, use os controles de zoom e toque em um território para selecioná-lo.">
     <span class="map-label north">Norte</span><span class="map-label south">Sul</span>
     <div id="mapContent" class="map-content">
      <canvas id="world3d" aria-hidden="true"></canvas>
     </div>
    </div>
-   <p id="mapHomeSummary" class="map-home-summary" hidden></p>
    <p class="map-hint">Arraste para explorar · use + e − para aproximar · tropas em marcha seguem a rota até o território selecionado.</p>
    <div class="legend"><span><i class="dot"></i> Neutro</span><span><i class="dot owned"></i> Seu território</span><span><i class="dot enemy"></i> Outro reino</span></div>
  <section id="worldMonsterPreview" hidden aria-labelledby="worldMonsterHeading">
-   <h2 id="worldMonsterHeading">Monstros do mapa · Clash of Izzy Oficial</h2>
+   <h2 id="worldMonsterHeading">Criaturas de Clash of Izzy</h2>
    <p id="worldMonsterStatus" class="muted" role="status">Consultando criaturas…</p>
    <div id="worldMonsterProgress" class="stat" role="status"></div>
    <div id="worldMonsterList" class="detail-grid"></div>
    <button id="worldMonsterRefresh" type="button" class="secondary">Atualizar criaturas</button>
  </section>
- <section class="panel"><div data-quickshare="monsters"></div></section>
  <section aria-labelledby="realmHeading">
-  <h2 id="realmHeading">Mundos do Clash of Izzy</h2>
+  <h2 id="realmHeading">Mundos de Clash of Izzy</h2>
   <div id="realmStatus" role="status" aria-live="polite" class="realm-notice">Consultando desbloqueio dos mapas…</div>
   <div id="realmGrid" class="realm-strip" role="list" aria-label="Abertura progressiva dos mapas"></div>
   <p id="realmNotice" class="realm-notice">Cada reino permanece em seu mapa. Os novos jogadores entram automaticamente no mapa mais recente desbloqueado.</p>
@@ -354,7 +265,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
   </section>
   <aside class="stack">
    <section class="panel" id="worldTargetPanel" aria-labelledby="worldTargetHeading">
-    <h2 id="worldTargetHeading" tabindex="-1">Destino da expedição</h2>
+    <h2 id="worldTargetHeading" tabindex="-1">📍 Destino da expedição</h2>
     <div id="territoryDetails"><div id="empty">Escolha um ponto no mapa.</div></div>
     <p id="marchCapacity" class="muted" role="status" aria-live="polite">Calculando capacidade de marcha…</p>
     <div class="formation-presets" aria-label="Formações rápidas">
@@ -362,11 +273,6 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
       <button type="button" id="presetBalanced">Equilibrada</button>
       <button type="button" id="presetFill">Preencher</button>
       <button type="button" id="presetClear">Limpar</button>
-    </div>
-    <div class="march-dragon-select" id="marchDragonPanel" aria-labelledby="marchDragonHeading">
-     <h3 id="marchDragonHeading">Dragão da marcha · Clash of Izzy Oficial</h3>
-     <p class="muted" id="marchDragonHint">O dragão equipado acompanha o herói na marcha, com nome, nível e bônus congelados no despacho.</p>
-     <div class="march-dragon-options" id="marchDragonOptions" role="group" aria-label="Escolher o dragão que acompanha a marcha"></div>
     </div>
     <div id="troops" class="troop-list"></div>
     <div class="actions">
@@ -380,7 +286,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
     <p class="muted" id="marchNotice" aria-live="polite"></p>
    </section>
    <section class="panel">
-    <h2>Marchas recentes</h2>
+    <h2>🚶 Marchas recentes</h2>
     <div id="marches" class="march-list"><div class="muted">Carregando marchas…</div></div>
    </section>
    <section class="panel" id="expedition-overflow-panel" hidden>
@@ -394,13 +300,13 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
    </section>
    <section class="panel rally-panel" id="rally-ui-panel">
     <div class="rally-section">
-     <h2>Rallies da aliança</h2>
+     <h2>⚔️ Rallies da aliança</h2>
      <p id="rally-status" class="rally-status" role="status">Sincronizando guerra…</p>
      <button id="rallyFormation" type="button" class="secondary">Escolher formação</button>
      <div id="rally-active-list" class="rally-active-list"><p class="rally-empty">Carregando rallies…</p></div>
     </div>
     <div class="rally-section" id="resource-nodes">
-     <h2>Nós de recursos</h2>
+     <h2>⛏️ Nós de recursos</h2>
      <a href="/market.html#merchant">Trocar recursos no mercador ›</a>
      <p id="selected-node-title" tabindex="-1">Selecione um nó no mapa</p>
      <div id="selected-node-details"></div>
@@ -414,7 +320,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 <style>
 /* Very low-end devices use the existing tactical 2D map without WebGL. */
 .force-2d-map .world-map #world3d { display: none !important; }
-.force-2d-map .world-map { background: radial-gradient(ellipse at 50% 50%, #78945a, #476b4b 58%, #243f3b); }
+.force-2d-map .world-map { background: url(/assets/art/pintado/mapa-mundial-goat23.webp) center/cover no-repeat, radial-gradient(ellipse at 50% 50%, #78945a, #476b4b 58%, #243f3b); }
 </style>
 <script>
 (function () {
@@ -436,11 +342,13 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 <script type="module" src="/world-map.js"></script>
 <script type="module" src="/scripts/world-monster-preview.js"></script>
 <script type="module" src="/scripts/world-map-visual-boot.js"></script>
+<script src="/scripts/reino-visual.js" defer></script><script src="/scripts/prestige-arte.js" defer></script><script src="/scripts/tropas-arte.js" defer></script><script src="/scripts/trono-eventos-arte.js" defer></script>
 <script type="module" src="/rally-ui.js"></script>
 <script src="/valhalla-shop-ui.js" defer></script>
 <script src="/navigation.js" defer></script>
   <script src="/scripts/pwa-runtime.js" defer></script>
-  <script src="/scripts/android-fps-hud.js" defer></script>
-<script type="module" src="/scripts/quickshare-art.js"></script>
+<script src="/scripts/pvp-marchas.js" defer></script>
+<script src="/scripts/castelo-dentro.js" defer></script>
+<script src="/scripts/cena-jogo.js" defer></script>
 </body>
 </html>

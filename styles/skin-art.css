@@ -4,3 +4,5 @@
 .pantheon-piece .coi-skin-art{width:46px;height:46px;padding:3px;margin:0}
 .coi-skin-credit{color:#c3d1df;font-size:11px;line-height:1.5;margin:10px 0}
 .coi-skin-credit a{color:#f2d08a;text-decoration:underline}
+
+img.coi-skin-art{object-fit:cover;padding:0}
