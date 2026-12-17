@@ -1,0 +1,107 @@
+{
+  "map_id": "kharad_dunes",
+  "name": "Dunas de Kharad",
+  "min": 50,
+  "max": 120,
+  "biome": "Deserto e oásis",
+  "intro": "Cruze o oásis e a necrópole. O guardião das dunas protege um veio de joias.",
+  "loot": "Joias de forja",
+  "boss": "Sultão da Areia",
+  "size": {
+    "width": 160,
+    "height": 160
+  },
+  "spawn": {
+    "x": 20,
+    "y": 128
+  },
+  "safe_zone": null,
+  "npcs": [],
+  "portals": [
+    {
+      "from": {
+        "x": 12,
+        "y": 128,
+        "radius": 3
+      },
+      "to_map": "valen_citadel",
+      "to_pos": {
+        "x": 128,
+        "y": 128
+      },
+      "min_level": 1
+    },
+    {
+      "from": {
+        "x": 143,
+        "y": 22,
+        "radius": 3
+      },
+      "to_map": "deep_catacombs",
+      "to_pos": {
+        "x": 66,
+        "y": 116
+      },
+      "min_level": 120
+    }
+  ],
+  "spots": [
+    {
+      "monster_id": "scarab",
+      "name": "Escaravelho",
+      "x": 43,
+      "y": 118,
+      "radius": 4,
+      "count": 5,
+      "respawn_sec": 6,
+      "level": 50,
+      "type": 0,
+      "elite": false
+    },
+    {
+      "monster_id": "sand_mage",
+      "name": "Mago da areia",
+      "x": 80,
+      "y": 80,
+      "radius": 5,
+      "count": 6,
+      "respawn_sec": 7,
+      "level": 73,
+      "type": 2,
+      "elite": false
+    },
+    {
+      "monster_id": "jackal",
+      "name": "Chacal dourado",
+      "x": 128,
+      "y": 38,
+      "radius": 6,
+      "count": 8,
+      "respawn_sec": 9,
+      "level": 96,
+      "type": 1,
+      "elite": true
+    }
+  ],
+  "collision": [
+    [
+      40,
+      61,
+      63,
+      82
+    ],
+    [
+      102,
+      98,
+      112,
+      112
+    ],
+    [
+      118,
+      52,
+      127,
+      59
+    ]
+  ],
+  "floors": 1
+}

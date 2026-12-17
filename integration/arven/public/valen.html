@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10141b"><title>Caçada de Valen • Arven</title>
+<link rel="icon" href="/crest.svg"><link rel="stylesheet" href="/valen.css">
+</head>
+<body>
+<main>
+<header><a href="/index.html">Voltar à campanha solo</a><span>Piloto cooperativo</span></header>
+<section aria-labelledby="title">
+<p class="tag">Cidadela de Valen</p><h1 id="title">A Sentinela da Fenda</h1>
+<p>A sentinela é compartilhada entre jogadores. Quem acertar pelo menos um golpe pode recolher uma recompensa quando ela cair.</p>
+<div class="arena" aria-hidden="true"><i></i></div>
+<label for="hp">Vida da sentinela <output id="count">—</output></label>
+<progress id="hp" max="120" value="0"></progress>
+<p id="metrics"></p>
+<div class="actions"><button id="strike" disabled>Atacar</button><button id="reward" disabled>Recolher recompensa</button></div>
+<p id="status" role="status">Conectando ao servidor…</p>
+<a id="signin" href="/signin-with-chatgpt?return_to=%2Fvalen.html" target="_top" hidden>Entrar para jogar</a>
+</section>
+<footer>O progresso da campanha solo não muda. A recompensa desta caçada pertence à conta que a conquistou.</footer>
+</main>
+<script type="module" src="/valen.mjs"></script>
+</body>
+</html>

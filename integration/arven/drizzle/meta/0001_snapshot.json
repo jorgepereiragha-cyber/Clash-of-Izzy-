@@ -1,0 +1,92 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "c9cc252f-a943-45f6-9a6a-96782b1f2f38",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "rift_hits": {
+      "name": "rift_hits",
+      "columns": {
+        "cycle": {
+          "name": "cycle",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "turn": {
+          "name": "turn",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "player": {
+          "name": "player",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hero": {
+          "name": "hero",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "damage": {
+          "name": "damage",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "rift_hits_cycle_player_turn_pk": {
+          "columns": [
+            "cycle",
+            "player",
+            "turn"
+          ],
+          "name": "rift_hits_cycle_player_turn_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "hero_index": {
+          "name": "hero_index",
+          "value": "\"rift_hits\".\"hero\" between 0 and 81"
+        },
+        "raid_action": {
+          "name": "raid_action",
+          "value": "\"rift_hits\".\"action\" in ('strike','special','parry')"
+        },
+        "damage_range": {
+          "name": "damage_range",
+          "value": "\"rift_hits\".\"damage\" between 1 and 132"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

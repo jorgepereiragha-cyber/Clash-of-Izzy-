@@ -1,0 +1,107 @@
+{
+  "map_id": "submerged_abyss",
+  "name": "Abismo Submerso",
+  "min": 300,
+  "max": 380,
+  "biome": "Recifes e ruínas",
+  "intro": "Atravesse o recife azul. Os magos das profundezas atacam de longe.",
+  "loot": "Asas de maré",
+  "boss": "Aurora Glacial",
+  "size": {
+    "width": 168,
+    "height": 168
+  },
+  "spawn": {
+    "x": 20,
+    "y": 140
+  },
+  "safe_zone": null,
+  "npcs": [],
+  "portals": [
+    {
+      "from": {
+        "x": 14,
+        "y": 140,
+        "radius": 3
+      },
+      "to_map": "valen_citadel",
+      "to_pos": {
+        "x": 128,
+        "y": 128
+      },
+      "min_level": 1
+    },
+    {
+      "from": {
+        "x": 152,
+        "y": 20,
+        "radius": 3
+      },
+      "to_map": "aether_plain",
+      "to_pos": {
+        "x": 24,
+        "y": 158
+      },
+      "min_level": 380
+    }
+  ],
+  "spots": [
+    {
+      "monster_id": "eel",
+      "name": "Enguia abissal",
+      "x": 42,
+      "y": 120,
+      "radius": 5,
+      "count": 5,
+      "respawn_sec": 7,
+      "level": 300,
+      "type": 0,
+      "elite": false
+    },
+    {
+      "monster_id": "siren",
+      "name": "Sereia espectral",
+      "x": 94,
+      "y": 79,
+      "radius": 5,
+      "count": 6,
+      "respawn_sec": 7,
+      "level": 324,
+      "type": 2,
+      "elite": false
+    },
+    {
+      "monster_id": "triton",
+      "name": "Tritão ancestral",
+      "x": 138,
+      "y": 33,
+      "radius": 6,
+      "count": 8,
+      "respawn_sec": 8,
+      "level": 352,
+      "type": 1,
+      "elite": true
+    }
+  ],
+  "collision": [
+    [
+      67,
+      20,
+      75,
+      60
+    ],
+    [
+      71,
+      108,
+      109,
+      116
+    ],
+    [
+      112,
+      64,
+      139,
+      69
+    ]
+  ],
+  "floors": 1
+}

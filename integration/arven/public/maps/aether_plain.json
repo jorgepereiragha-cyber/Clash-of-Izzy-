@@ -1,0 +1,113 @@
+{
+  "map_id": "aether_plain",
+  "name": "Planície de Éter",
+  "min": 380,
+  "max": 450,
+  "biome": "Vales de cristal",
+  "intro": "Cruze as pontes de pedra e enfrente o dragão que guarda o coração de Éter.",
+  "loot": "Asas de éter",
+  "boss": "Asa do Abismo",
+  "size": {
+    "width": 192,
+    "height": 192
+  },
+  "spawn": {
+    "x": 24,
+    "y": 158
+  },
+  "safe_zone": null,
+  "npcs": [],
+  "portals": [
+    {
+      "from": {
+        "x": 14,
+        "y": 158,
+        "radius": 3
+      },
+      "to_map": "valen_citadel",
+      "to_pos": {
+        "x": 128,
+        "y": 128
+      },
+      "min_level": 1
+    },
+    {
+      "from": {
+        "x": 172,
+        "y": 23,
+        "radius": 3
+      },
+      "to_map": "throne_citadel",
+      "to_pos": {
+        "x": 70,
+        "y": 124
+      },
+      "min_level": 1
+    }
+  ],
+  "spots": [
+    {
+      "monster_id": "griffin",
+      "name": "Grifo de cinzas",
+      "x": 36,
+      "y": 148,
+      "radius": 5,
+      "count": 6,
+      "respawn_sec": 7,
+      "level": 380,
+      "type": 0,
+      "elite": false
+    },
+    {
+      "monster_id": "aether",
+      "name": "Sentinela de éter",
+      "x": 96,
+      "y": 96,
+      "radius": 5,
+      "count": 7,
+      "respawn_sec": 8,
+      "level": 401,
+      "type": 1,
+      "elite": false
+    },
+    {
+      "monster_id": "herald",
+      "name": "Arauto do caos",
+      "x": 155,
+      "y": 38,
+      "radius": 6,
+      "count": 8,
+      "respawn_sec": 10,
+      "level": 425,
+      "type": 2,
+      "elite": true
+    }
+  ],
+  "collision": [
+    [
+      55,
+      0,
+      69,
+      130
+    ],
+    [
+      55,
+      144,
+      69,
+      192
+    ],
+    [
+      124,
+      0,
+      136,
+      48
+    ],
+    [
+      124,
+      64,
+      136,
+      192
+    ]
+  ],
+  "floors": 1
+}

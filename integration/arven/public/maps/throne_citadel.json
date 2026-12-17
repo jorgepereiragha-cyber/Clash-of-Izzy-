@@ -1,0 +1,118 @@
+{
+  "map_id": "throne_citadel",
+  "name": "Cidadela do Trono",
+  "min": 1,
+  "max": 450,
+  "biome": "Treino de cerco solo",
+  "intro": "Rompa dois trechos da muralha, conquiste o pátio e derrube o regente na sala do trono.",
+  "loot": "Joias de treino",
+  "boss": "Regente de Ferro",
+  "size": {
+    "width": 140,
+    "height": 140
+  },
+  "spawn": {
+    "x": 70,
+    "y": 124
+  },
+  "safe_zone": null,
+  "npcs": [],
+  "portals": [
+    {
+      "from": {
+        "x": 70,
+        "y": 131,
+        "radius": 3
+      },
+      "to_map": "valen_citadel",
+      "to_pos": {
+        "x": 128,
+        "y": 128
+      },
+      "min_level": 1
+    }
+  ],
+  "spots": [
+    {
+      "monster_id": "wall",
+      "name": "Muralha",
+      "x": 70,
+      "y": 94,
+      "radius": 5,
+      "count": 2,
+      "respawn_sec": 10,
+      "level": 1,
+      "type": 1,
+      "elite": false
+    },
+    {
+      "monster_id": "warden",
+      "name": "Guarda do pátio",
+      "x": 70,
+      "y": 62,
+      "radius": 5,
+      "count": 6,
+      "respawn_sec": 8,
+      "level": 1,
+      "type": 1,
+      "elite": false
+    },
+    {
+      "monster_id": "king",
+      "name": "Guarda real",
+      "x": 70,
+      "y": 26,
+      "radius": 5,
+      "count": 6,
+      "respawn_sec": 8,
+      "level": 1,
+      "type": 2,
+      "elite": false
+    }
+  ],
+  "collision": [
+    [
+      0,
+      90,
+      61,
+      98
+    ],
+    [
+      79,
+      90,
+      140,
+      98
+    ],
+    [
+      0,
+      40,
+      61,
+      44
+    ],
+    [
+      79,
+      40,
+      140,
+      44
+    ],
+    [
+      37,
+      7,
+      42,
+      40
+    ],
+    [
+      98,
+      7,
+      103,
+      40
+    ],
+    [
+      37,
+      5,
+      103,
+      10
+    ]
+  ],
+  "floors": 1
+}

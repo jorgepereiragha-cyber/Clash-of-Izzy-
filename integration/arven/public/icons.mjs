@@ -1,0 +1,28 @@
+const paths={
+ settings:'M9 3h6l.6 2.4 1.8 1 2.5-.5 2.5 4.4-1.8 1.8v2l1.4 1.6-2.6 4.1-2.4-.7-1.8 1-.6 2H9.4l-.6-2-1.8-1-2.4.7L2 15.7l1.4-1.6v-2l-1.8-1.8 2.5-4.4 2.5.5 1.8-1ZM16 12.6a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
+ padlock:'M5 10h14v11H5ZM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
+ fire:'M12 22c-7 0-10-8-5-14l1 5c3-2 5-7 3-11 7 4 11 14 6 18M12 22c-4-2-1-5 1-8 4 4 3 7-1 8Z',
+ shield:'M12 2 3 6v6q1 6 9 10 8-4 9-10V6ZM12 5v14M6 8l6-2 6 2',
+ sword:'M7 14 17 3l5-1-1 5-11 10ZM5 12l7 7m-4-3-5 5m-1-2 3 3',
+ swords:'M4 3 8 4l11 13-2 2L4 7ZM14 19l5-5m-2 3 5 5M20 3l-4 1-3 4 2 2 5-3ZM9 12l-5 5 2 2 5-5m-6 0 5 5m-4-2-4 5',
+ bow:'M3 3q2 7-1 15 6 3 11-1t5-13L3 3ZM2 18 18 4M7 9l11 10m-4 0h4v-4',
+ orb:'M12 2c4 5 7 8 7 12a7 7 0 0 1-14 0c0-4 3-7 7-12ZM9 15l3-6 3 6-3 3Z',
+ wing:'M3 20 6 9 22 3l-5 6-8 3m9-1-4 5-6 1m5 1-4 4-5-2 7-8',
+ full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+ mute:'M4 9h3l5-5v16l-5-5H4Zm12 1 5 5m-5 0 5-5',sound:'M3 9h4l5-5v16l-5-5H3Zm13 0q3 3 0 6m3-9q6 6 0 12',
+ book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M5 9l4 1m6 0 4-1',
+ grid:'M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z',
+ heart:'M12 21 3 12C-2 4 8 1 12 7c4-6 14-3 9 5ZM6 12h3l2-3 2 6 2-3h3',
+ bag:'M8 6V5c0-4 8-4 8 0v1M4 10c0-6 16-6 16 0v11H4ZM7 20v-6h10v6M8 10h8',
+ person:'M7 9c0-9 10-9 10 0 0 8-10 8-10 0ZM3 21v-2q0-3 5-4l4 5 4-5q5 1 5 4v2Z',
+ pause:'M7 5h3v14H7Zm7 0h3v14h-3Z',scroll:'M5 18V5q0-3 3-3h12q2 0 2 5h-5m3-5q-3 0-3 4v13q0 3-3 3H5q-3 0-3-4h11q0 4 2 4M8 8h6m-6 4h5',
+ aim:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 1v6m0 10v6M1 12h6m10 0h6m-11-1v2',
+ dash:'M9 11 19 3l-5 8h8L8 22l5-8H6ZM2 6h8M2 18h4',
+ pot:'M8 3h8v3H8Zm1 3v4c-8 5-6 12 3 12s11-7 3-12V6M6 15q4-2 6 0t6 0',
+ close:'M5 5l14 14M5 19 19 5',coin:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6l4 6-4 6-4-6Z',
+ gem:'M3 8l5-5h8l5 5-9 13Zm0 0h18M9 8l3-5 3 5-3 13Z',map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17',
+ plus:'M12 4v16m-8-8h16',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
+ home:'M3 10l9-7 9 7-2 1v10H5V11ZM10 21v-7h4v7',
+ helm:'M3 11Q3 3 12 3t9 8l-2 10-5-2v-5l4-3-6 2-6-2 4 3v5l-5 2ZM12 3v6'
+}
+export function icon(k){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'}

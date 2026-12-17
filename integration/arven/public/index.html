@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="theme-color" content="#0b1016"><title>Arven • Ecos da Fenda</title>
+ <link rel="preload" as="image" href="./art/izzy-veyron-escamaforte.webp">
+ <link rel="modulepreload" href="./scene.mjs">
+ <link rel="icon" href="./crest.svg"><link rel="stylesheet" href="./style.css">
+</head>
+<body>
+ <main id="atlas">
+  <div class="atlasframe"><img id="land" alt="Continente de Arven" src="./art/continente.png" fetchpriority="high"><div id="markers"></div></div>
+  <header><div class="brand"><img src="./crest.svg" alt=""><div>ARVEN<small>ECOS DA FENDA</small></div></div>
+   <nav><button class="heroChip" data-op="roster" aria-label="Escolher herói"></button><button data-op="graphics" aria-label="Gráficos e câmera" data-icon="settings"><span id="preset"></span></button><button data-op="audio" aria-label="Ativar som"></button><button data-op="full" aria-label="Tela cheia" data-icon="full"></button><button data-op="help" data-icon="book" aria-label="Guia de jogo"></button></nav>
+  </header>
+  <div class="ornament"></div><div id="mobileList"></div>
+  <section class="dock">
+  <div class="region"><p class="micro" id="area"></p><h1 id="regionName"></h1><p id="subtitle"></p></div>
+  <div class="commands"><button id="joinRaid" data-op="rift" class="outlined"><img src="./art/izzy-dragao-brasa-de-arven.webp" alt="">Chefe online</button><button data-op="quest" class="outlined"><span data-icon="map"></span>Mapa local</button>
+  <button class="primary" data-op="play" id="play"></button></div>
+  </section>
+ </main>
+ <main id="game" hidden>
+  <div id="world"></div><canvas id="labels"></canvas>
+  <div class="shade"></div><output id="fps" hidden></output>
+  <div id="status">
+   <button data-op="stats" aria-label="Herói e atributos" id="mini"><img alt="" id="avatar"><b id="level"></b></button>
+   <div id="vitals"><div id="heroName"></div><div class="meter red"><i id="hp"></i><span id="health"></span></div><div class="meter blue"><i id="mp"></i><span id="mana"></span></div></div>
+  </div>
+  <nav id="tools"><button data-op="stats" aria-label="Atributos" data-icon="person"><b id="points" hidden></b></button><button data-op="items" aria-label="Bolsa e forja" data-icon="bag"><b id="drops" hidden></b></button><button data-op="pause" aria-label="Pausar" data-icon="pause"></button></nav>
+  <button id="mission" data-op="quest"><span data-icon="scroll"></span><div><strong id="mapname"></strong><small id="goal"></small></div></button>
+  <button data-op="quest" id="navMap" aria-label="Abrir mapa local"><canvas id="radar" width="240" height="240"></canvas><small id="coord"></small></button><button class="outlined" data-op="journey" id="journey"></button>
+  <div id="boss" hidden><div id="bossname"></div><div class="meter red"><i id="bhp"></i></div></div>
+  <div id="stick" aria-label="Controle de movimento"><div id="knob"></div></div>
+  <button class="pill" data-op="target" id="target" aria-label="Alternar inimigo alvo" hidden><span data-icon="aim"></span><span>Alvo</span></button>
+  <button class="pill" data-op="auto" id="auto" aria-pressed="false"><span data-icon="aim"></span><span id="hunt">Auto</span></button>
+  <div class="combat">
+   <button class="act" data-op="dash" data-icon="dash" aria-label="Esquivar"><small>Esquiva</small><b id="dashCD"></b></button>
+   <button class="act" data-op="pot" data-icon="pot" aria-label="Poção de cura"><small id="count"></small><b id="potCD"></b></button>
+   <button class="act" data-op="skill" aria-label="Habilidade"><span id="special"></span><small>Especial</small><b id="skillCD"></b></button>
+   <button class="act" data-op="attack" data-icon="swords" aria-label="Atacar"><small>Atacar</small></button>
+  </div>
+  <section id="raid" hidden aria-label="Fenda online"></section>
+  <div id="xpbar"><i></i></div>
+ </main>
+ <div id="mask" hidden><section role="dialog" aria-modal="true" aria-labelledby="dialogTitle" id="panel" tabindex="-1"></section></div>
+ <div id="toast" role="status"></div>
+ <noscript>Ative o JavaScript para jogar.</noscript>
+ <script type="module" src="./game.mjs"></script>
+</body></html>

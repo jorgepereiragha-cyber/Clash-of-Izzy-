@@ -1,0 +1,316 @@
+{
+  "map_id": "valen_citadel",
+  "name": "Cidadela de Valen",
+  "min": 1,
+  "max": 50,
+  "biome": "Planícies e muralhas",
+  "intro": "Comece na fonte, siga ao sul até o cemitério e depois cace nas florestas do leste e nos campos do oeste.",
+  "loot": "Armas de ferro",
+  "boss": "Brasa de Arven",
+  "size": {
+    "width": 256,
+    "height": 256
+  },
+  "spawn": {
+    "x": 128,
+    "y": 128
+  },
+  "safe_zone": {
+    "x1": 108,
+    "y1": 108,
+    "x2": 148,
+    "y2": 148
+  },
+  "npcs": [
+    {
+      "id": "blacksmith",
+      "name": "Ferreiro",
+      "type": "shop_gear",
+      "x": 128,
+      "y": 112
+    },
+    {
+      "id": "vault",
+      "name": "Baú",
+      "type": "storage",
+      "x": 128,
+      "y": 142
+    },
+    {
+      "id": "mage_merchant",
+      "name": "Pergaminhos",
+      "type": "shop_magic",
+      "x": 114,
+      "y": 128
+    },
+    {
+      "id": "alchemist",
+      "name": "Poções",
+      "type": "shop_potion",
+      "x": 142,
+      "y": 128
+    },
+    {
+      "id": "stable",
+      "name": "Estábulo",
+      "type": "mount",
+      "x": 135,
+      "y": 142
+    },
+    {
+      "id": "artisan",
+      "name": "Forja",
+      "type": "enhance",
+      "x": 135,
+      "y": 112
+    },
+    {
+      "id": "duel",
+      "name": "Arena de treino",
+      "type": "duel",
+      "x": 128,
+      "y": 69
+    }
+  ],
+  "portals": [
+    {
+      "from": {
+        "x": 240,
+        "y": 128,
+        "radius": 3
+      },
+      "to_map": "kharad_dunes",
+      "to_pos": {
+        "x": 20,
+        "y": 128
+      },
+      "min_level": 50
+    },
+    {
+      "from": {
+        "x": 128,
+        "y": 15,
+        "radius": 3
+      },
+      "to_map": "forgotten_tower",
+      "to_pos": {
+        "x": 12,
+        "y": 12
+      },
+      "min_level": 220
+    },
+    {
+      "from": {
+        "x": 128,
+        "y": 49,
+        "radius": 3
+      },
+      "to_map": "deep_catacombs",
+      "to_pos": {
+        "x": 66,
+        "y": 116
+      },
+      "min_level": 120
+    },
+    {
+      "from": {
+        "x": 141,
+        "y": 97,
+        "radius": 3
+      },
+      "to_map": "throne_citadel",
+      "to_pos": {
+        "x": 70,
+        "y": 124
+      },
+      "min_level": 1
+    },
+    {
+      "from": {
+        "x": 128,
+        "y": 243,
+        "radius": 3
+      },
+      "to_map": "submerged_abyss",
+      "to_pos": {
+        "x": 20,
+        "y": 140
+      },
+      "min_level": 300
+    },
+    {
+      "from": {
+        "x": 15,
+        "y": 160,
+        "radius": 3
+      },
+      "to_map": "aether_plain",
+      "to_pos": {
+        "x": 24,
+        "y": 158
+      },
+      "min_level": 380
+    }
+  ],
+  "spots": [
+    {
+      "monster_id": "slime",
+      "name": "Slime",
+      "x": 128,
+      "y": 158,
+      "radius": 4,
+      "count": 4,
+      "respawn_sec": 6,
+      "level": 1,
+      "type": 0,
+      "elite": false
+    },
+    {
+      "monster_id": "skeleton_warrior",
+      "name": "Esqueleto",
+      "x": 128,
+      "y": 185,
+      "radius": 5,
+      "count": 6,
+      "respawn_sec": 7,
+      "level": 9,
+      "type": 1,
+      "elite": false
+    },
+    {
+      "monster_id": "spider",
+      "name": "Aranha",
+      "x": 128,
+      "y": 223,
+      "radius": 5,
+      "count": 6,
+      "respawn_sec": 7,
+      "level": 15,
+      "type": 0,
+      "elite": false
+    },
+    {
+      "monster_id": "goblin",
+      "name": "Goblin",
+      "x": 182,
+      "y": 128,
+      "radius": 5,
+      "count": 6,
+      "respawn_sec": 7,
+      "level": 20,
+      "type": 1,
+      "elite": false
+    },
+    {
+      "monster_id": "dark_bull",
+      "name": "Touro sombrio",
+      "x": 60,
+      "y": 128,
+      "radius": 6,
+      "count": 8,
+      "respawn_sec": 8,
+      "level": 25,
+      "type": 0,
+      "elite": true
+    },
+    {
+      "monster_id": "dark_mage",
+      "name": "Mago sombrio",
+      "x": 25,
+      "y": 128,
+      "radius": 6,
+      "count": 8,
+      "respawn_sec": 9,
+      "level": 38,
+      "type": 2,
+      "elite": true
+    }
+  ],
+  "collision": [
+    [
+      108,
+      108,
+      124,
+      109
+    ],
+    [
+      132,
+      108,
+      148,
+      109
+    ],
+    [
+      108,
+      147,
+      124,
+      148
+    ],
+    [
+      132,
+      147,
+      148,
+      148
+    ],
+    [
+      108,
+      109,
+      109,
+      124
+    ],
+    [
+      108,
+      132,
+      109,
+      147
+    ],
+    [
+      147,
+      109,
+      148,
+      124
+    ],
+    [
+      147,
+      132,
+      148,
+      147
+    ],
+    [
+      0,
+      77,
+      124,
+      87
+    ],
+    [
+      132,
+      77,
+      256,
+      87
+    ],
+    [
+      112,
+      113,
+      118,
+      119
+    ],
+    [
+      138,
+      113,
+      144,
+      119
+    ],
+    [
+      112,
+      137,
+      118,
+      143
+    ],
+    [
+      138,
+      137,
+      144,
+      143
+    ]
+  ],
+  "floors": 1
+}

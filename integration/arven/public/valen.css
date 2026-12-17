@@ -1,0 +1,11 @@
+:root{color-scheme:dark;font:17px system-ui,sans-serif;background:#131a21;color:#f4ead4;--gold:#f4ce82}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#3a3024 0,transparent 45vw),#10141b;min-height:100dvh}
+main{max-width:680px;margin:auto;padding:24px max(16px,env(safe-area-inset-left)) max(28px,env(safe-area-inset-bottom))}
+header,.actions,label{display:flex;justify-content:space-between;align-items:center;gap:12px}header{font-size:.88rem;flex-wrap:wrap}
+a{color:var(--gold);text-underline-offset:4px}header span,.tag{color:var(--gold)}.tag{text-transform:uppercase;letter-spacing:.14em;font-size:.78rem;margin-bottom:.3rem}
+section{background:#101720e8;border:1px solid #9c7f4d;padding:clamp(18px,4vw,32px);margin:18px 0;box-shadow:0 12px 55px #0006;border-radius:10px}
+h1{font:700 clamp(1.9rem,6vw,3rem)/1.06 Georgia,serif;margin:.3rem 0 1rem}p{line-height:1.5;margin:.75rem 0}
+.arena{background:linear-gradient(#0b152220,#09111cee),url('/art/continente.png') 48% 70%/cover;display:grid;place-items:center;min-height:clamp(90px,23vw,165px);border-radius:6px;border:1px solid #bb995a7d;margin:14px 0}
+.arena i{width:44px;height:60px;border:2px solid #ffc272;background:#111c2a;clip-path:polygon(50% 0,100% 24%,95% 77%,50% 100%,5% 77%,0 24%);position:relative}.arena i::after{content:"";position:absolute;inset:24% 32% 34%;background:#f5ad55;box-shadow:0 0 30px #ef692f;transform:rotate(45deg)}
+progress{width:100%;height:16px;accent-color:#f68154;margin:7px 0}#metrics,footer{font-size:.89rem;color:#d6c7ae}#status{min-height:2.8em;margin-bottom:0}
+.actions{gap:8px}button{flex:1;min-height:48px;touch-action:manipulation;font:700 1rem system-ui;border:1px solid #f4ce82;border-radius:6px;background:#f0be72;color:#20150c;padding:8px}button:disabled{background:#26303a;border-color:#6f7173;color:#dbd6c8}button:focus-visible,a:focus-visible{outline:3px solid #88d8ff;outline-offset:3px}

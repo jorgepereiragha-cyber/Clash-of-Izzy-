@@ -1,0 +1,101 @@
+{
+  "map_id": "forgotten_tower",
+  "name": "Torre dos Esquecidos",
+  "min": 220,
+  "max": 300,
+  "biome": "Sete andares de névoa",
+  "intro": "Vença o guardião de cada andar para subir a escada. O último guarda o primeiro par de asas.",
+  "loot": "Asas de névoa",
+  "boss": "Vigia Astral",
+  "size": {
+    "width": 96,
+    "height": 96
+  },
+  "spawn": {
+    "x": 12,
+    "y": 12
+  },
+  "safe_zone": null,
+  "npcs": [],
+  "portals": [
+    {
+      "from": {
+        "x": 12,
+        "y": 6,
+        "radius": 3
+      },
+      "to_map": "valen_citadel",
+      "to_pos": {
+        "x": 128,
+        "y": 128
+      },
+      "min_level": 1
+    },
+    {
+      "from": {
+        "x": 86,
+        "y": 85,
+        "radius": 3
+      },
+      "to_map": "submerged_abyss",
+      "to_pos": {
+        "x": 20,
+        "y": 140
+      },
+      "min_level": 300
+    }
+  ],
+  "spots": [
+    {
+      "monster_id": "specter",
+      "name": "Espectro da torre",
+      "x": 48,
+      "y": 48,
+      "radius": 5,
+      "count": 6,
+      "respawn_sec": 7,
+      "level": 220,
+      "type": 2,
+      "elite": false
+    }
+  ],
+  "collision": [
+    [
+      0,
+      20,
+      34,
+      24
+    ],
+    [
+      62,
+      20,
+      96,
+      24
+    ],
+    [
+      22,
+      32,
+      25,
+      63
+    ],
+    [
+      71,
+      32,
+      74,
+      63
+    ],
+    [
+      0,
+      72,
+      34,
+      76
+    ],
+    [
+      62,
+      72,
+      96,
+      76
+    ]
+  ],
+  "floors": 7
+}
