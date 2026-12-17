@@ -5,6 +5,7 @@
 <meta name="theme-color" content="#142b44"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>Clash of Izzy Oficial</title>
 <style>
+[hidden]{display:none!important}
 :root{color-scheme:dark;--gold:#e7bd68;--panel:#14243a;--line:#80643b;--muted:#b9c5d4}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#395779,#101a2b 60%,#080e18);color:#f5edda;font:15px system-ui,Arial,sans-serif;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
 header{max-width:900px;margin:0 auto;padding:18px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
@@ -41,6 +42,7 @@ button:disabled{opacity:.5;cursor:wait}
 <input id="loginPassword" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
 <button id="loginButton" type="submit">ENTRAR NO MEU REINO</button>
 </form>
+<p class="small">Esqueceu a senha? Se já vinculou o Google, <a href="#googlePanel">entre com a mesma conta Google</a> para acessar o reino.</p>
 </section>
 <section class="panel">
 <h2>🛡️ Criar conta / proteger reino</h2>
@@ -55,6 +57,19 @@ button:disabled{opacity:.5;cursor:wait}
 <label for="registerPasswordConfirm">Confirmar senha</label>
 <input id="registerPasswordConfirm" name="passwordConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
 <button id="registerButton" type="submit">CRIAR CONTA E PROTEGER REINO</button>
+</form>
+<form id="changePasswordForm" hidden>
+<h2>Alterar senha</h2>
+<input type="text" id="changeUsername" autocomplete="username" hidden readonly>
+<label for="currentPassword">Senha atual</label>
+<input id="currentPassword" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
+<label for="newPassword">Nova senha de 12 a 128 caracteres</label>
+<input id="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+<label for="confirmNewPassword">Confirme a nova senha</label>
+<input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+<p class="small">Depois da troca, entre novamente em todos os dispositivos.</p>
+<button id="changePasswordButton" type="submit">Alterar senha e sair</button>
+<div id="changePasswordMessage" role="status"></div>
 </form>
 <p class="small">A senha é derivada com PBKDF2-SHA-256 e salt aleatório no servidor. O e-mail ainda não ativa recuperação automática de senha.</p>
 </section>
@@ -208,6 +223,8 @@ button:disabled{opacity:.5;cursor:wait}
    $("googleLinkButton").hidden=Boolean(data.googleLinked);
    if(linkedAccount){
     $("registerForm").hidden=true;
+    $("changeUsername").value=data.account.username||"";
+    $("changePasswordForm").hidden=!data.account.username;
     $("registerIntro").textContent="Este reino já está protegido por uma conta persistente.";
     $("logoutButton").hidden=false;
     setStatus("Conta vinculada: "+(data.account.username||"Conta Google")+(data.account.emailMasked?" · "+data.account.emailMasked:"")+(data.googleLinked?" · Google vinculado":"")+". Seu reino está protegido. Use o login em outros dispositivos.","success");
@@ -234,6 +251,7 @@ button:disabled{opacity:.5;cursor:wait}
  });
  $("registerForm").addEventListener("submit",async event=>{
   event.preventDefault();const button=$("registerButton");
+  if(button.disabled||linkedAccount)return;
   const password=$("registerPassword").value;
   if(password!==$("registerPasswordConfirm").value){setStatus("A confirmação da senha não corresponde.","error");return;}
   button.disabled=true;setStatus(token?"Vinculando uma conta ao reino atual…":"Fundando seu reino e criando a conta persistente…");
@@ -254,6 +272,34 @@ button:disabled{opacity:.5;cursor:wait}
   }catch(error){setStatus(error.message,"error");}
   finally{button.disabled=false;}
  });
+ $("changePasswordForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,button=$("changePasswordButton"),message=$("changePasswordMessage");
+  if(form.hidden||button.disabled||!token||!linkedAccount)return;
+  const currentPassword=$("currentPassword").value,newPassword=$("newPassword").value;
+  if(newPassword!==$("confirmNewPassword").value){message.textContent="As novas senhas não coincidem.";return;}
+  if(currentPassword===newPassword){message.textContent="A nova senha deve ser diferente da atual.";return;}
+  button.disabled=true;
+  $("logoutButton").disabled=true;
+  message.textContent="Confirmando a troca…";
+  try{
+   const result=await api("/account/change-password",{method:"POST",body:{currentPassword,newPassword}});
+   if(result.success!==true)throw new Error("O servidor não confirmou a troca.");
+   clearAccountToken();
+   linkedAccount=false;
+   $("loginIdentifier").value=$("changeUsername").value;
+   $("loginPassword").value="";
+   form.reset();form.hidden=true;
+   $("logoutButton").hidden=true;
+   $("googleLinkButton").hidden=true;
+   $("registerIntro").textContent="Senha alterada. Entre com a nova senha para acessar o mesmo reino.";
+   setStatus($("registerIntro").textContent,"success");
+   $("loginPassword").focus();
+  }catch(error){
+   $("currentPassword").value="";
+   message.textContent=error.status?error.message:"Troca não confirmada. Verifique sua conexão e tente entrar com a nova senha.";
+  }finally{button.disabled=false;$("logoutButton").disabled=false;}
+ });
  $("logoutButton").addEventListener("click",async()=>{
   $("logoutButton").disabled=true;
   let remoteRevoked=false;
@@ -261,6 +307,7 @@ button:disabled{opacity:.5;cursor:wait}
   catch(error){console.warn("logout_remote_revocation_unconfirmed",error?.message||error);}
   // Always remove local credentials, even offline; never claim server revocation on API failure.
   const locallyCleared=clearAccountToken();linkedAccount=false;
+  $("changePasswordForm").reset();$("changePasswordForm").hidden=true;
   $("registerForm").hidden=false;$("logoutButton").hidden=true;
   const logoutMessage=remoteRevoked
     ?"Sessão revogada no servidor e encerrada neste dispositivo. Entre novamente para recuperar seu reino."

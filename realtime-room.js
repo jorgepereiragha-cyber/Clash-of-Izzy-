@@ -1,3 +1,4 @@
+import { runWorldChat } from "./world-chat.js";
 import { deploymentMaintenanceEnabled } from "./deployment-maintenance.js";
 import { worldInvalidationEnabled } from "./scripts/realtime-routing.js";
 // Sala realtime compartilhada do Clash of Izzy. D1/Worker continuam autoritativos para o estado do jogo.
@@ -78,6 +79,11 @@ export class EldoriaRoom {
   async fetch(request) {
     if (this.enforceMaintenance()) return json({code:"GAME_MAINTENANCE",maintenance:true},503);
     const url = new URL(request.url);
+    if (url.origin === "https://eldoria.internal" && url.pathname === "/world-chat" && request.method === "POST") {
+      const command = await request.json();
+      if (this.enforceMaintenance()) return json({code:"GAME_MAINTENANCE",maintenance:true},503);
+      return runWorldChat(this.ctx.storage, command, json);
+    }
     if (url.pathname === "/ticket") return this.issueTicket(request);
     if (url.hostname === "eldoria.internal" && url.pathname === "/world-changed" && request.method === "POST" && worldInvalidationEnabled(this.env)) {
       const message = JSON.stringify({ type: "world_changed" });

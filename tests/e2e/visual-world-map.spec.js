@@ -319,3 +319,40 @@ test("legacy map aligns castle, throne, resources and marches without double tra
   await expect(page.locator(".tactical-march")).toHaveAttribute("data-x","10");
   await expect(page.locator(".tactical-march")).toHaveAttribute("data-z","10");
 });
+
+test("formation preserves manual tier choices, capacity and one dispatch per confirmation",async({page})=>{
+  const actions=[];
+  await page.addInitScript(()=>{
+    localStorage.setItem("coi_game_token","formation-test");
+    localStorage.setItem("coi_graphics_preference","2d");
+  });
+  const state={
+    kingdom:{id:1,kingdom_name:"Izzy",map_x:0,map_z:0},player:{name:"QA"},marches:[],queues:[],
+    territories:[{id:1,name:"Bosque QA",x:1,z:1,terrain:"forest",resource_type:"wood",resource_rate:90}],
+    marchCapacity:{maximum:48},marchSlots:{available:1,active:0,max:1},
+    troops:[{unit_type:"militia",tier:1,quantity:37},{unit_type:"archer",tier:19,quantity:16},
+      {unit_type:"archer",tier:20,quantity:10},{unit_type:"invalid",tier:1,quantity:50}]
+  };
+  await page.route("**/api/game/state",route=>route.fulfill({json:{state}}));
+  await page.route("**/api/game/action",async route=>{
+    actions.push(route.request().postDataJSON());
+    await route.fulfill({json:{state:{...state,marchSlots:{available:0,active:1,max:1}}}});
+  });
+  await page.goto("/world.html");
+  const slider=page.locator("#troopSlider");
+  await expect(slider).toHaveAttribute("max","48");
+  await expect(page.locator("#troops input")).toHaveCount(2);
+  await page.locator("#march-unit-archer-19").fill("14");
+  await slider.fill("24");
+  await expect(page.locator("#march-unit-archer-19")).toHaveValue("14");
+  await expect(page.locator("#march-unit-militia-1")).toHaveValue("10");
+  await slider.fill("48");
+  await expect(page.locator("#troopSliderCount")).toHaveText("48 / 48");
+  expect(actions).toHaveLength(0);
+  await expect(page.locator("#gather")).toBeEnabled();
+  await page.locator("#gather").evaluate(button=>{button.click();button.click()});
+  await expect.poll(()=>actions).toEqual([{type:"march",targetId:1,marchType:"gather",units:{"militia:1":34,"archer:19":14}}]);
+  await expect(slider).toHaveValue("0");
+  await slider.fill("10");
+  await expect(page.locator("#gather")).toBeDisabled();
+});

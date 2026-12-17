@@ -661,27 +661,59 @@ function addStat(root, label, value) {
   stat.append(make("span", "", label), make("b", "", value));
   root.append(stat);
 }
+// The slider edits only the pending formation. Keep each unit and tier separate.
+function marchStacks(){
+  return (state?.troops || []).filter(unit => Object.hasOwn(UNIT_NAMES,unit.unit_type)
+    && Number.isSafeInteger(Number(unit.tier)) && Number(unit.tier) >= 1 && Number(unit.tier) <= 19
+    && Number.isSafeInteger(Number(unit.quantity)) && Number(unit.quantity)>0);
+}
+function formationLimit(){
+  const capacity=Number(state?.marchCapacity?.maximum);
+  if(!Number.isSafeInteger(capacity)||capacity<1)return 0;
+  return Math.min(capacity,marchStacks().reduce((n,row)=>n+Math.min(10000,Number(row.quantity)),0));
+}
 function updateMarchCapacityLabel(){
  const label=$("marchCapacity");
  if(!label)return;
  const cap=Math.max(0,Number(state?.marchCapacity?.maximum)||0);
  const total=Object.values(selectedUnits).reduce((sum,value)=>sum+Math.max(0,Math.floor(Number(value)||0)),0);
+ const range=$("troopSlider");
+ const limit=formationLimit();
+ range.max=String(limit);
+ range.value=String(Math.min(total,limit));
+ range.disabled=busy||mapCoordinateSyncFailed||!limit;
+ range.setAttribute("aria-valuetext",fmt(Math.min(total,limit))+" de "+fmt(limit)+" tropas");
+ $("troopSliderCount").textContent=fmt(total)+" / "+fmt(limit);
+ $("troopSliderHint").textContent=total>limit?"Reduza a formação para enviar a marcha.":
+   !limit?"Sem tropas ou capacidade disponível.":"Ajuste o total ou escolha cada tropa abaixo.";
  const slots=state?.marchSlots||{active:0,max:1,available:1};
  label.textContent="Formação: "+fmt(total)+" / "+fmt(cap)+" tropas. "+fmt(slots.active)+" / "+fmt(slots.max)+" marchas em andamento. "+
    "Castelo, academia, herói "+(state?.marchCapacity?.heroRarity||"")+
    " e pesquisa militar aumentam esse limite.";
  label.style.color=total>cap?"#ffc1ac":"#d6e2f0";
 }
+$("troopSlider").addEventListener("input",event=>{
+  if(!event.target.disabled)applyMarchPreset("slider");
+});
 function applyMarchPreset(mode){
-  if(busy||!state)return;
+  const requested=$("troopSlider").valueAsNumber;
+  if(busy||!state||mapCoordinateSyncFailed)return;
   if(mode==="clear"){clearMarchFormation();return;}
-  const troops=(state.troops||[]).filter(x=>Number(x.tier)>=1&&Number(x.tier)<=19&&Number(x.quantity)>0)
+  const troops=marchStacks()
     .map(x=>({...x,key:x.unit_type+":"+Number(x.tier),usable:Math.min(10000,Math.floor(Number(x.quantity)))}));
   const cap=Math.max(0,Math.floor(Number(state?.marchCapacity?.maximum)||0));
-  let remaining=mode==="gather"?Math.min(cap,50):cap;
+  let remaining=mode==="slider"?clamp(Math.floor(requested)||0,0,formationLimit()):mode==="gather"?Math.min(cap,50):cap;
   const preference=["militia","spearman","swordsman","archer","crossbowman","cavalry","knight","catapult","ram","trebuchet","mage"];
   troops.sort((a,b)=>(preference.indexOf(a.unit_type)+1||99)-(preference.indexOf(b.unit_type)+1||99)||Number(a.tier)-Number(b.tier));
   const chosen={};
+  // Preserve manual choices while growing the formation. Decrease from the
+  // least preferred stacks first, without silently substituting other tiers.
+  if(mode==="slider"){
+    for(const troop of troops){
+      const qty=Math.min(remaining,troop.usable,selectedUnits[troop.key]||0);
+      if(qty>0){chosen[troop.key]=qty;remaining-=qty;}
+    }
+  }
   if(mode==="balanced"&&troops.length){
     const share=Math.floor(remaining/troops.length);
     for(const troop of troops){
@@ -704,7 +736,7 @@ for(const [id,mode] of [["presetGather","gather"],["presetBalanced","balanced"],
 }
 function renderTroops() {
   const root = $("troops");
-  const available = (state.troops || []).filter(unit => Number(unit.tier) >= 1 && Number(unit.tier) <= 19 && Number(unit.quantity) > 0);
+  const available = marchStacks();
   const availableStacks = new Set(available.map(unit => unit.unit_type + ":" + Number(unit.tier)));
   for (const stackKey of Object.keys(selectedUnits)) {
     if (!availableStacks.has(stackKey)) delete selectedUnits[stackKey];
@@ -763,6 +795,8 @@ function legacyWorldGatherEnabled(){return state?.legacyWorldGatherEnabled!==fal
 function updateActionButtons() {
   const unavailable=busy||mapCoordinateSyncFailed;
   updateMarchDragonButtons();
+  $("troopSlider").disabled=unavailable||!formationLimit();
+  for(const field of $("troops").querySelectorAll("input"))field.disabled=unavailable;
   const territory = getSelectedTerritory();
   const total=Object.values(selectedUnits).reduce((sum,value)=>sum+Math.max(0,Math.floor(Number(value)||0)),0);
   const hasTroops=total>0&&total<=Number(state?.marchCapacity?.maximum||0);
@@ -1257,6 +1291,7 @@ async function sendMarch(marchType) {
   if (busy||mapCoordinateSyncFailed) return;
   const territory = getSelectedTerritory();
   const hunting=marchType==="hunt";
+  if(!["gather","scout","attack","hunt"].includes(marchType)||$(marchType).disabled||$(marchType).hidden)return;
   const target=hunting?selectedHunt?.monster:territory;
   const units = getMarchFormation();
   if (!target || !Object.keys(units).length || (hunting&&huntRestriction())) return;
@@ -1293,6 +1328,7 @@ async function sendMarch(marchType) {
     applyWorldState(result);
     if(mapSector)void visitSector(mapSector.x,mapSector.z,mapSector.after,{background:true});
     if(hunting){pendingHunt=null;window.dispatchEvent(new Event("coi:refresh-monsters"));}
+    window.dispatchEvent(new Event("coi:order-confirmed"));
     $("marchNotice").textContent = hunting?"Expedição de caça enviada.":result.message || "Marcha registrada pelo servidor.";
     setStatus("● Reino sincronizado");
   } catch (error) {

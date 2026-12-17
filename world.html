@@ -258,6 +258,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
   <link rel="stylesheet" href="/styles/android-experience.css">
 <link rel="stylesheet" href="/styles/goat23-game-art.css">
 <link rel="stylesheet" href="/styles/goat23-visual-padrao-cok.css">
+<link rel="stylesheet" href="/styles/scene-controls.css">
 </head>
 <body class="goat23-game-art">
 <header>
@@ -278,6 +279,8 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
     <output id="mapScale" class="map-scale" aria-live="polite">100%</output>
     <button id="zoomIn" type="button" aria-label="Aumentar zoom" title="Aumentar zoom">+</button>
     <button id="mapReset" type="button" class="secondary">Centralizar</button>
+    <a class="secondary" href="/kingdom.html#city">Cidade</a>
+    <button type="button" data-scene-sound aria-pressed="false" hidden>Som</button>
     <span id="worldGraphicsStatus" class="map-hint" role="status" aria-live="polite">Carregando qualidade gráfica…</span>
     <a class="secondary" href="/kingdom.html#coiGraphicsPreset">Ajustes de imagem</a>
    </div>
@@ -367,6 +370,12 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
     <h2 id="worldTargetHeading" tabindex="-1">Destino da expedição</h2>
     <div id="territoryDetails"><div id="empty">Escolha um ponto no mapa.</div></div>
     <p id="marchCapacity" class="muted" role="status" aria-live="polite">Calculando capacidade de marcha…</p>
+    <div class="scene-formation">
+      <label for="troopSlider">Tropas na marcha</label>
+      <output id="troopSliderCount" for="troopSlider">0</output>
+      <input id="troopSlider" type="range" min="0" max="0" value="0" step="1" aria-describedby="troopSliderHint" disabled>
+      <small id="troopSliderHint">Ajuste o total ou escolha cada tropa abaixo.</small>
+    </div>
     <div class="formation-presets" aria-label="Formações rápidas">
       <button type="button" id="presetGather">Coleta</button>
       <button type="button" id="presetBalanced">Equilibrada</button>
@@ -443,6 +452,7 @@ h1{margin:0;font-size:clamp(22px,4vw,32px)}h2{margin:0 0 12px;font-size:18px}
 })();
 </script>
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+<script type="module" src="/scripts/scene-controls.js"></script>
 <script type="module" src="/world-map.js"></script>
 <script type="module" src="/scripts/world-monster-preview.js"></script>
 <script type="module" src="/scripts/world-map-visual-boot.js"></script>

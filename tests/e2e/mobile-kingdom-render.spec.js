@@ -532,3 +532,84 @@ test("2D city paints local atlas art and troop preview follows selection",async(
  await mkdir("test-results/beta-visual",{recursive:true});
  await page.locator("#coiCityGrid").screenshot({path:"test-results/beta-visual/special-landmarks-layout.png"});
  });
+
+test("city lens, synchronized production, construction and training use the authenticated realm", async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem("coi_graphics_preference","2d"));
+  await page.setViewportSize({width:360,height:780});
+  const {actions,stateRequests}=await installApiFixtures(page,{
+    serverTimeMs:Date.parse("2026-01-01T12:00:01Z"),
+    queues:[{queue_type:"construction",target_key:"quarry",status:"running",
+      started_at:"2026-01-01 12:00:00",completes_at:"2026-01-01 12:02:00"}],
+    buildingUpgradeOptions:{farm:{nextLevel:3,requiredCastleLevel:2,cost:{wood:100},materials:{}},
+      castle:{nextLevel:4,cost:{wood:99000},materials:{}}},
+    troopCapacity:85
+  });
+  await page.goto("/kingdom.html");
+  await expect(page.locator("#sceneTimer")).toContainText("Obra · 1m");
+  await expect(page.locator("#sceneReady")).toContainText("15");
+  await expect(page.locator("#sceneGoal")).toContainText("Nv. 3");
+  await page.locator("[data-lens=in]").click();
+  await expect(page.locator("[data-lens=reset]")).toHaveText("125%");
+  await page.locator('#city [data-building="castle"]').click();
+  await expect(page.locator("#sceneUpgrade")).toBeHidden();
+  await expect(page.locator("#sceneUpgradeInfo")).toContainText("FALTAM RECURSOS");
+  await page.locator("#coiCitySelectionClose").click();
+  await page.locator("[data-lens=reset]").click();
+  await expect(page.locator("[data-lens=reset]")).toHaveText("100%");
+  await page.locator("[data-scene-sound]").click();
+  await expect(page.locator("[data-scene-sound]")).toHaveAttribute("aria-pressed","true");
+  await page.locator("#collectAll").evaluate(button=>{button.click();button.click()});
+  await expect.poll(()=>stateRequests.length).toBe(2);
+  await expect(page.locator("#collectAll")).toBeEnabled();
+  expect(stateRequests[1]).toEqual({method:"GET",authorization:"Bearer "+SESSION_TOKEN});
+  await page.locator('[data-train-count="50"]').click();
+  await expect(page.locator("#unitQuantity")).toHaveValue("50");
+  await expect(page.locator('[data-train-count="100"]')).toBeDisabled();
+  expect(actions).toHaveLength(0);
+  await page.locator('#city [data-building="farm"]').click();
+  await expect(page.locator("#sceneUpgradeInfo")).toContainText("Madeira");
+  await page.locator("#sceneUpgrade").evaluate(button=>{button.click();button.click()});
+  await expect.poll(()=>actions).toEqual([{type:"upgrade",building:"farm"}]);
+});
+
+test("ranking and moderated chat load on demand and render untrusted text literally",async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem("coi_graphics_preference","2d"));
+  await installApiFixtures(page);
+  const reads=[],drafts=[];
+  await page.route("**/api/game/players/ranking?*",route=>{
+    const pageNumber=Number(new URL(route.request().url()).searchParams.get("page"));
+    reads.push(pageNumber);
+    return route.fulfill({json:{page:pageNumber,hasNext:pageNumber===1,entries:[{
+      rank:pageNumber===1?1:21,nickname:"<b>QA</b>",power:475,castleLevel:3,isSelf:pageNumber===1
+    }]}});
+  });
+  await page.route("**/api/game/world-chat*",route=>{
+    if(route.request().method()==="POST"){
+      drafts.push(route.request().postDataJSON());
+      if(drafts.length===1)return route.abort();
+      return route.fulfill({json:{success:true}});
+    }
+    reads.push("chat");
+    return route.fulfill({json:{before:null,messages:[{id:5,nickname:"Teste",sent:Date.now(),mine:false,message:"<img src=x>"}]}});
+  });
+  await page.goto("/kingdom.html");
+  await expect(page.locator("#sceneReady")).toContainText("15");
+  expect(reads).toEqual([]);
+  await page.locator("#openWorldChat").click();
+  await expect(page.locator("#chatMessages")).toContainText("<img src=x>");
+  await expect(page.locator("#chatMessages img")).toHaveCount(0);
+  await page.locator("#chatText").fill("Marchamos?");
+  await page.locator("#chatCompose button").click();
+  await expect(page.locator("#chatCompose button")).toBeEnabled();
+  await expect(page.locator("#chatText")).toHaveValue("Marchamos?");
+  await page.locator("#chatCompose button").click();
+  await expect(page.locator("#chatText")).toHaveValue("");
+  expect(drafts[0].requestId).toBeTruthy();
+  expect(drafts[0]).toEqual(drafts[1]);
+  await page.locator("#powerRanking > summary").click();
+  await expect(page.locator("#rankingEntries .ranking-self")).toContainText("<b>QA</b> (você)");
+  await page.locator("#rankingNext").click();
+  await expect(page.locator("#rankingStatus")).toContainText("Página 2");
+  await expect(page.locator("#rankingNext")).toBeDisabled();
+  await expect(page.locator("#rankingPrevious")).toBeEnabled();
+});

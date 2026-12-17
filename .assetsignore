@@ -213,6 +213,7 @@ promocao-vip-50.json
 # a vitrine VIP é servida somente leitura por GET /api/vip-showcase.
 equipment-catalog.js
 alliance-chat-moderation.js
+world-chat.js
 vip-shop-catalog.js
 vip-svip-tiers.js
 # Presentes por correio/códigos: módulo só do servidor, nunca asset do navegador.

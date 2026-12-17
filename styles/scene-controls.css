@@ -1,0 +1,61 @@
+/* Local to the settlement and march panel. Keep mobile navigation and the
+   scrollable page accessible, including when WebGL is unavailable. */
+#cityViewport {overflow:hidden;overflow:clip;border-radius:9px;touch-action:pan-y}
+#cityViewport.is-zoomed {cursor:grab;touch-action:none}
+#cityViewport.is-zoomed:active {cursor:grabbing}
+#cityViewport #city {transform-origin:0 0}
+.scene-tools,.scene-stats,.scene-presets,#cityLens {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#cityLens[hidden],.scene-stats [hidden],[data-scene-sound][hidden],#sceneUpgrade[hidden] {display:none!important}
+.scene-tools,.scene-stats {justify-content:space-between;margin:6px 0}
+.scene-tools {background:linear-gradient(#302618,#1b1712);border:1px solid #755832;border-radius:10px;padding:5px}
+.scene-tools button,.scene-presets button,.map-controls [data-scene-sound] {
+  padding:6px 9px;font-size:13px;min-width:44px;min-height:44px;font-weight:700;
+  color:#fff0cb;background:linear-gradient(#423423,#251c13);border:1px solid #8d7141;border-radius:7px;touch-action:manipulation
+}
+.scene-tools button:disabled,.scene-presets button:disabled {opacity:.55}
+.scene-tools #collectAll,.scene-presets button[aria-pressed=true] {background:linear-gradient(#ffdd8b,#dba03d);color:#2f1e09}
+.scene-tools [aria-pressed=true],.map-controls [data-scene-sound][aria-pressed=true] {color:#ffd777;border-color:#f5c268}
+.scene-stats {font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.scene-stats a {display:flex;align-items:center;justify-content:center;min-height:44px;flex:1 1 auto;color:#f6daa1;background:#162327;border:1px solid #5c5741;border-radius:8px;padding:5px;text-decoration:none}
+.scene-stats #sceneTimer {color:#a6e3b0}
+#coiCitySelection {max-height:60vh;max-height:60dvh;overflow-y:auto;overscroll-behavior:contain}
+#coiCitySelection #sceneUpgradeInfo {color:#ffdc87;font-size:12px;line-height:1.35}
+.scene-presets button {flex:1}
+.scene-formation {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:linear-gradient(150deg,#30281d,#1e1b17);padding:12px;border-radius:10px;border:1px solid #7f6438;margin:10px 0;color:#f3e5c7}
+.scene-formation label,.scene-formation output {font-size:14px;font-weight:700}
+.scene-formation output {color:#fbd787;font-variant-numeric:tabular-nums}
+.scene-formation small,.scene-formation input {grid-column:1/-1}
+.scene-formation small {color:#d9c8a5;line-height:1.4}
+#troopSlider {box-sizing:border-box;min-width:0;width:100%;height:44px;accent-color:#e9b553;cursor:pointer;touch-action:pan-y}
+@media(max-width:420px){
+ .scene-tools,#cityLens {gap:4px}
+ .scene-tools button {font-size:12px;padding:4px 6px}
+ #cityLens button:not([data-lens=reset]) {font-size:18px}
+ .scene-tools>button {flex:1}
+}
+@media(min-width:1000px){
+ .scene-strip {display:flex;align-items:center;gap:8px}
+ .scene-stats {flex:1}
+ .scene-tools {flex-shrink:0}
+}
+#cityCatalogue>summary {cursor:pointer;color:#f3d79c;padding:14px 0;font-weight:700}
+#cityCatalogue .coi-city-buildings {margin:0;padding:0}
+#cityViewport .city:not(.has-3d) .building-art {width:clamp(54px,20vw,100px);height:clamp(42px,15vw,74px);max-width:100%}
+#powerRanking>summary {cursor:pointer;color:#f3d79c;padding:14px 0;font-weight:700}
+#powerRanking button {min-height:44px;padding:8px}
+#rankingEntries {padding-left:3.2em;max-height:55vh;overflow:auto;font-variant-numeric:tabular-nums}
+#rankingEntries li {border-bottom:1px solid #4a5670;padding:8px;overflow-wrap:anywhere}
+#rankingEntries b {display:block;color:#ffdc87}
+#rankingEntries .ranking-self {background:#194844;border-radius:8px}
+#worldChat,#powerRanking {scroll-margin-top:170px}
+#worldChat>summary {cursor:pointer;color:#f3d79c;padding:14px 0;font-weight:700}
+#worldChat button {min-height:44px;padding:8px}
+#chatText {min-width:100px;flex:1;color:#fff;background:#0e1a2a;border:1px solid #71839a;border-radius:8px;padding:12px;font-size:16px}
+#chatMessages {max-height:46vh;overflow:auto}
+#chatMessages article {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;padding:10px;border-bottom:1px solid #4a5670;overflow-wrap:anywhere}
+#chatMessages strong {color:#f6daa1}
+#chatMessages p {grid-column:1;margin:0}
+#chatMessages button {grid-column:2;grid-row:1/3;font-size:12px}
+@media(max-width:480px){
+ .coi-city-heading #openWorldChat,.coi-city-heading #openWorldChat+a {font-size:12px;padding:8px}
+}

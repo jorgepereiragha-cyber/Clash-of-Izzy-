@@ -35,6 +35,11 @@ footer{color:#93a4b9;font-size:12px;text-align:center;margin-top:16px}
  <p class="sub">Pedidos Mercado Pago são confirmados pelo provedor, sem liberação manual. Para Nubank Pix, confira no extrato da conta autorizada o valor, o destinatário e o EndToEndId antes de liberar. Comprovantes enviados pelo jogador não bastam.</p>
  <div id="purchaseRequests" class="results" aria-live="polite">Carregando pedidos…</div>
 </section>
+<details id="chatModeration">
+ <summary>Denúncias do chat mundial</summary>
+ <button type="button" class="secondary" id="chatReportsRefresh">Atualizar denúncias</button>
+ <div id="chatReports" class="results" aria-live="polite"></div>
+</details>
 <section id="valhalla-admin-section" aria-labelledby="valhalla-admin-title">
   <div class="va-header">
     <div>
@@ -140,6 +145,36 @@ async function api(path,data,auth=true){
 function setLoggedIn(value){$("dashboard").style.display=value?"block":"none";$("loginForm").style.display=value?"none":"block"}
 function showNotice(message){$("notice").textContent=message}
 
+let chatLoading=false;
+async function moderateChat(action="reports",id){
+ if(chatLoading||!token)return;
+ const session=token,root=$("chatReports");
+ chatLoading=true;
+ try{
+  if(action!=="reports")await api("/admin/world-chat",{action,id});
+  if(session!==token)return;
+  const data=await api("/admin/world-chat",{action:"reports"});
+  if(session!==token)return;
+  root.textContent=data.reports.length?"":"Nenhuma denúncia pendente.";
+  for(const item of data.reports){
+   const row=document.createElement("article"),message=document.createElement("p");
+   message.style.overflowWrap="anywhere";
+   message.textContent=item.nickname+" · "+item.total+" denúncia(s) · "+item.message;
+   row.append(message);
+   for(const [operation,title] of [["remove","Excluir mensagem"],["dismiss","Arquivar denúncias"]]){
+    const button=document.createElement("button");
+    button.type="button";button.textContent=title;
+    button.onclick=()=>{if(confirm(title+"?"))void moderateChat(operation,item.id);};
+    row.append(button);
+   }
+   root.append(row);
+  }
+ }catch(error){if(session===token)root.textContent=error.message;}
+ finally{chatLoading=false;}
+}
+$("chatReportsRefresh").addEventListener("click",()=>void moderateChat());
+$("chatModeration").addEventListener("toggle",()=>{if($("chatModeration").open)void moderateChat()});
+$("logout").addEventListener("click",()=>{$("chatReports").replaceChildren();$("chatModeration").open=false;});
 let purchasePoll=null;
 function renderPurchaseRequests(requests){
  const root=$("purchaseRequests");root.replaceChildren();

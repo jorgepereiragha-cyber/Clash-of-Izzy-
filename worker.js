@@ -11,6 +11,7 @@ import {calculateHuntDamage,huntAttackBonusPercent} from "./monster-hunt-policy.
 import {MONSTER_ENTRIES,monsterApex,monsterEntry} from "./monster-catalog.js";
 import {commanderProfile} from "./commander-profile.js";
 import { guardTerritoryAttackSettlement } from "./territory-attack-settlement.js";
+import { handleWorldChat, dispatchWorldChat } from "./world-chat.js";
 export { EldoriaRoom } from "./realtime-room.js";
 import { notifyWorldChanged, notifyCommittedRallyMutation } from "./scripts/world-notify.js";
 import {worldInvalidationEnabled, shardForPlayerId, roomNameForShard, parseRealtimeShard } from "./scripts/realtime-routing.js";
@@ -3324,6 +3325,31 @@ async function handleFetch(request,env){
         const result=await checkNicknameAvailability(env.DB,playerId,body.nickName);
         return json({cmd:"user.check.nickName",params:result.body},result.status);
       }
+      if(url.pathname==="/api/game/world-chat"){
+        return await handleWorldChat(request,env,playerId,{json,readBody,rateLimitDecision});
+      }
+      if(url.pathname==="/api/game/players/ranking"&&request.method==="GET"){
+        const limited=await rateLimitDecision(env,"power-ranking-player",playerId,20,60);
+        if(limited)return limited;
+        const networkLimit=await rateLimitDecision(env,"power-ranking-network",request.headers.get("CF-Connecting-IP")||"unknown",120,60);
+        if(networkLimit)return networkLimit;
+        const input=url.searchParams.get("page")??"1";
+        if(!/^[1-9]\d{0,4}$/.test(input))return json({error:"Página de classificação inválida."},400);
+        const page=Number(input),size=20,offset=(page-1)*size;
+        // Use the saved power and a stable tie-breaker. Never disclose account
+        // names, identifiers, contact info or coordinates in the ranking.
+        const rows=await env.DB.prepare(
+          "SELECT n.nickname,k.power,k.castle_level,p.player_id=? AS is_self "+
+          "FROM kingdoms k JOIN players p ON p.id=k.player_id "+
+          "LEFT JOIN player_nicknames n ON n.player_id=p.id "+
+          "ORDER BY k.power DESC,k.id ASC LIMIT ? OFFSET ?"
+        ).bind(playerId,size+1,offset).all();
+        const entries=rows.results.slice(0,size).map((row,i)=>({
+          rank:offset+i+1,nickname:row.nickname||"Comandante",power:Number(row.power||0),
+          castleLevel:Number(row.castle_level||1),isSelf:row.is_self===1
+        }));
+        return json({page,entries,hasNext:rows.results.length>size&&page<99999});
+      }
       if(url.pathname==="/api/game/players/search"&&request.method==="GET"){
         const limited=await rateLimitDecision(env,"player-search-player",playerId,20,60);
         if(limited)return limited;
@@ -3658,6 +3684,12 @@ async function handleFetch(request,env){
   const payload=env.SESSION_SECRET?await verify(token,env.SESSION_SECRET):false;
   if(!payload||payload.scope!=="admin")return json({error:"Sessão administrativa inválida ou expirada."},401);
   try{
+    if(url.pathname==="/api/admin/world-chat"&&request.method==="POST"){
+      const limit=await rateLimitDecision(env,"admin-world-chat","master",60,60);
+      if(limit)return limit;
+      if(!["reports","dismiss","remove"].includes(body.action))return json({error:"Ação inválida."},400);
+      return await dispatchWorldChat(env,{action:body.action,id:body.id,admin:true},json);
+    }
     if(valhallaAdminPath){
       const scope=request.method==="GET"?"valhalla-admin-read":"valhalla-admin-write";
       const limited=await rateLimitDecision(env,scope,"master",request.method==="GET"?120:30,60);

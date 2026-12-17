@@ -85,3 +85,32 @@ test("account logout reports unconfirmed revocation even when local token remova
   await expect(page.locator("#accountStatus")).toContainText("um armazenamento local não pôde ser limpo");
   expect(await page.evaluate(() => sessionStorage.getItem("coi_game_token"))).toBe(null);
 });
+
+test("password change requires confirmation, removes local sessions and leaves a login prompt",async({page})=>{
+  await page.addInitScript(()=>{
+    localStorage.setItem("coi_game_token","test-account");
+    sessionStorage.setItem("coi_game_token","test-account");
+  });
+  const attempts=[];
+  await page.route("**/api/account/google/config",route=>route.fulfill({json:{enabled:false}}));
+  await page.route("**/api/account/status",route=>route.fulfill({json:{hasAccount:true,account:{username:"QA"},googleLinked:false}}));
+  await page.route("**/api/account/change-password",route=>{
+    attempts.push(route.request().headers().authorization);
+    return route.fulfill({json:{success:true}});
+  });
+  await page.goto("/account.html");
+  await expect(page.locator("#registerForm")).toBeHidden();
+  await page.locator("#currentPassword").fill("previous-test-pass");
+  await page.locator("#newPassword").fill("new-test-password");
+  await page.locator("#confirmNewPassword").fill("different-test-pass");
+  await page.locator("#changePasswordButton").click();
+  await expect(page.locator("#changePasswordMessage")).toContainText("não coincidem");
+  expect(attempts).toEqual([]);
+  await page.locator("#confirmNewPassword").fill("new-test-password");
+  await page.locator("#changePasswordButton").click();
+  await expect(page.locator("#accountStatus")).toContainText("Senha alterada");
+  await expect(page.locator("#changePasswordForm")).toBeHidden();
+  await expect(page.locator("#loginIdentifier")).toHaveValue("QA");
+  expect(attempts).toEqual(["Bearer test-account"]);
+  expect(await page.evaluate(()=>[localStorage,sessionStorage].map(s=>s.getItem("coi_game_token")))).toEqual([null,null]);
+});

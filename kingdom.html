@@ -200,6 +200,7 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 </style>
 <link rel="stylesheet" href="/styles/goat23-game-art.css">
 <link rel="stylesheet" href="/styles/goat23-visual-padrao-cok.css">
+<link rel="stylesheet" href="/styles/scene-controls.css">
 </head>
 <body class="coi-fourx goat23-game-art">
 <div id="coiHeroEntrada" hidden role="dialog" aria-label="Abertura Clash of Izzy Oficial">
@@ -282,18 +283,37 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 <section class="panel coi-city-panel">
  <div class="coi-city-heading goat23-scene goat23-scene--city goat23-scene--reino">
   <h2>Cidade</h2>
+  <a class="linkbtn secondary" id="openWorldChat" href="#worldChat">Chat</a>
   <a class="linkbtn secondary" href="/world.html">Mapa do reino</a>
  </div>
  <div class="coi-city-stage">
+  <div id="cityViewport">
   <div class="city" id="city">
    <a class="coi-special-city-pin" data-special-site="summon_altar" href="/equipment-ui.html#hero-summon-title" aria-label="Entrar no Altar de Convocação" hidden>Altar</a>
    <a class="coi-special-city-pin" data-special-site="dragon_nest" href="#coiDragonPanel" aria-label="Entrar no Ninho de Dragões" hidden>Ninho</a>
   </div>
- <div class="coi-city-camera-controls" id="coiCityCameraControls" role="group" aria-label="Aproximação da cidade 3D" hidden>
+   </div>
+  <div class="coi-city-camera-controls" id="coiCityCameraControls" role="group" aria-label="Aproximação da cidade 3D" hidden>
   <button type="button" class="secondary" data-city-zoom="out" aria-label="Afastar câmera da cidade">−</button>
   <button type="button" class="secondary coi-camera-reset" data-city-zoom="reset" aria-label="Mostrar toda a cidade e construções especiais">Geral</button>
   <button type="button" class="secondary coi-camera-reset" data-city-zoom="center" aria-label="Aproximar o centro da cidade">Centro</button>
   <button type="button" class="secondary" data-city-zoom="in" aria-label="Aproximar câmera da cidade">+</button>
+ </div>
+ </div>
+ <div class="scene-strip">
+ <div class="scene-tools" role="group" aria-label="Comandos da cidade">
+   <div id="cityLens" hidden>
+    <button type="button" data-lens="out" aria-label="Reduzir ampliação">−</button>
+    <button type="button" data-lens="reset" aria-label="Centralizar a vista da cidade">100%</button>
+    <button type="button" data-lens="in" aria-label="Ampliar vista da cidade">+</button>
+   </div>
+   <button type="button" id="collectAll" title="Sincronizar a produção automática dos edifícios">Coletar</button>
+   <button type="button" data-scene-sound aria-pressed="false" hidden>Som</button>
+ </div>
+ <div class="scene-stats">
+   <a href="#coiRoyalJourney" id="sceneGoal">Diário do reino</a>
+   <a href="#trainingForm" id="sceneReady">Guarnição</a>
+   <a href="#queues" id="sceneTimer" hidden></a>
  </div>
  </div>
  <div class="coi-city-actions">
@@ -422,7 +442,9 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
  <button type="button" id="dailyClaim" disabled>Coletar</button>
  <p id="dailyStatus" role="status" aria-live="polite">Carregando recompensas…</p>
 </section>
-<section class="panel"><h2>Edifícios e melhorias</h2><div class="building-list" id="buildings"></div></section>
+<section class="panel"><h2>Edifícios e melhorias</h2><div class="building-list" id="buildings"></div>
+<details id="cityCatalogue" hidden><summary>Catálogo de edifícios e evolução</summary></details>
+</section>
 <section class="panel"><h2>Centro de operações</h2><div id="queues" class="events"><div class="muted">Carregando filas do reino…</div></div></section>
 <section class="panel"><h2>Recrutamento de tropas</h2>
 <form id="trainingForm" class="queue-form">
@@ -442,6 +464,11 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 </select>
 <label for="unitQuantity">Quantidade (1–100)</label>
 <input id="unitQuantity" type="number" min="1" max="100" value="10" step="1" inputmode="numeric" required>
+<div class="scene-presets" role="group" aria-label="Quantidade para treinar">
+ <button type="button" data-train-count="20">20</button>
+ <button type="button" data-train-count="50">50</button>
+ <button type="button" data-train-count="100">100</button>
+</div>
 <p class="coi-training-quote" id="trainingQuote" aria-live="polite"></p>
 <button id="trainButton" type="submit">Iniciar treinamento</button>
 </form>
@@ -495,6 +522,30 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 </form>
 <div id="eldoriaPresence" class="muted" role="status" aria-live="polite" style="margin:10px 0">Tempo real: aguardando sessão.</div>
 <div id="playerSearchResults" class="events" aria-live="polite" style="margin-top:10px"></div>
+<details id="worldChat">
+ <summary>Chat mundial</summary>
+ <p class="muted">Todos os jogadores podem ler. Use seu apelido e evite dados pessoais. A sala guarda os últimos 100 envios.</p>
+ <form id="chatCompose" class="toolbar">
+  <input type="text" id="chatText" aria-label="Mensagem para o mundo" placeholder="Escreva uma mensagem" maxlength="180" autocomplete="off" required>
+  <button type="submit">Enviar</button>
+ </form>
+ <div class="toolbar">
+  <button id="chatLatest" type="button" class="secondary">Mais recentes</button>
+  <button id="chatOlder" type="button" class="secondary" disabled>Anteriores</button>
+ </div>
+ <p class="muted" role="status" id="chatStatus"></p>
+ <div id="chatMessages" aria-label="Mensagens do mundo" role="region" tabindex="0"></div>
+</details>
+<details id="powerRanking">
+ <summary>Ranking global de poder</summary>
+ <div class="toolbar">
+  <button type="button" id="rankingPrevious" class="secondary" disabled>Anterior</button>
+  <button type="button" id="rankingRefresh">Atualizar</button>
+  <button type="button" id="rankingNext" class="secondary" disabled>Próxima</button>
+ </div>
+ <p class="muted" id="rankingStatus" role="status"></p>
+ <ol id="rankingEntries"></ol>
+</details>
 </section>
 <section class="panel" style="margin-top:14px">
  <h2>Avalie sua experiência</h2>
@@ -516,9 +567,10 @@ button,.linkbtn{border:1px solid #e1b85f;background:linear-gradient(#8c5c2b,#684
 <div class="notice" style="margin-top:14px">O tempo e os recursos são processados pelo servidor. Fechar o jogo não interrompe a evolução do reino; ao retornar, o estado é sincronizado novamente.</div>
 </div></main>
 <div id="coiCitySelection" aria-label="Edifício selecionado" hidden>
- <div class="coi-selection-copy" aria-live="polite"><strong id="coiCitySelectionName"></strong><small id="coiCitySelectionLevel"></small><small id="coiCitySelectionRole"></small></div>
+ <div class="coi-selection-copy" aria-live="polite"><strong id="coiCitySelectionName"></strong><small id="coiCitySelectionLevel"></small><small id="coiCitySelectionRole"></small><small id="sceneUpgradeInfo"></small></div>
  <button type="button" id="coiCitySelectionAction" class="secondary" hidden></button>
  <button type="button" id="coiCitySelectionTrain" class="secondary" hidden>Treinar magos</button>
+ <button type="button" id="sceneUpgrade" hidden>Evoluir</button>
  <button type="button" id="coiCitySelectionDetails" class="secondary">Ver melhorias</button>
  <button type="button" id="coiCitySelectionClose" class="secondary" aria-label="Fechar seleção do edifício">×</button>
 </div>
@@ -556,6 +608,7 @@ function showActionNotice(message) {
 }
 
 async function request(path,options={}){
+ if(path==="/game/state"||path==="/game/action"||path==="/game/start")stateRevision++;
  const controller=new AbortController();
  const timeoutError="O servidor não respondeu em 15 segundos. Verifique a conexão e tente novamente.";
  let timeout;
@@ -577,11 +630,16 @@ async function request(path,options={}){
     failure.status=response.status;
     throw failure;
    }
+   const snapshot=data?.state||data;
+   if(snapshot?.kingdom)receivedAt.set(snapshot,globalThis.performance?.now());
    return data;
   })();
   return await Promise.race([operation,deadline]);
  }finally{window.clearTimeout(timeout);}
 }
+// A later read or mutation supersedes a pending background refresh.
+let stateRevision=0;
+const receivedAt=new WeakMap();
 const analyticsSessionId=globalThis.crypto?.randomUUID?.()||("session_"+Date.now()+"_"+Math.random().toString(36).slice(2,10));
 let analyticsStarted=false;
 async function trackAnalytics(event,data={}){if(!token)return;try{await request("/game/analytics",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event,sessionId:analyticsSessionId,data})});}catch(error){console.debug("analytics_unavailable",error?.message||error);}}
@@ -709,7 +767,10 @@ function drawKingdomScene(buildings,castleSkinId=0){
  const host=document.getElementById("city");if(!host)return;
  let canvas=document.getElementById("kingdomScene");
  if(!canvas){canvas=document.createElement("canvas");canvas.id="kingdomScene";canvas.setAttribute("aria-hidden","true");host.prepend(canvas);}
- const rect=host.getBoundingClientRect();if(!rect.width||!rect.height)return;
+ const bounds=host.getBoundingClientRect();
+ const rect={width:host.offsetWidth,height:host.offsetHeight};
+ if(!rect.width||!rect.height||!bounds.width)return;
+ const lens=bounds.width/rect.width;
  const dpr=Math.min(window.devicePixelRatio||1,1.5),w=Math.round(rect.width*dpr),h=Math.round(rect.height*dpr);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
  const ctx=canvas.getContext("2d",{alpha:true});if(!ctx)return;
@@ -734,9 +795,20 @@ function drawKingdomScene(buildings,castleSkinId=0){
  order.forEach((b,i)=>{const col=i%3,row=Math.floor(i/3),cx=col*cw+cw*.5,base=row*ch+ch*.73,scale=Math.min(cw,ch)/100,colors=b.building_type==="castle"&&castleSkin?[castleSkin[0],castleSkin[1],castleSkin[2]]:(palette[b.building_type]||palette.warehouse),level=Math.max(1,Number(b.level)||1),height=(22+Math.min(level,20)*1.35)*scale;
   const button=buttons[i],icon=button?.querySelector(".building-art");
   const artId=b.building_type==="castle"&&castleSkin?"castle-"+Number(castleSkinId):b.building_type;
+  if(!host.classList.contains("has-3d")&&icon&&!button.hidden){
+   const image=document.querySelector('#cityCatalogue img[data-city-system="'+CSS.escape(artId)+'"]');
+   if(image?.loading==="lazy")image.loading="eager";
+   if(image?.naturalWidth){
+    const r=icon.getBoundingClientRect();
+    const ratio=Math.min(r.width/image.naturalWidth,r.height/image.naturalHeight)/lens;
+    const width=image.naturalWidth*ratio,height=image.naturalHeight*ratio;
+    ctx.drawImage(image,(r.left+r.width/2-canvasRect.left)/lens-width/2,(r.bottom-canvasRect.top)/lens-height,width,height);
+    button.classList.add("canvas-art-ready");return;
+   }
+  }
   if(!host.classList.contains("has-3d")&&icon&&!button.hidden&&window.__coiDrawCityEntityArt){
    const r=icon.getBoundingClientRect();
-   if(window.__coiDrawCityEntityArt(ctx,{category:"buildings",id:artId,tier:level,x:r.left-canvasRect.left,y:r.top-canvasRect.top,w:r.width,h:r.height})){
+   if(window.__coiDrawCityEntityArt(ctx,{category:"buildings",id:artId,tier:level,x:(r.left-canvasRect.left)/lens,y:(r.top-canvasRect.top)/lens,w:r.width/lens,h:r.height/lens})){
     button.classList.add("canvas-art-ready");return;
    }
   }
@@ -1280,6 +1352,16 @@ function selectCityBuilding(type){
  action.textContent=definition?.action||(definition?.units?"Treinar":"");
  document.getElementById("coiCitySelectionTrain").hidden=!(definition?.units&&definition.target);
  document.getElementById("coiCitySelectionLevel").textContent="Nível "+fmt(entry.level)+(upgradeButton?.disabled?" · Melhoria indisponível no momento":" · Ver progresso e melhorias");
+ const quickUpgrade=document.getElementById("sceneUpgrade");
+ const option=state.buildingUpgradeOptions?.[type];
+ const info=document.getElementById("sceneUpgradeInfo");
+ const row=upgradeButton?.closest(".building-row");
+ // Reuse the cost, missing materials and level from the authoritative quote.
+ info.textContent=Array.from(row?.querySelectorAll(".info small")||[]).slice(1).map(node=>node.textContent).join(" · ");
+ if(upgradeButton?.disabled)info.textContent=[upgradeButton.textContent,info.textContent].filter(Boolean).join(" · ");
+ quickUpgrade.hidden=!option||!upgradeButton||upgradeButton.disabled;
+ quickUpgrade.disabled=quickUpgrade.hidden||busy;
+ quickUpgrade.textContent=option?"Evoluir para Nv. "+fmt(option.nextLevel):"Evoluir";
  panel.hidden=false;
  document.querySelectorAll("#city [data-building]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.building===type)));
 }
@@ -1331,6 +1413,16 @@ document.getElementById("coiCitySelectionAction").addEventListener("click",()=>{
  const target=document.getElementById(definition.target);
  if(target)focusCityAction(target,target.querySelector("select:not(:disabled),button:not(:disabled),input:not(:disabled)")||target);
 });
+document.getElementById("sceneUpgrade").addEventListener("click",()=>{
+ const type=selectedCityBuildingType;
+ const target=[...document.querySelectorAll("#buildings [data-upgrade]")].find(button=>button.dataset.upgrade===type);
+ if(!busy&&state?.buildingUpgradeOptions?.[type]&&target&&!target.disabled)target.click();
+});
+document.querySelectorAll("[data-train-count]").forEach(button=>button.addEventListener("click",()=>{
+ const input=document.getElementById("unitQuantity");
+ input.value=button.dataset.trainCount;
+ input.dispatchEvent(new Event("input",{bubbles:true}));
+}));
 document.getElementById("coiCitySelectionDetails").addEventListener("click",()=>{
  if(!selectedCityBuildingType)return;
  const target=[...document.querySelectorAll("#buildings [data-upgrade]")].find(button=>button.dataset.upgrade===selectedCityBuildingType);
@@ -1371,13 +1463,16 @@ const commandSnapshot={
  playerProfile:state.playerProfile,castleVip:state.castleVip,
  activeCommanderHeroKey:state.activeCommanderHeroKey,
  heroInventory:(state.heroInventory||[]).filter(hero=>hero?.hero_key===state.activeCommanderHeroKey)
-   .map(({hero_key,name,level,portrait_symbol})=>({hero_key,name,level,portrait_symbol})),
+   .map(({hero_key,name,level,portrait_symbol,portrait_webp,title,rarity_label})=>
+   ({hero_key,name,level,portrait_symbol,portrait_webp,title,rarity_label})),
  activeCastleSkin:state.activeCastleSkin,
  queues:state.queues||[],armyCount:state.armyCount??total,troopCapacity:state.troopCapacity||500,
  marches:state.marches||[],readyTroops:state.totalTroops??total,allianceJoined:Boolean(state.alliance)
 };
 // Modules may initialize after the first asynchronous state response; replay
 // the last command snapshot without account credentials.
+document.getElementById("sceneGoal").textContent=Number(k.castle_level)<3?"Castelo "+fmt(k.castle_level)+"/3":"Castelo Nv. "+fmt(k.castle_level);
+document.getElementById("sceneReady").textContent="Guarnição · "+fmt(commandSnapshot.readyTroops);
 window.__coiCommandSnapshot=commandSnapshot;
 window.dispatchEvent(new CustomEvent("coi:command-state",{detail:commandSnapshot}));
 }
@@ -1508,39 +1603,87 @@ function formatDuration(seconds){
  if(minutes)return minutes+"m "+String(rest).padStart(2,"0")+"s";
  return rest+"s";
 }
+function queueTime(){
+ const synced=receivedAt.get(state);
+ const server=state?.serverTimeMs;
+ return Number.isFinite(synced)&&Number.isSafeInteger(server)&&server>0
+   ?server+Math.max(0,performance.now()-synced):Date.now();
+}
+function queueTimestamp(value){
+ if(typeof value!=="string")return NaN;
+ const iso=value.trim().replace(" ","T");
+ return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(iso)?iso:iso+"Z");
+}
+let nextQueueRead=0;
+function sceneCountdown(now){
+ const timer=document.getElementById("sceneTimer");
+ const due=(state?.queues||[]).filter(q=>q.status==="running"&&Number.isFinite(queueTimestamp(q.completes_at)))
+   .sort((a,b)=>queueTimestamp(a.completes_at)-queueTimestamp(b.completes_at))[0];
+ timer.hidden=!due;
+ if(!due)return false;
+ const left=Math.max(0,Math.ceil((queueTimestamp(due.completes_at)-now)/1000));
+ const label=({construction:"Obra",training:"Treino",research:"Pesquisa"})[due.queue_type]||"Ordem";
+ timer.textContent=label+" · "+(left?formatDuration(left):"Confirmando");
+ return !left;
+}
 function queueProgressPercent(startedAt,completesAt,now=Date.now()){
- const started=Date.parse(startedAt||"");
- const completes=Date.parse(completesAt||"");
+ const started=queueTimestamp(startedAt);
+ const completes=queueTimestamp(completesAt);
  if(!Number.isFinite(started)||!Number.isFinite(completes)||completes<=started)return 0;
  return Math.round(Math.max(0,Math.min(100,((now-started)/(completes-started))*100)));
 }
 function renderQueues(){
  const root=document.getElementById("queues");
+ const now=queueTime();
+ sceneCountdown(now);
  const active=(state?.queues||[]).filter(q=>q.status==="running");
  const labels={construction:"Construção",training:"Treinamento",research:"Pesquisa"};
  const targets={castle:"Castelo",barracks:"Quartel",farm:"Fazenda",quarry:"Pedreira",lumber_mill:"Serraria",iron_mine:"Mina de ferro",academy:"Academia",militia:"Milícia",swordsman:"Espadachim",spearman:"Lanceiro",archer:"Arqueiro",crossbowman:"Besteiro",cavalry:"Cavalaria",knight:"Cavaleiro",mage:"Mago",catapult:"Catapulta",ram:"Aríete",trebuchet:"Trabuquete",economy:"Economia",military:"Doutrina militar",construction:"Engenharia",defense:"Defesa",gear_forging:"Metalurgia rúnica",gear_ward:"Runas de proteção",gear_vitality:"Forja vital",gear_logistics:"Logística rúnica"};
  if(!active.length){root.innerHTML='<div class="muted">Nenhuma ordem em andamento. Construção, treinamento e pesquisa podem funcionar em paralelo.</div>';return;}
  root.innerHTML=active.map(q=>{
-   const completionTime=Date.parse(q.completes_at||"");
-   const remaining=Number.isFinite(completionTime)?Math.max(0,Math.ceil((completionTime-Date.now())/1000)):0;
+   const completionTime=queueTimestamp(q.completes_at);
+   const remaining=Number.isFinite(completionTime)?Math.max(0,Math.ceil((completionTime-now)/1000)):0;
    const target=targets[q.target_key]||q.target_key;
    const queueLabel=labels[q.queue_type]||q.queue_type;
    const detail=q.queue_type==="construction"?"Nível "+q.to_level:q.queue_type==="training"?"Quantidade: "+fmt(q.quantity):"Nível "+q.to_level;
-   const progress=queueProgressPercent(q.started_at,q.completes_at);
-   return '<div class="queue-card"><strong>'+esc(queueLabel)+' · '+esc(target)+(q.queue_slot?' · Fila '+q.queue_slot:'')+'</strong><small>'+esc(detail)+' · termina em '+new Date(q.completes_at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+'</small><span class="queue-remaining" data-started="'+esc(q.started_at)+'" data-completes="'+esc(q.completes_at)+'">'+formatDuration(remaining)+'</span><div class="queue-progress" role="progressbar" aria-label="Progresso: '+esc(queueLabel)+' - '+esc(target)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><span data-progress style="width:'+progress+'%"></span></div></div>';
+   const progress=queueProgressPercent(q.started_at,q.completes_at,now);
+   return '<div class="queue-card"><strong>'+esc(queueLabel)+' · '+esc(target)+(q.queue_slot?' · Fila '+q.queue_slot:'')+'</strong><small>'+esc(detail)+' · termina em '+(Number.isFinite(completionTime)?new Date(completionTime).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"—")+'</small><span class="queue-remaining" data-started="'+esc(q.started_at)+'" data-completes="'+esc(q.completes_at)+'">'+formatDuration(remaining)+'</span><div class="queue-progress" role="progressbar" aria-label="Progresso: '+esc(queueLabel)+' - '+esc(target)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><span data-progress style="width:'+progress+'%"></span></div></div>';
  }).join("");
 }
-async function refreshQueueState(){
- if(busy||document.hidden||!token)return;
- try{const fresh=await request("/game/state");state=fresh.state;render();}
- catch(error){setStatus(error.message,true);}
+let refreshingCity=false;
+async function refreshQueueState(manual=false){
+ const collect=document.getElementById("collectAll");
+ if(busy||kingdomConnectInFlight||refreshingCity||document.hidden||!token){
+  if(manual===true)setStatus("Aguarde a sincronização atual.");
+  return;
+ }
+ refreshingCity=true;
+ collect.disabled=true;
+ try{
+  // GET /game/state settles automatic production. Never credit resources here.
+  const pending=request("/game/state");
+  const revision=stateRevision;
+  const fresh=await pending;
+  if(revision!==stateRevision||busy)return;
+  if(!fresh?.state?.kingdom||fresh.state.kingdom.id!==state?.kingdom?.id)
+   throw new Error("Reino não confirmado. Atualize a conexão.");
+  state=fresh.state;
+  render();
+  if(manual===true){
+   showActionNotice("Produção automática sincronizada. Confira os estoques.");
+   window.dispatchEvent(new Event("coi:order-confirmed"));
+  }
+ }catch(error){setStatus(error.message,true);}
+ finally{refreshingCity=false;collect.disabled=false;}
 }
+document.getElementById("collectAll").addEventListener("click",()=>void refreshQueueState(true));
 async function submitQueue(type,payload,message){
  if(busy)return;
  busy=true;setStatus("Enviando ordem ao servidor…");
  try{
    await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type,...payload})});
    const fresh=await request("/game/state");state=fresh.state;render();showActionNotice(message);
+   window.dispatchEvent(new Event("coi:order-confirmed"));
  }catch(error){setStatus(error.message,true);}
  finally{busy=false;render();}
 }
@@ -1566,6 +1709,12 @@ function renderTrainingForm(){
  if(costs.length&&quantity>0)preview.push(costs.map(([key,amount])=>resourceNames[key]+" "+fmt(amount)).join(" · "));
  if(!enough)preview.push("Recursos insuficientes");
  preview.push(fmt(slots)+" / 2 filas ocupadas",fmt(capacity)+" vagas no exército");
+ document.querySelectorAll("[data-train-count]").forEach(button=>{
+  const n=Number(button.dataset.trainCount);
+  button.disabled=busy||slots>=2||!spec||!level||n>max||
+    Object.entries(spec?.cost||{}).some(([key,cost])=>cost>0&&!(Number(state.kingdom[key])>=cost*n));
+  button.setAttribute("aria-pressed",String(n===quantity));
+ });
  const quote=document.getElementById("trainingQuote");
  const next=preview.join(" · ");
  if(quote.textContent!==next)quote.textContent=next;
@@ -1602,7 +1751,7 @@ async function moveCityLayout(payload){
  }finally{busy=false;}
 }
 window.__coiCityLayoutMove=moveCityLayout;
-async function upgrade(building){if(busy)return;busy=true;setStatus("Enviando melhoria…");try{await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"upgrade",building})});const fresh=await request("/game/state");state=fresh.state;busy=false;render();showActionNotice("Construção iniciada. O nível será atualizado ao concluir.");}catch(error){setStatus(error.message,true);}finally{busy=false;}}
+async function upgrade(building){if(busy)return;busy=true;setStatus("Enviando melhoria…");try{await request("/game/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"upgrade",building})});const fresh=await request("/game/state");state=fresh.state;busy=false;render();showActionNotice("Construção iniciada. O nível será atualizado ao concluir.");window.dispatchEvent(new Event("coi:order-confirmed"));}catch(error){setStatus(error.message,true);}finally{busy=false;}}
 async function setNickname(event){
  event.preventDefault();
  const input=document.getElementById("nicknameInput"),status=document.getElementById("nicknameStatus");
@@ -1630,6 +1779,42 @@ async function searchPlayers(event){
   }
  }catch(error){results.replaceChildren();const message=document.createElement("div");message.className="event";message.textContent=error.message;results.append(message);}
 }
+let rankingPage=1,rankingBusy=false,rankingMore=false;
+async function loadPowerRanking(page){
+ if(rankingBusy||page<1||!token)return;
+ const status=document.getElementById("rankingStatus"),list=document.getElementById("rankingEntries");
+ const prev=document.getElementById("rankingPrevious"),next=document.getElementById("rankingNext"),refresh=document.getElementById("rankingRefresh");
+ rankingBusy=prev.disabled=next.disabled=refresh.disabled=true;
+ status.textContent="Consultando classificação…";
+ try{
+  const data=await request("/game/players/ranking?page="+page);
+  if(data.page!==page||!Array.isArray(data.entries))throw new Error("Classificação indisponível.");
+  const rows=data.entries.map(entry=>{
+   const row=document.createElement("li"),label=document.createElement("span"),score=document.createElement("b");
+   row.value=entry.rank;
+   label.textContent=entry.nickname+(entry.isSelf?" (você)":"")+" · Castelo Nv. "+entry.castleLevel;
+   score.textContent=fmt(entry.power)+" de poder";
+   if(entry.isSelf)row.className="ranking-self";
+   row.append(label,score);
+   return row;
+  });
+  list.replaceChildren(...rows);
+  rankingPage=page;
+  rankingMore=data.hasNext===true;
+  status.textContent=rows.length?"Página "+page+" · Poder registrado no servidor.":"Nenhum reino nesta página.";
+ }catch(error){status.textContent=error.message;}
+ finally{
+  rankingBusy=refresh.disabled=false;
+  prev.disabled=rankingPage===1;
+  next.disabled=!rankingMore;
+ }
+}
+document.getElementById("powerRanking").addEventListener("toggle",event=>{
+ if(event.currentTarget.open)void loadPowerRanking(rankingPage);
+});
+document.getElementById("rankingPrevious").addEventListener("click",()=>loadPowerRanking(rankingPage-1));
+document.getElementById("rankingNext").addEventListener("click",()=>loadPowerRanking(rankingPage+1));
+document.getElementById("rankingRefresh").addEventListener("click",()=>loadPowerRanking(rankingPage));
 async function submitFeedback(event){
  event.preventDefault();
  const form=document.getElementById("feedbackForm"),status=document.getElementById("feedbackStatus"),button=form.querySelector("button[type=submit]");
@@ -1652,9 +1837,13 @@ let queueRefreshTimer = null;
 
 function updateQueueClock() {
  if (document.hidden) return;
- const now=Date.now();
+ const now=queueTime();
+ if(sceneCountdown(now)&&performance.now()>=nextQueueRead){
+  nextQueueRead=performance.now()+15000;
+  void refreshQueueState();
+ }
  document.querySelectorAll("[data-completes]").forEach(el=>{
-  const completionTime=Date.parse(el.dataset.completes||"");
+  const completionTime=queueTimestamp(el.dataset.completes);
   const remaining=Number.isFinite(completionTime)?Math.max(0,Math.ceil((completionTime-now)/1000)):0;
   el.textContent=formatDuration(remaining);
   const progress=queueProgressPercent(el.dataset.started,el.dataset.completes,now);
@@ -1686,7 +1875,7 @@ document.getElementById("playerSearchForm").addEventListener("submit",searchPlay
 document.getElementById("refresh").addEventListener("click",connect);document.getElementById("goMap").addEventListener("click",()=>location.href="/world.html");
 const initialPlayerSearch=new URLSearchParams(location.search).get("playerSearch");
 connect().then(()=>{if(initialPlayerSearch){document.getElementById("playerSearchInput").value=initialPlayerSearch;document.getElementById("playerSearchForm").requestSubmit();}});
-</script><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script><script type="module" src="/scripts/kingdom-command-hud.js"></script><script type="module" src="/scripts/royal-journey.js"></script><script type="module" src="/scripts/kingdom-visual-boot.js"></script><script type="module" src="/scripts/castle-stage-art.js"></script><script type="module" src="/scripts/kingdom-entity-art-boot.js"></script><script type="module" src="/scripts/city-layout-editor.js"></script><script type="module" src="/scripts/kingdom-4x-systems.js"></script><script src="/scripts/ambient-particles.js" defer></script><script src="/valhalla-shop-ui.js" defer></script><script src="/player-engagement.js" defer></script><script src="/scripts/goat23-entrada.js" defer></script><script src="/scripts/hero-entrada-video.js" defer></script><script type="module" src="/scripts/city-buildings-panel.js"></script>
+</script><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script><script type="module" src="/scripts/scene-controls.js"></script><script type="module" src="/scripts/world-chat-ui.js"></script><script type="module" src="/scripts/kingdom-command-hud.js"></script><script type="module" src="/scripts/royal-journey.js"></script><script type="module" src="/scripts/kingdom-visual-boot.js"></script><script type="module" src="/scripts/castle-stage-art.js"></script><script type="module" src="/scripts/kingdom-entity-art-boot.js"></script><script type="module" src="/scripts/city-layout-editor.js"></script><script type="module" src="/scripts/kingdom-4x-systems.js"></script><script src="/scripts/ambient-particles.js" defer></script><script src="/valhalla-shop-ui.js" defer></script><script src="/player-engagement.js" defer></script><script src="/scripts/goat23-entrada.js" defer></script><script src="/scripts/hero-entrada-video.js" defer></script><script type="module" src="/scripts/city-buildings-panel.js"></script>
 <script src="/scripts/goat23-novo-jogador.js" defer></script><script src="/navigation.js" defer></script>
   <script src="/scripts/pwa-runtime.js" defer></script>
   <script src="/scripts/android-fps-hud.js" defer></script>

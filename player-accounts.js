@@ -237,6 +237,38 @@ export async function handlePlayerAccountRoute(request, env, ctx) {
     } : googleLink ? {username:null,emailMasked:null,created_at:googleLink.linked_at,googleLinked:true} : null });
   }
 
+  if (url.pathname === "/api/account/change-password" && request.method === "POST") {
+    const playerId = await ctx.gameIdentity(request, env);
+    if (!playerId) return ctx.json({ error: "Entre na sua conta novamente." }, 401);
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const limit = await limited(ctx, env, "password-change-ip", ip, 20, 900)
+      || await limited(ctx, env, "password-change-player", playerId, 5, 900);
+    if (limit) return limit;
+    const { currentPassword, newPassword } = await ctx.readBody(request, 4096);
+    const valid = value => typeof value === "string" &&
+      value.length >= MIN_PASSWORD_LENGTH && value.length <= MAX_PASSWORD_LENGTH;
+    if (!valid(currentPassword) || !valid(newPassword) || currentPassword === newPassword) {
+      return ctx.json({ error: "Escolha uma senha diferente, com 12 a 128 caracteres." }, 400);
+    }
+    const account = await env.DB.prepare(
+      "SELECT a.player_id,a.password_salt,a.password_hash,a.password_iterations,a.session_version " +
+      "FROM player_accounts a JOIN players p ON p.id=a.player_id WHERE p.player_id=?"
+    ).bind(playerId).first();
+    if (!account || !await verifyPasswordRecord(currentPassword, account)) {
+      return ctx.json({ error: "Não foi possível confirmar a senha atual." }, 403);
+    }
+    const next = await createPasswordRecord(newPassword, Math.max(DEFAULT_ITERATIONS, Number(account.password_iterations)));
+    // A concurrent change or logout invalidates the update. Rotate all sessions
+    // in the same write as the password and require a fresh login.
+    const changed = await env.DB.prepare(
+      "UPDATE player_accounts SET password_hash=?,password_salt=?,password_iterations=?," +
+      "session_version=session_version+1,updated_at=CURRENT_TIMESTAMP " +
+      "WHERE player_id=? AND session_version=? AND password_hash=? RETURNING session_version"
+    ).bind(next.hash, next.salt, next.iterations, account.player_id, account.session_version, account.password_hash).first();
+    if (!changed) return ctx.json({ error: "A conta mudou. Entre novamente." }, 409);
+    return ctx.json({ success: true });
+  }
+
   if (url.pathname === "/api/account/register" && request.method === "POST") {
     const playerId = await ctx.gameIdentity(request, env);
     if (!playerId) return ctx.json({ error: "Entre no reino existente antes de vincular sua conta." }, 401);
