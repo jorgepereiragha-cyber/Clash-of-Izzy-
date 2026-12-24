@@ -1,0 +1,68 @@
+name: Eldoria 0057 production read-only preflight
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/eldoria-0057-production-readonly.yml'
+      - '.github/scripts/d1_equipment_0057_production_readonly.py'
+      - '.github/scripts/d1_preview_smoke_schema.py'
+      - '.github/scripts/d1_free_preview_0047_0053.py'
+      - '.github/scripts/d1_selective_recovery_0045_0046.py'
+      - '.github/scripts/d1_equipment_0045.py'
+      - 'migrations/*.sql'
+  workflow_dispatch:
+    inputs:
+      confirm_sha:
+        description: 'SHA exato da main'
+        required: true
+        type: string
+      confirm_database_id:
+        description: 'UUID exato do D1 de producao'
+        required: true
+        type: string
+      confirm_read_only:
+        description: 'Autorizo exclusivamente consulta sem escrita'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  local-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/d1_equipment_0057_production_readonly.py --self-test
+  remote-readonly:
+    needs: local-proof
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    concurrency:
+      group: clash-of-izzy-cloudflare-production
+      cancel-in-progress: false
+    env:
+      CONFIRM_SHA: ${{ inputs.confirm_sha }}
+      CONFIRM_ID: ${{ inputs.confirm_database_id }}
+      CONFIRM_READ: ${{ inputs.confirm_read_only }}
+    steps:
+      - name: Validate authorization before loading credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$CONFIRM_SHA" = "$GITHUB_SHA"
+          test "$CONFIRM_ID" = 7e63af59-d9ff-4159-a9cf-b02e35b92605
+          test "$CONFIRM_READ" = true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Inspect production equipment metadata without writes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 .github/scripts/d1_equipment_0057_production_readonly.py --read-only
